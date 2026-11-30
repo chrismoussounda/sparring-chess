@@ -1,3 +1,5 @@
 export * from './attacks.js';
 export * from './board.js';
 export * from './facts.js';
+export * from './motifs/cook.js';
+export * from './motifs/line.js';

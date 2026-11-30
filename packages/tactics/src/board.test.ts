@@ -61,3 +61,16 @@ describe('attack helpers', () => {
     expect(isTrapped(Board.fromFen('r3k3/B7/1p6/8/8/8/8/4K3 w - - 0 1'), sq('a7'))).toBe(false);
   });
 });
+
+describe('isTrapped (lichess-puzzler cases)', () => {
+  it.each([
+    ['q3k3/7p/8/4N2q/3PP3/4B3/8/4K2R b - - 0 1', false],
+    ['q3k3/7p/8/4N2q/3PP3/4B3/7R/4K2R b - - 0 1', true],
+    ['q3k3/7p/8/4N2b/3PP3/4B3/7R/4K2R b - - 0 1', false],
+    ['4k3/7p/8/4N2q/3PP2p/4B3/8/4K3 b - - 0 1', false],
+    // chess.js needs both kings; the original has none for Black.
+    ['k7/3P4/8/4N2b/7p/6N1/8/4K3 b - - 0 1', true],
+  ])('%s → %s', (fen, trapped) => {
+    expect(isTrapped(Board.fromFen(fen), sq('h5'))).toBe(trapped);
+  });
+});

@@ -114,6 +114,7 @@ export function collinear(a: Square, b: Square, c: Square): boolean {
 /** A position with the attack queries the tagger and the coach facts need; moves come from chess.js. */
 export class Board {
   private chessCache: Chess | null = null;
+  private movesCache: Move[] | null = null;
 
   private constructor(
     private readonly squares: (Piece | null)[],
@@ -272,13 +273,14 @@ export class Board {
   }
 
   legalMoves(): Move[] {
-    return this.chess()
+    this.movesCache ??= this.chess()
       .moves({ verbose: true })
       .map((m) => ({
         from: parseSquare(m.from),
         to: parseSquare(m.to),
         ...(m.promotion && { promotion: m.promotion as PieceType }),
       }));
+    return this.movesCache;
   }
 
   isLegal(move: Move): boolean {
