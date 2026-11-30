@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.engines/
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/

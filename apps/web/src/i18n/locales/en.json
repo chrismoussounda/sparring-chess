@@ -1,0 +1,11 @@
+{
+  "tagline": "Train with a partner that thinks out loud.",
+  "language": "Language",
+  "status": {
+    "label": "Server",
+    "checking": "checking…",
+    "ok": "online",
+    "degraded": "degraded",
+    "offline": "offline"
+  }
+}

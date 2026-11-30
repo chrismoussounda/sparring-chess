@@ -1,0 +1,11 @@
+{
+  "tagline": "Un partenaire qui pense à voix haute.",
+  "language": "Langue",
+  "status": {
+    "label": "Serveur",
+    "checking": "vérification…",
+    "ok": "en ligne",
+    "degraded": "dégradé",
+    "offline": "hors ligne"
+  }
+}
