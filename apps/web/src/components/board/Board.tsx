@@ -2,8 +2,11 @@ import type { Side } from '@sparring/shared';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Config } from 'chessground/config';
+import type { DrawShape } from 'chessground/draw';
 import type { Dests, Key } from 'chessground/types';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
+import { usePrefs } from '../../prefs.js';
+import { boardBackground, boardTheme, pieceCss, pieceSet } from '../../themes.js';
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
@@ -17,6 +20,7 @@ export interface BoardProps {
   dests: Map<string, string[]>;
   lastMove?: readonly [string, string];
   check: boolean;
+  shapes?: DrawShape[];
   onMove: (from: string, to: string) => void;
 }
 
@@ -28,6 +32,7 @@ export function Board({
   dests,
   lastMove,
   check,
+  shapes = [],
   onMove,
 }: BoardProps) {
   const element = useRef<HTMLDivElement>(null);
@@ -50,6 +55,7 @@ export function Board({
       dests: (movable ? dests : new Map()) as Dests,
       showDests: true,
     },
+    drawable: { autoShapes: shapes },
   };
 
   useEffect(() => {
@@ -80,5 +86,15 @@ export function Board({
     api.current?.set(config);
   });
 
-  return <div ref={element} className="aspect-square w-full" />;
+  const prefs = usePrefs();
+  const pieces = pieceSet(prefs.pieceSet);
+  return (
+    <div
+      className="board-skin w-full"
+      style={{ '--board-bg': boardBackground(boardTheme(prefs.boardTheme)) } as CSSProperties}
+    >
+      <style>{pieceCss(pieces)}</style>
+      <div ref={element} className="aspect-square w-full" />
+    </div>
+  );
 }

@@ -1,4 +1,4 @@
-import type { Analysis, SearchOptions } from './types.js';
+import type { Analysis, SearchOptions } from '@sparring/shared';
 import { UciEngine, type UciEngineOptions } from './uci-engine.js';
 
 export type Priority = 'live' | 'batch';

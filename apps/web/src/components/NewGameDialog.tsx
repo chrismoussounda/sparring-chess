@@ -1,0 +1,263 @@
+import {
+  isValidFen,
+  MAX_RATING,
+  MIN_RATING,
+  OPENINGS,
+  STRENGTH_PRESETS,
+  TIME_CONTROL_PRESETS,
+  type StrengthPreset,
+  type TimeControlPreset,
+} from '@sparring/shared';
+import { useId, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Drawer } from 'vaul';
+import { CUSTOM_LIMITS, type NewGameSettings, type StartPosition } from '../play/settings.js';
+import { button, choice, primaryButton } from './ui.js';
+
+interface Props {
+  initial: NewGameSettings;
+  onStart: (settings: NewGameSettings) => void;
+  onCancel?: () => void;
+  busy: boolean;
+  error?: string | null;
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-semibold">{label}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props) {
+  const { t } = useTranslation();
+  const [settings, setSettings] = useState(initial);
+  const ids = {
+    rating: useId(),
+    opening: useId(),
+    fen: useId(),
+    minutes: useId(),
+    inc: useId(),
+  };
+  const set = (patch: Partial<NewGameSettings>) => setSettings((s) => ({ ...s, ...patch }));
+  const setStart = (start: StartPosition) => set({ start });
+
+  const fenInvalid = settings.start.kind === 'fen' && !isValidFen(settings.start.fen.trim());
+
+  return (
+    <Drawer.Root
+      open
+      dismissible={!!onCancel}
+      onOpenChange={(open) => {
+        if (!open) onCancel?.();
+      }}
+    >
+      <Drawer.Portal>
+        <Drawer.Overlay className="fixed inset-0 z-20 bg-black/50" />
+        <Drawer.Content
+          aria-describedby={undefined}
+          className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
+        >
+          <Drawer.Handle className="mt-3 mb-1 !bg-stone-300 dark:!bg-stone-700" />
+          <form
+            className="flex flex-col gap-5 overflow-y-auto p-5 pt-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!fenInvalid) onStart(settings);
+            }}
+          >
+            <Drawer.Title className="text-xl font-bold">{t('newGame.title')}</Drawer.Title>
+
+            <Field label={t('newGame.strength')}>
+              <div className="flex items-center gap-3">
+                <input
+                  id={ids.rating}
+                  type="range"
+                  min={MIN_RATING}
+                  max={MAX_RATING}
+                  step={50}
+                  value={settings.rating}
+                  onChange={(e) => set({ rating: Number(e.target.value) })}
+                  className="w-full accent-stone-900 dark:accent-stone-100"
+                  aria-label={t('newGame.strength')}
+                />
+                <output
+                  htmlFor={ids.rating}
+                  className="shrink-0 text-right font-mono whitespace-nowrap tabular-nums"
+                >
+                  {t('newGame.rating', { rating: settings.rating })}
+                </output>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {(Object.entries(STRENGTH_PRESETS) as [StrengthPreset, number][]).map(
+                  ([preset, rating]) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={`${choice} px-1`}
+                      aria-pressed={settings.rating === rating}
+                      onClick={() => set({ rating })}
+                    >
+                      {t(`newGame.presets.${preset}`)}
+                    </button>
+                  ),
+                )}
+              </div>
+            </Field>
+
+            <Field label={t('newGame.color')}>
+              <div className="grid grid-cols-3 gap-2">
+                {(['white', 'random', 'black'] as const).map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    className={choice}
+                    aria-pressed={settings.color === color}
+                    onClick={() => set({ color })}
+                  >
+                    {t(`newGame.colors.${color}`)}
+                  </button>
+                ))}
+              </div>
+            </Field>
+
+            <Field label={t('newGame.timeControl')}>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {[
+                  ...(Object.keys(TIME_CONTROL_PRESETS) as TimeControlPreset[]),
+                  'custom' as const,
+                ].map((tc) => (
+                  <button
+                    key={tc}
+                    type="button"
+                    className={`${choice} px-1`}
+                    aria-pressed={settings.timeControl === tc}
+                    onClick={() => set({ timeControl: tc })}
+                  >
+                    {tc === 'untimed' || tc === 'custom' ? t(`newGame.${tc}`) : tc}
+                  </button>
+                ))}
+              </div>
+              {settings.timeControl === 'custom' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <label htmlFor={ids.minutes} className="flex flex-col gap-1 text-sm">
+                    {t('newGame.minutes')}
+                    <input
+                      id={ids.minutes}
+                      type="number"
+                      inputMode="numeric"
+                      min={CUSTOM_LIMITS.minMinutes}
+                      max={CUSTOM_LIMITS.maxMinutes}
+                      value={settings.customMinutes}
+                      onChange={(e) => set({ customMinutes: Number(e.target.value) })}
+                      className="rounded-md border border-stone-300 bg-transparent px-3 py-2 dark:border-stone-700"
+                    />
+                  </label>
+                  <label htmlFor={ids.inc} className="flex flex-col gap-1 text-sm">
+                    {t('newGame.increment')}
+                    <input
+                      id={ids.inc}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={CUSTOM_LIMITS.maxIncrement}
+                      value={settings.customIncrement}
+                      onChange={(e) => set({ customIncrement: Number(e.target.value) })}
+                      className="rounded-md border border-stone-300 bg-transparent px-3 py-2 dark:border-stone-700"
+                    />
+                  </label>
+                </div>
+              )}
+            </Field>
+
+            <Field label={t('newGame.start')}>
+              <div className="grid grid-cols-3 gap-2">
+                {(['standard', 'opening', 'fen'] as const).map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    className={choice}
+                    aria-pressed={settings.start.kind === kind}
+                    onClick={() =>
+                      setStart(
+                        kind === 'standard'
+                          ? { kind }
+                          : kind === 'opening'
+                            ? { kind, id: OPENINGS[0]?.id ?? '' }
+                            : { kind, fen: '' },
+                      )
+                    }
+                  >
+                    {t(`newGame.${kind}`)}
+                  </button>
+                ))}
+              </div>
+              {settings.start.kind === 'opening' && (
+                <select
+                  id={ids.opening}
+                  aria-label={t('newGame.opening')}
+                  value={settings.start.id}
+                  onChange={(e) => setStart({ kind: 'opening', id: e.target.value })}
+                  className="rounded-md border border-stone-300 bg-transparent px-3 py-2 dark:border-stone-700"
+                >
+                  {OPENINGS.map((opening) => (
+                    <option key={opening.id} value={opening.id}>
+                      {opening.eco} · {t(`openings.${opening.id}`)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {settings.start.kind === 'fen' && (
+                <>
+                  <input
+                    id={ids.fen}
+                    aria-label={t('newGame.fen')}
+                    placeholder={t('newGame.fenPlaceholder')}
+                    value={settings.start.fen}
+                    onChange={(e) => setStart({ kind: 'fen', fen: e.target.value })}
+                    aria-invalid={fenInvalid && settings.start.fen !== ''}
+                    className="rounded-md border border-stone-300 bg-transparent px-3 py-2 font-mono text-xs aria-invalid:border-red-500 dark:border-stone-700"
+                    spellCheck={false}
+                    autoComplete="off"
+                  />
+                  {fenInvalid && settings.start.fen !== '' && (
+                    <p className="text-sm text-red-600">{t('newGame.invalidFen')}</p>
+                  )}
+                </>
+              )}
+            </Field>
+
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={settings.takebacks}
+                onChange={(e) => set({ takebacks: e.target.checked })}
+                className="size-4 accent-stone-900 dark:accent-stone-100"
+              />
+              {t('newGame.takebacks')}
+            </label>
+
+            {error && (
+              <p role="alert" className="text-sm text-red-600">
+                {error}
+              </p>
+            )}
+
+            <div className="flex justify-end gap-2">
+              {onCancel && (
+                <button type="button" className={button} onClick={onCancel}>
+                  {t('newGame.cancel')}
+                </button>
+              )}
+              <button type="submit" className={primaryButton} disabled={busy || fenInvalid}>
+                {t('newGame.play')}
+              </button>
+            </div>
+          </form>
+        </Drawer.Content>
+      </Drawer.Portal>
+    </Drawer.Root>
+  );
+}

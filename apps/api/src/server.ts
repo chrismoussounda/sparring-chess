@@ -1,12 +1,26 @@
 import { createDb } from '@sparring/db';
+import { EnginePool } from '@sparring/engine';
 import { sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
+import { poolEngine } from './play/engine.js';
 
 const config = loadConfig();
 const { db, close: closeDb } = createDb(config.DATABASE_URL);
 const redis = new Redis(config.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
+
+let pool: EnginePool | null = null;
+let engineError: unknown = null;
+try {
+  pool = await EnginePool.create({
+    path: config.STOCKFISH_PATH,
+    size: config.ENGINE_POOL_LIVE,
+    options: { Threads: 1, Hash: 64 },
+  });
+} catch (err) {
+  engineError = err;
+}
 
 const app = await buildApp(
   {
@@ -19,7 +33,11 @@ const app = await buildApp(
       redis: async () => {
         await redis.ping();
       },
+      engine: async () => {
+        if (!pool) throw new Error('Stockfish is not running');
+      },
     },
+    engine: pool && poolEngine(pool),
   },
   {
     logger: {
@@ -29,9 +47,14 @@ const app = await buildApp(
   },
 );
 
+if (engineError) {
+  app.log.error({ err: engineError, path: config.STOCKFISH_PATH }, 'Stockfish could not start');
+}
+
 async function shutdown(signal: string) {
   app.log.info({ signal }, 'shutting down');
   await app.close();
+  await pool?.close();
   redis.disconnect();
   await closeDb();
   process.exit(0);

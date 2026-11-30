@@ -42,6 +42,9 @@ export function HomePage() {
       >
         {t('home.play')}
       </Link>
+      <Link to="/board" className="text-sm underline underline-offset-4">
+        {t('home.board')}
+      </Link>
 
       <div className="flex gap-2" role="group" aria-label={t('language')}>
         {SUPPORTED_LANGUAGES.map((lng) => (

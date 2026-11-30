@@ -1,0 +1,145 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Drawer } from 'vaul';
+import { setPrefs, usePrefs } from '../prefs.js';
+import {
+  BOARD_THEMES,
+  boardTheme,
+  PIECE_SETS,
+  pieceSet,
+  pieceUrl,
+  type BoardTheme,
+} from '../themes.js';
+import { primaryButton } from './ui.js';
+
+const swatch =
+  'flex flex-col items-center gap-1 rounded-md border-2 border-transparent p-1 text-xs aria-pressed:border-stone-900 dark:aria-pressed:border-stone-100';
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-3 text-sm">
+      {label}
+      <input
+        type="checkbox"
+        className="size-5 accent-stone-900 dark:accent-stone-100"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+    </label>
+  );
+}
+
+export function SettingsSheet({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const prefs = usePrefs();
+  const theme = boardTheme(prefs.boardTheme);
+  const pieces = pieceSet(prefs.pieceSet);
+
+  return (
+    <Drawer.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <Drawer.Portal>
+        <Drawer.Overlay className="fixed inset-0 z-20 bg-black/50" />
+        <Drawer.Content
+          aria-describedby={undefined}
+          className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
+        >
+          <Drawer.Handle className="mt-3 mb-1 !bg-stone-300 dark:!bg-stone-700" />
+          <div className="flex flex-col gap-5 overflow-y-auto p-5 pt-2">
+            <Drawer.Title className="text-xl font-bold">{t('settings.title')}</Drawer.Title>
+
+            <Section title={t('settings.board')}>
+              <div className="grid grid-cols-5 gap-2">
+                {(Object.keys(BOARD_THEMES) as BoardTheme[]).map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className={swatch}
+                    aria-pressed={theme === name}
+                    onClick={() => setPrefs({ boardTheme: name })}
+                  >
+                    <span
+                      className="grid size-10 grid-cols-2 overflow-hidden rounded-sm"
+                      aria-hidden
+                    >
+                      {[0, 1, 2, 3].map((i) => (
+                        <span
+                          key={i}
+                          style={{
+                            background:
+                              i === 0 || i === 3
+                                ? BOARD_THEMES[name].light
+                                : BOARD_THEMES[name].dark,
+                          }}
+                        />
+                      ))}
+                    </span>
+                    {t(`settings.boardThemes.${name}`)}
+                  </button>
+                ))}
+              </div>
+            </Section>
+
+            <Section title={t('settings.pieces')}>
+              <div className="grid grid-cols-3 gap-2">
+                {PIECE_SETS.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className={swatch}
+                    aria-pressed={pieces === name}
+                    onClick={() => setPrefs({ pieceSet: name })}
+                  >
+                    <span className="flex" aria-hidden>
+                      <img src={pieceUrl(name, 'white', 'knight')} alt="" className="size-9" />
+                      <img src={pieceUrl(name, 'black', 'queen')} alt="" className="size-9" />
+                    </span>
+                    <span className="capitalize">{name}</span>
+                  </button>
+                ))}
+              </div>
+            </Section>
+
+            <Section title={t('settings.game')}>
+              <Toggle
+                label={t('settings.sound')}
+                checked={prefs.sound}
+                onChange={(sound) => setPrefs({ sound })}
+              />
+              <Toggle
+                label={t('settings.evalBar')}
+                checked={prefs.evalBar}
+                onChange={(evalBar) => setPrefs({ evalBar })}
+              />
+            </Section>
+
+            <button type="button" className={primaryButton} onClick={onClose}>
+              {t('settings.close')}
+            </button>
+          </div>
+        </Drawer.Content>
+      </Drawer.Portal>
+    </Drawer.Root>
+  );
+}

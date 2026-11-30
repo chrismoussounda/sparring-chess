@@ -1,7 +1,13 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { goCommand, parseBestMove, parseInfo } from './parse.js';
-import type { Analysis, AnalysisLine, SearchOptions } from './types.js';
+import {
+  goCommand,
+  parseBestMove,
+  parseInfo,
+  type Analysis,
+  type AnalysisLine,
+  type SearchOptions,
+} from '@sparring/shared';
 
 export interface UciEngineOptions {
   path: string;

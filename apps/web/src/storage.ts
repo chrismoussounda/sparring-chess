@@ -14,3 +14,11 @@ export function writeStorage(key: string, value: string): boolean {
     return false;
   }
 }
+
+export function removeStorage(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Storage can be unavailable (private mode); nothing to remove then.
+  }
+}

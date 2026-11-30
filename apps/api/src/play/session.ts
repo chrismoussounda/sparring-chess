@@ -1,0 +1,357 @@
+import { randomUUID } from 'node:crypto';
+import type { gameStartSchema } from '@sparring/shared';
+import {
+  gameStatus,
+  hasMatingMaterial,
+  isValidFen,
+  parseUci,
+  replay,
+  sideOf,
+  START_FEN,
+  type Clocks,
+  type ErrorCode,
+  type GameOver,
+  type GameSnapshot,
+  type ServerMessage,
+  type Side,
+  type TimeControl,
+} from '@sparring/shared';
+import type { Chess } from 'chess.js';
+import type { z } from 'zod';
+import { engineAcceptsDraw, engineThinkTime, MAX_SEARCH_MS } from './decisions.js';
+import type { PlayEngine } from './engine.js';
+
+export type StartOptions = Omit<z.output<typeof gameStartSchema>, 'type'>;
+export type SessionMessage =
+  | { type: 'move'; uci: string; clockMs?: number }
+  | { type: 'takeback' }
+  | { type: 'resign' }
+  | { type: 'draw.offer' };
+
+/** How much of the client's own clock reading is trusted over the server's, to absorb network lag. */
+export const MAX_LAG_MS = 1000;
+
+const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export interface SessionDeps {
+  engine: PlayEngine;
+  random?: () => number;
+}
+
+export class PlaySession {
+  readonly id = randomUUID();
+  readonly color: Side;
+  private chess: Chess;
+  private moves: string[];
+  private clocks: { white: number; black: number } | null;
+  private turnStartedAt = Date.now();
+  private over: GameOver | null = null;
+  /** Bumped whenever the position changes under a pending engine search, so its result is dropped. */
+  private generation = 0;
+  private flagTimer: NodeJS.Timeout | undefined;
+  private searchGeneration = -1;
+  private drawPending = false;
+  private readonly startTurn: Side;
+  private listener: ((message: ServerMessage) => void) | null = null;
+  private readonly random: () => number;
+
+  private constructor(
+    private readonly options: StartOptions & { startFen: string },
+    private readonly setupPlies: number,
+    private readonly engine: PlayEngine,
+    random: (() => number) | undefined,
+  ) {
+    this.random = random ?? Math.random;
+    this.color =
+      options.color === 'random' ? (this.random() < 0.5 ? 'white' : 'black') : options.color;
+    this.startTurn = sideOf(replay(options.startFen, []).chess.turn());
+    const { chess } = replay(options.startFen, options.moves);
+    this.chess = chess;
+    this.moves = [...options.moves];
+    this.clocks = options.timeControl
+      ? { white: options.timeControl.initialMs, black: options.timeControl.initialMs }
+      : null;
+  }
+
+  static create(options: StartOptions, deps: SessionDeps): PlaySession | ErrorCode {
+    const startFen = options.startFen ?? START_FEN;
+    if (!isValidFen(startFen)) return 'invalid-position';
+    let chess: Chess;
+    try {
+      chess = replay(startFen, options.moves).chess;
+    } catch {
+      return 'invalid-position';
+    }
+    if (gameStatus(chess).kind !== 'playing') return 'invalid-position';
+    return new PlaySession(
+      { ...options, startFen },
+      options.moves.length,
+      deps.engine,
+      deps.random,
+    );
+  }
+
+  get timeControl(): TimeControl {
+    return this.options.timeControl;
+  }
+
+  get isOver() {
+    return this.over !== null;
+  }
+
+  private get engineSide() {
+    return other(this.color);
+  }
+
+  private get turn(): Side {
+    return sideOf(this.chess.turn());
+  }
+
+  private get gamePlies() {
+    return this.moves.length - this.setupPlies;
+  }
+
+  /** Clocks start once each side has made its first move. */
+  private get clockRunning() {
+    return this.clocks !== null && this.over === null && this.gamePlies >= 2;
+  }
+
+  attach(listener: (message: ServerMessage) => void) {
+    this.listener = listener;
+    const searching = this.searchGeneration === this.generation;
+    if (!this.over && this.turn === this.engineSide && !searching) void this.think();
+  }
+
+  detach() {
+    this.listener = null;
+  }
+
+  dispose() {
+    this.detach();
+    clearTimeout(this.flagTimer);
+    this.generation++;
+  }
+
+  snapshot(): GameSnapshot {
+    return {
+      gameId: this.id,
+      color: this.color,
+      rating: this.options.rating,
+      timeControl: this.options.timeControl,
+      startFen: this.options.startFen,
+      setupPlies: this.setupPlies,
+      moves: [...this.moves],
+      clocks: this.clockSnapshot(),
+      over: this.over,
+    };
+  }
+
+  handle(message: SessionMessage) {
+    if (this.over) return this.send({ type: 'error', code: 'game-over' });
+    switch (message.type) {
+      case 'move':
+        return this.playerMove(message.uci, message.clockMs);
+      case 'takeback':
+        return this.takeback();
+      case 'resign':
+        return this.finish({
+          result: this.color === 'white' ? '0-1' : '1-0',
+          reason: 'resign',
+        });
+      case 'draw.offer':
+        return void this.offerDraw();
+    }
+  }
+
+  private send(message: ServerMessage) {
+    this.listener?.(message);
+  }
+
+  private clockSnapshot(): Clocks {
+    if (!this.clocks) return null;
+    const clocks = { ...this.clocks, running: null as Side | null };
+    if (this.clockRunning) {
+      clocks[this.turn] -= Date.now() - this.turnStartedAt;
+      clocks.running = this.turn;
+    }
+    return clocks;
+  }
+
+  private playerMove(uci: string, clockMs?: number) {
+    if (this.turn !== this.color) return this.send({ type: 'error', code: 'not-your-turn' });
+    if (!this.isLegal(uci)) return this.send({ type: 'error', code: 'invalid-move' });
+    if (!this.applyMove(uci, clockMs)) return;
+    this.send({ type: 'move.ack', uci, clocks: this.clockSnapshot() });
+    if (!this.checkStatus()) void this.think();
+  }
+
+  private isLegal(uci: string) {
+    const { from, to, promotion } = parseUci(uci);
+    return this.chess
+      .moves({ verbose: true })
+      .some((m) => m.from === from && m.to === to && m.promotion === promotion);
+  }
+
+  /** Charges the mover's clock and plays the move; returns false when the mover had already flagged. */
+  private applyMove(uci: string, reportedMs?: number): boolean {
+    const side = this.turn;
+    if (this.clocks && this.clockRunning) {
+      const serverRemaining = this.clocks[side] - (Date.now() - this.turnStartedAt);
+      const remaining =
+        reportedMs === undefined
+          ? serverRemaining
+          : Math.min(
+              this.clocks[side],
+              Math.max(serverRemaining, Math.min(reportedMs, serverRemaining + MAX_LAG_MS)),
+            );
+      if (remaining <= 0) {
+        this.flag(side);
+        return false;
+      }
+      this.clocks[side] = remaining + (this.options.timeControl?.incrementMs ?? 0);
+    }
+    this.chess.move(parseUci(uci));
+    this.moves.push(uci);
+    this.turnStartedAt = Date.now();
+    this.armFlagTimer();
+    return true;
+  }
+
+  private armFlagTimer() {
+    clearTimeout(this.flagTimer);
+    if (!this.clocks || !this.clockRunning) return;
+    const side = this.turn;
+    const left = this.clocks[side] - (Date.now() - this.turnStartedAt);
+    this.flagTimer = setTimeout(
+      () => {
+        if (this.over || this.turn !== side) return;
+        const now = this.clocks ? this.clocks[side] - (Date.now() - this.turnStartedAt) : 1;
+        if (now > 0) this.armFlagTimer();
+        else this.flag(side);
+      },
+      Math.max(0, left),
+    );
+  }
+
+  private flag(side: Side) {
+    if (this.clocks) this.clocks[side] = 0;
+    const winner = other(side);
+    this.finish(
+      hasMatingMaterial(this.chess, winner)
+        ? { result: winner === 'white' ? '1-0' : '0-1', reason: 'timeout' }
+        : { result: '1/2-1/2', reason: 'timeout-vs-insufficient' },
+    );
+  }
+
+  /** Returns true when the game ended. */
+  private checkStatus(): boolean {
+    const status = gameStatus(this.chess);
+    if (status.kind === 'playing') return false;
+    if (status.kind === 'checkmate') {
+      this.finish({ result: status.winner === 'white' ? '1-0' : '0-1', reason: 'checkmate' });
+    } else {
+      this.finish({ result: '1/2-1/2', reason: status.reason });
+    }
+    return true;
+  }
+
+  private finish(over: GameOver) {
+    const clocks = this.clockSnapshot();
+    if (this.clocks && clocks) {
+      this.clocks.white = Math.max(0, clocks.white);
+      this.clocks.black = Math.max(0, clocks.black);
+    }
+    this.over = over;
+    this.generation++;
+    clearTimeout(this.flagTimer);
+    this.send({ type: 'game.over', over, clocks: this.clockSnapshot() });
+  }
+
+  private async think(attempt = 0): Promise<void> {
+    const generation = ++this.generation;
+    this.searchGeneration = generation;
+    const side = this.turn;
+    const fen = this.chess.fen();
+    const budget = engineThinkTime({
+      timeControl: this.options.timeControl,
+      remainingMs: this.clockSnapshot()?.[side] ?? null,
+      ply: this.gamePlies,
+      random: this.random,
+    });
+    const started = Date.now();
+
+    let uci: string | null;
+    try {
+      uci = await this.engine.play(fen, {
+        elo: this.options.rating,
+        movetimeMs: Math.min(budget, MAX_SEARCH_MS),
+      });
+    } catch {
+      uci = null;
+    }
+    if (generation !== this.generation || this.over) return;
+    if (!uci || !this.isLegal(uci)) {
+      if (attempt === 0) return this.think(1);
+      this.searchGeneration = -1;
+      return this.send({ type: 'error', code: 'engine-unavailable' });
+    }
+
+    const wait = budget - (Date.now() - started);
+    if (wait > 0) await sleep(wait);
+    if (generation !== this.generation || this.over) return;
+    if (!this.applyMove(uci)) return;
+    this.send({ type: 'engine.move', uci, clocks: this.clockSnapshot() });
+    this.checkStatus();
+  }
+
+  private takeback() {
+    const moverOf = (index: number): Side =>
+      index % 2 === 0 ? this.startTurn : other(this.startTurn);
+
+    let index = this.moves.length - 1;
+    while (index >= this.setupPlies && moverOf(index) !== this.color) index--;
+    if (index < this.setupPlies) {
+      return this.send({ type: 'error', code: 'invalid-move' });
+    }
+
+    if (this.clocks && this.clockRunning) {
+      this.clocks[this.turn] -= Date.now() - this.turnStartedAt;
+    }
+    const increment = this.options.timeControl?.incrementMs ?? 0;
+    if (this.clocks && increment > 0) {
+      // Time spent stays spent, but the increments earned by the undone moves go back.
+      for (let ply = index; ply < this.moves.length; ply++) {
+        if (ply - this.setupPlies < 2) continue;
+        const mover = moverOf(ply);
+        this.clocks[mover] = Math.max(0, this.clocks[mover] - increment);
+      }
+    }
+    this.generation++;
+    this.moves = this.moves.slice(0, index);
+    this.chess = replay(this.options.startFen, this.moves).chess;
+    this.turnStartedAt = Date.now();
+    this.armFlagTimer();
+    this.send({ type: 'takeback.done', moves: [...this.moves], clocks: this.clockSnapshot() });
+  }
+
+  private async offerDraw() {
+    if (this.drawPending) return;
+    this.drawPending = true;
+    const fen = this.chess.fen();
+    const engineToMove = this.turn === this.engineSide;
+    try {
+      const cp = await this.engine.evaluate(fen);
+      if (this.over) return;
+      if (engineAcceptsDraw(engineToMove ? cp : -cp, this.gamePlies)) {
+        this.finish({ result: '1/2-1/2', reason: 'agreement' });
+      } else {
+        this.send({ type: 'draw.declined' });
+      }
+    } catch {
+      if (!this.over) this.send({ type: 'draw.declined' });
+    } finally {
+      this.drawPending = false;
+    }
+  }
+}

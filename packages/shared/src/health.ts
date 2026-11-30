@@ -9,6 +9,7 @@ export const healthResponseSchema = z.object({
   services: z.object({
     database: serviceStatusSchema,
     redis: serviceStatusSchema,
+    engine: serviceStatusSchema,
   }),
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;

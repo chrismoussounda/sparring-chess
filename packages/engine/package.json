@@ -9,5 +9,8 @@
   "scripts": {
     "typecheck": "tsc",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@sparring/shared": "workspace:*"
   }
 }

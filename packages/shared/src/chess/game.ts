@@ -1,4 +1,4 @@
-import { Chess, type Square } from 'chess.js';
+import { Chess, validateFen, type Square } from 'chess.js';
 
 export type Side = 'white' | 'black';
 
@@ -65,4 +65,35 @@ export function resultOf(status: GameStatus): '1-0' | '0-1' | '1/2-1/2' | '*' {
   if (status.kind === 'checkmate') return status.winner === 'white' ? '1-0' : '0-1';
   if (status.kind === 'draw') return '1/2-1/2';
   return '*';
+}
+
+/** Whether `fen` is a legal position: well formed, and the side that just moved is not left in check. */
+export function isValidFen(fen: string): boolean {
+  if (!validateFen(fen).ok) return false;
+  const chess = new Chess(fen);
+  const waiting = chess.turn() === 'w' ? 'b' : 'w';
+  const [king] = chess.findPiece({ type: 'k', color: waiting });
+  // Touching kings show up here too: each king attacks the other.
+  return king !== undefined && !chess.isAttacked(king, chess.turn());
+}
+
+/** Whether `side` could still mate by any legal sequence: decides the result when the other side flags. */
+export function hasMatingMaterial(chess: Chess, side: Side): boolean {
+  const color = side === 'white' ? 'w' : 'b';
+  const pieces = chess
+    .board()
+    .flat()
+    .filter((p): p is NonNullable<typeof p> => p !== null && p.type !== 'k');
+  const own = pieces.filter((p) => p.color === color);
+  const theirs = pieces.filter((p) => p.color !== color);
+  if (own.some((p) => p.type === 'p' || p.type === 'r' || p.type === 'q')) return true;
+  if (own.length === 0) return false;
+  if (own.every((p) => p.type === 'b')) {
+    const shade = chess.squareColor(own[0]!.square);
+    if (own.some((p) => chess.squareColor(p.square) !== shade)) return true;
+    // Bishops on one colour only mate when something can block a square of the other colour.
+    return theirs.some((p) => p.type !== 'b' || chess.squareColor(p.square) !== shade);
+  }
+  // A lone knight can only mate when the opponent has material to block its own king.
+  return own.length >= 2 || theirs.length > 0;
 }

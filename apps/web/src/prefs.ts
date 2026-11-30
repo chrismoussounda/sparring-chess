@@ -1,0 +1,57 @@
+import { useSyncExternalStore } from 'react';
+import { readStorage, writeStorage } from './storage.js';
+
+export interface Prefs {
+  /** Show the evaluation bar while a game is in progress. */
+  evalBar: boolean;
+  sound: boolean;
+  boardTheme: string;
+  pieceSet: string;
+}
+
+export const DEFAULT_PREFS: Prefs = {
+  evalBar: false,
+  sound: true,
+  boardTheme: 'brown',
+  pieceSet: 'cburnett',
+};
+
+const STORAGE_KEY = 'sparring.prefs';
+const listeners = new Set<() => void>();
+
+export function parsePrefs(raw: string | null): Prefs {
+  try {
+    const saved: unknown = JSON.parse(raw ?? 'null');
+    if (!saved || typeof saved !== 'object') return DEFAULT_PREFS;
+    const known = Object.fromEntries(
+      Object.entries(saved).filter(
+        ([key, value]) =>
+          key in DEFAULT_PREFS && typeof value === typeof DEFAULT_PREFS[key as keyof Prefs],
+      ),
+    );
+    return { ...DEFAULT_PREFS, ...known };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+let current = parsePrefs(readStorage(STORAGE_KEY));
+
+export function getPrefs(): Prefs {
+  return current;
+}
+
+export function setPrefs(patch: Partial<Prefs>) {
+  current = { ...current, ...patch };
+  writeStorage(STORAGE_KEY, JSON.stringify(current));
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function usePrefs(): Prefs {
+  return useSyncExternalStore(subscribe, getPrefs);
+}

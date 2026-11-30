@@ -1,93 +1,309 @@
-import type { Side } from '@sparring/shared';
-import { Link } from '@tanstack/react-router';
-import { useCallback, useEffect, useState } from 'react';
+import { formatTimeControl, gameStatus, resultOf, type Side } from '@sparring/shared';
+import { Chess } from 'chess.js';
+import type { DrawShape } from 'chessground/draw';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Board } from '../components/board/Board.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
+import { EvalBar } from '../components/EvalBar.js';
+import { GameOverLine } from '../components/GameOverLine.js';
+import { HintPanel } from '../components/HintPanel.js';
 import { MoveList } from '../components/MoveList.js';
-import { GameControls } from '../components/GameControls.js';
-import { GameStatusLine } from '../components/GameStatusLine.js';
-import { useGame } from '../game/useGame.js';
+import { MoveNavigation } from '../components/MoveNavigation.js';
+import { NewGameDialog } from '../components/NewGameDialog.js';
+import { PageHeader } from '../components/PageHeader.js';
+import { PgnButtons } from '../components/PgnButtons.js';
+import { PlayerBar } from '../components/PlayerBar.js';
+import { button, primaryButton } from '../components/ui.js';
+import { whiteScore } from '../engine/evaluation.js';
+import { buildHint } from '../engine/hints.js';
+import { useAnalysis } from '../engine/useAnalysis.js';
+import { buildPgn, pgnDate } from '../game/derive.js';
+import { clockTime, hasPlayerMove } from '../play/engineGame.js';
+import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
+import { loadSettings, saveSettings, type NewGameSettings } from '../play/settings.js';
+import { useEngineGame } from '../play/useEngineGame.js';
+import { useGameSounds } from '../play/useGameSounds.js';
+import { setPrefs, usePrefs } from '../prefs.js';
+import { playSound } from '../sound.js';
+
+const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
 export function PlayPage() {
   const { t } = useTranslation();
-  const game = useGame();
-  const { dispatch, ply, moves } = game;
-  const [orientation, setOrientation] = useState<Side>('white');
+  const { state, derived, actions } = useEngineGame();
+  const [settings, setSettings] = useState(loadSettings);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
+  const [hintCounter, setHintCounter] = useState(initialHints);
+  const prefs = usePrefs();
+  const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
 
-  const play = (from: string, to: string) => {
-    if (game.isPromotion(from, to)) setPromotion({ from, to });
-    else dispatch({ type: 'move', uci: from + to });
+  const { game, over } = state;
+  useGameSounds(game?.gameId, derived?.moves ?? [], over);
+  const livePly = state.moves.length;
+  const hints = game ? hintsAt(hintCounter, game.gameId, livePly) : initialHints;
+  const showEval = !!over || prefs.evalBar;
+  const hinting = !over && hints.level > 0 && !!derived?.isLive && derived.turn === game?.color;
+  const analysis = useAnalysis(derived && (showEval || hinting) ? derived.fen : null);
+  const hint = useMemo(
+    () =>
+      hinting && analysis?.done && derived
+        ? buildHint(derived.fen, { bestMove: null, lines: analysis.lines })
+        : null,
+    [hinting, analysis, derived],
+  );
+  const start = (next: NewGameSettings) => {
+    saveSettings(next);
+    setSettings(next);
+    if (actions.start(next)) setDialogOpen(false);
   };
 
+  const errorText =
+    state.error && !['invalid-move', 'not-your-turn', 'game-over'].includes(state.error)
+      ? t(`game.errors.${state.error}`, { defaultValue: t('game.errors.generic') })
+      : null;
+
+  if (!game || !derived) {
+    const restoring = state.connection !== 'open' && !state.error && !state.starting;
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 py-4">
+        <PageHeader title={t('play.title')} />
+        {restoring ? (
+          <p className="text-sm text-stone-500">{t('game.connecting')}</p>
+        ) : (
+          <NewGameDialog
+            initial={settings}
+            onStart={start}
+            busy={state.starting}
+            error={errorText}
+          />
+        )}
+      </main>
+    );
+  }
+
+  const color = game.color;
+  const orientation = flipped ? other(color) : color;
+  const playerToMove = derived.turn === color;
+  const canMove = !over && derived.isLive && playerToMove;
+  const engineName = t('engine.name', { rating: game.rating });
+  const gamePlies = state.moves.length - game.setupPlies;
+  const lowTimeMs = game.timeControl ? Math.min(20_000, game.timeControl.initialMs / 10) : 0;
+  const play = (from: string, to: string) => {
+    if (derived.isPromotion(from, to)) setPromotion({ from, to });
+    else actions.move(from + to);
+  };
+
+  const shapes: DrawShape[] = !hint
+    ? []
+    : hints.level >= 3
+      ? [{ orig: hint.from, dest: hint.to, brush: 'paleGreen' }]
+      : hints.level >= 2
+        ? [{ orig: hint.from, brush: 'yellow' }]
+        : [];
+  const topScore = analysis?.lines[0]?.score;
+  const evalScore = topScore ? whiteScore(topScore, derived.shownTurn) : null;
+  const shownResult = resultOf(gameStatus(new Chess(derived.fen)));
+
   const pickPromotion = (piece: PromotionPiece) => {
-    if (promotion) dispatch({ type: 'move', uci: promotion.from + promotion.to + piece });
+    if (promotion) actions.move(promotion.from + promotion.to + piece);
     setPromotion(null);
   };
 
-  const navigate = useCallback(
-    (target: number) => dispatch({ type: 'view', ply: target }),
-    [dispatch],
+  const bar = (side: Side) => (
+    <PlayerBar
+      name={side === color ? t('game.you') : engineName}
+      timeAt={state.clocks ? (now) => clockTime(state.clocks, state.clocksAt, side, now) : null}
+      running={state.clocks?.running === side}
+      active={!over && derived.turn === side}
+      lowTimeMs={lowTimeMs}
+      onLowTime={side === color ? () => playSound('lowTime') : undefined}
+    />
   );
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      const targets: Record<string, number> = {
-        ArrowLeft: ply - 1,
-        ArrowRight: ply + 1,
-        ArrowUp: 0,
-        ArrowDown: moves.length,
-      };
-      const target = targets[e.key];
-      if (target === undefined) return;
-      e.preventDefault();
-      navigate(target);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [ply, moves.length, navigate]);
-
-  const playing = game.isLive && game.status.kind === 'playing';
+  const pgn = () =>
+    buildPgn(
+      derived.chess,
+      {
+        Event: 'Sparring',
+        Site: window.location.origin,
+        Date: pgnDate(),
+        White: color === 'white' ? 'Player' : `Stockfish ${game.rating}`,
+        Black: color === 'black' ? 'Player' : `Stockfish ${game.rating}`,
+        TimeControl: game.timeControl
+          ? `${game.timeControl.initialMs / 1000}+${game.timeControl.incrementMs / 1000}`
+          : '-',
+        ...(over && { Termination: over.reason }),
+      },
+      over?.result ?? '*',
+    );
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
-      <div className="relative w-full md:max-w-[min(80vh,640px)]">
-        <Board
-          fen={game.fen}
-          orientation={orientation}
-          turn={game.turn}
-          movable={playing ? 'both' : undefined}
-          dests={game.dests}
-          lastMove={game.lastMove}
-          check={game.inCheck}
-          onMove={play}
-        />
-        {promotion && (
-          <PromotionDialog
-            color={game.turn}
-            onPick={pickPromotion}
-            onCancel={() => setPromotion(null)}
-          />
-        )}
+    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-2 px-4 py-3">
+      <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4">
+        <div className="w-full md:max-w-[min(80vh,640px)]">
+          {bar(other(orientation))}
+          <div className="flex gap-1.5">
+            {showEval && (
+              <EvalBar
+                score={evalScore}
+                result={shownResult === '*' ? undefined : shownResult}
+                orientation={orientation}
+              />
+            )}
+            <div className="relative min-w-0 flex-1">
+              <Board
+                fen={derived.fen}
+                orientation={orientation}
+                turn={derived.shownTurn}
+                movable={canMove ? color : undefined}
+                dests={derived.dests}
+                lastMove={derived.lastMove}
+                check={derived.inCheck}
+                shapes={shapes}
+                onMove={play}
+              />
+              {promotion && (
+                <PromotionDialog
+                  color={color}
+                  onPick={pickPromotion}
+                  onCancel={() => setPromotion(null)}
+                />
+              )}
+            </div>
+          </div>
+          {bar(orientation)}
+        </div>
+
+        <aside className="flex w-full flex-col gap-3 md:w-72">
+          <p
+            className="rounded-md bg-stone-200 px-3 py-2 text-sm dark:bg-stone-800"
+            aria-live="polite"
+          >
+            {state.connection !== 'open' ? (
+              t('game.offline')
+            ) : over ? (
+              <GameOverLine over={over} color={color} />
+            ) : state.drawPending ? (
+              t('game.drawOffered')
+            ) : state.drawDeclined ? (
+              t('game.drawDeclined')
+            ) : playerToMove ? (
+              t('game.yourMove')
+            ) : (
+              t('engine.thinking')
+            )}
+          </p>
+          {errorText && (
+            <p role="alert" className="text-sm text-red-600">
+              {errorText}
+            </p>
+          )}
+
+          {!over && (
+            <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
+          )}
+          {over && hints.used > 0 && (
+            <p className="text-sm text-stone-500">{t('hints.used', { count: hints.used })}</p>
+          )}
+
+          <MoveList moves={derived.moves} ply={derived.ply} onSelect={navigate} />
+          <MoveNavigation ply={derived.ply} last={derived.moves.length} onNavigate={navigate} />
+
+          {over ? (
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className={primaryButton} onClick={() => start(settings)}>
+                {t('game.rematch')}
+              </button>
+              <button type="button" className={button} onClick={() => setDialogOpen(true)}>
+                {t('play.newGame')}
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-2">
+              {settings.takebacks && (
+                <button
+                  type="button"
+                  className={button}
+                  onClick={actions.takeback}
+                  disabled={state.takebackPending || !hasPlayerMove(game, state.moves)}
+                >
+                  {t('play.takeback')}
+                </button>
+              )}
+              <button
+                type="button"
+                className={button}
+                onClick={actions.offerDraw}
+                disabled={state.drawPending || gamePlies < 2}
+              >
+                {t('game.offerDraw')}
+              </button>
+              <button
+                type="button"
+                className={`${button} ${confirmResign ? 'border-red-600 text-red-600' : ''}`}
+                onClick={() => {
+                  if (!confirmResign) {
+                    setConfirmResign(true);
+                    setTimeout(() => setConfirmResign(false), 3000);
+                    return;
+                  }
+                  setConfirmResign(false);
+                  actions.resign();
+                }}
+              >
+                {confirmResign ? t('game.confirmResign') : t('game.resign')}
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            {!over && (
+              <button
+                type="button"
+                className={button}
+                onClick={() => setHintCounter(nextHint(hints, game.gameId, livePly))}
+                disabled={hints.level === 3 || !playerToMove || !derived.isLive}
+              >
+                {hints.level === 0 ? t('hints.button') : t('hints.more')}
+              </button>
+            )}
+            {!over && (
+              <button
+                type="button"
+                className={button}
+                aria-pressed={prefs.evalBar}
+                onClick={() => setPrefs({ evalBar: !prefs.evalBar })}
+              >
+                {prefs.evalBar ? t('play.hideEval') : t('play.showEval')}
+              </button>
+            )}
+            <button type="button" className={button} onClick={() => setFlipped((f) => !f)}>
+              {t('play.flip')}
+            </button>
+            {!over && (
+              <button type="button" className={button} onClick={() => setDialogOpen(true)}>
+                {t('play.newGame')}
+              </button>
+            )}
+            <PgnButtons pgn={pgn} disabled={derived.moves.length === 0} />
+          </div>
+        </aside>
       </div>
 
-      <aside className="flex w-full flex-col gap-3 md:w-72">
-        <div className="flex items-center justify-between">
-          <Link to="/" className="text-lg font-bold">
-            Sparring
-          </Link>
-          <span className="text-sm text-stone-500">{t('play.title')}</span>
-        </div>
-        <GameStatusLine status={game.status} turn={game.turn} />
-        <MoveList moves={moves} ply={ply} onSelect={navigate} />
-        <GameControls
-          game={game}
-          onFlip={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-          onNavigate={navigate}
+      {dialogOpen && (
+        <NewGameDialog
+          initial={settings}
+          onStart={start}
+          onCancel={() => setDialogOpen(false)}
+          busy={state.starting}
+          error={errorText}
         />
-      </aside>
+      )}
     </main>
   );
 }

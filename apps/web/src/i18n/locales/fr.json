@@ -2,7 +2,8 @@
   "tagline": "Un partenaire qui pense à voix haute.",
   "language": "Langue",
   "home": {
-    "play": "Jouer"
+    "play": "Jouer",
+    "board": "Échiquier libre"
   },
   "server": {
     "label": "Serveur",
@@ -34,7 +35,7 @@
     }
   },
   "play": {
-    "title": "Partie libre",
+    "title": "Jouer contre le moteur",
     "promoteTo": "Promouvoir en",
     "navigation": "Navigation dans les coups",
     "first": "Premier coup",
@@ -46,6 +47,143 @@
     "copyPgn": "Copier le PGN",
     "copied": "Copié !",
     "downloadPgn": "Télécharger le PGN",
-    "newGame": "Nouvelle partie"
+    "newGame": "Nouvelle partie",
+    "showEval": "Afficher l'évaluation",
+    "hideEval": "Masquer l'évaluation"
+  },
+  "board": {
+    "title": "Partie libre"
+  },
+  "newGame": {
+    "title": "Nouvelle partie",
+    "strength": "Niveau de l'adversaire",
+    "rating": "{{rating}} Elo",
+    "presets": {
+      "beginner": "Débutant",
+      "club": "Club",
+      "strong": "Fort",
+      "master": "Maître"
+    },
+    "color": "Votre couleur",
+    "colors": {
+      "white": "Blancs",
+      "random": "Au hasard",
+      "black": "Noirs"
+    },
+    "timeControl": "Cadence",
+    "untimed": "Aucune",
+    "custom": "Perso",
+    "minutes": "Minutes",
+    "increment": "Incrément (secondes)",
+    "start": "Position de départ",
+    "standard": "Normale",
+    "opening": "Ouverture",
+    "fen": "FEN",
+    "fenPlaceholder": "Collez une FEN",
+    "invalidFen": "Cette FEN ne décrit pas une position valide.",
+    "takebacks": "Autoriser les reprises",
+    "play": "Jouer",
+    "cancel": "Annuler"
+  },
+  "openings": {
+    "italian": "Partie italienne",
+    "ruy-lopez": "Partie espagnole",
+    "scotch": "Partie écossaise",
+    "petrov": "Défense Petrov",
+    "vienna": "Partie viennoise",
+    "kings-gambit": "Gambit du roi",
+    "sicilian": "Défense sicilienne",
+    "french": "Défense française",
+    "caro-kann": "Défense Caro-Kann",
+    "scandinavian": "Défense scandinave",
+    "pirc": "Défense Pirc",
+    "queens-gambit-declined": "Gambit dame refusé",
+    "queens-gambit-accepted": "Gambit dame accepté",
+    "london": "Système de Londres",
+    "kings-indian": "Défense est-indienne",
+    "dutch": "Défense hollandaise",
+    "english": "Ouverture anglaise"
+  },
+  "engine": {
+    "name": "Stockfish {{rating}}",
+    "thinking": "Le moteur réfléchit…"
+  },
+  "game": {
+    "you": "Vous",
+    "yourMove": "À vous de jouer.",
+    "resign": "Abandonner",
+    "confirmResign": "Vraiment abandonner ?",
+    "offerDraw": "Proposer nulle",
+    "drawOffered": "Nulle proposée. Le moteur réfléchit…",
+    "drawDeclined": "Le moteur refuse la nulle.",
+    "rematch": "Revanche",
+    "connecting": "Connexion au serveur…",
+    "offline": "Connexion perdue. Reconnexion en cours…",
+    "over": {
+      "checkmate": {
+        "win": "Échec et mat. Vous avez gagné !",
+        "loss": "Échec et mat. Le moteur gagne."
+      },
+      "resign": {
+        "loss": "Vous avez abandonné."
+      },
+      "timeout": {
+        "win": "Le moteur n'a plus de temps. Vous avez gagné !",
+        "loss": "Vous n'avez plus de temps."
+      },
+      "draw": {
+        "stalemate": "Pat : la partie est nulle.",
+        "insufficient-material": "Nulle : aucun camp ne peut mater.",
+        "threefold": "Nulle par triple répétition.",
+        "fifty-move": "Nulle par la règle des cinquante coups.",
+        "agreement": "Nulle d'un commun accord.",
+        "timeout-vs-insufficient": "Le temps est écoulé, mais l'adversaire ne peut pas mater : partie nulle."
+      }
+    },
+    "errors": {
+      "engine-unavailable": "Le moteur n'est pas disponible pour le moment. Réessayez dans un instant.",
+      "invalid-position": "Cette position ne peut pas être jouée.",
+      "busy": "Le serveur est occupé. Réessayez dans un instant.",
+      "game-not-found": "Cette partie a expiré.",
+      "game-taken": "Cette partie est maintenant ouverte dans un autre onglet.",
+      "generic": "Une erreur s'est produite."
+    }
+  },
+  "hints": {
+    "button": "Indice",
+    "more": "Plus d'aide",
+    "thinking": "J'étudie la position…",
+    "tactic": "Il y a une tactique dans cette position.",
+    "quiet": "Pas de tactique ici. Améliorez votre pièce la plus mal placée.",
+    "piece": "Regardez votre {{piece}}.",
+    "best": "Meilleur coup : {{san}}.",
+    "used_one": "{{count}} indice utilisé",
+    "used_other": "{{count}} indices utilisés",
+    "pieces": {
+      "p": "pion",
+      "n": "cavalier",
+      "b": "fou",
+      "r": "tour",
+      "q": "dame",
+      "k": "roi"
+    }
+  },
+  "settings": {
+    "mute": "Couper le son",
+    "open": "Réglages",
+    "title": "Réglages",
+    "board": "Échiquier",
+    "pieces": "Pièces",
+    "game": "Pendant la partie",
+    "sound": "Sons",
+    "evalBar": "Afficher la barre d'évaluation",
+    "close": "Terminé",
+    "boardThemes": {
+      "brown": "Marron",
+      "blue": "Bleu",
+      "green": "Vert",
+      "grey": "Gris",
+      "purple": "Violet"
+    }
   }
 }
