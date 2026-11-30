@@ -1,3 +1,4 @@
+import { winPercent } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
 import { allowedMoves, buildMoveReport, type MoveContext } from './report.js';
 import { templateComment } from './templates.js';
@@ -27,6 +28,25 @@ describe('buildMoveReport', () => {
     expect(allowedMoves(r)).toEqual(['d3', 'Qxf7#', 'Nxh5', 'g4']);
   });
 
+  it('grades a move that ends the game', () => {
+    const mate = report({
+      fen: scholar,
+      played: 'h5f7',
+      linesBefore: [{ moves: ['h5f7'], score: { mate: 1 } }],
+      linesAfter: [],
+    });
+    expect(mate.scoreAfter).toEqual({ mate: 1 });
+    expect(mate.classification.class).toBe('best');
+    const stalemate = report({
+      fen: '7k/8/5Q2/8/8/8/8/K7 w - - 0 1',
+      played: 'f6f7',
+      linesBefore: [{ moves: ['f6g6'], score: { mate: 5 } }],
+      linesAfter: [],
+    });
+    expect(winPercent(stalemate.scoreAfter)).toBe(50);
+    expect(stalemate.classification.class).toBe('missed-win');
+  });
+
   it('returns null without engine lines', () => {
     expect(
       buildMoveReport({ fen: scholar, played: 'd2d3', linesBefore: [], linesAfter: [] }),
@@ -54,9 +74,11 @@ describe('templateComment', () => {
       linesAfter: [{ moves: ['d6e5'], score: { cp: 0 } }],
     });
     expect(templateComment(r, 'en')).toBe(
-      'Ne5 leaves your knight on e5 without enough protection, and dxe5 wins it. Before each move, check what your opponent can take.',
+      'Ne5 leaves your knight on e5 without enough protection, and the reply dxe5 wins it. Before each move, check what your opponent can take.',
     );
-    expect(templateComment(r, 'fr')).toMatch(/^Ce5 laisse ton cavalier en e5 .* dxe5 le gagne\./);
+    expect(templateComment(r, 'fr')).toMatch(
+      /^Ce5 laisse ton cavalier en e5 .* la réponse dxe5 le gagne\./,
+    );
   });
 
   it('points out a free piece left on the board', () => {

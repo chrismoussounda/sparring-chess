@@ -52,7 +52,7 @@ const PHRASES: Record<Language, Phrases> = {
     allowedMate: (played, n, line) =>
       `After ${played}, your opponent has a forced mate in ${n}: ${line}.`,
     leftHanging: (played, piece, square, reply) =>
-      `${played} leaves ${piece.your} on ${square} without enough protection, and ${reply} wins ${piece.it}. Before each move, check what your opponent can take.`,
+      `${played} leaves ${piece.your} on ${square} without enough protection, and the reply ${reply} wins ${piece.it}. Before each move, check what your opponent can take.`,
     missedCapture: (best, piece, square) =>
       `${best} wins ${piece} on ${square}, which nothing defends. Always look for free pieces first.`,
     best: (played) => `${played} is the best move.`,
@@ -65,7 +65,7 @@ const PHRASES: Record<Language, Phrases> = {
     allowedMate: (played, n, line) =>
       `Après ${played}, ton adversaire a un mat forcé en ${n} : ${line}.`,
     leftHanging: (played, piece, square, reply) =>
-      `${played} laisse ${piece.your} en ${square} sans protection suffisante, et ${reply} ${piece.it} gagne. Avant chaque coup, regarde ce que ton adversaire peut prendre.`,
+      `${played} laisse ${piece.your} en ${square} sans protection suffisante, et la réponse ${reply} ${piece.it} gagne. Avant chaque coup, regarde ce que ton adversaire peut prendre.`,
     missedCapture: (best, piece, square) =>
       `${best} gagne ${piece} en ${square}, que rien ne défend. Cherche toujours d'abord les pièces gratuites.`,
     best: (played) => `${played} est le meilleur coup.`,

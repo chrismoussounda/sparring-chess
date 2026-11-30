@@ -82,16 +82,24 @@ function motifLine(fen: string, moves: readonly string[]): Motif[] {
   }
 }
 
+/** The engine has nothing to analyse once a move ends the game. */
+function finalLine(chess: Chess): EngineLine | undefined {
+  if (chess.isCheckmate()) return { moves: [], score: { mate: -1 } };
+  if (chess.isStalemate() || chess.isInsufficientMaterial()) return { moves: [], score: { cp: 0 } };
+  return undefined;
+}
+
 export function buildMoveReport(context: MoveContext): MoveReport | null {
   const { fen, played } = context;
   const playedFacts = moveFacts(fen, played);
   const top = context.linesBefore[0];
-  const answer = context.linesAfter[0];
-  if (!playedFacts || !top || !answer) return null;
+  if (!playedFacts || !top) return null;
 
   const chess = new Chess(fen);
   chess.move({ from: played.slice(0, 2), to: played.slice(2, 4), promotion: played[4] });
   const fenAfter = chess.fen();
+  const answer = context.linesAfter[0] ?? finalLine(chess);
+  if (!answer) return null;
   const color: Side = chess.turn() === 'w' ? 'black' : 'white';
   const bestUci = top.moves[0] ?? null;
   const scoreBefore = top.score;
