@@ -50,6 +50,9 @@ importers:
       '@fastify/websocket':
         specifier: ^11.3.7
         version: 11.3.7
+      '@sparring/coach':
+        specifier: workspace:*
+        version: link:../../packages/coach
       '@sparring/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -59,12 +62,12 @@ importers:
       '@sparring/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@sparring/tactics':
+        specifier: workspace:*
+        version: link:../../packages/tactics
       chess.js:
         specifier: ^1.4.0
         version: 1.4.0
-      drizzle-orm:
-        specifier: ^0.45.4
-        version: 0.45.4(@opentelemetry/api@1.10.0)(postgres@4.2.0)
       fastify:
         specifier: ^5.12.8
         version: 5.12.8

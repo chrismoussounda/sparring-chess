@@ -1,9 +1,20 @@
 import { z } from 'zod';
+import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
+import { MOVE_CLASSES } from '../eval/classify.js';
+import { SUPPORTED_LANGUAGES } from '../i18n.js';
 import { MAX_RATING, MIN_RATING } from './strength.js';
 import { timeControlSchema } from './time-control.js';
 
 const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
 const side = z.enum(['white', 'black']);
+
+export const coachSettingsSchema = z.object({
+  level: coachLevelSchema,
+  tone: coachToneSchema,
+  lang: z.enum(SUPPORTED_LANGUAGES),
+});
+export type CoachSettings = z.infer<typeof coachSettingsSchema>;
+export const COACH_OFF: CoachSettings = { level: 'off', tone: 'encouraging', lang: 'en' };
 
 export const gameStartSchema = z.object({
   type: z.literal('game.start'),
@@ -14,6 +25,7 @@ export const gameStartSchema = z.object({
   startFen: z.string().max(100).optional(),
   /** Moves played from startFen before the game begins, e.g. an opening line. */
   moves: z.array(uci).max(60).default([]),
+  coach: coachSettingsSchema.default(COACH_OFF),
 });
 export type GameStart = z.input<typeof gameStartSchema>;
 
@@ -28,6 +40,12 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('takeback') }),
   z.object({ type: z.literal('resign') }),
   z.object({ type: z.literal('draw.offer') }),
+  z.object({ type: z.literal('coach.settings'), coach: coachSettingsSchema }),
+  z.object({
+    type: z.literal('coach.ask'),
+    id: z.string().min(1).max(32),
+    question: z.string().trim().min(1).max(500),
+  }),
 ]);
 export type ClientMessage = z.input<typeof clientMessageSchema>;
 
@@ -63,6 +81,30 @@ export const gameOverSchema = z.object({
 });
 export type GameOver = z.infer<typeof gameOverSchema>;
 
+export const moveReviewSchema = z.object({
+  /** 1-based index of the move in the game's move list, setup moves included. */
+  ply: z.number().int().positive(),
+  class: z.enum(MOVE_CLASSES),
+  /** Win chances of the mover before and after the move, 0–100. */
+  winBefore: z.number(),
+  winAfter: z.number(),
+  accuracy: z.number(),
+  best: uci.nullable(),
+  bestSan: z.string().nullable(),
+});
+export type MoveReview = z.infer<typeof moveReviewSchema>;
+
+export const coachSourceSchema = z.enum(['template', 'cache', 'llm', 'facts']);
+export const coachMessageSchema = z.object({
+  /** `ply-<n>` for a move comment, the client's id for an answer. */
+  id: z.string(),
+  ply: z.number().int().positive().nullable(),
+  question: z.string().nullable(),
+  text: z.string(),
+  source: coachSourceSchema,
+});
+export type CoachMessage = z.infer<typeof coachMessageSchema>;
+
 export const gameSnapshotSchema = z.object({
   gameId: z.string(),
   color: side,
@@ -74,6 +116,9 @@ export const gameSnapshotSchema = z.object({
   moves: z.array(uci),
   clocks: clocksSchema,
   over: gameOverSchema.nullable(),
+  coach: coachSettingsSchema,
+  reviews: z.array(moveReviewSchema),
+  comments: z.array(coachMessageSchema),
 });
 export type GameSnapshot = z.infer<typeof gameSnapshotSchema>;
 
@@ -99,5 +144,14 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('draw.declined') }),
   z.object({ type: z.literal('game.over'), over: gameOverSchema, clocks: clocksSchema }),
   z.object({ type: z.literal('error'), code: errorCodeSchema }),
+  z.object({ type: z.literal('move.review'), review: moveReviewSchema }),
+  z.object({
+    type: z.literal('coach.delta'),
+    id: z.string(),
+    ply: z.number().int().positive().nullable(),
+    question: z.string().nullable(),
+    text: z.string(),
+  }),
+  z.object({ type: z.literal('coach.done'), message: coachMessageSchema }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;

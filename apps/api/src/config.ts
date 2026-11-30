@@ -10,6 +10,12 @@ const configSchema = z.object({
   REDIS_URL: z.string().url(),
   STOCKFISH_PATH: z.string().default('../../.engines/stockfish'),
   ENGINE_POOL_LIVE: z.coerce.number().int().positive().default(2),
+  COACH_ANALYSIS_DEPTH: z.coerce.number().int().min(6).max(30).default(14),
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  COACH_MODEL_FAST: z.string().default('claude-haiku-5-5'),
+  COACH_MODEL_DEEP: z.string().default('claude-sonnet-5-5'),
+  COACH_MESSAGES_PER_PLAYER: z.coerce.number().int().nonnegative().default(20),
+  COACH_DAILY_TOKEN_CAP: z.coerce.number().int().nonnegative().default(2_000_000),
 });
 
 export type Config = z.infer<typeof configSchema>;

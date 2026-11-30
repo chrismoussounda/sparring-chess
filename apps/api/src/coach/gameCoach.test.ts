@@ -1,0 +1,129 @@
+import { Coach, CoachBudget, MemoryStore, type EngineLine } from '@sparring/coach';
+import type { CoachSettings, ServerMessage } from '@sparring/shared';
+import { Chess } from 'chess.js';
+import { describe, expect, it } from 'vitest';
+import { GameCoach, type LineEngine } from './gameCoach.js';
+
+/** Scripted lines by position; any other position gets its first legal move at 0.00. */
+function fakeEngine(script: Record<string, EngineLine[]> = {}): LineEngine {
+  return {
+    lines: async (fen) => {
+      const key = fen.split(' ').slice(0, 4).join(' ');
+      const scripted = script[key];
+      if (scripted) return scripted;
+      const move = new Chess(fen).moves({ verbose: true })[0];
+      return move ? [{ moves: [move.lan], score: { cp: 0 } }] : [];
+    },
+  };
+}
+
+const coachService = () => {
+  const store = new MemoryStore();
+  return new Coach({
+    model: null,
+    budget: new CoachBudget(store, { messagesPerPlayer: 20, tokensPerDay: 1000 }),
+    cache: store,
+    models: { fast: 'fast', deep: 'deep' },
+  });
+};
+
+function setup(level: CoachSettings['level'], script?: Record<string, EngineLine[]>) {
+  const messages: ServerMessage[] = [];
+  const coach = new GameCoach(
+    { level, tone: 'neutral', lang: 'en' },
+    {
+      engine: fakeEngine(script),
+      coach: coachService(),
+      subject: 'test',
+      rating: 1200,
+      send: (m) => messages.push(m),
+    },
+  );
+  return { coach, messages };
+}
+
+const knight = '4k3/8/3p4/8/8/5N2/8/4K3 w - - 0 1';
+const blunderScript = {
+  '4k3/8/3p4/8/8/5N2/8/4K3 w - -': [{ moves: ['f3d4'], score: { cp: 300 } }],
+  '4k3/8/3p4/4N3/8/8/8/4K3 b - -': [{ moves: ['d6e5'], score: { cp: 0 } }],
+};
+
+describe('GameCoach', () => {
+  it('reviews a player move and explains a blunder', async () => {
+    const { coach, messages } = setup('mistakes', blunderScript);
+    coach.moved({ fenBefore: knight, uci: 'f3e5', ply: 1, byPlayer: true });
+    await coach.idle();
+    expect(messages[0]).toMatchObject({
+      type: 'move.review',
+      review: { ply: 1, class: 'blunder', best: 'f3d4', bestSan: 'Nd4' },
+    });
+    expect(messages[1]).toMatchObject({
+      type: 'coach.done',
+      message: { id: 'ply-1', ply: 1, source: 'template' },
+    });
+    expect(coach.snapshot().reviews).toHaveLength(1);
+    expect(coach.snapshot().comments).toHaveLength(1);
+  });
+
+  it('only reviews good moves when coaching mistakes', async () => {
+    const { coach, messages } = setup('mistakes');
+    coach.moved({ fenBefore: knight, uci: 'f3d4', ply: 1, byPlayer: true });
+    await coach.idle();
+    expect(messages.map((m) => m.type)).toEqual(['move.review']);
+  });
+
+  it('stays silent when off, and explains the opponent when thinking aloud', async () => {
+    const off = setup('off');
+    off.coach.moved({ fenBefore: knight, uci: 'f3e5', ply: 1, byPlayer: true });
+    await off.coach.idle();
+    expect(off.messages).toEqual([]);
+
+    const aloud = setup('think-aloud');
+    const fen = '4k3/8/3p4/4N3/8/8/8/4K3 b - - 0 1';
+    aloud.coach.moved({ fenBefore: fen, uci: 'd6e5', ply: 2, byPlayer: false });
+    await aloud.coach.idle();
+    expect(aloud.messages).toEqual([
+      {
+        type: 'coach.done',
+        message: {
+          id: 'ply-2',
+          ply: 2,
+          question: null,
+          text: 'dxe5 makes no direct threat. Ask yourself what it prepares.',
+          source: 'facts',
+        },
+      },
+    ]);
+  });
+
+  it('drops work on moves that were taken back', async () => {
+    const { coach, messages } = setup('every', blunderScript);
+    coach.moved({ fenBefore: knight, uci: 'f3e5', ply: 1, byPlayer: true });
+    coach.truncate(0);
+    await coach.idle();
+    expect(messages).toEqual([]);
+    expect(coach.snapshot()).toMatchObject({ reviews: [], comments: [] });
+  });
+
+  it('answers a question, analysing the moves it names', async () => {
+    const lines: string[] = [];
+    const engine = fakeEngine();
+    const messages: ServerMessage[] = [];
+    const coach = new GameCoach(
+      { level: 'every', tone: 'neutral', lang: 'en' },
+      {
+        engine: { lines: (fen, n) => (lines.push(fen), engine.lines(fen, n)) },
+        coach: coachService(),
+        subject: 'test',
+        rating: 1200,
+        send: (m) => messages.push(m),
+      },
+    );
+    await coach.ask('q1', 'Why not Nc6?', '4k3/8/3p4/4N3/8/8/8/4K3 w - - 0 1', ['Ne5']);
+    expect(lines).toHaveLength(2);
+    expect(messages.at(-1)).toMatchObject({
+      type: 'coach.done',
+      message: { id: 'q1', ply: null, question: 'Why not Nc6?', source: 'facts' },
+    });
+  });
+});

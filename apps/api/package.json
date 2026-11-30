@@ -13,11 +13,12 @@
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/websocket": "^11.3.7",
+    "@sparring/coach": "workspace:*",
     "@sparring/db": "workspace:*",
     "@sparring/engine": "workspace:*",
     "@sparring/shared": "workspace:*",
+    "@sparring/tactics": "workspace:*",
     "chess.js": "^1.4.0",
-    "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "ioredis": "^6.1.0",
     "zod": "^4.6.7"

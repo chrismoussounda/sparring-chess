@@ -16,17 +16,24 @@ import {
   type Side,
   type TimeControl,
 } from '@sparring/shared';
+import type { Coach } from '@sparring/coach';
+import { COACH_OFF, type CoachSettings } from '@sparring/shared';
 import type { Chess } from 'chess.js';
 import type { z } from 'zod';
+import { GameCoach, type LineEngine } from '../coach/gameCoach.js';
 import { engineAcceptsDraw, engineThinkTime, MAX_SEARCH_MS } from './decisions.js';
 import type { PlayEngine } from './engine.js';
 
-export type StartOptions = Omit<z.output<typeof gameStartSchema>, 'type'>;
+export type StartOptions = Omit<z.output<typeof gameStartSchema>, 'type' | 'coach'> & {
+  coach?: CoachSettings;
+};
 export type SessionMessage =
   | { type: 'move'; uci: string; clockMs?: number }
   | { type: 'takeback' }
   | { type: 'resign' }
-  | { type: 'draw.offer' };
+  | { type: 'draw.offer' }
+  | { type: 'coach.settings'; coach: CoachSettings }
+  | { type: 'coach.ask'; id: string; question: string };
 
 /** How much of the client's own clock reading is trusted over the server's, to absorb network lag. */
 export const MAX_LAG_MS = 1000;
@@ -34,9 +41,17 @@ export const MAX_LAG_MS = 1000;
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+export interface SessionCoachDeps {
+  service: Coach;
+  engine: LineEngine;
+  /** Who the coach's daily quota is counted for. */
+  subject: string;
+}
+
 export interface SessionDeps {
   engine: PlayEngine;
   random?: () => number;
+  coach?: SessionCoachDeps | null;
 }
 
 export class PlaySession {
@@ -55,14 +70,27 @@ export class PlaySession {
   private readonly startTurn: Side;
   private listener: ((message: ServerMessage) => void) | null = null;
   private readonly random: () => number;
+  private readonly coach: GameCoach | null;
+  private coachSettings: CoachSettings;
 
   private constructor(
     private readonly options: StartOptions & { startFen: string },
     private readonly setupPlies: number,
     private readonly engine: PlayEngine,
     random: (() => number) | undefined,
+    coach: SessionCoachDeps | null,
   ) {
     this.random = random ?? Math.random;
+    this.coachSettings = options.coach ?? COACH_OFF;
+    this.coach = coach
+      ? new GameCoach(this.coachSettings, {
+          engine: coach.engine,
+          coach: coach.service,
+          subject: coach.subject,
+          rating: options.rating,
+          send: (message) => this.send(message),
+        })
+      : null;
     this.color =
       options.color === 'random' ? (this.random() < 0.5 ? 'white' : 'black') : options.color;
     this.startTurn = sideOf(replay(options.startFen, []).chess.turn());
@@ -89,6 +117,7 @@ export class PlaySession {
       options.moves.length,
       deps.engine,
       deps.random,
+      deps.coach ?? null,
     );
   }
 
@@ -131,6 +160,12 @@ export class PlaySession {
     this.detach();
     clearTimeout(this.flagTimer);
     this.generation++;
+    this.coach?.dispose();
+  }
+
+  /** Waits for the coach to finish with the moves played so far (tests). */
+  coachIdle(): Promise<void> {
+    return this.coach?.idle() ?? Promise.resolve();
   }
 
   snapshot(): GameSnapshot {
@@ -144,10 +179,19 @@ export class PlaySession {
       moves: [...this.moves],
       clocks: this.clockSnapshot(),
       over: this.over,
+      ...(this.coach?.snapshot() ?? { coach: this.coachSettings, reviews: [], comments: [] }),
     };
   }
 
   handle(message: SessionMessage) {
+    if (message.type === 'coach.settings') {
+      this.coachSettings = message.coach;
+      return this.coach?.configure(message.coach);
+    }
+    if (message.type === 'coach.ask') {
+      const history = replay(this.options.startFen, this.moves).moves.map((m) => m.san);
+      return void this.coach?.ask(message.id, message.question, this.chess.fen(), history);
+    }
     if (this.over) return this.send({ type: 'error', code: 'game-over' });
     switch (message.type) {
       case 'move':
@@ -211,8 +255,15 @@ export class PlaySession {
       }
       this.clocks[side] = remaining + (this.options.timeControl?.incrementMs ?? 0);
     }
+    const fenBefore = this.chess.fen();
     this.chess.move(parseUci(uci));
     this.moves.push(uci);
+    this.coach?.moved({
+      fenBefore,
+      uci,
+      ply: this.moves.length,
+      byPlayer: side === this.color,
+    });
     this.turnStartedAt = Date.now();
     this.armFlagTimer();
     return true;
@@ -329,6 +380,7 @@ export class PlaySession {
     }
     this.generation++;
     this.moves = this.moves.slice(0, index);
+    this.coach?.truncate(this.moves.length);
     this.chess = replay(this.options.startFen, this.moves).chess;
     this.turnStartedAt = Date.now();
     this.armFlagTimer();

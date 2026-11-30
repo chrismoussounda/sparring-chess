@@ -13,6 +13,9 @@ const snapshot: GameSnapshot = {
   moves: [],
   clocks: { white: 60_000, black: 60_000, running: null },
   over: null,
+  coach: { level: 'off', tone: 'encouraging', lang: 'en' },
+  reviews: [],
+  comments: [],
 };
 
 const started = engineGameReducer(initialEngineGame, {

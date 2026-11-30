@@ -130,6 +130,10 @@ function serverReducer(
         takebackPending: false,
         drawPending: false,
       };
+    case 'move.review':
+    case 'coach.delta':
+    case 'coach.done':
+      return state;
   }
 }
 
