@@ -12,6 +12,9 @@
   },
   "dependencies": {
     "@sparring/shared": "workspace:*",
+    "@tanstack/react-router": "^1.170.46",
+    "chess.js": "^1.4.0",
+    "chessground": "^9.2.1",
     "i18next": "^27.2.10",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

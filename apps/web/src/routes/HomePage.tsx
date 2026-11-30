@@ -1,7 +1,8 @@
 import { SUPPORTED_LANGUAGES } from '@sparring/shared';
 import { useEffect, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { fetchHealth } from './api.js';
+import { fetchHealth } from '../api.js';
 
 type ServerState = 'checking' | 'ok' | 'degraded' | 'offline';
 
@@ -26,14 +27,21 @@ function useServerState(): ServerState {
   return state;
 }
 
-export function App() {
+export function HomePage() {
   const { t, i18n } = useTranslation();
   const server = useServerState();
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-stone-50 px-4 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4">
       <h1 className="text-4xl font-bold tracking-tight">Sparring</h1>
       <p className="text-center text-lg text-stone-600 dark:text-stone-400">{t('tagline')}</p>
+
+      <Link
+        to="/play"
+        className="rounded-lg bg-stone-900 px-6 py-3 font-semibold text-stone-50 hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300"
+      >
+        {t('home.play')}
+      </Link>
 
       <div className="flex gap-2" role="group" aria-label={t('language')}>
         {SUPPORTED_LANGUAGES.map((lng) => (
@@ -51,7 +59,7 @@ export function App() {
 
       <p className="flex items-center gap-2 text-sm text-stone-500" aria-live="polite">
         <span className={`size-2 rounded-full ${dotColor[server]}`} aria-hidden="true" />
-        {t('status.label')}: {t(`status.${server}`)}
+        {t('server.label')}: {t(`server.${server}`)}
       </p>
     </main>
   );

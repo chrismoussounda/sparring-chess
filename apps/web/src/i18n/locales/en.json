@@ -1,11 +1,51 @@
 {
   "tagline": "Train with a partner that thinks out loud.",
   "language": "Language",
-  "status": {
+  "home": {
+    "play": "Play"
+  },
+  "server": {
     "label": "Server",
     "checking": "checking…",
     "ok": "online",
     "degraded": "degraded",
     "offline": "offline"
+  },
+  "pieces": {
+    "queen": "Queen",
+    "rook": "Rook",
+    "bishop": "Bishop",
+    "knight": "Knight"
+  },
+  "status": {
+    "toMove": {
+      "white": "White to move",
+      "black": "Black to move"
+    },
+    "checkmate": {
+      "white": "Checkmate. White wins.",
+      "black": "Checkmate. Black wins."
+    },
+    "draw": {
+      "stalemate": "Draw by stalemate.",
+      "insufficient-material": "Draw: insufficient material.",
+      "threefold": "Draw by threefold repetition.",
+      "fifty-move": "Draw by the fifty-move rule."
+    }
+  },
+  "play": {
+    "title": "Free play",
+    "promoteTo": "Promote to",
+    "navigation": "Move navigation",
+    "first": "First move",
+    "previous": "Previous move",
+    "next": "Next move",
+    "last": "Last move",
+    "takeback": "Take back",
+    "flip": "Flip board",
+    "copyPgn": "Copy PGN",
+    "copied": "Copied!",
+    "downloadPgn": "Download PGN",
+    "newGame": "New game"
   }
 }
