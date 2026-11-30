@@ -1,5 +1,5 @@
 import { formatClock } from '@sparring/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface Props {
   name: string;
@@ -8,6 +8,8 @@ interface Props {
   running: boolean;
   active: boolean;
   lowTimeMs: number;
+  /** Called once each time the running clock drops under `lowTimeMs`. */
+  onLowTime?: () => void;
 }
 
 function useNow(enabled: boolean) {
@@ -22,10 +24,16 @@ function useNow(enabled: boolean) {
   return now;
 }
 
-export function PlayerBar({ name, timeAt, running, active, lowTimeMs }: Props) {
+export function PlayerBar({ name, timeAt, running, active, lowTimeMs, onLowTime }: Props) {
   const now = useNow(running);
   const time = timeAt?.(now);
   const low = time !== undefined && time < lowTimeMs;
+  const wasLow = useRef(low);
+
+  useEffect(() => {
+    if (low && !wasLow.current && running) onLowTime?.();
+    wasLow.current = low;
+  }, [low, running, onLowTime]);
 
   return (
     <div className="flex items-center justify-between gap-2 py-1">

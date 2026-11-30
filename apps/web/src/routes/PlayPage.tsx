@@ -22,7 +22,9 @@ import { clockTime, hasPlayerMove } from '../play/engineGame.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
 import { loadSettings, saveSettings, type NewGameSettings } from '../play/settings.js';
 import { useEngineGame } from '../play/useEngineGame.js';
+import { useGameSounds } from '../play/useGameSounds.js';
 import { setPrefs, usePrefs } from '../prefs.js';
+import { playSound } from '../sound.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
@@ -39,6 +41,7 @@ export function PlayPage() {
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
 
   const { game, over } = state;
+  useGameSounds(game?.gameId, derived?.moves ?? [], over);
   const livePly = state.moves.length;
   const hints = game ? hintsAt(hintCounter, game.gameId, livePly) : initialHints;
   const showEval = !!over || prefs.evalBar;
@@ -115,6 +118,7 @@ export function PlayPage() {
       running={state.clocks?.running === side}
       active={!over && derived.turn === side}
       lowTimeMs={lowTimeMs}
+      onLowTime={side === color ? () => playSound('lowTime') : undefined}
     />
   );
 

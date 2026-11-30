@@ -4,10 +4,12 @@ import { readStorage, writeStorage } from './storage.js';
 export interface Prefs {
   /** Show the evaluation bar while a game is in progress. */
   evalBar: boolean;
+  sound: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
   evalBar: false,
+  sound: true,
 };
 
 const STORAGE_KEY = 'sparring.prefs';
