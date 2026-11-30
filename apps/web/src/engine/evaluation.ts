@@ -1,4 +1,4 @@
-import { scoreToCp, type Score, type Side } from '@sparring/shared';
+import { winPercentFromCp, type Score, type Side } from '@sparring/shared';
 
 /** UCI scores are from the side to move; the UI shows them from White's side. */
 export function whiteScore(score: Score, turn: Side): Score {
@@ -15,6 +15,5 @@ export function formatScore(score: Score): string {
 /** White's share of the bar, 0–100, using Lichess's win-chance curve. */
 export function whiteBarPercent(score: Score): number {
   if ('mate' in score) return score.mate > 0 ? 100 : 0;
-  const cp = Math.max(-1000, Math.min(1000, scoreToCp(score)));
-  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+  return winPercentFromCp(score.cp);
 }
