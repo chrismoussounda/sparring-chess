@@ -2,7 +2,7 @@ import { clientMessageSchema, type ServerMessage } from '@sparring/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import type { PlayEngine } from './engine.js';
 import { PlaySession } from './session.js';
-import type { SessionStore } from './store.js';
+import type { SessionOwner, SessionStore } from './store.js';
 
 export interface PlayRoutesOptions {
   engine: PlayEngine | null;
@@ -17,10 +17,16 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (app, { e
     const send = (message: ServerMessage) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
     };
+    const owner: SessionOwner = {
+      evict: () => {
+        current = null;
+        send({ type: 'error', code: 'game-taken' });
+      },
+    };
     const join = (session: PlaySession) => {
       if (current && current !== session) {
         if (current.isOver) store.remove(current);
-        else store.release(current);
+        else store.release(current, owner);
       }
       current = session;
       send({ type: 'game.started', game: session.snapshot() });
@@ -47,11 +53,11 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (app, { e
           if (store.full) return send({ type: 'error', code: 'busy' });
           const session = PlaySession.create(message, { engine });
           if (typeof session === 'string') return send({ type: 'error', code: session });
-          store.add(session);
+          store.add(session, owner);
           return join(session);
         }
         case 'game.resume': {
-          const session = store.claim(message.gameId);
+          const session = store.claim(message.gameId, owner);
           if (!session) return send({ type: 'error', code: 'game-not-found' });
           return join(session);
         }
@@ -62,7 +68,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (app, { e
     });
 
     socket.on('close', () => {
-      if (current) store.release(current);
+      if (current) store.release(current, owner);
     });
   });
 };

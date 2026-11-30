@@ -145,6 +145,7 @@
       "invalid-position": "Cette position ne peut pas être jouée.",
       "busy": "Le serveur est occupé. Réessayez dans un instant.",
       "game-not-found": "Cette partie a expiré.",
+      "game-taken": "Cette partie est maintenant ouverte dans un autre onglet.",
       "generic": "Une erreur s'est produite."
     }
   },

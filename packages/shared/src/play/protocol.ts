@@ -81,6 +81,7 @@ export const errorCodeSchema = z.enum([
   'bad-message',
   'no-game',
   'game-not-found',
+  'game-taken',
   'invalid-position',
   'invalid-move',
   'not-your-turn',

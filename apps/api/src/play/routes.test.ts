@@ -96,4 +96,24 @@ describe('WS /ws/play', () => {
     expect(sessions.size).toBe(1);
     second.ws.terminate();
   });
+
+  it('moves a game to the newest connection and keeps it there', async () => {
+    const { open } = await connect();
+    const first = await open();
+    first.send(start);
+    const started = await first.next();
+    if (started.type !== 'game.started') throw new Error(started.type);
+
+    const second = await open();
+    second.send({ type: 'game.resume', gameId: started.game.gameId });
+    expect(await second.next()).toMatchObject({ type: 'game.started' });
+    expect(await first.next()).toEqual({ type: 'error', code: 'game-taken' });
+
+    first.ws.close();
+    await new Promise((resolve) => first.ws.once('close', resolve));
+    second.send({ type: 'move', uci: 'e2e4' });
+    expect(await second.next()).toMatchObject({ type: 'move.ack', uci: 'e2e4' });
+    expect(await second.next()).toMatchObject({ type: 'engine.move', uci: 'e7e5' });
+    second.ws.terminate();
+  });
 });

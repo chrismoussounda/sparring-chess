@@ -11,6 +11,8 @@ export function useEngineGame() {
   const [state, dispatch] = useReducer(engineGameReducer, initialEngineGame);
   const socket = useRef<PlaySocket | null>(null);
   const stateRef = useRef(state);
+  /** Off once another tab took the game, so a reconnect does not take it back. */
+  const resumeOnOpen = useRef(true);
   useEffect(() => {
     stateRef.current = state;
   });
@@ -25,6 +27,10 @@ export function useEngineGame() {
             removeStorage(GAME_KEY);
             dispatch({ type: 'forget' });
           }
+          if (message.code === 'game-taken') {
+            resumeOnOpen.current = false;
+            dispatch({ type: 'forget' });
+          }
           const gameId = stateRef.current.game?.gameId;
           // The server is the authority: after a refused move, reload its view of the game.
           if ((message.code === 'invalid-move' || message.code === 'not-your-turn') && gameId) {
@@ -36,7 +42,9 @@ export function useEngineGame() {
       onStatus: (status) => {
         dispatch({ type: 'connection', status });
         const gameId = readStorage(GAME_KEY);
-        if (status === 'open' && gameId) ws.send({ type: 'game.resume', gameId });
+        if (status === 'open' && gameId && resumeOnOpen.current) {
+          ws.send({ type: 'game.resume', gameId });
+        }
       },
     });
     socket.current = ws;
@@ -59,6 +67,7 @@ export function useEngineGame() {
         const message = toGameStart(settings);
         if (!message) return false;
         removeStorage(GAME_KEY);
+        resumeOnOpen.current = true;
         socket.current?.clearQueue();
         dispatch({ type: 'starting' });
         send(message);
