@@ -1,0 +1,84 @@
+import type { Side } from '@sparring/shared';
+import { Chessground } from 'chessground';
+import type { Api } from 'chessground/api';
+import type { Config } from 'chessground/config';
+import type { Dests, Key } from 'chessground/types';
+import { useEffect, useRef } from 'react';
+import 'chessground/assets/chessground.base.css';
+import 'chessground/assets/chessground.brown.css';
+import 'chessground/assets/chessground.cburnett.css';
+
+export interface BoardProps {
+  fen: string;
+  orientation: Side;
+  turn: Side;
+  /** Side allowed to move pieces; undefined locks the board. */
+  movable?: Side | 'both';
+  dests: Map<string, string[]>;
+  lastMove?: readonly [string, string];
+  check: boolean;
+  onMove: (from: string, to: string) => void;
+}
+
+export function Board({
+  fen,
+  orientation,
+  turn,
+  movable,
+  dests,
+  lastMove,
+  check,
+  onMove,
+}: BoardProps) {
+  const element = useRef<HTMLDivElement>(null);
+  const api = useRef<Api>(null);
+  const onMoveRef = useRef(onMove);
+
+  useEffect(() => {
+    onMoveRef.current = onMove;
+  });
+
+  const config: Config = {
+    fen,
+    orientation,
+    turnColor: turn,
+    check: check ? turn : false,
+    lastMove: lastMove ? ([...lastMove] as Key[]) : undefined,
+    movable: {
+      free: false,
+      color: movable,
+      dests: (movable ? dests : new Map()) as Dests,
+      showDests: true,
+    },
+  };
+
+  useEffect(() => {
+    if (!element.current) return;
+    const cg = Chessground(element.current, {
+      ...config,
+      animation: { duration: 200 },
+      highlight: { lastMove: true, check: true },
+      premovable: { enabled: false },
+      movable: {
+        ...config.movable,
+        events: { after: (from, to) => onMoveRef.current(from, to) },
+      },
+    });
+    api.current = cg;
+    const observer = new ResizeObserver(() => cg.redrawAll());
+    observer.observe(element.current);
+    return () => {
+      observer.disconnect();
+      cg.destroy();
+      api.current = null;
+    };
+    // Created once; later prop changes go through api.set below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    api.current?.set(config);
+  });
+
+  return <div ref={element} className="aspect-square w-full" />;
+}

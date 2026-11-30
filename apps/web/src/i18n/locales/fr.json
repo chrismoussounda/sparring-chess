@@ -1,11 +1,51 @@
 {
   "tagline": "Un partenaire qui pense à voix haute.",
   "language": "Langue",
-  "status": {
+  "home": {
+    "play": "Jouer"
+  },
+  "server": {
     "label": "Serveur",
     "checking": "vérification…",
     "ok": "en ligne",
     "degraded": "dégradé",
     "offline": "hors ligne"
+  },
+  "pieces": {
+    "queen": "Dame",
+    "rook": "Tour",
+    "bishop": "Fou",
+    "knight": "Cavalier"
+  },
+  "status": {
+    "toMove": {
+      "white": "Trait aux Blancs",
+      "black": "Trait aux Noirs"
+    },
+    "checkmate": {
+      "white": "Échec et mat. Les Blancs gagnent.",
+      "black": "Échec et mat. Les Noirs gagnent."
+    },
+    "draw": {
+      "stalemate": "Nulle par pat.",
+      "insufficient-material": "Nulle : matériel insuffisant.",
+      "threefold": "Nulle par triple répétition.",
+      "fifty-move": "Nulle par la règle des cinquante coups."
+    }
+  },
+  "play": {
+    "title": "Partie libre",
+    "promoteTo": "Promouvoir en",
+    "navigation": "Navigation dans les coups",
+    "first": "Premier coup",
+    "previous": "Coup précédent",
+    "next": "Coup suivant",
+    "last": "Dernier coup",
+    "takeback": "Reprendre",
+    "flip": "Retourner l'échiquier",
+    "copyPgn": "Copier le PGN",
+    "copied": "Copié !",
+    "downloadPgn": "Télécharger le PGN",
+    "newGame": "Nouvelle partie"
   }
 }

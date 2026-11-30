@@ -1,0 +1,44 @@
+import type { PlayedMove } from '@sparring/shared';
+import { useEffect, useRef } from 'react';
+
+interface Props {
+  moves: PlayedMove[];
+  ply: number;
+  onSelect: (ply: number) => void;
+}
+
+export function MoveList({ moves, ply, onSelect }: Props) {
+  const current = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    current.current?.scrollIntoView({ block: 'nearest' });
+  }, [ply]);
+
+  const rows = [];
+  for (let i = 0; i < moves.length; i += 2) rows.push(moves.slice(i, i + 2));
+
+  return (
+    <ol className="grid max-h-64 grid-cols-[2.5rem_1fr_1fr] overflow-y-auto font-mono text-sm md:max-h-96">
+      {rows.map((pair, row) => (
+        <li key={row} className="contents">
+          <span className="px-2 py-1 text-stone-500">{row + 1}.</span>
+          {pair.map((move, col) => {
+            const movePly = row * 2 + col + 1;
+            const active = movePly === ply;
+            return (
+              <button
+                key={movePly}
+                ref={active ? current : undefined}
+                type="button"
+                onClick={() => onSelect(movePly)}
+                aria-current={active ? 'step' : undefined}
+                className="rounded px-2 py-1 text-left hover:bg-stone-200 aria-[current=step]:bg-stone-800 aria-[current=step]:text-stone-50 dark:hover:bg-stone-800 dark:aria-[current=step]:bg-stone-200 dark:aria-[current=step]:text-stone-900"
+              >
+                {move.san}
+              </button>
+            );
+          })}
+        </li>
+      ))}
+    </ol>
+  );
+}
