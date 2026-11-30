@@ -276,7 +276,7 @@ export class PlaySession {
     const budget = engineThinkTime({
       timeControl: this.options.timeControl,
       remainingMs: this.clockSnapshot()?.[side] ?? null,
-      ply: this.moves.length,
+      ply: this.gamePlies,
       random: this.random,
     });
     const started = Date.now();
@@ -288,7 +288,10 @@ export class PlaySession {
         movetimeMs: Math.min(budget, MAX_SEARCH_MS),
       });
     } catch {
-      if (generation !== this.generation) return;
+      uci = null;
+    }
+    if (generation !== this.generation || this.over) return;
+    if (!uci || !this.isLegal(uci)) {
       if (attempt === 0) return this.think(1);
       this.searchGeneration = -1;
       return this.send({ type: 'error', code: 'engine-unavailable' });
@@ -296,7 +299,7 @@ export class PlaySession {
 
     const wait = budget - (Date.now() - started);
     if (wait > 0) await sleep(wait);
-    if (generation !== this.generation || this.over || !uci || !this.isLegal(uci)) return;
+    if (generation !== this.generation || this.over) return;
     if (!this.applyMove(uci)) return;
     this.send({ type: 'engine.move', uci, clocks: this.clockSnapshot() });
     this.checkStatus();
@@ -314,6 +317,15 @@ export class PlaySession {
 
     if (this.clocks && this.clockRunning) {
       this.clocks[this.turn] -= Date.now() - this.turnStartedAt;
+    }
+    const increment = this.options.timeControl?.incrementMs ?? 0;
+    if (this.clocks && increment > 0) {
+      // Time spent stays spent, but the increments earned by the undone moves go back.
+      for (let ply = index; ply < this.moves.length; ply++) {
+        if (ply - this.setupPlies < 2) continue;
+        const mover = moverOf(ply);
+        this.clocks[mover] = Math.max(0, this.clocks[mover] - increment);
+      }
     }
     this.generation++;
     this.moves = this.moves.slice(0, index);

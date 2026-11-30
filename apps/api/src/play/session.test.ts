@@ -202,4 +202,62 @@ describe('PlaySession', () => {
     await engineThinks();
     expect(session.snapshot().moves).toHaveLength(1);
   });
+
+  it('keeps the engine quick in the opening after a preset line', async () => {
+    const ruyLopez = [
+      'e2e4',
+      'e7e5',
+      'g1f3',
+      'b8c6',
+      'f1b5',
+      'a7a6',
+      'b5a4',
+      'g8f6',
+      'e1g1',
+      'f8e7',
+      'f1e1',
+    ];
+    const { engine } = setup({ moves: ruyLopez });
+    await engineThinks();
+    expect(engine.play).toHaveBeenCalledWith(expect.any(String), {
+      elo: 1500,
+      movetimeMs: 525,
+    });
+  });
+
+  it('takes back the increments earned by the undone moves', async () => {
+    const { session, last } = setup(
+      { timeControl: { initialMs: 60_000, incrementMs: 10_000 } },
+      fakeEngine(['e7e5', 'b8c6']),
+    );
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    await vi.advanceTimersByTimeAsync(4_000);
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await engineThinks();
+    session.handle({ type: 'takeback' });
+    const done = last();
+    if (done?.type !== 'takeback.done' || !done.clocks) throw new Error(done?.type);
+    expect(done.clocks.white).toBe(56_000);
+    expect(done.clocks.black).toBeLessThanOrEqual(60_000);
+  });
+
+  it('retries once when the engine returns no move, then reports it', async () => {
+    const retried = fakeEngine();
+    vi.mocked(retried.play).mockResolvedValueOnce(null);
+    const recovered = setup({ color: 'black' }, retried);
+    await engineThinks();
+    expect(recovered.session.snapshot().moves).toHaveLength(1);
+
+    const broken = fakeEngine();
+    vi.mocked(broken.play).mockResolvedValue(null);
+    const stalled = setup({ color: 'black' }, broken);
+    await engineThinks();
+    expect(stalled.last()).toEqual({ type: 'error', code: 'engine-unavailable' });
+    vi.mocked(broken.play).mockReset();
+    vi.mocked(broken.play).mockResolvedValue('e2e4');
+    stalled.session.attach(() => undefined);
+    await engineThinks();
+    expect(stalled.session.snapshot().moves).toEqual(['e2e4']);
+  });
 });
