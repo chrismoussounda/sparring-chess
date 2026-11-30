@@ -1,0 +1,148 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { goCommand, parseBestMove, parseInfo } from './parse.js';
+import type { Analysis, AnalysisLine, SearchOptions } from './types.js';
+
+export interface UciEngineOptions {
+  path: string;
+  options?: Record<string, string | number | boolean>;
+  timeoutMs?: number;
+}
+
+type Waiter = { match: (line: string) => boolean; resolve: () => void; reject: (e: Error) => void };
+
+export class UciEngine {
+  private process: ChildProcessWithoutNullStreams | null = null;
+  private waiters: Waiter[] = [];
+  private listeners = new Set<(line: string) => void>();
+  private busy: Promise<unknown> = Promise.resolve();
+  private exitError: Error | null = null;
+
+  constructor(private readonly config: UciEngineOptions) {}
+
+  get alive() {
+    return this.process !== null && this.exitError === null;
+  }
+
+  async start(): Promise<void> {
+    const child = spawn(this.config.path, [], { stdio: 'pipe' });
+    this.process = child;
+    this.exitError = null;
+
+    createInterface({ input: child.stdout }).on('line', (line) => this.onLine(line));
+    child.on('error', (err) => this.fail(err));
+    child.on('exit', (code, signal) =>
+      this.fail(new Error(`Engine exited (code ${code ?? 'none'}, signal ${signal ?? 'none'})`)),
+    );
+
+    this.send('uci');
+    await this.waitFor((l) => l === 'uciok');
+    for (const [name, value] of Object.entries(this.config.options ?? {})) {
+      this.send(`setoption name ${name} value ${value}`);
+    }
+    await this.ready();
+  }
+
+  async setOptions(options: Record<string, string | number | boolean>): Promise<void> {
+    for (const [name, value] of Object.entries(options)) {
+      this.send(`setoption name ${name} value ${value}`);
+    }
+    await this.ready();
+  }
+
+  async newGame(): Promise<void> {
+    this.send('ucinewgame');
+    await this.ready();
+  }
+
+  /** One search at a time; concurrent calls run in order. */
+  analyse(fen: string, search: SearchOptions): Promise<Analysis> {
+    const run = this.busy.then(() => this.search(fen, search));
+    this.busy = run.catch(() => undefined);
+    return run;
+  }
+
+  async quit(): Promise<void> {
+    const child = this.process;
+    if (!child || this.exitError) return;
+    const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+    this.send('quit');
+    const timer = setTimeout(() => child.kill('SIGKILL'), 1000);
+    await exited;
+    clearTimeout(timer);
+  }
+
+  private async search(fen: string, { limit, multiPv = 1 }: SearchOptions): Promise<Analysis> {
+    const lines = new Map<number, AnalysisLine>();
+    let bestMove: string | null = null;
+    const collect = (line: string) => {
+      const info = parseInfo(line);
+      if (info && info.multipv <= multiPv) lines.set(info.multipv, info);
+      const best = parseBestMove(line);
+      if (best !== undefined) bestMove = best;
+    };
+
+    this.listeners.add(collect);
+    try {
+      this.send(`setoption name MultiPV value ${multiPv}`);
+      this.send(`position fen ${fen}`);
+      this.send(goCommand(limit));
+      await this.waitFor((l) => parseBestMove(l) !== undefined);
+    } finally {
+      this.listeners.delete(collect);
+    }
+
+    return {
+      bestMove,
+      lines: [...lines.values()].sort((a, b) => a.multipv - b.multipv),
+    };
+  }
+
+  private async ready() {
+    this.send('isready');
+    await this.waitFor((l) => l === 'readyok');
+  }
+
+  private send(command: string) {
+    if (this.exitError) throw this.exitError;
+    if (!this.process) throw new Error('Engine not started');
+    this.process.stdin.write(`${command}\n`);
+  }
+
+  private waitFor(match: (line: string) => boolean): Promise<void> {
+    if (this.exitError) return Promise.reject(this.exitError);
+    return new Promise((resolve, reject) => {
+      const timeoutMs = this.config.timeoutMs ?? 60_000;
+      const timer = setTimeout(() => {
+        this.waiters = this.waiters.filter((w) => w !== waiter);
+        reject(new Error(`Engine did not answer within ${timeoutMs} ms`));
+      }, timeoutMs);
+      const waiter: Waiter = {
+        match,
+        resolve: () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      };
+      this.waiters.push(waiter);
+    });
+  }
+
+  private onLine(line: string) {
+    for (const listener of this.listeners) listener(line);
+    const index = this.waiters.findIndex((w) => w.match(line));
+    if (index === -1) return;
+    const [waiter] = this.waiters.splice(index, 1);
+    waiter?.resolve();
+  }
+
+  private fail(err: Error) {
+    if (this.exitError) return;
+    this.exitError = err;
+    for (const waiter of this.waiters.splice(0)) waiter.reject(err);
+  }
+}

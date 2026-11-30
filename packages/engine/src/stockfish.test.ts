@@ -1,0 +1,58 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { EnginePool } from './pool.js';
+import type { UciEngine } from './uci-engine.js';
+
+const binary =
+  process.env.STOCKFISH_PATH ??
+  fileURLToPath(new URL('../../../.engines/stockfish', import.meta.url));
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const MATE_IN_ONE = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1';
+const CHECKMATED = 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3';
+
+describe.skipIf(!existsSync(binary) && !process.env.CI)('Stockfish', () => {
+  let pool: EnginePool;
+
+  beforeAll(async () => {
+    pool = await EnginePool.create({ path: binary, size: 2, options: { Threads: 1, Hash: 16 } });
+  });
+  afterAll(() => pool.close());
+
+  it('finds a back-rank mate in one', async () => {
+    const analysis = await pool.analyse(MATE_IN_ONE, { limit: { depth: 6 } });
+    expect(analysis.bestMove).toBe('d1d8');
+    expect(analysis.lines[0]?.score).toEqual({ mate: 1 });
+  });
+
+  it('returns MultiPV lines best first', async () => {
+    const analysis = await pool.analyse(START, { limit: { depth: 8 }, multiPv: 3 });
+    expect(analysis.lines.map((l) => l.multipv)).toEqual([1, 2, 3]);
+    expect(analysis.lines[0]?.pv[0]).toBe(analysis.bestMove);
+  });
+
+  it('reports no move in a checkmated position', async () => {
+    const analysis = await pool.analyse(CHECKMATED, { limit: { depth: 4 } });
+    expect(analysis.bestMove).toBeNull();
+  });
+
+  it('runs more jobs than engines', async () => {
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () => pool.analyse(START, { limit: { depth: 4 } })),
+    );
+    expect(results.every((r) => r.bestMove !== null)).toBe(true);
+  });
+
+  it('replaces an engine that crashed', async () => {
+    const crashing = pool.withEngine(async (engine: UciEngine) => {
+      (engine as unknown as { process: { kill: () => void } }).process.kill();
+      await engine.analyse(START, { limit: { depth: 2 } });
+    });
+    await expect(crashing).rejects.toThrow();
+    const after = await Promise.all([
+      pool.analyse(START, { limit: { depth: 4 } }),
+      pool.analyse(START, { limit: { depth: 4 } }),
+    ]);
+    expect(after.every((r) => r.bestMove)).toBe(true);
+  });
+});
