@@ -2,6 +2,7 @@ import type { Side } from '@sparring/shared';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Config } from 'chessground/config';
+import type { DrawShape } from 'chessground/draw';
 import type { Dests, Key } from 'chessground/types';
 import { useEffect, useRef } from 'react';
 import 'chessground/assets/chessground.base.css';
@@ -17,6 +18,7 @@ export interface BoardProps {
   dests: Map<string, string[]>;
   lastMove?: readonly [string, string];
   check: boolean;
+  shapes?: DrawShape[];
   onMove: (from: string, to: string) => void;
 }
 
@@ -28,6 +30,7 @@ export function Board({
   dests,
   lastMove,
   check,
+  shapes = [],
   onMove,
 }: BoardProps) {
   const element = useRef<HTMLDivElement>(null);
@@ -50,6 +53,7 @@ export function Board({
       dests: (movable ? dests : new Map()) as Dests,
       showDests: true,
     },
+    drawable: { autoShapes: shapes },
   };
 
   useEffect(() => {

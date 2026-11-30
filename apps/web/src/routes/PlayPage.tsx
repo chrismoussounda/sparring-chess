@@ -1,9 +1,12 @@
 import { formatTimeControl, type Side } from '@sparring/shared';
-import { useCallback, useState } from 'react';
+import type { DrawShape } from 'chessground/draw';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Board } from '../components/board/Board.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
+import { EvalBar } from '../components/EvalBar.js';
 import { GameOverLine } from '../components/GameOverLine.js';
+import { HintPanel } from '../components/HintPanel.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
 import { NewGameDialog } from '../components/NewGameDialog.js';
@@ -11,10 +14,15 @@ import { PageHeader } from '../components/PageHeader.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { PlayerBar } from '../components/PlayerBar.js';
 import { button, primaryButton } from '../components/ui.js';
+import { whiteScore } from '../engine/evaluation.js';
+import { buildHint } from '../engine/hints.js';
+import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { clockTime, hasPlayerMove } from '../play/engineGame.js';
+import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
 import { loadSettings, saveSettings, type NewGameSettings } from '../play/settings.js';
 import { useEngineGame } from '../play/useEngineGame.js';
+import { setPrefs, usePrefs } from '../prefs.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
@@ -26,9 +34,23 @@ export function PlayPage() {
   const [flipped, setFlipped] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
+  const [hintCounter, setHintCounter] = useState(initialHints);
+  const prefs = usePrefs();
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
 
   const { game, over } = state;
+  const livePly = state.moves.length;
+  const hints = game ? hintsAt(hintCounter, game.gameId, livePly) : initialHints;
+  const showEval = !!over || prefs.evalBar;
+  const hinting = !over && hints.level > 0 && !!derived?.isLive && derived.turn === game?.color;
+  const analysis = useAnalysis(derived && (showEval || hinting) ? derived.fen : null);
+  const hint = useMemo(
+    () =>
+      hinting && analysis?.done && derived
+        ? buildHint(derived.fen, { bestMove: null, lines: analysis.lines })
+        : null,
+    [hinting, analysis, derived],
+  );
   const start = (next: NewGameSettings) => {
     saveSettings(next);
     setSettings(next);
@@ -71,6 +93,16 @@ export function PlayPage() {
     else actions.move(from + to);
   };
 
+  const shapes: DrawShape[] = !hint
+    ? []
+    : hints.level >= 3
+      ? [{ orig: hint.from, dest: hint.to, brush: 'paleGreen' }]
+      : hints.level >= 2
+        ? [{ orig: hint.from, brush: 'yellow' }]
+        : [];
+  const topScore = analysis?.lines[0]?.score;
+  const evalScore = topScore ? whiteScore(topScore, derived.shownTurn) : null;
+
   const pickPromotion = (piece: PromotionPiece) => {
     if (promotion) actions.move(promotion.from + promotion.to + piece);
     setPromotion(null);
@@ -109,24 +141,28 @@ export function PlayPage() {
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4">
         <div className="w-full md:max-w-[min(80vh,640px)]">
           {bar(other(orientation))}
-          <div className="relative">
-            <Board
-              fen={derived.fen}
-              orientation={orientation}
-              turn={derived.shownTurn}
-              movable={canMove ? color : undefined}
-              dests={derived.dests}
-              lastMove={derived.lastMove}
-              check={derived.inCheck}
-              onMove={play}
-            />
-            {promotion && (
-              <PromotionDialog
-                color={color}
-                onPick={pickPromotion}
-                onCancel={() => setPromotion(null)}
+          <div className="flex gap-1.5">
+            {showEval && <EvalBar score={evalScore} orientation={orientation} />}
+            <div className="relative min-w-0 flex-1">
+              <Board
+                fen={derived.fen}
+                orientation={orientation}
+                turn={derived.shownTurn}
+                movable={canMove ? color : undefined}
+                dests={derived.dests}
+                lastMove={derived.lastMove}
+                check={derived.inCheck}
+                shapes={shapes}
+                onMove={play}
               />
-            )}
+              {promotion && (
+                <PromotionDialog
+                  color={color}
+                  onPick={pickPromotion}
+                  onCancel={() => setPromotion(null)}
+                />
+              )}
+            </div>
           </div>
           {bar(orientation)}
         </div>
@@ -154,6 +190,13 @@ export function PlayPage() {
             <p role="alert" className="text-sm text-red-600">
               {errorText}
             </p>
+          )}
+
+          {!over && (
+            <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
+          )}
+          {over && hints.used > 0 && (
+            <p className="text-sm text-stone-500">{t('hints.used', { count: hints.used })}</p>
           )}
 
           <MoveList moves={derived.moves} ply={derived.ply} onSelect={navigate} />
@@ -207,6 +250,26 @@ export function PlayPage() {
           )}
 
           <div className="grid grid-cols-2 gap-2">
+            {!over && (
+              <button
+                type="button"
+                className={button}
+                onClick={() => setHintCounter(nextHint(hints, game.gameId, livePly))}
+                disabled={hints.level === 3 || !playerToMove || !derived.isLive}
+              >
+                {hints.level === 0 ? t('hints.button') : t('hints.more')}
+              </button>
+            )}
+            {!over && (
+              <button
+                type="button"
+                className={button}
+                aria-pressed={prefs.evalBar}
+                onClick={() => setPrefs({ evalBar: !prefs.evalBar })}
+              >
+                {prefs.evalBar ? t('play.hideEval') : t('play.showEval')}
+              </button>
+            )}
             <button type="button" className={button} onClick={() => setFlipped((f) => !f)}>
               {t('play.flip')}
             </button>

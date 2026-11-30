@@ -47,7 +47,9 @@
     "copyPgn": "Copier le PGN",
     "copied": "Copié !",
     "downloadPgn": "Télécharger le PGN",
-    "newGame": "Nouvelle partie"
+    "newGame": "Nouvelle partie",
+    "showEval": "Afficher l'évaluation",
+    "hideEval": "Masquer l'évaluation"
   },
   "board": {
     "title": "Partie libre"
@@ -144,6 +146,25 @@
       "busy": "Le serveur est occupé. Réessayez dans un instant.",
       "game-not-found": "Cette partie a expiré.",
       "generic": "Une erreur s'est produite."
+    }
+  },
+  "hints": {
+    "button": "Indice",
+    "more": "Plus d'aide",
+    "thinking": "J'étudie la position…",
+    "tactic": "Il y a une tactique dans cette position.",
+    "quiet": "Pas de tactique ici. Améliorez votre pièce la plus mal placée.",
+    "piece": "Regardez votre {{piece}}.",
+    "best": "Meilleur coup : {{san}}.",
+    "used_one": "{{count}} indice utilisé",
+    "used_other": "{{count}} indices utilisés",
+    "pieces": {
+      "p": "pion",
+      "n": "cavalier",
+      "b": "fou",
+      "r": "tour",
+      "q": "dame",
+      "k": "roi"
     }
   }
 }

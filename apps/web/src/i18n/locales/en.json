@@ -47,7 +47,9 @@
     "copyPgn": "Copy PGN",
     "copied": "Copied!",
     "downloadPgn": "Download PGN",
-    "newGame": "New game"
+    "newGame": "New game",
+    "showEval": "Show evaluation",
+    "hideEval": "Hide evaluation"
   },
   "board": {
     "title": "Free play"
@@ -144,6 +146,25 @@
       "busy": "The server is busy. Try again in a moment.",
       "game-not-found": "That game has expired.",
       "generic": "Something went wrong."
+    }
+  },
+  "hints": {
+    "button": "Hint",
+    "more": "More help",
+    "thinking": "Looking at the position…",
+    "tactic": "There is a tactic in this position.",
+    "quiet": "No tactic here. Improve your worst piece.",
+    "piece": "Look at your {{piece}}.",
+    "best": "Best move: {{san}}.",
+    "used_one": "{{count}} hint used",
+    "used_other": "{{count}} hints used",
+    "pieces": {
+      "p": "pawn",
+      "n": "knight",
+      "b": "bishop",
+      "r": "rook",
+      "q": "queen",
+      "k": "king"
     }
   }
 }
