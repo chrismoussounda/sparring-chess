@@ -38,6 +38,21 @@ packages/db     Drizzle schema and migrations
 infra/          Docker Compose and deployment files
 ```
 
+## Credits
+
+| Asset                                       | Author                                                            | License           |
+| ------------------------------------------- | ----------------------------------------------------------------- | ----------------- |
+| Stockfish 19 WASM (`stockfish` npm package) | The Stockfish developers, Nathan Rugg                             | GPL-3.0           |
+| Sounds (`apps/web/public/sound`)            | [Lichess](https://github.com/lichess-org/lila)                    | AGPL-3.0-or-later |
+| cburnett pieces                             | [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) | GPL-2.0-or-later  |
+| merida pieces                               | Armando Hernandez Marroquin                                       | GPL-2.0-or-later  |
+| chessnut pieces                             | [Alexis Luengas](https://github.com/LexLuengas/chessnut-pieces)   | Apache-2.0        |
+| fantasy pieces                              | [Maurizio Monge](https://github.com/maurimo/chess-art)            | MIT               |
+| pixel pieces                                | therealqtpi                                                       | AGPL-3.0-or-later |
+| mpchess pieces                              | [Maxime Chupin](https://github.com/chupinmaxime)                  | GPL-3.0-or-later  |
+
+Piece sets and sounds come from the [Lichess repository](https://github.com/lichess-org/lila/blob/master/COPYING.md).
+
 ## License
 
 [AGPL-3.0-or-later](./LICENSE). Sparring builds on open-source chess work, notably [Lichess](https://github.com/lichess-org) and [Stockfish](https://stockfishchess.org/).

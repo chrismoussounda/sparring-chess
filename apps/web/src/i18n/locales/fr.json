@@ -168,6 +168,21 @@
     }
   },
   "settings": {
-    "mute": "Couper le son"
+    "mute": "Couper le son",
+    "open": "Réglages",
+    "title": "Réglages",
+    "board": "Échiquier",
+    "pieces": "Pièces",
+    "game": "Pendant la partie",
+    "sound": "Sons",
+    "evalBar": "Afficher la barre d'évaluation",
+    "close": "Terminé",
+    "boardThemes": {
+      "brown": "Marron",
+      "blue": "Bleu",
+      "green": "Vert",
+      "grey": "Gris",
+      "purple": "Violet"
+    }
   }
 }

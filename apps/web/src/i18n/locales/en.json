@@ -168,6 +168,21 @@
     }
   },
   "settings": {
-    "mute": "Mute sounds"
+    "mute": "Mute sounds",
+    "open": "Settings",
+    "title": "Settings",
+    "board": "Board",
+    "pieces": "Pieces",
+    "game": "During a game",
+    "sound": "Sounds",
+    "evalBar": "Show the evaluation bar",
+    "close": "Done",
+    "boardThemes": {
+      "brown": "Brown",
+      "blue": "Blue",
+      "green": "Green",
+      "grey": "Grey",
+      "purple": "Purple"
+    }
   }
 }
