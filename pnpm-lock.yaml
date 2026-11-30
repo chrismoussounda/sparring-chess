@@ -171,6 +171,18 @@ importers:
         specifier: ^4.23.15
         version: 4.23.15
 
+  packages/coach:
+    dependencies:
+      '@sparring/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@sparring/tactics':
+        specifier: workspace:*
+        version: link:../tactics
+      chess.js:
+        specifier: ^1.4.0
+        version: 1.4.0
+
   packages/db:
     dependencies:
       drizzle-orm:
