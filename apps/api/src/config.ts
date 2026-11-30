@@ -1,3 +1,4 @@
+import { COACH_PROVIDERS, DEFAULT_COACH_MODELS } from '@sparring/coach';
 import { z } from 'zod';
 
 const configSchema = z.object({
@@ -11,17 +12,40 @@ const configSchema = z.object({
   STOCKFISH_PATH: z.string().default('../../.engines/stockfish'),
   ENGINE_POOL_LIVE: z.coerce.number().int().positive().default(2),
   COACH_ANALYSIS_DEPTH: z.coerce.number().int().min(6).max(30).default(14),
+  COACH_PROVIDER: z.enum(COACH_PROVIDERS).default('anthropic'),
+  COACH_API_KEY: z.string().min(1).optional(),
+  COACH_BASE_URL: z.string().url().optional(),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
-  COACH_MODEL_FAST: z.string().default('claude-haiku-5-5'),
-  COACH_MODEL_DEEP: z.string().default('claude-sonnet-5-5'),
+  COACH_MODEL_FAST: z.string().min(1).optional(),
+  COACH_MODEL_DEEP: z.string().min(1).optional(),
   COACH_MESSAGES_PER_PLAYER: z.coerce.number().int().nonnegative().default(20),
   COACH_DAILY_TOKEN_CAP: z.coerce.number().int().nonnegative().default(2_000_000),
 });
 
-export type Config = z.infer<typeof configSchema>;
+const withCoachModels = configSchema.transform((env, ctx) => {
+  const defaults = DEFAULT_COACH_MODELS[env.COACH_PROVIDER];
+  const fast = env.COACH_MODEL_FAST ?? defaults?.fast;
+  const deep = env.COACH_MODEL_DEEP ?? defaults?.deep;
+  if (!fast || !deep) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `COACH_MODEL_FAST and COACH_MODEL_DEEP are required with COACH_PROVIDER=${env.COACH_PROVIDER}`,
+    });
+    return z.NEVER;
+  }
+  return {
+    ...env,
+    COACH_API_KEY:
+      env.COACH_API_KEY ?? (env.COACH_PROVIDER === 'anthropic' ? env.ANTHROPIC_API_KEY : undefined),
+    COACH_MODEL_FAST: fast,
+    COACH_MODEL_DEEP: deep,
+  };
+});
+
+export type Config = z.output<typeof withCoachModels>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const result = configSchema.safeParse(env);
+  const result = withCoachModels.safeParse(env);
   if (!result.success) {
     throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`);
   }

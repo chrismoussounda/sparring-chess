@@ -1,4 +1,4 @@
-import { anthropicModel, Coach, CoachBudget } from '@sparring/coach';
+import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
 import { createDb } from '@sparring/db';
 import { EnginePool } from '@sparring/engine';
 import { Redis } from 'ioredis';
@@ -24,8 +24,13 @@ try {
 }
 
 const coachStore = fallbackStore(redis);
+const coachModel = createCoachModel({
+  provider: config.COACH_PROVIDER,
+  apiKey: config.COACH_API_KEY,
+  baseURL: config.COACH_BASE_URL,
+});
 const coach = new Coach({
-  model: config.ANTHROPIC_API_KEY ? anthropicModel(config.ANTHROPIC_API_KEY) : null,
+  model: coachModel,
   budget: new CoachBudget(coachStore, {
     messagesPerPlayer: config.COACH_MESSAGES_PER_PLAYER,
     tokensPerDay: config.COACH_DAILY_TOKEN_CAP,
@@ -58,8 +63,10 @@ const app = await buildApp(
   },
 );
 
-if (!config.ANTHROPIC_API_KEY) {
-  app.log.warn('ANTHROPIC_API_KEY is not set: the coach uses templates and engine facts only');
+if (!coachModel) {
+  app.log.warn(
+    `No key or base URL for COACH_PROVIDER=${config.COACH_PROVIDER}: the coach uses templates and engine facts only`,
+  );
 }
 if (engineError) {
   app.log.error({ err: engineError, path: config.STOCKFISH_PATH }, 'Stockfish could not start');

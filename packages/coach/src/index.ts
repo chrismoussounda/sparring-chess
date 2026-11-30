@@ -4,6 +4,7 @@ export * from './coach.js';
 export * from './fallback.js';
 export * from './openai.js';
 export * from './prompts.js';
+export * from './provider.js';
 export * from './report.js';
 export * from './san.js';
 export * from './store.js';
