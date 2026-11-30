@@ -4,12 +4,16 @@ import { formatScore, whiteBarPercent } from '../engine/evaluation.js';
 interface Props {
   /** From White's side; null while the first result is pending. */
   score: Score | null;
+  /** Set when the shown position is already decided (mate or a drawn end). */
+  result?: '1-0' | '0-1' | '1/2-1/2';
   orientation: Side;
 }
 
-export function EvalBar({ score, orientation }: Props) {
-  const white = score ? whiteBarPercent(score) : 50;
-  const label = score ? formatScore(score) : '…';
+const RESULT_PERCENT = { '1-0': 100, '0-1': 0, '1/2-1/2': 50 } as const;
+
+export function EvalBar({ score, result, orientation }: Props) {
+  const white = result ? RESULT_PERCENT[result] : score ? whiteBarPercent(score) : 50;
+  const label = result ?? (score ? formatScore(score) : '…');
   const whiteBottom = orientation === 'white';
   return (
     <div

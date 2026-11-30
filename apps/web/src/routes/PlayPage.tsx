@@ -1,4 +1,5 @@
-import { formatTimeControl, type Side } from '@sparring/shared';
+import { formatTimeControl, gameStatus, resultOf, type Side } from '@sparring/shared';
+import { Chess } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -105,6 +106,8 @@ export function PlayPage() {
         : [];
   const topScore = analysis?.lines[0]?.score;
   const evalScore = topScore ? whiteScore(topScore, derived.shownTurn) : null;
+  const shownResult =
+    analysis?.done && !topScore ? resultOf(gameStatus(new Chess(derived.fen))) : '*';
 
   const pickPromotion = (piece: PromotionPiece) => {
     if (promotion) actions.move(promotion.from + promotion.to + piece);
@@ -146,7 +149,13 @@ export function PlayPage() {
         <div className="w-full md:max-w-[min(80vh,640px)]">
           {bar(other(orientation))}
           <div className="flex gap-1.5">
-            {showEval && <EvalBar score={evalScore} orientation={orientation} />}
+            {showEval && (
+              <EvalBar
+                score={evalScore}
+                result={shownResult === '*' ? undefined : shownResult}
+                orientation={orientation}
+              />
+            )}
             <div className="relative min-w-0 flex-1">
               <Board
                 fen={derived.fen}
