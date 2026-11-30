@@ -1,0 +1,17 @@
+{
+  "name": "@sparring/tactics",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sparring/shared": "workspace:*",
+    "chess.js": "^1.4.0"
+  }
+}
