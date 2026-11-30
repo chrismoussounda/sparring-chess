@@ -1,0 +1,47 @@
+import type { CoachTone, Language } from '@sparring/shared';
+import { API_BASE } from '../api.js';
+
+export interface AskBody {
+  fen: string;
+  question: string;
+  history: string[];
+  lang: Language;
+  tone: CoachTone;
+}
+
+type AskEvent =
+  | { type: 'delta'; text: string }
+  | { type: 'done'; text: string; source: string }
+  | { type: 'error' };
+
+/** Asks the coach outside a game; `onDelta` gets the answer as it is written. */
+export async function askCoach(
+  body: AskBody,
+  onDelta: (text: string) => void,
+  signal?: AbortSignal,
+): Promise<string> {
+  const response = await fetch(`${API_BASE}/coach/ask`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok || !response.body) throw new Error(`coach ${response.status}`);
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const event = JSON.parse(line) as AskEvent;
+      if (event.type === 'delta') onDelta(event.text);
+      if (event.type === 'done') return event.text;
+      if (event.type === 'error') throw new Error('coach error');
+    }
+  }
+  throw new Error('coach stream ended early');
+}

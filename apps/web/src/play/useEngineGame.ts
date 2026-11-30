@@ -1,3 +1,4 @@
+import type { CoachSettings } from '@sparring/shared';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { deriveGame } from '../game/derive.js';
 import { readStorage, removeStorage, writeStorage } from '../storage.js';
@@ -66,8 +67,8 @@ export function useEngineGame() {
   const actions = useMemo(() => {
     const send = (message: Parameters<PlaySocket['send']>[0]) => socket.current?.send(message);
     return {
-      start(settings: NewGameSettings): boolean {
-        const message = toGameStart(settings);
+      start(settings: NewGameSettings, coach: CoachSettings): boolean {
+        const message = toGameStart(settings, coach);
         if (!message) return false;
         removeStorage(GAME_KEY);
         resumeOnOpen.current = true;
@@ -99,6 +100,14 @@ export function useEngineGame() {
       },
       view(ply: number | null) {
         dispatch({ type: 'view', ply });
+      },
+      setCoach(coach: CoachSettings) {
+        send({ type: 'coach.settings', coach });
+      },
+      ask(question: string) {
+        const id = `q-${Date.now().toString(36)}`;
+        dispatch({ type: 'ask', id, question });
+        send({ type: 'coach.ask', id, question });
       },
       forget() {
         removeStorage(GAME_KEY);

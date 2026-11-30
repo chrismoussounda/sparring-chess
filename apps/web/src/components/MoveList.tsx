@@ -1,13 +1,25 @@
-import type { PlayedMove } from '@sparring/shared';
+import type { MoveClass, PlayedMove } from '@sparring/shared';
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
   moves: PlayedMove[];
   ply: number;
   onSelect: (ply: number) => void;
+  /** The coach's grade of some moves, by ply. */
+  grades?: Record<number, MoveClass>;
 }
 
-export function MoveList({ moves, ply, onSelect }: Props) {
+const MARKS: Partial<Record<MoveClass, { mark: string; color: string }>> = {
+  brilliant: { mark: '!!', color: 'text-teal-600 dark:text-teal-400' },
+  inaccuracy: { mark: '?!', color: 'text-amber-600 dark:text-amber-400' },
+  mistake: { mark: '?', color: 'text-orange-600 dark:text-orange-400' },
+  blunder: { mark: '??', color: 'text-red-600 dark:text-red-400' },
+  'missed-win': { mark: '?', color: 'text-purple-600 dark:text-purple-400' },
+};
+
+export function MoveList({ moves, ply, onSelect, grades }: Props) {
+  const { t } = useTranslation();
   const current = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     current.current?.scrollIntoView({ block: 'nearest' });
@@ -34,6 +46,14 @@ export function MoveList({ moves, ply, onSelect }: Props) {
                 className="rounded px-2 py-1 text-left hover:bg-stone-200 aria-[current=step]:bg-stone-800 aria-[current=step]:text-stone-50 dark:hover:bg-stone-800 dark:aria-[current=step]:bg-stone-200 dark:aria-[current=step]:text-stone-900"
               >
                 {move.san}
+                {grades?.[movePly] && MARKS[grades[movePly]] && (
+                  <abbr
+                    title={t(`coach.grades.${grades[movePly]}`)}
+                    className={`ml-0.5 font-bold no-underline ${MARKS[grades[movePly]]!.color}`}
+                  >
+                    {MARKS[grades[movePly]]!.mark}
+                  </abbr>
+                )}
               </button>
             );
           })}

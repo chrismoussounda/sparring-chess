@@ -1,12 +1,15 @@
 import { formatTimeControl, gameStatus, resultOf, type Side } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { coachSettings } from '../coach/settings.js';
 import { Board } from '../components/board/Board.js';
+import { CoachPanel } from '../components/CoachPanel.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
 import { GameOverLine } from '../components/GameOverLine.js';
+import { GameSummary } from '../components/GameSummary.js';
 import { HintPanel } from '../components/HintPanel.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
@@ -30,7 +33,7 @@ import { playSound } from '../sound.js';
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
 export function PlayPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { state, derived, actions } = useEngineGame();
   const [settings, setSettings] = useState(loadSettings);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -40,6 +43,11 @@ export function PlayPage() {
   const [hintCounter, setHintCounter] = useState(initialHints);
   const prefs = usePrefs();
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
+  const coach = useMemo(() => coachSettings(prefs, i18n.language), [prefs, i18n.language]);
+  const gameId = state.game?.gameId;
+  useEffect(() => {
+    if (gameId) actions.setCoach(coach);
+  }, [gameId, coach, actions]);
 
   const { game, over } = state;
   useGameSounds(game?.gameId, derived?.moves ?? [], over);
@@ -58,7 +66,7 @@ export function PlayPage() {
   const start = (next: NewGameSettings) => {
     saveSettings(next);
     setSettings(next);
-    if (actions.start(next)) setDialogOpen(false);
+    if (actions.start(next, coach)) setDialogOpen(false);
   };
 
   const errorText =
@@ -207,11 +215,28 @@ export function PlayPage() {
           {!over && (
             <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
           )}
+          {over && <GameSummary reviews={Object.values(state.reviews)} />}
           {over && hints.used > 0 && (
             <p className="text-sm text-stone-500">{t('hints.used', { count: hints.used })}</p>
           )}
 
-          <MoveList moves={derived.moves} ply={derived.ply} onSelect={navigate} />
+          <CoachPanel
+            level={coach.level}
+            comments={state.comments}
+            drafts={state.drafts}
+            moves={derived.moves}
+            startFen={game.startFen}
+            ply={derived.ply}
+            onAsk={actions.ask}
+            askDisabled={state.connection !== 'open'}
+          />
+
+          <MoveList
+            moves={derived.moves}
+            ply={derived.ply}
+            onSelect={navigate}
+            grades={Object.fromEntries(Object.values(state.reviews).map((r) => [r.ply, r.class]))}
+          />
           <MoveNavigation ply={derived.ply} last={derived.moves.length} onNavigate={navigate} />
 
           {over ? (

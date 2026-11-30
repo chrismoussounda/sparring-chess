@@ -185,5 +185,50 @@
       "grey": "Gris",
       "purple": "Violet"
     }
+  },
+  "coach": {
+    "title": "Coach",
+    "on": "Le coach sur {{move}}",
+    "thinking": "Le coach réfléchit…",
+    "idle": {
+      "off": "Le coach est désactivé. Active-le dans les réglages.",
+      "mistakes": "Le coach intervient quand un coup tourne mal.",
+      "every": "Joue un coup et le coach le commentera.",
+      "think-aloud": "Le coach commentera chaque coup, y compris ceux du moteur."
+    },
+    "askPlaceholder": "Pose une question au coach sur cette position",
+    "ask": "Demander",
+    "unavailable": "Le coach ne peut pas répondre pour le moment.",
+    "level": "Quand le coach doit-il parler ?",
+    "tone": "Ton",
+    "levels": {
+      "off": "Désactivé",
+      "mistakes": "Erreurs seulement",
+      "every": "Chaque coup",
+      "think-aloud": "À voix haute"
+    },
+    "tones": {
+      "encouraging": "Encourageant",
+      "neutral": "Neutre",
+      "strict": "Exigeant"
+    },
+    "grades": {
+      "brilliant": "Brillant",
+      "best": "Meilleur coup",
+      "good": "Bon coup",
+      "inaccuracy": "Imprécision",
+      "mistake": "Erreur",
+      "blunder": "Gaffe",
+      "missed-win": "Gain manqué"
+    },
+    "accuracy": "Précision {{value}} %",
+    "count": {
+      "inaccuracy_one": "{{count}} imprécision",
+      "inaccuracy_other": "{{count}} imprécisions",
+      "mistake_one": "{{count}} erreur",
+      "mistake_other": "{{count}} erreurs",
+      "blunder_one": "{{count}} gaffe",
+      "blunder_other": "{{count}} gaffes"
+    }
   }
 }

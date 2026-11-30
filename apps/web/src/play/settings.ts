@@ -4,6 +4,7 @@ import {
   openingById,
   START_FEN,
   TIME_CONTROL_PRESETS,
+  type CoachSettings,
   type GameStart,
   type TimeControl,
   type TimeControlPreset,
@@ -66,9 +67,10 @@ export function timeControlOf(settings: NewGameSettings): TimeControl {
 }
 
 /** The game.start message for these settings, or null when the chosen position is not usable. */
-export function toGameStart(settings: NewGameSettings): GameStart | null {
+export function toGameStart(settings: NewGameSettings, coach?: CoachSettings): GameStart | null {
   const base = {
     type: 'game.start' as const,
+    ...(coach && { coach }),
     color: settings.color,
     rating: clampRating(settings.rating),
     timeControl: timeControlOf(settings),

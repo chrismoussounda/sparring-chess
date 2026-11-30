@@ -1,3 +1,4 @@
+import { COACH_LEVELS, COACH_TONES } from '@sparring/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
@@ -10,7 +11,7 @@ import {
   pieceUrl,
   type BoardTheme,
 } from '../themes.js';
-import { primaryButton } from './ui.js';
+import { choice, primaryButton } from './ui.js';
 
 const swatch =
   'flex flex-col items-center gap-1 rounded-md border-2 border-transparent p-1 text-xs aria-pressed:border-stone-900 dark:aria-pressed:border-stone-100';
@@ -116,6 +117,37 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
                       <img src={pieceUrl(name, 'black', 'queen')} alt="" className="size-9" />
                     </span>
                     <span className="capitalize">{name}</span>
+                  </button>
+                ))}
+              </div>
+            </Section>
+
+            <Section title={t('coach.title')}>
+              <p className="text-xs text-stone-500">{t('coach.level')}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {COACH_LEVELS.map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    className={choice}
+                    aria-pressed={prefs.coachLevel === level}
+                    onClick={() => setPrefs({ coachLevel: level })}
+                  >
+                    {t(`coach.levels.${level}`)}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-stone-500">{t('coach.tone')}</p>
+              <div className="grid grid-cols-3 gap-2">
+                {COACH_TONES.map((tone) => (
+                  <button
+                    key={tone}
+                    type="button"
+                    className={choice}
+                    aria-pressed={prefs.coachTone === tone}
+                    onClick={() => setPrefs({ coachTone: tone })}
+                  >
+                    {t(`coach.tones.${tone}`)}
                   </button>
                 ))}
               </div>
