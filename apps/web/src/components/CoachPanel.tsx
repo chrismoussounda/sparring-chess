@@ -1,5 +1,6 @@
 import type { CoachLevel, CoachMessage, PlayedMove } from '@sparring/shared';
 import { useTranslation } from 'react-i18next';
+import { useSan } from '../i18n/useSan.js';
 import { AskCoach } from './AskCoach.js';
 
 type Draft = Omit<CoachMessage, 'source'>;
@@ -16,13 +17,13 @@ interface Props {
   askDisabled?: boolean;
 }
 
-function moveLabel(moves: PlayedMove[], ply: number, startFen: string) {
+function moveLabel(moves: PlayedMove[], ply: number, startFen: string, san: (s: string) => string) {
   const move = moves[ply - 1];
   if (!move) return '';
   const [, turn, , , , fullmove = '1'] = startFen.split(' ');
   const index = ply - 1 + (turn === 'b' ? 1 : 0);
   const number = Number(fullmove) + Math.floor(index / 2);
-  return index % 2 === 0 ? `${number}. ${move.san}` : `${number}… ${move.san}`;
+  return index % 2 === 0 ? `${number}. ${san(move.san)}` : `${number}… ${san(move.san)}`;
 }
 
 export function CoachPanel({
@@ -36,6 +37,7 @@ export function CoachPanel({
   askDisabled,
 }: Props) {
   const { t } = useTranslation();
+  const san = useSan();
   const moveComments: Draft[] = [
     ...comments.filter((c) => c.ply !== null),
     ...Object.values(drafts).filter((d) => d.ply !== null),
@@ -59,9 +61,9 @@ export function CoachPanel({
       className="flex flex-col gap-3 rounded-md border border-sky-300 bg-sky-50 px-3 py-2 dark:border-sky-800 dark:bg-sky-950"
     >
       <div aria-live="polite" className="flex flex-col gap-1 text-sm">
-        <h2 className="text-xs font-semibold tracking-wide text-sky-800 uppercase dark:text-sky-300">
+        <h2 className="text-sm font-semibold text-sky-800 dark:text-sky-300">
           {shown
-            ? t('coach.on', { move: moveLabel(moves, shown.ply!, startFen) })
+            ? t('coach.on', { move: moveLabel(moves, shown.ply!, startFen, san) })
             : t('coach.title')}
         </h2>
         <p className="whitespace-pre-line">

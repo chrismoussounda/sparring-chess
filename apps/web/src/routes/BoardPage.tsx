@@ -95,7 +95,7 @@ export function BoardPage() {
           aria-label={t('coach.title')}
           className="flex flex-col gap-2 rounded-md border border-sky-300 bg-sky-50 px-3 py-2 dark:border-sky-800 dark:bg-sky-950"
         >
-          <h2 className="text-xs font-semibold tracking-wide text-sky-800 uppercase dark:text-sky-300">
+          <h2 className="text-sm font-semibold text-sky-800 dark:text-sky-300">
             {t('coach.title')}
           </h2>
           <AskCoach answers={answers} onAsk={ask} />

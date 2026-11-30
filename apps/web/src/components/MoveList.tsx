@@ -1,6 +1,7 @@
 import type { MoveClass, PlayedMove } from '@sparring/shared';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSan } from '../i18n/useSan.js';
 
 interface Props {
   moves: PlayedMove[];
@@ -20,6 +21,7 @@ const MARKS: Partial<Record<MoveClass, { mark: string; color: string }>> = {
 
 export function MoveList({ moves, ply, onSelect, grades }: Props) {
   const { t } = useTranslation();
+  const san = useSan();
   const current = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     current.current?.scrollIntoView({ block: 'nearest' });
@@ -45,7 +47,7 @@ export function MoveList({ moves, ply, onSelect, grades }: Props) {
                 aria-current={active ? 'step' : undefined}
                 className="rounded px-2 py-1 text-left hover:bg-stone-200 aria-[current=step]:bg-stone-800 aria-[current=step]:text-stone-50 dark:hover:bg-stone-800 dark:aria-[current=step]:bg-stone-200 dark:aria-[current=step]:text-stone-900"
               >
-                {move.san}
+                {san(move.san)}
                 {grades?.[movePly] && MARKS[grades[movePly]] && (
                   <abbr
                     title={t(`coach.grades.${grades[movePly]}`)}
