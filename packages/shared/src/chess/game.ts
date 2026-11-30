@@ -1,4 +1,4 @@
-import { Chess, type Square } from 'chess.js';
+import { Chess, validateFen, type Square } from 'chess.js';
 
 export type Side = 'white' | 'black';
 
@@ -65,4 +65,22 @@ export function resultOf(status: GameStatus): '1-0' | '0-1' | '1/2-1/2' | '*' {
   if (status.kind === 'checkmate') return status.winner === 'white' ? '1-0' : '0-1';
   if (status.kind === 'draw') return '1/2-1/2';
   return '*';
+}
+
+export function isValidFen(fen: string): boolean {
+  return validateFen(fen).ok;
+}
+
+/** Whether `side` could still mate by any legal sequence: decides the result when the other side flags. */
+export function hasMatingMaterial(chess: Chess, side: Side): boolean {
+  const color = side === 'white' ? 'w' : 'b';
+  const pieces = chess
+    .board()
+    .flat()
+    .filter((p) => p !== null && p.type !== 'k');
+  const own = pieces.filter((p) => p?.color === color);
+  if (own.some((p) => p?.type === 'p' || p?.type === 'r' || p?.type === 'q')) return true;
+  if (own.length >= 2) return true;
+  // A lone minor piece can only mate when the opponent has material to block its own king.
+  return own.length === 1 && pieces.length > own.length;
 }

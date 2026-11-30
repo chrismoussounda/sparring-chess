@@ -2,6 +2,8 @@ import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import {
   gameStatus,
+  hasMatingMaterial,
+  isValidFen,
   isPromotionMove,
   legalDests,
   parseUci,
@@ -80,5 +82,28 @@ describe('gameStatus', () => {
 
   it('is playing at the start', () => {
     expect(resultOf(gameStatus(new Chess()))).toBe('*');
+  });
+});
+
+describe('hasMatingMaterial', () => {
+  const material = (fen: string, side: 'white' | 'black') =>
+    hasMatingMaterial(new Chess(fen), side);
+
+  it('counts pawns, rooks, queens and two minor pieces', () => {
+    expect(material('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', 'white')).toBe(true);
+    expect(material('4k3/8/8/8/8/8/8/2B1KN2 w - - 0 1', 'white')).toBe(true);
+  });
+
+  it('needs blocking material for a lone minor piece', () => {
+    expect(material('4k3/8/8/8/8/8/8/4KN2 w - - 0 1', 'white')).toBe(false);
+    expect(material('4k3/4p3/8/8/8/8/8/4KN2 w - - 0 1', 'white')).toBe(true);
+    expect(material('4k3/8/8/8/8/8/8/4K3 w - - 0 1', 'white')).toBe(false);
+  });
+});
+
+describe('isValidFen', () => {
+  it('rejects malformed positions', () => {
+    expect(isValidFen(START_FEN)).toBe(true);
+    expect(isValidFen('8/8/8/8/8/8/8/8 w - - 0 1')).toBe(false);
   });
 });

@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { replay, START_FEN } from '../chess/index.js';
+import { OPENINGS } from './openings.js';
+import { clientMessageSchema, serverMessageSchema } from './protocol.js';
+import { clampRating } from './strength.js';
+import { formatClock, formatTimeControl, TIME_CONTROL_PRESETS } from './time-control.js';
+
+describe('openings', () => {
+  it('are legal lines with unique ids', () => {
+    for (const opening of OPENINGS) expect(() => replay(START_FEN, opening.moves)).not.toThrow();
+    expect(new Set(OPENINGS.map((o) => o.id)).size).toBe(OPENINGS.length);
+  });
+});
+
+describe('clampRating', () => {
+  it('keeps ratings within the slider range', () => {
+    expect(clampRating(100)).toBe(400);
+    expect(clampRating(1234.6)).toBe(1235);
+    expect(clampRating(4000)).toBe(2800);
+  });
+});
+
+describe('time controls', () => {
+  it('formats presets', () => {
+    expect(formatTimeControl(TIME_CONTROL_PRESETS['15+10'])).toBe('15+10');
+    expect(formatTimeControl(TIME_CONTROL_PRESETS.untimed)).toBe('∞');
+  });
+
+  it('formats clocks with tenths under ten seconds', () => {
+    expect(formatClock(600_000)).toBe('10:00');
+    expect(formatClock(3_725_000)).toBe('1:02:05');
+    expect(formatClock(9_450)).toBe('0:09.4');
+    expect(formatClock(-5)).toBe('0:00.0');
+  });
+});
+
+describe('protocol', () => {
+  it('fills defaults on game.start', () => {
+    const message = clientMessageSchema.parse({
+      type: 'game.start',
+      color: 'random',
+      rating: 1100,
+      timeControl: null,
+    });
+    expect(message).toMatchObject({ mode: 'normal', moves: [] });
+  });
+
+  it('rejects malformed moves and ratings', () => {
+    expect(clientMessageSchema.safeParse({ type: 'move', uci: 'e2e9' }).success).toBe(false);
+    expect(
+      clientMessageSchema.safeParse({
+        type: 'game.start',
+        color: 'white',
+        rating: 3000,
+        timeControl: null,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('parses server messages', () => {
+    const message = { type: 'engine.move', uci: 'e7e5', clocks: null };
+    expect(serverMessageSchema.parse(message)).toEqual(message);
+  });
+});
