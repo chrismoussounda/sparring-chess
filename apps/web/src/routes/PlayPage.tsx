@@ -106,8 +106,7 @@ export function PlayPage() {
         : [];
   const topScore = analysis?.lines[0]?.score;
   const evalScore = topScore ? whiteScore(topScore, derived.shownTurn) : null;
-  const shownResult =
-    analysis?.done && !topScore ? resultOf(gameStatus(new Chess(derived.fen))) : '*';
+  const shownResult = resultOf(gameStatus(new Chess(derived.fen)));
 
   const pickPromotion = (piece: PromotionPiece) => {
     if (promotion) actions.move(promotion.from + promotion.to + piece);

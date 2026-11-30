@@ -1,8 +1,9 @@
 import type { Score, Side } from '@sparring/shared';
+import { useState } from 'react';
 import { formatScore, whiteBarPercent } from '../engine/evaluation.js';
 
 interface Props {
-  /** From White's side; null while the first result is pending. */
+  /** From White's side; null while the shown position is still being analysed. */
   score: Score | null;
   /** Set when the shown position is already decided (mate or a drawn end). */
   result?: '1-0' | '0-1' | '1/2-1/2';
@@ -12,8 +13,15 @@ interface Props {
 const RESULT_PERCENT = { '1-0': 100, '0-1': 0, '1/2-1/2': 50 } as const;
 
 export function EvalBar({ score, result, orientation }: Props) {
-  const white = result ? RESULT_PERCENT[result] : score ? whiteBarPercent(score) : 50;
-  const label = result ?? (score ? formatScore(score) : '…');
+  const current = result
+    ? { white: RESULT_PERCENT[result], label: result }
+    : score
+      ? { white: whiteBarPercent(score), label: formatScore(score) }
+      : null;
+  // Keeping the last value while a new position is analysed stops the bar dropping to even on every move.
+  const [held, setHeld] = useState(current);
+  if (current && (current.white !== held?.white || current.label !== held.label)) setHeld(current);
+  const { white, label } = current ?? held ?? { white: 50, label: '…' };
   const whiteBottom = orientation === 'white';
   const whiteLeads = white >= 50;
   return (
