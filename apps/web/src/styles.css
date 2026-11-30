@@ -11,3 +11,14 @@ html {
 .board-skin cg-board {
   background: var(--board-bg);
 }
+
+.board-skin coords.files {
+  left: 0;
+  bottom: 0;
+  text-transform: none;
+}
+
+.board-skin coords.files coord {
+  padding-right: 3px;
+  text-align: right;
+}
