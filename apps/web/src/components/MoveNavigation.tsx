@@ -13,7 +13,11 @@ export function MoveNavigation({ ply, last, onNavigate }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const typing =
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          e.target.closest('input, textarea, select, [role="dialog"]') !== null);
+      if (typing) return;
       const targets: Record<string, number> = {
         ArrowLeft: ply - 1,
         ArrowRight: ply + 1,

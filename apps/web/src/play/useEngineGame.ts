@@ -33,7 +33,8 @@ export function useEngineGame() {
           }
           const gameId = stateRef.current.game?.gameId;
           // The server is the authority: after a refused move, reload its view of the game.
-          if ((message.code === 'invalid-move' || message.code === 'not-your-turn') && gameId) {
+          const refused = ['invalid-move', 'not-your-turn', 'game-over'].includes(message.code);
+          if (refused && gameId) {
             ws.send({ type: 'game.resume', gameId });
           }
         }
@@ -43,6 +44,8 @@ export function useEngineGame() {
         dispatch({ type: 'connection', status });
         const gameId = readStorage(GAME_KEY);
         if (status === 'open' && gameId && resumeOnOpen.current) {
+          // Messages queued offline were meant for the old position; the server's copy wins.
+          ws.clearQueue();
           ws.send({ type: 'game.resume', gameId });
         }
       },
