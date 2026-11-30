@@ -99,11 +99,25 @@ describe('hasMatingMaterial', () => {
     expect(material('4k3/4p3/8/8/8/8/8/4KN2 w - - 0 1', 'white')).toBe(true);
     expect(material('4k3/8/8/8/8/8/8/4K3 w - - 0 1', 'white')).toBe(false);
   });
+
+  it('cannot mate with bishops that all stand on one colour', () => {
+    expect(material('4k3/8/8/8/8/8/8/2B1KB2 w - - 0 1', 'white')).toBe(true);
+    expect(material('4k3/8/8/8/8/8/8/3BKB2 w - - 0 1', 'white')).toBe(false);
+    expect(material('2b1k3/8/8/8/8/8/8/4KB2 w - - 0 1', 'white')).toBe(false);
+    expect(material('3bk3/8/8/8/8/8/8/4KB2 w - - 0 1', 'white')).toBe(true);
+    expect(material('4kn2/8/8/8/8/8/8/3BKB2 w - - 0 1', 'white')).toBe(true);
+  });
 });
 
 describe('isValidFen', () => {
   it('rejects malformed positions', () => {
     expect(isValidFen(START_FEN)).toBe(true);
     expect(isValidFen('8/8/8/8/8/8/8/8 w - - 0 1')).toBe(false);
+  });
+
+  it('rejects positions where the side that just moved is in check', () => {
+    expect(isValidFen('k7/8/8/8/8/8/8/R3K3 w - - 0 1')).toBe(false);
+    expect(isValidFen('8/8/8/8/8/8/2kK4/8 w - - 0 1')).toBe(false);
+    expect(isValidFen('k7/8/8/8/8/8/8/R3K3 b - - 0 1')).toBe(true);
   });
 });
