@@ -1,7 +1,7 @@
-import type { CoachTone, Language, Score } from '@sparring/shared';
+import { type CoachTone, type Language, localSan, type Score } from '@sparring/shared';
 import type { PlacedPiece } from '@sparring/tactics';
 import type { MoveReport } from './report.js';
-import { localSan, numberedLine } from './san.js';
+import { numberedLine } from './san.js';
 import { pieceWords } from './templates.js';
 import { motifTerms } from './terms.js';
 

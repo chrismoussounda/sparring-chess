@@ -1,5 +1,5 @@
-import { englishSan, lineToSan, type Coach, type CoachResult } from '@sparring/coach';
-import { negateScore, type CoachTone, type Language } from '@sparring/shared';
+import { lineToSan, type Coach, type CoachResult } from '@sparring/coach';
+import { englishSan, negateScore, type CoachTone, type Language } from '@sparring/shared';
 import { positionFacts } from '@sparring/tactics';
 import { Chess } from 'chess.js';
 import type { LineEngine } from './gameCoach.js';

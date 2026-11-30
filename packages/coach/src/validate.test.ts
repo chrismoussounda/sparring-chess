@@ -1,17 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { englishSan, extractMoves, localSan, numberedLine } from './san.js';
+import { extractMoves, numberedLine } from './san.js';
 import { stripInventedMoves, validateMoves } from './validate.js';
 
 describe('SAN helpers', () => {
-  it('translates piece letters to French and back', () => {
-    expect(localSan('Nxf7+', 'fr')).toBe('Cxf7+');
-    expect(localSan('O-O', 'fr')).toBe('O-O');
-    expect(localSan('e8=Q#', 'fr')).toBe('e8=D#');
-    expect(englishSan('Cxf7+', 'fr')).toBe('Nxf7+');
-    expect(englishSan('Rxe2', 'fr')).toBe('Kxe2');
-    expect(englishSan('e8=D', 'fr')).toBe('e8=Q');
-  });
-
   it('numbers a line from the position', () => {
     const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
     expect(numberedLine(fen, ['Nf3', 'Nc6', 'Bb5'], 'en')).toBe('2. Nf3 Nc6 3. Bb5');

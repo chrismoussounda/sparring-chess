@@ -1,5 +1,5 @@
-import type { Language } from '@sparring/shared';
-import { bareSan, englishSan, extractMoves } from './san.js';
+import { englishSan, type Language } from '@sparring/shared';
+import { bareSan, extractMoves } from './san.js';
 
 export interface Validation {
   ok: boolean;

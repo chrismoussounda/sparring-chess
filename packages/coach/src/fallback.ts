@@ -1,7 +1,7 @@
-import type { Language } from '@sparring/shared';
+import { type Language, localSan } from '@sparring/shared';
 import { formatScore } from './prompts.js';
 import type { MoveReport } from './report.js';
-import { localSan, numberedLine } from './san.js';
+import { numberedLine } from './san.js';
 import { pieceWords, templateComment } from './templates.js';
 
 const GRADES = {

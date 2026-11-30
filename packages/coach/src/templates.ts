@@ -1,7 +1,7 @@
-import type { Language } from '@sparring/shared';
+import { type Language, localSan } from '@sparring/shared';
 import type { PieceType } from '@sparring/tactics';
 import type { MoveReport } from './report.js';
-import { localSan, numberedLine } from './san.js';
+import { numberedLine } from './san.js';
 
 interface PieceWords {
   name: string;
