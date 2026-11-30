@@ -1,0 +1,101 @@
+import { useEffect, useMemo, useReducer, useRef } from 'react';
+import { deriveGame } from '../game/derive.js';
+import { readStorage, removeStorage, writeStorage } from '../storage.js';
+import { clockTime, engineGameReducer, initialEngineGame } from './engineGame.js';
+import { toGameStart, type NewGameSettings } from './settings.js';
+import { PlaySocket, playSocketUrl } from './socket.js';
+
+const GAME_KEY = 'sparring.currentGame';
+
+export function useEngineGame() {
+  const [state, dispatch] = useReducer(engineGameReducer, initialEngineGame);
+  const socket = useRef<PlaySocket | null>(null);
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  });
+
+  useEffect(() => {
+    const ws = new PlaySocket(playSocketUrl(), {
+      onMessage: (message) => {
+        if (message.type === 'game.started') writeStorage(GAME_KEY, message.game.gameId);
+        if (message.type === 'game.over') removeStorage(GAME_KEY);
+        if (message.type === 'error') {
+          if (message.code === 'game-not-found') {
+            removeStorage(GAME_KEY);
+            dispatch({ type: 'forget' });
+          }
+          const gameId = stateRef.current.game?.gameId;
+          // The server is the authority: after a refused move, reload its view of the game.
+          if ((message.code === 'invalid-move' || message.code === 'not-your-turn') && gameId) {
+            ws.send({ type: 'game.resume', gameId });
+          }
+        }
+        dispatch({ type: 'server', message, at: performance.now() });
+      },
+      onStatus: (status) => {
+        dispatch({ type: 'connection', status });
+        const gameId = readStorage(GAME_KEY);
+        if (status === 'open' && gameId) ws.send({ type: 'game.resume', gameId });
+      },
+    });
+    socket.current = ws;
+    ws.connect();
+    return () => {
+      ws.close();
+      socket.current = null;
+    };
+  }, []);
+
+  const derived = useMemo(
+    () => (state.game ? deriveGame(state.game.startFen, state.moves, state.viewPly) : null),
+    [state.game, state.moves, state.viewPly],
+  );
+
+  const actions = useMemo(() => {
+    const send = (message: Parameters<PlaySocket['send']>[0]) => socket.current?.send(message);
+    return {
+      start(settings: NewGameSettings): boolean {
+        const message = toGameStart(settings);
+        if (!message) return false;
+        removeStorage(GAME_KEY);
+        socket.current?.clearQueue();
+        dispatch({ type: 'starting' });
+        send(message);
+        return true;
+      },
+      move(uci: string) {
+        const { game, clocks, clocksAt } = stateRef.current;
+        if (!game) return;
+        const at = performance.now();
+        const clockMs = clocks
+          ? Math.round(clockTime(clocks, clocksAt, game.color, at))
+          : undefined;
+        dispatch({ type: 'move', uci, at });
+        send({ type: 'move', uci, clockMs });
+      },
+      takeback() {
+        dispatch({ type: 'takeback' });
+        send({ type: 'takeback' });
+      },
+      resign() {
+        send({ type: 'resign' });
+      },
+      offerDraw() {
+        dispatch({ type: 'draw.offer' });
+        send({ type: 'draw.offer' });
+      },
+      view(ply: number | null) {
+        dispatch({ type: 'view', ply });
+      },
+      forget() {
+        removeStorage(GAME_KEY);
+        dispatch({ type: 'forget' });
+      },
+    };
+  }, []);
+
+  return { state, derived, actions };
+}
+
+export type EngineGame = ReturnType<typeof useEngineGame>;

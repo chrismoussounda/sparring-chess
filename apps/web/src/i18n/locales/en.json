@@ -2,7 +2,8 @@
   "tagline": "Train with a partner that thinks out loud.",
   "language": "Language",
   "home": {
-    "play": "Play"
+    "play": "Play",
+    "board": "Free board"
   },
   "server": {
     "label": "Server",
@@ -34,7 +35,7 @@
     }
   },
   "play": {
-    "title": "Free play",
+    "title": "Play the engine",
     "promoteTo": "Promote to",
     "navigation": "Move navigation",
     "first": "First move",
@@ -47,5 +48,102 @@
     "copied": "Copied!",
     "downloadPgn": "Download PGN",
     "newGame": "New game"
+  },
+  "board": {
+    "title": "Free play"
+  },
+  "newGame": {
+    "title": "New game",
+    "strength": "Opponent strength",
+    "rating": "{{rating}} Elo",
+    "presets": {
+      "beginner": "Beginner",
+      "club": "Club",
+      "strong": "Strong",
+      "master": "Master"
+    },
+    "color": "Your colour",
+    "colors": {
+      "white": "White",
+      "random": "Random",
+      "black": "Black"
+    },
+    "timeControl": "Time control",
+    "untimed": "None",
+    "custom": "Custom",
+    "minutes": "Minutes",
+    "increment": "Increment (seconds)",
+    "start": "Starting position",
+    "standard": "Standard",
+    "opening": "Opening",
+    "fen": "FEN",
+    "fenPlaceholder": "Paste a FEN",
+    "invalidFen": "This FEN is not a valid position.",
+    "takebacks": "Allow takebacks",
+    "play": "Play",
+    "cancel": "Cancel"
+  },
+  "openings": {
+    "italian": "Italian Game",
+    "ruy-lopez": "Ruy Lopez",
+    "scotch": "Scotch Game",
+    "petrov": "Petrov Defence",
+    "vienna": "Vienna Game",
+    "kings-gambit": "King's Gambit",
+    "sicilian": "Sicilian Defence",
+    "french": "French Defence",
+    "caro-kann": "Caro-Kann Defence",
+    "scandinavian": "Scandinavian Defence",
+    "pirc": "Pirc Defence",
+    "queens-gambit-declined": "Queen's Gambit Declined",
+    "queens-gambit-accepted": "Queen's Gambit Accepted",
+    "london": "London System",
+    "kings-indian": "King's Indian Defence",
+    "dutch": "Dutch Defence",
+    "english": "English Opening"
+  },
+  "engine": {
+    "name": "Stockfish {{rating}}",
+    "thinking": "The engine is thinking…"
+  },
+  "game": {
+    "you": "You",
+    "yourMove": "Your move.",
+    "resign": "Resign",
+    "confirmResign": "Really resign?",
+    "offerDraw": "Offer a draw",
+    "drawOffered": "Draw offered. Waiting for the engine…",
+    "drawDeclined": "The engine declines the draw.",
+    "rematch": "Rematch",
+    "connecting": "Connecting to the server…",
+    "offline": "Connection lost. Reconnecting…",
+    "over": {
+      "checkmate": {
+        "win": "Checkmate. You win!",
+        "loss": "Checkmate. The engine wins."
+      },
+      "resign": {
+        "loss": "You resigned."
+      },
+      "timeout": {
+        "win": "The engine ran out of time. You win!",
+        "loss": "You ran out of time."
+      },
+      "draw": {
+        "stalemate": "Stalemate: it is a draw.",
+        "insufficient-material": "Draw: neither side can mate.",
+        "threefold": "Draw by threefold repetition.",
+        "fifty-move": "Draw by the fifty-move rule.",
+        "agreement": "Draw agreed.",
+        "timeout-vs-insufficient": "Time ran out, but the other side cannot mate: draw."
+      }
+    },
+    "errors": {
+      "engine-unavailable": "The engine is not available right now. Try again in a moment.",
+      "invalid-position": "This position cannot be played.",
+      "busy": "The server is busy. Try again in a moment.",
+      "game-not-found": "That game has expired.",
+      "generic": "Something went wrong."
+    }
   }
 }
