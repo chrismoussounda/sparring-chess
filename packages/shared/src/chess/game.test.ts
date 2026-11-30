@@ -1,0 +1,84 @@
+import { Chess } from 'chess.js';
+import { describe, expect, it } from 'vitest';
+import {
+  gameStatus,
+  isPromotionMove,
+  legalDests,
+  parseUci,
+  replay,
+  resultOf,
+  START_FEN,
+} from './index.js';
+
+describe('replay', () => {
+  it('replays UCI moves and returns SAN', () => {
+    const { chess, moves } = replay(START_FEN, ['e2e4', 'e7e5', 'g1f3']);
+    expect(moves.map((m) => m.san)).toEqual(['e4', 'e5', 'Nf3']);
+    expect(chess.turn()).toBe('b');
+  });
+
+  it('throws on an illegal move', () => {
+    expect(() => replay(START_FEN, ['e2e5'])).toThrow();
+  });
+});
+
+describe('parseUci', () => {
+  it('reads promotions', () => {
+    expect(parseUci('e7e8q')).toEqual({ from: 'e7', to: 'e8', promotion: 'q' });
+    expect(parseUci('e2e4').promotion).toBeUndefined();
+  });
+});
+
+describe('legalDests', () => {
+  it('lists the 20 opening moves from 10 squares', () => {
+    const dests = legalDests(new Chess());
+    expect(dests.size).toBe(10);
+    expect([...dests.values()].flat()).toHaveLength(20);
+    expect(dests.get('g1')?.sort()).toEqual(['f3', 'h3']);
+  });
+
+  it('lists a promotion square once', () => {
+    const dests = legalDests(new Chess('8/4P3/8/8/8/8/k7/4K3 w - - 0 1'));
+    expect(dests.get('e7')).toEqual(['e8']);
+  });
+});
+
+describe('isPromotionMove', () => {
+  const chess = new Chess('8/4P3/8/8/8/8/k7/4K3 w - - 0 1');
+  it('detects pawn promotions only', () => {
+    expect(isPromotionMove(chess, 'e7', 'e8')).toBe(true);
+    expect(isPromotionMove(chess, 'e1', 'e2')).toBe(false);
+  });
+});
+
+describe('gameStatus', () => {
+  it('detects checkmate and the winner', () => {
+    const { chess } = replay(START_FEN, ['f2f3', 'e7e5', 'g2g4', 'd8h4']);
+    const status = gameStatus(chess);
+    expect(status).toEqual({ kind: 'checkmate', winner: 'black' });
+    expect(resultOf(status)).toBe('0-1');
+  });
+
+  it('detects stalemate', () => {
+    expect(gameStatus(new Chess('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1'))).toEqual({
+      kind: 'draw',
+      reason: 'stalemate',
+    });
+  });
+
+  it('detects insufficient material', () => {
+    expect(gameStatus(new Chess('8/8/8/8/8/8/k7/4K3 w - - 0 1'))).toMatchObject({
+      reason: 'insufficient-material',
+    });
+  });
+
+  it('detects threefold repetition', () => {
+    const shuffle = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+    const { chess } = replay(START_FEN, [...shuffle, ...shuffle]);
+    expect(gameStatus(chess)).toMatchObject({ reason: 'threefold' });
+  });
+
+  it('is playing at the start', () => {
+    expect(resultOf(gameStatus(new Chess()))).toBe('*');
+  });
+});
