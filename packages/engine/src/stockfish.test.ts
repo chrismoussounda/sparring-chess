@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EnginePool } from './pool.js';
+import { playMove } from './strength.js';
 import type { UciEngine } from './uci-engine.js';
 
 const binary =
@@ -41,6 +42,13 @@ describe.skipIf(!existsSync(binary) && !process.env.CI)('Stockfish', () => {
       Array.from({ length: 6 }, () => pool.analyse(START, { limit: { depth: 4 } })),
     );
     expect(results.every((r) => r.bestMove !== null)).toBe(true);
+  });
+
+  it('plays a legal move at low and at limited strength', async () => {
+    const weak = await playMove(pool, START, { elo: 600, random: () => 0.5 });
+    const limited = await playMove(pool, START, { elo: 1500, movetimeMs: 100 });
+    expect(weak).toMatch(/^[a-h][1-8][a-h][1-8]$/);
+    expect(limited).toMatch(/^[a-h][1-8][a-h][1-8]$/);
   });
 
   it('replaces an engine that crashed', async () => {
