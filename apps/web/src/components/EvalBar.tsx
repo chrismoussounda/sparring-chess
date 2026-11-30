@@ -15,6 +15,7 @@ export function EvalBar({ score, result, orientation }: Props) {
   const white = result ? RESULT_PERCENT[result] : score ? whiteBarPercent(score) : 50;
   const label = result ?? (score ? formatScore(score) : '…');
   const whiteBottom = orientation === 'white';
+  const whiteLeads = white >= 50;
   return (
     <div
       role="meter"
@@ -31,9 +32,9 @@ export function EvalBar({ score, result, orientation }: Props) {
         style={{ height: `${white}%` }}
       />
       <span
-        className={`absolute inset-x-0 text-center text-[9px] leading-4 font-semibold [writing-mode:vertical-rl] ${
-          white >= 50 === whiteBottom ? 'bottom-1 text-stone-800' : 'top-1 text-stone-100'
-        }`}
+        className={`absolute inset-x-0 text-[9px] leading-4 font-semibold [writing-mode:vertical-rl] ${
+          whiteLeads === whiteBottom ? 'bottom-1 text-end' : 'top-1 text-start'
+        } ${whiteLeads ? 'text-stone-800' : 'text-stone-100'}`}
       >
         {label}
       </span>
