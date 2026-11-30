@@ -1,0 +1,99 @@
+import type { ServerMessage } from '@sparring/shared';
+import { afterEach, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import { buildApp } from '../app.js';
+import type { PlayEngine } from './engine.js';
+import { SessionStore } from './store.js';
+
+const up = () => Promise.resolve();
+const engine: PlayEngine = {
+  play: async () => 'e7e5',
+  evaluate: async () => 0,
+};
+
+let close: (() => Promise<void>) | undefined;
+afterEach(() => close?.());
+
+async function connect(playEngine: PlayEngine | null = engine, sessions = new SessionStore()) {
+  const app = await buildApp({
+    webOrigin: 'http://localhost:5173',
+    version: 'test',
+    checks: { database: up, redis: up, engine: up },
+    engine: playEngine,
+    sessions,
+  });
+  const address = await app.listen({ host: '127.0.0.1', port: 0 });
+  close = () => app.close();
+  const open = async () => {
+    const ws = new WebSocket(`${address.replace('http', 'ws')}/ws/play`);
+    await new Promise((resolve, reject) => ws.once('open', resolve).once('error', reject));
+    const inbox: ServerMessage[] = [];
+    const waiters: (() => void)[] = [];
+    ws.on('message', (data) => {
+      inbox.push(JSON.parse(String(data)) as ServerMessage);
+      waiters.splice(0).forEach((w) => w());
+    });
+    const next = async (): Promise<ServerMessage> => {
+      while (inbox.length === 0) await new Promise<void>((resolve) => waiters.push(resolve));
+      return inbox.shift() as ServerMessage;
+    };
+    const send = (message: unknown) => ws.send(JSON.stringify(message));
+    return { ws, next, send };
+  };
+  return { open, sessions };
+}
+
+const start = { type: 'game.start', color: 'white', rating: 1500, timeControl: null };
+
+describe('WS /ws/play', () => {
+  it('plays a move against the engine', async () => {
+    const { open } = await connect();
+    const client = await open();
+    client.send(start);
+    const started = await client.next();
+    expect(started).toMatchObject({ type: 'game.started', game: { color: 'white', moves: [] } });
+    client.send({ type: 'move', uci: 'e2e4' });
+    expect(await client.next()).toMatchObject({ type: 'move.ack', uci: 'e2e4' });
+    expect(await client.next()).toMatchObject({ type: 'engine.move', uci: 'e7e5' });
+    client.ws.terminate();
+  });
+
+  it('rejects malformed messages and moves without a game', async () => {
+    const { open } = await connect();
+    const client = await open();
+    client.ws.send('not json');
+    expect(await client.next()).toEqual({ type: 'error', code: 'bad-message' });
+    client.send({ type: 'move', uci: 'e2e4' });
+    expect(await client.next()).toEqual({ type: 'error', code: 'no-game' });
+    client.ws.terminate();
+  });
+
+  it('reports a missing engine', async () => {
+    const { open } = await connect(null);
+    const client = await open();
+    client.send(start);
+    expect(await client.next()).toEqual({ type: 'error', code: 'engine-unavailable' });
+    client.ws.terminate();
+  });
+
+  it('resumes a game after a reconnect', async () => {
+    const { open, sessions } = await connect();
+    const first = await open();
+    first.send({ ...start, moves: ['d2d4', 'd7d5'] });
+    const started = await first.next();
+    if (started.type !== 'game.started') throw new Error(started.type);
+    first.ws.close();
+    await new Promise((resolve) => first.ws.once('close', resolve));
+
+    const second = await open();
+    second.send({ type: 'game.resume', gameId: started.game.gameId });
+    expect(await second.next()).toMatchObject({
+      type: 'game.started',
+      game: { gameId: started.game.gameId, moves: ['d2d4', 'd7d5'] },
+    });
+    second.send({ type: 'game.resume', gameId: 'missing' });
+    expect(await second.next()).toEqual({ type: 'error', code: 'game-not-found' });
+    expect(sessions.size).toBe(1);
+    second.ws.terminate();
+  });
+});

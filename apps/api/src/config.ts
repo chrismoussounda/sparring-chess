@@ -8,6 +8,8 @@ const configSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url(),
+  STOCKFISH_PATH: z.string().default('../../.engines/stockfish'),
+  ENGINE_POOL_LIVE: z.coerce.number().int().positive().default(2),
 });
 
 export type Config = z.infer<typeof configSchema>;
