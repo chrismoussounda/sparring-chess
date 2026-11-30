@@ -1,14 +1,9 @@
 import type { EnginePool, Priority } from './pool.js';
-import type { AnalysisLine, Score } from './types.js';
+import { scoreToCp, type AnalysisLine } from '@sparring/shared';
 
 export const MIN_UCI_ELO = 1320;
 export const MAX_UCI_ELO = 3190;
 export const MIN_ELO = 400;
-
-export function scoreToCp(score: Score): number {
-  if ('cp' in score) return score.cp;
-  return score.mate > 0 ? 10_000 - score.mate : -10_000 - score.mate;
-}
 
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
 

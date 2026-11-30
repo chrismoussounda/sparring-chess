@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EnginePool } from './pool.js';
-import { pickWeakMove, playMove, scoreToCp, weakPlayParams } from './strength.js';
-import type { AnalysisLine } from './types.js';
+import type { AnalysisLine } from '@sparring/shared';
+import { pickWeakMove, playMove, weakPlayParams } from './strength.js';
 
 const line = (multipv: number, cp: number, move: string): AnalysisLine => ({
   multipv,
@@ -21,15 +21,6 @@ const sequence = (...values: number[]) => {
   let i = 0;
   return () => values[i++ % values.length] ?? 0;
 };
-
-describe('scoreToCp', () => {
-  it('ranks mates above any centipawn score, sooner mates higher', () => {
-    expect(scoreToCp({ mate: 1 })).toBeGreaterThan(scoreToCp({ mate: 3 }));
-    expect(scoreToCp({ mate: 3 })).toBeGreaterThan(scoreToCp({ cp: 2000 }));
-    expect(scoreToCp({ mate: -1 })).toBeLessThan(scoreToCp({ mate: -3 }));
-    expect(scoreToCp({ mate: -3 })).toBeLessThan(scoreToCp({ cp: -2000 }));
-  });
-});
 
 describe('weakPlayParams', () => {
   it('searches deeper and errs less as the rating rises', () => {

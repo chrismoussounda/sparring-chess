@@ -1,4 +1,5 @@
-import { playMove, scoreToCp, type EnginePool } from '@sparring/engine';
+import { playMove, type EnginePool } from '@sparring/engine';
+import { scoreToCp } from '@sparring/shared';
 
 export interface PlayEngine {
   play(fen: string, options: { elo: number; movetimeMs: number }): Promise<string | null>;
