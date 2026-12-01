@@ -5,6 +5,8 @@ import type {
   ProfileResponse,
   Side,
   UploadGamesResponse,
+  WeaknessKind,
+  WeaknessResponse,
 } from '@sparring/shared';
 import { API_BASE } from '../api.js';
 import { getDevice } from './device.js';
@@ -42,6 +44,11 @@ export const syncPlayer = (username: string) =>
 
 export const fetchProfile = async (username: string) =>
   (await apiFetch<ProfileResponse>(`/players/${encodeURIComponent(username)}/profile`))!;
+
+export const fetchWeakness = async (username: string, kind: WeaknessKind, key: string) =>
+  (await apiFetch<WeaknessResponse>(
+    `/players/${encodeURIComponent(username)}/weaknesses/${kind}?${new URLSearchParams({ key })}`,
+  ))!;
 
 export async function fetchGames(username: string, before?: string) {
   const query = new URLSearchParams({ player: username, limit: String(GAMES_PAGE) });

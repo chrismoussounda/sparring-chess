@@ -399,8 +399,13 @@
     "weaknesses": "Top weaknesses",
     "cost": "−{{cost}}% per game",
     "costHelp": "Winning chances lost to it per analysed game",
-    "missed": "Missed {{count}} times",
-    "allowed": "Allowed {{count}} times",
+    "missedAllowed": "Missed {{missed}} · allowed {{allowed}}",
+    "fixed": "{{fixed}} of {{count}} fixed",
+    "trendRecent_one": "Last {{days}} days: {{value}}% lost per game ({{count}} game)",
+    "trendRecent_other": "Last {{days}} days: {{value}}% lost per game ({{count}} games)",
+    "trendBefore_one": "before: {{value}}% ({{count}} game)",
+    "trendBefore_other": "before: {{value}}% ({{count}} games)",
+    "noTrend": "Too few recent games for a trend (it needs {{count}} in each {{days}}-day span)",
     "endgameDetail": "{{count}} mistakes in this endgame",
     "family": "{{motif}} in the {{phase}}",
     "familyDetail": "Same kind of position, {{count}} mistakes",
@@ -410,6 +415,28 @@
     "openings": "Your openings",
     "openingScore_one": "{{count}} game · {{score}}%",
     "openingScore_other": "{{count}} games · {{score}}%"
+  },
+  "weakness": {
+    "back": "Back to {{username}}",
+    "gone": "No longer among your top weaknesses.",
+    "train": "Train this",
+    "positions_one": "{{count}} position",
+    "positions_other": "{{count}} positions",
+    "from": "Against {{opponent}}, {{date}}",
+    "moves": "Played {{played}}, best {{best}}",
+    "idea": {
+      "missed": "Idea missed",
+      "allowed": "Idea allowed",
+      "both": "Missed and allowed"
+    },
+    "status": {
+      "new": "New",
+      "repeated": "Repeated",
+      "improving": "Improving",
+      "fixed": "Fixed"
+    },
+    "loadFailed": "This weakness could not be loaded.",
+    "unknown": "Nothing to show for this weakness."
   },
   "games": {
     "title": "Games",
@@ -601,6 +628,9 @@
       "more": "Train {{count}} more",
       "show": "See your session",
       "empty": "No puzzle tried in this session yet."
-    }
+    },
+    "focus": "Training: {{name}}",
+    "all": "All your mistakes",
+    "noneFocus": "Nothing to train on this right now."
   }
 }

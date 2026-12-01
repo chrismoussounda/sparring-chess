@@ -4,10 +4,11 @@ import {
   type PuzzleSessionItem,
   type PuzzleView,
   type Side,
+  type WeaknessRef,
 } from '@sparring/shared';
 import { isIdeaMotif } from '@sparring/tactics';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 import { Chess } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
@@ -25,6 +26,7 @@ import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
 import { ApiError } from '../players/api.js';
 import { useDevice } from '../players/device.js';
+import { weaknessTitle } from '../players/weakness.js';
 import { fetchNextPuzzle, fetchSession, recordAttempt } from '../puzzles/api.js';
 import { sessionRounds } from '../puzzles/rounds.js';
 import {
@@ -56,9 +58,13 @@ const arrow = (uci: string, brush: string): DrawShape => ({
 export function PuzzlesPage() {
   const { t } = useTranslation();
   const device = useDevice();
+  const search = useSearch({ from: '/puzzles' });
+  const focus: WeaknessRef | null = search.kind
+    ? { kind: search.kind, key: search.key ?? '' }
+    : null;
   const puzzle = useQuery({
-    queryKey: ['puzzle', 'next', device?.username],
-    queryFn: fetchNextPuzzle,
+    queryKey: ['puzzle', 'next', device?.username, focus?.kind, focus?.key],
+    queryFn: () => fetchNextPuzzle(focus),
     enabled: device !== null,
     staleTime: 0,
   });
@@ -67,10 +73,17 @@ export function PuzzlesPage() {
   const [stored, setStored] = useState(() => (device ? currentSession(device.username) : null));
   const session = device && stored?.username === device.username ? stored : null;
   const [ended, setEnded] = useState(false);
-  const sessionKey = ['puzzle', 'session', device?.username, session?.startedAt];
+  const sessionKey = [
+    'puzzle',
+    'session',
+    device?.username,
+    session?.startedAt,
+    focus?.kind,
+    focus?.key,
+  ];
   const attempts = useQuery({
     queryKey: sessionKey,
-    queryFn: () => fetchSession(session!.startedAt),
+    queryFn: () => fetchSession(session!.startedAt, focus),
     enabled: session !== null,
   });
   const done = attempts.data?.attempts ?? [];
@@ -92,6 +105,7 @@ export function PuzzlesPage() {
       {device && attempts.data && (ended || (nothingDue && done.length > 0)) ? (
         <div className="flex w-full flex-col gap-4 md:mx-auto md:max-w-md">
           <PageHeader title={t('puzzles.title')} />
+          {focus && <FocusLine focus={focus} />}
           <SessionSummary
             attempts={done}
             waiting={attempts.data.waiting}
@@ -104,12 +118,14 @@ export function PuzzlesPage() {
           key={puzzle.data.id}
           puzzle={puzzle.data}
           attempts={done}
+          focus={focus}
           onAttempt={onAttempt}
           onEnd={() => setEnded(true)}
         />
       ) : (
         <div className="flex w-full flex-col gap-4">
           <PageHeader title={t('puzzles.title')} />
+          {focus && <FocusLine focus={focus} />}
           {!device || unauthorized ? (
             <p>
               {t('puzzles.noDevice')}{' '}
@@ -123,7 +139,7 @@ export function PuzzlesPage() {
             <p role="alert">{t('puzzles.loadFailed')}</p>
           ) : (
             <p>
-              {t('puzzles.none')}{' '}
+              {t(focus ? 'puzzles.noneFocus' : 'puzzles.none')}{' '}
               <Link to="/u/$username" params={{ username: device.username }} className="underline">
                 {t('puzzles.backToGames')}
               </Link>
@@ -135,14 +151,31 @@ export function PuzzlesPage() {
   );
 }
 
+function FocusLine({ focus }: { focus: WeaknessRef }) {
+  const { t } = useTranslation();
+  return (
+    <p className="text-sm">
+      <span className="font-semibold">
+        {t('puzzles.focus', { name: weaknessTitle(t, focus.kind, focus.key) })}
+      </span>{' '}
+      ·{' '}
+      <Link to="/puzzles" className="text-stone-500 underline">
+        {t('puzzles.all')}
+      </Link>
+    </p>
+  );
+}
+
 function Trainer({
   puzzle,
   attempts,
+  focus,
   onAttempt,
   onEnd,
 }: {
   puzzle: PuzzleView;
   attempts: readonly PuzzleSessionItem[];
+  focus: WeaknessRef | null;
   onAttempt: () => void;
   onEnd: () => void;
 }) {
@@ -252,6 +285,7 @@ function Trainer({
 
       <aside className="flex w-full flex-col gap-3 md:w-80">
         <PageHeader title={t('puzzles.title')} />
+        {focus && <FocusLine focus={focus} />}
         <SessionStrip attempts={attempts} current={puzzle.id} onEnd={onEnd} />
         <p className="text-sm text-stone-500">
           <Link

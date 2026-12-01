@@ -1,10 +1,13 @@
+import type { WeaknessKind } from '@sparring/shared';
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { BoardPage } from './routes/BoardPage.js';
 import { GamePage } from './routes/GamePage.js';
 import { HomePage } from './routes/HomePage.js';
 import { PlayerPage } from './routes/PlayerPage.js';
+import { isWeaknessKind } from './players/weakness.js';
 import { PlayPage } from './routes/PlayPage.js';
 import { PuzzlesPage } from './routes/PuzzlesPage.js';
+import { WeaknessPage } from './routes/WeaknessPage.js';
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -21,6 +24,14 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/u/$username', component: PlayerPage }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: '/u/$username/weaknesses/$kind',
+    component: WeaknessPage,
+    validateSearch: (search: Record<string, unknown>): { key: string } => ({
+      key: typeof search.key === 'string' ? search.key : '',
+    }),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: '/games/$id',
     component: GamePage,
     validateSearch: (search: Record<string, unknown>): { ply?: number } => {
@@ -28,7 +39,15 @@ const routeTree = rootRoute.addChildren([
       return Number.isInteger(ply) && ply > 0 ? { ply } : {};
     },
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/puzzles', component: PuzzlesPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/puzzles',
+    component: PuzzlesPage,
+    validateSearch: (search: Record<string, unknown>): { kind?: WeaknessKind; key?: string } =>
+      isWeaknessKind(search.kind)
+        ? { kind: search.kind, key: typeof search.key === 'string' ? search.key : '' }
+        : {},
+  }),
 ]);
 
 export const router = createRouter({ routeTree });

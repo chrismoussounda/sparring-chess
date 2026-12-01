@@ -399,8 +399,13 @@
     "weaknesses": "Tes principaux points faibles",
     "cost": "−{{cost}} % par partie",
     "costHelp": "Chances de gain perdues à cause de ça, par partie analysée",
-    "missed": "Manqué {{count}} fois",
-    "allowed": "Subi {{count}} fois",
+    "missedAllowed": "Manqué {{missed}} fois · subi {{allowed}} fois",
+    "fixed": "Corrigées : {{fixed}} sur {{count}}",
+    "trendRecent_one": "{{days}} derniers jours : {{value}} % perdus par partie ({{count}} partie)",
+    "trendRecent_other": "{{days}} derniers jours : {{value}} % perdus par partie ({{count}} parties)",
+    "trendBefore_one": "avant : {{value}} % ({{count}} partie)",
+    "trendBefore_other": "avant : {{value}} % ({{count}} parties)",
+    "noTrend": "Pas assez de parties récentes pour une tendance (il en faut {{count}} sur chaque période de {{days}} jours)",
     "endgameDetail": "{{count}} erreurs dans cette finale",
     "family": "{{motif}} en {{phase}}",
     "familyDetail": "Même type de position, {{count}} erreurs",
@@ -410,6 +415,28 @@
     "openings": "Tes ouvertures",
     "openingScore_one": "{{count}} partie · {{score}} %",
     "openingScore_other": "{{count}} parties · {{score}} %"
+  },
+  "weakness": {
+    "back": "Retour au profil de {{username}}",
+    "gone": "Ne fait plus partie de tes principaux points faibles.",
+    "train": "S’entraîner là-dessus",
+    "positions_one": "{{count}} position",
+    "positions_other": "{{count}} positions",
+    "from": "Contre {{opponent}}, le {{date}}",
+    "moves": "Tu as joué {{played}}, le meilleur était {{best}}",
+    "idea": {
+      "missed": "Idée manquée",
+      "allowed": "Idée subie",
+      "both": "Manquée et subie"
+    },
+    "status": {
+      "new": "Nouvelle",
+      "repeated": "Répétée",
+      "improving": "En progrès",
+      "fixed": "Corrigée"
+    },
+    "loadFailed": "Ce point faible n’a pas pu être chargé.",
+    "unknown": "Rien à montrer pour ce point faible."
   },
   "games": {
     "title": "Parties",
@@ -601,6 +628,9 @@
       "more": "Encore {{count}} exercices",
       "show": "Voir le bilan",
       "empty": "Aucun exercice tenté dans cette séance."
-    }
+    },
+    "focus": "Entraînement : {{name}}",
+    "all": "Toutes tes erreurs",
+    "noneFocus": "Rien à travailler là-dessus pour l’instant."
   }
 }
