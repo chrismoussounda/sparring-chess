@@ -75,6 +75,8 @@ const LABELS = {
       opponent:
         "This was the opponent's move. Explain to the player what it does and what it threatens, without telling them their best answer.",
     },
+    length:
+      'Write at most 4 short sentences, with one tip at the end. Do not mention the engine. The player already sees the full lines next to your answer: cite only the moves your explanation needs.',
     grade: 'Grade',
     before: 'Evaluation before the move (for the mover)',
     after: 'Evaluation after the move (for the mover)',
@@ -110,6 +112,8 @@ const LABELS = {
       opponent:
         "C'était le coup de l'adversaire. Explique au joueur ce qu'il fait et ce qu'il menace, sans lui donner sa meilleure réponse.",
     },
+    length:
+      'Écris 4 phrases courtes au plus, avec un seul conseil à la fin. Ne parle pas du moteur. Le joueur voit déjà les variantes complètes à côté de ta réponse : ne cite que les coups dont ton explication a besoin.',
     grade: 'Appréciation',
     before: 'Évaluation avant le coup (pour le joueur qui joue)',
     after: 'Évaluation après le coup (pour le joueur qui joue)',
@@ -186,6 +190,7 @@ export function movePrompt(
     `${l.hanging}: ${pieces(report.position.hanging, lang)}`,
     '',
     l.task[perspective],
+    l.length,
   );
   return lines.join('\n');
 }
