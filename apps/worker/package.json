@@ -16,6 +16,7 @@
     "@sparring/engine": "workspace:*",
     "@sparring/import": "workspace:*",
     "@sparring/shared": "workspace:*",
+    "@sparring/tactics": "workspace:*",
     "bullmq": "^6.7.10",
     "chess.js": "^1.4.0",
     "pino": "^10.4.0",

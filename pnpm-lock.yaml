@@ -175,6 +175,9 @@ importers:
       '@sparring/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@sparring/tactics':
+        specifier: workspace:*
+        version: link:../../packages/tactics
       bullmq:
         specifier: ^6.7.10
         version: 6.7.10(ioredis@6.1.0)

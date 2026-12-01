@@ -38,7 +38,7 @@ describe('extractMistakes', () => {
       timeTrouble: true,
     });
     expect(blunder!.best).toBe(blunder!.bestLine[0]);
-    expect(blunder!.allowedMotifs).toContain('mateIn1');
+    expect(blunder!.allowedMotifs).toEqual(expect.arrayContaining(['mate', 'oneMove', 'mateIn1']));
     expect(blunder!.context).toMatchObject({
       openingMoves: ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'],
       phase: 'opening',
