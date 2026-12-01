@@ -149,7 +149,7 @@ export class Coach {
     onStage?: (stage: CoachStage) => void,
   ): Promise<StepsResult> {
     const { lang, tone } = options;
-    const key = `coach:v2:steps:${createHash('sha1')
+    const key = `coach:v3:steps:${createHash('sha1')
       .update([positionKey(report.fen), report.played.uci, perspective, lang, tone].join('|'))
       .digest('hex')}`;
     const cached = await this.deps.cache.get(key);

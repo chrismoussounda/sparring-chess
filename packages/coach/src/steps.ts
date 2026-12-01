@@ -89,6 +89,7 @@ const STEPS_TASK: Record<Language, (played: string, best: string) => string> = {
       `On that position, draw at most ${MAX_ARROWS} arrows, each from a piece to a square it attacks or can move to, or along the move just played, and mark at most ${MAX_SQUARES} squares.`,
       'Colours: "good" a good move, "danger" a threat or a mistake, "idea" the main idea, "plan" the opponent\'s plan.',
       'Usually: what the move does or allows, then the better move and why it works; end the last step with a short tip.',
+      'The first step says plainly that the move was played in the game, never as a move that could be played.',
       'Do not mention the engine and never quote evaluation numbers.',
     ].join('\n'),
   fr: (played, best) =>
@@ -101,6 +102,7 @@ const STEPS_TASK: Record<Language, (played: string, best: string) => string> = {
       `Sur cette position, trace au plus ${MAX_ARROWS} flèches, chacune d'une pièce vers une case qu'elle attaque ou où elle peut aller, ou le long du coup qui vient d'être joué, et marque au plus ${MAX_SQUARES} cases.`,
       'Couleurs : "good" un bon coup, "danger" une menace ou une erreur, "idea" l\'idée principale, "plan" le plan adverse.',
       'En général : ce que le coup fait ou permet, puis le meilleur coup et pourquoi il marche ; termine la dernière étape par un court conseil.',
+      'La première étape dit clairement que ce coup a été joué dans la partie, jamais comme un coup possible.',
       'Ne parle pas du moteur et ne cite jamais de chiffres d’évaluation.',
     ].join('\n'),
 };

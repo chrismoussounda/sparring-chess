@@ -35,6 +35,15 @@ describe('stepsPrompt', () => {
     expect(fr).toContain('- variante "played" : 1. Cc7+ (1 coup)');
     expect(fr).toContain("C'était le coup de l'adversaire");
   });
+
+  it('asks the first step to say the move was played', () => {
+    expect(stepsPrompt(report(), 'player', options)).toContain(
+      'The first step says plainly that the move was played in the game',
+    );
+    expect(stepsPrompt(report(), 'player', { ...options, lang: 'fr' })).toContain(
+      'La première étape dit clairement que ce coup a été joué',
+    );
+  });
 });
 
 describe('checkSteps', () => {
