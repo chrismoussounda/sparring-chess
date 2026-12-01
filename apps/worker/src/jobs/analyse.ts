@@ -1,5 +1,6 @@
 import { buildMoveReport, type EngineLine, type MoveReport } from '@sparring/coach';
 import type { AnalysisRow, AnalysisStore, PendingGame } from '@sparring/db';
+import { EngineTimeoutError } from '@sparring/engine';
 import {
   gameAccuracy,
   negateScore,
@@ -120,7 +121,12 @@ export async function analyseNextGame(deps: AnalyseDeps, playerId: string) {
   const game = await deps.store.claimNextGame(playerId);
   if (!game) return { gameId: null, more: false };
   try {
-    const analysis = await analyseGame(game.pgn, deps.provider);
+    const analysis = await analyseGame(game.pgn, deps.provider).catch((err: unknown) => {
+      if (!(err instanceof EngineTimeoutError)) throw err;
+      // One slow position must not fail the game for good; cached positions make the retry cheap.
+      deps.log.warn({ err, gameId: game.id }, 'engine timed out, retrying the game once');
+      return analyseGame(game.pgn, deps.provider);
+    });
     await deps.store.saveAnalysis(
       game.id,
       toRows(game.id, analysis, deps.depth),

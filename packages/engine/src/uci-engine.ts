@@ -15,6 +15,13 @@ export interface UciEngineOptions {
   timeoutMs?: number;
 }
 
+export class EngineTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`Engine did not answer within ${timeoutMs} ms`);
+    this.name = 'EngineTimeoutError';
+  }
+}
+
 type Waiter = { match: (line: string) => boolean; resolve: () => void; reject: (e: Error) => void };
 
 export class UciEngine {
@@ -128,10 +135,7 @@ export class UciEngine {
     return new Promise((resolve, reject) => {
       const timeoutMs = this.config.timeoutMs ?? 60_000;
       // A late answer would resolve the next search with this one's result, so the engine goes.
-      const timer = setTimeout(
-        () => this.fail(new Error(`Engine did not answer within ${timeoutMs} ms`)),
-        timeoutMs,
-      );
+      const timer = setTimeout(() => this.fail(new EngineTimeoutError(timeoutMs)), timeoutMs);
       const waiter: Waiter = {
         match,
         resolve: () => {

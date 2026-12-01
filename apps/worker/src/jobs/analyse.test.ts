@@ -1,5 +1,6 @@
 import type { EngineLine } from '@sparring/coach';
 import type { AnalysisStore } from '@sparring/db';
+import { EngineTimeoutError } from '@sparring/engine';
 import { Chess } from 'chess.js';
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
@@ -114,5 +115,27 @@ describe('analyseNextGame', () => {
     expect(Object.fromEntries(status)).toEqual({ a: 'done', b: 'failed' });
     expect(analysed).toEqual(['a']);
     expect(await analyseNextGame(deps, 'p')).toEqual({ gameId: null, more: false });
+  });
+
+  function timingOut(failures: number): LinesProvider {
+    let left = failures;
+    return {
+      lines: (fen) =>
+        left-- > 0 ? Promise.reject(new EngineTimeoutError(60_000)) : mateInOne.lines(fen),
+    };
+  }
+
+  it('retries a game once after an engine timeout', async () => {
+    const { s, status } = store([{ id: 'a', pgn: SCHOLAR }]);
+    const deps = { store: s, provider: timingOut(1), depth: 10, log: pino({ level: 'silent' }) };
+    expect(await analyseNextGame(deps, 'p')).toEqual({ gameId: 'a', more: false });
+    expect(status.get('a')).toBe('done');
+  });
+
+  it('fails a game that times out twice', async () => {
+    const { s, status } = store([{ id: 'a', pgn: SCHOLAR }]);
+    const deps = { store: s, provider: timingOut(100), depth: 10, log: pino({ level: 'silent' }) };
+    await analyseNextGame(deps, 'p');
+    expect(status.get('a')).toBe('failed');
   });
 });
