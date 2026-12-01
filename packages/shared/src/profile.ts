@@ -35,19 +35,38 @@ export interface FamilyStats {
   games: number;
 }
 
-export type WeaknessKind = 'allowed' | 'missed' | 'endgame' | 'family' | 'opening' | 'time-trouble';
+export const WEAKNESS_KINDS = ['idea', 'endgame', 'family', 'opening', 'time-trouble'] as const;
+export type WeaknessKind = (typeof WEAKNESS_KINDS)[number];
+
+export const TREND_DAYS = 30;
+export const TREND_MIN_GAMES = 5;
+
+/** Win percentage points lost per game in the last {@link TREND_DAYS} days and in the same span before. */
+export interface WeaknessTrend {
+  recent: number;
+  before: number;
+  games: { recent: number; before: number };
+}
 
 export interface Weakness {
   kind: WeaknessKind;
   /** The motif, family id or "color|opening name"; empty for time trouble. */
   key: string;
+  /** Positions, each counted once. */
   count: number;
+  /** For an idea: positions where it was missed, and where it was allowed (one position can be both). */
+  missed?: number;
+  allowed?: number;
+  /** Positions whose puzzle is solved for good. */
+  fixed: number;
   /** Win percentage points lost to it per analysed game. */
   cost: number;
+  /** Null when either span has fewer than {@link TREND_MIN_GAMES} analysed games. */
+  trend: WeaknessTrend | null;
 }
 
 export interface PlayerProfile {
-  version: 1;
+  version: 2;
   builtAt: string;
   results: Results;
   accuracy: number | null;

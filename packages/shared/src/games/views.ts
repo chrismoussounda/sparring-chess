@@ -3,7 +3,7 @@ import type { Side } from '../chess/game.js';
 import { coachToneSchema } from '../coach/settings.js';
 import type { Phase } from '../chess/structure.js';
 import type { MoveClass } from '../eval/classify.js';
-import type { PlayerProfile } from '../profile.js';
+import { WEAKNESS_KINDS, type PlayerProfile, type Weakness } from '../profile.js';
 import type { PuzzleGoal, PuzzleMove } from '../puzzles.js';
 import { SUPPORTED_LANGUAGES, type Language } from '../i18n.js';
 import type { GameSource } from './record.js';
@@ -174,6 +174,42 @@ export interface PuzzleSessionView {
 
 export interface ProfileResponse {
   profile: PlayerProfile | null;
+}
+
+export const weaknessRefSchema = z.object({
+  kind: z.enum(WEAKNESS_KINDS),
+  key: z.string().max(300).default(''),
+});
+export type WeaknessRef = z.infer<typeof weaknessRefSchema>;
+
+export const puzzleNextQuerySchema = z.object({
+  kind: z.enum(WEAKNESS_KINDS).optional(),
+  key: z.string().max(300).default(''),
+});
+
+export interface WeaknessPosition {
+  mistakeId: string;
+  gameId: string;
+  ply: number;
+  fen: string;
+  played: string;
+  best: string;
+  classification: MoveClass;
+  drop: number;
+  /** For an idea: whether the move missed it, allowed it, or both. */
+  idea?: 'missed' | 'allowed' | 'both';
+  opponent: string;
+  playedAt: string;
+  status: MistakeStatus;
+  timesSeen: number;
+  nextDueAt: string | null;
+}
+
+export interface WeaknessResponse {
+  /** Null when the latest profile no longer lists it. */
+  weakness: Weakness | null;
+  /** Costliest first. */
+  positions: WeaknessPosition[];
 }
 
 export const summaryRequestSchema = z.object({
