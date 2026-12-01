@@ -17,6 +17,7 @@ import { coachSettings } from '../coach/settings.js';
 import { Board } from '../components/board/Board.js';
 import { PromotionDialog } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
+import { EvalGraph } from '../components/EvalGraph.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
 import { MovePanel } from '../components/MovePanel.js';
@@ -28,6 +29,7 @@ import { fetchGame, summarizeGame } from '../games/api.js';
 import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
 import { explanationText } from '../games/explain.js';
 import { exploredFen, playOn, type Exploration } from '../games/explore.js';
+import { whiteCurve } from '../games/graph.js';
 import { MARKS } from '../games/marks.js';
 import { fenAt, moveNumber, reviewOf, sanOf, scoreAt, type Review } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
@@ -238,6 +240,14 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
               {t('review.panel.back')}
             </button>
           </div>
+        )}
+        {game.moves.length > 0 && (
+          <EvalGraph
+            curve={whiteCurve(game.moves, review)}
+            ply={ply}
+            grades={review.grades}
+            onSelect={selectPly}
+          />
         )}
         <MoveList
           moves={review.moves}

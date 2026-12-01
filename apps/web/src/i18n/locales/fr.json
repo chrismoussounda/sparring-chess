@@ -502,6 +502,7 @@
     "analysing": "Analyse en cours : les notes et les moments clés s’afficheront à la fin.",
     "failed": "L’analyse de cette partie a échoué.",
     "moments": "Moments clés",
+    "graph": "Courbe d’évaluation",
     "noMoments": "Aucune erreur dans cette partie.",
     "best": "Le meilleur coup était {{move}}",
     "lost": "−{{value}} %",

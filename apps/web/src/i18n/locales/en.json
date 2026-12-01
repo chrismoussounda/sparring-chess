@@ -502,6 +502,7 @@
     "analysing": "Analysis in progress: grades and key moments appear when it is done.",
     "failed": "The analysis of this game failed.",
     "moments": "Key moments",
+    "graph": "Evaluation graph",
     "noMoments": "No mistakes in this game.",
     "best": "Best was {{move}}",
     "lost": "−{{value}}%",
