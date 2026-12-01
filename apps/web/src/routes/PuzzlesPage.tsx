@@ -1,4 +1,10 @@
-import { legalDests, type PuzzleView, type Side } from '@sparring/shared';
+import {
+  legalDests,
+  SESSION_SIZE,
+  type PuzzleSessionItem,
+  type PuzzleView,
+  type Side,
+} from '@sparring/shared';
 import { isIdeaMotif } from '@sparring/tactics';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -10,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Board } from '../components/board/Board.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SessionStrip, SessionSummary } from '../components/PuzzleSession.js';
 import { button, choice, primaryButton } from '../components/ui.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { useMoveCheck } from '../engine/useMoveCheck.js';
@@ -18,7 +25,8 @@ import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
 import { ApiError } from '../players/api.js';
 import { useDevice } from '../players/device.js';
-import { fetchNextPuzzle, recordAttempt } from '../puzzles/api.js';
+import { fetchNextPuzzle, fetchSession, recordAttempt } from '../puzzles/api.js';
+import { sessionRounds } from '../puzzles/rounds.js';
 import {
   boardUci,
   checkedMove,
@@ -31,6 +39,8 @@ import {
   type LineStep,
   type PuzzleState,
 } from '../puzzles/session.js';
+import { currentSession, startSession, touchSession } from '../puzzles/sessionStore.js';
+import { relativeTime } from '../puzzles/time.js';
 import { playSound } from '../sound.js';
 
 const REPLY_MS = 500;
@@ -53,11 +63,50 @@ export function PuzzlesPage() {
     staleTime: 0,
   });
 
+  const queryClient = useQueryClient();
+  const [stored, setStored] = useState(() => (device ? currentSession(device.username) : null));
+  const session = device && stored?.username === device.username ? stored : null;
+  const [ended, setEnded] = useState(false);
+  const sessionKey = ['puzzle', 'session', device?.username, session?.startedAt];
+  const attempts = useQuery({
+    queryKey: sessionKey,
+    queryFn: () => fetchSession(session!.startedAt),
+    enabled: session !== null,
+  });
+  const done = attempts.data?.attempts ?? [];
+
   const unauthorized = puzzle.error instanceof ApiError && puzzle.error.status === 401;
+  const nothingDue = puzzle.isSuccess && !puzzle.data;
+  const onAttempt = () => {
+    if (session) touchSession(session);
+    void queryClient.invalidateQueries({ queryKey: sessionKey });
+  };
+  const more = () => {
+    if (!device) return;
+    setStored(startSession(device.username));
+    setEnded(false);
+    void queryClient.resetQueries({ queryKey: ['puzzle', 'next'] });
+  };
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
-      {puzzle.data ? (
-        <Trainer key={puzzle.data.id} puzzle={puzzle.data} />
+      {device && attempts.data && (ended || (nothingDue && done.length > 0)) ? (
+        <div className="flex w-full flex-col gap-4 md:mx-auto md:max-w-md">
+          <PageHeader title={t('puzzles.title')} />
+          <SessionSummary
+            attempts={done}
+            waiting={attempts.data.waiting}
+            username={device.username}
+            onMore={more}
+          />
+        </div>
+      ) : puzzle.data ? (
+        <Trainer
+          key={puzzle.data.id}
+          puzzle={puzzle.data}
+          attempts={done}
+          onAttempt={onAttempt}
+          onEnd={() => setEnded(true)}
+        />
       ) : (
         <div className="flex w-full flex-col gap-4">
           <PageHeader title={t('puzzles.title')} />
@@ -86,7 +135,17 @@ export function PuzzlesPage() {
   );
 }
 
-function Trainer({ puzzle }: { puzzle: PuzzleView }) {
+function Trainer({
+  puzzle,
+  attempts,
+  onAttempt,
+  onEnd,
+}: {
+  puzzle: PuzzleView;
+  attempts: readonly PuzzleSessionItem[];
+  onAttempt: () => void;
+  onEnd: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const san = useSan();
   const queryClient = useQueryClient();
@@ -117,6 +176,7 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
   const attempt = useMutation({
     mutationFn: ({ success, hints }: { success: boolean; hints: number }) =>
       recordAttempt(puzzle.id, success, Date.now() - started, hints),
+    onSuccess: onAttempt,
   });
   const { mutate } = attempt;
 
@@ -172,6 +232,7 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
   const gain = walkEnd ? materialBalance(walkEnd.fen, side) - materialBalance(walk.base, side) : 0;
   const repeated = state.index === 0 && state.wrong === puzzle.played;
   const nextIn = attempt.data && relativeTime(attempt.data.nextDueAt, i18n.language);
+  const full = sessionRounds(attempts).length >= SESSION_SIZE;
 
   return (
     <>
@@ -191,8 +252,14 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
 
       <aside className="flex w-full flex-col gap-3 md:w-80">
         <PageHeader title={t('puzzles.title')} />
+        <SessionStrip attempts={attempts} current={puzzle.id} onEnd={onEnd} />
         <p className="text-sm text-stone-500">
-          <Link to="/games/$id" params={{ id: puzzle.gameId }} className="hover:underline">
+          <Link
+            to="/games/$id"
+            params={{ id: puzzle.gameId }}
+            search={{ ply: puzzle.ply }}
+            className="hover:underline"
+          >
             {t('puzzles.from', {
               opponent: puzzle.opponent,
               date: new Date(puzzle.playedAt).toLocaleDateString(i18n.language, {
@@ -344,20 +411,16 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
             type="button"
             className={primaryButton}
             disabled={attempt.isPending}
-            onClick={() => void queryClient.invalidateQueries({ queryKey: ['puzzle', 'next'] })}
+            onClick={
+              full
+                ? onEnd
+                : () => void queryClient.invalidateQueries({ queryKey: ['puzzle', 'next'] })
+            }
           >
-            {t('puzzles.nextPuzzle')}
+            {t(full ? 'puzzles.session.show' : 'puzzles.nextPuzzle')}
           </button>
         )}
       </aside>
     </>
   );
-}
-
-function relativeTime(iso: string, language: string) {
-  const minutes = Math.round((new Date(iso).getTime() - Date.now()) / 60_000);
-  const format = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
-  if (Math.abs(minutes) < 60) return format.format(minutes, 'minute');
-  if (Math.abs(minutes) < 20 * 60) return format.format(Math.round(minutes / 60), 'hour');
-  return format.format(Math.round(minutes / 1440), 'day');
 }

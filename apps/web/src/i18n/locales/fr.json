@@ -570,6 +570,37 @@
       "up_other": "Tu finis cette ligne avec {{count}} pions d’avance.",
       "down_one": "Tu finis cette ligne avec un pion de retard.",
       "down_other": "Tu finis cette ligne avec {{count}} pions de retard."
+    },
+    "session": {
+      "progress": "Exercice {{current}} sur {{total}}",
+      "end": "Terminer la séance",
+      "title": "Bilan de la séance",
+      "headline": "Réussis : {{solved}} sur {{total}}",
+      "firstTry_one": "{{count}} réussi du premier coup",
+      "firstTry_other": "{{count}} réussis du premier coup",
+      "withHints_one": "{{count}} réussi avec des indices",
+      "withHints_other": "{{count}} réussis avec des indices",
+      "failed_one": "{{count}} manqué",
+      "failed_other": "{{count}} manqués",
+      "solvedLater_one": "{{count}} réussi à son retour",
+      "solvedLater_other": "{{count}} réussis à leur retour",
+      "fixed_one": "{{count}} erreur corrigée pour de bon",
+      "fixed_other": "{{count}} erreurs corrigées pour de bon",
+      "time": "Temps : {{total}}, {{each}} par exercice",
+      "ideas": "À travailler : {{ideas}}",
+      "waiting": "Encore à faire : {{review}} à revoir et {{unseen}} à découvrir.",
+      "row": {
+        "firstTry": "Du premier coup",
+        "hints_one": "Avec un indice",
+        "hints_other": "Avec {{count}} indices",
+        "failed": "Manqué",
+        "thenSolved": "Manqué, puis réussi",
+        "fixed": "Corrigé"
+      },
+      "vs": "contre {{opponent}}, {{date}}",
+      "more": "Encore {{count}} exercices",
+      "show": "Voir le bilan",
+      "empty": "Aucun exercice tenté dans cette séance."
     }
   }
 }

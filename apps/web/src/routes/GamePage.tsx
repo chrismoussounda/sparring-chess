@@ -7,7 +7,7 @@ import {
   type Side,
 } from '@sparring/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { Chess, type Square } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
@@ -73,7 +73,8 @@ export function GamePage() {
 
 function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   const { t, i18n } = useTranslation();
-  const [ply, setPly] = useState(0);
+  const search = useSearch({ from: '/games/$id' });
+  const [ply, setPly] = useState(() => Math.min(search.ply ?? 0, review.moves.length));
   const [exploration, setExploration] = useState<Exploration | null>(null);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [orientation, setOrientation] = useState<Side>(game.myColor);

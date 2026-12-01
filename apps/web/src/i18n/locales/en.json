@@ -570,6 +570,37 @@
       "up_other": "You end this line {{count}} pawns ahead.",
       "down_one": "You end this line a pawn down.",
       "down_other": "You end this line {{count}} pawns down."
+    },
+    "session": {
+      "progress": "Puzzle {{current}} of {{total}}",
+      "end": "End session",
+      "title": "Session summary",
+      "headline": "{{solved}} of {{total}} solved",
+      "firstTry_one": "{{count}} solved first try",
+      "firstTry_other": "{{count}} solved first try",
+      "withHints_one": "{{count}} solved with hints",
+      "withHints_other": "{{count}} solved with hints",
+      "failed_one": "{{count}} missed",
+      "failed_other": "{{count}} missed",
+      "solvedLater_one": "{{count}} solved when it came back",
+      "solvedLater_other": "{{count}} solved when they came back",
+      "fixed_one": "{{count}} mistake fixed for good",
+      "fixed_other": "{{count}} mistakes fixed for good",
+      "time": "Time: {{total}}, {{each}} per puzzle",
+      "ideas": "To work on: {{ideas}}",
+      "waiting": "Still to do: {{review}} to review and {{unseen}} new.",
+      "row": {
+        "firstTry": "First try",
+        "hints_one": "With a hint",
+        "hints_other": "With {{count}} hints",
+        "failed": "Missed",
+        "thenSolved": "Missed, then solved",
+        "fixed": "Fixed"
+      },
+      "vs": "vs {{opponent}}, {{date}}",
+      "more": "Train {{count}} more",
+      "show": "See your session",
+      "empty": "No puzzle tried in this session yet."
     }
   }
 }

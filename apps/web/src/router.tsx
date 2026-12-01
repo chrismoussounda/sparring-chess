@@ -19,7 +19,15 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/play', component: PlayPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/board', component: BoardPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/u/$username', component: PlayerPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/games/$id', component: GamePage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/games/$id',
+    component: GamePage,
+    validateSearch: (search: Record<string, unknown>): { ply?: number } => {
+      const ply = Number(search.ply);
+      return Number.isInteger(ply) && ply > 0 ? { ply } : {};
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/puzzles', component: PuzzlesPage }),
 ]);
 
