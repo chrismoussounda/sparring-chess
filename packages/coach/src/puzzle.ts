@@ -14,6 +14,7 @@ import type { EngineLine } from './report.js';
 const MAX_STEPS = 4;
 const MAX_MATE = 4;
 const LOST_WIN = 20;
+const WON_WIN = 95;
 const WINNING_WIN = 70;
 const EQUAL_WIN = 30;
 
@@ -37,6 +38,7 @@ function forced(lines: readonly EngineLine[]) {
 function goalOf(bestWin: number, gain: number, mating: boolean): PuzzleGoal {
   if (mating) return 'mate';
   if (gain >= 1) return 'material';
+  if (bestWin >= WON_WIN) return 'win';
   if (bestWin >= WINNING_WIN) return 'advantage';
   if (bestWin >= EQUAL_WIN) return 'equality';
   return 'defend';

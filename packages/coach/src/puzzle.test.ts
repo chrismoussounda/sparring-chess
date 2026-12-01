@@ -93,4 +93,22 @@ describe('buildPuzzle', () => {
     );
     expect(puzzle).toMatchObject({ goal: 'equality', skip: false });
   });
+
+  it.each([
+    [900, 'win'],
+    [300, 'advantage'],
+  ] as const)('asks a %d cp quiet line to %s', async (cp, goal) => {
+    const puzzle = await buildPuzzle(
+      QUEEN,
+      'e1e2',
+      [line(['e1f2', 'e8e7'], { cp }), line(['e1e2', 'd5e5'], { cp: -900 })],
+      engine({
+        '8/4k3/8/3q4/8/8/5K2/3R4 w': [
+          line(['f2g3', 'e7e6'], { cp }),
+          line(['f2e3', 'e7e6'], { cp: cp - 10 }),
+        ],
+      }),
+    );
+    expect(puzzle).toMatchObject({ line: ['e1f2'], goal });
+  });
 });

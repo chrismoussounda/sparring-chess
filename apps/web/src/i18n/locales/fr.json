@@ -569,6 +569,7 @@
       "mate_one": "Mat en un coup.",
       "mate_other": "Mat en {{count}} coups.",
       "material": "Gagne du matériel.",
+      "win": "Gagne la partie.",
       "advantage": "Garde ton avantage.",
       "equality": "Garde l’équilibre.",
       "defend": "Défends-toi : trouve le coup qui tient le mieux."

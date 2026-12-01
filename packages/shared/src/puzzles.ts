@@ -46,7 +46,7 @@ export function schedulePuzzle(
   };
 }
 
-export const PUZZLE_GOALS = ['mate', 'material', 'advantage', 'equality', 'defend'] as const;
+export const PUZZLE_GOALS = ['mate', 'material', 'win', 'advantage', 'equality', 'defend'] as const;
 export type PuzzleGoal = (typeof PUZZLE_GOALS)[number];
 
 export interface PuzzleMove {
