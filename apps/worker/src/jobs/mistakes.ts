@@ -1,20 +1,22 @@
 import type { MistakeDraft } from '@sparring/db';
-import { materialSignature, pawnBitboards, pawnFiles, phaseOf, type Side } from '@sparring/shared';
+import {
+  baseTimeMs,
+  inTimeTrouble,
+  materialSignature,
+  pawnBitboards,
+  pawnFiles,
+  phaseOf,
+  type Side,
+} from '@sparring/shared';
 import { isIdeaMotif } from '@sparring/tactics';
 import type { GameAnalysis } from './analyse.js';
 
 const OPENING_PLIES = 10;
-const TIME_TROUBLE_SHARE = 0.1;
 const MISTAKE_CLASSES = new Set(['mistake', 'blunder', 'missed-win']);
 
 export interface AnalysedGame {
   myColor: Side;
   timeControl: string | null;
-}
-
-export function baseTimeMs(timeControl: string | null): number | null {
-  const base = Number(timeControl?.split('+')[0]);
-  return timeControl && !timeControl.includes('/') && base > 0 ? base * 1000 : null;
 }
 
 export function extractMistakes(game: AnalysedGame, analysis: GameAnalysis): MistakeDraft[] {
@@ -43,7 +45,7 @@ export function extractMistakes(game: AnalysedGame, analysis: GameAnalysis): Mis
         missedMotifs,
         allowedMotifs,
         phase,
-        timeTrouble: baseMs !== null && clockMs !== null && clockMs < baseMs * TIME_TROUBLE_SHARE,
+        timeTrouble: inTimeTrouble(clockMs, baseMs),
         context: {
           openingMoves: opening,
           whitePawns: pawns.white.toString(),

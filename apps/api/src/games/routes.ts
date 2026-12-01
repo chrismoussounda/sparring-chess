@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { PassThrough } from 'node:stream';
 import { factsSummary, type Coach } from '@sparring/coach';
 import { gameRow, type GameRepo, type PlayerRepo, type PlayerRow } from '@sparring/db';
 import {
@@ -8,20 +9,33 @@ import {
   MAX_PGN_UPLOAD_BYTES,
   MAX_PGN_UPLOAD_GAMES,
   puzzleAttemptSchema,
+  puzzleNextQuerySchema,
+  puzzleSessionQuerySchema,
   schedulePuzzle,
   splitPgn,
   summaryRequestSchema,
   uploadGamesSchema,
+  weaknessRefSchema,
   type GameRecord,
   type GameSummaryResponse,
   type PlayerProfile,
   type ProfileResponse,
+  type PuzzleSessionView,
   type UploadGamesResponse,
+  type WeaknessResponse,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { tokenPlayer } from '../players/routes.js';
-import { gameDetail, listItem, puzzleView, summaryGame } from './views.js';
+import {
+  gameDetail,
+  listItem,
+  moveReport,
+  puzzleView,
+  sessionItem,
+  summaryGame,
+  weaknessPosition,
+} from './views.js';
 
 export interface GamesDeps {
   games: GameRepo;
@@ -32,6 +46,7 @@ export interface GamesDeps {
 }
 
 const idSchema = z.object({ id: z.uuid() });
+const moveSchema = z.object({ id: z.uuid(), ply: z.coerce.number().int().min(1) });
 
 const utcMidnight = (date: Date) =>
   new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
@@ -157,6 +172,56 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     return respond(saved.lessons, 'llm', saved.createdAt);
   });
 
+  app.post('/games/:id/moves/:ply/comment', async (request, reply) => {
+    const params = moveSchema.safeParse(request.params);
+    const body = summaryRequestSchema.safeParse(request.body ?? {});
+    if (!body.success) return reply.code(400).send({ error: 'invalid comment request' });
+    const player = await owner(request, reply);
+    if (!player) return;
+    const game = params.success ? await games.detail(params.data.id) : null;
+    if (!game || game.playerId !== player.id) {
+      return reply.code(404).send({ error: 'unknown game' });
+    }
+    if (game.analysisStatus !== 'done') {
+      return reply.code(409).send({ error: 'the game is not analysed yet' });
+    }
+    const report = moveReport(game, params.data!.ply);
+    if (!report) return reply.code(404).send({ error: 'unknown move' });
+    if (!coach) return reply.code(503).send({ error: 'coach unavailable' });
+
+    const rating = game.myColor === 'white' ? game.whiteRating : game.blackRating;
+    const options = {
+      ...body.data,
+      subject: `player:${player.id}`,
+      ...(rating && { rating }),
+      ...(game.openingName && { opening: game.openingName }),
+    };
+    const perspective = report.color === game.myColor ? 'player' : 'opponent';
+    const stream = new PassThrough();
+    let open = true;
+    const close = () => {
+      if (open) stream.end();
+      open = false;
+    };
+    // A reader who moved to another ply stops listening; the model call still ends and is cached.
+    reply.raw.on('close', close);
+    const write = (event: object) => {
+      if (open) stream.write(`${JSON.stringify(event)}\n`);
+    };
+    void coach.service
+      .explainSteps(
+        report,
+        perspective,
+        options,
+        (text) => write({ type: 'delta', text }),
+        (stage) => write({ type: 'stage', stage }),
+      )
+      .then((result) => write({ type: 'done', ...result }))
+      .catch(() => write({ type: 'error' }))
+      .finally(close);
+    return reply.type('application/x-ndjson').send(stream);
+  });
+
   app.get('/players/:username/profile', async (request, reply) => {
     const player = await byUsername((request.params as { username: string }).username, reply);
     if (!player) return;
@@ -166,11 +231,52 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     return response;
   });
 
+  app.get('/players/:username/weaknesses/:kind', async (request, reply) => {
+    const params = request.params as { username: string; kind: string };
+    const ref = weaknessRefSchema.safeParse({ ...(request.query as object), kind: params.kind });
+    if (!ref.success) return reply.code(400).send({ error: 'invalid weakness' });
+    const player = await byUsername(params.username, reply);
+    if (!player) return;
+    const [profile, positions] = await Promise.all([
+      games.profile(player.id) as Promise<PlayerProfile | null>,
+      games.weaknessPositions(player.id, ref.data),
+    ]);
+    const response: WeaknessResponse = {
+      weakness:
+        profile?.weaknesses.find((w) => w.kind === ref.data.kind && w.key === ref.data.key) ?? null,
+      positions: positions.map(weaknessPosition(ref.data)),
+    };
+    return response;
+  });
+
+  function weaknessOf(query: unknown) {
+    const parsed = puzzleNextQuerySchema.safeParse(query);
+    if (!parsed.success) return null;
+    const { kind, key } = parsed.data;
+    return { weakness: kind ? { kind, key } : undefined };
+  }
+
   app.get('/puzzles/next', async (request, reply) => {
+    const filter = weaknessOf(request.query);
+    if (!filter) return reply.code(400).send({ error: 'invalid query' });
     const player = await owner(request, reply);
     if (!player) return;
-    const puzzle = await games.nextPuzzle(player.id, now());
+    const puzzle = await games.nextPuzzle(player.id, now(), filter.weakness);
     return puzzle ? puzzleView(puzzle) : reply.code(204).send();
+  });
+
+  app.get('/puzzles/session', async (request, reply) => {
+    const query = puzzleSessionQuerySchema.safeParse(request.query);
+    const filter = weaknessOf(request.query);
+    if (!query.success || !filter) return reply.code(400).send({ error: 'invalid query' });
+    const player = await owner(request, reply);
+    if (!player) return;
+    const [attempts, waiting] = await Promise.all([
+      games.attemptsSince(player.id, query.data.since),
+      games.puzzlesWaiting(player.id, now(), filter.weakness),
+    ]);
+    const response: PuzzleSessionView = { attempts: attempts.map(sessionItem), waiting };
+    return response;
   });
 
   app.post('/puzzles/:id/attempt', async (request, reply) => {
@@ -182,7 +288,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     const puzzle = params.success ? await games.puzzle(player.id, params.data.id) : null;
     if (!puzzle) return reply.code(404).send({ error: 'unknown puzzle' });
 
-    const next = schedulePuzzle(puzzle, body.data.success, now());
+    const next = schedulePuzzle(puzzle, body.data.success, now(), body.data.hints);
     await games.recordAttempt(player.id, puzzle.id, { ...body.data, ...next });
     return { ...next, nextDueAt: next.nextDueAt.toISOString() };
   });

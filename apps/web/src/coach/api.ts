@@ -1,4 +1,4 @@
-import type { CoachTone, Language } from '@sparring/shared';
+import type { CoachStage, CoachStep, CoachTone, Language } from '@sparring/shared';
 import { API_BASE } from '../api.js';
 
 export interface AskBody {
@@ -11,7 +11,8 @@ export interface AskBody {
 
 type AskEvent =
   | { type: 'delta'; text: string }
-  | { type: 'done'; text: string; source: string }
+  | { type: 'stage'; stage: CoachStage }
+  | { type: 'done'; text: string; source: string; steps?: CoachStep[] }
   | { type: 'error' };
 
 /** Asks the coach outside a game; `onDelta` gets the answer as it is written. */
@@ -26,6 +27,15 @@ export async function askCoach(
     body: JSON.stringify(body),
     signal,
   });
+  return (await readCoachStream(response, onDelta)).text;
+}
+
+/** Reads a coach answer sent as one JSON event per line. */
+export async function readCoachStream(
+  response: Response,
+  onDelta: (text: string) => void,
+  onStage?: (stage: CoachStage) => void,
+): Promise<{ text: string; source: string; steps?: CoachStep[] }> {
   if (!response.ok || !response.body) throw new Error(`coach ${response.status}`);
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
@@ -39,7 +49,8 @@ export async function askCoach(
       if (!line.trim()) continue;
       const event = JSON.parse(line) as AskEvent;
       if (event.type === 'delta') onDelta(event.text);
-      if (event.type === 'done') return event.text;
+      if (event.type === 'stage') onStage?.(event.stage);
+      if (event.type === 'done') return event;
       if (event.type === 'error') throw new Error('coach error');
     }
   }

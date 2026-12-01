@@ -93,6 +93,8 @@ export const analyses = pgTable(
     winAfter: real().notNull(),
     depth: integer().notNull(),
     clockMs: integer(),
+    note: jsonb(),
+    explanation: jsonb(),
   },
   (t) => [primaryKey({ columns: [t.gameId, t.ply] })],
 );
@@ -119,6 +121,7 @@ export const mistakes = pgTable(
     phase: text({ enum: ['opening', 'middlegame', 'endgame'] }).notNull(),
     /** The player's clock was under 10% of the starting time. */
     timeTrouble: boolean().notNull().default(false),
+    puzzle: jsonb(),
     reviewedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -163,6 +166,7 @@ export const puzzleAttempts = pgTable(
     puzzleId: text().notNull(),
     success: boolean().notNull(),
     timeMs: integer().notNull(),
+    hints: integer().notNull().default(0),
     at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('puzzle_attempts_player_puzzle_idx').on(t.playerId, t.puzzleId)],

@@ -52,5 +52,5 @@ export function opponentComment(report: MoveReport, lang: Language): string {
   }
   return lang === 'en'
     ? `${san} makes no direct threat. Ask yourself what it prepares.`
-    : `${san} ne menace rien directement. Demande-toi ce qu'il prépare.`;
+    : `${san} ne menace rien directement. Demande-toi ce qu’il prépare.`;
 }

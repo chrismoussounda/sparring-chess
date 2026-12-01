@@ -9,14 +9,17 @@ import type {
   PuzzleRow,
   PuzzleUpdate,
   SummaryRow,
+  WeaknessFilter,
 } from '@sparring/db';
 import type {
   GameDetail,
   GameListItem,
   GameSummaryResponse,
   ProfileResponse,
+  PuzzleSessionView,
   PuzzleView,
   UploadGamesResponse,
+  WeaknessResponse,
 } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
@@ -28,24 +31,33 @@ const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR b KQkq - 3 3'
 
 function memoryGameRepo() {
   const rows: (GameDetailRow & { externalId: string })[] = [];
-  const attempts: { playerId: string; mistakeId: string; update: PuzzleUpdate }[] = [];
+  const attempts: { playerId: string; mistakeId: string; update: PuzzleUpdate; at: Date }[] = [];
   const profiles = new Map<string, unknown>();
   const summaries: (SummaryRow & { playerId: string; gameId: string; lang: string })[] = [];
   const listRow = (row: (typeof rows)[0]): GameListRow => ({
     ...row,
     mistakeCount: row.mistakes.length,
   });
-  const puzzles = (playerId: string): (PuzzleRow & { nextDueAt?: Date })[] =>
+  const puzzles = (
+    playerId: string,
+  ): (PuzzleRow & { nextDueAt?: Date; myColor: 'white' | 'black' })[] =>
     rows
       .filter((g) => g.playerId === playerId)
       .flatMap((g) =>
         (g.mistakes as MemoryMistake[]).map((m) => ({
+          puzzle: null,
+          explanation: null,
           ...m,
           playedAt: g.playedAt,
           white: g.white,
           black: g.black,
+          myColor: g.myColor,
         })),
       );
+  const matches = (weakness: WeaknessFilter | undefined) => (p: MistakeRow) =>
+    !weakness ||
+    (weakness.kind === 'idea' &&
+      (p.missedMotifs.includes(weakness.key) || p.allowedMotifs.includes(weakness.key)));
 
   const repo: GameRepo = {
     async list(playerId, { limit, before }) {
@@ -94,20 +106,60 @@ function memoryGameRepo() {
     async profile(playerId) {
       return profiles.get(playerId) ?? null;
     },
-    async nextPuzzle(playerId, now) {
-      return puzzles(playerId).find((p) => !p.nextDueAt || p.nextDueAt <= now) ?? null;
+    async nextPuzzle(playerId, now, weakness) {
+      return (
+        puzzles(playerId)
+          .filter(matches(weakness))
+          .find((p) => !p.nextDueAt || p.nextDueAt <= now) ?? null
+      );
     },
     async puzzle(playerId, mistakeId) {
       return puzzles(playerId).find((p) => p.id === mistakeId) ?? null;
     },
     async recordAttempt(playerId, mistakeId, update) {
-      attempts.push({ playerId, mistakeId, update });
+      attempts.push({ playerId, mistakeId, update, at: NOW });
       const mistake = rows.flatMap((g) => g.mistakes).find((m) => m.id === mistakeId)!;
       Object.assign(mistake, {
         status: update.status,
         timesFixed: update.timesFixed,
         nextDueAt: update.nextDueAt,
       });
+    },
+    async attemptsSince(playerId, since) {
+      return attempts
+        .filter((a) => a.playerId === playerId && a.at >= since)
+        .map((a) => {
+          const p = puzzles(playerId).find((m) => m.id === a.mistakeId)!;
+          return {
+            puzzleId: p.id,
+            gameId: p.gameId,
+            ply: p.ply,
+            fen: p.fen,
+            white: p.white,
+            black: p.black,
+            playedAt: p.playedAt,
+            missedMotifs: p.missedMotifs,
+            success: a.update.success,
+            hints: a.update.hints,
+            timeMs: a.update.timeMs,
+            at: a.at,
+            status: p.status,
+            nextDueAt: p.nextDueAt ?? null,
+          };
+        });
+    },
+    async puzzlesWaiting(playerId, now, weakness) {
+      const all = puzzles(playerId).filter(matches(weakness));
+      return {
+        review: all.filter((p) => p.nextDueAt && p.nextDueAt <= now).length,
+        unseen: all.filter((p) => !p.nextDueAt).length,
+      };
+    },
+    async weaknessPositions(playerId, weakness) {
+      return puzzles(playerId)
+        .filter(matches(weakness))
+        .map((p) => ({ ...p, nextDueAt: p.nextDueAt ?? null }))
+        .sort((a, b) => b.drop - a.drop);
     },
     async summary(gameId, lang) {
       return summaries.find((s) => s.gameId === gameId && s.lang === lang) ?? null;
@@ -270,6 +322,8 @@ describe('GET /games', () => {
         winAfter: 51.8,
         depth: 18,
         clockMs: 600_000,
+        note: null,
+        explanation: null,
       },
     ];
     game.mistakes = [mistake(game.id)];
@@ -293,6 +347,8 @@ describe('GET /games', () => {
         bestMove: 'e2e4',
         pv: ['e2e4', 'e7e5'],
         clockMs: 600_000,
+        note: null,
+        explanation: null,
       },
     ]);
     expect(detail.mistakes[0]).toMatchObject({ played: 'g8f6', best: 'd8e7', status: 'new' });
@@ -343,8 +399,13 @@ describe('puzzles', () => {
       ply: 6,
       fen: FEN,
       line: ['d8e7', 'f3f7', 'e7f7'],
+      steps: [],
+      goal: null,
+      lost: false,
       played: 'g8f6',
       motifs: ['defensiveMove'],
+      allowed: ['mateIn1'],
+      explanation: null,
       status: 'new',
       timesSeen: 1,
       timesFixed: 0,
@@ -355,6 +416,98 @@ describe('puzzles', () => {
     expect(
       (await app.inject({ url: '/puzzles/next', headers: auth('eve-token') })).statusCode,
     ).toBe(204);
+  });
+
+  it('lists the positions of a weakness and trains only them', async () => {
+    const { app, games, bob, row } = await withMistake();
+    const game = games.rows[0]!;
+    const pin = mistake(game.id, {
+      ply: 8,
+      drop: 30,
+      missedMotifs: ['pin'],
+      allowedMotifs: ['pin', 'fork'],
+    });
+    game.mistakes = [row, pin];
+    const weakness = {
+      kind: 'idea',
+      key: 'pin',
+      count: 1,
+      missed: 1,
+      allowed: 1,
+      fixed: 0,
+      cost: 3,
+      trend: null,
+    };
+    games.profiles.set(bob.id, { weaknesses: [weakness] });
+
+    const res = await app.inject({ url: '/players/bob/weaknesses/idea?key=pin' });
+    expect(res.json<WeaknessResponse>()).toEqual({
+      weakness,
+      positions: [
+        {
+          mistakeId: pin.id,
+          gameId: game.id,
+          ply: 8,
+          fen: FEN,
+          played: 'g8f6',
+          best: 'd8e7',
+          classification: 'blunder',
+          drop: 30,
+          idea: 'both',
+          opponent: 'Bob',
+          playedAt: '2026-11-30T10:00:00.000Z',
+          status: 'new',
+          timesSeen: 1,
+          nextDueAt: null,
+        },
+      ],
+    });
+    expect(
+      (await app.inject({ url: '/players/bob/weaknesses/idea?key=fork' })).json<WeaknessResponse>(),
+    ).toMatchObject({ weakness: null, positions: [{ mistakeId: pin.id, idea: 'allowed' }] });
+    expect((await app.inject({ url: '/players/bob/weaknesses/nope' })).statusCode).toBe(400);
+    expect((await app.inject({ url: '/players/nobody/weaknesses/idea?key=pin' })).statusCode).toBe(
+      404,
+    );
+
+    const next = await app.inject({
+      url: '/puzzles/next?kind=idea&key=pin',
+      headers: auth('bob-token'),
+    });
+    expect(next.json<PuzzleView>().id).toBe(pin.id);
+    const none = await app.inject({
+      url: '/puzzles/next?kind=idea&key=skewer',
+      headers: auth('bob-token'),
+    });
+    expect(none.statusCode).toBe(204);
+    const session = await app.inject({
+      url: '/puzzles/session?since=2026-12-01T00:00:00Z&kind=idea&key=pin',
+      headers: auth('bob-token'),
+    });
+    expect(session.json<PuzzleSessionView>().waiting).toEqual({ review: 0, unseen: 1 });
+  });
+
+  it("serves the stored puzzle line, steps, goal and the game move's explanation", async () => {
+    const { app, games } = await withMistake();
+    const stored = {
+      line: ['d8e7'],
+      steps: [[{ uci: 'd8e7', win: 40 }]],
+      goal: 'defend',
+      lost: false,
+      skip: false,
+    };
+    const explanation = { kind: 'eval', line: ['Ke7'], motif: null, pawns: 0, piece: null };
+    Object.assign(games.rows[0]!.mistakes[0]!, { puzzle: stored, explanation });
+    const puzzle = (
+      await app.inject({ url: '/puzzles/next', headers: auth('bob-token') })
+    ).json<PuzzleView>();
+    expect(puzzle).toMatchObject({
+      line: ['d8e7'],
+      steps: stored.steps,
+      goal: 'defend',
+      lost: false,
+      explanation,
+    });
   });
 
   it('schedules the puzzle again from the attempt', async () => {
@@ -368,7 +521,13 @@ describe('puzzles', () => {
       timesFixed: 1,
       nextDueAt: '2026-12-02T12:00:00.000Z',
     });
-    expect(games.attempts[0]).toMatchObject({ mistakeId: row.id, update: { timeMs: 4200 } });
+    expect(games.attempts[0]).toMatchObject({
+      mistakeId: row.id,
+      update: { timeMs: 4200, hints: 0 },
+    });
+    const helped = await attempt(row.id, 'bob-token', { success: true, timeMs: 1, hints: 2 });
+    expect(helped.json()).toMatchObject({ timesFixed: 1, nextDueAt: '2026-12-02T12:00:00.000Z' });
+    expect(games.attempts[1]).toMatchObject({ update: { hints: 2 } });
     expect(
       (await app.inject({ url: '/puzzles/next', headers: auth('bob-token') })).statusCode,
     ).toBe(204);
@@ -377,49 +536,91 @@ describe('puzzles', () => {
     expect((await attempt('nope', 'bob-token', { success: true, timeMs: 1 })).statusCode).toBe(404);
     expect((await attempt(row.id, 'bob-token', { success: 'yes' })).statusCode).toBe(400);
   });
+
+  it('lists the attempts of a puzzle session', async () => {
+    const { app, row } = await withMistake();
+    const session = (since: string, token = 'bob-token') =>
+      app.inject({ url: `/puzzles/session?since=${since}`, headers: auth(token) });
+
+    expect((await session('2026-12-01T00:00:00Z')).json()).toEqual({
+      attempts: [],
+      waiting: { review: 0, unseen: 1 },
+    });
+    await app.inject({
+      method: 'POST',
+      url: `/puzzles/${row.id}/attempt`,
+      headers: auth('bob-token'),
+      payload: { success: false, timeMs: 3000, hints: 1 },
+    });
+    expect((await session('2026-12-01T00:00:00Z')).json()).toEqual({
+      attempts: [
+        {
+          puzzleId: row.id,
+          gameId: row.gameId,
+          ply: row.ply,
+          opponent: expect.any(String),
+          playedAt: expect.any(String),
+          motifs: row.missedMotifs,
+          success: false,
+          hints: 1,
+          timeMs: 3000,
+          at: NOW.toISOString(),
+          status: row.status,
+          nextDueAt: '2026-12-01T12:10:00.000Z',
+        },
+      ],
+      waiting: { review: 0, unseen: 0 },
+    });
+    expect((await session('2026-12-02T00:00:00Z')).json().attempts).toEqual([]);
+    expect((await session('2026-12-01T00:00:00Z', 'eve-token')).json().attempts).toEqual([]);
+    expect((await session('soon')).statusCode).toBe(400);
+    expect((await app.inject({ url: '/puzzles/session?since=2026-12-01' })).statusCode).toBe(401);
+  });
 });
 
-describe('POST /games/:id/summary', () => {
-  function fakeModel(answers: string[], refused = false) {
-    const prompts: string[] = [];
-    const model: CoachModel = {
-      async complete(request) {
-        prompts.push(request.prompt);
-        return { text: answers.shift() ?? '', inputTokens: 100, outputTokens: 20, refused };
-      },
-    };
-    return { model, prompts };
-  }
+function fakeModel(answers: string[], refused = false) {
+  const prompts: string[] = [];
+  const model: CoachModel = {
+    async complete(request, onText) {
+      prompts.push(request.prompt);
+      const text = answers.shift() ?? '';
+      onText?.(text);
+      return { text, inputTokens: 100, outputTokens: 20, refused };
+    },
+  };
+  return { model, prompts };
+}
 
-  async function analysedGame(model: CoachModel | null, withCoach = true) {
-    const store = new MemoryStore();
-    const service = new Coach({
-      model,
-      budget: new CoachBudget(store, { messagesPerPlayer: 20, tokensPerDay: 100_000 }),
-      cache: store,
-      models: { fast: 'fast', deep: 'deep' },
-    });
-    const ctx = await setup(withCoach ? { service, summariesPerDay: 1 } : null);
-    await ctx.app.inject({
+async function analysedGame(model: CoachModel | null, withCoach = true) {
+  const store = new MemoryStore();
+  const service = new Coach({
+    model,
+    budget: new CoachBudget(store, { messagesPerPlayer: 20, tokensPerDay: 100_000 }),
+    cache: store,
+    models: { fast: 'fast', deep: 'deep' },
+  });
+  const ctx = await setup(withCoach ? { service, summariesPerDay: 1 } : null);
+  await ctx.app.inject({
+    method: 'POST',
+    url: '/games',
+    headers: auth('bob-token'),
+    payload: { pgn: SCHOLAR, color: 'black' },
+  });
+  const game = ctx.games.rows[0]!;
+  game.analysisStatus = 'done';
+  game.blackAccuracy = 40;
+  game.mistakes = [mistake(game.id)];
+  const ask = (payload: object, token = 'bob-token', id = game.id) =>
+    ctx.app.inject({
       method: 'POST',
-      url: '/games',
-      headers: auth('bob-token'),
-      payload: { pgn: SCHOLAR, color: 'black' },
+      url: `/games/${id}/summary`,
+      headers: auth(token),
+      payload,
     });
-    const game = ctx.games.rows[0]!;
-    game.analysisStatus = 'done';
-    game.blackAccuracy = 40;
-    game.mistakes = [mistake(game.id)];
-    const ask = (payload: object, token = 'bob-token', id = game.id) =>
-      ctx.app.inject({
-        method: 'POST',
-        url: `/games/${id}/summary`,
-        headers: auth(token),
-        payload,
-      });
-    return { ...ctx, game, ask };
-  }
+  return { ...ctx, game, ask };
+}
 
+describe('POST /games/:id/summary', () => {
   const LESSONS = '3... Nf6 left f7 to the queen.\nCheck every capture on f7.\nDevelop with tempo.';
 
   it('stores the lessons of the model and serves them again', async () => {
@@ -477,5 +678,125 @@ describe('POST /games/:id/summary', () => {
     expect((await ask({ lang: 'de' })).statusCode).toBe(400);
     game.analysisStatus = 'running';
     expect((await ask({ lang: 'en' })).statusCode).toBe(409);
+  });
+});
+
+describe('POST /games/:id/moves/:ply/comment', () => {
+  const NF6 = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
+  const row = (ply: number, fen: string, moveUci: string, multipv: object[]) => ({
+    ply,
+    fen,
+    moveUci,
+    evalCp: 0,
+    mate: null,
+    bestMove: null,
+    pv: [],
+    multipv,
+    classification: 'best',
+    winBefore: 50,
+    winAfter: 50,
+    depth: 18,
+    clockMs: null,
+    note: null,
+    explanation: null,
+  });
+
+  async function commented(model: CoachModel | null, withCoach = true) {
+    const ctx = await analysedGame(model, withCoach);
+    ctx.game.analyses = [
+      {
+        gameId: ctx.game.id,
+        ...row(6, NF6, 'g8f6', [{ moves: ['d8e7', 'h5e5'], score: { cp: 0 } }]),
+      },
+      {
+        gameId: ctx.game.id,
+        ...row(7, 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', 'h5f7', [
+          { moves: ['h5f7'], score: { mate: 1 } },
+        ]),
+      },
+    ];
+    const comment = (ply: number, token = 'bob-token') =>
+      ctx.app.inject({
+        method: 'POST',
+        url: `/games/${ctx.game.id}/moves/${ply}/comment`,
+        headers: auth(token),
+        payload: { lang: 'en' },
+      });
+    return { ...ctx, comment };
+  }
+
+  const events = (body: string) =>
+    body
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l) as object);
+
+  it('sends the steps of the model on a move of the player', async () => {
+    const steps = [
+      {
+        text: 'Nf6 leaves f7 to the queen.',
+        line: 'played',
+        plies: 1,
+        arrows: [{ from: 'h5', to: 'f7', color: 'danger' }],
+        squares: [{ square: 'f7', color: 'danger' }],
+      },
+      {
+        text: 'Qe7 guards f7.',
+        line: 'best',
+        plies: 1,
+        arrows: [{ from: 'e7', to: 'f7', color: 'good' }],
+        squares: [],
+      },
+    ];
+    const { model, prompts } = fakeModel([JSON.stringify({ steps })]);
+    const { comment } = await commented(model);
+    const response = await comment(6);
+    expect(response.headers['content-type']).toContain('application/x-ndjson');
+    expect(events(response.body)).toEqual([
+      { type: 'stage', stage: 'thinking' },
+      { type: 'stage', stage: 'checking' },
+      {
+        type: 'done',
+        text: 'Nf6 leaves f7 to the queen. Qe7 guards f7.',
+        source: 'llm',
+        steps: [
+          {
+            ...steps[0],
+            fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
+            lastMove: 'g8f6',
+          },
+          {
+            ...steps[1],
+            fen: 'r1b1kbnr/ppppqppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
+            lastMove: 'd8e7',
+          },
+        ],
+      },
+    ]);
+    expect(prompts[0]).toContain('Nf6');
+    expect(prompts).toHaveLength(1);
+  });
+
+  it('streams a plain comment when the steps do not hold', async () => {
+    const { model, prompts } = fakeModel(['not json', 'still not json', 'Nf6 leaves f7 to Qxf7#.']);
+    const { comment } = await commented(model);
+    expect(events((await comment(6)).body)).toEqual([
+      { type: 'stage', stage: 'thinking' },
+      { type: 'stage', stage: 'checking' },
+      { type: 'stage', stage: 'retrying' },
+      { type: 'stage', stage: 'checking' },
+      { type: 'stage', stage: 'writing' },
+      { type: 'delta', text: 'Nf6 leaves f7 to Qxf7#.' },
+      { type: 'done', text: 'Nf6 leaves f7 to Qxf7#.', source: 'llm' },
+    ]);
+    expect(prompts).toHaveLength(3);
+  });
+
+  it('answers only the owner, for a stored move, with a coach', async () => {
+    const { comment } = await commented(null);
+    expect((await comment(6, 'eve-token')).statusCode).toBe(404);
+    expect((await comment(40)).statusCode).toBe(404);
+    const noCoach = await commented(null, false);
+    expect((await noCoach.comment(6)).statusCode).toBe(503);
   });
 });

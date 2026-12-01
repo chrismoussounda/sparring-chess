@@ -33,10 +33,14 @@ export class CoachBudget {
     return 'ok';
   }
 
-  async record(subject: string, tokens: number): Promise<void> {
+  /** A retry or fallback for the same question spends tokens but not another message. */
+  async record(subject: string, tokens: number, newMessage = true): Promise<void> {
     const day = this.day();
     const keys = [`coach:tokens:${day}`, `coach:messages:${day}:${subject}`];
-    await Promise.all([this.store.incrby(keys[0]!, tokens), this.store.incrby(keys[1]!, 1)]);
+    await Promise.all([
+      this.store.incrby(keys[0]!, tokens),
+      this.store.incrby(keys[1]!, newMessage ? 1 : 0),
+    ]);
     await Promise.all(keys.map((key) => this.store.expire(key, TWO_DAYS)));
   }
 }

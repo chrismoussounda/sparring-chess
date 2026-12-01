@@ -3,3 +3,4 @@ dist/
 coverage/
 packages/db/migrations/meta/
 LICENSE
+packages/shared/src/games/openings.json

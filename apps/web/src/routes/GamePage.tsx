@@ -1,21 +1,40 @@
-import { pickLanguage, type GameDetail, type MistakeView, type Side } from '@sparring/shared';
-import { isIdeaMotif } from '@sparring/tactics';
+import {
+  isError,
+  isPromotionMove,
+  legalDests,
+  pickLanguage,
+  type CoachStep,
+  type GameDetail,
+  type Side,
+} from '@sparring/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useParams, useSearch } from '@tanstack/react-router';
+import { Chess, type Square } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { Board } from '../components/board/Board.js';
+import { PromotionDialog } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
+import { EvalGraph } from '../components/EvalGraph.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
+import { MovePanel } from '../components/MovePanel.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button, primaryButton } from '../components/ui.js';
+import { whiteScore } from '../engine/evaluation.js';
+import { useAnalysis } from '../engine/useAnalysis.js';
 import { fetchGame, summarizeGame } from '../games/api.js';
+import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
+import { explanationText } from '../games/explain.js';
+import { stepShapes } from '../games/steps.js';
+import { exploredFen, playOn, type Exploration } from '../games/explore.js';
+import { clocksOf, troubleBelowMs } from '../games/clock.js';
+import { whiteCurve } from '../games/graph.js';
+import { MARKS } from '../games/marks.js';
 import { fenAt, moveNumber, reviewOf, sanOf, scoreAt, type Review } from '../games/review.js';
-import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
 import { ApiError } from '../players/api.js';
 import { usePrefs } from '../prefs.js';
@@ -56,49 +75,110 @@ export function GamePage() {
 
 function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   const { t, i18n } = useTranslation();
-  const [ply, setPly] = useState(0);
+  const search = useSearch({ from: '/games/$id' });
+  const [ply, setPly] = useState(() => Math.min(search.ply ?? 0, review.moves.length));
+  const [exploration, setExploration] = useState<Exploration | null>(null);
+  const [step, setStep] = useState<CoachStep | null>(null);
+  const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [orientation, setOrientation] = useState<Side>(game.myColor);
+  const boardRef = useRef<HTMLDivElement>(null);
   const last = review.moves.length;
-  const fen = fenAt(review, ply);
-  const move = ply > 0 ? review.moves[ply - 1] : undefined;
+  const shown = exploration ? null : step;
+  const fen = shown ? shown.fen : exploration ? exploredFen(exploration) : fenAt(review, ply);
+  const move = exploration
+    ? exploration.moves[exploration.index - 1]
+    : ply > 0
+      ? review.moves[ply - 1]
+      : undefined;
   const turn: Side = fen.split(' ')[1] === 'w' ? 'white' : 'black';
-  const mistake = game.mistakes.find((m) => m.ply === ply + 1);
-  const shapes: DrawShape[] = mistake
-    ? [
-        {
-          orig: mistake.played.slice(0, 2) as Key,
-          dest: mistake.played.slice(2, 4) as Key,
-          brush: 'red',
-        },
-        {
-          orig: mistake.best.slice(0, 2) as Key,
-          dest: mistake.best.slice(2, 4) as Key,
-          brush: 'green',
-        },
-      ]
-    : [];
+  const trying = exploration?.kind === 'try';
+  const chess = useMemo(() => new Chess(fen), [fen]);
+  const analysis = useAnalysis(trying && exploration.index > 0 ? fen : null);
+  const engineMove = analysis?.lines[0]?.pv[0];
+
+  const explore = (next: Exploration | null) => {
+    setExploration(next);
+    if (next) boardRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  const selectPly = (next: number) => {
+    setExploration(null);
+    setPly(next);
+  };
+  const playTry = (uci: string) => {
+    if (exploration) setExploration(playOn(exploration, uci) ?? exploration);
+  };
+  const onMove = (from: string, to: string) => {
+    if (isPromotionMove(chess, from as Square, to as Square)) setPromotion({ from, to });
+    else playTry(from + to);
+  };
+
+  const view = exploration ? undefined : game.moves.find((m) => m.ply === ply);
+  const missed =
+    view && (isError(view.classification) || view.note) && view.bestMove !== view.uci
+      ? view.bestMove
+      : null;
+  const shapes: DrawShape[] = shown
+    ? stepShapes(shown)
+    : engineMove
+      ? [
+          {
+            orig: engineMove.slice(0, 2) as Key,
+            dest: engineMove.slice(2, 4) as Key,
+            brush: 'paleGreen',
+          },
+        ]
+      : missed
+        ? [{ orig: missed.slice(0, 2) as Key, dest: missed.slice(2, 4) as Key, brush: 'green' }]
+        : [];
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
-      <div className="flex w-full gap-2 md:max-w-[min(80vh,640px)]">
+      <div ref={boardRef} className="flex w-full gap-2 md:max-w-[min(80vh,640px)]">
         {game.analysisStatus === 'done' && (
           <EvalBar
-            score={scoreAt(game, ply)}
-            result={ply === last ? (game.result as '1-0' | '0-1' | '1/2-1/2') : undefined}
+            score={
+              exploration
+                ? analysis?.lines[0]
+                  ? whiteScore(analysis.lines[0].score, turn)
+                  : null
+                : scoreAt(game, ply)
+            }
+            result={
+              !exploration && ply === last ? (game.result as '1-0' | '0-1' | '1/2-1/2') : undefined
+            }
             orientation={orientation}
           />
         )}
-        <div className="min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1">
           <Board
             fen={fen}
             orientation={orientation}
             turn={turn}
-            dests={NO_DESTS}
-            lastMove={move ? [move.from, move.to] : undefined}
-            check={move ? /[+#]/.test(move.san) : false}
+            movable={trying ? turn : undefined}
+            dests={trying ? legalDests(chess) : NO_DESTS}
+            lastMove={
+              shown
+                ? shown.lastMove
+                  ? [shown.lastMove.slice(0, 2), shown.lastMove.slice(2, 4)]
+                  : undefined
+                : move
+                  ? [move.from, move.to]
+                  : undefined
+            }
+            check={shown ? chess.inCheck() : move ? /[+#]/.test(move.san) : false}
             shapes={shapes}
-            onMove={() => undefined}
+            onMove={onMove}
           />
+          {promotion && (
+            <PromotionDialog
+              color={turn}
+              onPick={(piece) => {
+                playTry(promotion.from + promotion.to + piece);
+                setPromotion(null);
+              }}
+              onCancel={() => setPromotion(null)}
+            />
+          )}
         </div>
       </div>
 
@@ -150,12 +230,58 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
           </p>
         )}
 
-        <MoveList moves={review.moves} ply={ply} onSelect={setPly} grades={review.grades} />
-        <MoveNavigation
-          ply={ply}
-          last={last}
-          onNavigate={(p) => setPly(Math.max(0, Math.min(last, p)))}
+        {game.analysisStatus === 'done' && (
+          <MovePanel
+            game={game}
+            review={review}
+            ply={ply}
+            exploration={exploration}
+            analysis={analysis}
+            onExplore={explore}
+            onStep={setStep}
+          />
+        )}
+        {exploration && (
+          <div className="flex flex-col gap-2">
+            <MoveNavigation
+              ply={exploration.index}
+              last={exploration.moves.length}
+              onNavigate={(i) =>
+                setExploration({
+                  ...exploration,
+                  index: Math.max(0, Math.min(exploration.moves.length, i)),
+                })
+              }
+            />
+            <button type="button" className={button} onClick={() => setExploration(null)}>
+              {t('review.panel.back')}
+            </button>
+          </div>
+        )}
+        {game.moves.length > 0 && (
+          <EvalGraph
+            curve={whiteCurve(game.moves, review)}
+            ply={ply}
+            grades={review.grades}
+            onSelect={selectPly}
+          />
+        )}
+        <MoveList
+          moves={review.moves}
+          ply={exploration ? -1 : ply}
+          onSelect={selectPly}
+          grades={review.grades}
+          notes={review.notes}
+          clocks={clocksOf(game.moves, game.timeControl)}
+          troubleBelowMs={troubleBelowMs(game.timeControl)}
         />
+        {!exploration && (
+          <MoveNavigation
+            ply={ply}
+            last={last}
+            onNavigate={(p) => selectPly(Math.max(0, Math.min(last, p)))}
+          />
+        )}
         <button
           type="button"
           className={button}
@@ -165,7 +291,12 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
         </button>
 
         {game.analysisStatus === 'done' && (
-          <KeyMoments game={game} review={review} ply={ply} onSelect={setPly} />
+          <KeyMoments
+            game={game}
+            review={review}
+            ply={exploration ? -1 : ply}
+            onSelect={selectPly}
+          />
         )}
         {game.analysisStatus === 'done' && game.canEdit && <Lessons gameId={game.id} />}
       </aside>
@@ -187,49 +318,75 @@ function KeyMoments({
   const { t } = useTranslation();
   const san = useSan();
 
-  const ideas = (m: MistakeView) =>
-    [
-      ...m.missedMotifs
-        .filter(isIdeaMotif)
-        .map((motif) => t('review.missed', { motif: motifName(t, motif) })),
-      ...m.allowedMotifs
-        .filter(isIdeaMotif)
-        .map((motif) => t('review.allowed', { motif: motifName(t, motif) })),
-    ].join(' · ');
+  const moments = game.moves.filter((m) => {
+    const mover: Side = fenAt(review, m.ply - 1).split(' ')[1] === 'w' ? 'white' : 'black';
+    return mover === game.myColor && (isError(m.classification) || m.note);
+  });
 
   return (
     <section aria-labelledby="moments-title" className="flex flex-col gap-2">
       <h2 id="moments-title" className="font-semibold">
         {t('review.moments')}
       </h2>
-      {game.mistakes.length === 0 ? (
+      {moments.length === 0 ? (
         <p className="text-sm text-stone-500">{t('review.noMoments')}</p>
       ) : (
         <ol className="flex flex-col gap-2">
-          {game.mistakes.map((m) => (
-            <li key={m.id}>
-              <button
-                type="button"
-                aria-current={ply === m.ply - 1 ? 'step' : undefined}
-                onClick={() => onSelect(m.ply - 1)}
-                className="flex w-full flex-col gap-0.5 rounded-md border border-stone-300 px-3 py-2 text-left text-sm aria-[current=step]:border-stone-900 dark:border-stone-700 dark:aria-[current=step]:border-stone-100"
-              >
-                <span className="flex items-center gap-2">
-                  <span className="font-mono font-semibold">
-                    {moveNumber(m.ply)} {san(review.moves[m.ply - 1]?.san ?? m.played)}
+          {moments.map((m) => {
+            const mark = MARKS[m.classification];
+            const chance = chanceAt(game.moves, m.ply - 1);
+            const missed = chance?.outcome === 'missed' ? chance : null;
+            return (
+              <li key={m.ply}>
+                <button
+                  type="button"
+                  aria-current={ply === m.ply ? 'step' : undefined}
+                  onClick={() => onSelect(m.ply)}
+                  className="flex w-full flex-col gap-0.5 rounded-md border border-stone-300 px-3 py-2 text-left text-sm aria-[current=step]:border-stone-900 dark:border-stone-700 dark:aria-[current=step]:border-stone-100"
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="font-mono font-semibold">
+                      {moveNumber(m.ply)} {san(review.moves[m.ply - 1]?.san ?? m.uci)}
+                      {mark && <span className={`ml-0.5 ${mark.color}`}>{mark.mark}</span>}
+                    </span>
+                    {missed && (
+                      <span className="text-xs text-amber-700 dark:text-amber-300">
+                        {t('review.chance.label')}
+                      </span>
+                    )}
+                    {m.note ? (
+                      <span className="text-xs text-sky-700 dark:text-sky-300">
+                        {t('review.note.label')}
+                      </span>
+                    ) : (
+                      <>
+                        <span className="text-xs text-stone-500">
+                          {t(`coach.grades.${m.classification}`)}
+                        </span>
+                        <span className="ml-auto font-semibold text-red-600 dark:text-red-400">
+                          {t('review.lost', { value: Math.round(m.winBefore - m.winAfter) })}
+                        </span>
+                      </>
+                    )}
                   </span>
-                  <span className="text-xs text-stone-500">
-                    {t(`coach.grades.${m.classification}`)}
+                  {missed && (
+                    <span>
+                      {chanceText(
+                        t,
+                        moveLabel(review, san, missed.error),
+                        missed.error.explanation,
+                      )}
+                    </span>
+                  )}
+                  <span>
+                    {m.explanation
+                      ? explanationText(t, san, m.explanation, m.ply)
+                      : m.bestMove && t('review.best', { move: san(sanOf(m.fen, m.bestMove)) })}
                   </span>
-                  <span className="ml-auto font-semibold text-red-600 dark:text-red-400">
-                    {t('review.lost', { value: Math.round(m.drop) })}
-                  </span>
-                </span>
-                <span>{t('review.best', { move: san(sanOf(m.fen, m.best)) })}</span>
-                {ideas(m) && <span className="text-xs text-stone-500">{ideas(m)}</span>}
-              </button>
-            </li>
-          ))}
+                </button>
+              </li>
+            );
+          })}
         </ol>
       )}
     </section>

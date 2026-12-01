@@ -1,0 +1,38 @@
+import { parseUci, type PlayedMove } from '@sparring/shared';
+import { Chess } from 'chess.js';
+
+export type ExploreKind = 'best' | 'after' | 'try';
+
+/** A line played on the board away from the game: an engine line or the player's own moves. */
+export interface Exploration {
+  kind: ExploreKind;
+  startFen: string;
+  moves: PlayedMove[];
+  /** Moves shown, 0 for the start position. */
+  index: number;
+}
+
+/** Plays `ucis` from `fen` up to the first illegal move. */
+export function lineOf(fen: string, ucis: readonly string[]): PlayedMove[] {
+  const chess = new Chess(fen);
+  const moves: PlayedMove[] = [];
+  for (const uci of ucis) {
+    try {
+      const move = chess.move(parseUci(uci));
+      moves.push({ san: move.san, uci, from: move.from, to: move.to, fenAfter: move.after });
+    } catch {
+      break;
+    }
+  }
+  return moves;
+}
+
+export const exploredFen = (e: Exploration) =>
+  e.index === 0 ? e.startFen : e.moves[e.index - 1]!.fenAfter;
+
+/** Plays a move after the one shown, dropping the moves that followed it. */
+export function playOn(e: Exploration, uci: string): Exploration | null {
+  const [move] = lineOf(exploredFen(e), [uci]);
+  if (!move) return null;
+  return { ...e, moves: [...e.moves.slice(0, e.index), move], index: e.index + 1 };
+}

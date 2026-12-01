@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import {
   analyses,
@@ -60,6 +60,8 @@ export interface GameDetailRow extends Omit<GameListRow, 'mistakeCount'> {
 }
 
 export interface PuzzleRow extends MistakeRow {
+  puzzle: unknown;
+  explanation: unknown;
   playedAt: Date;
   white: string;
   black: string;
@@ -70,9 +72,38 @@ export interface SummaryRow {
   createdAt: Date;
 }
 
+export interface SessionAttemptRow {
+  puzzleId: string;
+  gameId: string;
+  ply: number;
+  fen: string;
+  white: string;
+  black: string;
+  playedAt: Date;
+  missedMotifs: string[];
+  success: boolean;
+  hints: number;
+  timeMs: number;
+  at: Date;
+  status: MistakeRow['status'];
+  nextDueAt: Date | null;
+}
+
+export interface WeaknessPositionRow extends PuzzleRow {
+  myColor: 'white' | 'black';
+  nextDueAt: Date | null;
+}
+
+/** A profile weakness: `kind` and `key` as the profile stores them. */
+export interface WeaknessFilter {
+  kind: string;
+  key: string;
+}
+
 export interface PuzzleUpdate {
   success: boolean;
   timeMs: number;
+  hints: number;
   status: MistakeRow['status'];
   timesFixed: number;
   nextDueAt: Date;
@@ -84,9 +115,18 @@ export interface GameRepo {
   /** Returns how many rows were new. */
   insertGames(rows: NewGame[]): Promise<number>;
   profile(playerId: string): Promise<unknown>;
-  nextPuzzle(playerId: string, now: Date): Promise<PuzzleRow | null>;
+  nextPuzzle(playerId: string, now: Date, weakness?: WeaknessFilter): Promise<PuzzleRow | null>;
   puzzle(playerId: string, mistakeId: string): Promise<PuzzleRow | null>;
   recordAttempt(playerId: string, mistakeId: string, update: PuzzleUpdate): Promise<void>;
+  /** Oldest first. */
+  attemptsSince(playerId: string, since: Date): Promise<SessionAttemptRow[]>;
+  puzzlesWaiting(
+    playerId: string,
+    now: Date,
+    weakness?: WeaknessFilter,
+  ): Promise<{ review: number; unseen: number }>;
+  /** Costliest first. */
+  weaknessPositions(playerId: string, weakness: WeaknessFilter): Promise<WeaknessPositionRow[]>;
   summary(gameId: string, lang: string): Promise<SummaryRow | null>;
   /** Lessons are stored one per line. */
   saveSummary(
@@ -139,10 +179,33 @@ const mistakeColumns = {
 
 const puzzleColumns = {
   ...mistakeColumns,
+  puzzle: mistakes.puzzle,
+  explanation: analyses.explanation,
   playedAt: games.playedAt,
   white: games.white,
   black: games.black,
 };
+
+const playedMove = and(eq(analyses.gameId, mistakes.gameId), eq(analyses.ply, mistakes.ply));
+
+const notSkipped = sql`coalesce((${mistakes.puzzle}->>'skip')::boolean, false) = false`;
+
+/** Matches the mistakes a profile weakness was counted from; needs `games` joined. */
+export function weaknessWhere({ kind, key }: WeaknessFilter): SQL {
+  switch (kind) {
+    case 'idea':
+    case 'endgame':
+      return sql`(${key} = any(${mistakes.missedMotifs}) or ${key} = any(${mistakes.allowedMotifs}))`;
+    case 'family':
+      return eq(mistakeContexts.familyId, key);
+    case 'opening':
+      return sql`(${mistakes.phase} = 'opening' and ${games.myColor} || '|' || coalesce(${games.openingName}, ${games.openingEco}, '?') = ${key})`;
+    case 'time-trouble':
+      return eq(mistakes.timeTrouble, true);
+    default:
+      return sql`false`;
+  }
+}
 
 export async function insertGames(db: Db, rows: NewGame[]): Promise<number> {
   if (rows.length === 0) return 0;
@@ -154,13 +217,45 @@ export async function insertGames(db: Db, rows: NewGame[]): Promise<number> {
   return inserted.length;
 }
 
+export interface OpeningRow {
+  id: string;
+  playerId: string;
+  pgn: string;
+  openingEco: string | null;
+  openingName: string | null;
+}
+
+/** Imported games whose opening name came from chess.com's URL slug or was missing. */
+export function gamesToName(db: Db): Promise<OpeningRow[]> {
+  return db
+    .select({
+      id: games.id,
+      playerId: games.playerId,
+      pgn: games.pgn,
+      openingEco: games.openingEco,
+      openingName: games.openingName,
+    })
+    .from(games)
+    .where(
+      or(
+        eq(games.source, 'chesscom'),
+        and(isNull(games.openingName), sql`${games.source} <> 'app'`),
+      ),
+    );
+}
+
+export async function setOpening(db: Db, id: string, eco: string | null, name: string | null) {
+  await db.update(games).set({ openingEco: eco, openingName: name }).where(eq(games.id, id));
+}
+
 export function gameRepo(db: Db): GameRepo {
   const puzzles = () =>
     db
       .select(puzzleColumns)
       .from(mistakes)
       .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
-      .innerJoin(games, eq(games.id, mistakes.gameId));
+      .innerJoin(games, eq(games.id, mistakes.gameId))
+      .leftJoin(analyses, playedMove);
 
   return {
     async list(playerId, { limit, before }) {
@@ -205,12 +300,14 @@ export function gameRepo(db: Db): GameRepo {
         .where(eq(playerProfiles.playerId, playerId));
       return row?.data ?? null;
     },
-    async nextPuzzle(playerId, now) {
+    async nextPuzzle(playerId, now, weakness) {
       const [row] = await puzzles()
         .where(
           and(
             eq(mistakes.playerId, playerId),
             or(isNull(mistakeContexts.nextDueAt), lte(mistakeContexts.nextDueAt, now)),
+            notSkipped,
+            weakness ? weaknessWhere(weakness) : undefined,
           ),
         )
         .orderBy(sql`${mistakeContexts.nextDueAt} asc nulls last`, desc(mistakes.drop))
@@ -231,6 +328,7 @@ export function gameRepo(db: Db): GameRepo {
           puzzleId: mistakeId,
           success: update.success,
           timeMs: update.timeMs,
+          hints: update.hints,
         });
         await tx
           .update(mistakeContexts)
@@ -242,6 +340,68 @@ export function gameRepo(db: Db): GameRepo {
           .where(eq(mistakeContexts.mistakeId, mistakeId));
       });
     },
+    attemptsSince: (playerId, since) =>
+      db
+        .select({
+          puzzleId: mistakes.id,
+          gameId: mistakes.gameId,
+          ply: mistakes.ply,
+          fen: mistakes.fen,
+          white: games.white,
+          black: games.black,
+          playedAt: games.playedAt,
+          missedMotifs: mistakes.missedMotifs,
+          success: puzzleAttempts.success,
+          hints: puzzleAttempts.hints,
+          timeMs: puzzleAttempts.timeMs,
+          at: puzzleAttempts.at,
+          status: mistakeContexts.status,
+          nextDueAt: mistakeContexts.nextDueAt,
+        })
+        .from(puzzleAttempts)
+        .innerJoin(mistakes, sql`${mistakes.id}::text = ${puzzleAttempts.puzzleId}`)
+        .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
+        .innerJoin(games, eq(games.id, mistakes.gameId))
+        .where(
+          and(
+            eq(puzzleAttempts.playerId, playerId),
+            eq(puzzleAttempts.source, 'mistake'),
+            gte(puzzleAttempts.at, since),
+          ),
+        )
+        .orderBy(asc(puzzleAttempts.at)),
+    async puzzlesWaiting(playerId, now, weakness) {
+      const [row] = await db
+        .select({
+          review:
+            sql<number>`count(*) filter (where ${mistakeContexts.nextDueAt} <= ${now.toISOString()}::timestamptz)`.mapWith(
+              Number,
+            ),
+          unseen: sql<number>`count(*) filter (where ${mistakeContexts.nextDueAt} is null)`.mapWith(
+            Number,
+          ),
+        })
+        .from(mistakes)
+        .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
+        .innerJoin(games, eq(games.id, mistakes.gameId))
+        .where(
+          and(
+            eq(mistakes.playerId, playerId),
+            notSkipped,
+            weakness ? weaknessWhere(weakness) : undefined,
+          ),
+        );
+      return { review: row?.review ?? 0, unseen: row?.unseen ?? 0 };
+    },
+    weaknessPositions: (playerId, weakness) =>
+      db
+        .select({ ...puzzleColumns, myColor: games.myColor, nextDueAt: mistakeContexts.nextDueAt })
+        .from(mistakes)
+        .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
+        .innerJoin(games, eq(games.id, mistakes.gameId))
+        .leftJoin(analyses, playedMove)
+        .where(and(eq(mistakes.playerId, playerId), weaknessWhere(weakness)))
+        .orderBy(desc(mistakes.drop), desc(games.playedAt)),
     async summary(gameId, lang) {
       const [row] = await db
         .select({ text: coachMessages.text, createdAt: coachMessages.createdAt })

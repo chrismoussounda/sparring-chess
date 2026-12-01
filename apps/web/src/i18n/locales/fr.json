@@ -47,20 +47,20 @@
     "next": "Coup suivant",
     "last": "Dernier coup",
     "takeback": "Reprendre",
-    "flip": "Retourner l'échiquier",
+    "flip": "Retourner l’échiquier",
     "copyPgn": "Copier le PGN",
     "copied": "Copié !",
     "downloadPgn": "Télécharger le PGN",
     "newGame": "Nouvelle partie",
-    "showEval": "Afficher l'évaluation",
-    "hideEval": "Masquer l'évaluation"
+    "showEval": "Afficher l’évaluation",
+    "hideEval": "Masquer l’évaluation"
   },
   "board": {
     "title": "Partie libre"
   },
   "newGame": {
     "title": "Nouvelle partie",
-    "strength": "Niveau de l'adversaire",
+    "strength": "Niveau de l’adversaire",
     "rating": "{{rating}} Elo",
     "presets": {
       "beginner": "Débutant",
@@ -132,31 +132,31 @@
         "loss": "Tu as abandonné."
       },
       "timeout": {
-        "win": "Le moteur n'a plus de temps. Tu as gagné !",
-        "loss": "Tu n'as plus de temps."
+        "win": "Le moteur n’a plus de temps. Tu as gagné !",
+        "loss": "Tu n’as plus de temps."
       },
       "draw": {
         "stalemate": "Pat : la partie est nulle.",
         "insufficient-material": "Nulle : aucun camp ne peut mater.",
         "threefold": "Nulle par triple répétition.",
         "fifty-move": "Nulle par la règle des cinquante coups.",
-        "agreement": "Nulle d'un commun accord.",
-        "timeout-vs-insufficient": "Le temps est écoulé, mais l'adversaire ne peut pas mater : partie nulle."
+        "agreement": "Nulle d’un commun accord.",
+        "timeout-vs-insufficient": "Le temps est écoulé, mais l’adversaire ne peut pas mater : partie nulle."
       }
     },
     "errors": {
-      "engine-unavailable": "Le moteur n'est pas disponible pour le moment. Réessaie dans un instant.",
+      "engine-unavailable": "Le moteur n’est pas disponible pour le moment. Réessaie dans un instant.",
       "invalid-position": "Cette position ne peut pas être jouée.",
       "busy": "Le serveur est occupé. Réessaie dans un instant.",
       "game-not-found": "Cette partie a expiré.",
       "game-taken": "Cette partie est maintenant ouverte dans un autre onglet.",
-      "generic": "Une erreur s'est produite."
+      "generic": "Une erreur s’est produite."
     }
   },
   "hints": {
     "button": "Indice",
-    "more": "Plus d'aide",
-    "thinking": "J'étudie la position…",
+    "more": "Plus d’aide",
+    "thinking": "J’étudie la position…",
     "tactic": "Il y a une tactique dans cette position.",
     "quiet": "Pas de tactique ici. Améliore ta pièce la plus mal placée.",
     "piece": "Regarde {{piece}}.",
@@ -180,7 +180,7 @@
     "pieces": "Pièces",
     "game": "Pendant la partie",
     "sound": "Sons",
-    "evalBar": "Afficher la barre d'évaluation",
+    "evalBar": "Afficher la barre d’évaluation",
     "close": "Terminé",
     "boardThemes": {
       "brown": "Marron",
@@ -313,6 +313,71 @@
     "kingsideAttack": "Attaque à l’aile roi",
     "queensideAttack": "Attaque à l’aile dame"
   },
+  "ideas": {
+    "mate": "un mat",
+    "mateIn1": "un mat en 1",
+    "mateIn2": "un mat en 2",
+    "mateIn3": "un mat en 3",
+    "mateIn4": "un mat en 4",
+    "mateIn5": "un mat en 5",
+    "smotheredMate": "un mat à l’étouffée",
+    "backRankMate": "un mat du couloir",
+    "anastasiaMate": "le mat d’Anastasia",
+    "hookMate": "un mat du crochet",
+    "arabianMate": "un mat arabe",
+    "bodenMate": "le mat de Boden",
+    "doubleBishopMate": "un mat des deux fous",
+    "dovetailMate": "un mat en queue d’aronde",
+    "attraction": "une attraction (attirer une pièce sur une mauvaise case)",
+    "deflection": "une déviation (détourner un défenseur)",
+    "overloading": "une surcharge (une pièce qui défend trop de choses)",
+    "advancedPawn": "un pion avancé dangereux",
+    "doubleCheck": "un échec double",
+    "sacrifice": "un sacrifice",
+    "xRayAttack": "une attaque en rayons X (à travers une autre pièce)",
+    "fork": "une fourchette",
+    "hangingPiece": "la prise d’une pièce non défendue",
+    "trappedPiece": "une pièce piégée",
+    "discoveredAttack": "une attaque à la découverte",
+    "exposedKing": "une attaque sur un roi exposé",
+    "skewer": "une enfilade",
+    "interference": "une interception (couper la ligne d’un défenseur)",
+    "intermezzo": "un coup intermédiaire",
+    "pin": "un clouage",
+    "attackingF2F7": "une attaque sur f2/f7",
+    "clearance": "un dégagement (libérer une ligne ou une case pour une autre pièce)",
+    "promotion": "une promotion",
+    "underPromotion": "une sous-promotion",
+    "capturingDefender": "l’élimination d’un défenseur",
+    "kingsideAttack": "une attaque à l’aile roi",
+    "queensideAttack": "une attaque à l’aile dame"
+  },
+  "explain": {
+    "withLine": "{{text}} : {{line}}.",
+    "withCutLine": "{{text}} : {{line}}…",
+    "end": "{{text}}.",
+    "mateMissed_one": "Il y avait un mat en 1",
+    "mateMissed_other": "Il y avait un mat en {{count}}",
+    "mateAllowed_one": "Ce coup permet un mat en 1",
+    "mateAllowed_other": "Ce coup permet un mat en {{count}}",
+    "loses": "Ce coup perd {{what}}",
+    "losesTo": "Ce coup permet {{idea}} qui gagne {{what}}",
+    "misses": "Il y avait {{what}} à gagner",
+    "missesWith": "Il y avait {{what}} à gagner avec {{idea}}",
+    "allows": "Ce coup permet {{idea}}",
+    "missesIdea": "Ce coup laisse passer {{idea}}",
+    "eval": "Pas de tactique ici, mais {{move}} gardait une meilleure position",
+    "material_one": "un pion",
+    "material_other": "du matériel ({{count}} pions)",
+    "piece": {
+      "p": "le pion {{square}}",
+      "n": "le cavalier en {{square}}",
+      "b": "le fou en {{square}}",
+      "r": "la tour en {{square}}",
+      "q": "la dame en {{square}}",
+      "k": "le roi"
+    }
+  },
   "phases": {
     "opening": "ouverture",
     "middlegame": "milieu de partie",
@@ -328,12 +393,22 @@
     "results": "Gagnées : {{wins}}, nulles : {{draws}}, perdues : {{losses}}",
     "accuracy": "Précision {{value}} %",
     "perGame": "Par partie : {{mistakes}} erreurs, {{blunders}} gaffes",
+    "notes_one": "{{count}} coup négligent quand la partie était déjà jouée ({{won}} en gagnant, {{lost}} en perdant)",
+    "notes_other": "{{count}} coups négligents quand la partie était déjà jouée ({{won}} en gagnant, {{lost}} en perdant)",
     "phases": "Erreurs par phase",
     "weaknesses": "Tes principaux points faibles",
     "cost": "−{{cost}} % par partie",
     "costHelp": "Chances de gain perdues à cause de ça, par partie analysée",
-    "missed": "Manqué {{count}} fois",
-    "allowed": "Subi {{count}} fois",
+    "missedAllowed": "Manqué {{missed}} fois · subi {{allowed}} fois",
+    "fixed": "Corrigées : {{fixed}} sur {{count}}",
+    "trendRecent_one": "{{days}} derniers jours : {{value}} % perdus par partie ({{count}} partie)",
+    "trendRecent_other": "{{days}} derniers jours : {{value}} % perdus par partie ({{count}} parties)",
+    "trendBefore_one": "avant : {{value}} % ({{count}} partie)",
+    "trendBefore_other": "avant : {{value}} % ({{count}} parties)",
+    "trendClean_one": "Aucune dans ta dernière partie ({{days}} jours) : le coût vient de parties plus anciennes",
+    "trendClean_other": "Aucune dans tes {{count}} dernières parties ({{days}} jours) : le coût vient de parties plus anciennes",
+    "noTrend": "Pas assez de parties récentes pour une tendance (il en faut {{count}} sur chaque période de {{days}} jours)",
+    "endgameDetail": "{{count}} erreurs dans cette finale",
     "family": "{{motif}} en {{phase}}",
     "familyDetail": "Même type de position, {{count}} erreurs",
     "openingDetail": "Avec {{color}} : {{count}} erreurs dans l’ouverture",
@@ -342,6 +417,31 @@
     "openings": "Tes ouvertures",
     "openingScore_one": "{{count}} partie · {{score}} %",
     "openingScore_other": "{{count}} parties · {{score}} %"
+  },
+  "weakness": {
+    "back": "Retour au profil de {{username}}",
+    "gone": "Ne fait plus partie de tes principaux points faibles.",
+    "train": "S’entraîner là-dessus",
+    "positions_one": "{{count}} position",
+    "positions_other": "{{count}} positions",
+    "more": "Afficher {{page}} de plus ({{left}} restantes)",
+    "rest_one": "Afficher la dernière position",
+    "rest_other": "Afficher les {{count}} dernières positions",
+    "from": "Contre {{opponent}}, le {{date}}",
+    "moves": "Tu as joué {{played}}, le meilleur était {{best}}",
+    "idea": {
+      "missed": "Idée manquée",
+      "allowed": "Idée subie",
+      "both": "Manquée et subie"
+    },
+    "status": {
+      "new": "Nouvelle",
+      "repeated": "Répétée",
+      "improving": "En progrès",
+      "fixed": "Corrigée"
+    },
+    "loadFailed": "Ce point faible n’a pas pu être chargé.",
+    "unknown": "Rien à montrer pour ce point faible."
   },
   "games": {
     "title": "Parties",
@@ -386,6 +486,57 @@
     "daily": "par correspondance"
   },
   "review": {
+    "panel": {
+      "label": "Coup choisi",
+      "eval": "{{before}} → {{after}}",
+      "after": "Après {{move}}",
+      "try": "Essaie ton propre coup",
+      "trying": "Joue un coup pour {{side}} sur l’échiquier",
+      "engine": "Moteur {{score}} · meilleur coup {{move}}",
+      "thinking": "Le moteur réfléchit…",
+      "back": "Retour à la partie",
+      "clock": "Il restait {{left}} à la pendule",
+      "clockSpent": "Il restait {{left}} à la pendule, ce coup a pris {{spent}}",
+      "trouble": "manque de temps"
+    },
+    "note": {
+      "label": "Négligent",
+      "won": "Sans conséquence dans une partie gagnée, mais coûteux dans une partie égale",
+      "lost": "La partie était perdue, mais ce coup la rend encore plus dure à tenir"
+    },
+    "chance": {
+      "label": "Occasion manquée",
+      "loses": "Avec {{move}}, ton adversaire laissait {{what}} à prendre, mais tu n’en as pas profité.",
+      "allows": "Avec {{move}}, ton adversaire permettait {{idea}}, mais tu n’en as pas profité.",
+      "mate_one": "Avec {{move}}, ton adversaire permettait un mat en 1, mais tu ne l’as pas vu.",
+      "mate_other": "Avec {{move}}, ton adversaire permettait un mat en {{count}}, mais tu ne l’as pas vu.",
+      "any": "Avec {{move}}, ton adversaire t’offrait une occasion, mais tu n’en as pas profité.",
+      "your": {
+        "punished": "Tu l’as puni avec {{move}}.",
+        "missed": "Tu l’as laissé passer avec {{move}}.",
+        "partly": "Tu ne l’as puni qu’en partie : {{move}} en a rendu une part."
+      },
+      "their": {
+        "punished": "Ton adversaire l’a puni avec {{move}}.",
+        "missed": "Ton adversaire l’a laissé passer avec {{move}}.",
+        "partly": "Ton adversaire ne l’a puni qu’en partie : {{move}} en a rendu une part."
+      }
+    },
+    "comment": {
+      "ask": "Demande au coach d’expliquer ce coup",
+      "stage": {
+        "thinking": "Le coach étudie la position et les variantes du moteur…",
+        "checking": "Le coach vérifie chaque étape avec le moteur…",
+        "retrying": "Une étape ne tenait pas : le coach la réécrit…",
+        "writing": "Les étapes ne tenaient pas : le coach écrit plutôt un court commentaire…"
+      },
+      "elapsed": "{{seconds}} s · en général moins d’une minute",
+      "facts": "Le coach IA n’est pas disponible ou la limite du jour est atteinte : ce texte vient du moteur seul.",
+      "failed": "Le coach n’a pas pu répondre.",
+      "step": "Étape {{n}} sur {{total}}",
+      "back": "Retour",
+      "next": "Suivant"
+    },
     "title": "Revue de partie",
     "back": "Parties de {{player}}",
     "players": "Joueurs",
@@ -395,11 +546,10 @@
     "analysing": "Analyse en cours : les notes et les moments clés s’afficheront à la fin.",
     "failed": "L’analyse de cette partie a échoué.",
     "moments": "Moments clés",
+    "graph": "Courbe d’évaluation",
     "noMoments": "Aucune erreur dans cette partie.",
     "best": "Le meilleur coup était {{move}}",
     "lost": "−{{value}} %",
-    "missed": "Manqué : {{motif}}",
-    "allowed": "Subi : {{motif}}",
     "lessons": "À retenir",
     "lessonsHelp": "Le coach tire trois leçons de tes erreurs dans cette partie.",
     "learn": "3 choses à retenir",
@@ -422,7 +572,32 @@
       "white": "Trouve le meilleur coup pour les Blancs",
       "black": "Trouve le meilleur coup pour les Noirs"
     },
+    "toPlay": {
+      "white": "Trait aux Blancs.",
+      "black": "Trait aux Noirs."
+    },
+    "goal": {
+      "mate_one": "Mat en un coup.",
+      "mate_other": "Mat en {{count}} coups.",
+      "material": "Gagne du matériel.",
+      "win": "Gagne la partie.",
+      "advantage": "Garde ton avantage.",
+      "equality": "Garde l’équilibre.",
+      "defend": "Défends-toi : trouve le coup qui tient le mieux."
+    },
+    "lost": "Déjà perdu : résiste le plus longtemps possible.",
+    "checking": "Vérification de ton coup…",
+    "unchecked": "Impossible de vérifier ce coup. Réessaie ou demande un indice.",
+    "goodToo": "Bien joué aussi !",
+    "preferred": "Le moteur préférait {{move}}.",
+    "showEngineMove": "Montrer le coup du moteur",
+    "hideEngineMove": "Cacher le coup du moteur",
     "played": "Dans la partie, tu as joué {{move}}.",
+    "focusIdea": {
+      "missed": "Ce coup a laissé passer {{idea}}.",
+      "allowed": "Ce coup a permis {{idea}} à ton adversaire.",
+      "both": "Ce coup a laissé passer {{idea}}, et ton adversaire aurait pu utiliser la même idée."
+    },
     "solved": "Bien trouvé !",
     "failed": "Ce n’est pas ça.",
     "solution": "Le meilleur coup était {{move}}.",
@@ -430,6 +605,66 @@
     "fixed": "Corrigé : tu l’as trouvé trois fois de suite.",
     "next": "De retour {{when}}.",
     "saveFailed": "Ta réponse n’a pas pu être enregistrée.",
-    "nextPuzzle": "Exercice suivant"
+    "nextPuzzle": "Exercice suivant",
+    "hintIdea": "Cherche cette idée : {{ideas}}.",
+    "sameMove": "Le même coup que dans ta partie.",
+    "otherMove": "Un autre coup qui ne marche pas.",
+    "retry": "Réessayer",
+    "practice": "Entraînement : seul ton premier essai compte pour les révisions.",
+    "whyFails": "Pourquoi {{move}} ne marche pas",
+    "whyWorks": "Pourquoi {{move}} marche",
+    "backToPuzzle": "Retour à l’exercice",
+    "material": {
+      "even": "Le matériel reste égal au bout de cette ligne.",
+      "up_one": "Tu finis cette ligne avec un pion d’avance.",
+      "up_other": "Tu finis cette ligne avec {{count}} pions d’avance.",
+      "down_one": "Tu finis cette ligne avec un pion de retard.",
+      "down_other": "Tu finis cette ligne avec {{count}} pions de retard."
+    },
+    "does": {
+      "mate": "{{move}} fait mat.",
+      "check": "{{move}} fait échec.",
+      "checkAttacks": "{{move}} fait échec et attaque {{pieces}}.",
+      "takes": "{{move}} prend {{piece}}.",
+      "threatens": "{{move}} menace de prendre {{pieces}}.",
+      "savesMoved": "{{move}} met {{piece}} à l’abri.",
+      "protects": "{{move}} protège {{piece}}, que ton adversaire menaçait de prendre.",
+      "and": "{{a}} et {{b}}"
+    },
+    "inGame": "Dans ta partie, {{move}} était une erreur. {{why}}",
+    "session": {
+      "progress": "Exercice {{current}} sur {{total}}",
+      "end": "Terminer la séance",
+      "title": "Bilan de la séance",
+      "headline": "Réussis : {{solved}} sur {{total}}",
+      "firstTry_one": "{{count}} réussi du premier coup",
+      "firstTry_other": "{{count}} réussis du premier coup",
+      "withHints_one": "{{count}} réussi avec des indices",
+      "withHints_other": "{{count}} réussis avec des indices",
+      "failed_one": "{{count}} manqué",
+      "failed_other": "{{count}} manqués",
+      "solvedLater_one": "{{count}} réussi à son retour",
+      "solvedLater_other": "{{count}} réussis à leur retour",
+      "fixed_one": "{{count}} erreur corrigée pour de bon",
+      "fixed_other": "{{count}} erreurs corrigées pour de bon",
+      "time": "Temps : {{total}}, {{each}} par exercice",
+      "ideas": "À travailler : {{ideas}}",
+      "waiting": "Encore à faire : {{review}} à revoir et {{unseen}} à découvrir.",
+      "row": {
+        "firstTry": "Du premier coup",
+        "hints_one": "Avec un indice",
+        "hints_other": "Avec {{count}} indices",
+        "failed": "Manqué",
+        "thenSolved": "Manqué, puis réussi",
+        "fixed": "Corrigé"
+      },
+      "vs": "contre {{opponent}}, {{date}}",
+      "more": "Encore {{count}} exercices",
+      "show": "Voir le bilan",
+      "empty": "Aucun exercice tenté dans cette séance."
+    },
+    "focus": "Entraînement : {{name}}",
+    "all": "Toutes tes erreurs",
+    "noneFocus": "Rien à travailler là-dessus pour l’instant."
   }
 }

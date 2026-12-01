@@ -20,6 +20,7 @@ function game(id: string, over: Partial<ProfileGame> = {}): ProfileGame {
 function mistake(gameId: string, over: Partial<ProfileMistake> = {}): ProfileMistake {
   return {
     gameId,
+    status: 'new',
     classification: 'blunder',
     drop: 20,
     phase: 'middlegame',
@@ -78,14 +79,21 @@ describe('buildProfile', () => {
     mistake('b2', { classification: 'mistake', drop: 12 }),
     mistake('w1', { classification: 'missed-win', drop: 30, familyId: 'fork|middlegame|zzz' }),
   ];
-  const profile = buildProfile({ games, mistakes }, NOW);
+  const notes = [
+    { gameId: 'w1', position: 'won' },
+    { gameId: 'b1', position: 'lost' },
+    { gameId: 'b2', position: 'lost' },
+    { gameId: 'gone', position: 'won' },
+  ];
+  const profile = buildProfile({ games, mistakes, notes }, NOW);
 
   it('sums results, accuracy and errors per game', () => {
     expect(profile).toMatchObject({
-      version: 1,
+      version: 2,
       builtAt: NOW.toISOString(),
       results: { games: 5, wins: 1, draws: 1, losses: 3 },
-      perGame: { mistakes: 0.2, blunders: 0.6, missedWins: 0.2 },
+      perGame: { mistakes: 0.2, blunders: 0.6, missedWins: 0.2, notes: 0.6 },
+      notes: { won: 1, lost: 2 },
     });
     expect(profile.accuracy).toBeCloseTo((80 + 60 + 70 + 70) / 4);
   });
@@ -124,10 +132,77 @@ describe('buildProfile', () => {
     ]);
   });
 
-  it('ranks repeated weaknesses by win percentage lost per game', () => {
+  it('ranks repeated weaknesses by win percentage lost per game, an idea missed or allowed as one', () => {
     expect(profile.weaknesses).toEqual([
-      { kind: 'allowed', key: 'fork', count: 3, cost: (15 + 12 + 30) / 5 },
-      { kind: 'family', key: 'fork|middlegame|abc', count: 2, cost: (15 + 12) / 5 },
+      {
+        kind: 'idea',
+        key: 'fork',
+        count: 4,
+        missed: 1,
+        allowed: 3,
+        fixed: 0,
+        cost: (15 + 20 + 12 + 30) / 5,
+        trend: null,
+      },
+      {
+        kind: 'family',
+        key: 'fork|middlegame|abc',
+        count: 2,
+        fixed: 0,
+        cost: (15 + 12) / 5,
+        trend: null,
+      },
+    ]);
+  });
+
+  it('counts a position that missed and allowed the same idea once', () => {
+    const both = mistake('w1', { missedMotifs: ['pin'], allowedMotifs: ['pin'], status: 'fixed' });
+    const { weaknesses } = buildProfile(
+      { games, mistakes: [both, { ...both, gameId: 'w2' }] },
+      NOW,
+    );
+    expect(weaknesses.find((w) => w.kind === 'idea')).toMatchObject({
+      key: 'pin',
+      count: 2,
+      missed: 2,
+      allowed: 2,
+      fixed: 2,
+    });
+  });
+
+  it('compares the last 30 days with the 30 before once each has enough games', () => {
+    const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
+    const recent = Array.from({ length: 5 }, (_, i) => game(`r${i}`, { playedAt: daysAgo(i + 1) }));
+    const older = Array.from({ length: 6 }, (_, i) => game(`o${i}`, { playedAt: daysAgo(31 + i) }));
+    const ancient = game('a', { playedAt: daysAgo(90) });
+    const forks = [
+      mistake('r0', { drop: 10 }),
+      mistake('o0', { drop: 30 }),
+      mistake('o1', { drop: 30 }),
+      mistake('a', { drop: 50 }),
+    ];
+    const all = [...recent, ...older, ancient];
+    const [fork] = buildProfile({ games: all, mistakes: forks }, NOW).weaknesses;
+    expect(fork?.trend).toEqual({
+      recent: 10 / 5,
+      before: 60 / 6,
+      games: { recent: 5, before: 6 },
+    });
+    const few = buildProfile({ games: all.slice(1), mistakes: forks }, NOW).weaknesses;
+    expect(few[0]?.trend).toBeNull();
+  });
+
+  it('counts an endgame once per mistake, not as a missed or allowed idea', () => {
+    const rook = (gameId: string) =>
+      mistake(gameId, {
+        phase: 'endgame',
+        missedMotifs: ['rookEndgame', 'advantage'],
+        allowedMotifs: ['rookEndgame', 'crushing'],
+        familyId: `other|endgame|${gameId}`,
+      });
+    const { weaknesses } = buildProfile({ games, mistakes: [rook('w1'), rook('w2')] }, NOW);
+    expect(weaknesses).toEqual([
+      { kind: 'endgame', key: 'rookEndgame', count: 2, fixed: 0, cost: 40 / 5, trend: null },
     ]);
   });
 

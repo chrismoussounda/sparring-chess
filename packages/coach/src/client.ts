@@ -4,8 +4,9 @@ export interface CoachRequest {
   model: string;
   system: string;
   prompt: string;
-  /** Per-move comments run at low effort; questions get more thought. */
   effort: 'low' | 'medium';
+  /** JSON schema the answer must follow. */
+  format?: Record<string, unknown>;
 }
 
 export interface CoachReply {
@@ -20,14 +21,15 @@ export interface CoachModel {
   complete(request: CoachRequest, onText?: (delta: string) => void): Promise<CoachReply>;
 }
 
-const MAX_TOKENS = 4096;
+// Thinking at medium effort counts toward the limit: 4096 left French step answers cut off or empty.
+const MAX_TOKENS = 16000;
 /** Models that accept the server-side fallback on a refusal. */
 const FALLBACK_MODELS = /^claude-(fable-5-[12]|opus-5(-5)?|sonnet-5-5)$/;
 
 export function anthropicModel(apiKey: string): CoachModel {
   const client = new Anthropic({ apiKey });
   return {
-    async complete({ model, system, prompt, effort }, onText) {
+    async complete({ model, system, prompt, effort, format }, onText) {
       const params = {
         model,
         max_tokens: MAX_TOKENS,
@@ -36,7 +38,10 @@ export function anthropicModel(apiKey: string): CoachModel {
           { type: 'text' as const, text: system, cache_control: { type: 'ephemeral' as const } },
         ],
         messages: [{ role: 'user' as const, content: prompt }],
-        output_config: { effort },
+        output_config: {
+          effort,
+          ...(format && { format: { type: 'json_schema' as const, schema: format } }),
+        },
       };
       const stream = client.beta.messages.stream({
         ...params,

@@ -37,6 +37,7 @@ const SYSTEM: Record<Language, (tone: string) => string> = {
       'Rules:',
       '- Use only the moves and lines given to you, written exactly as given. Never invent a variation.',
       '- Every fact you state must come from the facts given: evaluations, threats, motifs, pieces.',
+      '- Never quote evaluation numbers: say in words who is better (equal, slightly better, clearly better, winning).',
       '- Explain the one most important idea in plain words, in at most 3 short sentences.',
       '- For a mistake, say what was missed, then the better move and why it works.',
       '- Give the idea a human can use, never just "the engine prefers".',
@@ -51,6 +52,7 @@ const SYSTEM: Record<Language, (tone: string) => string> = {
       'Règles :',
       "- N'utilise que les coups et les variantes fournis, écrits exactement comme fournis. N'invente jamais de variante.",
       '- Chaque fait que tu cites doit venir des faits fournis : évaluations, menaces, motifs, pièces.',
+      '- Ne cite jamais de chiffres d’évaluation : dis avec des mots qui est mieux (égalité, léger avantage, net avantage, gagnant).',
       "- Explique l'idée la plus importante avec des mots simples, en 3 phrases courtes au plus.",
       '- Pour une erreur, dis ce qui a été manqué, puis le meilleur coup et pourquoi il marche.',
       '- Donne une idée utilisable par un humain, jamais seulement « le moteur préfère ».',
@@ -73,6 +75,8 @@ const LABELS = {
       opponent:
         "This was the opponent's move. Explain to the player what it does and what it threatens, without telling them their best answer.",
     },
+    length:
+      'Write at most 4 short sentences, with one tip at the end. Do not mention the engine. The player already sees the full lines next to your answer: cite only the moves your explanation needs. Write only your final answer, with no draft or correction.',
     grade: 'Grade',
     before: 'Evaluation before the move (for the mover)',
     after: 'Evaluation after the move (for the mover)',
@@ -108,6 +112,8 @@ const LABELS = {
       opponent:
         "C'était le coup de l'adversaire. Explique au joueur ce qu'il fait et ce qu'il menace, sans lui donner sa meilleure réponse.",
     },
+    length:
+      'Écris 4 phrases courtes au plus, avec un seul conseil à la fin. Ne parle pas du moteur. Le joueur voit déjà les variantes complètes à côté de ta réponse : ne cite que les coups dont ton explication a besoin. Écris seulement ta réponse finale, sans brouillon ni correction.',
     grade: 'Appréciation',
     before: 'Évaluation avant le coup (pour le joueur qui joue)',
     after: 'Évaluation après le coup (pour le joueur qui joue)',
@@ -152,6 +158,11 @@ export function movePrompt(
   perspective: Perspective,
   options: PromptOptions,
 ): string {
+  const l = LABELS[options.lang];
+  return [...moveFactLines(report, options), '', l.task[perspective], l.length].join('\n');
+}
+
+export function moveFactLines(report: MoveReport, options: PromptOptions): string[] {
   const { lang } = options;
   const l = LABELS[lang];
   const san = (s: string) => localSan(s, lang);
@@ -182,10 +193,8 @@ export function movePrompt(
     `${l.targets}: ${pieces(report.played.createdTargets, lang)}`,
     `${l.attacks}: ${pieces(report.played.attacks, lang)}`,
     `${l.hanging}: ${pieces(report.position.hanging, lang)}`,
-    '',
-    l.task[perspective],
   );
-  return lines.join('\n');
+  return lines;
 }
 
 export interface AskContext {
@@ -260,3 +269,6 @@ export function askPrompt(context: AskContext, options: PromptOptions): string {
   );
   return lines.join('\n');
 }
+
+export const moveTask = (perspective: Perspective, lang: Language) =>
+  LABELS[lang].task[perspective];

@@ -52,10 +52,13 @@ export function classifyMove(input: ClassifyInput): Classification {
   const drop = Math.max(0, winBefore - winAfter);
   const result = (cls: MoveClass): Classification => ({ class: cls, winBefore, winAfter, drop });
 
-  if (winBefore >= WINNING && winAfter < NO_LONGER_WINNING) return result('missed-win');
-  if (drop >= WIN_DROP.blunder) return result('blunder');
-  if (drop >= WIN_DROP.mistake) return result('mistake');
-  if (drop >= WIN_DROP.inaccuracy) return result('inaccuracy');
+  // A drop after the engine's own move is the next search changing its mind, not the player's error.
+  if (input.played !== input.best) {
+    if (winBefore >= WINNING && winAfter < NO_LONGER_WINNING) return result('missed-win');
+    if (drop >= WIN_DROP.blunder) return result('blunder');
+    if (drop >= WIN_DROP.mistake) return result('mistake');
+    if (drop >= WIN_DROP.inaccuracy) return result('inaccuracy');
+  }
 
   const isBest = input.played === input.best || drop < 0.5;
   if (

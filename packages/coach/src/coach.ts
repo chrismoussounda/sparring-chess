@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { positionKey, type Language } from '@sparring/shared';
+import { positionKey, type CoachStage, type CoachStep, type Language } from '@sparring/shared';
 import type { CoachBudget } from './budget.js';
 import type { CoachModel, CoachRequest } from './client.js';
 import { factsComment, opponentComment } from './fallback.js';
@@ -14,6 +14,7 @@ import {
 } from './prompts.js';
 import { allowedMoves, type MoveReport } from './report.js';
 import { numberedLine } from './san.js';
+import { checkSteps, MIN_STEPS, STEPS_SCHEMA, stepsPrompt, stepsText } from './steps.js';
 import {
   factsSummary,
   parseLessons,
@@ -30,6 +31,11 @@ export type CoachSource = 'template' | 'cache' | 'llm' | 'facts';
 export interface CoachResult {
   text: string;
   source: CoachSource;
+}
+
+export interface StepsResult extends CoachResult {
+  /** Absent when the model gave no usable steps and `text` is a plain comment. */
+  steps?: CoachStep[];
 }
 
 export interface GameSummary {
@@ -51,6 +57,17 @@ export interface CoachDeps {
 
 const CACHE_SECONDS = 30 * 24 * 3600;
 
+/** French answers use the typographic apostrophe, like the app's own strings. */
+const typography = (lang: Language) => (text: string) =>
+  lang === 'fr' ? text.replaceAll("'", '’') : text;
+
+const STEPS_RETRY_NOTE: Record<Language, (errors: string) => string> = {
+  en: (errors) =>
+    `\n\nYour previous answer had steps that do not hold:\n${errors}\nWrite all the steps again.`,
+  fr: (errors) =>
+    `\n\nTa réponse précédente avait des étapes fausses :\n${errors}\nRécris toutes les étapes.`,
+};
+
 const RETRY_NOTE: Record<Language, (moves: string) => string> = {
   en: (moves) =>
     `\n\nYour previous answer used moves that are not in the lines above (${moves}). Use only the given moves.`,
@@ -71,11 +88,31 @@ export class Coach {
     options: CoachOptions,
     onText?: (delta: string) => void,
   ): Promise<CoachResult> {
-    const { lang, tone } = options;
     if (perspective === 'player') {
-      const template = templateComment(report, lang);
+      const template = templateComment(report, options.lang);
       if (template) return { text: template, source: 'template' };
     }
+    return this.reviewMove(report, perspective, options, onText);
+  }
+
+  /** The model's comment on a move the player asked about, even when a template fits. */
+  reviewMove(
+    report: MoveReport,
+    perspective: Perspective,
+    options: CoachOptions,
+    onText?: (delta: string) => void,
+  ): Promise<CoachResult> {
+    return this.comment(report, perspective, options, onText, false);
+  }
+
+  private async comment(
+    report: MoveReport,
+    perspective: Perspective,
+    options: CoachOptions,
+    onText: ((delta: string) => void) | undefined,
+    followUp: boolean,
+  ): Promise<CoachResult> {
+    const { lang, tone } = options;
     const facts = () =>
       perspective === 'player' ? factsComment(report, lang) : opponentComment(report, lang);
 
@@ -90,15 +127,88 @@ export class Coach {
         model: this.deps.models.fast,
         system: systemPrompt(lang, tone),
         prompt: movePrompt(report, perspective, options),
-        effort: 'low',
+        // At low effort the model sometimes wrote its draft and corrections into the answer.
+        effort: 'medium',
       },
       allowedMoves(report),
       options,
       onText,
+      followUp,
     );
     if (!text) return { text: facts(), source: 'facts' };
     await this.deps.cache.set(key, text, 'EX', CACHE_SECONDS);
     return { text, source: 'llm' };
+  }
+
+  /** The move explained in steps on the board; a plain comment when the steps do not hold. */
+  async explainSteps(
+    report: MoveReport,
+    perspective: Perspective,
+    options: CoachOptions,
+    onText?: (delta: string) => void,
+    onStage?: (stage: CoachStage) => void,
+  ): Promise<StepsResult> {
+    const { lang, tone } = options;
+    const key = `coach:v3:steps:${createHash('sha1')
+      .update([positionKey(report.fen), report.played.uci, perspective, lang, tone].join('|'))
+      .digest('hex')}`;
+    const cached = await this.deps.cache.get(key);
+    if (cached) {
+      const steps = JSON.parse(cached) as CoachStep[];
+      return { steps, text: stepsText(steps), source: 'cache' };
+    }
+    const { model, budget } = this.deps;
+    if (!model || (await budget.check(options.subject)) !== 'ok') {
+      return this.comment(report, perspective, options, onText, false);
+    }
+    const steps = await this.generateSteps(model, report, perspective, options, onStage);
+    if (!steps) {
+      onStage?.('writing');
+      return this.comment(report, perspective, options, onText, true);
+    }
+    await this.deps.cache.set(key, JSON.stringify(steps), 'EX', CACHE_SECONDS);
+    return { steps, text: stepsText(steps), source: 'llm' };
+  }
+
+  private async generateSteps(
+    model: CoachModel,
+    report: MoveReport,
+    perspective: Perspective,
+    options: CoachOptions,
+    onStage?: (stage: CoachStage) => void,
+  ): Promise<CoachStep[] | null> {
+    const { budget } = this.deps;
+    const request: CoachRequest = {
+      model: this.deps.models.fast,
+      system: systemPrompt(options.lang, options.tone),
+      prompt: stepsPrompt(report, perspective, options),
+      effort: 'medium',
+      format: STEPS_SCHEMA,
+    };
+    const typo = typography(options.lang);
+    const run = async (prompt: string, newMessage: boolean) => {
+      onStage?.(newMessage ? 'thinking' : 'retrying');
+      const reply = await model.complete({ ...request, prompt });
+      onStage?.('checking');
+      await budget.record(options.subject, reply.inputTokens + reply.outputTokens, newMessage);
+      if (reply.refused || !reply.text) return null;
+      const checked = checkSteps(reply.text, report, perspective, options.lang);
+      checked.steps.forEach((step) => (step.text = typo(step.text)));
+      return checked;
+    };
+    try {
+      const first = await run(request.prompt, true);
+      if (!first) return null;
+      if (first.errors.length === 0) return first.steps;
+      const retry = await run(
+        request.prompt + STEPS_RETRY_NOTE[options.lang](first.errors.join('\n')),
+        false,
+      );
+      const best = [retry?.steps ?? [], first.steps].find((steps) => steps.length >= MIN_STEPS);
+      return best ?? null;
+    } catch {
+      return null;
+    }
   }
 
   async ask(
@@ -151,30 +261,36 @@ export class Coach {
     return { lessons: factsSummary(game, options.lang), source: 'facts' };
   }
 
-  /** Runs the model, checks its moves, retries once, then drops what is still invented. */
+  /**
+   * Runs the model, checks its moves, retries once, then drops what is still invented.
+   * A follow-up answers a question already counted (the steps fell through), so it is not checked
+   * against the quota again.
+   */
   private async generate(
     request: CoachRequest,
     allowed: readonly string[],
     options: CoachOptions,
     onText?: (delta: string) => void,
+    followUp = false,
   ): Promise<string | null> {
     const { model, budget } = this.deps;
-    if (!model || (await budget.check(options.subject)) !== 'ok') return null;
+    if (!model || (!followUp && (await budget.check(options.subject)) !== 'ok')) return null;
+    const typo = typography(options.lang);
     try {
-      const first = await model.complete(request, onText);
-      await budget.record(options.subject, first.inputTokens + first.outputTokens);
+      const first = await model.complete(request, onText && ((delta) => onText(typo(delta))));
+      await budget.record(options.subject, first.inputTokens + first.outputTokens, !followUp);
       if (first.refused || !first.text) return null;
       const checked = validateMoves(first.text, allowed, options.lang);
-      if (checked.ok) return first.text;
+      if (checked.ok) return typo(first.text);
 
       const retry = await model.complete({
         ...request,
         prompt: request.prompt + RETRY_NOTE[options.lang](checked.invented.join(', ')),
       });
-      await budget.record(options.subject, retry.inputTokens + retry.outputTokens);
+      await budget.record(options.subject, retry.inputTokens + retry.outputTokens, false);
       if (retry.refused || !retry.text) return null;
       const again = validateMoves(retry.text, allowed, options.lang);
-      return stripInventedMoves(retry.text, again.invented) || null;
+      return typo(stripInventedMoves(retry.text, again.invented)) || null;
     } catch {
       return null;
     }

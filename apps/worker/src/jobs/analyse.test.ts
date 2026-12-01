@@ -46,6 +46,8 @@ describe('analyseGame', () => {
     const rows = toRows('g1', analysis, 18);
     expect(rows[6]).toMatchObject({ ply: 7, moveUci: 'h5f7', mate: 1, evalCp: null, depth: 18 });
     expect(rows[5]).toMatchObject({ evalCp: 0, bestMove: rows[5]?.pv?.[0] });
+    expect(rows[5]?.explanation).toMatchObject({ kind: 'mateAllowed', line: ['Qxf7#'], pawns: 1 });
+    expect(rows[4]?.explanation).toBeNull();
   });
 
   it('rejects text that is not a game', async () => {

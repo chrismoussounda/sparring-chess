@@ -67,7 +67,7 @@ const PHRASES: Record<Language, Phrases> = {
     leftHanging: (played, piece, square, reply) =>
       `${played} laisse ${piece.your} en ${square} sans protection suffisante, et la réponse ${reply} ${piece.it} gagne. Avant chaque coup, regarde ce que ton adversaire peut prendre.`,
     missedCapture: (best, piece, square) =>
-      `${best} gagne ${piece} en ${square}, que rien ne défend. Cherche toujours d'abord les pièces gratuites.`,
+      `${best} gagne ${piece} en ${square}, que rien ne défend. Cherche toujours d’abord les pièces gratuites.`,
     best: (played) => `${played} est le meilleur coup.`,
     brilliant: (played) => `${played} ! Un sacrifice qui fonctionne, et difficile à trouver.`,
     good: (played, best) => `${played} est correct ; ${best} était un peu plus précis.`,

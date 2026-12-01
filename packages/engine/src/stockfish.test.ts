@@ -93,5 +93,5 @@ describe.skipIf(!existsSync(binary) && !process.env.CI)('Stockfish', () => {
       EngineTimeoutError,
     );
     expect(engine.alive).toBe(false);
-  });
+  }, 40_000);
 });

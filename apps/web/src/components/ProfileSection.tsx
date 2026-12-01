@@ -1,39 +1,19 @@
-import { PHASES, type PlayerProfile, type Weakness } from '@sparring/shared';
-import type { TFunction } from 'i18next';
+import { PHASES, type PlayerProfile } from '@sparring/shared';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { motifName } from '../i18n/motifs.js';
+import { fixedText, trendText, weaknessCounts, weaknessTitle } from '../players/weakness.js';
 
-const WEAKNESSES_SHOWN = 5;
 const OPENINGS_SHOWN = 5;
-
-function describe(t: TFunction, weakness: Weakness): { title: string; detail: string } {
-  const { kind, key, count } = weakness;
-  switch (kind) {
-    case 'missed':
-    case 'allowed':
-      return { title: motifName(t, key), detail: t(`profile.${kind}`, { count }) };
-    case 'family': {
-      const [motif = '', phase = 'middlegame'] = key.split('|');
-      return {
-        title: t('profile.family', { motif: motifName(t, motif), phase: t(`phases.${phase}`) }),
-        detail: t('profile.familyDetail', { count }),
-      };
-    }
-    case 'opening': {
-      const [color = 'white', ...name] = key.split('|');
-      return {
-        title: name.join('|'),
-        detail: t('profile.openingDetail', { color: t(`colors.${color}`), count }),
-      };
-    }
-    case 'time-trouble':
-      return { title: t('profile.timeTrouble'), detail: t('profile.timeTroubleDetail', { count }) };
-  }
-}
 
 const card = 'flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700';
 
-export function ProfileSection({ profile }: { profile: PlayerProfile | null }) {
+export function ProfileSection({
+  username,
+  profile,
+}: {
+  username: string;
+  profile: PlayerProfile | null;
+}) {
   const { t, i18n } = useTranslation();
   if (!profile || profile.results.games === 0) {
     return (
@@ -67,31 +47,49 @@ export function ProfileSection({ profile }: { profile: PlayerProfile | null }) {
           blunders: oneDecimal.format(perGame.blunders),
         })}
       </p>
+      {profile.notes && profile.notes.won + profile.notes.lost > 0 && (
+        <p className="text-sm text-stone-500">
+          {t('profile.notes', {
+            count: profile.notes.won + profile.notes.lost,
+            won: profile.notes.won,
+            lost: profile.notes.lost,
+          })}
+        </p>
+      )}
 
       {profile.weaknesses.length > 0 && (
         <>
           <h3 className="mt-2 text-sm font-semibold">{t('profile.weaknesses')}</h3>
           <ol className="flex flex-col gap-2">
-            {profile.weaknesses.slice(0, WEAKNESSES_SHOWN).map((weakness) => {
-              const { title, detail } = describe(t, weakness);
-              return (
-                <li
-                  key={`${weakness.kind}:${weakness.key}`}
-                  className="flex items-center gap-3 rounded-md bg-stone-100 px-3 py-2 dark:bg-stone-900"
+            {profile.weaknesses.map((weakness) => (
+              <li key={`${weakness.kind}:${weakness.key}`}>
+                <Link
+                  to="/u/$username/weaknesses/$kind"
+                  params={{ username, kind: weakness.kind }}
+                  search={{ key: weakness.key }}
+                  className="flex flex-col gap-0.5 rounded-md bg-stone-100 px-3 py-2 hover:bg-stone-200 dark:bg-stone-900 dark:hover:bg-stone-800"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium first-letter:uppercase">{title}</p>
-                    <p className="text-xs text-stone-500">{detail}</p>
+                  <div className="flex items-center gap-3">
+                    <p className="min-w-0 flex-1 truncate font-medium first-letter:uppercase">
+                      {weaknessTitle(t, weakness.kind, weakness.key)}
+                    </p>
+                    <abbr
+                      title={t('profile.costHelp')}
+                      className="shrink-0 text-sm font-semibold text-red-600 no-underline dark:text-red-400"
+                    >
+                      {t('profile.cost', { cost: Math.round(weakness.cost) })}
+                    </abbr>
+                    <span aria-hidden className="shrink-0 text-stone-400">
+                      ›
+                    </span>
                   </div>
-                  <abbr
-                    title={t('profile.costHelp')}
-                    className="shrink-0 text-sm font-semibold text-red-600 no-underline dark:text-red-400"
-                  >
-                    {t('profile.cost', { cost: Math.round(weakness.cost) })}
-                  </abbr>
-                </li>
-              );
-            })}
+                  <p className="text-xs text-stone-500">
+                    {weaknessCounts(t, weakness)} · {fixedText(t, weakness)}
+                  </p>
+                  <p className="text-xs text-stone-500">{trendText(t, weakness, i18n.language)}</p>
+                </Link>
+              </li>
+            ))}
           </ol>
         </>
       )}

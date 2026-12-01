@@ -61,7 +61,7 @@ function PlayerContent({ player }: { player: PlayerView }) {
           {t('puzzles.open')}
         </Link>
       )}
-      {profile.data && <ProfileSection profile={profile.data.profile} />}
+      {profile.data && <ProfileSection username={player.username} profile={profile.data.profile} />}
       <GameList username={player.username} refreshKey={analysed + failed} />
     </>
   );

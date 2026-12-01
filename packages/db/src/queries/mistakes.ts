@@ -1,6 +1,6 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
-import { games, mistakeContexts, mistakes } from '../schema/games.js';
+import { analyses, games, mistakeContexts, mistakes } from '../schema/games.js';
 import { playerProfiles } from '../schema/players.js';
 
 export interface MistakeDraft {
@@ -15,6 +15,7 @@ export interface MistakeDraft {
   allowedMotifs: string[];
   phase: 'opening' | 'middlegame' | 'endgame';
   timeTrouble: boolean;
+  puzzle?: unknown;
   context: {
     openingMoves: string[];
     whitePawns: string;
@@ -40,6 +41,7 @@ export interface ProfileGame {
 
 export interface ProfileMistake {
   gameId: string;
+  status: string;
   classification: string;
   drop: number;
   phase: string;
@@ -49,9 +51,16 @@ export interface ProfileMistake {
   familyId: string;
 }
 
+export interface ProfileNote {
+  gameId: string;
+  position: string;
+}
+
 export interface MistakeStore {
   saveMistakes(playerId: string, gameId: string, drafts: MistakeDraft[]): Promise<void>;
-  profileInputs(playerId: string): Promise<{ games: ProfileGame[]; mistakes: ProfileMistake[] }>;
+  profileInputs(
+    playerId: string,
+  ): Promise<{ games: ProfileGame[]; mistakes: ProfileMistake[]; notes: ProfileNote[] }>;
   saveProfile(playerId: string, data: unknown): Promise<void>;
 }
 
@@ -112,11 +121,24 @@ export function mistakeStore(db: Db): MistakeStore {
           missedMotifs: mistakes.missedMotifs,
           allowedMotifs: mistakes.allowedMotifs,
           familyId: mistakeContexts.familyId,
+          status: mistakeContexts.status,
         })
         .from(mistakes)
         .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
         .where(eq(mistakes.playerId, playerId));
-      return { games: gameRows, mistakes: mistakeRows };
+      const notes = await db
+        .select({ gameId: analyses.gameId, position: sql<string>`${analyses.note}->>'position'` })
+        .from(analyses)
+        .innerJoin(games, eq(games.id, analyses.gameId))
+        .where(
+          and(
+            eq(games.playerId, playerId),
+            eq(games.analysisStatus, 'done'),
+            isNotNull(analyses.note),
+            sql`(split_part(${analyses.fen}, ' ', 2) = 'w') = (${games.myColor} = 'white')`,
+          ),
+        );
+      return { games: gameRows, mistakes: mistakeRows, notes };
     },
     async saveProfile(playerId, data) {
       await db

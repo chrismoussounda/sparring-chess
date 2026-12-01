@@ -22,6 +22,9 @@ export class EngineTimeoutError extends Error {
   }
 }
 
+// Loading the network can take seconds on a busy machine, whatever the search timeout.
+const START_TIMEOUT_MS = 30_000;
+
 type Waiter = { match: (line: string) => boolean; resolve: () => void; reject: (e: Error) => void };
 
 export class UciEngine {
@@ -56,12 +59,13 @@ export class UciEngine {
       this.fail(new Error(`Engine exited (code ${code ?? 'none'}, signal ${signal ?? 'none'})`)),
     );
 
+    const startTimeout = Math.max(this.timeoutMs, START_TIMEOUT_MS);
     this.send('uci');
-    await this.waitFor((l) => l === 'uciok');
+    await this.waitFor((l) => l === 'uciok', startTimeout);
     for (const [name, value] of Object.entries(this.config.options ?? {})) {
       this.send(`setoption name ${name} value ${value}`);
     }
-    await this.ready();
+    await this.ready(startTimeout);
   }
 
   async setOptions(options: Record<string, string | number | boolean>): Promise<void> {
@@ -119,9 +123,9 @@ export class UciEngine {
     };
   }
 
-  private async ready() {
+  private async ready(timeoutMs = this.timeoutMs) {
     this.send('isready');
-    await this.waitFor((l) => l === 'readyok');
+    await this.waitFor((l) => l === 'readyok', timeoutMs);
   }
 
   private send(command: string) {
@@ -130,10 +134,13 @@ export class UciEngine {
     this.process.stdin.write(`${command}\n`);
   }
 
-  private waitFor(match: (line: string) => boolean): Promise<void> {
+  private get timeoutMs() {
+    return this.config.timeoutMs ?? 60_000;
+  }
+
+  private waitFor(match: (line: string) => boolean, timeoutMs = this.timeoutMs): Promise<void> {
     if (this.exitError) return Promise.reject(this.exitError);
     return new Promise((resolve, reject) => {
-      const timeoutMs = this.config.timeoutMs ?? 60_000;
       // A late answer would resolve the next search with this one's result, so the engine goes.
       const timer = setTimeout(() => this.fail(new EngineTimeoutError(timeoutMs)), timeoutMs);
       const waiter: Waiter = {

@@ -5,7 +5,7 @@ import {
   type Phase,
   type Side,
 } from '@sparring/shared';
-import { PLAIN_MOTIFS, type Motif } from '@sparring/tactics';
+import { ENDGAME_MOTIFS, PLAIN_MOTIFS, type Motif } from '@sparring/tactics';
 import { systemPrompt, type PromptOptions } from './prompts.js';
 import { lineToSan, numberedLine } from './san.js';
 import { motifTerms } from './terms.js';
@@ -84,6 +84,7 @@ const TEXT = {
       'For a game summary, write exactly 3 lessons, one per line, each in 1 or 2 short sentences.',
       'Each lesson names the moment it comes from and gives an idea the player can reuse.',
       'No numbering, no bullets, no blank lines.',
+      'No introduction and no conclusion: only the 3 lessons.',
     ],
     sep: ': ',
     semi: '; ',
@@ -112,6 +113,7 @@ const TEXT = {
       'Pour un résumé de partie, écris exactement 3 leçons, une par ligne, chacune en 1 ou 2 phrases courtes.',
       "Chaque leçon cite le moment d'où elle vient et donne une idée réutilisable.",
       'Pas de numéros, pas de puces, pas de lignes vides.',
+      'Pas d’introduction ni de conclusion : seulement les 3 leçons.',
     ],
     sep: ' : ',
     semi: ' ; ',
@@ -181,10 +183,17 @@ export function parseLessons(text: string): string[] {
   // A lesson may open with a move like "12. Nf3", so only a 1, 2, 3 sequence is numbering.
   const numbered =
     lines.length > 1 && lines.every((line, i) => new RegExp(`^${i + 1}[.)]\\s`).test(line));
-  return lines
-    .map((line) => (numbered ? line.replace(/^\d+[.)]\s+/, '') : line))
-    .slice(0, SUMMARY_LESSONS);
+  const lessons = lines.map((line) => (numbered ? line.replace(/^\d+[.)]\s+/, '') : line));
+  // Each lesson names its moment: extra lines without a move are an introduction or a conclusion.
+  const cites = lessons.some((line) => MOVE.test(line));
+  let start = 0;
+  let end = lessons.length;
+  while (cites && end - start > SUMMARY_LESSONS && !MOVE.test(lessons[start]!)) start++;
+  while (cites && end - start > SUMMARY_LESSONS && !MOVE.test(lessons[end - 1]!)) end--;
+  return lessons.slice(start, start + SUMMARY_LESSONS);
 }
+
+const MOVE = /\b\d+\.(?:\.\.)?\s?[KQRBNDTFCO]?[a-h]?[1-8]?x?[a-h][1-8]|\bO-O/;
 
 const FACTS = {
   en: {
@@ -208,7 +217,7 @@ const FACTS = {
 
 const lessonTerms = (motifs: readonly string[], lang: Language) =>
   terms(
-    motifs.filter((motif) => !PLAIN_MOTIFS.has(motif)),
+    motifs.filter((motif) => !PLAIN_MOTIFS.has(motif) && !ENDGAME_MOTIFS.has(motif)),
     lang,
   );
 

@@ -1,12 +1,31 @@
-import type { SummaryGame } from '@sparring/coach';
-import type { Analysis, GameDetailRow, GameListRow, MistakeRow, PuzzleRow } from '@sparring/db';
+import {
+  buildMoveReport,
+  type EngineLine,
+  type MoveReport,
+  type SummaryGame,
+} from '@sparring/coach';
+import type {
+  Analysis,
+  GameDetailRow,
+  GameListRow,
+  MistakeRow,
+  PuzzleRow,
+  SessionAttemptRow,
+  WeaknessPositionRow,
+} from '@sparring/db';
 import type {
   GameDetail,
   GameListItem,
   MistakeView,
   MoveClass,
+  MoveExplanation,
+  MoveNote,
   MoveView,
+  PuzzleData,
+  PuzzleSessionItem,
   PuzzleView,
+  WeaknessPosition,
+  WeaknessRef,
 } from '@sparring/shared';
 
 type GameColumns = Omit<GameListRow, 'mistakeCount'>;
@@ -48,6 +67,8 @@ export function moveView(row: Analysis): MoveView {
     bestMove: row.bestMove,
     pv: row.pv,
     clockMs: row.clockMs,
+    note: (row.note as MoveNote | null) ?? null,
+    explanation: (row.explanation as MoveExplanation | null) ?? null,
   };
 }
 
@@ -87,6 +108,7 @@ export function gameDetail(
 
 export function puzzleView(row: PuzzleRow): PuzzleView {
   const playerIsWhite = row.fen.split(' ')[1] === 'w';
+  const puzzle = row.puzzle as PuzzleData | null;
   // The puzzle ends on the player's move, never on a reply they would not get to answer.
   const line = row.bestLine.length % 2 === 0 ? row.bestLine.slice(0, -1) : row.bestLine;
   return {
@@ -94,14 +116,38 @@ export function puzzleView(row: PuzzleRow): PuzzleView {
     gameId: row.gameId,
     ply: row.ply,
     fen: row.fen,
-    line: line.length > 0 ? line : [row.best],
+    line: puzzle?.line ?? (line.length > 0 ? line : [row.best]),
+    steps: puzzle?.steps ?? [],
+    goal: puzzle?.goal ?? null,
+    ...(puzzle?.mateIn ? { mateIn: puzzle.mateIn } : {}),
+    lost: puzzle?.lost ?? false,
     played: row.played,
     motifs: row.missedMotifs,
+    allowed: row.allowedMotifs,
+    explanation: (row.explanation as MoveExplanation | null) ?? null,
     status: row.status,
     timesSeen: row.timesSeen,
     timesFixed: row.timesFixed,
     opponent: playerIsWhite ? row.black : row.white,
     playedAt: row.playedAt.toISOString(),
+  };
+}
+
+export function sessionItem(row: SessionAttemptRow): PuzzleSessionItem {
+  const playerIsWhite = row.fen.split(' ')[1] === 'w';
+  return {
+    puzzleId: row.puzzleId,
+    gameId: row.gameId,
+    ply: row.ply,
+    opponent: playerIsWhite ? row.black : row.white,
+    playedAt: row.playedAt.toISOString(),
+    motifs: row.missedMotifs,
+    success: row.success,
+    hints: row.hints,
+    timeMs: row.timeMs,
+    at: row.at.toISOString(),
+    status: row.status,
+    nextDueAt: row.nextDueAt?.toISOString() ?? null,
   };
 }
 
@@ -119,5 +165,43 @@ export function summaryGame(game: GameDetailRow): SummaryGame {
       ...m,
       classification: m.classification as MoveClass,
     })),
+  };
+}
+
+/** The report of a stored move, from the lines saved before and after it. */
+export function moveReport(game: GameDetailRow, ply: number): MoveReport | null {
+  const row = game.analyses.find((a) => a.ply === ply);
+  if (!row) return null;
+  const next = game.analyses.find((a) => a.ply === ply + 1);
+  return buildMoveReport({
+    fen: row.fen,
+    played: row.moveUci,
+    linesBefore: row.multipv as EngineLine[],
+    linesAfter: (next?.multipv as EngineLine[] | undefined) ?? [],
+  });
+}
+
+export function weaknessPosition(ref: WeaknessRef) {
+  return (row: WeaknessPositionRow): WeaknessPosition => {
+    const missed = row.missedMotifs.includes(ref.key);
+    const allowed = row.allowedMotifs.includes(ref.key);
+    return {
+      mistakeId: row.id,
+      gameId: row.gameId,
+      ply: row.ply,
+      fen: row.fen,
+      played: row.played,
+      best: row.best,
+      classification: row.classification as MoveClass,
+      drop: row.drop,
+      ...(ref.kind === 'idea' && {
+        idea: missed && allowed ? 'both' : missed ? 'missed' : 'allowed',
+      }),
+      opponent: row.myColor === 'white' ? row.black : row.white,
+      playedAt: row.playedAt.toISOString(),
+      status: row.status,
+      timesSeen: row.timesSeen,
+      nextDueAt: row.nextDueAt?.toISOString() ?? null,
+    };
   };
 }

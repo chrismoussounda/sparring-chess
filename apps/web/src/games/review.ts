@@ -3,6 +3,7 @@ import {
   replay,
   type GameDetail,
   type MoveClass,
+  type MoveNote,
   type PlayedMove,
   type Score,
 } from '@sparring/shared';
@@ -11,6 +12,7 @@ export interface Review {
   startFen: string;
   moves: PlayedMove[];
   grades: Record<number, MoveClass>;
+  notes: Record<number, MoveNote>;
 }
 
 export function reviewOf(game: GameDetail): Review | null {
@@ -18,8 +20,12 @@ export function reviewOf(game: GameDetail): Review | null {
   if (!parsed) return null;
   const { moves } = replay(parsed.startFen, parsed.moves);
   const grades: Record<number, MoveClass> = {};
-  for (const move of game.moves) grades[move.ply] = move.classification;
-  return { startFen: parsed.startFen, moves, grades };
+  const notes: Record<number, MoveNote> = {};
+  for (const move of game.moves) {
+    grades[move.ply] = move.classification;
+    if (move.note) notes[move.ply] = move.note;
+  }
+  return { startFen: parsed.startFen, moves, grades, notes };
 }
 
 export const fenAt = (review: Review, ply: number) =>

@@ -3,7 +3,8 @@ import type { Side } from '../chess/game.js';
 import { coachToneSchema } from '../coach/settings.js';
 import type { Phase } from '../chess/structure.js';
 import type { MoveClass } from '../eval/classify.js';
-import type { PlayerProfile } from '../profile.js';
+import { WEAKNESS_KINDS, type PlayerProfile, type Weakness } from '../profile.js';
+import type { PuzzleGoal, PuzzleMove } from '../puzzles.js';
 import { SUPPORTED_LANGUAGES, type Language } from '../i18n.js';
 import type { GameSource } from './record.js';
 
@@ -51,6 +52,30 @@ export interface GameListItem {
   mistakes: number;
 }
 
+/**
+ * A move graded fine only because the game was already decided, yet it gave up material or a lot
+ * of eval. `pawns` is the material behind the best line, or the eval drop for `eval`.
+ */
+export interface MoveNote {
+  position: 'won' | 'lost';
+  cause: 'allowed' | 'missed' | 'eval' | 'mate';
+  motif: string | null;
+  pawns: number;
+}
+
+/**
+ * Why a move is bad, as data the web words in the player's language. `line` (SAN) starts with the
+ * best move for `mateMissed`, `misses`, `missesIdea` and `eval`, else with the reply to the move.
+ * `pawns` is the material won or lost, or the mate's length for the mate kinds.
+ */
+export interface MoveExplanation {
+  kind: 'mateMissed' | 'mateAllowed' | 'loses' | 'misses' | 'allows' | 'missesIdea' | 'eval';
+  line: string[];
+  motif: string | null;
+  pawns: number;
+  piece: { type: string; square: string } | null;
+}
+
 export interface MoveView {
   ply: number;
   fen: string;
@@ -64,6 +89,8 @@ export interface MoveView {
   bestMove: string | null;
   pv: string[];
   clockMs: number | null;
+  note: MoveNote | null;
+  explanation: MoveExplanation | null;
 }
 
 export interface MistakeView {
@@ -101,8 +128,17 @@ export interface PuzzleView {
   fen: string;
   /** The engine's line from the puzzle position; the player plays the even indexes. */
   line: string[];
+  /** Candidate moves at each of the player's turns, to accept moves that keep the result. */
+  steps: PuzzleMove[][];
+  goal: PuzzleGoal | null;
+  mateIn?: number;
+  lost: boolean;
   played: string;
   motifs: string[];
+  /** Ideas the played move let the opponent use, so a filtered session can say why a puzzle is in it. */
+  allowed: string[];
+  /** Why the game move was bad, from the review. */
+  explanation: MoveExplanation | null;
   status: MistakeStatus;
   timesSeen: number;
   timesFixed: number;
@@ -113,10 +149,71 @@ export interface PuzzleView {
 export const puzzleAttemptSchema = z.object({
   success: z.boolean(),
   timeMs: z.number().int().min(0).max(3_600_000),
+  hints: z.number().int().min(0).max(3).default(0),
 });
+
+export const puzzleSessionQuerySchema = z.object({ since: z.coerce.date() });
+
+export interface PuzzleSessionItem {
+  puzzleId: string;
+  gameId: string;
+  ply: number;
+  opponent: string;
+  playedAt: string;
+  motifs: string[];
+  success: boolean;
+  hints: number;
+  timeMs: number;
+  at: string;
+  status: MistakeStatus;
+  nextDueAt: string | null;
+}
+
+export interface PuzzleSessionView {
+  /** Oldest first. */
+  attempts: PuzzleSessionItem[];
+  /** Seen puzzles due now, and puzzles never tried yet. */
+  waiting: { review: number; unseen: number };
+}
 
 export interface ProfileResponse {
   profile: PlayerProfile | null;
+}
+
+export const weaknessRefSchema = z.object({
+  kind: z.enum(WEAKNESS_KINDS),
+  key: z.string().max(300).default(''),
+});
+export type WeaknessRef = z.infer<typeof weaknessRefSchema>;
+
+export const puzzleNextQuerySchema = z.object({
+  kind: z.enum(WEAKNESS_KINDS).optional(),
+  key: z.string().max(300).default(''),
+});
+
+export interface WeaknessPosition {
+  mistakeId: string;
+  gameId: string;
+  ply: number;
+  fen: string;
+  played: string;
+  best: string;
+  classification: MoveClass;
+  drop: number;
+  /** For an idea: whether the move missed it, allowed it, or both. */
+  idea?: 'missed' | 'allowed' | 'both';
+  opponent: string;
+  playedAt: string;
+  status: MistakeStatus;
+  timesSeen: number;
+  nextDueAt: string | null;
+}
+
+export interface WeaknessResponse {
+  /** Null when the latest profile no longer lists it. */
+  weakness: Weakness | null;
+  /** Costliest first. */
+  positions: WeaknessPosition[];
 }
 
 export const summaryRequestSchema = z.object({

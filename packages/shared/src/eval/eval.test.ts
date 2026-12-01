@@ -71,6 +71,12 @@ describe('classifyMove', () => {
     ).toBe('blunder');
   });
 
+  it('never grades the best move of the engine as an error', () => {
+    const result = classifyMove({ ...base, before: { cp: 287 }, after: { cp: 213 } });
+    expect(result.class).toBe('best');
+    expect(result.drop).toBeGreaterThan(5);
+  });
+
   it('calls throwing away a winning position a missed win', () => {
     const result = classifyMove({
       ...base,

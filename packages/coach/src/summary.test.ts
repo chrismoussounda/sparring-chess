@@ -134,6 +134,23 @@ describe('parseLessons', () => {
     expect(parseLessons('- One.\n• Two.')).toEqual(['One.', 'Two.']);
   });
 
+  it('drops an introduction and a conclusion that name no move', () => {
+    expect(
+      parseLessons(
+        'Bravo pour ta partie.\nAu coup 9... g6, tu as permis un sacrifice.\nAu coup 13... Re7, tu as permis une fourchette.\nAu coup 24... Td8, le pion a4 est tombé.\nContinue ainsi !',
+      ),
+    ).toEqual([
+      'Au coup 9... g6, tu as permis un sacrifice.',
+      'Au coup 13... Re7, tu as permis une fourchette.',
+      'Au coup 24... Td8, le pion a4 est tombé.',
+    ]);
+    expect(parseLessons('After 1. f3 your king was open.\nCheck forks.\nKeep time.')).toEqual([
+      'After 1. f3 your king was open.',
+      'Check forks.',
+      'Keep time.',
+    ]);
+  });
+
   it('keeps the moves a lesson opens with', () => {
     expect(parseLessons('21. Nc7+ forks.\n3... Nf6 hangs f7.\n1. e4 is fine.')).toEqual([
       '21. Nc7+ forks.',
@@ -157,8 +174,12 @@ describe('factsSummary', () => {
     ]);
   });
 
-  it('names no idea for plain tags like castling', () => {
-    const castle = { ...fork, missedMotifs: ['castling', 'quietMove'], timeTrouble: false };
+  it('names no idea for plain or endgame tags', () => {
+    const castle = {
+      ...fork,
+      missedMotifs: ['castling', 'quietMove', 'rookEndgame'],
+      timeTrouble: false,
+    };
     expect(factsSummary({ ...game, mistakes: [castle] }, 'en')).toEqual([
       '21. Ke2 was a blunder: 21. Nc7+ was better.',
     ]);

@@ -1,0 +1,337 @@
+import {
+  pickLanguage,
+  type CoachStage,
+  type CoachStep,
+  type GameDetail,
+  type PlayedMove,
+  type Side,
+} from '@sparring/shared';
+import { useMutation } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { coachSettings } from '../coach/settings.js';
+import { formatScore, whiteScore } from '../engine/evaluation.js';
+import type { PositionAnalysis } from '../engine/useAnalysis.js';
+import { MARKS } from '../games/marks.js';
+import { commentMove } from '../games/api.js';
+import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
+import { clocksOf, formatClock, spentMs, troubleBelowMs } from '../games/clock.js';
+import { explanationText } from '../games/explain.js';
+import { lineOf, type Exploration, type ExploreKind } from '../games/explore.js';
+import { fenAt, moveNumber, sanOf, scoreAt, type Review } from '../games/review.js';
+import { useSan } from '../i18n/useSan.js';
+import { usePrefs } from '../prefs.js';
+import { button } from './ui.js';
+
+const LINE_PLIES = 8;
+
+interface Props {
+  game: GameDetail;
+  review: Review;
+  ply: number;
+  exploration: Exploration | null;
+  analysis: PositionAnalysis | null;
+  onExplore: (exploration: Exploration | null) => void;
+  onStep: (step: CoachStep | null) => void;
+}
+
+function Line({
+  moves,
+  firstPly,
+  active,
+  onPick,
+}: {
+  moves: PlayedMove[];
+  firstPly: number;
+  active: number | null;
+  onPick: (index: number) => void;
+}) {
+  const san = useSan();
+  return (
+    <ol className="flex flex-wrap gap-x-1 font-mono text-sm">
+      {moves.map((move, i) => {
+        const ply = firstPly + i;
+        const number = ply % 2 === 1 || i === 0 ? `${moveNumber(ply)} ` : '';
+        return (
+          <li key={i}>
+            <button
+              type="button"
+              aria-current={active === i + 1 ? 'step' : undefined}
+              onClick={() => onPick(i + 1)}
+              className="rounded px-1 hover:bg-stone-200 aria-[current=step]:bg-stone-800 aria-[current=step]:text-stone-50 dark:hover:bg-stone-800 dark:aria-[current=step]:bg-stone-200 dark:aria-[current=step]:text-stone-900"
+            >
+              {number}
+              {san(move.san)}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Steps({
+  steps,
+  onStep,
+}: {
+  steps: CoachStep[];
+  onStep: (step: CoachStep | null) => void;
+}) {
+  const { t } = useTranslation();
+  const [index, setIndex] = useState(0);
+  const step = steps[index]!;
+  useEffect(() => onStep(step), [step, onStep]);
+  useEffect(() => () => onStep(null), [onStep]);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs text-stone-500 dark:text-stone-400">
+        {t('review.comment.step', { n: index + 1, total: steps.length })}
+      </p>
+      <p aria-live="polite">{step.text}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          className={button}
+          disabled={index === 0}
+          onClick={() => setIndex(index - 1)}
+        >
+          {t('review.comment.back')}
+        </button>
+        <button
+          type="button"
+          className={button}
+          disabled={index === steps.length - 1}
+          onClick={() => setIndex(index + 1)}
+        >
+          {t('review.comment.next')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A step answer takes up to a minute: say what the coach is doing and for how long. */
+function Progress({ stage }: { stage: CoachStage }) {
+  const { t } = useTranslation();
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="flex flex-col gap-1 py-1">
+      <p role="status" className="flex items-start gap-2">
+        <span
+          aria-hidden="true"
+          className="mt-2 size-2 shrink-0 animate-pulse rounded-full bg-sky-600 dark:bg-sky-400"
+        />
+        {t(`review.comment.stage.${stage}`)}
+      </p>
+      <p className="text-xs text-stone-500 tabular-nums dark:text-stone-400">
+        {t('review.comment.elapsed', { seconds })}
+      </p>
+    </div>
+  );
+}
+
+function MoveComment({
+  gameId,
+  ply,
+  onStep,
+}: {
+  gameId: string;
+  ply: number;
+  onStep: (step: CoachStep | null) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const prefs = usePrefs();
+  const [text, setText] = useState('');
+  const [stage, setStage] = useState<CoachStage>('thinking');
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const comment = useMutation({
+    mutationFn: () => {
+      setText('');
+      setStage('thinking');
+      request.current = new AbortController();
+      return commentMove(
+        gameId,
+        ply,
+        {
+          lang: pickLanguage([i18n.language]),
+          tone: coachSettings(prefs, i18n.language).tone,
+        },
+        (delta) => setText((current) => current + delta),
+        setStage,
+        request.current.signal,
+      );
+    },
+  });
+  const answer = comment.data?.text ?? text;
+  const steps = comment.data?.steps;
+
+  return (
+    <div className="flex flex-col gap-1 rounded-md bg-sky-50 px-2 py-1.5 dark:bg-sky-950">
+      {steps && steps.length > 0 ? (
+        <Steps steps={steps} onStep={onStep} />
+      ) : answer ? (
+        <p aria-live="polite">{answer}</p>
+      ) : comment.isPending ? (
+        <Progress stage={stage} />
+      ) : (
+        <button type="button" className={button} onClick={() => comment.mutate()}>
+          {t('review.comment.ask')}
+        </button>
+      )}
+      {comment.data?.source === 'facts' && (
+        <p className="text-xs text-stone-500">{t('review.comment.facts')}</p>
+      )}
+      {comment.isError && (
+        <p role="alert" className="text-red-600 dark:text-red-400">
+          {t('review.comment.failed')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function MovePanel({ game, review, ply, exploration, analysis, onExplore, onStep }: Props) {
+  const { t } = useTranslation();
+  const san = useSan();
+  const view = game.moves.find((m) => m.ply === ply);
+  const move = review.moves[ply - 1];
+  if (!view || !move) return null;
+
+  const before = fenAt(review, ply - 1);
+  const mover: Side = before.split(' ')[1] === 'w' ? 'white' : 'black';
+  const scoreBefore = scoreAt(game, ply - 1);
+  const scoreAfter = scoreAt(game, ply);
+  const after = scoreAfter
+    ? formatScore(scoreAfter)
+    : ply === review.moves.length
+      ? game.result
+      : null;
+  const mark = MARKS[view.classification];
+  const note = review.notes[ply];
+  const played = view.bestMove === null || view.bestMove === move.uci;
+  const best = played ? [] : lineOf(before, view.pv.slice(0, LINE_PLIES));
+  const next = game.moves.find((m) => m.ply === ply + 1);
+  const follow = next ? lineOf(move.fenAfter, next.pv.slice(0, LINE_PLIES)) : [];
+  const shown = (kind: ExploreKind) => (exploration?.kind === kind ? exploration.index : null);
+  const explore = (kind: ExploreKind, startFen: string, moves: PlayedMove[]) => (index: number) =>
+    onExplore({ kind, startFen, moves, index });
+
+  const offered = chanceAt(game.moves, ply - 1);
+  const chance = chanceAt(game.moves, ply);
+  const clockMs = clocksOf(game.moves, game.timeControl)[ply];
+  const spent = spentMs(clocksOf(game.moves, game.timeControl), ply, game.timeControl);
+  const trouble = clockMs !== undefined && clockMs < (troubleBelowMs(game.timeControl) ?? 0);
+  const engineLine = analysis?.lines[0];
+  const trying = exploration?.kind === 'try';
+
+  return (
+    <section
+      aria-label={t('review.panel.label')}
+      className="flex flex-col gap-2 rounded-md border border-stone-300 px-3 py-2 text-sm dark:border-stone-700"
+    >
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-mono font-semibold">
+          {moveNumber(ply)} {san(move.san)}
+          {mark && <span className={`ml-0.5 ${mark.color}`}>{mark.mark}</span>}
+        </span>
+        {note ? (
+          <span className="text-sky-700 dark:text-sky-300">{t('review.note.label')}</span>
+        ) : (
+          <span className={mark?.color ?? 'text-stone-500'}>
+            {t(`coach.grades.${view.classification}`)}
+          </span>
+        )}
+        {scoreBefore && after && (
+          <span className="ml-auto tabular-nums text-stone-500">
+            {t('review.panel.eval', { before: formatScore(scoreBefore), after })}
+          </span>
+        )}
+      </p>
+      {clockMs !== undefined && (
+        <p className={`text-xs ${trouble ? 'text-red-600 dark:text-red-400' : 'text-stone-500'}`}>
+          {spent === null
+            ? t('review.panel.clock', { left: formatClock(clockMs) })
+            : t('review.panel.clockSpent', {
+                left: formatClock(clockMs),
+                spent: formatClock(spent),
+              })}
+          {trouble && ` · ${t('review.panel.trouble')}`}
+        </p>
+      )}
+      {note && (
+        <p className="text-sky-700 dark:text-sky-300">{t(`review.note.${note.position}`)}</p>
+      )}
+      {offered?.outcome === 'missed' && mover === game.myColor && (
+        <p className="text-amber-700 dark:text-amber-300">
+          {chanceText(t, moveLabel(review, san, offered.error), offered.error.explanation)}
+        </p>
+      )}
+      {view.explanation && <p>{explanationText(t, san, view.explanation, ply)}</p>}
+      {chance && (
+        <p className={chance.outcome === 'punished' ? 'text-green-700 dark:text-green-400' : ''}>
+          {t(`review.chance.${mover === game.myColor ? 'their' : 'your'}.${chance.outcome}`, {
+            move: moveLabel(review, san, chance.reply, false),
+          })}
+        </p>
+      )}
+      {game.canEdit && <MoveComment key={ply} gameId={game.id} ply={ply} onStep={onStep} />}
+
+      {best.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p>{t('review.best', { move: san(best[0]!.san) })}</p>
+          <Line
+            moves={best}
+            firstPly={ply}
+            active={shown('best')}
+            onPick={explore('best', before, best)}
+          />
+        </div>
+      )}
+      {follow.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p className="text-stone-500">{t('review.panel.after', { move: san(move.san) })}</p>
+          <Line
+            moves={follow}
+            firstPly={ply + 1}
+            active={shown('after')}
+            onPick={explore('after', move.fenAfter, follow)}
+          />
+        </div>
+      )}
+
+      {trying ? (
+        <p aria-live="polite" className="tabular-nums">
+          {exploration.index === 0
+            ? t('review.panel.trying', { side: t(`colors.${mover}`) })
+            : engineLine && analysis
+              ? t('review.panel.engine', {
+                  score: formatScore(
+                    whiteScore(
+                      engineLine.score,
+                      analysis.fen.split(' ')[1] === 'w' ? 'white' : 'black',
+                    ),
+                  ),
+                  move: engineLine.pv[0] ? san(sanOf(analysis.fen, engineLine.pv[0])) : '—',
+                })
+              : t('review.panel.thinking')}
+        </p>
+      ) : (
+        <button
+          type="button"
+          className={button}
+          onClick={() => onExplore({ kind: 'try', startFen: before, moves: [], index: 0 })}
+        >
+          {t('review.panel.try')}
+        </button>
+      )}
+    </section>
+  );
+}

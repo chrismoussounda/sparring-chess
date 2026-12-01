@@ -49,10 +49,12 @@ describe('prompts', () => {
     expect(prompt).toContain('White played: Nc7+');
     expect(prompt).toContain('Motifs in the best line: fork');
     expect(prompt).toContain('Engine best move and line: 1. Nc7+ Ke7 2. Nxa8');
+    expect(prompt.split('\n').at(-1)).toMatch(/^Write at most 4 short sentences/);
     const fr = movePrompt(forkReport(), 'player', { ...options, lang: 'fr' });
     expect(fr).toContain('Coup joué par les Blancs : Cc7+');
     expect(fr).toContain('fourchette');
     expect(systemPrompt('fr', 'strict')).toContain('exigeant');
+    expect(systemPrompt('en', 'neutral')).toContain('Never quote evaluation numbers');
   });
 
   it('put the question last', () => {
@@ -83,7 +85,7 @@ describe('Coach.commentMove', () => {
       source: 'llm',
     });
     expect(deltas.join('')).toBe(result.text);
-    expect(requests[0]).toMatchObject({ model: 'fast-model', effort: 'low' });
+    expect(requests[0]).toMatchObject({ model: 'fast-model', effort: 'medium' });
     expect((await c.commentMove(forkReport(), 'player', options)).source).toBe('cache');
     expect(requests).toHaveLength(1);
   });
@@ -99,6 +101,19 @@ describe('Coach.commentMove', () => {
     expect(result).toEqual({ text: 'Nc7+ forks.', source: 'llm' });
   });
 
+  it('writes French apostrophes as typographic ones, streamed too', async () => {
+    const { model } = fakeModel(["Cc7+ fait une fourchette : c'est l'idée."]);
+    const deltas: string[] = [];
+    const result = await coach(model).commentMove(
+      forkReport(),
+      'player',
+      { ...options, lang: 'fr' },
+      (d) => deltas.push(d),
+    );
+    expect(result.text).toBe('Cc7+ fait une fourchette : c’est l’idée.');
+    expect(deltas.join('')).toBe(result.text);
+  });
+
   it('uses a template when one fits, without the model', async () => {
     const { model, requests } = fakeModel([]);
     const report = buildMoveReport({
@@ -112,6 +127,21 @@ describe('Coach.commentMove', () => {
       source: 'template',
     });
     expect(requests).toHaveLength(0);
+  });
+
+  it('asks the model about a move even when a template fits', async () => {
+    const { model, requests } = fakeModel(['Nf3 develops and attacks e5.']);
+    const report = buildMoveReport({
+      fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      played: 'g1f3',
+      linesBefore: [{ moves: ['g1f3'], score: { cp: 30 } }],
+      linesAfter: [{ moves: ['b8c6'], score: { cp: -30 } }],
+    })!;
+    expect(await coach(model).reviewMove(report, 'player', options)).toEqual({
+      text: 'Nf3 develops and attacks e5.',
+      source: 'llm',
+    });
+    expect(requests).toHaveLength(1);
   });
 
   it('falls back to the facts without a model, on refusal or over budget', async () => {
