@@ -57,6 +57,13 @@
       "when": 1796145597653,
       "tag": "0007_mate_length_family",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796162352292,
+      "tag": "0008_puzzle_card",
+      "breakpoints": true
     }
   ]
 }

@@ -151,6 +151,8 @@ export const mistakeContexts = pgTable(
     timesSeen: integer().notNull().default(1),
     timesFixed: integer().notNull().default(0),
     nextDueAt: timestamp({ withTimezone: true }),
+    /** The FSRS card of the mistake's puzzle; null until its first attempt. */
+    card: jsonb(),
   },
   (t) => [index('mistake_contexts_family_id_idx').on(t.familyId)],
 );

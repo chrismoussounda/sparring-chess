@@ -1,0 +1,1 @@
+ALTER TABLE "mistake_contexts" ADD COLUMN "card" jsonb;
