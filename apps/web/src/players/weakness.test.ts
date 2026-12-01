@@ -49,6 +49,19 @@ describe('weakness text', () => {
     );
   });
 
+  it('says when neither span has such a mistake', () => {
+    const clean = {
+      ...clearance,
+      trend: { recent: 0, before: 0, games: { recent: 10, before: 5 } },
+    };
+    expect(trendText(tEn, clean, 'en')).toBe(
+      'None in your last 15 games (60 days): the cost comes from older games',
+    );
+    expect(trendText(tFr, clean, 'fr')).toBe(
+      'Aucune dans tes 15 dernières parties (60 jours) : le coût vient de parties plus anciennes',
+    );
+  });
+
   it('says when there are too few games for a trend', () => {
     expect(trendText(tEn, { ...clearance, trend: null }, 'en')).toBe(
       'Too few recent games for a trend (it needs 5 in each 30-day span)',

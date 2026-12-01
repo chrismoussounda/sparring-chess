@@ -64,6 +64,13 @@ export const fixedText = (t: TFunction, weakness: Weakness) =>
 export function trendText(t: TFunction, weakness: Weakness, language: string): string {
   const { trend } = weakness;
   if (!trend) return t('profile.noTrend', { days: TREND_DAYS, count: TREND_MIN_GAMES });
+  // Both spans can be clean while older games carry the whole cost: "0% · before 0%" read as a bug.
+  if (trend.recent === 0 && trend.before === 0) {
+    return t('profile.trendClean', {
+      count: trend.games.recent + trend.games.before,
+      days: 2 * TREND_DAYS,
+    });
+  }
   const format = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
   const recent = t('profile.trendRecent', {
     days: TREND_DAYS,

@@ -405,6 +405,8 @@
     "trendRecent_other": "Last {{days}} days: {{value}}% lost per game ({{count}} games)",
     "trendBefore_one": "before: {{value}}% ({{count}} game)",
     "trendBefore_other": "before: {{value}}% ({{count}} games)",
+    "trendClean_one": "None in your last game ({{days}} days): the cost comes from older games",
+    "trendClean_other": "None in your last {{count}} games ({{days}} days): the cost comes from older games",
     "noTrend": "Too few recent games for a trend (it needs {{count}} in each {{days}}-day span)",
     "endgameDetail": "{{count}} mistakes in this endgame",
     "family": "{{motif}} in the {{phase}}",

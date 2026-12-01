@@ -405,6 +405,8 @@
     "trendRecent_other": "{{days}} derniers jours : {{value}} % perdus par partie ({{count}} parties)",
     "trendBefore_one": "avant : {{value}} % ({{count}} partie)",
     "trendBefore_other": "avant : {{value}} % ({{count}} parties)",
+    "trendClean_one": "Aucune dans ta dernière partie ({{days}} jours) : le coût vient de parties plus anciennes",
+    "trendClean_other": "Aucune dans tes {{count}} dernières parties ({{days}} jours) : le coût vient de parties plus anciennes",
     "noTrend": "Pas assez de parties récentes pour une tendance (il en faut {{count}} sur chaque période de {{days}} jours)",
     "endgameDetail": "{{count}} erreurs dans cette finale",
     "family": "{{motif}} en {{phase}}",
