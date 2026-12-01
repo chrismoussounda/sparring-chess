@@ -50,6 +50,13 @@
       "when": 1796145359796,
       "tag": "0006_puzzle_win_goal",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796145597653,
+      "tag": "0007_mate_length_family",
+      "breakpoints": true
     }
   ]
 }

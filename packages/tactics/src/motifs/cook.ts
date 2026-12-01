@@ -86,8 +86,14 @@ export const MOTIFS = [
 ] as const;
 export type Motif = (typeof MOTIFS)[number];
 
+// Like Lichess's dashboard, a mate's length says how the line ends, not a tactic to train.
 export const OUTCOME_MOTIFS: ReadonlySet<string> = new Set<Motif>([
   'mate',
+  'mateIn1',
+  'mateIn2',
+  'mateIn3',
+  'mateIn4',
+  'mateIn5',
   'crushing',
   'advantage',
   'equality',

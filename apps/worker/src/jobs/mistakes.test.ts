@@ -44,7 +44,7 @@ describe('extractMistakes', () => {
       phase: 'opening',
       materialSig: expect.any(String),
     });
-    expect(blunder!.context.familyId).toMatch(/^mateIn1\|opening\|/);
+    expect(blunder!.context.familyId).toMatch(/^attackingF2F7\|opening\|/);
     expect(BigInt(blunder!.context.blackPawns)).toBeGreaterThan(0n);
 
     expect(extractMistakes({ myColor: 'white', timeControl: '60' }, analysis)).toEqual([]);

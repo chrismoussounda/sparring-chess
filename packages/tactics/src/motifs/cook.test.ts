@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { PieceType } from '../board.js';
-import { cook, motifChecks, MOTIFS, type Motif } from './cook.js';
+import { cook, isIdeaMotif, motifChecks, MOTIFS, type Motif } from './cook.js';
 import { playerLine, puzzleLine } from './line.js';
 
 const fixture = (name: string) =>
@@ -81,5 +81,14 @@ describe('lines played by the side to move', () => {
   it('tags a back-rank mate', () => {
     const tags = cook(playerLine('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', ['a1a8']));
     expect(tags).toEqual(expect.arrayContaining(['mateIn1', 'mate', 'backRankMate', 'oneMove']));
+  });
+});
+
+describe('isIdeaMotif', () => {
+  it('keeps tactics and named mates, not how the line ends', () => {
+    expect(['fork', 'backRankMate', 'clearance'].every(isIdeaMotif)).toBe(true);
+    expect(
+      ['mate', 'mateIn1', 'mateIn3', 'oneMove', 'crushing', 'rookEndgame'].some(isIdeaMotif),
+    ).toBe(false);
   });
 });
