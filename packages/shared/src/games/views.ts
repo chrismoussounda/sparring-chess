@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import type { Side } from '../chess/game.js';
+import { coachToneSchema } from '../coach/settings.js';
 import type { Phase } from '../chess/structure.js';
 import type { MoveClass } from '../eval/classify.js';
 import type { PlayerProfile } from '../profile.js';
+import { SUPPORTED_LANGUAGES, type Language } from '../i18n.js';
 import type { GameSource } from './record.js';
 
 export const MAX_PGN_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -112,4 +114,22 @@ export const puzzleAttemptSchema = z.object({
 
 export interface ProfileResponse {
   profile: PlayerProfile | null;
+}
+
+export const summaryRequestSchema = z.object({
+  lang: z.enum(SUPPORTED_LANGUAGES),
+  tone: coachToneSchema.default('neutral'),
+});
+
+export interface GameSummaryView {
+  lang: Language;
+  lessons: string[];
+  source: 'llm' | 'facts';
+  createdAt: string;
+}
+
+export interface GameSummaryResponse {
+  summary: GameSummaryView;
+  /** The player used today's AI summaries: these lessons come from the engine facts. */
+  limited: boolean;
 }
