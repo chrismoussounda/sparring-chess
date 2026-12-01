@@ -24,6 +24,7 @@ export async function commentMove(
   body: { lang: Language; tone: CoachTone },
   onDelta: (text: string) => void,
   onStage: (stage: CoachStage) => void,
+  signal: AbortSignal,
 ) {
   const response = await fetch(`${API_BASE}/games/${id}/moves/${ply}/comment`, {
     method: 'POST',
@@ -32,6 +33,7 @@ export async function commentMove(
       authorization: `Bearer ${getDevice()?.token ?? ''}`,
     },
     body: JSON.stringify(body),
+    signal,
   });
   if (!response.ok) throw new ApiError(response.status);
   return readCoachStream(response, onDelta, onStage);

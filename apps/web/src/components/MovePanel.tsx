@@ -7,7 +7,7 @@ import {
   type Side,
 } from '@sparring/shared';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { formatScore, whiteScore } from '../engine/evaluation.js';
@@ -150,10 +150,13 @@ function MoveComment({
   const prefs = usePrefs();
   const [text, setText] = useState('');
   const [stage, setStage] = useState<CoachStage>('thinking');
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
   const comment = useMutation({
     mutationFn: () => {
       setText('');
       setStage('thinking');
+      request.current = new AbortController();
       return commentMove(
         gameId,
         ply,
@@ -163,6 +166,7 @@ function MoveComment({
         },
         (delta) => setText((current) => current + delta),
         setStage,
+        request.current.signal,
       );
     },
   });
