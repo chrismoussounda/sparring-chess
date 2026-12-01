@@ -389,8 +389,19 @@
     "daily": "par correspondance"
   },
   "review": {
+    "panel": {
+      "label": "Coup choisi",
+      "eval": "{{before}} → {{after}}",
+      "after": "Après {{move}}",
+      "try": "Essaie ton propre coup",
+      "trying": "Joue un coup pour {{side}} sur l’échiquier",
+      "engine": "Moteur {{score}} · meilleur coup {{move}}",
+      "thinking": "Le moteur réfléchit…",
+      "back": "Retour à la partie"
+    },
     "note": {
-      "won": "Négligent : sans conséquence dans une partie gagnée, mais coûteux dans une partie égale",
+      "label": "Négligent",
+      "won": "Sans conséquence dans une partie gagnée, mais coûteux dans une partie égale",
       "lost": "La partie était perdue, mais ce coup la rend encore plus dure à tenir"
     },
     "title": "Revue de partie",

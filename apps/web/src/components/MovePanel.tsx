@@ -1,0 +1,163 @@
+import type { GameDetail, PlayedMove, Side } from '@sparring/shared';
+import { useTranslation } from 'react-i18next';
+import { formatScore, whiteScore } from '../engine/evaluation.js';
+import type { PositionAnalysis } from '../engine/useAnalysis.js';
+import { MARKS } from '../games/marks.js';
+import { lineOf, type Exploration, type ExploreKind } from '../games/explore.js';
+import { fenAt, moveNumber, sanOf, scoreAt, type Review } from '../games/review.js';
+import { useSan } from '../i18n/useSan.js';
+import { button } from './ui.js';
+
+const LINE_PLIES = 8;
+
+interface Props {
+  game: GameDetail;
+  review: Review;
+  ply: number;
+  exploration: Exploration | null;
+  analysis: PositionAnalysis | null;
+  onExplore: (exploration: Exploration | null) => void;
+}
+
+function Line({
+  moves,
+  firstPly,
+  active,
+  onPick,
+}: {
+  moves: PlayedMove[];
+  firstPly: number;
+  active: number | null;
+  onPick: (index: number) => void;
+}) {
+  const san = useSan();
+  return (
+    <ol className="flex flex-wrap gap-x-1 font-mono text-sm">
+      {moves.map((move, i) => {
+        const ply = firstPly + i;
+        const number = ply % 2 === 1 || i === 0 ? `${moveNumber(ply)} ` : '';
+        return (
+          <li key={i}>
+            <button
+              type="button"
+              aria-current={active === i + 1 ? 'step' : undefined}
+              onClick={() => onPick(i + 1)}
+              className="rounded px-1 hover:bg-stone-200 aria-[current=step]:bg-stone-800 aria-[current=step]:text-stone-50 dark:hover:bg-stone-800 dark:aria-[current=step]:bg-stone-200 dark:aria-[current=step]:text-stone-900"
+            >
+              {number}
+              {san(move.san)}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function MovePanel({ game, review, ply, exploration, analysis, onExplore }: Props) {
+  const { t } = useTranslation();
+  const san = useSan();
+  const view = game.moves.find((m) => m.ply === ply);
+  const move = review.moves[ply - 1];
+  if (!view || !move) return null;
+
+  const before = fenAt(review, ply - 1);
+  const mover: Side = before.split(' ')[1] === 'w' ? 'white' : 'black';
+  const scoreBefore = scoreAt(game, ply - 1);
+  const scoreAfter = scoreAt(game, ply);
+  const after = scoreAfter
+    ? formatScore(scoreAfter)
+    : ply === review.moves.length
+      ? game.result
+      : null;
+  const mark = MARKS[view.classification];
+  const note = review.notes[ply];
+  const played = view.bestMove === null || view.bestMove === move.uci;
+  const best = played ? [] : lineOf(before, view.pv.slice(0, LINE_PLIES));
+  const next = game.moves.find((m) => m.ply === ply + 1);
+  const follow = next ? lineOf(move.fenAfter, next.pv.slice(0, LINE_PLIES)) : [];
+  const shown = (kind: ExploreKind) => (exploration?.kind === kind ? exploration.index : null);
+  const explore = (kind: ExploreKind, startFen: string, moves: PlayedMove[]) => (index: number) =>
+    onExplore({ kind, startFen, moves, index });
+
+  const engineLine = analysis?.lines[0];
+  const trying = exploration?.kind === 'try';
+
+  return (
+    <section
+      aria-label={t('review.panel.label')}
+      className="flex flex-col gap-2 rounded-md border border-stone-300 px-3 py-2 text-sm dark:border-stone-700"
+    >
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-mono font-semibold">
+          {moveNumber(ply)} {san(move.san)}
+          {mark && <span className={`ml-0.5 ${mark.color}`}>{mark.mark}</span>}
+        </span>
+        {note ? (
+          <span className="text-sky-700 dark:text-sky-300">{t('review.note.label')}</span>
+        ) : (
+          <span className={mark?.color ?? 'text-stone-500'}>
+            {t(`coach.grades.${view.classification}`)}
+          </span>
+        )}
+        {scoreBefore && after && (
+          <span className="ml-auto tabular-nums text-stone-500">
+            {t('review.panel.eval', { before: formatScore(scoreBefore), after })}
+          </span>
+        )}
+      </p>
+      {note && (
+        <p className="text-sky-700 dark:text-sky-300">{t(`review.note.${note.position}`)}</p>
+      )}
+
+      {best.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p>{t('review.best', { move: san(best[0]!.san) })}</p>
+          <Line
+            moves={best}
+            firstPly={ply}
+            active={shown('best')}
+            onPick={explore('best', before, best)}
+          />
+        </div>
+      )}
+      {follow.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p className="text-stone-500">{t('review.panel.after', { move: san(move.san) })}</p>
+          <Line
+            moves={follow}
+            firstPly={ply + 1}
+            active={shown('after')}
+            onPick={explore('after', move.fenAfter, follow)}
+          />
+        </div>
+      )}
+
+      {trying ? (
+        <p aria-live="polite" className="tabular-nums">
+          {exploration.index === 0
+            ? t('review.panel.trying', { side: t(`colors.${mover}`) })
+            : engineLine && analysis
+              ? t('review.panel.engine', {
+                  score: formatScore(
+                    whiteScore(
+                      engineLine.score,
+                      analysis.fen.split(' ')[1] === 'w' ? 'white' : 'black',
+                    ),
+                  ),
+                  move: engineLine.pv[0] ? san(sanOf(analysis.fen, engineLine.pv[0])) : '—',
+                })
+              : t('review.panel.thinking')}
+        </p>
+      ) : (
+        <button
+          type="button"
+          className={button}
+          onClick={() => onExplore({ kind: 'try', startFen: before, moves: [], index: 0 })}
+        >
+          {t('review.panel.try')}
+        </button>
+      )}
+    </section>
+  );
+}

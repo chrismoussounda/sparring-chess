@@ -390,8 +390,19 @@
   },
   "review": {
     "title": "Game review",
+    "panel": {
+      "label": "Selected move",
+      "eval": "{{before}} → {{after}}",
+      "after": "After {{move}}",
+      "try": "Try your own move",
+      "trying": "Play a move for {{side}} on the board",
+      "engine": "Engine {{score}} · best {{move}}",
+      "thinking": "The engine is thinking…",
+      "back": "Back to the game"
+    },
     "note": {
-      "won": "Careless: costs nothing in a won game, but would in an even one",
+      "label": "Careless",
+      "won": "Costs nothing in a won game, but would in an even one",
       "lost": "Already lost, but this makes it harder to hold"
     },
     "back": "Games of {{player}}",

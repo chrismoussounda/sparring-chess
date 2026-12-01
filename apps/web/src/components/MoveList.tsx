@@ -1,24 +1,16 @@
 import type { MoveClass, MoveNote, PlayedMove } from '@sparring/shared';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MARKS } from '../games/marks.js';
 import { useSan } from '../i18n/useSan.js';
 
 interface Props {
   moves: PlayedMove[];
   ply: number;
   onSelect: (ply: number) => void;
-  /** The coach's grade of some moves, by ply. */
   grades?: Record<number, MoveClass>;
   notes?: Record<number, MoveNote>;
 }
-
-const MARKS: Partial<Record<MoveClass, { mark: string; color: string }>> = {
-  brilliant: { mark: '!!', color: 'text-teal-600 dark:text-teal-400' },
-  inaccuracy: { mark: '?!', color: 'text-amber-600 dark:text-amber-400' },
-  mistake: { mark: '?', color: 'text-orange-600 dark:text-orange-400' },
-  blunder: { mark: '??', color: 'text-red-600 dark:text-red-400' },
-  'missed-win': { mark: '?', color: 'text-purple-600 dark:text-purple-400' },
-};
 
 export function MoveList({ moves, ply, onSelect, grades, notes }: Props) {
   const { t } = useTranslation();
