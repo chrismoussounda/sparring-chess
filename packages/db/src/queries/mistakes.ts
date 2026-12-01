@@ -41,6 +41,7 @@ export interface ProfileGame {
 
 export interface ProfileMistake {
   gameId: string;
+  status: string;
   classification: string;
   drop: number;
   phase: string;
@@ -120,6 +121,7 @@ export function mistakeStore(db: Db): MistakeStore {
           missedMotifs: mistakes.missedMotifs,
           allowedMotifs: mistakes.allowedMotifs,
           familyId: mistakeContexts.familyId,
+          status: mistakeContexts.status,
         })
         .from(mistakes)
         .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
