@@ -12,9 +12,10 @@ export async function withPuzzles(
     drafts.map(async (draft) => {
       const ply = plies.get(draft.ply);
       if (!ply) return draft;
+      // The game is already saved as analysed: a failed search costs this puzzle, not the mistakes.
       const puzzle = await buildPuzzle(draft.fen, draft.played, ply.linesBefore, (fen) =>
         provider.lines(fen),
-      );
+      ).catch(() => null);
       return puzzle ? { ...draft, puzzle } : draft;
     }),
   );

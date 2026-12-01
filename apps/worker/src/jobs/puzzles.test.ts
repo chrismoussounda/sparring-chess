@@ -22,6 +22,21 @@ describe('withPuzzles', () => {
     expect(result!.puzzle).toMatchObject({ line: ['a1a8'], goal: 'mate', mateIn: 1 });
   });
 
+  it('keeps the mistake without a puzzle when a search fails', async () => {
+    const quiet = {
+      ...ply,
+      linesBefore: [{ moves: ['a1a2', 'h7h6'], score: { cp: 300 } }],
+    } as unknown as PlyResult;
+    const provider = {
+      lines: async () => {
+        throw new Error('engine timed out');
+      },
+    };
+    expect(await withPuzzles([draft], { plies: [quiet] } as GameAnalysis, provider)).toEqual([
+      draft,
+    ]);
+  });
+
   it('leaves a draft without its ply unchanged', async () => {
     const provider = { lines: async () => [] };
     const other = { ...draft, ply: 5 };
