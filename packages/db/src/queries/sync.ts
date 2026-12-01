@@ -5,6 +5,44 @@ import { deviceTokens, players } from '../schema/players.js';
 
 export type ImportSource = 'chesscom' | 'lichess';
 
+type GameColumns = Pick<
+  NewGame,
+  | 'source'
+  | 'externalId'
+  | 'pgn'
+  | 'white'
+  | 'black'
+  | 'whiteRating'
+  | 'blackRating'
+  | 'result'
+  | 'timeControl'
+  | 'timeClass'
+  | 'playedAt'
+  | 'openingEco'
+  | 'openingName'
+  | 'myColor'
+>;
+
+export function gameRow(playerId: string, game: GameColumns): NewGame {
+  return {
+    playerId,
+    source: game.source,
+    externalId: game.externalId,
+    pgn: game.pgn,
+    white: game.white,
+    black: game.black,
+    whiteRating: game.whiteRating,
+    blackRating: game.blackRating,
+    result: game.result,
+    timeControl: game.timeControl,
+    timeClass: game.timeClass,
+    playedAt: game.playedAt,
+    openingEco: game.openingEco,
+    openingName: game.openingName,
+    myColor: game.myColor,
+  };
+}
+
 export interface ImportState {
   doneArchives: string[];
   etags: Record<string, string>;

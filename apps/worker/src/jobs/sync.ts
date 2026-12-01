@@ -1,4 +1,4 @@
-import type { ImportSource, ImportState, NewGame, SyncStore } from '@sparring/db';
+import { gameRow, type ImportSource, type ImportState, type SyncStore } from '@sparring/db';
 import {
   chesscomArchive,
   chesscomArchives,
@@ -17,26 +17,6 @@ export interface SyncDeps {
   enqueueAnalysis: (playerId: string) => Promise<void>;
   sleep?: (ms: number) => Promise<void>;
   now?: () => Date;
-}
-
-export function toRow(playerId: string, record: GameRecord): NewGame {
-  return {
-    playerId,
-    source: record.source,
-    externalId: record.externalId,
-    pgn: record.pgn,
-    white: record.white,
-    black: record.black,
-    whiteRating: record.whiteRating,
-    blackRating: record.blackRating,
-    result: record.result,
-    timeControl: record.timeControl,
-    timeClass: record.timeClass,
-    playedAt: record.playedAt,
-    openingEco: record.openingEco,
-    openingName: record.openingName,
-    myColor: record.myColor,
-  };
 }
 
 /** Both sites ask clients to wait out a 429 before the next request, so the job waits in place. */
@@ -84,7 +64,7 @@ async function syncChesscom(
         .sort((a, b) => b.playedAt.getTime() - a.playedAt.getTime());
       const room = deps.maxGames - (await store.countGames(playerId, 'chesscom'));
       added += await store.insertGames(
-        rows.slice(0, Math.max(room, 0)).map((r) => toRow(playerId, r)),
+        rows.slice(0, Math.max(room, 0)).map((r) => gameRow(playerId, r)),
       );
     }
     if (monthOf(url)! < currentMonth) done.add(url);
@@ -108,7 +88,7 @@ async function syncLichess(deps: SyncDeps, playerId: string, username: string, s
       if (record) records.push(record);
     }
   });
-  const added = await store.insertGames(records.map((r) => toRow(playerId, r)));
+  const added = await store.insertGames(records.map((r) => gameRow(playerId, r)));
   const newest = records.reduce<Date | null>(
     (max, r) => (!max || r.playedAt > max ? r.playedAt : max),
     state.lastGameAt,
