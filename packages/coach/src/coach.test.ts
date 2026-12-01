@@ -99,6 +99,19 @@ describe('Coach.commentMove', () => {
     expect(result).toEqual({ text: 'Nc7+ forks.', source: 'llm' });
   });
 
+  it('writes French apostrophes as typographic ones, streamed too', async () => {
+    const { model } = fakeModel(["Cc7+ fait une fourchette : c'est l'idée."]);
+    const deltas: string[] = [];
+    const result = await coach(model).commentMove(
+      forkReport(),
+      'player',
+      { ...options, lang: 'fr' },
+      (d) => deltas.push(d),
+    );
+    expect(result.text).toBe('Cc7+ fait une fourchette : c’est l’idée.');
+    expect(deltas.join('')).toBe(result.text);
+  });
+
   it('uses a template when one fits, without the model', async () => {
     const { model, requests } = fakeModel([]);
     const report = buildMoveReport({

@@ -51,6 +51,10 @@ export interface CoachDeps {
 
 const CACHE_SECONDS = 30 * 24 * 3600;
 
+/** French answers use the typographic apostrophe, like the app's own strings. */
+const typography = (lang: Language) => (text: string) =>
+  lang === 'fr' ? text.replaceAll("'", '’') : text;
+
 const RETRY_NOTE: Record<Language, (moves: string) => string> = {
   en: (moves) =>
     `\n\nYour previous answer used moves that are not in the lines above (${moves}). Use only the given moves.`,
@@ -170,12 +174,13 @@ export class Coach {
   ): Promise<string | null> {
     const { model, budget } = this.deps;
     if (!model || (await budget.check(options.subject)) !== 'ok') return null;
+    const typo = typography(options.lang);
     try {
-      const first = await model.complete(request, onText);
+      const first = await model.complete(request, onText && ((delta) => onText(typo(delta))));
       await budget.record(options.subject, first.inputTokens + first.outputTokens);
       if (first.refused || !first.text) return null;
       const checked = validateMoves(first.text, allowed, options.lang);
-      if (checked.ok) return first.text;
+      if (checked.ok) return typo(first.text);
 
       const retry = await model.complete({
         ...request,
@@ -184,7 +189,7 @@ export class Coach {
       await budget.record(options.subject, retry.inputTokens + retry.outputTokens);
       if (retry.refused || !retry.text) return null;
       const again = validateMoves(retry.text, allowed, options.lang);
-      return stripInventedMoves(retry.text, again.invented) || null;
+      return typo(stripInventedMoves(retry.text, again.invented)) || null;
     } catch {
       return null;
     }
