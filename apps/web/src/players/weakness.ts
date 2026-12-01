@@ -4,8 +4,10 @@ import {
   WEAKNESS_KINDS,
   type Weakness,
   type WeaknessKind,
+  type WeaknessRef,
 } from '@sparring/shared';
 import type { TFunction } from 'i18next';
+import { ideaName } from '../games/explain.js';
 import { motifName } from '../i18n/motifs.js';
 
 export const isWeaknessKind = (value: unknown): value is WeaknessKind =>
@@ -73,4 +75,18 @@ export function trendText(t: TFunction, weakness: Weakness, language: string): s
     count: trend.games.before,
   });
   return `${recent} · ${before}`;
+}
+
+/** Why a puzzle is in an idea's training set: a puzzle that only allowed the idea shows none of it. */
+export function focusIdeaText(
+  t: TFunction,
+  focus: WeaknessRef | null,
+  puzzle: { motifs: readonly string[]; allowed: readonly string[] },
+): string | null {
+  if (focus?.kind !== 'idea') return null;
+  const missed = puzzle.motifs.includes(focus.key);
+  const allowed = puzzle.allowed.includes(focus.key);
+  if (!missed && !allowed) return null;
+  const role = missed && allowed ? 'both' : missed ? 'missed' : 'allowed';
+  return t(`puzzles.focusIdea.${role}`, { idea: ideaName(t, focus.key) });
 }

@@ -135,6 +135,8 @@ export interface PuzzleView {
   lost: boolean;
   played: string;
   motifs: string[];
+  /** Ideas the played move let the opponent use, so a filtered session can say why a puzzle is in it. */
+  allowed: string[];
   status: MistakeStatus;
   timesSeen: number;
   timesFixed: number;

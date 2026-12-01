@@ -123,6 +123,7 @@ export function puzzleView(row: PuzzleRow): PuzzleView {
     lost: puzzle?.lost ?? false,
     played: row.played,
     motifs: row.missedMotifs,
+    allowed: row.allowedMotifs,
     status: row.status,
     timesSeen: row.timesSeen,
     timesFixed: row.timesFixed,

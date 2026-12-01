@@ -26,7 +26,7 @@ import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
 import { ApiError } from '../players/api.js';
 import { useDevice } from '../players/device.js';
-import { weaknessTitle } from '../players/weakness.js';
+import { focusIdeaText, weaknessTitle } from '../players/weakness.js';
 import { fetchNextPuzzle, fetchSession, recordAttempt } from '../puzzles/api.js';
 import { sessionRounds } from '../puzzles/rounds.js';
 import {
@@ -245,6 +245,7 @@ function Trainer({
   const expected = puzzle.line[state.index];
   const finished = state.outcome === 'solved' || state.outcome === 'failed';
   const ideas = puzzle.motifs.filter(isIdeaMotif).map((m) => motifName(t, m));
+  const why = focusIdeaText(t, focus, puzzle);
   // The ladder of Lichess and chess.com hints (piece, then move), with the idea first.
   const ladder = state.index === 0 && ideas.length > 0 ? HINT_LADDER : HINT_LADDER.slice(1);
   const level = hint.index === state.index ? hint.level : 0;
@@ -329,6 +330,7 @@ function Trainer({
               <p className="text-sm text-stone-500">
                 {puzzle.goal && `${t(`puzzles.toPlay.${color}`)} `}
                 {t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}
+                {why && ` ${why}`}
               </p>
               {playerTurn(state) &&
                 expected &&

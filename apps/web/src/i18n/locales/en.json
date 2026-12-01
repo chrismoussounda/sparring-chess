@@ -575,6 +575,11 @@
     "goodToo": "Good too!",
     "preferred": "The engine preferred {{move}}.",
     "played": "In the game you played {{move}}.",
+    "focusIdea": {
+      "missed": "This move missed {{idea}}.",
+      "allowed": "This move allowed {{idea}} for your opponent.",
+      "both": "This move missed {{idea}}, and your opponent could have used the same idea."
+    },
     "solved": "Well found!",
     "failed": "Not this one.",
     "solution": "The best move was {{move}}.",

@@ -403,6 +403,7 @@ describe('puzzles', () => {
       lost: false,
       played: 'g8f6',
       motifs: ['defensiveMove'],
+      allowed: ['mateIn1'],
       status: 'new',
       timesSeen: 1,
       timesFixed: 0,

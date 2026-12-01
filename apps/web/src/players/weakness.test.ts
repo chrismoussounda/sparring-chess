@@ -5,6 +5,7 @@ import en from '../i18n/locales/en.json';
 import fr from '../i18n/locales/fr.json';
 import {
   fixedText,
+  focusIdeaText,
   isWeaknessKind,
   trendText,
   weaknessCounts,
@@ -66,5 +67,24 @@ describe('weakness text', () => {
     expect(weaknessTitle(tFr, 'time-trouble', '')).toBe('Zeitnot');
     expect(isWeaknessKind('idea')).toBe(true);
     expect(isWeaknessKind('missed')).toBe(false);
+  });
+
+  it('says why a puzzle is in an idea training set', () => {
+    const focus = { kind: 'idea' as const, key: 'clearance' };
+    const puzzle = (motifs: string[], allowed: string[]) => ({ motifs, allowed });
+    expect(focusIdeaText(tEn, focus, puzzle(['clearance'], []))).toBe(
+      'This move missed a clearance (moving a piece out of the way to open a line).',
+    );
+    expect(focusIdeaText(tEn, focus, puzzle(['fork'], ['clearance']))).toMatch(
+      /^This move allowed a clearance .+ for your opponent\.$/,
+    );
+    expect(focusIdeaText(tFr, focus, puzzle(['clearance'], ['clearance']))).toMatch(
+      /^Ce coup a laissé passer un dégagement .+, et ton adversaire aurait pu utiliser la même idée\.$/,
+    );
+    expect(focusIdeaText(tEn, focus, puzzle(['fork'], []))).toBeNull();
+    expect(
+      focusIdeaText(tEn, { kind: 'endgame', key: 'clearance' }, puzzle(['clearance'], [])),
+    ).toBeNull();
+    expect(focusIdeaText(tEn, null, puzzle(['clearance'], []))).toBeNull();
   });
 });

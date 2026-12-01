@@ -575,6 +575,11 @@
     "goodToo": "Bien joué aussi !",
     "preferred": "Le moteur préférait {{move}}.",
     "played": "Dans la partie, tu as joué {{move}}.",
+    "focusIdea": {
+      "missed": "Ce coup a laissé passer {{idea}}.",
+      "allowed": "Ce coup a permis {{idea}} à ton adversaire.",
+      "both": "Ce coup a laissé passer {{idea}}, et ton adversaire aurait pu utiliser la même idée."
+    },
     "solved": "Bien trouvé !",
     "failed": "Ce n’est pas ça.",
     "solution": "Le meilleur coup était {{move}}.",
