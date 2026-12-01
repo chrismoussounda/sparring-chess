@@ -160,6 +160,12 @@ importers:
 
   apps/worker:
     dependencies:
+      '@sparring/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@sparring/import':
+        specifier: workspace:*
+        version: link:../../packages/import
       '@sparring/shared':
         specifier: workspace:*
         version: link:../../packages/shared

@@ -11,6 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@sparring/db": "workspace:*",
+    "@sparring/import": "workspace:*",
     "@sparring/shared": "workspace:*",
     "bullmq": "^6.7.10",
     "pino": "^10.4.0",
