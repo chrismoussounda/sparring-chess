@@ -1,6 +1,6 @@
 import { and, asc, eq, or } from 'drizzle-orm';
 import type { Db } from '../client.js';
-import { repertoireMoves } from '../schema/games.js';
+import { puzzleAttempts, repertoireMoves } from '../schema/games.js';
 
 type Color = 'white' | 'black';
 
@@ -11,15 +11,30 @@ export interface RepertoireMoveRow {
   own: boolean;
 }
 
+export interface RepertoireCardRow extends RepertoireMoveRow {
+  card: unknown;
+}
+
+export interface RepertoireReview {
+  position: string;
+  uci: string;
+  card: unknown;
+  success: boolean;
+  hints: number;
+  timeMs: number;
+}
+
 export interface RepertoireChange {
   remove: { position: string; uci: string }[];
   add: RepertoireMoveRow[];
 }
 
 export interface RepertoireRepo {
-  moves(playerId: string, color: Color): Promise<RepertoireMoveRow[]>;
+  moves(playerId: string, color: Color): Promise<RepertoireCardRow[]>;
   /** Removes, then adds, in one transaction; returns how many moves were new. */
   change(playerId: string, color: Color, change: RepertoireChange): Promise<number>;
+  /** Saves an own move's card with the attempt; false when the move is not an own move. */
+  review(playerId: string, color: Color, review: RepertoireReview): Promise<boolean>;
 }
 
 export function repertoireRepo(db: Db): RepertoireRepo {
@@ -31,6 +46,7 @@ export function repertoireRepo(db: Db): RepertoireRepo {
           uci: repertoireMoves.uci,
           san: repertoireMoves.san,
           own: repertoireMoves.own,
+          card: repertoireMoves.card,
         })
         .from(repertoireMoves)
         .where(and(eq(repertoireMoves.playerId, playerId), eq(repertoireMoves.color, color)))
@@ -57,6 +73,33 @@ export function repertoireRepo(db: Db): RepertoireRepo {
           added += inserted.length;
         }
         return added;
+      }),
+
+    review: (playerId, color, review) =>
+      db.transaction(async (tx) => {
+        const updated = await tx
+          .update(repertoireMoves)
+          .set({ card: review.card })
+          .where(
+            and(
+              eq(repertoireMoves.playerId, playerId),
+              eq(repertoireMoves.color, color),
+              eq(repertoireMoves.position, review.position),
+              eq(repertoireMoves.uci, review.uci),
+              eq(repertoireMoves.own, true),
+            ),
+          )
+          .returning({ uci: repertoireMoves.uci });
+        if (updated.length === 0) return false;
+        await tx.insert(puzzleAttempts).values({
+          playerId,
+          source: 'opening',
+          puzzleId: `${color}|${review.position}|${review.uci}`,
+          success: review.success,
+          timeMs: review.timeMs,
+          hints: review.hints,
+        });
+        return true;
       }),
   };
 }
