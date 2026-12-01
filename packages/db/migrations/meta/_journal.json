@@ -64,6 +64,13 @@
       "when": 1796162352292,
       "tag": "0008_puzzle_card",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796164972656,
+      "tag": "0009_game_positions",
+      "breakpoints": true
     }
   ]
 }

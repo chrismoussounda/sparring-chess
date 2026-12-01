@@ -63,12 +63,34 @@ export const games = pgTable(
     whiteAccuracy: real(),
     blackAccuracy: real(),
     analysedAt: timestamp({ withTimezone: true }),
+    positionsIndexed: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex('games_player_source_external_key').on(t.playerId, t.source, t.externalId),
     index('games_player_played_at_idx').on(t.playerId, t.playedAt.desc()),
     index('games_player_status_idx').on(t.playerId, t.analysisStatus),
+  ],
+);
+
+export const gamePositions = pgTable(
+  'game_positions',
+  {
+    gameId: uuid()
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    ply: integer().notNull(),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    /** FEN without move counters, so transpositions meet. */
+    position: text().notNull(),
+    moveUci: text().notNull(),
+    moveSan: text().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gameId, t.ply] }),
+    index('game_positions_player_position_idx').on(t.playerId, t.position),
   ],
 );
 

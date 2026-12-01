@@ -5,3 +5,4 @@ export * from './queries/sync.js';
 export * from './queries/analysis.js';
 export * from './queries/mistakes.js';
 export * from './queries/games.js';
+export * from './queries/positions.js';
