@@ -469,6 +469,12 @@
       "won": "Sans conséquence dans une partie gagnée, mais coûteux dans une partie égale",
       "lost": "La partie était perdue, mais ce coup la rend encore plus dure à tenir"
     },
+    "comment": {
+      "ask": "Demande au coach d'expliquer ce coup",
+      "writing": "Le coach écrit…",
+      "facts": "Le coach IA n'est pas disponible ou la limite du jour est atteinte : ce texte vient du moteur seul.",
+      "failed": "Le coach n'a pas pu répondre."
+    },
     "title": "Revue de partie",
     "back": "Parties de {{player}}",
     "players": "Joueurs",

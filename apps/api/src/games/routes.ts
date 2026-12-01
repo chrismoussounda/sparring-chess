@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { PassThrough } from 'node:stream';
 import { factsSummary, type Coach } from '@sparring/coach';
 import { gameRow, type GameRepo, type PlayerRepo, type PlayerRow } from '@sparring/db';
 import {
@@ -21,7 +22,7 @@ import {
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { tokenPlayer } from '../players/routes.js';
-import { gameDetail, listItem, puzzleView, summaryGame } from './views.js';
+import { gameDetail, listItem, moveReport, puzzleView, summaryGame } from './views.js';
 
 export interface GamesDeps {
   games: GameRepo;
@@ -32,6 +33,7 @@ export interface GamesDeps {
 }
 
 const idSchema = z.object({ id: z.uuid() });
+const moveSchema = z.object({ id: z.uuid(), ply: z.coerce.number().int().min(1) });
 
 const utcMidnight = (date: Date) =>
   new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
@@ -155,6 +157,41 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     if (summary.source === 'facts') return respond(summary.lessons, 'facts', now());
     const saved = await games.saveSummary(player.id, game.id, lang, summary.lessons);
     return respond(saved.lessons, 'llm', saved.createdAt);
+  });
+
+  app.post('/games/:id/moves/:ply/comment', async (request, reply) => {
+    const params = moveSchema.safeParse(request.params);
+    const body = summaryRequestSchema.safeParse(request.body ?? {});
+    if (!body.success) return reply.code(400).send({ error: 'invalid comment request' });
+    const player = await owner(request, reply);
+    if (!player) return;
+    const game = params.success ? await games.detail(params.data.id) : null;
+    if (!game || game.playerId !== player.id) {
+      return reply.code(404).send({ error: 'unknown game' });
+    }
+    if (game.analysisStatus !== 'done') {
+      return reply.code(409).send({ error: 'the game is not analysed yet' });
+    }
+    const report = moveReport(game, params.data!.ply);
+    if (!report) return reply.code(404).send({ error: 'unknown move' });
+    if (!coach) return reply.code(503).send({ error: 'coach unavailable' });
+
+    const rating = game.myColor === 'white' ? game.whiteRating : game.blackRating;
+    const options = {
+      ...body.data,
+      subject: `player:${player.id}`,
+      ...(rating && { rating }),
+      ...(game.openingName && { opening: game.openingName }),
+    };
+    const perspective = report.color === game.myColor ? 'player' : 'opponent';
+    const stream = new PassThrough();
+    const write = (event: object) => stream.write(`${JSON.stringify(event)}\n`);
+    void coach.service
+      .reviewMove(report, perspective, options, (text) => write({ type: 'delta', text }))
+      .then((result) => write({ type: 'done', ...result }))
+      .catch(() => write({ type: 'error' }))
+      .finally(() => stream.end());
+    return reply.type('application/x-ndjson').send(stream);
   });
 
   app.get('/players/:username/profile', async (request, reply) => {

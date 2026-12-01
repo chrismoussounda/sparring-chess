@@ -71,11 +71,21 @@ export class Coach {
     options: CoachOptions,
     onText?: (delta: string) => void,
   ): Promise<CoachResult> {
-    const { lang, tone } = options;
     if (perspective === 'player') {
-      const template = templateComment(report, lang);
+      const template = templateComment(report, options.lang);
       if (template) return { text: template, source: 'template' };
     }
+    return this.reviewMove(report, perspective, options, onText);
+  }
+
+  /** The model's comment on a move the player asked about, even when a template fits. */
+  async reviewMove(
+    report: MoveReport,
+    perspective: Perspective,
+    options: CoachOptions,
+    onText?: (delta: string) => void,
+  ): Promise<CoachResult> {
+    const { lang, tone } = options;
     const facts = () =>
       perspective === 'player' ? factsComment(report, lang) : opponentComment(report, lang);
 

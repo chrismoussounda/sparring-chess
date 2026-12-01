@@ -1,12 +1,17 @@
-import type { GameDetail, PlayedMove, Side } from '@sparring/shared';
+import { pickLanguage, type GameDetail, type PlayedMove, type Side } from '@sparring/shared';
+import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { coachSettings } from '../coach/settings.js';
 import { formatScore, whiteScore } from '../engine/evaluation.js';
 import type { PositionAnalysis } from '../engine/useAnalysis.js';
 import { MARKS } from '../games/marks.js';
+import { commentMove } from '../games/api.js';
 import { explanationText } from '../games/explain.js';
 import { lineOf, type Exploration, type ExploreKind } from '../games/explore.js';
 import { fenAt, moveNumber, sanOf, scoreAt, type Review } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
+import { usePrefs } from '../prefs.js';
 import { button } from './ui.js';
 
 const LINE_PLIES = 8;
@@ -52,6 +57,52 @@ function Line({
         );
       })}
     </ol>
+  );
+}
+
+function MoveComment({ gameId, ply }: { gameId: string; ply: number }) {
+  const { t, i18n } = useTranslation();
+  const prefs = usePrefs();
+  const [text, setText] = useState('');
+  const comment = useMutation({
+    mutationFn: () => {
+      setText('');
+      return commentMove(
+        gameId,
+        ply,
+        {
+          lang: pickLanguage([i18n.language]),
+          tone: coachSettings(prefs, i18n.language).tone,
+        },
+        (delta) => setText((current) => current + delta),
+      );
+    },
+  });
+  const answer = comment.data?.text ?? text;
+
+  return (
+    <div className="flex flex-col gap-1 rounded-md bg-sky-50 px-2 py-1.5 dark:bg-sky-950">
+      {answer ? (
+        <p aria-live="polite">{answer}</p>
+      ) : (
+        <button
+          type="button"
+          className={button}
+          disabled={comment.isPending}
+          onClick={() => comment.mutate()}
+        >
+          {comment.isPending ? t('review.comment.writing') : t('review.comment.ask')}
+        </button>
+      )}
+      {comment.data?.source === 'facts' && (
+        <p className="text-xs text-stone-500">{t('review.comment.facts')}</p>
+      )}
+      {comment.isError && (
+        <p role="alert" className="text-red-600 dark:text-red-400">
+          {t('review.comment.failed')}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -111,6 +162,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore 
         <p className="text-sky-700 dark:text-sky-300">{t(`review.note.${note.position}`)}</p>
       )}
       {view.explanation && <p>{explanationText(t, san, view.explanation, ply)}</p>}
+      {game.canEdit && <MoveComment key={ply} gameId={game.id} ply={ply} />}
 
       {best.length > 0 && (
         <div className="flex flex-col gap-1">

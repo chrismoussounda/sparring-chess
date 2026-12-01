@@ -383,47 +383,47 @@ describe('puzzles', () => {
   });
 });
 
-describe('POST /games/:id/summary', () => {
-  function fakeModel(answers: string[], refused = false) {
-    const prompts: string[] = [];
-    const model: CoachModel = {
-      async complete(request) {
-        prompts.push(request.prompt);
-        return { text: answers.shift() ?? '', inputTokens: 100, outputTokens: 20, refused };
-      },
-    };
-    return { model, prompts };
-  }
+function fakeModel(answers: string[], refused = false) {
+  const prompts: string[] = [];
+  const model: CoachModel = {
+    async complete(request) {
+      prompts.push(request.prompt);
+      return { text: answers.shift() ?? '', inputTokens: 100, outputTokens: 20, refused };
+    },
+  };
+  return { model, prompts };
+}
 
-  async function analysedGame(model: CoachModel | null, withCoach = true) {
-    const store = new MemoryStore();
-    const service = new Coach({
-      model,
-      budget: new CoachBudget(store, { messagesPerPlayer: 20, tokensPerDay: 100_000 }),
-      cache: store,
-      models: { fast: 'fast', deep: 'deep' },
-    });
-    const ctx = await setup(withCoach ? { service, summariesPerDay: 1 } : null);
-    await ctx.app.inject({
+async function analysedGame(model: CoachModel | null, withCoach = true) {
+  const store = new MemoryStore();
+  const service = new Coach({
+    model,
+    budget: new CoachBudget(store, { messagesPerPlayer: 20, tokensPerDay: 100_000 }),
+    cache: store,
+    models: { fast: 'fast', deep: 'deep' },
+  });
+  const ctx = await setup(withCoach ? { service, summariesPerDay: 1 } : null);
+  await ctx.app.inject({
+    method: 'POST',
+    url: '/games',
+    headers: auth('bob-token'),
+    payload: { pgn: SCHOLAR, color: 'black' },
+  });
+  const game = ctx.games.rows[0]!;
+  game.analysisStatus = 'done';
+  game.blackAccuracy = 40;
+  game.mistakes = [mistake(game.id)];
+  const ask = (payload: object, token = 'bob-token', id = game.id) =>
+    ctx.app.inject({
       method: 'POST',
-      url: '/games',
-      headers: auth('bob-token'),
-      payload: { pgn: SCHOLAR, color: 'black' },
+      url: `/games/${id}/summary`,
+      headers: auth(token),
+      payload,
     });
-    const game = ctx.games.rows[0]!;
-    game.analysisStatus = 'done';
-    game.blackAccuracy = 40;
-    game.mistakes = [mistake(game.id)];
-    const ask = (payload: object, token = 'bob-token', id = game.id) =>
-      ctx.app.inject({
-        method: 'POST',
-        url: `/games/${id}/summary`,
-        headers: auth(token),
-        payload,
-      });
-    return { ...ctx, game, ask };
-  }
+  return { ...ctx, game, ask };
+}
 
+describe('POST /games/:id/summary', () => {
   const LESSONS = '3... Nf6 left f7 to the queen.\nCheck every capture on f7.\nDevelop with tempo.';
 
   it('stores the lessons of the model and serves them again', async () => {
@@ -481,5 +481,76 @@ describe('POST /games/:id/summary', () => {
     expect((await ask({ lang: 'de' })).statusCode).toBe(400);
     game.analysisStatus = 'running';
     expect((await ask({ lang: 'en' })).statusCode).toBe(409);
+  });
+});
+
+describe('POST /games/:id/moves/:ply/comment', () => {
+  const NF6 = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
+  const row = (ply: number, fen: string, moveUci: string, multipv: object[]) => ({
+    ply,
+    fen,
+    moveUci,
+    evalCp: 0,
+    mate: null,
+    bestMove: null,
+    pv: [],
+    multipv,
+    classification: 'best',
+    winBefore: 50,
+    winAfter: 50,
+    depth: 18,
+    clockMs: null,
+    note: null,
+    explanation: null,
+  });
+
+  async function commented(model: CoachModel | null, withCoach = true) {
+    const ctx = await analysedGame(model, withCoach);
+    ctx.game.analyses = [
+      {
+        gameId: ctx.game.id,
+        ...row(6, NF6, 'g8f6', [{ moves: ['d8e7', 'h5e5'], score: { cp: 0 } }]),
+      },
+      {
+        gameId: ctx.game.id,
+        ...row(7, 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', 'h5f7', [
+          { moves: ['h5f7'], score: { mate: 1 } },
+        ]),
+      },
+    ];
+    const comment = (ply: number, token = 'bob-token') =>
+      ctx.app.inject({
+        method: 'POST',
+        url: `/games/${ctx.game.id}/moves/${ply}/comment`,
+        headers: auth(token),
+        payload: { lang: 'en' },
+      });
+    return { ...ctx, comment };
+  }
+
+  const events = (body: string) =>
+    body
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l) as object);
+
+  it('streams the comment of the model on a move of the player', async () => {
+    const { model, prompts } = fakeModel(['Nf6 leaves f7 to Qxf7#.']);
+    const { comment } = await commented(model);
+    const response = await comment(6);
+    expect(response.headers['content-type']).toContain('application/x-ndjson');
+    expect(events(response.body)).toEqual([
+      { type: 'done', text: 'Nf6 leaves f7 to Qxf7#.', source: 'llm' },
+    ]);
+    expect(prompts[0]).toContain('Nf6');
+    expect(prompts).toHaveLength(1);
+  });
+
+  it('answers only the owner, for a stored move, with a coach', async () => {
+    const { comment } = await commented(null);
+    expect((await comment(6, 'eve-token')).statusCode).toBe(404);
+    expect((await comment(40)).statusCode).toBe(404);
+    const noCoach = await commented(null, false);
+    expect((await noCoach.comment(6)).statusCode).toBe(503);
   });
 });

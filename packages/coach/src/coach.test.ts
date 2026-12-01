@@ -114,6 +114,21 @@ describe('Coach.commentMove', () => {
     expect(requests).toHaveLength(0);
   });
 
+  it('asks the model about a move even when a template fits', async () => {
+    const { model, requests } = fakeModel(['Nf3 develops and attacks e5.']);
+    const report = buildMoveReport({
+      fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      played: 'g1f3',
+      linesBefore: [{ moves: ['g1f3'], score: { cp: 30 } }],
+      linesAfter: [{ moves: ['b8c6'], score: { cp: -30 } }],
+    })!;
+    expect(await coach(model).reviewMove(report, 'player', options)).toEqual({
+      text: 'Nf3 develops and attacks e5.',
+      source: 'llm',
+    });
+    expect(requests).toHaveLength(1);
+  });
+
   it('falls back to the facts without a model, on refusal or over budget', async () => {
     expect((await coach(null).commentMove(forkReport(), 'player', options)).source).toBe('facts');
     const refusing = fakeModel(['no'], true).model;

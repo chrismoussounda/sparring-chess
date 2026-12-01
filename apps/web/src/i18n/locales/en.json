@@ -470,6 +470,12 @@
       "won": "Costs nothing in a won game, but would in an even one",
       "lost": "Already lost, but this makes it harder to hold"
     },
+    "comment": {
+      "ask": "Ask the coach about this move",
+      "writing": "The coach is writing…",
+      "facts": "The AI coach is not available right now or today's limit is reached: this comes from the engine alone.",
+      "failed": "The coach could not answer."
+    },
     "back": "Games of {{player}}",
     "players": "Players",
     "unknown": "This game does not exist.",

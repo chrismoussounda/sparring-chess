@@ -1,4 +1,9 @@
-import type { SummaryGame } from '@sparring/coach';
+import {
+  buildMoveReport,
+  type EngineLine,
+  type MoveReport,
+  type SummaryGame,
+} from '@sparring/coach';
 import type { Analysis, GameDetailRow, GameListRow, MistakeRow, PuzzleRow } from '@sparring/db';
 import type {
   GameDetail,
@@ -124,4 +129,17 @@ export function summaryGame(game: GameDetailRow): SummaryGame {
       classification: m.classification as MoveClass,
     })),
   };
+}
+
+/** The report of a stored move, from the lines saved before and after it. */
+export function moveReport(game: GameDetailRow, ply: number): MoveReport | null {
+  const row = game.analyses.find((a) => a.ply === ply);
+  if (!row) return null;
+  const next = game.analyses.find((a) => a.ply === ply + 1);
+  return buildMoveReport({
+    fen: row.fen,
+    played: row.moveUci,
+    linesBefore: row.multipv as EngineLine[],
+    linesAfter: (next?.multipv as EngineLine[] | undefined) ?? [],
+  });
 }

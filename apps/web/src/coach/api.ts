@@ -26,6 +26,14 @@ export async function askCoach(
     body: JSON.stringify(body),
     signal,
   });
+  return (await readCoachStream(response, onDelta)).text;
+}
+
+/** Reads a coach answer sent as one JSON event per line. */
+export async function readCoachStream(
+  response: Response,
+  onDelta: (text: string) => void,
+): Promise<{ text: string; source: string }> {
   if (!response.ok || !response.body) throw new Error(`coach ${response.status}`);
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
@@ -39,7 +47,7 @@ export async function askCoach(
       if (!line.trim()) continue;
       const event = JSON.parse(line) as AskEvent;
       if (event.type === 'delta') onDelta(event.text);
-      if (event.type === 'done') return event.text;
+      if (event.type === 'done') return event;
       if (event.type === 'error') throw new Error('coach error');
     }
   }
