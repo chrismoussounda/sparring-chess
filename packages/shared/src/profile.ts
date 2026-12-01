@@ -35,7 +35,7 @@ export interface FamilyStats {
   games: number;
 }
 
-export type WeaknessKind = 'allowed' | 'missed' | 'family' | 'opening' | 'time-trouble';
+export type WeaknessKind = 'allowed' | 'missed' | 'endgame' | 'family' | 'opening' | 'time-trouble';
 
 export interface Weakness {
   kind: WeaknessKind;

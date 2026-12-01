@@ -9,7 +9,7 @@ import {
   type TimeClassStats,
   type Weakness,
 } from '@sparring/shared';
-import { isIdeaMotif } from '@sparring/tactics';
+import { ENDGAME_MOTIFS, isIdeaMotif } from '@sparring/tactics';
 
 const TOP = 10;
 export const PROFILE_EVERY_GAMES = 10;
@@ -171,6 +171,8 @@ export function rankWeaknesses(
     for (const motif of new Set(m.missedMotifs)) {
       if (isIdeaMotif(motif)) add('missed', motif, m);
     }
+    const endgame = [...m.missedMotifs, ...m.allowedMotifs].find((t) => ENDGAME_MOTIFS.has(t));
+    if (endgame) add('endgame', endgame, m);
     add('family', m.familyId, m);
     familyGames.set(m.familyId, (familyGames.get(m.familyId) ?? new Set()).add(m.gameId));
     if (m.timeTrouble) add('time-trouble', '', m);

@@ -105,8 +105,18 @@ export const PLAIN_MOTIFS: ReadonlySet<string> = new Set<Motif>([
   'enPassant',
 ]);
 
+// These name the material left on the board, so a line and its refutation share them.
+export const ENDGAME_MOTIFS: ReadonlySet<string> = new Set<Motif>([
+  'pawnEndgame',
+  'queenEndgame',
+  'rookEndgame',
+  'bishopEndgame',
+  'knightEndgame',
+  'queenRookEndgame',
+]);
+
 export const isIdeaMotif = (motif: string) =>
-  !OUTCOME_MOTIFS.has(motif) && !PLAIN_MOTIFS.has(motif);
+  !OUTCOME_MOTIFS.has(motif) && !PLAIN_MOTIFS.has(motif) && !ENDGAME_MOTIFS.has(motif);
 
 /** python-chess piece type numbers; the original compares a piece value with one of these. */
 const PIECE_TYPE_NUMBER: Record<PieceType, number> = { p: 1, n: 2, b: 3, r: 4, q: 5, k: 6 };

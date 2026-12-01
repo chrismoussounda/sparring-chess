@@ -157,8 +157,12 @@ describe('factsSummary', () => {
     ]);
   });
 
-  it('names no idea for plain tags like castling', () => {
-    const castle = { ...fork, missedMotifs: ['castling', 'quietMove'], timeTrouble: false };
+  it('names no idea for plain or endgame tags', () => {
+    const castle = {
+      ...fork,
+      missedMotifs: ['castling', 'quietMove', 'rookEndgame'],
+      timeTrouble: false,
+    };
     expect(factsSummary({ ...game, mistakes: [castle] }, 'en')).toEqual([
       '21. Ke2 was a blunder: 21. Nc7+ was better.',
     ]);

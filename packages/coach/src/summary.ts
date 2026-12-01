@@ -5,7 +5,7 @@ import {
   type Phase,
   type Side,
 } from '@sparring/shared';
-import { PLAIN_MOTIFS, type Motif } from '@sparring/tactics';
+import { ENDGAME_MOTIFS, PLAIN_MOTIFS, type Motif } from '@sparring/tactics';
 import { systemPrompt, type PromptOptions } from './prompts.js';
 import { lineToSan, numberedLine } from './san.js';
 import { motifTerms } from './terms.js';
@@ -208,7 +208,7 @@ const FACTS = {
 
 const lessonTerms = (motifs: readonly string[], lang: Language) =>
   terms(
-    motifs.filter((motif) => !PLAIN_MOTIFS.has(motif)),
+    motifs.filter((motif) => !PLAIN_MOTIFS.has(motif) && !ENDGAME_MOTIFS.has(motif)),
     lang,
   );
 

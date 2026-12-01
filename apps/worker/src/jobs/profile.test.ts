@@ -131,6 +131,18 @@ describe('buildProfile', () => {
     ]);
   });
 
+  it('counts an endgame once per mistake, not as a missed or allowed idea', () => {
+    const rook = (gameId: string) =>
+      mistake(gameId, {
+        phase: 'endgame',
+        missedMotifs: ['rookEndgame', 'advantage'],
+        allowedMotifs: ['rookEndgame', 'crushing'],
+        familyId: `other|endgame|${gameId}`,
+      });
+    const { weaknesses } = buildProfile({ games, mistakes: [rook('w1'), rook('w2')] }, NOW);
+    expect(weaknesses).toEqual([{ kind: 'endgame', key: 'rookEndgame', count: 2, cost: 40 / 5 }]);
+  });
+
   it('flags an opening only after enough games in it', () => {
     const three = [...games, game('b3', { myColor: 'black', openingName: 'Sicilian Defense' })];
     const twice = [

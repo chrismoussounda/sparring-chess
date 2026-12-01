@@ -334,6 +334,7 @@
     "costHelp": "Chances de gain perdues à cause de ça, par partie analysée",
     "missed": "Manqué {{count}} fois",
     "allowed": "Subi {{count}} fois",
+    "endgameDetail": "{{count}} erreurs dans cette finale",
     "family": "{{motif}} en {{phase}}",
     "familyDetail": "Même type de position, {{count}} erreurs",
     "openingDetail": "Avec {{color}} : {{count}} erreurs dans l’ouverture",

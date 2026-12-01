@@ -12,6 +12,8 @@ function describe(t: TFunction, weakness: Weakness): { title: string; detail: st
     case 'missed':
     case 'allowed':
       return { title: motifName(t, key), detail: t(`profile.${kind}`, { count }) };
+    case 'endgame':
+      return { title: motifName(t, key), detail: t('profile.endgameDetail', { count }) };
     case 'family': {
       const [motif = '', phase = 'middlegame'] = key.split('|');
       return {

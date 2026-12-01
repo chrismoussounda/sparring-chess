@@ -334,6 +334,7 @@
     "costHelp": "Winning chances lost to it per analysed game",
     "missed": "Missed {{count}} times",
     "allowed": "Allowed {{count}} times",
+    "endgameDetail": "{{count}} mistakes in this endgame",
     "family": "{{motif}} in the {{phase}}",
     "familyDetail": "Same kind of position, {{count}} mistakes",
     "openingDetail": "As {{color}}: {{count}} mistakes in the opening",
