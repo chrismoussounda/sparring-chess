@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { Board } from '../components/board/Board.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { primaryButton } from '../components/ui.js';
+import { useMoveCheck } from '../engine/useMoveCheck.js';
 import { sanOf } from '../games/review.js';
 import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
@@ -18,6 +19,7 @@ import { useDevice } from '../players/device.js';
 import { fetchNextPuzzle, recordAttempt } from '../puzzles/api.js';
 import {
   boardUci,
+  checkedMove,
   playerMove,
   playerTurn,
   replyMove,
@@ -81,7 +83,15 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
   const { t, i18n } = useTranslation();
   const san = useSan();
   const queryClient = useQueryClient();
-  const [state, setState] = useState<PuzzleState>(() => startPuzzle(puzzle.fen));
+  const [stored, setState] = useState<PuzzleState>(() => startPuzzle(puzzle.fen));
+  const check = useMoveCheck(
+    playerTurn(stored) ? stored.fen : (stored.before?.fen ?? null),
+    stored.outcome === 'checking' ? stored.fen : null,
+  );
+  const state = useMemo(
+    () => (check ? checkedMove(stored, puzzle, check.best, check.played) : stored),
+    [stored, check, puzzle],
+  );
   const [started] = useState(() => Date.now());
   const color: Side = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black';
   const chess = useMemo(() => new Chess(state.fen), [state.fen]);
@@ -95,6 +105,7 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
   }, [state.lastMove]);
 
   useEffect(() => {
+    if (state.outcome === 'checking') return;
     if (state.outcome !== 'playing') {
       playSound('notify');
       mutate(state.outcome === 'solved');
@@ -107,10 +118,11 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
 
   const onMove = (from: string, to: string) => {
     const uci = boardUci(state.fen, from, to, puzzle.line[state.index]);
-    setState((s) => playerMove(s, puzzle.line, uci));
+    setState((s) => playerMove(s, puzzle, uci));
   };
 
   const expected = puzzle.line[state.index];
+  const finished = state.outcome === 'solved' || state.outcome === 'failed';
   const shapes =
     state.outcome === 'failed' && state.wrong && expected
       ? [arrow(state.wrong, 'red'), arrow(expected, 'green')]
@@ -154,15 +166,34 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
         >
           {state.outcome === 'playing' ? (
             <>
-              <p className="font-semibold">{t(`puzzles.find.${color}`)}</p>
+              <p className="font-semibold">
+                {puzzle.goal
+                  ? t(`puzzles.goal.${puzzle.goal}`, { count: puzzle.mateIn ?? 0 })
+                  : t(`puzzles.find.${color}`)}
+              </p>
+              {puzzle.lost && (
+                <p className="text-sm text-amber-700 dark:text-amber-400">{t('puzzles.lost')}</p>
+              )}
               <p className="text-sm text-stone-500">
+                {puzzle.goal && `${t(`puzzles.toPlay.${color}`)} `}
                 {t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}
               </p>
             </>
+          ) : state.outcome === 'checking' ? (
+            <p className="text-stone-500">{t('puzzles.checking')}</p>
           ) : state.outcome === 'solved' ? (
-            <p className="font-semibold text-emerald-700 dark:text-emerald-400">
-              {t('puzzles.solved')}
-            </p>
+            <>
+              <p className="font-semibold text-emerald-700 dark:text-emerald-400">
+                {t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved')}
+              </p>
+              {state.preferred && (
+                <p className="text-sm">
+                  {t('puzzles.preferred', {
+                    move: san(sanOf(state.preferred.fen, state.preferred.uci)),
+                  })}
+                </p>
+              )}
+            </>
           ) : (
             <>
               <p className="font-semibold text-red-600 dark:text-red-400">{t('puzzles.failed')}</p>
@@ -173,7 +204,7 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
               )}
             </>
           )}
-          {state.outcome !== 'playing' && ideas.length > 0 && (
+          {finished && ideas.length > 0 && (
             <p className="text-sm text-stone-500">
               {t('puzzles.idea', { ideas: ideas.join(', ') })}
             </p>
@@ -192,7 +223,7 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
           )}
         </section>
 
-        {state.outcome !== 'playing' && (
+        {finished && (
           <button
             type="button"
             className={primaryButton}

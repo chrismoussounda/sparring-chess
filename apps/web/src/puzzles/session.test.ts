@@ -1,30 +1,89 @@
 import { describe, expect, it } from 'vitest';
-import { boardUci, playerMove, playerTurn, replyMove, startPuzzle } from './session.js';
+import {
+  boardUci,
+  checkedMove,
+  playerMove,
+  playerTurn,
+  replyMove,
+  startPuzzle,
+} from './session.js';
 
 // Scholar's mate set-up: White mates with Qxf7.
 const FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
 const FORK = '4k3/8/8/8/8/8/1r3N2/4K3 w - - 0 1';
+const only = (...line: string[]) => ({ line, steps: [] });
 
 describe('puzzle session', () => {
   it('solves on the expected move or any mate', () => {
-    const solved = playerMove(startPuzzle(FEN), ['h5f7'], 'h5f7');
+    const solved = playerMove(startPuzzle(FEN), only('h5f7'), 'h5f7');
     expect(solved).toMatchObject({ outcome: 'solved', index: 1, lastMove: ['h5', 'f7'] });
-    expect(playerMove(startPuzzle(FEN), ['c4f7'], 'h5f7').outcome).toBe('solved');
+    expect(playerMove(startPuzzle(FEN), only('c4f7'), 'h5f7').outcome).toBe('solved');
   });
 
   it('fails on another move and keeps the position', () => {
-    const failed = playerMove(startPuzzle(FEN), ['h5f7'], 'h5h4');
+    const failed = playerMove(startPuzzle(FEN), only('h5f7'), 'h5h4');
     expect(failed).toMatchObject({ outcome: 'failed', wrong: 'h5h4', fen: FEN, index: 0 });
   });
 
   it('plays the reply before the next player move', () => {
     const line = ['f2d3', 'b2b1', 'd3c1'];
-    let state = playerMove(startPuzzle(FORK), line, 'f2d3');
+    let state = playerMove(startPuzzle(FORK), only(...line), 'f2d3');
     expect(state.outcome).toBe('playing');
     expect(playerTurn(state)).toBe(false);
     state = replyMove(state, line);
     expect(playerTurn(state)).toBe(true);
-    expect(playerMove(state, line, 'd3c1').outcome).toBe('solved');
+    expect(playerMove(state, only(...line), 'd3c1').outcome).toBe('solved');
+  });
+
+  it('accepts another listed move that keeps the result', () => {
+    const puzzle = {
+      line: ['f2d3'],
+      steps: [
+        [
+          { uci: 'f2d3', win: 60 },
+          { uci: 'e1d1', win: 58 },
+          { uci: 'e1f1', win: 40 },
+        ],
+      ],
+    };
+    expect(playerMove(startPuzzle(FORK), puzzle, 'e1d1')).toMatchObject({
+      outcome: 'solved',
+      preferred: { uci: 'f2d3', fen: FORK },
+      lastMove: ['e1', 'd1'],
+    });
+    expect(playerMove(startPuzzle(FORK), puzzle, 'e1f1')).toMatchObject({
+      outcome: 'failed',
+      wrong: 'e1f1',
+      fen: FORK,
+    });
+    expect(playerMove(startPuzzle(FORK), puzzle, 'f2h3').outcome).toBe('failed');
+  });
+
+  it('checks an unlisted move with a live evaluation', () => {
+    const puzzle = {
+      line: ['f2d3'],
+      steps: [
+        [
+          { uci: 'f2d3', win: 60 },
+          { uci: 'e1d1', win: 58 },
+        ],
+      ],
+    };
+    const checking = playerMove(startPuzzle(FORK), puzzle, 'f2h3');
+    expect(checking).toMatchObject({ outcome: 'checking', lastMove: ['f2', 'h3'] });
+    expect(checking.fen).not.toBe(FORK);
+    expect(playerTurn(checking)).toBe(false);
+    expect(checkedMove(checking, puzzle, 40, 36)).toMatchObject({
+      outcome: 'solved',
+      preferred: { uci: 'f2d3', fen: FORK },
+      fen: checking.fen,
+    });
+    expect(checkedMove(checking, puzzle, 40, 30)).toMatchObject({
+      outcome: 'failed',
+      wrong: 'f2h3',
+      fen: FORK,
+      index: 0,
+    });
   });
 
   it('builds promotions from board moves', () => {

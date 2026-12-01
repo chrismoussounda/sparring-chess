@@ -531,6 +531,22 @@
       "white": "Find the best move for White",
       "black": "Find the best move for Black"
     },
+    "toPlay": {
+      "white": "White to play.",
+      "black": "Black to play."
+    },
+    "goal": {
+      "mate_one": "Mate in one.",
+      "mate_other": "Mate in {{count}}.",
+      "material": "Win material.",
+      "advantage": "Keep your advantage.",
+      "equality": "Keep the balance.",
+      "defend": "Defend: find the move that holds best."
+    },
+    "lost": "Already lost: resist as long as you can.",
+    "checking": "Checking your move…",
+    "goodToo": "Good too!",
+    "preferred": "The engine preferred {{move}}.",
     "played": "In the game you played {{move}}.",
     "solved": "Well found!",
     "failed": "Not this one.",

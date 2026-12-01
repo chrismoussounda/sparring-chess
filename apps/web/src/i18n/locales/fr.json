@@ -531,6 +531,22 @@
       "white": "Trouve le meilleur coup pour les Blancs",
       "black": "Trouve le meilleur coup pour les Noirs"
     },
+    "toPlay": {
+      "white": "Trait aux Blancs.",
+      "black": "Trait aux Noirs."
+    },
+    "goal": {
+      "mate_one": "Mat en un coup.",
+      "mate_other": "Mat en {{count}} coups.",
+      "material": "Gagne du matériel.",
+      "advantage": "Garde ton avantage.",
+      "equality": "Garde l’équilibre.",
+      "defend": "Défends-toi : trouve le coup qui tient le mieux."
+    },
+    "lost": "Déjà perdu : résiste le plus longtemps possible.",
+    "checking": "Vérification de ton coup…",
+    "goodToo": "Bien joué aussi !",
+    "preferred": "Le moteur préférait {{move}}.",
     "played": "Dans la partie, tu as joué {{move}}.",
     "solved": "Bien trouvé !",
     "failed": "Ce n’est pas ça.",
