@@ -83,10 +83,23 @@ describe('explainMove', () => {
       }),
     ).toMatchObject({
       kind: 'misses',
-      line: ['Rxd5'],
+      line: ['Rxd5', 'Kb7'],
       pawns: 3,
       piece: { type: 'n', square: 'd5' },
     });
+  });
+
+  it('does not call a plain trade a hanging piece', () => {
+    const result = explain({
+      fen: 'r1bqkb1r/pppp1ppp/2n2n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R b KQkq - 0 5',
+      played: 'c6d4',
+      linesBefore: [
+        line('f8b4 d4c6 b7c6 f1d3 e8g8 e1g1 d7d5 e4d5 c6d5 d1f3', { cp: -16 }),
+        line('f6e4 c3e4 d8e7 f1d3 c6d4 e1g1 d7d5 e4g5 d4e6 f1e1', { cp: -30 }),
+      ],
+      linesAfter: [line('d1d4 d7d6 c1f4 f8e7 f2f3 c8e6 e1c1 e8g8 c1b1 f6d7', { cp: 110 })],
+    });
+    expect(result?.motif).not.toBe('hangingPiece');
   });
 
   it('gives a missed mate and an allowed mate with their lines', () => {

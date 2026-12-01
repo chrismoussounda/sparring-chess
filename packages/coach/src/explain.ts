@@ -9,6 +9,8 @@ const MIN_PAWNS = 1;
 const SETTLED_PLIES = [5, 7];
 const IDEA_PLIES = 5;
 const BEST_PLIES = 3;
+/** Shown even when the material settles sooner, so the reader sees why it cannot be won back. */
+const MIN_PLIES = 3;
 
 /**
  * The mover's material after each odd prefix of `line` (and the whole line when it ends early),
@@ -60,13 +62,14 @@ function losesExplanation(report: MoveReport, side: Color): MoveExplanation | nu
   const { played, lost, gained } = changes(report, side);
   const loss = settled(played, (n) => Math.min(lost(n), lost(n) + gained(n)));
   if (!loss || loss.plies < 2) return null;
-  const replies = loss.plies % 2 === 1 ? loss.plies - 2 : loss.plies - 1;
+  const settledReplies = loss.plies % 2 === 1 ? loss.plies - 2 : loss.plies - 1;
+  const replies = Math.max(settledReplies, MIN_PLIES);
   return {
     kind: 'loses',
     line: report.reply.slice(0, replies),
     motif: report.replyMotifs.find(isIdeaMotif) ?? null,
     pawns: loss.pawns,
-    piece: lostPiece(capturesOf(report.fen, played.slice(0, replies + 1)), side),
+    piece: lostPiece(capturesOf(report.fen, played.slice(0, settledReplies + 1)), side),
   };
 }
 
@@ -78,12 +81,15 @@ function missesExplanation(report: MoveReport, side: Color): MoveExplanation | n
   const opponent: Color = side === 'w' ? 'b' : 'w';
   return {
     kind: 'misses',
-    line: line.slice(0, gain.plies),
+    line: line.slice(0, Math.max(gain.plies, MIN_PLIES)),
     motif: report.bestMotifs.find(isIdeaMotif) ?? null,
     pawns: gain.pawns,
     piece: lostPiece(capturesOf(report.fen, line.slice(0, gain.plies)), opponent),
   };
 }
+
+/** Without material changing hands, a hanging piece in the line is only one side of a trade. */
+const isMoveIdea = (motif: string) => isIdeaMotif(motif) && motif !== 'hangingPiece';
 
 /** Why a move is worse than the engine's best, from what the lines show. */
 export function explainMove(report: MoveReport): MoveExplanation | null {
@@ -94,12 +100,12 @@ export function explainMove(report: MoveReport): MoveExplanation | null {
   const byMaterial = losesExplanation(report, side) ?? missesExplanation(report, side);
   if (byMaterial) return byMaterial;
 
-  const allowed = report.replyMotifs.find(isIdeaMotif);
+  const allowed = report.replyMotifs.find(isMoveIdea);
   if (allowed) {
     const line = report.reply.slice(0, IDEA_PLIES);
     return { kind: 'allows', line, motif: allowed, pawns: 0, piece: null };
   }
-  const missed = report.bestMotifs.find(isIdeaMotif);
+  const missed = report.bestMotifs.find(isMoveIdea);
   if (missed) {
     const line = report.bestLine.slice(0, IDEA_PLIES);
     return { kind: 'missesIdea', line, motif: missed, pawns: 0, piece: null };
