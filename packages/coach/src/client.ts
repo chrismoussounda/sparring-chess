@@ -21,7 +21,8 @@ export interface CoachModel {
   complete(request: CoachRequest, onText?: (delta: string) => void): Promise<CoachReply>;
 }
 
-const MAX_TOKENS = 4096;
+// Thinking at medium effort counts toward the limit: 4096 left French step answers cut off or empty.
+const MAX_TOKENS = 16000;
 /** Models that accept the server-side fallback on a refusal. */
 const FALLBACK_MODELS = /^claude-(fable-5-[12]|opus-5(-5)?|sonnet-5-5)$/;
 
