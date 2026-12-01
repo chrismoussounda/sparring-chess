@@ -3,7 +3,7 @@ import { isIdeaMotif } from '@sparring/tactics';
 import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { formatClock } from '../games/clock.js';
+import { formatDuration } from '../games/clock.js';
 import { motifName } from '../i18n/motifs.js';
 import { sessionRounds, type Result, type Round } from '../puzzles/rounds.js';
 import { relativeTime } from '../puzzles/time.js';
@@ -118,8 +118,8 @@ export function SessionSummary({
           </ul>
           <p className="text-sm text-stone-500">
             {t('puzzles.session.time', {
-              total: formatClock(totals.timeMs),
-              each: formatClock(totals.timeMs / Math.max(attempts.length, 1)),
+              total: formatDuration(totals.timeMs),
+              each: formatDuration(totals.timeMs / Math.max(attempts.length, 1)),
             })}
           </p>
           {toWork.length > 0 && (

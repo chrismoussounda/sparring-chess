@@ -1,13 +1,18 @@
 import { baseTimeMs, incrementMs, TIME_TROUBLE_SHARE, type MoveView } from '@sparring/shared';
 
-export function formatClock(ms: number) {
-  const tenths = ms < 10_000;
-  const total = tenths ? ms / 1000 : Math.floor(ms / 1000);
+/** A time spent, in whole seconds: tenths belong to a running clock only. */
+export function formatDuration(ms: number) {
+  const total = Math.round(ms / 1000);
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
-  const seconds = total % 60;
-  const ss = tenths ? seconds.toFixed(1).padStart(4, '0') : String(seconds).padStart(2, '0');
+  const ss = String(total % 60).padStart(2, '0');
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${ss}` : `${minutes}:${ss}`;
+}
+
+export function formatClock(ms: number) {
+  return ms < 10_000
+    ? `0:${(ms / 1000).toFixed(1).padStart(4, '0')}`
+    : formatDuration(Math.floor(ms / 1000) * 1000);
 }
 
 /** The clock after each ply of a live game, or nothing for daily games and games without clocks. */
