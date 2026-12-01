@@ -3,6 +3,7 @@ import {
   isPromotionMove,
   legalDests,
   pickLanguage,
+  type CoachStep,
   type GameDetail,
   type Side,
 } from '@sparring/shared';
@@ -28,6 +29,7 @@ import { useAnalysis } from '../engine/useAnalysis.js';
 import { fetchGame, summarizeGame } from '../games/api.js';
 import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
 import { explanationText } from '../games/explain.js';
+import { stepShapes } from '../games/steps.js';
 import { exploredFen, playOn, type Exploration } from '../games/explore.js';
 import { clocksOf, troubleBelowMs } from '../games/clock.js';
 import { whiteCurve } from '../games/graph.js';
@@ -76,11 +78,13 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   const search = useSearch({ from: '/games/$id' });
   const [ply, setPly] = useState(() => Math.min(search.ply ?? 0, review.moves.length));
   const [exploration, setExploration] = useState<Exploration | null>(null);
+  const [step, setStep] = useState<CoachStep | null>(null);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [orientation, setOrientation] = useState<Side>(game.myColor);
   const boardRef = useRef<HTMLDivElement>(null);
   const last = review.moves.length;
-  const fen = exploration ? exploredFen(exploration) : fenAt(review, ply);
+  const shown = exploration ? null : step;
+  const fen = shown ? shown.fen : exploration ? exploredFen(exploration) : fenAt(review, ply);
   const move = exploration
     ? exploration.moves[exploration.index - 1]
     : ply > 0
@@ -113,17 +117,19 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
     view && (isError(view.classification) || view.note) && view.bestMove !== view.uci
       ? view.bestMove
       : null;
-  const shapes: DrawShape[] = engineMove
-    ? [
-        {
-          orig: engineMove.slice(0, 2) as Key,
-          dest: engineMove.slice(2, 4) as Key,
-          brush: 'paleGreen',
-        },
-      ]
-    : missed
-      ? [{ orig: missed.slice(0, 2) as Key, dest: missed.slice(2, 4) as Key, brush: 'green' }]
-      : [];
+  const shapes: DrawShape[] = shown
+    ? stepShapes(shown)
+    : engineMove
+      ? [
+          {
+            orig: engineMove.slice(0, 2) as Key,
+            dest: engineMove.slice(2, 4) as Key,
+            brush: 'paleGreen',
+          },
+        ]
+      : missed
+        ? [{ orig: missed.slice(0, 2) as Key, dest: missed.slice(2, 4) as Key, brush: 'green' }]
+        : [];
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
@@ -150,8 +156,16 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             turn={turn}
             movable={trying ? turn : undefined}
             dests={trying ? legalDests(chess) : NO_DESTS}
-            lastMove={move ? [move.from, move.to] : undefined}
-            check={move ? /[+#]/.test(move.san) : false}
+            lastMove={
+              shown
+                ? shown.lastMove
+                  ? [shown.lastMove.slice(0, 2), shown.lastMove.slice(2, 4)]
+                  : undefined
+                : move
+                  ? [move.from, move.to]
+                  : undefined
+            }
+            check={shown ? chess.inCheck() : move ? /[+#]/.test(move.san) : false}
             shapes={shapes}
             onMove={onMove}
           />
@@ -224,6 +238,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             exploration={exploration}
             analysis={analysis}
             onExplore={explore}
+            onStep={setStep}
           />
         )}
         {exploration && (

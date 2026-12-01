@@ -526,7 +526,10 @@
       "ask": "Demande au coach d’expliquer ce coup",
       "writing": "Le coach écrit…",
       "facts": "Le coach IA n’est pas disponible ou la limite du jour est atteinte : ce texte vient du moteur seul.",
-      "failed": "Le coach n’a pas pu répondre."
+      "failed": "Le coach n’a pas pu répondre.",
+      "step": "Étape {{n}} sur {{total}}",
+      "back": "Retour",
+      "next": "Suivant"
     },
     "title": "Revue de partie",
     "back": "Parties de {{player}}",

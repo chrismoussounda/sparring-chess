@@ -1,6 +1,12 @@
-import { pickLanguage, type GameDetail, type PlayedMove, type Side } from '@sparring/shared';
+import {
+  pickLanguage,
+  type CoachStep,
+  type GameDetail,
+  type PlayedMove,
+  type Side,
+} from '@sparring/shared';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { formatScore, whiteScore } from '../engine/evaluation.js';
@@ -25,6 +31,7 @@ interface Props {
   exploration: Exploration | null;
   analysis: PositionAnalysis | null;
   onExplore: (exploration: Exploration | null) => void;
+  onStep: (step: CoachStep | null) => void;
 }
 
 function Line({
@@ -62,7 +69,56 @@ function Line({
   );
 }
 
-function MoveComment({ gameId, ply }: { gameId: string; ply: number }) {
+function Steps({
+  steps,
+  onStep,
+}: {
+  steps: CoachStep[];
+  onStep: (step: CoachStep | null) => void;
+}) {
+  const { t } = useTranslation();
+  const [index, setIndex] = useState(0);
+  const step = steps[index]!;
+  useEffect(() => onStep(step), [step, onStep]);
+  useEffect(() => () => onStep(null), [onStep]);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs text-stone-500 dark:text-stone-400">
+        {t('review.comment.step', { n: index + 1, total: steps.length })}
+      </p>
+      <p aria-live="polite">{step.text}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          className={button}
+          disabled={index === 0}
+          onClick={() => setIndex(index - 1)}
+        >
+          {t('review.comment.back')}
+        </button>
+        <button
+          type="button"
+          className={button}
+          disabled={index === steps.length - 1}
+          onClick={() => setIndex(index + 1)}
+        >
+          {t('review.comment.next')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function MoveComment({
+  gameId,
+  ply,
+  onStep,
+}: {
+  gameId: string;
+  ply: number;
+  onStep: (step: CoachStep | null) => void;
+}) {
   const { t, i18n } = useTranslation();
   const prefs = usePrefs();
   const [text, setText] = useState('');
@@ -81,10 +137,13 @@ function MoveComment({ gameId, ply }: { gameId: string; ply: number }) {
     },
   });
   const answer = comment.data?.text ?? text;
+  const steps = comment.data?.steps;
 
   return (
     <div className="flex flex-col gap-1 rounded-md bg-sky-50 px-2 py-1.5 dark:bg-sky-950">
-      {answer ? (
+      {steps && steps.length > 0 ? (
+        <Steps steps={steps} onStep={onStep} />
+      ) : answer ? (
         <p aria-live="polite">{answer}</p>
       ) : (
         <button
@@ -108,7 +167,7 @@ function MoveComment({ gameId, ply }: { gameId: string; ply: number }) {
   );
 }
 
-export function MovePanel({ game, review, ply, exploration, analysis, onExplore }: Props) {
+export function MovePanel({ game, review, ply, exploration, analysis, onExplore, onStep }: Props) {
   const { t } = useTranslation();
   const san = useSan();
   const view = game.moves.find((m) => m.ply === ply);
@@ -192,7 +251,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore 
           })}
         </p>
       )}
-      {game.canEdit && <MoveComment key={ply} gameId={game.id} ply={ply} />}
+      {game.canEdit && <MoveComment key={ply} gameId={game.id} ply={ply} onStep={onStep} />}
 
       {best.length > 0 && (
         <div className="flex flex-col gap-1">

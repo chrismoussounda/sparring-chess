@@ -1,4 +1,4 @@
-import type { CoachTone, Language } from '@sparring/shared';
+import type { CoachStep, CoachTone, Language } from '@sparring/shared';
 import { API_BASE } from '../api.js';
 
 export interface AskBody {
@@ -11,7 +11,7 @@ export interface AskBody {
 
 type AskEvent =
   | { type: 'delta'; text: string }
-  | { type: 'done'; text: string; source: string }
+  | { type: 'done'; text: string; source: string; steps?: CoachStep[] }
   | { type: 'error' };
 
 /** Asks the coach outside a game; `onDelta` gets the answer as it is written. */
@@ -33,7 +33,7 @@ export async function askCoach(
 export async function readCoachStream(
   response: Response,
   onDelta: (text: string) => void,
-): Promise<{ text: string; source: string }> {
+): Promise<{ text: string; source: string; steps?: CoachStep[] }> {
   if (!response.ok || !response.body) throw new Error(`coach ${response.status}`);
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
