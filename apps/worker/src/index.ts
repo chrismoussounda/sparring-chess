@@ -94,7 +94,9 @@ const workers = [
         },
         job.data.playerId,
       ),
-    { connection, concurrency: config.ENGINE_POOL_BATCH },
+    // A restart during a game stalls the job; running it again only claims the next pending
+    // game, so a few stalls must not fail it and stop the player's analysis.
+    { connection, concurrency: config.ENGINE_POOL_BATCH, maxStalledCount: 10 },
   ),
   new Worker(QUEUES.profile, (job) => rebuildProfile(mistakes, job.data.playerId), {
     connection,
