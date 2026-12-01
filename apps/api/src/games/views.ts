@@ -1,3 +1,4 @@
+import type { SummaryGame } from '@sparring/coach';
 import type { Analysis, GameDetailRow, GameListRow, MistakeRow, PuzzleRow } from '@sparring/db';
 import type {
   GameDetail,
@@ -97,5 +98,22 @@ export function puzzleView(row: PuzzleRow): PuzzleView {
     timesFixed: row.timesFixed,
     opponent: playerIsWhite ? row.black : row.white,
     playedAt: row.playedAt.toISOString(),
+  };
+}
+
+export function summaryGame(game: GameDetailRow): SummaryGame {
+  const accuracy = { white: game.whiteAccuracy, black: game.blackAccuracy };
+  return {
+    myColor: game.myColor,
+    result: game.result as SummaryGame['result'],
+    opening: game.openingName,
+    accuracy: {
+      player: accuracy[game.myColor],
+      opponent: accuracy[game.myColor === 'white' ? 'black' : 'white'],
+    },
+    mistakes: game.mistakes.map((m) => ({
+      ...m,
+      classification: m.classification as MoveClass,
+    })),
   };
 }

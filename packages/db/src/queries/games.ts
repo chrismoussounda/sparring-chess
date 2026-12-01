@@ -1,7 +1,8 @@
-import { and, asc, count, desc, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import {
   analyses,
+  coachMessages,
   games,
   mistakeContexts,
   mistakes,
@@ -64,6 +65,11 @@ export interface PuzzleRow extends MistakeRow {
   black: string;
 }
 
+export interface SummaryRow {
+  lessons: string[];
+  createdAt: Date;
+}
+
 export interface PuzzleUpdate {
   success: boolean;
   timeMs: number;
@@ -81,6 +87,15 @@ export interface GameRepo {
   nextPuzzle(playerId: string, now: Date): Promise<PuzzleRow | null>;
   puzzle(playerId: string, mistakeId: string): Promise<PuzzleRow | null>;
   recordAttempt(playerId: string, mistakeId: string, update: PuzzleUpdate): Promise<void>;
+  summary(gameId: string, lang: string): Promise<SummaryRow | null>;
+  /** Lessons are stored one per line. */
+  saveSummary(
+    playerId: string,
+    gameId: string,
+    lang: string,
+    lessons: string[],
+  ): Promise<SummaryRow>;
+  summariesSince(playerId: string, since: Date): Promise<number>;
 }
 
 const listColumns = {
@@ -226,6 +241,41 @@ export function gameRepo(db: Db): GameRepo {
           })
           .where(eq(mistakeContexts.mistakeId, mistakeId));
       });
+    },
+    async summary(gameId, lang) {
+      const [row] = await db
+        .select({ text: coachMessages.text, createdAt: coachMessages.createdAt })
+        .from(coachMessages)
+        .where(
+          and(
+            eq(coachMessages.gameId, gameId),
+            eq(coachMessages.role, 'summary'),
+            eq(coachMessages.lang, lang),
+          ),
+        )
+        .orderBy(desc(coachMessages.createdAt))
+        .limit(1);
+      return row ? { lessons: row.text.split('\n'), createdAt: row.createdAt } : null;
+    },
+    async saveSummary(playerId, gameId, lang, lessons) {
+      const [row] = await db
+        .insert(coachMessages)
+        .values({ playerId, gameId, role: 'summary', lang, text: lessons.join('\n') })
+        .returning({ createdAt: coachMessages.createdAt });
+      return { lessons, createdAt: row!.createdAt };
+    },
+    async summariesSince(playerId, since) {
+      const [row] = await db
+        .select({ n: count() })
+        .from(coachMessages)
+        .where(
+          and(
+            eq(coachMessages.playerId, playerId),
+            eq(coachMessages.role, 'summary'),
+            gte(coachMessages.createdAt, since),
+          ),
+        );
+      return row?.n ?? 0;
     },
   };
 }

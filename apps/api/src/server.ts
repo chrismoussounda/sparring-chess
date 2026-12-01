@@ -74,6 +74,7 @@ const app = await buildApp(
     games: {
       games: gameRepo(db),
       players,
+      coach: { service: coach, summariesPerDay: config.COACH_SUMMARIES_PER_DAY },
       jobs: {
         analyse: async (playerId) => {
           await analysisQueue.add(
