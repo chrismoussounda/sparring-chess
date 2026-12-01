@@ -7,24 +7,33 @@ import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { repertoireRoutes } from './routes.js';
 
 function memoryRepertoire(): RepertoireRepo {
-  const rows = new Map<string, RepertoireMoveRow & { color: string; playerId: string }>();
+  const rows = new Map<
+    string,
+    RepertoireMoveRow & { color: string; playerId: string; card: unknown }
+  >();
   const key = (playerId: string, color: string, m: { position: string; uci: string }) =>
     `${playerId}|${color}|${m.position}|${m.uci}`;
   return {
     moves: async (playerId, color) =>
       [...rows.values()]
         .filter((r) => r.playerId === playerId && r.color === color)
-        .map(({ position, uci, san, own }) => ({ position, uci, san, own })),
+        .map(({ position, uci, san, own, card }) => ({ position, uci, san, own, card })),
     change: async (playerId, color, { remove, add }) => {
       for (const move of remove) rows.delete(key(playerId, color, move));
       let added = 0;
       for (const move of add) {
         const k = key(playerId, color, move);
         if (rows.has(k)) continue;
-        rows.set(k, { ...move, playerId, color });
+        rows.set(k, { ...move, playerId, color, card: null });
         added += 1;
       }
       return added;
+    },
+    review: async (playerId, color, review) => {
+      const row = rows.get(key(playerId, color, review));
+      if (!row?.own) return false;
+      row.card = review.card;
+      return true;
     },
   };
 }
@@ -118,5 +127,35 @@ describe('repertoire routes', () => {
       covered: 0.6,
       gaps: [{ kind: 'reply', move: { san: 'c5' }, share: 0.4 }],
     });
+  });
+
+  it('drills the most played reply first and schedules the answers', async () => {
+    const app = await setup();
+    await addLine(app, ['e2e4', 'c7c5', 'g1f3']);
+    await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
+    const due = await app.inject({ url: '/repertoire/due', headers: auth });
+    expect(due.json().white).toEqual({ due: 0, new: 3, total: 3 });
+
+    const learn = await app.inject({ url: '/repertoire/white/drill?mode=learn', headers: auth });
+    const lines = learn.json().lines as { moves: { san: string }[] }[];
+    expect(lines.map((line) => line.moves.map((m) => m.san).join(' '))).toEqual([
+      'e4 e5 Nf3',
+      'e4 c5 Nf3',
+    ]);
+
+    const answer = (payload: object) =>
+      app.inject({ method: 'POST', url: '/repertoire/white/drill', headers: auth, payload });
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
+    const saved = await answer({ position: start, uci: 'e2e4', result: 'missed', timeMs: 900 });
+    expect(saved.json().card.lapses).toBe(0);
+    expect(saved.json().card.reps).toBe(1);
+    expect(
+      (await answer({ position: afterE4, uci: 'e7e5', result: 'clean', timeMs: 1 })).statusCode,
+    ).toBe(404);
+    expect(
+      (await answer({ position: start, uci: 'e2e4', result: 'nope', timeMs: 1 })).statusCode,
+    ).toBe(400);
+    const after = await app.inject({ url: '/repertoire/due', headers: auth });
+    expect(after.json().white).toEqual({ due: 0, new: 2, total: 3 });
   });
 });

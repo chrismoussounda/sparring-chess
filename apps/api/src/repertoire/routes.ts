@@ -1,6 +1,15 @@
 import type { PlayerRepo, RepertoireRepo } from '@sparring/db';
 import {
+  drillAnswerSchema,
+  drillCounts,
+  drillGrade,
+  drillQuerySchema,
+  drillSession,
   lineMoves,
+  positionAfter,
+  positionKey,
+  replyShares,
+  reviewCard,
   pgnMoves,
   repertoireColorParamsSchema,
   repertoireCoverage,
@@ -8,10 +17,15 @@ import {
   repertoireLineSchema,
   repertoireRemoveSchema,
   unreachableMoves,
+  type CardMove,
+  type DrillAnswerResponse,
+  type ExplorerPosition,
   type RepertoireColor,
+  type RepertoireDue,
   type RepertoireImportResponse,
   type RepertoireMove,
   type RepertoireView,
+  type SrsCard,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -29,6 +43,37 @@ const coverageQuerySchema = z.object({
 });
 
 const keyOf = (move: { position: string; uci: string }) => `${move.position}|${move.uci}`;
+
+const START = positionKey('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+/** Explorer lookups per drill request: the queue is one request at a time, so keep it short. */
+const MAX_DRILL_LOOKUPS = 12;
+
+/** Opponent positions with several prepared replies, nearest to the start first. */
+function branchingPositions(moves: readonly RepertoireMove[]) {
+  const replies = new Map<string, number>();
+  for (const move of moves) {
+    if (!move.own) replies.set(move.position, (replies.get(move.position) ?? 0) + 1);
+  }
+  const order: string[] = [];
+  const seen = new Set([START]);
+  let frontier = [START];
+  while (frontier.length > 0) {
+    const next: string[] = [];
+    for (const position of frontier) {
+      if ((replies.get(position) ?? 0) > 1) order.push(position);
+      for (const move of moves) {
+        if (move.position !== position) continue;
+        const after = positionAfter(position, move.uci);
+        if (!seen.has(after)) {
+          seen.add(after);
+          next.push(after);
+        }
+      }
+    }
+    frontier = next;
+  }
+  return order;
+}
 
 export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, deps) => {
   const { repo } = deps;
@@ -64,9 +109,76 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     });
   }
 
+  const cardMoves = async (playerId: string, color: RepertoireColor): Promise<CardMove[]> =>
+    (await repo.moves(playerId, color)).map((move) => ({
+      position: move.position,
+      uci: move.uci,
+      san: move.san,
+      own: move.own,
+      card: (move.card as SrsCard | null) ?? null,
+    }));
+
   const view = async (playerId: string, color: RepertoireColor): Promise<RepertoireView> => ({
     color,
     moves: await repo.moves(playerId, color),
+  });
+
+  app.get('/repertoire/due', async (request, reply) => {
+    const playerId = await tokenPlayer(deps.players, request);
+    if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
+    const now = new Date();
+    const due: RepertoireDue = {
+      white: drillCounts(await cardMoves(playerId, 'white'), now),
+      black: drillCounts(await cardMoves(playerId, 'black'), now),
+    };
+    return due;
+  });
+
+  app.get('/repertoire/:color/drill', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const query = drillQuerySchema.safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: 'invalid query' });
+    const moves = await cardMoves(who.playerId, who.color);
+    const stats = new Map<string, ExplorerPosition>();
+    const { explorer } = deps;
+    if (explorer) {
+      for (const position of branchingPositions(moves).slice(0, MAX_DRILL_LOOKUPS)) {
+        const found = await explorer
+          .position({ db: 'lichess', fen: `${position} 0 1`, rating: query.data.rating })
+          .catch(() => null);
+        if (found) stats.set(position, found);
+      }
+    }
+    return drillSession(
+      query.data.mode,
+      moves,
+      replyShares(moves, (position) => stats.get(position)),
+      new Date(),
+    );
+  });
+
+  app.post('/repertoire/:color/drill', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const body = drillAnswerSchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid answer' });
+    const { position, uci, result, timeMs } = body.data;
+    const move = (await cardMoves(who.playerId, who.color)).find(
+      (m) => m.own && m.position === position && m.uci === uci,
+    );
+    if (!move) return reply.code(404).send({ error: 'unknown move' });
+    const card = reviewCard(move.card, drillGrade(result), new Date());
+    await repo.review(who.playerId, who.color, {
+      position,
+      uci,
+      card,
+      success: result !== 'missed',
+      hints: result === 'hinted' ? 1 : 0,
+      timeMs,
+    });
+    const answer: DrillAnswerResponse = { card };
+    return answer;
   });
 
   app.get('/repertoire/:color', async (request, reply) => {
