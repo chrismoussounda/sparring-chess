@@ -5,11 +5,12 @@ import { Link } from '@tanstack/react-router';
 import { Chess } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
+import type { Square } from 'chess.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Board } from '../components/board/Board.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { primaryButton } from '../components/ui.js';
+import { button, primaryButton } from '../components/ui.js';
 import { useMoveCheck } from '../engine/useMoveCheck.js';
 import { sanOf } from '../games/review.js';
 import { motifName } from '../i18n/motifs.js';
@@ -29,6 +30,7 @@ import {
 import { playSound } from '../sound.js';
 
 const REPLY_MS = 500;
+const HINT_LADDER = ['idea', 'piece', 'move'] as const;
 
 const arrow = (uci: string, brush: string): DrawShape => ({
   orig: uci.slice(0, 2) as Key,
@@ -93,10 +95,14 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
     [stored, check, puzzle],
   );
   const [started] = useState(() => Date.now());
+  // Only the first try is scheduled; a retry right after is practice, like Chessable's.
+  const [tries, setTries] = useState(0);
+  const [hint, setHint] = useState({ index: 0, level: 0, used: 0 });
   const color: Side = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black';
   const chess = useMemo(() => new Chess(state.fen), [state.fen]);
   const attempt = useMutation({
-    mutationFn: (success: boolean) => recordAttempt(puzzle.id, success, Date.now() - started),
+    mutationFn: ({ success, hints }: { success: boolean; hints: number }) =>
+      recordAttempt(puzzle.id, success, Date.now() - started, hints),
   });
   const { mutate } = attempt;
 
@@ -108,13 +114,13 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
     if (state.outcome === 'checking') return;
     if (state.outcome !== 'playing') {
       playSound('notify');
-      mutate(state.outcome === 'solved');
+      if (tries === 0) mutate({ success: state.outcome === 'solved', hints: hint.used });
       return;
     }
     if (playerTurn(state)) return;
     const timer = setTimeout(() => setState((s) => replyMove(s, puzzle.line)), REPLY_MS);
     return () => clearTimeout(timer);
-  }, [state, puzzle.line, mutate]);
+  }, [state, puzzle.line, mutate, tries, hint.used]);
 
   const onMove = (from: string, to: string) => {
     const uci = boardUci(state.fen, from, to, puzzle.line[state.index]);
@@ -123,11 +129,28 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
 
   const expected = puzzle.line[state.index];
   const finished = state.outcome === 'solved' || state.outcome === 'failed';
-  const shapes =
+  const ideas = puzzle.motifs.filter(isIdeaMotif).map((m) => motifName(t, m));
+  // The ladder of Lichess and chess.com hints (piece, then move), with the idea first.
+  const ladder = state.index === 0 && ideas.length > 0 ? HINT_LADDER : HINT_LADDER.slice(1);
+  const level = hint.index === state.index ? hint.level : 0;
+  const shown = ladder.slice(0, level);
+  const piece = expected && chess.get(expected.slice(0, 2) as Square);
+  const shapes: DrawShape[] =
     state.outcome === 'failed' && state.wrong && expected
       ? [arrow(state.wrong, 'red'), arrow(expected, 'green')]
-      : [];
-  const ideas = puzzle.motifs.filter(isIdeaMotif).map((m) => motifName(t, m));
+      : playerTurn(state) && expected && shown.includes('move')
+        ? [arrow(expected, 'paleGreen')]
+        : playerTurn(state) && expected && shown.includes('piece')
+          ? [{ orig: expected.slice(0, 2) as Key, brush: 'yellow' }]
+          : [];
+  const askHint = () =>
+    setHint((h) => ({ index: state.index, level: level + 1, used: h.used + 1 }));
+  const retry = () => {
+    setState(startPuzzle(puzzle.fen));
+    setHint({ index: 0, level: 0, used: 0 });
+    setTries((n) => n + 1);
+  };
+  const repeated = state.index === 0 && state.wrong === puzzle.played;
   const nextIn = attempt.data && relativeTime(attempt.data.nextDueAt, i18n.language);
 
   return (
@@ -178,6 +201,22 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
                 {puzzle.goal && `${t(`puzzles.toPlay.${color}`)} `}
                 {t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}
               </p>
+              {playerTurn(state) &&
+                expected &&
+                shown.map((step) => (
+                  <p key={step} className="text-sm">
+                    {step === 'idea'
+                      ? t('puzzles.hintIdea', { ideas: ideas.join(', ') })
+                      : step === 'piece' && piece
+                        ? t('hints.piece', { piece: t(`hints.pieces.${piece.type}`) })
+                        : t('hints.best', { san: san(sanOf(state.fen, expected)) })}
+                  </p>
+                ))}
+              {playerTurn(state) && level < ladder.length && (
+                <button type="button" className={`${button} self-start`} onClick={askHint}>
+                  {t(level === 0 ? 'hints.button' : 'hints.more')}
+                </button>
+              )}
             </>
           ) : state.outcome === 'checking' ? (
             <p className="text-stone-500">{t('puzzles.checking')}</p>
@@ -197,6 +236,7 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
           ) : (
             <>
               <p className="font-semibold text-red-600 dark:text-red-400">{t('puzzles.failed')}</p>
+              <p className="text-sm">{t(repeated ? 'puzzles.sameMove' : 'puzzles.otherMove')}</p>
               {expected && (
                 <p className="text-sm">
                   {t('puzzles.solution', { move: san(sanOf(state.fen, expected)) })}
@@ -209,7 +249,13 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
               {t('puzzles.idea', { ideas: ideas.join(', ') })}
             </p>
           )}
-          {attempt.data && (
+          {finished && hint.used > 0 && (
+            <p className="text-sm text-stone-500">{t('hints.used', { count: hint.used })}</p>
+          )}
+          {finished && tries > 0 && (
+            <p className="text-sm text-stone-500">{t('puzzles.practice')}</p>
+          )}
+          {finished && attempt.data && (
             <p className="text-sm text-stone-500">
               {attempt.data.status === 'fixed'
                 ? t('puzzles.fixed')
@@ -223,6 +269,11 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
           )}
         </section>
 
+        {finished && (
+          <button type="button" className={button} onClick={retry}>
+            {t('puzzles.retry')}
+          </button>
+        )}
         {finished && (
           <button
             type="button"

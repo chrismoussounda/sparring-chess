@@ -555,6 +555,11 @@
     "fixed": "Corrigé : tu l’as trouvé trois fois de suite.",
     "next": "De retour {{when}}.",
     "saveFailed": "Ta réponse n’a pas pu être enregistrée.",
-    "nextPuzzle": "Exercice suivant"
+    "nextPuzzle": "Exercice suivant",
+    "hintIdea": "Cherche cette idée : {{ideas}}.",
+    "sameMove": "Le même coup que dans ta partie.",
+    "otherMove": "Un autre coup qui ne marche pas.",
+    "retry": "Réessayer",
+    "practice": "Entraînement : seul ton premier essai compte pour les révisions."
   }
 }

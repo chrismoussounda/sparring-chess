@@ -555,6 +555,11 @@
     "fixed": "Fixed: you found it three times in a row.",
     "next": "Back {{when}}.",
     "saveFailed": "Your answer could not be saved.",
-    "nextPuzzle": "Next puzzle"
+    "nextPuzzle": "Next puzzle",
+    "hintIdea": "Look for this idea: {{ideas}}.",
+    "sameMove": "The same move as in your game.",
+    "otherMove": "Another move that does not work.",
+    "retry": "Try again",
+    "practice": "Practice: only your first try counts for the schedule."
   }
 }
