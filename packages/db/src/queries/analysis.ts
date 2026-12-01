@@ -8,6 +8,7 @@ export interface PendingGame {
   id: string;
   pgn: string;
   myColor: 'white' | 'black';
+  timeControl: string | null;
 }
 
 export interface AnalysisStore {
@@ -31,7 +32,12 @@ export function analysisStore(db: Db): AnalysisStore {
     async claimNextGame(playerId) {
       return db.transaction(async (tx) => {
         const [next] = await tx
-          .select({ id: games.id, pgn: games.pgn, myColor: games.myColor })
+          .select({
+            id: games.id,
+            pgn: games.pgn,
+            myColor: games.myColor,
+            timeControl: games.timeControl,
+          })
           .from(games)
           .where(and(eq(games.playerId, playerId), eq(games.analysisStatus, 'pending')))
           .orderBy(desc(games.playedAt))

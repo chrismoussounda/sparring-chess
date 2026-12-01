@@ -83,7 +83,7 @@ describe('analyseNextGame', () => {
         const next = games.find((g) => status.get(g.id) === 'pending');
         if (!next) return null;
         status.set(next.id, 'running');
-        return { ...next, myColor: 'white' };
+        return { ...next, myColor: 'white', timeControl: null };
       },
       hasPendingGames: async () => [...status.values()].includes('pending'),
       saveAnalysis: async (id) => void (status.set(id, 'done'), saved.push(id)),

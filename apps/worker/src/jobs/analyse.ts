@@ -1,5 +1,5 @@
 import { buildMoveReport, type EngineLine, type MoveReport } from '@sparring/coach';
-import type { AnalysisRow, AnalysisStore } from '@sparring/db';
+import type { AnalysisRow, AnalysisStore, PendingGame } from '@sparring/db';
 import {
   gameAccuracy,
   negateScore,
@@ -112,7 +112,7 @@ export interface AnalyseDeps {
   provider: LinesProvider;
   depth: number;
   log: Logger;
-  onAnalysed?: (gameId: string, analysis: GameAnalysis) => Promise<void>;
+  onAnalysed?: (game: PendingGame, analysis: GameAnalysis) => Promise<void>;
 }
 
 /** Analyses one game per run, so every player's queue advances in turn. */
@@ -126,7 +126,7 @@ export async function analyseNextGame(deps: AnalyseDeps, playerId: string) {
       toRows(game.id, analysis, deps.depth),
       analysis.accuracy,
     );
-    await deps.onAnalysed?.(game.id, analysis);
+    await deps.onAnalysed?.(game, analysis);
   } catch (err) {
     deps.log.error({ err, gameId: game.id }, 'analysis failed');
     await deps.store.failGame(game.id);
