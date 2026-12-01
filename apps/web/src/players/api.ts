@@ -1,6 +1,15 @@
-import type { CreatePlayerResponse, PlayerView } from '@sparring/shared';
+import type {
+  CreatePlayerResponse,
+  GameListItem,
+  PlayerView,
+  ProfileResponse,
+  Side,
+  UploadGamesResponse,
+} from '@sparring/shared';
 import { API_BASE } from '../api.js';
 import { getDevice } from './device.js';
+
+export const GAMES_PAGE = 30;
 
 export class ApiError extends Error {
   constructor(readonly status: number) {
@@ -30,3 +39,18 @@ export const fetchPlayer = async (username: string) =>
 
 export const syncPlayer = (username: string) =>
   apiFetch(`/players/${encodeURIComponent(username)}/sync`, { method: 'POST' });
+
+export const fetchProfile = async (username: string) =>
+  (await apiFetch<ProfileResponse>(`/players/${encodeURIComponent(username)}/profile`))!;
+
+export async function fetchGames(username: string, before?: string) {
+  const query = new URLSearchParams({ player: username, limit: String(GAMES_PAGE) });
+  if (before) query.set('before', before);
+  return (await apiFetch<GameListItem[]>(`/games?${query}`))!;
+}
+
+export const uploadGames = async (pgn: string, color?: Side) =>
+  (await apiFetch<UploadGamesResponse>('/games', {
+    method: 'POST',
+    body: JSON.stringify({ pgn, ...(color && { color }) }),
+  }))!;

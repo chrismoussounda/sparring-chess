@@ -1,11 +1,15 @@
 import type { PlayerView } from '@sparring/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { GameList } from '../components/GameList.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { ProfileSection } from '../components/ProfileSection.js';
 import { button } from '../components/ui.js';
+import { UploadSheet } from '../components/UploadSheet.js';
 import { UsernameForm } from '../components/UsernameForm.js';
-import { ApiError, fetchPlayer, syncPlayer } from '../players/api.js';
+import { ApiError, fetchPlayer, fetchProfile, syncPlayer } from '../players/api.js';
 
 const POLL_MS = 4000;
 
@@ -25,7 +29,7 @@ export function PlayerPage() {
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-4 px-4 py-4">
       <PageHeader title={username} />
       {player.data ? (
-        <Progress player={player.data} />
+        <PlayerContent player={player.data} />
       ) : player.error instanceof ApiError && player.error.status === 404 ? (
         <section className="flex flex-col gap-3">
           <p>{t('player.unknown', { username })}</p>
@@ -40,9 +44,27 @@ export function PlayerPage() {
   );
 }
 
+function PlayerContent({ player }: { player: PlayerView }) {
+  const { analysed, failed } = player.games;
+  const profile = useQuery({
+    queryKey: ['profile', player.username, analysed],
+    queryFn: () => fetchProfile(player.username),
+    placeholderData: (previous) => previous,
+  });
+
+  return (
+    <>
+      <Progress player={player} />
+      {profile.data && <ProfileSection profile={profile.data.profile} />}
+      <GameList username={player.username} refreshKey={analysed + failed} />
+    </>
+  );
+}
+
 function Progress({ player }: { player: PlayerView }) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
+  const [uploading, setUploading] = useState(false);
   const sync = useMutation({
     mutationFn: () => syncPlayer(player.username),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['player', player.username] }),
@@ -109,7 +131,14 @@ function Progress({ player }: { player: PlayerView }) {
           </button>
         )}
       </div>
-      {!player.canEdit && <p className="text-xs text-stone-500">{t('player.viewOnly')}</p>}
+      {player.canEdit ? (
+        <button type="button" className={button} onClick={() => setUploading(true)}>
+          {t('upload.open')}
+        </button>
+      ) : (
+        <p className="text-xs text-stone-500">{t('player.viewOnly')}</p>
+      )}
+      {uploading && <UploadSheet username={player.username} onClose={() => setUploading(false)} />}
     </section>
   );
 }
