@@ -11,6 +11,8 @@ export interface PuzzleState {
   preferred?: { uci: string; fen: string };
   /** The position before a move the stored lines could not judge, to go back to if it fails. */
   before?: { fen: string; lastMove?: readonly [string, string]; uci: string };
+  /** A move taken back because the engine could not check it. */
+  unchecked?: string;
 }
 
 export interface PuzzleLines {
@@ -42,7 +44,8 @@ const stepOf = (puzzle: PuzzleLines, index: number) => puzzle.steps[index / 2] ?
 
 // Like Lichess puzzles, any mate counts, even when the engine line mates another way; like its
 // "Learn from your mistakes", so does any move that keeps the result.
-export function playerMove(state: PuzzleState, puzzle: PuzzleLines, uci: string): PuzzleState {
+export function playerMove(current: PuzzleState, puzzle: PuzzleLines, uci: string): PuzzleState {
+  const state = { ...current, unchecked: undefined };
   const moved = play(state.fen, uci);
   const expected = puzzle.line[state.index]!;
   if (uci === expected || moved.mate) {
@@ -95,6 +98,19 @@ export function checkedMove(
     index: state.index,
     outcome: 'failed',
     wrong: before.uci,
+  };
+}
+
+/** Takes back a `checking` move the engine could not check, so the player can try again. */
+export function uncheckedMove(state: PuzzleState): PuzzleState {
+  const { before } = state;
+  if (state.outcome !== 'checking' || !before) return state;
+  return {
+    fen: before.fen,
+    lastMove: before.lastMove,
+    index: state.index,
+    outcome: 'playing',
+    unchecked: before.uci,
   };
 }
 

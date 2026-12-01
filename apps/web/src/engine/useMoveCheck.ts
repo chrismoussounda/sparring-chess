@@ -4,6 +4,7 @@ import { browserEngine } from './worker.js';
 import type { BrowserEngine } from './browserEngine.js';
 
 const DEPTH = 16;
+const TIMEOUT_MS = 30_000;
 
 export interface MoveCheck {
   after: string;
@@ -20,33 +21,66 @@ async function winToMove(engine: BrowserEngine, fen: string) {
   return top ? winPercent(top.score) : 50;
 }
 
-const baselines = new Map<string, number>();
+const baselines = new Map<string, Promise<number | null>>();
+
+// Shared, so a move made before the search ends waits for it instead of starting it again.
+function baseline(engine: BrowserEngine, fen: string) {
+  let search = baselines.get(fen);
+  if (!search) {
+    search = winToMove(engine, fen);
+    baselines.set(fen, search);
+    void search.then((win) => {
+      if (win === null) baselines.delete(fen);
+    });
+  }
+  return search;
+}
 
 /**
  * Judges a move with the browser engine on both sides of it, because its lite network scores
  * positions apart from the server's engine. `before` alone is analysed ahead, while the player
- * thinks, so the check after the move only waits for one search.
+ * thinks, so the check after the move only waits for one search. `onUnavailable` is called when
+ * the engine gives no answer in time.
  */
-export function useMoveCheck(before: string | null, after: string | null): MoveCheck | null {
+export function useMoveCheck(
+  before: string | null,
+  after: string | null,
+  onUnavailable: () => void,
+): MoveCheck | null {
   const [result, setResult] = useState<MoveCheck | null>(null);
 
   useEffect(() => {
-    if (!before) return;
+    if (before) void baseline(browserEngine(), before);
+  }, [before]);
+
+  useEffect(() => {
+    if (!before || !after) return;
     let active = true;
+    let searching = false;
     const engine = browserEngine();
+    const fail = () => {
+      if (!active) return;
+      active = false;
+      onUnavailable();
+    };
+    const timer = setTimeout(fail, TIMEOUT_MS);
     void (async () => {
-      const best = baselines.get(before) ?? (await winToMove(engine, before));
-      if (!active || best === null) return;
-      baselines.set(before, best);
-      if (!after) return;
+      const best = await baseline(engine, before);
+      if (!active) return;
+      if (best === null) return fail();
+      searching = true;
       const reply = await winToMove(engine, after);
-      if (active && reply !== null) setResult({ after, best, played: 100 - reply });
+      if (!active) return;
+      if (reply === null) return fail();
+      clearTimeout(timer);
+      setResult({ after, best, played: 100 - reply });
     })();
     return () => {
       active = false;
-      engine.stop();
+      clearTimeout(timer);
+      if (searching) engine.stop();
     };
-  }, [before, after]);
+  }, [before, after, onUnavailable]);
 
   return result && result.after === after ? result : null;
 }

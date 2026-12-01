@@ -13,7 +13,7 @@ import { Chess } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
 import type { Square } from 'chess.js';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Board } from '../components/board/Board.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -36,6 +36,7 @@ import {
   checkedMove,
   materialBalance,
   playerMove,
+  uncheckedMove,
   playerTurn,
   replyMove,
   startPuzzle,
@@ -194,9 +195,11 @@ function Trainer({
   const san = useSan();
   const queryClient = useQueryClient();
   const [stored, setState] = useState<PuzzleState>(() => startPuzzle(puzzle.fen));
+  const onUnchecked = useCallback(() => setState(uncheckedMove), []);
   const check = useMoveCheck(
     playerTurn(stored) ? stored.fen : (stored.before?.fen ?? null),
     stored.outcome === 'checking' ? stored.fen : null,
+    onUnchecked,
   );
   const state = useMemo(
     () => (check ? checkedMove(stored, puzzle, check.best, check.played) : stored),
@@ -346,6 +349,11 @@ function Trainer({
                   ? t(`puzzles.goal.${puzzle.goal}`, { count: puzzle.mateIn ?? 0 })
                   : t(`puzzles.find.${color}`)}
               </p>
+              {state.unchecked && (
+                <p className="text-sm text-amber-700 dark:text-amber-400">
+                  {t('puzzles.unchecked')}
+                </p>
+              )}
               {puzzle.lost && (
                 <p className="text-sm text-amber-700 dark:text-amber-400">{t('puzzles.lost')}</p>
               )}

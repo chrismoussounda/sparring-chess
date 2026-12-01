@@ -587,6 +587,7 @@
     },
     "lost": "Already lost: resist as long as you can.",
     "checking": "Checking your move…",
+    "unchecked": "Could not check that move. Try again or ask for a hint.",
     "goodToo": "Good too!",
     "preferred": "The engine preferred {{move}}.",
     "showEngineMove": "Show the engine’s move",

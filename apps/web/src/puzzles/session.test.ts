@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   boardUci,
   checkedMove,
+  uncheckedMove,
   materialBalance,
   playerMove,
   playerTurn,
@@ -86,6 +87,20 @@ describe('puzzle session', () => {
       wrong: 'f2h3',
       fen: FORK,
       index: 0,
+    });
+  });
+
+  it('takes back a move the engine could not check', () => {
+    const puzzle = { line: ['f2d3'], steps: [[{ uci: 'f2d3', win: 60 }]] };
+    const checking = playerMove(startPuzzle(FORK), puzzle, 'f2h3');
+    const unchecked = uncheckedMove(checking);
+    expect(unchecked).toMatchObject({ fen: FORK, index: 0, outcome: 'playing', unchecked: 'f2h3' });
+    expect(playerTurn(unchecked)).toBe(true);
+    expect(uncheckedMove(unchecked)).toBe(unchecked);
+    expect(playerMove(unchecked, puzzle, 'f2d3').unchecked).toBeUndefined();
+    expect(playerMove(unchecked, puzzle, 'f2h3')).toMatchObject({
+      outcome: 'checking',
+      unchecked: undefined,
     });
   });
 
