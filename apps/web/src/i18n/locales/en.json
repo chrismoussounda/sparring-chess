@@ -560,6 +560,16 @@
     "sameMove": "The same move as in your game.",
     "otherMove": "Another move that does not work.",
     "retry": "Try again",
-    "practice": "Practice: only your first try counts for the schedule."
+    "practice": "Practice: only your first try counts for the schedule.",
+    "whyFails": "Why {{move}} fails",
+    "whyWorks": "Why {{move}} works",
+    "backToPuzzle": "Back to the puzzle",
+    "material": {
+      "even": "Material stays even at the end of this line.",
+      "up_one": "You end this line a pawn ahead.",
+      "up_other": "You end this line {{count}} pawns ahead.",
+      "down_one": "You end this line a pawn down.",
+      "down_other": "You end this line {{count}} pawns down."
+    }
   }
 }

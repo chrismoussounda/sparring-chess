@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   boardUci,
   checkedMove,
+  materialBalance,
   playerMove,
   playerTurn,
   replyMove,
   startPuzzle,
+  walkLine,
 } from './session.js';
 
 // Scholar's mate set-up: White mates with Qxf7.
@@ -91,5 +93,13 @@ describe('puzzle session', () => {
     expect(boardUci(fen, 'a7', 'a8', 'a7a8n')).toBe('a7a8n');
     expect(boardUci(fen, 'a7', 'a8', 'h1h2')).toBe('a7a8q');
     expect(boardUci(fen, 'h1', 'h2', undefined)).toBe('h1h2');
+  });
+
+  it('walks a line and counts the material at its end', () => {
+    const steps = walkLine(FORK, ['f2d3', 'b2b1', 'd3c1', 'zzzz']);
+    expect(steps.map((s) => s.uci)).toEqual(['f2d3', 'b2b1', 'd3c1']);
+    expect(steps[0]!.lastMove).toEqual(['f2', 'd3']);
+    expect(materialBalance(FORK, 'w')).toBe(-2);
+    expect(materialBalance(walkLine(FORK, ['f2d3', 'e8d8', 'd3b2'])[2]!.fen, 'w')).toBe(3);
   });
 });

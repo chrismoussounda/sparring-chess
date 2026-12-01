@@ -560,6 +560,16 @@
     "sameMove": "Le même coup que dans ta partie.",
     "otherMove": "Un autre coup qui ne marche pas.",
     "retry": "Réessayer",
-    "practice": "Entraînement : seul ton premier essai compte pour les révisions."
+    "practice": "Entraînement : seul ton premier essai compte pour les révisions.",
+    "whyFails": "Pourquoi {{move}} ne marche pas",
+    "whyWorks": "Pourquoi {{move}} marche",
+    "backToPuzzle": "Retour à l’exercice",
+    "material": {
+      "even": "Le matériel reste égal au bout de cette ligne.",
+      "up_one": "Tu finis cette ligne avec un pion d’avance.",
+      "up_other": "Tu finis cette ligne avec {{count}} pions d’avance.",
+      "down_one": "Tu finis cette ligne avec un pion de retard.",
+      "down_other": "Tu finis cette ligne avec {{count}} pions de retard."
+    }
   }
 }

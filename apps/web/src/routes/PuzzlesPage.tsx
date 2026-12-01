@@ -10,7 +10,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Board } from '../components/board/Board.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { button, primaryButton } from '../components/ui.js';
+import { button, choice, primaryButton } from '../components/ui.js';
+import { useAnalysis } from '../engine/useAnalysis.js';
 import { useMoveCheck } from '../engine/useMoveCheck.js';
 import { sanOf } from '../games/review.js';
 import { motifName } from '../i18n/motifs.js';
@@ -21,16 +22,20 @@ import { fetchNextPuzzle, recordAttempt } from '../puzzles/api.js';
 import {
   boardUci,
   checkedMove,
+  materialBalance,
   playerMove,
   playerTurn,
   replyMove,
   startPuzzle,
+  walkLine,
+  type LineStep,
   type PuzzleState,
 } from '../puzzles/session.js';
 import { playSound } from '../sound.js';
 
 const REPLY_MS = 500;
 const HINT_LADDER = ['idea', 'piece', 'move'] as const;
+const REPLY_PLIES = 5;
 
 const arrow = (uci: string, brush: string): DrawShape => ({
   orig: uci.slice(0, 2) as Key,
@@ -98,8 +103,17 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
   // Only the first try is scheduled; a retry right after is practice, like Chessable's.
   const [tries, setTries] = useState(0);
   const [hint, setHint] = useState({ index: 0, level: 0, used: 0 });
+  const [walk, setWalk] = useState<{ base: string; steps: LineStep[]; at: number } | null>(null);
+  const afterWrong =
+    state.outcome === 'failed' && state.wrong
+      ? (walkLine(state.fen, [state.wrong])[0]?.fen ?? null)
+      : null;
+  const refutation = useAnalysis(afterWrong);
+  const replyLine = refutation?.done ? (refutation.lines[0]?.pv.slice(0, REPLY_PLIES) ?? []) : [];
   const color: Side = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black';
-  const chess = useMemo(() => new Chess(state.fen), [state.fen]);
+  const walkStep = walk && walk.at > 0 ? walk.steps[walk.at - 1] : undefined;
+  const boardFen = walk ? (walkStep?.fen ?? walk.base) : state.fen;
+  const chess = useMemo(() => new Chess(boardFen), [boardFen]);
   const attempt = useMutation({
     mutationFn: ({ success, hints }: { success: boolean; hints: number }) =>
       recordAttempt(puzzle.id, success, Date.now() - started, hints),
@@ -149,7 +163,13 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
     setState(startPuzzle(puzzle.fen));
     setHint({ index: 0, level: 0, used: 0 });
     setTries((n) => n + 1);
+    setWalk(null);
   };
+  const side = color === 'white' ? 'w' : 'b';
+  const startWalk = (base: string, line: readonly string[]) =>
+    setWalk({ base, steps: walkLine(base, line), at: 1 });
+  const walkEnd = walk?.steps[walk.steps.length - 1];
+  const gain = walkEnd ? materialBalance(walkEnd.fen, side) - materialBalance(walk.base, side) : 0;
   const repeated = state.index === 0 && state.wrong === puzzle.played;
   const nextIn = attempt.data && relativeTime(attempt.data.nextDueAt, i18n.language);
 
@@ -157,14 +177,14 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
     <>
       <div className="w-full md:max-w-[min(80vh,640px)]">
         <Board
-          fen={state.fen}
+          fen={boardFen}
           orientation={color}
           turn={chess.turn() === 'w' ? 'white' : 'black'}
-          movable={playerTurn(state) ? color : undefined}
+          movable={!walk && playerTurn(state) ? color : undefined}
           dests={legalDests(chess)}
-          lastMove={state.lastMove}
+          lastMove={walk ? walkStep?.lastMove : state.lastMove}
           check={chess.inCheck()}
-          shapes={shapes}
+          shapes={walk ? [] : shapes}
           onMove={onMove}
         />
       </div>
@@ -269,6 +289,51 @@ function Trainer({ puzzle }: { puzzle: PuzzleView }) {
           )}
         </section>
 
+        {finished && walk && (
+          <section className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-1">
+              {walk.steps.map((step, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-pressed={walk.at === i + 1}
+                  className={`${choice} px-2 py-1 text-sm`}
+                  onClick={() => setWalk({ ...walk, at: i + 1 })}
+                >
+                  {san(sanOf(i === 0 ? walk.base : walk.steps[i - 1]!.fen, step.uci))}
+                </button>
+              ))}
+            </div>
+            <p className="text-sm">
+              {gain === 0
+                ? t('puzzles.material.even')
+                : t(gain > 0 ? 'puzzles.material.up' : 'puzzles.material.down', {
+                    count: Math.abs(gain),
+                  })}
+            </p>
+            <button type="button" className={`${button} self-start`} onClick={() => setWalk(null)}>
+              {t('puzzles.backToPuzzle')}
+            </button>
+          </section>
+        )}
+        {finished && !walk && state.wrong && replyLine.length > 0 && (
+          <button
+            type="button"
+            className={button}
+            onClick={() => startWalk(state.fen, [state.wrong!, ...replyLine])}
+          >
+            {t('puzzles.whyFails', { move: san(sanOf(state.fen, state.wrong)) })}
+          </button>
+        )}
+        {finished && !walk && (
+          <button
+            type="button"
+            className={button}
+            onClick={() => startWalk(puzzle.fen, puzzle.line)}
+          >
+            {t('puzzles.whyWorks', { move: san(sanOf(puzzle.fen, puzzle.line[0]!)) })}
+          </button>
+        )}
         {finished && (
           <button type="button" className={button} onClick={retry}>
             {t('puzzles.retry')}

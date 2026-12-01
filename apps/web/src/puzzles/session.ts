@@ -102,3 +102,37 @@ export function replyMove(state: PuzzleState, line: readonly string[]): PuzzleSt
   const moved = play(state.fen, line[state.index]!);
   return { ...state, fen: moved.fen, lastMove: moved.lastMove, index: state.index + 1 };
 }
+
+export interface LineStep {
+  fen: string;
+  uci: string;
+  lastMove: readonly [string, string];
+}
+
+/** The positions along `line` from `fen`, stopping at the first move that is not legal. */
+export function walkLine(fen: string, line: readonly string[]): LineStep[] {
+  const chess = new Chess(fen);
+  const steps: LineStep[] = [];
+  for (const uci of line) {
+    try {
+      const move = chess.move(parseUci(uci));
+      steps.push({ fen: chess.fen(), uci, lastMove: [move.from, move.to] });
+    } catch {
+      break;
+    }
+  }
+  return steps;
+}
+
+const VALUES: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+/** Material of `side` minus the other side's, in pawns. */
+export function materialBalance(fen: string, side: 'w' | 'b'): number {
+  let total = 0;
+  for (const row of new Chess(fen).board()) {
+    for (const piece of row) {
+      if (piece) total += (piece.color === side ? 1 : -1) * VALUES[piece.type]!;
+    }
+  }
+  return total;
+}
