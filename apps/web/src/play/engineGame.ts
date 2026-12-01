@@ -1,6 +1,8 @@
 import {
   sideOf,
   type Clocks,
+  type CoachMessage,
+  type MoveReview,
   type ErrorCode,
   type GameOver,
   type GameSnapshot,
@@ -24,6 +26,11 @@ export interface EngineGameState {
   drawDeclined: boolean;
   error: ErrorCode | null;
   viewPly: number | null;
+  /** Grades of the player's moves, by ply. */
+  reviews: Record<number, MoveReview>;
+  comments: CoachMessage[];
+  /** Coach answers still streaming, by id. */
+  drafts: Record<string, Omit<CoachMessage, 'source'>>;
 }
 
 export type EngineGameAction =
@@ -34,6 +41,7 @@ export type EngineGameAction =
   | { type: 'takeback' }
   | { type: 'draw.offer' }
   | { type: 'view'; ply: number | null }
+  | { type: 'ask'; id: string; question: string }
   | { type: 'forget' };
 
 export const initialEngineGame: EngineGameState = {
@@ -49,7 +57,20 @@ export const initialEngineGame: EngineGameState = {
   drawDeclined: false,
   error: null,
   viewPly: null,
+  reviews: {},
+  comments: [],
+  drafts: {},
 };
+
+/** Keeps the coach's work on the moves still on the board. */
+function pruneCoach(state: EngineGameState, plies: number) {
+  const keep = (ply: number | null) => ply === null || ply <= plies;
+  return {
+    reviews: Object.fromEntries(Object.entries(state.reviews).filter(([ply]) => keep(Number(ply)))),
+    comments: state.comments.filter((c) => keep(c.ply)),
+    drafts: Object.fromEntries(Object.entries(state.drafts).filter(([, d]) => keep(d.ply))),
+  };
+}
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
@@ -89,6 +110,9 @@ function serverReducer(
         drawDeclined: false,
         error: null,
         viewPly: null,
+        reviews: Object.fromEntries(game.reviews.map((r) => [r.ply, r])),
+        comments: game.comments,
+        drafts: {},
       };
     }
     case 'move.ack':
@@ -110,6 +134,7 @@ function serverReducer(
         clocksAt: at,
         takebackPending: false,
         viewPly: null,
+        ...pruneCoach(state, message.moves.length),
       };
     case 'draw.declined':
       return { ...state, drawPending: false, drawDeclined: true };
@@ -130,6 +155,22 @@ function serverReducer(
         takebackPending: false,
         drawPending: false,
       };
+    case 'move.review':
+      return { ...state, reviews: { ...state.reviews, [message.review.ply]: message.review } };
+    case 'coach.delta': {
+      const { id, ply, question } = message;
+      const text = (state.drafts[id]?.text ?? '') + message.text;
+      return { ...state, drafts: { ...state.drafts, [id]: { id, ply, question, text } } };
+    }
+    case 'coach.done': {
+      const drafts = { ...state.drafts };
+      delete drafts[message.message.id];
+      return {
+        ...state,
+        drafts,
+        comments: [...state.comments.filter((c) => c.id !== message.message.id), message.message],
+      };
+    }
   }
 }
 
@@ -177,6 +218,14 @@ export function engineGameReducer(
       const ply = action.ply === null ? null : Math.max(0, Math.min(action.ply, last));
       return { ...state, viewPly: ply === last ? null : ply };
     }
+    case 'ask':
+      return {
+        ...state,
+        drafts: {
+          ...state.drafts,
+          [action.id]: { id: action.id, ply: null, question: action.question, text: '' },
+        },
+      };
     case 'forget':
       return { ...initialEngineGame, connection: state.connection };
   }

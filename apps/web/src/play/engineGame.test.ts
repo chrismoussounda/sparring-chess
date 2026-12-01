@@ -13,6 +13,9 @@ const snapshot: GameSnapshot = {
   moves: [],
   clocks: { white: 60_000, black: 60_000, running: null },
   over: null,
+  coach: { level: 'off', tone: 'encouraging', lang: 'en' },
+  reviews: [],
+  comments: [],
 };
 
 const started = engineGameReducer(initialEngineGame, {
@@ -81,5 +84,56 @@ describe('hasPlayerMove', () => {
     expect(hasPlayerMove(game, ['e2e4', 'e7e5'])).toBe(false);
     expect(hasPlayerMove(game, ['e2e4', 'e7e5', 'g1f3'])).toBe(true);
     expect(hasPlayerMove({ ...snapshot, color: 'black' }, ['e2e4'])).toBe(false);
+  });
+});
+
+describe('coach messages', () => {
+  const review = {
+    ply: 1,
+    class: 'mistake' as const,
+    winBefore: 55,
+    winAfter: 40,
+    accuracy: 50,
+    best: 'e2e4',
+    bestSan: 'e4',
+  };
+  const server = (state: typeof started, message: Parameters<typeof engineGameReducer>[1]) =>
+    engineGameReducer(state, message);
+
+  it('keeps reviews, streams drafts and drops them after a takeback', () => {
+    let state = server(started, { type: 'move', uci: 'd2d4', at: 0 });
+    state = server(state, { type: 'server', message: { type: 'move.review', review }, at: 0 });
+    state = server(state, {
+      type: 'server',
+      message: { type: 'coach.delta', id: 'ply-1', ply: 1, question: null, text: 'd4 is ' },
+      at: 0,
+    });
+    state = server(state, {
+      type: 'server',
+      message: { type: 'coach.delta', id: 'ply-1', ply: 1, question: null, text: 'fine.' },
+      at: 0,
+    });
+    expect(state.drafts['ply-1']?.text).toBe('d4 is fine.');
+    state = server(state, {
+      type: 'server',
+      message: {
+        type: 'coach.done',
+        message: { id: 'ply-1', ply: 1, question: null, text: 'd4 is fine.', source: 'llm' },
+      },
+      at: 0,
+    });
+    expect(state.drafts).toEqual({});
+    expect(state.reviews[1]?.class).toBe('mistake');
+    expect(state.comments).toHaveLength(1);
+
+    state = server(state, { type: 'ask', id: 'q1', question: 'Plan?' });
+    state = server(state, {
+      type: 'server',
+      message: { type: 'takeback.done', moves: [], clocks: null },
+      at: 0,
+    });
+    expect(state.reviews).toEqual({});
+    expect(state.comments).toEqual([]);
+    expect(Object.keys(state.drafts)).toEqual(['q1']);
   });
 });

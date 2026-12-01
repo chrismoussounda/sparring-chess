@@ -1,18 +1,22 @@
 import { clientMessageSchema, type ServerMessage } from '@sparring/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import type { PlayEngine } from './engine.js';
-import { PlaySession } from './session.js';
+import { PlaySession, type SessionCoachDeps } from './session.js';
 import type { SessionOwner, SessionStore } from './store.js';
 
 export interface PlayRoutesOptions {
   engine: PlayEngine | null;
   store: SessionStore;
+  coach: Omit<SessionCoachDeps, 'subject'> | null;
 }
 
-export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (app, { engine, store }) => {
+export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
+  app,
+  { engine, store, coach },
+) => {
   app.addHook('onClose', () => store.clear());
 
-  app.get('/ws/play', { websocket: true }, (socket) => {
+  app.get('/ws/play', { websocket: true }, (socket, request) => {
     let current: PlaySession | null = null;
     const send = (message: ServerMessage) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
@@ -51,7 +55,10 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (app, { e
             current = null;
           }
           if (store.full) return send({ type: 'error', code: 'busy' });
-          const session = PlaySession.create(message, { engine });
+          const session = PlaySession.create(message, {
+            engine,
+            coach: coach && { ...coach, subject: request.ip },
+          });
           if (typeof session === 'string') return send({ type: 'error', code: session });
           store.add(session, owner);
           return join(session);

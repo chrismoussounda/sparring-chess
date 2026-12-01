@@ -63,4 +63,14 @@ describe.skipIf(!existsSync(binary) && !process.env.CI)('Stockfish', () => {
     ]);
     expect(after.every((r) => r.bestMove)).toBe(true);
   });
+
+  it('fails the search when the engine input pipe breaks', async () => {
+    const broken = pool.withEngine(async (engine: UciEngine) => {
+      const search = engine.analyse(START, { limit: { depth: 30 } });
+      const { stdin } = (engine as unknown as { process: { stdin: NodeJS.EventEmitter } }).process;
+      stdin.emit('error', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }));
+      await search;
+    });
+    await expect(broken).rejects.toThrow('EPIPE');
+  });
 });

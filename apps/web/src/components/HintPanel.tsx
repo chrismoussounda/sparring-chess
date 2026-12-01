@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { Hint, HintLevel } from '../engine/hints.js';
+import { useSan } from '../i18n/useSan.js';
 
 interface Props {
   level: HintLevel;
@@ -9,6 +10,7 @@ interface Props {
 
 export function HintPanel({ level, hint, used }: Props) {
   const { t } = useTranslation();
+  const san = useSan();
   if (level === 0) return null;
   return (
     <div
@@ -19,7 +21,7 @@ export function HintPanel({ level, hint, used }: Props) {
         <>
           <p>{t(hint.tactic ? 'hints.tactic' : 'hints.quiet')}</p>
           {level >= 2 && <p>{t('hints.piece', { piece: t(`hints.pieces.${hint.piece}`) })}</p>}
-          {level >= 3 && <p className="font-semibold">{t('hints.best', { san: hint.san })}</p>}
+          {level >= 3 && <p className="font-semibold">{t('hints.best', { san: san(hint.san) })}</p>}
         </>
       ) : (
         <p className="text-stone-500">{t('hints.thinking')}</p>

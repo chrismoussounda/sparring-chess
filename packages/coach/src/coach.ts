@@ -1,0 +1,155 @@
+import { createHash } from 'node:crypto';
+import type { Language } from '@sparring/shared';
+import type { CoachBudget } from './budget.js';
+import type { CoachModel, CoachRequest } from './client.js';
+import { factsComment, opponentComment } from './fallback.js';
+import {
+  askPrompt,
+  formatScore,
+  movePrompt,
+  systemPrompt,
+  type AskContext,
+  type Perspective,
+  type PromptOptions,
+} from './prompts.js';
+import { allowedMoves, type MoveReport } from './report.js';
+import { numberedLine } from './san.js';
+import type { KeyValueStore } from './store.js';
+import { templateComment } from './templates.js';
+import { stripInventedMoves, validateMoves } from './validate.js';
+
+export type CoachSource = 'template' | 'cache' | 'llm' | 'facts';
+export interface CoachResult {
+  text: string;
+  source: CoachSource;
+}
+
+export interface CoachOptions extends PromptOptions {
+  /** Who the daily quota is counted for. */
+  subject: string;
+}
+
+export interface CoachDeps {
+  model: CoachModel | null;
+  budget: CoachBudget;
+  cache: KeyValueStore;
+  models: { fast: string; deep: string };
+}
+
+const CACHE_SECONDS = 30 * 24 * 3600;
+/** Clocks do not change the position, so they stay out of the cache key. */
+const positionKey = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
+
+const RETRY_NOTE: Record<Language, (moves: string) => string> = {
+  en: (moves) =>
+    `\n\nYour previous answer used moves that are not in the lines above (${moves}). Use only the given moves.`,
+  fr: (moves) =>
+    `\n\nTa réponse précédente utilisait des coups absents des variantes ci-dessus (${moves}). N'utilise que les coups fournis.`,
+};
+
+export class Coach {
+  constructor(private readonly deps: CoachDeps) {}
+
+  get llmEnabled() {
+    return this.deps.model !== null;
+  }
+
+  async commentMove(
+    report: MoveReport,
+    perspective: Perspective,
+    options: CoachOptions,
+    onText?: (delta: string) => void,
+  ): Promise<CoachResult> {
+    const { lang, tone } = options;
+    if (perspective === 'player') {
+      const template = templateComment(report, lang);
+      if (template) return { text: template, source: 'template' };
+    }
+    const facts = () =>
+      perspective === 'player' ? factsComment(report, lang) : opponentComment(report, lang);
+
+    const key = `coach:v1:move:${createHash('sha1')
+      .update([positionKey(report.fen), report.played.uci, perspective, lang, tone].join('|'))
+      .digest('hex')}`;
+    const cached = await this.deps.cache.get(key);
+    if (cached) return { text: cached, source: 'cache' };
+
+    const text = await this.generate(
+      {
+        model: this.deps.models.fast,
+        system: systemPrompt(lang, tone),
+        prompt: movePrompt(report, perspective, options),
+        effort: 'low',
+      },
+      allowedMoves(report),
+      options,
+      onText,
+    );
+    if (!text) return { text: facts(), source: 'facts' };
+    await this.deps.cache.set(key, text, 'EX', CACHE_SECONDS);
+    return { text, source: 'llm' };
+  }
+
+  async ask(
+    context: AskContext,
+    options: CoachOptions,
+    onText?: (delta: string) => void,
+  ): Promise<CoachResult> {
+    const allowed = [
+      ...context.history,
+      ...context.lines.flatMap((l) => l.moves),
+      ...context.asked.flatMap((m) => [m.move, ...m.reply]),
+      ...context.threats,
+    ];
+    const text = await this.generate(
+      {
+        model: this.deps.models.deep,
+        system: systemPrompt(options.lang, options.tone),
+        prompt: askPrompt(context, options),
+        effort: 'medium',
+      },
+      allowed,
+      options,
+      onText,
+    );
+    if (text) return { text, source: 'llm' };
+    const best = context.lines[0];
+    const line = best
+      ? `${numberedLine(context.fen, best.moves.slice(0, 5), options.lang)} (${formatScore(best.score, options.lang)})`
+      : '';
+    const unavailable =
+      options.lang === 'en'
+        ? `The coach cannot answer right now.${line ? ` The engine's best line is ${line}.` : ''}`
+        : `Le coach ne peut pas répondre pour le moment.${line ? ` La meilleure variante du moteur est ${line}.` : ''}`;
+    return { text: unavailable, source: 'facts' };
+  }
+
+  /** Runs the model, checks its moves, retries once, then drops what is still invented. */
+  private async generate(
+    request: CoachRequest,
+    allowed: readonly string[],
+    options: CoachOptions,
+    onText?: (delta: string) => void,
+  ): Promise<string | null> {
+    const { model, budget } = this.deps;
+    if (!model || (await budget.check(options.subject)) !== 'ok') return null;
+    try {
+      const first = await model.complete(request, onText);
+      await budget.record(options.subject, first.inputTokens + first.outputTokens);
+      if (first.refused || !first.text) return null;
+      const checked = validateMoves(first.text, allowed, options.lang);
+      if (checked.ok) return first.text;
+
+      const retry = await model.complete({
+        ...request,
+        prompt: request.prompt + RETRY_NOTE[options.lang](checked.invented.join(', ')),
+      });
+      await budget.record(options.subject, retry.inputTokens + retry.outputTokens);
+      if (retry.refused || !retry.text) return null;
+      const again = validateMoves(retry.text, allowed, options.lang);
+      return stripInventedMoves(retry.text, again.invented) || null;
+    } catch {
+      return null;
+    }
+  }
+}

@@ -1,13 +1,14 @@
+import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
 import { createDb } from '@sparring/db';
 import { EnginePool } from '@sparring/engine';
-import { sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
-import { poolEngine } from './play/engine.js';
+import { fallbackStore } from './coach/store.js';
+import { poolEngine, poolLines } from './play/engine.js';
 
 const config = loadConfig();
-const { db, close: closeDb } = createDb(config.DATABASE_URL);
+const { ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
 const redis = new Redis(config.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
 
 let pool: EnginePool | null = null;
@@ -22,14 +23,28 @@ try {
   engineError = err;
 }
 
+const coachStore = fallbackStore(redis);
+const coachModel = createCoachModel({
+  provider: config.COACH_PROVIDER,
+  apiKey: config.COACH_API_KEY,
+  baseURL: config.COACH_BASE_URL,
+});
+const coach = new Coach({
+  model: coachModel,
+  budget: new CoachBudget(coachStore, {
+    messagesPerPlayer: config.COACH_MESSAGES_PER_PLAYER,
+    tokensPerDay: config.COACH_DAILY_TOKEN_CAP,
+  }),
+  cache: coachStore,
+  models: { fast: config.COACH_MODEL_FAST, deep: config.COACH_MODEL_DEEP },
+});
+
 const app = await buildApp(
   {
     webOrigin: config.WEB_ORIGIN,
     version: process.env.npm_package_version ?? '0.0.0',
     checks: {
-      database: async () => {
-        await db.execute(sql`select 1`);
-      },
+      database: pingDb,
       redis: async () => {
         await redis.ping();
       },
@@ -38,6 +53,7 @@ const app = await buildApp(
       },
     },
     engine: pool && poolEngine(pool),
+    coach: pool && { service: coach, engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH) },
   },
   {
     logger: {
@@ -47,6 +63,11 @@ const app = await buildApp(
   },
 );
 
+if (!coachModel) {
+  app.log.warn(
+    `No key or base URL for COACH_PROVIDER=${config.COACH_PROVIDER}: the coach uses templates and engine facts only`,
+  );
+}
 if (engineError) {
   app.log.error({ err: engineError, path: config.STOCKFISH_PATH }, 'Stockfish could not start');
 }

@@ -185,5 +185,50 @@
       "grey": "Grey",
       "purple": "Purple"
     }
+  },
+  "coach": {
+    "title": "Coach",
+    "on": "Coach on {{move}}",
+    "thinking": "The coach is thinking…",
+    "idle": {
+      "off": "The coach is off. Turn it on in the settings.",
+      "mistakes": "The coach speaks up when a move goes wrong.",
+      "every": "Play a move and the coach will comment on it.",
+      "think-aloud": "The coach will comment on every move, the engine's too."
+    },
+    "askPlaceholder": "Ask the coach about this position",
+    "ask": "Ask",
+    "unavailable": "The coach cannot answer right now.",
+    "level": "When should the coach speak?",
+    "tone": "Tone",
+    "levels": {
+      "off": "Off",
+      "mistakes": "Mistakes only",
+      "every": "Every move",
+      "think-aloud": "Think aloud"
+    },
+    "tones": {
+      "encouraging": "Encouraging",
+      "neutral": "Neutral",
+      "strict": "Strict"
+    },
+    "grades": {
+      "brilliant": "Brilliant",
+      "best": "Best",
+      "good": "Good",
+      "inaccuracy": "Inaccuracy",
+      "mistake": "Mistake",
+      "blunder": "Blunder",
+      "missed-win": "Missed win"
+    },
+    "accuracy": "Accuracy {{value}}%",
+    "count": {
+      "inaccuracy_one": "{{count}} inaccuracy",
+      "inaccuracy_other": "{{count}} inaccuracies",
+      "mistake_one": "{{count}} mistake",
+      "mistake_other": "{{count}} mistakes",
+      "blunder_one": "{{count}} blunder",
+      "blunder_other": "{{count}} blunders"
+    }
   }
 }

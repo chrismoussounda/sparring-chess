@@ -7,6 +7,8 @@ export interface Prefs {
   sound: boolean;
   boardTheme: string;
   pieceSet: string;
+  coachLevel: string;
+  coachTone: string;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -14,6 +16,8 @@ export const DEFAULT_PREFS: Prefs = {
   sound: true,
   boardTheme: 'brown',
   pieceSet: 'cburnett',
+  coachLevel: 'mistakes',
+  coachTone: 'encouraging',
 };
 
 const STORAGE_KEY = 'sparring.prefs';

@@ -1,6 +1,9 @@
 import type { Side } from '@sparring/shared';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { askCoach } from '../coach/api.js';
+import { coachSettings } from '../coach/settings.js';
+import { AskCoach, type Answer } from '../components/AskCoach.js';
 import { Board } from '../components/board/Board.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { GameStatusLine } from '../components/GameStatusLine.js';
@@ -11,10 +14,13 @@ import { PgnButtons } from '../components/PgnButtons.js';
 import { button } from '../components/ui.js';
 import { pgnDate } from '../game/derive.js';
 import { useGame } from '../game/useGame.js';
+import { usePrefs } from '../prefs.js';
 
 export function BoardPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const prefs = usePrefs();
   const game = useGame();
+  const [answers, setAnswers] = useState<Answer[]>([]);
   const { dispatch, moves } = game;
   const [orientation, setOrientation] = useState<Side>('white');
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
@@ -35,6 +41,30 @@ export function BoardPage() {
   );
 
   const playing = game.isLive && game.status.kind === 'playing';
+
+  const ask = (question: string) => {
+    const id = `q-${Date.now().toString(36)}`;
+    const update = (patch: Partial<Answer>) =>
+      setAnswers((list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+    setAnswers((list) => [...list, { id, question, text: '', pending: true }]);
+    const { lang, tone } = coachSettings(prefs, i18n.language);
+    let streamed = '';
+    askCoach(
+      {
+        fen: game.fen,
+        question,
+        history: moves.slice(0, game.ply).map((m) => m.san),
+        lang,
+        tone,
+      },
+      (delta) => {
+        streamed += delta;
+        update({ text: streamed });
+      },
+    )
+      .then((text) => update({ text, pending: false }))
+      .catch(() => update({ text: t('coach.unavailable'), pending: false }));
+  };
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
@@ -61,6 +91,15 @@ export function BoardPage() {
       <aside className="flex w-full flex-col gap-3 md:w-72">
         <PageHeader title={t('board.title')} />
         <GameStatusLine status={game.status} turn={game.turn} />
+        <section
+          aria-label={t('coach.title')}
+          className="flex flex-col gap-2 rounded-md border border-sky-300 bg-sky-50 px-3 py-2 dark:border-sky-800 dark:bg-sky-950"
+        >
+          <h2 className="text-sm font-semibold text-sky-800 dark:text-sky-300">
+            {t('coach.title')}
+          </h2>
+          <AskCoach answers={answers} onAsk={ask} />
+        </section>
         <MoveList moves={moves} ply={game.ply} onSelect={navigate} />
         <MoveNavigation ply={game.ply} last={moves.length} onNavigate={navigate} />
         <div className="grid grid-cols-2 gap-2">

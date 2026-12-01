@@ -1,0 +1,262 @@
+import { type CoachTone, type Language, localSan, type Score } from '@sparring/shared';
+import type { PlacedPiece } from '@sparring/tactics';
+import type { MoveReport } from './report.js';
+import { numberedLine } from './san.js';
+import { pieceWords } from './templates.js';
+import { motifTerms } from './terms.js';
+
+export type Perspective = 'player' | 'opponent';
+
+export interface PromptOptions {
+  lang: Language;
+  tone: CoachTone;
+  /** The player's approximate rating, when known. */
+  rating?: number;
+  opening?: string;
+}
+
+const TONES: Record<Language, Record<CoachTone, string>> = {
+  en: {
+    encouraging: 'Be warm and encouraging; point out what went right before what went wrong.',
+    neutral: 'Be calm and factual.',
+    strict: 'Be direct and demanding, like a strict club trainer, but never rude.',
+  },
+  fr: {
+    encouraging:
+      'Sois chaleureux et encourageant ; souligne ce qui va bien avant ce qui ne va pas.',
+    neutral: 'Reste calme et factuel.',
+    strict: 'Sois direct et exigeant, comme un entraîneur de club sévère, mais jamais blessant.',
+  },
+};
+
+const SYSTEM: Record<Language, (tone: string) => string> = {
+  en: (tone) =>
+    [
+      'You are Sparring, a friendly chess coach for club players. Answer in English.',
+      tone,
+      'Rules:',
+      '- Use only the moves and lines given to you, written exactly as given. Never invent a variation.',
+      '- Every fact you state must come from the facts given: evaluations, threats, motifs, pieces.',
+      '- Explain the one most important idea in plain words, in at most 3 short sentences.',
+      '- For a mistake, say what was missed, then the better move and why it works.',
+      '- Give the idea a human can use, never just "the engine prefers".',
+      '- Name squares as "the e4 square" or "on e4"; write moves in standard notation.',
+      '- End with a short tip the player can reuse in future games.',
+      '- Plain text only: no markdown, no lists, no headings.',
+    ].join('\n'),
+  fr: (tone) =>
+    [
+      "Tu es Sparring, un entraîneur d'échecs bienveillant pour joueurs de club. Réponds en français et tutoie le joueur.",
+      tone,
+      'Règles :',
+      "- N'utilise que les coups et les variantes fournis, écrits exactement comme fournis. N'invente jamais de variante.",
+      '- Chaque fait que tu cites doit venir des faits fournis : évaluations, menaces, motifs, pièces.',
+      "- Explique l'idée la plus importante avec des mots simples, en 3 phrases courtes au plus.",
+      '- Pour une erreur, dis ce qui a été manqué, puis le meilleur coup et pourquoi il marche.',
+      '- Donne une idée utilisable par un humain, jamais seulement « le moteur préfère ».',
+      '- Désigne les cases ainsi : « la case e4 » ou « en e4 » ; écris les coups en notation française (R, D, T, F, C).',
+      '- Utilise les termes français : fourchette, clouage, enfilade, attaque à la découverte, pièce en prise…',
+      '- Termine par un court conseil réutilisable dans tes prochaines parties.',
+      '- Texte brut uniquement : pas de markdown, pas de listes, pas de titres.',
+    ].join('\n'),
+};
+
+export const systemPrompt = (lang: Language, tone: CoachTone) => SYSTEM[lang](TONES[lang][tone]);
+
+const LABELS = {
+  en: {
+    player: (rating?: number) => (rating ? `Player: about ${rating} rated` : 'Player: club level'),
+    color: { white: 'White', black: 'Black' },
+    played: (side: string, move: string) => `${side} played: ${move}`,
+    task: {
+      player: 'Explain this move to the player.',
+      opponent:
+        "This was the opponent's move. Explain to the player what it does and what it threatens, without telling them their best answer.",
+    },
+    grade: 'Grade',
+    before: 'Evaluation before the move (for the mover)',
+    after: 'Evaluation after the move (for the mover)',
+    best: 'Engine best move and line',
+    reply: 'Best answer to the move played',
+    alternatives: 'Other good moves',
+    motifsBest: 'Motifs in the best line',
+    motifsReply: 'Motifs in the answer',
+    leftHanging: 'Pieces of the mover left in danger by the move',
+    targets: 'Enemy pieces the move puts in danger',
+    attacks: 'Enemy pieces the moved piece attacks',
+    hanging: 'Pieces in danger before the move',
+    opening: 'Opening',
+    none: 'none',
+    mate: (n: number) => (n > 0 ? `forced mate in ${n}` : `gets mated in ${-n}`),
+    grades: {
+      brilliant: 'brilliant',
+      best: 'best',
+      good: 'good',
+      inaccuracy: 'inaccuracy',
+      mistake: 'mistake',
+      blunder: 'blunder',
+      'missed-win': 'missed win',
+    },
+  },
+  fr: {
+    player: (rating?: number) =>
+      rating ? `Joueur : environ ${rating} Elo` : 'Joueur : niveau club',
+    color: { white: 'les Blancs', black: 'les Noirs' },
+    played: (side: string, move: string) => `Coup joué par ${side} : ${move}`,
+    task: {
+      player: 'Explique ce coup au joueur.',
+      opponent:
+        "C'était le coup de l'adversaire. Explique au joueur ce qu'il fait et ce qu'il menace, sans lui donner sa meilleure réponse.",
+    },
+    grade: 'Appréciation',
+    before: 'Évaluation avant le coup (pour le joueur qui joue)',
+    after: 'Évaluation après le coup (pour le joueur qui joue)',
+    best: 'Meilleur coup et variante du moteur',
+    reply: 'Meilleure réponse au coup joué',
+    alternatives: 'Autres bons coups',
+    motifsBest: 'Motifs dans la meilleure variante',
+    motifsReply: 'Motifs dans la réponse',
+    leftHanging: 'Pièces du joueur mises en danger par le coup',
+    targets: 'Pièces adverses mises en danger par le coup',
+    attacks: 'Pièces adverses attaquées par la pièce jouée',
+    hanging: 'Pièces en danger avant le coup',
+    opening: 'Ouverture',
+    none: 'aucune',
+    mate: (n: number) => (n > 0 ? `mat forcé en ${n}` : `se fait mater en ${-n}`),
+    grades: {
+      brilliant: 'brillant',
+      best: 'meilleur coup',
+      good: 'bon',
+      inaccuracy: 'imprécision',
+      mistake: 'erreur',
+      blunder: 'gaffe',
+      'missed-win': 'gain manqué',
+    },
+  },
+} as const;
+
+export function formatScore(score: Score, lang: Language): string {
+  if ('mate' in score) return LABELS[lang].mate(score.mate);
+  const pawns = (score.cp / 100).toFixed(1);
+  return score.cp > 0 ? `+${pawns}` : pawns;
+}
+
+function pieces(list: readonly PlacedPiece[], lang: Language): string {
+  if (list.length === 0) return LABELS[lang].none;
+  return list.map((p) => `${pieceWords(p.piece, lang).name} ${p.square}`).join(', ');
+}
+
+/** The facts of one move, as the user message of a move comment. */
+export function movePrompt(
+  report: MoveReport,
+  perspective: Perspective,
+  options: PromptOptions,
+): string {
+  const { lang } = options;
+  const l = LABELS[lang];
+  const san = (s: string) => localSan(s, lang);
+  const lines = [
+    l.player(options.rating),
+    `FEN: ${report.fen}`,
+    ...(options.opening ? [`${l.opening}: ${options.opening}`] : []),
+    l.played(l.color[report.color], san(report.played.san)),
+    `${l.grade}: ${l.grades[report.classification.class]}`,
+    `${l.before}: ${formatScore(report.scoreBefore, lang)}`,
+    `${l.after}: ${formatScore(report.scoreAfter, lang)}`,
+    `${l.best}: ${numberedLine(report.fen, report.bestLine, lang)}`,
+    `${l.reply}: ${numberedLine(report.fenAfter, report.reply, lang)}`,
+  ];
+  if (report.alternatives.length > 0) {
+    lines.push(
+      `${l.alternatives}: ${report.alternatives
+        .map((a) => `${numberedLine(report.fen, a.line, lang)} (${formatScore(a.score, lang)})`)
+        .join('; ')}`,
+    );
+  }
+  const best = motifTerms(report.bestMotifs, lang);
+  const reply = motifTerms(report.replyMotifs, lang);
+  lines.push(
+    `${l.motifsBest}: ${best.join(', ') || l.none}`,
+    `${l.motifsReply}: ${reply.join(', ') || l.none}`,
+    `${l.leftHanging}: ${pieces(report.played.leftHanging, lang)}`,
+    `${l.targets}: ${pieces(report.played.createdTargets, lang)}`,
+    `${l.attacks}: ${pieces(report.played.attacks, lang)}`,
+    `${l.hanging}: ${pieces(report.position.hanging, lang)}`,
+    '',
+    l.task[perspective],
+  );
+  return lines.join('\n');
+}
+
+export interface AskContext {
+  fen: string;
+  question: string;
+  /** Recent moves of the game in SAN, oldest first. */
+  history: readonly string[];
+  /** Engine lines from `fen`, best first, in SAN with scores for the side to move. */
+  lines: readonly { moves: readonly string[]; score: Score }[];
+  /** Moves the player asked about, with the engine's answer to each. */
+  asked: readonly { move: string; reply: readonly string[]; score: Score }[];
+  hanging: readonly PlacedPiece[];
+  threats: readonly string[];
+}
+
+const ASK = {
+  en: {
+    history: 'Last moves',
+    toMove: (side: string) => `${side} to move`,
+    lines: 'Engine lines (score for the side to move)',
+    asked: 'Moves the player asks about (score for the side to move)',
+    hanging: 'Pieces in danger',
+    threats: 'Moves that attack something',
+    question: 'Question',
+    task: 'Answer the question in at most 4 short sentences, using only these facts and lines. If the facts do not answer it, say so honestly.',
+  },
+  fr: {
+    history: 'Derniers coups',
+    toMove: (side: string) => `Au trait : ${side}`,
+    lines: 'Variantes du moteur (évaluation pour le camp au trait)',
+    asked: 'Coups demandés par le joueur (évaluation pour le camp au trait)',
+    hanging: 'Pièces en danger',
+    threats: 'Coups qui attaquent quelque chose',
+    question: 'Question',
+    task: 'Réponds à la question en 4 phrases courtes au plus, avec seulement ces faits et ces variantes. Si les faits ne permettent pas de répondre, dis-le honnêtement.',
+  },
+} as const;
+
+/** The facts of a position and the player's question, as the user message of "ask the coach". */
+export function askPrompt(context: AskContext, options: PromptOptions): string {
+  const { lang } = options;
+  const a = ASK[lang];
+  const side = context.fen.split(' ')[1] === 'w' ? 'white' : 'black';
+  const lines = [
+    LABELS[lang].player(options.rating),
+    `FEN: ${context.fen}`,
+    a.toMove(LABELS[lang].color[side]),
+    ...(options.opening ? [`${LABELS[lang].opening}: ${options.opening}`] : []),
+    `${a.history}: ${context.history.map((s) => localSan(s, lang)).join(' ') || LABELS[lang].none}`,
+    `${a.lines}:`,
+    ...context.lines.map(
+      (line) =>
+        `- ${numberedLine(context.fen, line.moves, lang)} (${formatScore(line.score, lang)})`,
+    ),
+  ];
+  if (context.asked.length > 0) {
+    lines.push(
+      `${a.asked}:`,
+      ...context.asked.map(
+        (m) =>
+          `- ${localSan(m.move, lang)} → ${m.reply.map((s) => localSan(s, lang)).join(' ')} (${formatScore(m.score, lang)})`,
+      ),
+    );
+  }
+  lines.push(
+    `${a.hanging}: ${pieces(context.hanging, lang)}`,
+    `${a.threats}: ${context.threats.map((s) => localSan(s, lang)).join(', ') || LABELS[lang].none}`,
+    '',
+    `${a.question}: ${context.question}`,
+    '',
+    a.task,
+  );
+  return lines.join('\n');
+}

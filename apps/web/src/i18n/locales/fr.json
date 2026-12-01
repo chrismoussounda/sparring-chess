@@ -64,7 +64,7 @@
       "strong": "Fort",
       "master": "Maître"
     },
-    "color": "Votre couleur",
+    "color": "Ta couleur",
     "colors": {
       "white": "Blancs",
       "random": "Au hasard",
@@ -79,7 +79,7 @@
     "standard": "Normale",
     "opening": "Ouverture",
     "fen": "FEN",
-    "fenPlaceholder": "Collez une FEN",
+    "fenPlaceholder": "Colle une FEN",
     "invalidFen": "Cette FEN ne décrit pas une position valide.",
     "takebacks": "Autoriser les reprises",
     "play": "Jouer",
@@ -109,8 +109,8 @@
     "thinking": "Le moteur réfléchit…"
   },
   "game": {
-    "you": "Vous",
-    "yourMove": "À vous de jouer.",
+    "you": "Toi",
+    "yourMove": "À toi de jouer.",
     "resign": "Abandonner",
     "confirmResign": "Vraiment abandonner ?",
     "offerDraw": "Proposer nulle",
@@ -121,15 +121,15 @@
     "offline": "Connexion perdue. Reconnexion en cours…",
     "over": {
       "checkmate": {
-        "win": "Échec et mat. Vous avez gagné !",
+        "win": "Échec et mat. Tu as gagné !",
         "loss": "Échec et mat. Le moteur gagne."
       },
       "resign": {
-        "loss": "Vous avez abandonné."
+        "loss": "Tu as abandonné."
       },
       "timeout": {
-        "win": "Le moteur n'a plus de temps. Vous avez gagné !",
-        "loss": "Vous n'avez plus de temps."
+        "win": "Le moteur n'a plus de temps. Tu as gagné !",
+        "loss": "Tu n'as plus de temps."
       },
       "draw": {
         "stalemate": "Pat : la partie est nulle.",
@@ -141,9 +141,9 @@
       }
     },
     "errors": {
-      "engine-unavailable": "Le moteur n'est pas disponible pour le moment. Réessayez dans un instant.",
+      "engine-unavailable": "Le moteur n'est pas disponible pour le moment. Réessaie dans un instant.",
       "invalid-position": "Cette position ne peut pas être jouée.",
-      "busy": "Le serveur est occupé. Réessayez dans un instant.",
+      "busy": "Le serveur est occupé. Réessaie dans un instant.",
       "game-not-found": "Cette partie a expiré.",
       "game-taken": "Cette partie est maintenant ouverte dans un autre onglet.",
       "generic": "Une erreur s'est produite."
@@ -154,18 +154,18 @@
     "more": "Plus d'aide",
     "thinking": "J'étudie la position…",
     "tactic": "Il y a une tactique dans cette position.",
-    "quiet": "Pas de tactique ici. Améliorez votre pièce la plus mal placée.",
-    "piece": "Regardez votre {{piece}}.",
+    "quiet": "Pas de tactique ici. Améliore ta pièce la plus mal placée.",
+    "piece": "Regarde {{piece}}.",
     "best": "Meilleur coup : {{san}}.",
     "used_one": "{{count}} indice utilisé",
     "used_other": "{{count}} indices utilisés",
     "pieces": {
-      "p": "pion",
-      "n": "cavalier",
-      "b": "fou",
-      "r": "tour",
-      "q": "dame",
-      "k": "roi"
+      "p": "ton pion",
+      "n": "ton cavalier",
+      "b": "ton fou",
+      "r": "ta tour",
+      "q": "ta dame",
+      "k": "ton roi"
     }
   },
   "settings": {
@@ -184,6 +184,51 @@
       "green": "Vert",
       "grey": "Gris",
       "purple": "Violet"
+    }
+  },
+  "coach": {
+    "title": "Coach",
+    "on": "Le coach sur {{move}}",
+    "thinking": "Le coach réfléchit…",
+    "idle": {
+      "off": "Le coach est désactivé. Active-le dans les réglages.",
+      "mistakes": "Le coach intervient quand un coup tourne mal.",
+      "every": "Joue un coup et le coach le commentera.",
+      "think-aloud": "Le coach commentera chaque coup, y compris ceux du moteur."
+    },
+    "askPlaceholder": "Pose ta question au coach",
+    "ask": "Demander",
+    "unavailable": "Le coach ne peut pas répondre pour le moment.",
+    "level": "Quand le coach doit-il parler ?",
+    "tone": "Ton",
+    "levels": {
+      "off": "Désactivé",
+      "mistakes": "Erreurs seulement",
+      "every": "Chaque coup",
+      "think-aloud": "À voix haute"
+    },
+    "tones": {
+      "encouraging": "Encourageant",
+      "neutral": "Neutre",
+      "strict": "Exigeant"
+    },
+    "grades": {
+      "brilliant": "Brillant",
+      "best": "Meilleur coup",
+      "good": "Bon coup",
+      "inaccuracy": "Imprécision",
+      "mistake": "Erreur",
+      "blunder": "Gaffe",
+      "missed-win": "Gain manqué"
+    },
+    "accuracy": "Précision {{value}} %",
+    "count": {
+      "inaccuracy_one": "{{count}} imprécision",
+      "inaccuracy_other": "{{count}} imprécisions",
+      "mistake_one": "{{count}} erreur",
+      "mistake_other": "{{count}} erreurs",
+      "blunder_one": "{{count}} gaffe",
+      "blunder_other": "{{count}} gaffes"
     }
   }
 }

@@ -37,6 +37,7 @@ export class UciEngine {
 
     createInterface({ input: child.stdout }).on('line', (line) => this.onLine(line));
     child.on('error', (err) => this.fail(err));
+    child.stdin.on('error', (err) => this.fail(err));
     child.on('exit', (code, signal) =>
       this.fail(new Error(`Engine exited (code ${code ?? 'none'}, signal ${signal ?? 'none'})`)),
     );
@@ -149,6 +150,7 @@ export class UciEngine {
   private fail(err: Error) {
     if (this.exitError) return;
     this.exitError = err;
+    this.process?.kill();
     for (const waiter of this.waiters.splice(0)) waiter.reject(err);
   }
 }

@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import { CoachBudget } from './budget.js';
+import type { CoachModel, CoachRequest } from './client.js';
+import { Coach } from './coach.js';
+import { askPrompt, movePrompt, systemPrompt } from './prompts.js';
+import { buildMoveReport, type MoveContext } from './report.js';
+import { MemoryStore } from './store.js';
+
+function fakeModel(answers: string[], refused = false) {
+  const requests: CoachRequest[] = [];
+  const model: CoachModel = {
+    async complete(request, onText) {
+      requests.push(request);
+      const text = answers.shift() ?? '';
+      onText?.(text);
+      return { text, inputTokens: 100, outputTokens: 20, refused };
+    },
+  };
+  return { model, requests };
+}
+
+const forkContext: MoveContext = {
+  fen: 'r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1',
+  played: 'd5c7',
+  linesBefore: [{ moves: ['d5c7', 'e8e7', 'c7a8'], score: { cp: 900 } }],
+  linesAfter: [{ moves: ['e8e7', 'c7a8'], score: { cp: -900 } }],
+};
+const forkReport = () => buildMoveReport(forkContext)!;
+const options = {
+  lang: 'en' as const,
+  tone: 'neutral' as const,
+  subject: 'player-1',
+  rating: 1100,
+};
+
+function coach(model: CoachModel | null, limits = { messagesPerPlayer: 20, tokensPerDay: 10_000 }) {
+  const store = new MemoryStore();
+  return new Coach({
+    model,
+    budget: new CoachBudget(store, limits),
+    cache: store,
+    models: { fast: 'fast-model', deep: 'deep-model' },
+  });
+}
+
+describe('prompts', () => {
+  it('give the model the facts in the player language', () => {
+    const prompt = movePrompt(forkReport(), 'player', options);
+    expect(prompt).toContain('White played: Nc7+');
+    expect(prompt).toContain('Motifs in the best line: fork');
+    expect(prompt).toContain('Engine best move and line: 1. Nc7+ Ke7 2. Nxa8');
+    const fr = movePrompt(forkReport(), 'player', { ...options, lang: 'fr' });
+    expect(fr).toContain('Coup joué par les Blancs : Cc7+');
+    expect(fr).toContain('fourchette');
+    expect(systemPrompt('fr', 'strict')).toContain('exigeant');
+  });
+
+  it('put the question last', () => {
+    const prompt = askPrompt(
+      {
+        fen: forkContext.fen,
+        question: 'What is my plan?',
+        history: [],
+        lines: [{ moves: ['Nc7+', 'Ke7'], score: { cp: 900 } }],
+        asked: [],
+        hanging: [],
+        threats: ['Nc7+'],
+      },
+      options,
+    );
+    expect(prompt.split('\n').at(-3)).toBe('Question: What is my plan?');
+  });
+});
+
+describe('Coach.commentMove', () => {
+  it('streams a checked LLM comment and caches it', async () => {
+    const { model, requests } = fakeModel(['Nc7+ forks king and rook, then Nxa8 wins the rook.']);
+    const c = coach(model);
+    const deltas: string[] = [];
+    const result = await c.commentMove(forkReport(), 'player', options, (d) => deltas.push(d));
+    expect(result).toEqual({
+      text: 'Nc7+ forks king and rook, then Nxa8 wins the rook.',
+      source: 'llm',
+    });
+    expect(deltas.join('')).toBe(result.text);
+    expect(requests[0]).toMatchObject({ model: 'fast-model', effort: 'low' });
+    expect((await c.commentMove(forkReport(), 'player', options)).source).toBe('cache');
+    expect(requests).toHaveLength(1);
+  });
+
+  it('retries once when the model invents a move, then strips it', async () => {
+    const { model, requests } = fakeModel([
+      'Nc7+ is strong. Qh5 would also win.',
+      'Nc7+ forks. Bb5 pins too.',
+    ]);
+    const result = await coach(model).commentMove(forkReport(), 'player', options);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]!.prompt).toContain('(Qh5)');
+    expect(result).toEqual({ text: 'Nc7+ forks.', source: 'llm' });
+  });
+
+  it('uses a template when one fits, without the model', async () => {
+    const { model, requests } = fakeModel([]);
+    const report = buildMoveReport({
+      fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      played: 'g1f3',
+      linesBefore: [{ moves: ['g1f3'], score: { cp: 30 } }],
+      linesAfter: [{ moves: ['b8c6'], score: { cp: -30 } }],
+    })!;
+    expect(await coach(model).commentMove(report, 'player', options)).toEqual({
+      text: 'Nf3 is the best move.',
+      source: 'template',
+    });
+    expect(requests).toHaveLength(0);
+  });
+
+  it('falls back to the facts without a model, on refusal or over budget', async () => {
+    expect((await coach(null).commentMove(forkReport(), 'player', options)).source).toBe('facts');
+    const refusing = fakeModel(['no'], true).model;
+    expect((await coach(refusing).commentMove(forkReport(), 'player', options)).source).toBe(
+      'facts',
+    );
+
+    const { model, requests } = fakeModel(['Nc7+ forks.', 'Nc7+ forks.']);
+    const limited = coach(model, { messagesPerPlayer: 1, tokensPerDay: 10_000 });
+    await limited.commentMove(forkReport(), 'player', options);
+    const other = buildMoveReport({
+      ...forkContext,
+      played: 'd5f6',
+      linesAfter: [{ moves: ['e8e7'], score: { cp: 0 } }],
+    })!;
+    expect((await limited.commentMove(other, 'player', options)).source).toBe('facts');
+    expect(requests).toHaveLength(1);
+  });
+
+  it("describes the opponent's move from the facts", async () => {
+    const report = buildMoveReport({
+      fen: 'r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1',
+      played: 'd5c7',
+      linesBefore: [{ moves: ['d5c7'], score: { cp: 900 } }],
+      linesAfter: [{ moves: ['e8e7'], score: { cp: -900 } }],
+    })!;
+    expect((await coach(null).commentMove(report, 'opponent', options)).text).toBe(
+      'Nc7+ gives check.',
+    );
+  });
+});
+
+describe('Coach.ask', () => {
+  it('answers with the deep model and falls back to the best line', async () => {
+    const context = {
+      fen: forkContext.fen,
+      question: 'What now?',
+      history: [],
+      lines: [{ moves: ['Nc7+', 'Ke7', 'Nxa8'], score: { cp: 900 } }],
+      asked: [],
+      hanging: [],
+      threats: [],
+    };
+    const { model, requests } = fakeModel(['Play Nc7+: it forks.']);
+    expect(await coach(model).ask(context, options)).toEqual({
+      text: 'Play Nc7+: it forks.',
+      source: 'llm',
+    });
+    expect(requests[0]).toMatchObject({ model: 'deep-model', effort: 'medium' });
+    expect((await coach(null).ask(context, options)).text).toBe(
+      "The coach cannot answer right now. The engine's best line is 1. Nc7+ Ke7 2. Nxa8 (+9.0).",
+    );
+  });
+});
+
+describe('CoachBudget', () => {
+  it('resets each day', async () => {
+    let now = new Date('2026-12-01T10:00:00Z');
+    const budget = new CoachBudget(
+      new MemoryStore(),
+      { messagesPerPlayer: 1, tokensPerDay: 100 },
+      () => now,
+    );
+    await budget.record('a', 10);
+    expect(await budget.check('a')).toBe('player-limit');
+    expect(await budget.check('b')).toBe('ok');
+    await budget.record('b', 200);
+    expect(await budget.check('c')).toBe('global-limit');
+    now = new Date('2026-12-02T10:00:00Z');
+    expect(await budget.check('a')).toBe('ok');
+  });
+});
