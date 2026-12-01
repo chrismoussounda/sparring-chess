@@ -66,6 +66,7 @@ export function chesscomOpeningName(url: string | undefined): string | null {
   const name = decodeURIComponent(slug)
     .replace(/\.{3}.*$/, '')
     .replace(/-\d+\..*$/, '')
+    .replace(/-\d+$/, '')
     .replace(/-/g, ' ')
     .trim();
   return name || null;

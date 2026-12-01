@@ -122,6 +122,11 @@ describe('fromChesscom', () => {
         'https://www.chess.com/openings/Sicilian-Defense-Canal-Attack-10.h3-Bh5-11.g4',
       ),
     ).toBe('Sicilian Defense Canal Attack');
+    expect(
+      chesscomOpeningName(
+        'https://www.chess.com/openings/Four-Knights-Game-Spanish-Variation-4...d6-5.d4',
+      ),
+    ).toBe('Four Knights Game Spanish Variation');
     expect(chesscomOpeningName(undefined)).toBeNull();
   });
 });
