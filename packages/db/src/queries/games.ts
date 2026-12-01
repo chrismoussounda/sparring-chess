@@ -71,6 +71,23 @@ export interface SummaryRow {
   createdAt: Date;
 }
 
+export interface SessionAttemptRow {
+  puzzleId: string;
+  gameId: string;
+  ply: number;
+  fen: string;
+  white: string;
+  black: string;
+  playedAt: Date;
+  missedMotifs: string[];
+  success: boolean;
+  hints: number;
+  timeMs: number;
+  at: Date;
+  status: MistakeRow['status'];
+  nextDueAt: Date | null;
+}
+
 export interface PuzzleUpdate {
   success: boolean;
   timeMs: number;
@@ -89,6 +106,9 @@ export interface GameRepo {
   nextPuzzle(playerId: string, now: Date): Promise<PuzzleRow | null>;
   puzzle(playerId: string, mistakeId: string): Promise<PuzzleRow | null>;
   recordAttempt(playerId: string, mistakeId: string, update: PuzzleUpdate): Promise<void>;
+  /** Oldest first. */
+  attemptsSince(playerId: string, since: Date): Promise<SessionAttemptRow[]>;
+  puzzlesWaiting(playerId: string, now: Date): Promise<{ review: number; unseen: number }>;
   summary(gameId: string, lang: string): Promise<SummaryRow | null>;
   /** Lessons are stored one per line. */
   saveSummary(
@@ -246,6 +266,57 @@ export function gameRepo(db: Db): GameRepo {
           })
           .where(eq(mistakeContexts.mistakeId, mistakeId));
       });
+    },
+    attemptsSince: (playerId, since) =>
+      db
+        .select({
+          puzzleId: mistakes.id,
+          gameId: mistakes.gameId,
+          ply: mistakes.ply,
+          fen: mistakes.fen,
+          white: games.white,
+          black: games.black,
+          playedAt: games.playedAt,
+          missedMotifs: mistakes.missedMotifs,
+          success: puzzleAttempts.success,
+          hints: puzzleAttempts.hints,
+          timeMs: puzzleAttempts.timeMs,
+          at: puzzleAttempts.at,
+          status: mistakeContexts.status,
+          nextDueAt: mistakeContexts.nextDueAt,
+        })
+        .from(puzzleAttempts)
+        .innerJoin(mistakes, sql`${mistakes.id}::text = ${puzzleAttempts.puzzleId}`)
+        .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
+        .innerJoin(games, eq(games.id, mistakes.gameId))
+        .where(
+          and(
+            eq(puzzleAttempts.playerId, playerId),
+            eq(puzzleAttempts.source, 'mistake'),
+            gte(puzzleAttempts.at, since),
+          ),
+        )
+        .orderBy(asc(puzzleAttempts.at)),
+    async puzzlesWaiting(playerId, now) {
+      const [row] = await db
+        .select({
+          review:
+            sql<number>`count(*) filter (where ${mistakeContexts.nextDueAt} <= ${now.toISOString()}::timestamptz)`.mapWith(
+              Number,
+            ),
+          unseen: sql<number>`count(*) filter (where ${mistakeContexts.nextDueAt} is null)`.mapWith(
+            Number,
+          ),
+        })
+        .from(mistakes)
+        .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
+        .where(
+          and(
+            eq(mistakes.playerId, playerId),
+            sql`coalesce((${mistakes.puzzle}->>'skip')::boolean, false) = false`,
+          ),
+        );
+      return { review: row?.review ?? 0, unseen: row?.unseen ?? 0 };
     },
     async summary(gameId, lang) {
       const [row] = await db
