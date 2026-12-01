@@ -4,6 +4,7 @@ import { GamePage } from './routes/GamePage.js';
 import { HomePage } from './routes/HomePage.js';
 import { PlayerPage } from './routes/PlayerPage.js';
 import { PlayPage } from './routes/PlayPage.js';
+import { PuzzlesPage } from './routes/PuzzlesPage.js';
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -19,6 +20,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/board', component: BoardPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/u/$username', component: PlayerPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/games/$id', component: GamePage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/puzzles', component: PuzzlesPage }),
 ]);
 
 export const router = createRouter({ routeTree });

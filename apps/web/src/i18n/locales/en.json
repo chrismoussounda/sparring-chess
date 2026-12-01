@@ -406,5 +406,30 @@
     "writing": "Writing…",
     "limited": "You have used today’s AI summary: these lessons come from the engine alone.",
     "lessonsFailed": "The lessons could not be written."
+  },
+  "puzzles": {
+    "open": "Train on your mistakes",
+    "title": "Your mistakes",
+    "noDevice": "Puzzles are made from your own games.",
+    "start": "Start with your chess.com username",
+    "loadFailed": "The puzzle could not be loaded.",
+    "none": "Nothing to train right now: come back after more games are analysed or tomorrow.",
+    "backToGames": "Back to your games",
+    "from": "From your game against {{opponent}}, {{date}}",
+    "seen_one": "seen once",
+    "seen_other": "seen {{count}} times",
+    "find": {
+      "white": "Find the best move for White",
+      "black": "Find the best move for Black"
+    },
+    "played": "In the game you played {{move}}.",
+    "solved": "Well found!",
+    "failed": "Not this one.",
+    "solution": "The best move was {{move}}.",
+    "idea": "Idea: {{ideas}}",
+    "fixed": "Fixed: you found it three times in a row.",
+    "next": "Back {{when}}.",
+    "saveFailed": "Your answer could not be saved.",
+    "nextPuzzle": "Next puzzle"
   }
 }

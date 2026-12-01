@@ -1,12 +1,12 @@
 import type { PlayerView } from '@sparring/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GameList } from '../components/GameList.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ProfileSection } from '../components/ProfileSection.js';
-import { button } from '../components/ui.js';
+import { button, primaryButton } from '../components/ui.js';
 import { UploadSheet } from '../components/UploadSheet.js';
 import { UsernameForm } from '../components/UsernameForm.js';
 import { ApiError, fetchPlayer, fetchProfile, syncPlayer } from '../players/api.js';
@@ -45,6 +45,7 @@ export function PlayerPage() {
 }
 
 function PlayerContent({ player }: { player: PlayerView }) {
+  const { t } = useTranslation();
   const { analysed, failed } = player.games;
   const profile = useQuery({
     queryKey: ['profile', player.username, analysed],
@@ -55,6 +56,11 @@ function PlayerContent({ player }: { player: PlayerView }) {
   return (
     <>
       <Progress player={player} />
+      {player.canEdit && analysed > 0 && (
+        <Link to="/puzzles" className={`${primaryButton} text-center`}>
+          {t('puzzles.open')}
+        </Link>
+      )}
       {profile.data && <ProfileSection profile={profile.data.profile} />}
       <GameList username={player.username} refreshKey={analysed + failed} />
     </>

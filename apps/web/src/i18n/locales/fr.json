@@ -406,5 +406,30 @@
     "writing": "Rédaction…",
     "limited": "Tu as déjà utilisé le résumé IA du jour : ces leçons viennent seulement du moteur.",
     "lessonsFailed": "Les leçons n’ont pas pu être rédigées."
+  },
+  "puzzles": {
+    "open": "S’entraîner sur tes erreurs",
+    "title": "Tes erreurs",
+    "noDevice": "Les exercices viennent de tes propres parties.",
+    "start": "Commence avec ton pseudo chess.com",
+    "loadFailed": "L’exercice n’a pas pu être chargé.",
+    "none": "Rien à travailler pour l’instant : reviens quand d’autres parties seront analysées, ou demain.",
+    "backToGames": "Retour à tes parties",
+    "from": "Tiré de ta partie contre {{opponent}}, le {{date}}",
+    "seen_one": "vu une fois",
+    "seen_other": "vu {{count}} fois",
+    "find": {
+      "white": "Trouve le meilleur coup pour les Blancs",
+      "black": "Trouve le meilleur coup pour les Noirs"
+    },
+    "played": "Dans la partie, tu as joué {{move}}.",
+    "solved": "Bien trouvé !",
+    "failed": "Ce n’est pas ça.",
+    "solution": "Le meilleur coup était {{move}}.",
+    "idea": "Idée : {{ideas}}",
+    "fixed": "Corrigé : tu l’as trouvé trois fois de suite.",
+    "next": "De retour {{when}}.",
+    "saveFailed": "Ta réponse n’a pas pu être enregistrée.",
+    "nextPuzzle": "Exercice suivant"
   }
 }
