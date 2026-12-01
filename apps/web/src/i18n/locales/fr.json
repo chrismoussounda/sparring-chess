@@ -7,7 +7,8 @@
     "signedAs": "Sur cet appareil : {{username}}",
     "myGames": "Mes parties",
     "forget": "Utiliser un autre pseudo",
-    "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?"
+    "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?",
+    "openings": "Mes ouvertures"
   },
   "server": {
     "status": "Serveur : {{status}}",
@@ -106,7 +107,8 @@
     "london": "Système de Londres",
     "kings-indian": "Défense est-indienne",
     "dutch": "Défense hollandaise",
-    "english": "Ouverture anglaise"
+    "english": "Ouverture anglaise",
+    "open-game": "Partie ouverte (1…e5)"
   },
   "engine": {
     "name": "Stockfish {{rating}}",
@@ -666,5 +668,84 @@
     "focus": "Entraînement : {{name}}",
     "all": "Toutes tes erreurs",
     "noneFocus": "Rien à travailler là-dessus pour l’instant."
+  },
+  "repertoire": {
+    "title": "Ouvertures",
+    "home": "Aller à l’accueil",
+    "needPlayer": "Choisis ton pseudo chess.com sur la page d’accueil pour construire tes ouvertures.",
+    "color": "Répertoire",
+    "section": "Premier coup des Blancs",
+    "sections": {
+      "e4": "contre 1.e4",
+      "d4": "contre 1.d4",
+      "others": "Autres"
+    },
+    "line": "Ligne",
+    "start": "Départ",
+    "back": "Retour",
+    "add": "Ajouter cette ligne",
+    "saving": "Enregistrement…",
+    "saved": "Dans ton répertoire",
+    "replaceQuestion": "Ton répertoire joue {{moves}} ici. Le remplacer par cette ligne ?",
+    "replace": "Remplacer",
+    "cancel": "Annuler",
+    "here": "Préparé ici",
+    "none": "Rien de préparé ici pour l’instant : joue un coup sur l’échiquier ou choisis-en un dans l’explorateur.",
+    "yours": "ton coup",
+    "theirs": "son coup",
+    "remove": "Retirer {{move}} et la suite",
+    "failed": "Ton répertoire n’a pas pu être chargé ou enregistré.",
+    "explorer": {
+      "title": "Explorateur",
+      "lichess": "Lichess",
+      "masters": "Maîtres",
+      "player": "Mes parties",
+      "rating": "Classement",
+      "games_one": "{{count}} partie",
+      "games_other": "{{count}} parties",
+      "empty": "Aucune partie n’arrive à cette position.",
+      "unavailable": "L’explorateur n’est pas disponible pour le moment.",
+      "busy": "L’explorateur est occupé : réessaie dans une minute.",
+      "inRepertoire": "Dans ton répertoire"
+    },
+    "coverage": {
+      "title": "Couverture",
+      "check": "Vérifier",
+      "checking": "Vérification… la première fois, cela peut prendre une minute.",
+      "covered": "{{percent}} % des parties restent dans ton répertoire.",
+      "none": "Aucun trou ici : chaque ligne atteinte par 1 partie sur 100 est préparée.",
+      "chooseStart": "Choisis ton premier coup",
+      "choose": "Choisis ton coup après {{line}}",
+      "reply": "Prépare une réponse à {{line}}",
+      "share": "{{percent}} % des parties",
+      "prepare": "Préparer",
+      "failed": "La couverture n’a pas pu être calculée."
+    },
+    "starters": {
+      "title": "Répertoires de départ",
+      "help": "Des lignes principales pour les joueurs jusqu’à 1400 environ. Elles s’ajoutent à ce que tu as ; tes propres coups restent.",
+      "load": "Charger",
+      "against": {
+        "all": "Toutes les lignes avec les Blancs",
+        "e4": "contre 1.e4",
+        "d4": "contre 1.d4 et le reste"
+      }
+    },
+    "import": {
+      "title": "Importer un PGN",
+      "help": "Colle des lignes avec leurs variantes. Là où tu joues déjà un coup, le tien reste.",
+      "pgn": "PGN",
+      "submit": "Importer",
+      "importing": "Import…",
+      "done_one": "{{count}} coup ajouté.",
+      "done_other": "{{count}} coups ajoutés.",
+      "conflicts_one": "{{count}} coup ignoré : ton répertoire joue autre chose à cet endroit.",
+      "conflicts_other": "{{count}} coups ignorés : ton répertoire joue autre chose à ces endroits.",
+      "failed": "Le PGN n’a pas pu être importé."
+    },
+    "colors": {
+      "white": "Blancs",
+      "black": "Noirs"
+    }
   }
 }

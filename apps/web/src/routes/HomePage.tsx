@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { fetchHealth } from '../api.js';
 import { UsernameForm } from '../components/UsernameForm.js';
-import { primaryButton } from '../components/ui.js';
+import { button, primaryButton } from '../components/ui.js';
 import { setDevice, useDevice } from '../players/device.js';
 
 type ServerState = 'checking' | 'ok' | 'degraded' | 'offline';
@@ -51,6 +51,13 @@ export function HomePage() {
             className={`${primaryButton} w-full text-center`}
           >
             {t('home.myGames')}
+          </Link>
+          <Link
+            to="/openings"
+            search={{ color: 'white' }}
+            className={`${button} w-full text-center`}
+          >
+            {t('home.openings')}
           </Link>
           <button
             type="button"

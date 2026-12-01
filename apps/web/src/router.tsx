@@ -1,8 +1,9 @@
-import type { WeaknessKind } from '@sparring/shared';
+import type { RepertoireColor, WeaknessKind } from '@sparring/shared';
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { BoardPage } from './routes/BoardPage.js';
 import { GamePage } from './routes/GamePage.js';
 import { HomePage } from './routes/HomePage.js';
+import { OpeningsPage } from './routes/OpeningsPage.js';
 import { PlayerPage } from './routes/PlayerPage.js';
 import { isWeaknessKind } from './players/weakness.js';
 import { PlayPage } from './routes/PlayPage.js';
@@ -21,6 +22,14 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/play', component: PlayPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/board', component: BoardPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/openings',
+    component: OpeningsPage,
+    validateSearch: (search: Record<string, unknown>): { color: RepertoireColor } => ({
+      color: search.color === 'black' ? 'black' : 'white',
+    }),
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/u/$username', component: PlayerPage }),
   createRoute({
     getParentRoute: () => rootRoute,

@@ -7,7 +7,8 @@
     "signedAs": "On this device: {{username}}",
     "myGames": "My games",
     "forget": "Use another username",
-    "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?"
+    "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?",
+    "openings": "My openings"
   },
   "server": {
     "status": "Server: {{status}}",
@@ -106,7 +107,8 @@
     "london": "London System",
     "kings-indian": "King's Indian Defence",
     "dutch": "Dutch Defence",
-    "english": "English Opening"
+    "english": "English Opening",
+    "open-game": "Open Game (1…e5)"
   },
   "engine": {
     "name": "Stockfish {{rating}}",
@@ -666,5 +668,84 @@
     "focus": "Training: {{name}}",
     "all": "All your mistakes",
     "noneFocus": "Nothing to train on this right now."
+  },
+  "repertoire": {
+    "title": "Openings",
+    "home": "Go to the home page",
+    "needPlayer": "Pick your chess.com username on the home page to build your openings.",
+    "color": "Repertoire",
+    "section": "White first move",
+    "sections": {
+      "e4": "vs 1.e4",
+      "d4": "vs 1.d4",
+      "others": "Others"
+    },
+    "line": "Line",
+    "start": "Start",
+    "back": "Back",
+    "add": "Add this line",
+    "saving": "Saving…",
+    "saved": "In your repertoire",
+    "replaceQuestion": "Your repertoire plays {{moves}} here. Replace it with this line?",
+    "replace": "Replace",
+    "cancel": "Cancel",
+    "here": "Prepared here",
+    "none": "Nothing prepared here yet: play a move on the board or pick one in the explorer.",
+    "yours": "your move",
+    "theirs": "their move",
+    "remove": "Remove {{move}} and what follows",
+    "failed": "Your repertoire could not be loaded or saved.",
+    "explorer": {
+      "title": "Explorer",
+      "lichess": "Lichess",
+      "masters": "Masters",
+      "player": "My games",
+      "rating": "Rating",
+      "games_one": "{{count}} game",
+      "games_other": "{{count}} games",
+      "empty": "No games reach this position.",
+      "unavailable": "The explorer is not available right now.",
+      "busy": "The explorer is busy: try again in a minute.",
+      "inRepertoire": "In your repertoire"
+    },
+    "coverage": {
+      "title": "Coverage",
+      "check": "Check",
+      "checking": "Checking… this can take a minute the first time.",
+      "covered": "{{percent}} % of games stay in your repertoire.",
+      "none": "No gaps here: every line that 1 game in 100 reaches is prepared.",
+      "chooseStart": "Pick your first move",
+      "choose": "Pick your move after {{line}}",
+      "reply": "Prepare an answer to {{line}}",
+      "share": "{{percent}} % of games",
+      "prepare": "Prepare",
+      "failed": "The coverage could not be computed."
+    },
+    "starters": {
+      "title": "Starter repertoires",
+      "help": "Main lines for players up to about 1400. They join what you have; your own moves stay.",
+      "load": "Load",
+      "against": {
+        "all": "Every White line",
+        "e4": "vs 1.e4",
+        "d4": "vs 1.d4 and the others"
+      }
+    },
+    "import": {
+      "title": "Import a PGN",
+      "help": "Paste lines with their variations. Where you already play a move, yours stays.",
+      "pgn": "PGN",
+      "submit": "Import",
+      "importing": "Importing…",
+      "done_one": "{{count}} move added.",
+      "done_other": "{{count}} moves added.",
+      "conflicts_one": "{{count}} move skipped: your repertoire plays another move there.",
+      "conflicts_other": "{{count}} moves skipped: your repertoire plays other moves there.",
+      "failed": "The PGN could not be imported."
+    },
+    "colors": {
+      "white": "White",
+      "black": "Black"
+    }
   }
 }

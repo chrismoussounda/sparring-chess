@@ -1,0 +1,70 @@
+import type {
+  Coverage,
+  ExplorerPosition,
+  RepertoireColor,
+  RepertoireImportResponse,
+  RepertoireMove,
+  RepertoireView,
+} from '@sparring/shared';
+import { apiFetch, ApiError } from '../players/api.js';
+import { API_BASE } from '../api.js';
+import { getDevice } from '../players/device.js';
+
+export type ExplorerSource = 'lichess' | 'masters' | 'player';
+
+export const fetchRepertoire = async (color: RepertoireColor) =>
+  (await apiFetch<RepertoireView>(`/repertoire/${color}`))!;
+
+export type AddLineResult =
+  { ok: true; view: RepertoireView } | { ok: false; replaced: RepertoireMove[] };
+
+/** A 409 means the line changes one of your moves: the caller asks before sending `replace`. */
+export async function addLine(
+  color: RepertoireColor,
+  moves: string[],
+  replace = false,
+): Promise<AddLineResult> {
+  const response = await fetch(`${API_BASE}/repertoire/${color}/lines`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${getDevice()?.token ?? ''}`,
+    },
+    body: JSON.stringify({ moves, replace }),
+  });
+  if (response.status === 409) {
+    const body = (await response.json()) as { replaced: RepertoireMove[] };
+    return { ok: false, replaced: body.replaced };
+  }
+  if (!response.ok) throw new ApiError(response.status);
+  return { ok: true, view: (await response.json()) as RepertoireView };
+}
+
+export const removeMove = async (color: RepertoireColor, move: RepertoireMove) =>
+  (await apiFetch<RepertoireView>(
+    `/repertoire/${color}/moves?${new URLSearchParams({ position: move.position, uci: move.uci })}`,
+    { method: 'DELETE' },
+  ))!;
+
+export const importRepertoire = async (color: RepertoireColor, pgn: string) =>
+  (await apiFetch<RepertoireImportResponse>(`/repertoire/${color}/import`, {
+    method: 'POST',
+    body: JSON.stringify({ pgn }),
+  }))!;
+
+export const fetchCoverage = async (color: RepertoireColor, rating: number) =>
+  (await apiFetch<Coverage>(`/repertoire/${color}/coverage?rating=${rating}`))!;
+
+export function fetchExplorer(
+  source: ExplorerSource,
+  fen: string,
+  options: { rating: number; player: string; color: RepertoireColor },
+) {
+  const query = new URLSearchParams({ fen });
+  if (source === 'lichess') query.set('rating', String(options.rating));
+  if (source === 'player') {
+    query.set('player', options.player);
+    query.set('color', options.color);
+  }
+  return apiFetch<ExplorerPosition>(`/explorer/${source}?${query}`).then((p) => p!);
+}
