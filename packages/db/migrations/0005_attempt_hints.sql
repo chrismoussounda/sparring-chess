@@ -1,0 +1,1 @@
+ALTER TABLE "puzzle_attempts" ADD COLUMN "hints" integer DEFAULT 0 NOT NULL;

@@ -74,6 +74,7 @@ export interface SummaryRow {
 export interface PuzzleUpdate {
   success: boolean;
   timeMs: number;
+  hints: number;
   status: MistakeRow['status'];
   timesFixed: number;
   nextDueAt: Date;
@@ -234,6 +235,7 @@ export function gameRepo(db: Db): GameRepo {
           puzzleId: mistakeId,
           success: update.success,
           timeMs: update.timeMs,
+          hints: update.hints,
         });
         await tx
           .update(mistakeContexts)

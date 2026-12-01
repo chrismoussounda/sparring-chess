@@ -166,6 +166,7 @@ export const puzzleAttempts = pgTable(
     puzzleId: text().notNull(),
     success: boolean().notNull(),
     timeMs: integer().notNull(),
+    hints: integer().notNull().default(0),
     at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('puzzle_attempts_player_puzzle_idx').on(t.playerId, t.puzzleId)],

@@ -397,7 +397,13 @@ describe('puzzles', () => {
       timesFixed: 1,
       nextDueAt: '2026-12-02T12:00:00.000Z',
     });
-    expect(games.attempts[0]).toMatchObject({ mistakeId: row.id, update: { timeMs: 4200 } });
+    expect(games.attempts[0]).toMatchObject({
+      mistakeId: row.id,
+      update: { timeMs: 4200, hints: 0 },
+    });
+    const helped = await attempt(row.id, 'bob-token', { success: true, timeMs: 1, hints: 2 });
+    expect(helped.json()).toMatchObject({ timesFixed: 1, nextDueAt: '2026-12-02T12:00:00.000Z' });
+    expect(games.attempts[1]).toMatchObject({ update: { hints: 2 } });
     expect(
       (await app.inject({ url: '/puzzles/next', headers: auth('bob-token') })).statusCode,
     ).toBe(204);

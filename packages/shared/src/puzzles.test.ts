@@ -16,6 +16,13 @@ describe('schedulePuzzle', () => {
     expect(days(schedulePuzzle({ status: 'fixed', timesFixed: 9 }, true, now).nextDueAt)).toBe(21);
   });
 
+  it('brings a puzzle solved with hints back the next day without counting it', () => {
+    const helped = schedulePuzzle({ status: 'fixed', timesFixed: 4 }, true, now, 2);
+    expect(helped).toMatchObject({ status: 'improving', timesFixed: 4 });
+    expect(days(helped.nextDueAt)).toBe(1);
+    expect(schedulePuzzle({ status: 'new', timesFixed: 0 }, true, now, 1).status).toBe('new');
+  });
+
   it('brings a failed puzzle back soon and starts over', () => {
     const failed = schedulePuzzle({ status: 'fixed', timesFixed: 4 }, false, now);
     expect(failed).toMatchObject({ status: 'improving', timesFixed: 0 });

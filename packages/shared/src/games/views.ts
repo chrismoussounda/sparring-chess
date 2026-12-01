@@ -145,6 +145,7 @@ export interface PuzzleView {
 export const puzzleAttemptSchema = z.object({
   success: z.boolean(),
   timeMs: z.number().int().min(0).max(3_600_000),
+  hints: z.number().int().min(0).max(3).default(0),
 });
 
 export interface ProfileResponse {

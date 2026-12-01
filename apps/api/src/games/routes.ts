@@ -219,7 +219,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     const puzzle = params.success ? await games.puzzle(player.id, params.data.id) : null;
     if (!puzzle) return reply.code(404).send({ error: 'unknown puzzle' });
 
-    const next = schedulePuzzle(puzzle, body.data.success, now());
+    const next = schedulePuzzle(puzzle, body.data.success, now(), body.data.hints);
     await games.recordAttempt(player.id, puzzle.id, { ...body.data, ...next });
     return { ...next, nextDueAt: next.nextDueAt.toISOString() };
   });

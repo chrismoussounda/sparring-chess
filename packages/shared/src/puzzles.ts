@@ -14,13 +14,22 @@ export interface PuzzleSchedule {
 
 /**
  * Fixed intervals until the FSRS scheduler of Phase 4 replaces them: each solve pushes the
- * puzzle further away, a failure brings it back within minutes.
+ * puzzle further away, a failure brings it back within minutes, and a solve with hints comes
+ * back the next day without counting towards fixing the mistake.
  */
 export function schedulePuzzle(
   state: { status: MistakeStatus; timesFixed: number },
   success: boolean,
   now: Date,
+  hints = 0,
 ): PuzzleSchedule {
+  if (success && hints > 0) {
+    return {
+      status: state.status === 'fixed' ? 'improving' : state.status,
+      timesFixed: state.timesFixed,
+      nextDueAt: new Date(now.getTime() + DAY),
+    };
+  }
   if (!success) {
     return {
       status: state.status === 'fixed' ? 'improving' : state.status,
