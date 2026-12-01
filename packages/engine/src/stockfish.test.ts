@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EnginePool } from './pool.js';
 import { playMove } from './strength.js';
-import type { UciEngine } from './uci-engine.js';
+import { UciEngine } from './uci-engine.js';
 
 const binary =
   process.env.STOCKFISH_PATH ??
@@ -85,4 +85,13 @@ describe.skipIf(!existsSync(binary) && !process.env.CI)('Stockfish', () => {
       expect(() => process.kill(-pid, 0)).not.toThrow();
     },
   );
+
+  it('stops an engine that does not answer in time', async () => {
+    const engine = new UciEngine({ path: binary, timeoutMs: 1000 });
+    await engine.start();
+    await expect(engine.analyse(START, { limit: { movetimeMs: 5000 } })).rejects.toThrow(
+      'did not answer',
+    );
+    expect(engine.alive).toBe(false);
+  });
 });

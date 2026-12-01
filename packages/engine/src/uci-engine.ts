@@ -127,10 +127,11 @@ export class UciEngine {
     if (this.exitError) return Promise.reject(this.exitError);
     return new Promise((resolve, reject) => {
       const timeoutMs = this.config.timeoutMs ?? 60_000;
-      const timer = setTimeout(() => {
-        this.waiters = this.waiters.filter((w) => w !== waiter);
-        reject(new Error(`Engine did not answer within ${timeoutMs} ms`));
-      }, timeoutMs);
+      // A late answer would resolve the next search with this one's result, so the engine goes.
+      const timer = setTimeout(
+        () => this.fail(new Error(`Engine did not answer within ${timeoutMs} ms`)),
+        timeoutMs,
+      );
       const waiter: Waiter = {
         match,
         resolve: () => {
