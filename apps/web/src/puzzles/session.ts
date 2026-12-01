@@ -130,7 +130,7 @@ const MAX_EXCHANGE = 8;
 const attackerRank = (move: Move) => (move.piece === 'k' ? 100 : VALUES[move.piece]!);
 
 /** The cheapest capture on `square` for the side to move, by static exchange, if it loses nothing. */
-function exchangeOn(chess: Chess, square: Square, depth = 0): { gain: number; move?: Move } {
+export function exchangeOn(chess: Chess, square: Square, depth = 0): { gain: number; move?: Move } {
   if (depth >= MAX_EXCHANGE) return { gain: 0 };
   const captures = chess.moves({ verbose: true }).filter((m) => m.to === square && m.captured);
   const cheapest = captures.sort((a, b) => attackerRank(a) - attackerRank(b))[0];

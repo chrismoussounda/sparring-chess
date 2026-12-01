@@ -137,6 +137,8 @@ export interface PuzzleView {
   motifs: string[];
   /** Ideas the played move let the opponent use, so a filtered session can say why a puzzle is in it. */
   allowed: string[];
+  /** Why the game move was bad, from the review. */
+  explanation: MoveExplanation | null;
   status: MistakeStatus;
   timesSeen: number;
   timesFixed: number;

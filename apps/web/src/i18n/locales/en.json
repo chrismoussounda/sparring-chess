@@ -606,6 +606,17 @@
       "down_one": "You end this line a pawn down.",
       "down_other": "You end this line {{count}} pawns down."
     },
+    "does": {
+      "mate": "{{move}} mates.",
+      "check": "{{move}} gives check.",
+      "checkAttacks": "{{move}} gives check and attacks {{pieces}}.",
+      "takes": "{{move}} takes {{piece}}.",
+      "threatens": "{{move}} threatens to take {{pieces}}.",
+      "savesMoved": "{{move}} takes {{piece}} out of danger.",
+      "protects": "{{move}} protects {{piece}}, which your opponent threatened to take.",
+      "and": "{{a}} and {{b}}"
+    },
+    "inGame": "In your game, {{move}} was a mistake. {{why}}",
     "session": {
       "progress": "Puzzle {{current}} of {{total}}",
       "end": "End session",

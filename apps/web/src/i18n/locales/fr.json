@@ -606,6 +606,17 @@
       "down_one": "Tu finis cette ligne avec un pion de retard.",
       "down_other": "Tu finis cette ligne avec {{count}} pions de retard."
     },
+    "does": {
+      "mate": "{{move}} fait mat.",
+      "check": "{{move}} fait échec.",
+      "checkAttacks": "{{move}} fait échec et attaque {{pieces}}.",
+      "takes": "{{move}} prend {{piece}}.",
+      "threatens": "{{move}} menace de prendre {{pieces}}.",
+      "savesMoved": "{{move}} met {{piece}} à l’abri.",
+      "protects": "{{move}} protège {{piece}}, que ton adversaire menaçait de prendre.",
+      "and": "{{a}} et {{b}}"
+    },
+    "inGame": "Dans ta partie, {{move}} était une erreur. {{why}}",
     "session": {
       "progress": "Exercice {{current}} sur {{total}}",
       "end": "Terminer la séance",

@@ -21,12 +21,14 @@ import { SessionStrip, SessionSummary } from '../components/PuzzleSession.js';
 import { button, choice, primaryButton } from '../components/ui.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { useMoveCheck } from '../engine/useMoveCheck.js';
+import { explanationText } from '../games/explain.js';
 import { sanOf } from '../games/review.js';
 import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
 import { ApiError } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { focusIdeaText, weaknessTitle } from '../players/weakness.js';
+import { moveIdeaText } from '../puzzles/moveIdea.js';
 import { fetchNextPuzzle, fetchSession, recordAttempt } from '../puzzles/api.js';
 import { sessionRounds } from '../puzzles/rounds.js';
 import {
@@ -204,7 +206,12 @@ function Trainer({
   // Only the first try is scheduled; a retry right after is practice, like Chessable's.
   const [tries, setTries] = useState(0);
   const [hint, setHint] = useState({ index: 0, level: 0, used: 0 });
-  const [walk, setWalk] = useState<{ base: string; steps: LineStep[]; at: number } | null>(null);
+  const [walk, setWalk] = useState<{
+    base: string;
+    steps: LineStep[];
+    at: number;
+    text: string | null;
+  } | null>(null);
   const afterWrong =
     state.outcome === 'failed' && state.wrong
       ? (walkLine(state.fen, [state.wrong])[0]?.fen ?? null)
@@ -269,8 +276,19 @@ function Trainer({
     setWalk(null);
   };
   const side = color === 'white' ? 'w' : 'b';
-  const startWalk = (base: string, line: readonly string[]) =>
-    setWalk({ base, steps: walkLine(base, withExchange(base, line)), at: 1 });
+  const startWalk = (base: string, line: readonly string[], text: string | null) =>
+    setWalk({ base, steps: walkLine(base, withExchange(base, line)), at: 1, text });
+  const gameMoveText =
+    puzzle.explanation &&
+    t('puzzles.inGame', {
+      move: san(sanOf(puzzle.fen, puzzle.played)),
+      why: explanationText(t, san, puzzle.explanation, puzzle.ply),
+    });
+  // A one-move solution has no line to show, so say what the move does.
+  const solutionText =
+    puzzle.line.length === 1
+      ? (moveIdeaText(t, san, puzzle.fen, puzzle.line[0]!) ?? gameMoveText)
+      : null;
   const walkEnd = walk?.steps[walk.steps.length - 1];
   const gain = walkEnd ? materialBalance(walkEnd.fen, side) - materialBalance(walk.base, side) : 0;
   const repeated = state.index === 0 && state.wrong === puzzle.played;
@@ -416,13 +434,16 @@ function Trainer({
                 </button>
               ))}
             </div>
-            <p className="text-sm">
-              {gain === 0
-                ? t('puzzles.material.even')
-                : t(gain > 0 ? 'puzzles.material.up' : 'puzzles.material.down', {
-                    count: Math.abs(gain),
-                  })}
-            </p>
+            {walk.text && <p className="text-sm">{walk.text}</p>}
+            {(gain !== 0 || !walk.text) && (
+              <p className="text-sm">
+                {gain === 0
+                  ? t('puzzles.material.even')
+                  : t(gain > 0 ? 'puzzles.material.up' : 'puzzles.material.down', {
+                      count: Math.abs(gain),
+                    })}
+              </p>
+            )}
             <button type="button" className={`${button} self-start`} onClick={() => setWalk(null)}>
               {t('puzzles.backToPuzzle')}
             </button>
@@ -432,7 +453,13 @@ function Trainer({
           <button
             type="button"
             className={button}
-            onClick={() => startWalk(state.fen, [state.wrong!, ...replyLine])}
+            onClick={() =>
+              startWalk(
+                state.fen,
+                [state.wrong!, ...replyLine],
+                state.wrong === puzzle.played && state.index === 0 ? gameMoveText : null,
+              )
+            }
           >
             {t('puzzles.whyFails', { move: san(sanOf(state.fen, state.wrong)) })}
           </button>
@@ -441,7 +468,7 @@ function Trainer({
           <button
             type="button"
             className={button}
-            onClick={() => startWalk(puzzle.fen, puzzle.line)}
+            onClick={() => startWalk(puzzle.fen, puzzle.line, solutionText)}
           >
             {t('puzzles.whyWorks', { move: san(sanOf(puzzle.fen, puzzle.line[0]!)) })}
           </button>

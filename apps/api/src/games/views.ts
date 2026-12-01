@@ -124,6 +124,7 @@ export function puzzleView(row: PuzzleRow): PuzzleView {
     played: row.played,
     motifs: row.missedMotifs,
     allowed: row.allowedMotifs,
+    explanation: (row.explanation as MoveExplanation | null) ?? null,
     status: row.status,
     timesSeen: row.timesSeen,
     timesFixed: row.timesFixed,

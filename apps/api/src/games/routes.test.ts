@@ -46,6 +46,7 @@ function memoryGameRepo() {
       .flatMap((g) =>
         (g.mistakes as MemoryMistake[]).map((m) => ({
           puzzle: null,
+          explanation: null,
           ...m,
           playedAt: g.playedAt,
           white: g.white,
@@ -404,6 +405,7 @@ describe('puzzles', () => {
       played: 'g8f6',
       motifs: ['defensiveMove'],
       allowed: ['mateIn1'],
+      explanation: null,
       status: 'new',
       timesSeen: 1,
       timesFixed: 0,
@@ -485,7 +487,7 @@ describe('puzzles', () => {
     expect(session.json<PuzzleSessionView>().waiting).toEqual({ review: 0, unseen: 1 });
   });
 
-  it('serves the stored puzzle line, steps and goal', async () => {
+  it("serves the stored puzzle line, steps, goal and the game move's explanation", async () => {
     const { app, games } = await withMistake();
     const stored = {
       line: ['d8e7'],
@@ -494,7 +496,8 @@ describe('puzzles', () => {
       lost: false,
       skip: false,
     };
-    Object.assign(games.rows[0]!.mistakes[0]!, { puzzle: stored });
+    const explanation = { kind: 'eval', line: ['Ke7'], motif: null, pawns: 0, piece: null };
+    Object.assign(games.rows[0]!.mistakes[0]!, { puzzle: stored, explanation });
     const puzzle = (
       await app.inject({ url: '/puzzles/next', headers: auth('bob-token') })
     ).json<PuzzleView>();
@@ -503,6 +506,7 @@ describe('puzzles', () => {
       steps: stored.steps,
       goal: 'defend',
       lost: false,
+      explanation,
     });
   });
 

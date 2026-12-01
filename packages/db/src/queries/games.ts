@@ -61,6 +61,7 @@ export interface GameDetailRow extends Omit<GameListRow, 'mistakeCount'> {
 
 export interface PuzzleRow extends MistakeRow {
   puzzle: unknown;
+  explanation: unknown;
   playedAt: Date;
   white: string;
   black: string;
@@ -179,10 +180,13 @@ const mistakeColumns = {
 const puzzleColumns = {
   ...mistakeColumns,
   puzzle: mistakes.puzzle,
+  explanation: analyses.explanation,
   playedAt: games.playedAt,
   white: games.white,
   black: games.black,
 };
+
+const playedMove = and(eq(analyses.gameId, mistakes.gameId), eq(analyses.ply, mistakes.ply));
 
 const notSkipped = sql`coalesce((${mistakes.puzzle}->>'skip')::boolean, false) = false`;
 
@@ -219,7 +223,8 @@ export function gameRepo(db: Db): GameRepo {
       .select(puzzleColumns)
       .from(mistakes)
       .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
-      .innerJoin(games, eq(games.id, mistakes.gameId));
+      .innerJoin(games, eq(games.id, mistakes.gameId))
+      .leftJoin(analyses, playedMove);
 
   return {
     async list(playerId, { limit, before }) {
@@ -363,6 +368,7 @@ export function gameRepo(db: Db): GameRepo {
         .from(mistakes)
         .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
         .innerJoin(games, eq(games.id, mistakes.gameId))
+        .leftJoin(analyses, playedMove)
         .where(and(eq(mistakes.playerId, playerId), weaknessWhere(weakness)))
         .orderBy(desc(mistakes.drop), desc(games.playedAt)),
     async summary(gameId, lang) {
