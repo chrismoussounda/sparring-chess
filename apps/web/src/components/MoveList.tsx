@@ -1,4 +1,4 @@
-import type { MoveClass, PlayedMove } from '@sparring/shared';
+import type { MoveClass, MoveNote, PlayedMove } from '@sparring/shared';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSan } from '../i18n/useSan.js';
@@ -9,6 +9,7 @@ interface Props {
   onSelect: (ply: number) => void;
   /** The coach's grade of some moves, by ply. */
   grades?: Record<number, MoveClass>;
+  notes?: Record<number, MoveNote>;
 }
 
 const MARKS: Partial<Record<MoveClass, { mark: string; color: string }>> = {
@@ -19,7 +20,7 @@ const MARKS: Partial<Record<MoveClass, { mark: string; color: string }>> = {
   'missed-win': { mark: '?', color: 'text-purple-600 dark:text-purple-400' },
 };
 
-export function MoveList({ moves, ply, onSelect, grades }: Props) {
+export function MoveList({ moves, ply, onSelect, grades, notes }: Props) {
   const { t } = useTranslation();
   const san = useSan();
   const current = useRef<HTMLButtonElement>(null);
@@ -54,6 +55,14 @@ export function MoveList({ moves, ply, onSelect, grades }: Props) {
                     className={`ml-0.5 font-bold no-underline ${MARKS[grades[movePly]]!.color}`}
                   >
                     {MARKS[grades[movePly]]!.mark}
+                  </abbr>
+                )}
+                {notes?.[movePly] && (
+                  <abbr
+                    title={t(`review.note.${notes[movePly].position}`)}
+                    className="ml-0.5 align-super text-[0.6rem] text-sky-600 no-underline dark:text-sky-400"
+                  >
+                    ●
                   </abbr>
                 )}
               </button>

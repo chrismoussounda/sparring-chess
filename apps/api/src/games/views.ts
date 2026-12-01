@@ -5,6 +5,7 @@ import type {
   GameListItem,
   MistakeView,
   MoveClass,
+  MoveNote,
   MoveView,
   PuzzleView,
 } from '@sparring/shared';
@@ -48,6 +49,7 @@ export function moveView(row: Analysis): MoveView {
     bestMove: row.bestMove,
     pv: row.pv,
     clockMs: row.clockMs,
+    note: (row.note as MoveNote | null) ?? null,
   };
 }
 

@@ -1,4 +1,4 @@
-import type { MistakeStore, ProfileGame, ProfileMistake } from '@sparring/db';
+import type { MistakeStore, ProfileGame, ProfileMistake, ProfileNote } from '@sparring/db';
 import {
   PHASES,
   type MotifCount,
@@ -61,7 +61,7 @@ function countMotifs(lists: string[][]): MotifCount[] {
 const isPhase = (p: string): p is Phase => (PHASES as readonly string[]).includes(p);
 
 export function buildProfile(
-  input: { games: ProfileGame[]; mistakes: ProfileMistake[] },
+  input: { games: ProfileGame[]; mistakes: ProfileMistake[]; notes?: ProfileNote[] },
   now = new Date(),
 ): PlayerProfile {
   const { games } = input;
@@ -69,6 +69,8 @@ export function buildProfile(
   const mistakes = input.mistakes.filter((m) => byId.has(m.gameId) && isPhase(m.phase));
   const perGame = (n: number) => (games.length ? n / games.length : 0);
   const classCount = (cls: string) => mistakes.filter((m) => m.classification === cls).length;
+  const notes = (input.notes ?? []).filter((n) => byId.has(n.gameId));
+  const noteCount = (position: string) => notes.filter((n) => n.position === position).length;
 
   const openings: OpeningStats[] = [...groupBy(games, openingKey)]
     .map(([, group]) => {
@@ -133,7 +135,9 @@ export function buildProfile(
       mistakes: perGame(classCount('mistake')),
       blunders: perGame(classCount('blunder')),
       missedWins: perGame(classCount('missed-win')),
+      notes: perGame(notes.length),
     },
+    notes: { won: noteCount('won'), lost: noteCount('lost') },
     openings,
     timeClasses,
     lossesByPhase,

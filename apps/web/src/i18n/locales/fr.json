@@ -328,6 +328,8 @@
     "results": "Gagnées : {{wins}}, nulles : {{draws}}, perdues : {{losses}}",
     "accuracy": "Précision {{value}} %",
     "perGame": "Par partie : {{mistakes}} erreurs, {{blunders}} gaffes",
+    "notes_one": "{{count}} coup négligent quand la partie était déjà jouée ({{won}} en gagnant, {{lost}} en perdant)",
+    "notes_other": "{{count}} coups négligents quand la partie était déjà jouée ({{won}} en gagnant, {{lost}} en perdant)",
     "phases": "Erreurs par phase",
     "weaknesses": "Tes principaux points faibles",
     "cost": "−{{cost}} % par partie",
@@ -387,6 +389,10 @@
     "daily": "par correspondance"
   },
   "review": {
+    "note": {
+      "won": "Négligent : sans conséquence dans une partie gagnée, mais coûteux dans une partie égale",
+      "lost": "La partie était perdue, mais ce coup la rend encore plus dure à tenir"
+    },
     "title": "Revue de partie",
     "back": "Parties de {{player}}",
     "players": "Joueurs",

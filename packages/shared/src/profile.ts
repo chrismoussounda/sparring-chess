@@ -51,7 +51,8 @@ export interface PlayerProfile {
   builtAt: string;
   results: Results;
   accuracy: number | null;
-  perGame: { mistakes: number; blunders: number; missedWins: number };
+  perGame: { mistakes: number; blunders: number; missedWins: number; notes: number };
+  notes: { won: number; lost: number };
   openings: OpeningStats[];
   timeClasses: TimeClassStats[];
   /** Lost games by the phase of their biggest drop; `none` when no move was a mistake. */

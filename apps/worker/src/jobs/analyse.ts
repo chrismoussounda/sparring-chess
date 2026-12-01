@@ -1,4 +1,4 @@
-import { buildMoveReport, type EngineLine, type MoveReport } from '@sparring/coach';
+import { buildMoveReport, noteOf, type EngineLine, type MoveReport } from '@sparring/coach';
 import type { AnalysisRow, AnalysisStore, PendingGame } from '@sparring/db';
 import { EngineTimeoutError } from '@sparring/engine';
 import {
@@ -104,6 +104,7 @@ export function toRows(gameId: string, analysis: GameAnalysis, depth: number): A
       winAfter: report.classification.winAfter,
       depth,
       clockMs,
+      note: noteOf(report),
     };
   });
 }

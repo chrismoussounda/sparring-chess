@@ -2,6 +2,7 @@ export * from './budget.js';
 export * from './client.js';
 export * from './coach.js';
 export * from './fallback.js';
+export * from './note.js';
 export * from './openai.js';
 export * from './prompts.js';
 export * from './provider.js';

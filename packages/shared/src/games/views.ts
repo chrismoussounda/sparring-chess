@@ -51,6 +51,17 @@ export interface GameListItem {
   mistakes: number;
 }
 
+/**
+ * A move graded fine only because the game was already decided, yet it gave up material or a lot
+ * of eval. `pawns` is the material behind the best line, or the eval drop for `eval`.
+ */
+export interface MoveNote {
+  position: 'won' | 'lost';
+  cause: 'allowed' | 'missed' | 'eval';
+  motif: string | null;
+  pawns: number;
+}
+
 export interface MoveView {
   ply: number;
   fen: string;
@@ -64,6 +75,7 @@ export interface MoveView {
   bestMove: string | null;
   pv: string[];
   clockMs: number | null;
+  note: MoveNote | null;
 }
 
 export interface MistakeView {

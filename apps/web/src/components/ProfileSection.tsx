@@ -69,6 +69,15 @@ export function ProfileSection({ profile }: { profile: PlayerProfile | null }) {
           blunders: oneDecimal.format(perGame.blunders),
         })}
       </p>
+      {profile.notes && profile.notes.won + profile.notes.lost > 0 && (
+        <p className="text-sm text-stone-500">
+          {t('profile.notes', {
+            count: profile.notes.won + profile.notes.lost,
+            won: profile.notes.won,
+            lost: profile.notes.lost,
+          })}
+        </p>
+      )}
 
       {profile.weaknesses.length > 0 && (
         <>

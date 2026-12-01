@@ -328,6 +328,8 @@
     "results": "Won {{wins}}, drawn {{draws}}, lost {{losses}}",
     "accuracy": "Accuracy {{value}}%",
     "perGame": "Per game: {{mistakes}} mistakes, {{blunders}} blunders",
+    "notes_one": "{{count}} careless move in decided games ({{won}} winning, {{lost}} losing)",
+    "notes_other": "{{count}} careless moves in decided games ({{won}} winning, {{lost}} losing)",
     "phases": "Mistakes by phase",
     "weaknesses": "Top weaknesses",
     "cost": "−{{cost}}% per game",
@@ -388,6 +390,10 @@
   },
   "review": {
     "title": "Game review",
+    "note": {
+      "won": "Careless: costs nothing in a won game, but would in an even one",
+      "lost": "Already lost, but this makes it harder to hold"
+    },
     "back": "Games of {{player}}",
     "players": "Players",
     "unknown": "This game does not exist.",

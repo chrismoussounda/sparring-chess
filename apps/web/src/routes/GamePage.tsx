@@ -150,7 +150,13 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
           </p>
         )}
 
-        <MoveList moves={review.moves} ply={ply} onSelect={setPly} grades={review.grades} />
+        <MoveList
+          moves={review.moves}
+          ply={ply}
+          onSelect={setPly}
+          grades={review.grades}
+          notes={review.notes}
+        />
         <MoveNavigation
           ply={ply}
           last={last}

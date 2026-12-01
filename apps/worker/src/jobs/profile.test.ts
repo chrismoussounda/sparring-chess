@@ -78,14 +78,21 @@ describe('buildProfile', () => {
     mistake('b2', { classification: 'mistake', drop: 12 }),
     mistake('w1', { classification: 'missed-win', drop: 30, familyId: 'fork|middlegame|zzz' }),
   ];
-  const profile = buildProfile({ games, mistakes }, NOW);
+  const notes = [
+    { gameId: 'w1', position: 'won' },
+    { gameId: 'b1', position: 'lost' },
+    { gameId: 'b2', position: 'lost' },
+    { gameId: 'gone', position: 'won' },
+  ];
+  const profile = buildProfile({ games, mistakes, notes }, NOW);
 
   it('sums results, accuracy and errors per game', () => {
     expect(profile).toMatchObject({
       version: 1,
       builtAt: NOW.toISOString(),
       results: { games: 5, wins: 1, draws: 1, losses: 3 },
-      perGame: { mistakes: 0.2, blunders: 0.6, missedWins: 0.2 },
+      perGame: { mistakes: 0.2, blunders: 0.6, missedWins: 0.2, notes: 0.6 },
+      notes: { won: 1, lost: 2 },
     });
     expect(profile.accuracy).toBeCloseTo((80 + 60 + 70 + 70) / 4);
   });
