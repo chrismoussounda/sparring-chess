@@ -1,5 +1,5 @@
 import { judgeMove, keepsResult, parseUci, type PuzzleMove } from '@sparring/shared';
-import { Chess } from 'chess.js';
+import { Chess, type Move, type Square } from 'chess.js';
 
 export interface PuzzleState {
   fen: string;
@@ -125,6 +125,43 @@ export function walkLine(fen: string, line: readonly string[]): LineStep[] {
 }
 
 const VALUES: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const MAX_EXCHANGE = 8;
+
+const attackerRank = (move: Move) => (move.piece === 'k' ? 100 : VALUES[move.piece]!);
+
+/** The cheapest capture on `square` for the side to move, by static exchange, if it loses nothing. */
+function exchangeOn(chess: Chess, square: Square, depth = 0): { gain: number; move?: Move } {
+  if (depth >= MAX_EXCHANGE) return { gain: 0 };
+  const captures = chess.moves({ verbose: true }).filter((m) => m.to === square && m.captured);
+  const cheapest = captures.sort((a, b) => attackerRank(a) - attackerRank(b))[0];
+  if (!cheapest) return { gain: 0 };
+  chess.move(cheapest);
+  const gain = VALUES[cheapest.captured!]! - exchangeOn(chess, square, depth + 1).gain;
+  chess.undo();
+  return gain >= 0 ? { gain, move: cheapest } : { gain: 0 };
+}
+
+/**
+ * `line` with the captures that still pay on the square of its last capture, so its material is
+ * counted once the exchange is over, as lichess-puzzler only ends a line when no capture is left.
+ */
+export function withExchange(fen: string, line: readonly string[]): string[] {
+  const steps = walkLine(fen, line);
+  const last = steps[steps.length - 1];
+  if (!last) return [...line];
+  const chess = new Chess(last.fen);
+  const before = new Chess(steps.length > 1 ? steps[steps.length - 2]!.fen : fen);
+  const square = last.lastMove[1] as Square;
+  if (!before.get(square)) return steps.map((s) => s.uci);
+  const extended = steps.map((s) => s.uci);
+  for (let i = 0; i < MAX_EXCHANGE && !chess.isGameOver(); i++) {
+    const { move } = exchangeOn(chess, square);
+    if (!move) break;
+    chess.move(move);
+    extended.push(move.lan);
+  }
+  return extended;
+}
 
 /** Material of `side` minus the other side's, in pawns. */
 export function materialBalance(fen: string, side: 'w' | 'b'): number {

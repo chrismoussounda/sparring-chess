@@ -38,6 +38,7 @@ import {
   replyMove,
   startPuzzle,
   walkLine,
+  withExchange,
   type LineStep,
   type PuzzleState,
 } from '../puzzles/session.js';
@@ -269,7 +270,7 @@ function Trainer({
   };
   const side = color === 'white' ? 'w' : 'b';
   const startWalk = (base: string, line: readonly string[]) =>
-    setWalk({ base, steps: walkLine(base, line), at: 1 });
+    setWalk({ base, steps: walkLine(base, withExchange(base, line)), at: 1 });
   const walkEnd = walk?.steps[walk.steps.length - 1];
   const gain = walkEnd ? materialBalance(walkEnd.fen, side) - materialBalance(walk.base, side) : 0;
   const repeated = state.index === 0 && state.wrong === puzzle.played;

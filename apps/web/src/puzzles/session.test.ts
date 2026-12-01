@@ -8,6 +8,7 @@ import {
   replyMove,
   startPuzzle,
   walkLine,
+  withExchange,
 } from './session.js';
 
 // Scholar's mate set-up: White mates with Qxf7.
@@ -101,5 +102,19 @@ describe('puzzle session', () => {
     expect(steps[0]!.lastMove).toEqual(['f2', 'd3']);
     expect(materialBalance(FORK, 'w')).toBe(-2);
     expect(materialBalance(walkLine(FORK, ['f2d3', 'e8d8', 'd3b2'])[2]!.fen, 'w')).toBe(3);
+  });
+
+  it('ends a line on a capture only once the exchange stops paying', () => {
+    expect(withExchange('4k3/5p2/4p3/3P4/8/8/8/4K2R w - - 0 1', ['d5e6'])).toEqual([
+      'd5e6',
+      'f7e6',
+    ]);
+    expect(withExchange('4k3/5p2/4p3/3P4/8/8/8/4R2K w - - 0 1', ['d5e6'])).toEqual([
+      'd5e6',
+      'f7e6',
+      'e1e6',
+    ]);
+    expect(withExchange('4k3/4q3/4p3/3P4/8/8/8/4R2K w - - 0 1', ['d5e6'])).toEqual(['d5e6']);
+    expect(withExchange(FORK, ['f2d3', 'e8d8'])).toEqual(['f2d3', 'e8d8']);
   });
 });
