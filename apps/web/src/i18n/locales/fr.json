@@ -3,7 +3,11 @@
   "language": "Langue",
   "home": {
     "play": "Jouer",
-    "board": "Échiquier libre"
+    "board": "Échiquier libre",
+    "signedAs": "Sur cet appareil : {{username}}",
+    "myGames": "Mes parties",
+    "forget": "Utiliser un autre pseudo",
+    "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?"
   },
   "server": {
     "label": "Serveur",
@@ -230,5 +234,34 @@
       "blunder_one": "{{count}} gaffe",
       "blunder_other": "{{count}} gaffes"
     }
+  },
+  "onboarding": {
+    "label": "Ton pseudo chess.com",
+    "help": "On importe tes parties et on trouve ce qu’il faut travailler.",
+    "start": "Commencer",
+    "checking": "Vérification…",
+    "invalid": "Ce n’est pas un pseudo chess.com valide.",
+    "unknown": "Aucun joueur chess.com n’a ce pseudo.",
+    "busy": "chess.com ne répond pas. Réessaie dans une minute.",
+    "failed": "Un problème est survenu. Réessaie."
+  },
+  "sources": {
+    "chesscom": "chess.com",
+    "lichess": "Lichess"
+  },
+  "player": {
+    "loading": "Chargement…",
+    "loadFailed": "Impossible de charger ce joueur.",
+    "unknown": "{{username}} n’a pas encore été ajouté.",
+    "importing": "Import des parties en cours…",
+    "noGames": "Aucune partie pour l’instant.",
+    "analysis": "Avancement de l’analyse",
+    "analysed": "{{analysed}} parties analysées sur {{total}}",
+    "failed_one": "{{count}} partie n’a pas pu être analysée.",
+    "failed_other": "{{count}} parties n’ont pas pu être analysées.",
+    "importFailed": "Le dernier import depuis {{source}} a échoué.",
+    "lastSync": "Dernière synchronisation : {{date}}",
+    "sync": "Synchroniser",
+    "viewOnly": "Ajouté depuis un autre appareil : tu peux consulter ce joueur ici."
   }
 }

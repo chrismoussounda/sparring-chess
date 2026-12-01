@@ -3,7 +3,11 @@
   "language": "Language",
   "home": {
     "play": "Play",
-    "board": "Free board"
+    "board": "Free board",
+    "signedAs": "On this device: {{username}}",
+    "myGames": "My games",
+    "forget": "Use another username",
+    "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?"
   },
   "server": {
     "label": "Server",
@@ -230,5 +234,34 @@
       "blunder_one": "{{count}} blunder",
       "blunder_other": "{{count}} blunders"
     }
+  },
+  "onboarding": {
+    "label": "Your chess.com username",
+    "help": "We import your games and find what to work on.",
+    "start": "Start",
+    "checking": "Checking…",
+    "invalid": "This is not a valid chess.com username.",
+    "unknown": "No chess.com player has this username.",
+    "busy": "chess.com is not answering. Try again in a minute.",
+    "failed": "Something went wrong. Try again."
+  },
+  "sources": {
+    "chesscom": "chess.com",
+    "lichess": "Lichess"
+  },
+  "player": {
+    "loading": "Loading…",
+    "loadFailed": "Could not load this player.",
+    "unknown": "{{username}} has not been added yet.",
+    "importing": "Importing games…",
+    "noGames": "No games yet.",
+    "analysis": "Analysis progress",
+    "analysed": "{{analysed}} of {{total}} games analysed",
+    "failed_one": "{{count}} game could not be analysed.",
+    "failed_other": "{{count}} games could not be analysed.",
+    "importFailed": "The last import from {{source}} failed.",
+    "lastSync": "Last sync: {{date}}",
+    "sync": "Sync now",
+    "viewOnly": "Added from another device: you can view this player here."
   }
 }
