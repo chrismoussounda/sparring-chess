@@ -2,6 +2,7 @@ import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { coachRoutes } from './coach/routes.js';
+import { explorerRoutes, type ExplorerDeps } from './explorer/routes.js';
 import { gamesRoutes, type GamesDeps } from './games/routes.js';
 import type { PlayEngine } from './play/engine.js';
 import { playRoutes } from './play/routes.js';
@@ -19,6 +20,7 @@ export interface AppDeps {
   sessions?: SessionStore;
   players?: PlayersDeps | null;
   games?: GamesDeps | null;
+  explorer?: ExplorerDeps | null;
 }
 
 export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}) {
@@ -38,6 +40,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
   await app.register(coachRoutes, { coach: deps.coach ?? null });
   if (deps.players) await app.register(playersRoutes, deps.players);
   if (deps.games) await app.register(gamesRoutes, deps.games);
+  if (deps.explorer) await app.register(explorerRoutes, deps.explorer);
 
   return app;
 }

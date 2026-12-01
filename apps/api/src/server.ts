@@ -1,5 +1,5 @@
 import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
-import { createDb, gameRepo, playerRepo } from '@sparring/db';
+import { createDb, gameRepo, playerRepo, positionIndex } from '@sparring/db';
 import { EnginePool } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
 import { QUEUES } from '@sparring/shared';
@@ -8,6 +8,7 @@ import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { fallbackStore } from './coach/store.js';
+import { LichessExplorer } from './explorer/lichess.js';
 import { poolEngine, poolLines } from './play/engine.js';
 
 const config = loadConfig();
@@ -31,7 +32,7 @@ try {
   engineError = err;
 }
 
-const coachStore = fallbackStore(redis);
+const cacheStore = fallbackStore(redis);
 const coachModel = createCoachModel({
   provider: config.COACH_PROVIDER,
   apiKey: config.COACH_API_KEY,
@@ -39,13 +40,21 @@ const coachModel = createCoachModel({
 });
 const coach = new Coach({
   model: coachModel,
-  budget: new CoachBudget(coachStore, {
+  budget: new CoachBudget(cacheStore, {
     messagesPerPlayer: config.COACH_MESSAGES_PER_PLAYER,
     tokensPerDay: config.COACH_DAILY_TOKEN_CAP,
   }),
-  cache: coachStore,
+  cache: cacheStore,
   models: { fast: config.COACH_MODEL_FAST, deep: config.COACH_MODEL_DEEP },
 });
+
+const lichessExplorer = config.LICHESS_TOKEN
+  ? new LichessExplorer({
+      token: config.LICHESS_TOKEN,
+      cache: cacheStore,
+      baseUrl: config.LICHESS_EXPLORER_URL,
+    })
+  : null;
 
 const app = await buildApp(
   {
@@ -85,6 +94,7 @@ const app = await buildApp(
         },
       },
     },
+    explorer: { lichess: lichessExplorer, positions: positionIndex(db), players },
   },
   {
     logger: {
@@ -98,6 +108,9 @@ if (!coachModel) {
   app.log.warn(
     `No key or base URL for COACH_PROVIDER=${config.COACH_PROVIDER}: the coach uses templates and engine facts only`,
   );
+}
+if (!lichessExplorer) {
+  app.log.warn("No LICHESS_TOKEN: the opening explorer only shows the player's own games");
 }
 if (engineError) {
   app.log.error({ err: engineError, path: config.STOCKFISH_PATH }, 'Stockfish could not start');
