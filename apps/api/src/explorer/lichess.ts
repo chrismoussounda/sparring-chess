@@ -11,6 +11,8 @@ import { z } from 'zod';
 const BACK_OFF_MS = 60_000;
 const TIMEOUT_MS = 10_000;
 const MOVES = 20;
+// Past this, a caller would wait minutes behind a 429; better to say the explorer is busy.
+const MAX_WAITING = 30;
 const TTL_SECONDS = { lichess: 7 * 86_400, masters: 30 * 86_400 };
 
 const openingSchema = z.object({ eco: z.string(), name: z.string() }).nullish();
@@ -64,6 +66,7 @@ export class LichessExplorer {
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
   private queue: Promise<unknown> = Promise.resolve();
+  private waiting = 0;
   private pausedUntil = 0;
   private readonly pending = new Map<string, Promise<ExplorerPosition>>();
 
@@ -112,7 +115,13 @@ export class LichessExplorer {
   }
 
   private enqueue<T>(run: () => Promise<T>): Promise<T> {
-    const next = this.queue.then(run, run);
+    if (this.waiting >= MAX_WAITING) {
+      return Promise.reject(new ExplorerError('the Lichess explorer is busy', 503));
+    }
+    this.waiting += 1;
+    const next = this.queue.then(run, run).finally(() => {
+      this.waiting -= 1;
+    });
     this.queue = next.catch(() => undefined);
     return next;
   }

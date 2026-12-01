@@ -1,4 +1,5 @@
 import { MemoryStore } from '@sparring/coach';
+import { EXPLORER_SPEEDS } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
 import { ExplorerError, LichessExplorer } from './lichess.js';
 
@@ -113,6 +114,21 @@ describe('LichessExplorer', () => {
     );
     await expect(second).resolves.toMatchObject({ white: 6 });
     expect(sleeps).toEqual([60_000, 60_000]);
+  });
+
+  it('turns callers away once too many wait', async () => {
+    const fake = fakeLichess();
+    const { client } = explorer(fake);
+    const speedSets = Array.from({ length: 32 }, (_, n) =>
+      EXPLORER_SPEEDS.filter((_, bit) => (n + 1) & (1 << bit)),
+    );
+    const results = await Promise.allSettled(
+      speedSets.map((speeds) => client.position({ db: 'lichess', fen: afterE4, speeds })),
+    );
+    const refused = results.filter((r) => r.status === 'rejected');
+    expect(refused).toHaveLength(2);
+    expect(refused[0]).toMatchObject({ reason: { status: 503 } });
+    expect(fake.calls).toHaveLength(30);
   });
 
   it('reports other failures as a bad gateway', async () => {
