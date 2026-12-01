@@ -1,0 +1,198 @@
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { players } from './players.js';
+
+export const imports = pgTable(
+  'imports',
+  {
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    source: text({ enum: ['chesscom', 'lichess'] }).notNull(),
+    username: text().notNull(),
+    doneArchives: text().array().notNull().default([]),
+    /** ETag of the last archive fetched, sent back as If-None-Match. */
+    etags: jsonb().$type<Record<string, string>>().notNull().default({}),
+    /** Newest game time imported (Lichess `since`). */
+    lastGameAt: timestamp({ withTimezone: true }),
+    status: text({ enum: ['idle', 'running', 'failed'] })
+      .notNull()
+      .default('idle'),
+    error: text(),
+    lastSyncAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.source] })],
+);
+
+export const games = pgTable(
+  'games',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    source: text({ enum: ['app', 'chesscom', 'lichess', 'pgn'] }).notNull(),
+    /** The source's own game id or URL; a hash of the PGN for uploads. */
+    externalId: text().notNull(),
+    pgn: text().notNull(),
+    white: text().notNull(),
+    black: text().notNull(),
+    whiteRating: integer(),
+    blackRating: integer(),
+    result: text().notNull(),
+    timeControl: text(),
+    timeClass: text(),
+    playedAt: timestamp({ withTimezone: true }).notNull(),
+    openingEco: text(),
+    openingName: text(),
+    myColor: text({ enum: ['white', 'black'] }).notNull(),
+    analysisStatus: text({ enum: ['pending', 'running', 'done', 'failed'] })
+      .notNull()
+      .default('pending'),
+    whiteAccuracy: real(),
+    blackAccuracy: real(),
+    analysedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('games_player_source_external_key').on(t.playerId, t.source, t.externalId),
+    index('games_player_played_at_idx').on(t.playerId, t.playedAt.desc()),
+    index('games_player_status_idx').on(t.playerId, t.analysisStatus),
+  ],
+);
+
+export const analyses = pgTable(
+  'analyses',
+  {
+    gameId: uuid()
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    /** 1 for White's first move. */
+    ply: integer().notNull(),
+    fen: text().notNull(),
+    moveUci: text().notNull(),
+    /** Best score before the move, from White's side. */
+    evalCp: integer(),
+    mate: integer(),
+    bestMove: text(),
+    pv: text().array().notNull().default([]),
+    multipv: jsonb().notNull(),
+    classification: text().notNull(),
+    winBefore: real().notNull(),
+    winAfter: real().notNull(),
+    depth: integer().notNull(),
+    clockMs: integer(),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.ply] })],
+);
+
+export const mistakes = pgTable(
+  'mistakes',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    gameId: uuid()
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    ply: integer().notNull(),
+    fen: text().notNull(),
+    played: text().notNull(),
+    best: text().notNull(),
+    bestLine: text().array().notNull(),
+    classification: text().notNull(),
+    drop: real().notNull(),
+    missedMotifs: text().array().notNull().default([]),
+    allowedMotifs: text().array().notNull().default([]),
+    phase: text({ enum: ['opening', 'middlegame', 'endgame'] }).notNull(),
+    /** The player's clock was under 10% of the starting time. */
+    timeTrouble: boolean().notNull().default(false),
+    reviewedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('mistakes_game_ply_key').on(t.gameId, t.ply),
+    index('mistakes_player_id_idx').on(t.playerId),
+  ],
+);
+
+export const mistakeContexts = pgTable(
+  'mistake_contexts',
+  {
+    mistakeId: uuid()
+      .primaryKey()
+      .references(() => mistakes.id, { onDelete: 'cascade' }),
+    openingMoves: text().array().notNull(),
+    /** Pawn bitboards as decimal strings (64-bit). */
+    whitePawns: text().notNull(),
+    blackPawns: text().notNull(),
+    materialSig: text().notNull(),
+    phase: text().notNull(),
+    motifTags: text().array().notNull().default([]),
+    familyId: text().notNull(),
+    status: text({ enum: ['new', 'repeated', 'improving', 'fixed'] })
+      .notNull()
+      .default('new'),
+    timesSeen: integer().notNull().default(1),
+    timesFixed: integer().notNull().default(0),
+    nextDueAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index('mistake_contexts_family_id_idx').on(t.familyId)],
+);
+
+export const puzzleAttempts = pgTable(
+  'puzzle_attempts',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    source: text({ enum: ['mistake', 'lichess'] }).notNull(),
+    puzzleId: text().notNull(),
+    success: boolean().notNull(),
+    timeMs: integer().notNull(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('puzzle_attempts_player_puzzle_idx').on(t.playerId, t.puzzleId)],
+);
+
+export const coachMessages = pgTable(
+  'coach_messages',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    gameId: uuid().references(() => games.id, { onDelete: 'cascade' }),
+    ply: integer(),
+    role: text({ enum: ['summary', 'comment', 'answer'] }).notNull(),
+    text: text().notNull(),
+    lang: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('coach_messages_game_idx').on(t.gameId, t.role)],
+);
+
+export const engineCache = pgTable('engine_cache', {
+  /** `${depth}|${multipv}|${fen without move counters}` */
+  key: text().primaryKey(),
+  result: jsonb().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Game = typeof games.$inferSelect;
+export type NewGame = typeof games.$inferInsert;
+export type Analysis = typeof analyses.$inferSelect;
+export type Mistake = typeof mistakes.$inferSelect;
