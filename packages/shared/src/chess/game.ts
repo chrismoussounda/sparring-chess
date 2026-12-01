@@ -25,6 +25,9 @@ export function parseUci(uci: string) {
   };
 }
 
+/** Halfmove and fullmove counters don't change the evaluation. */
+export const positionKey = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
+
 export function replay(startFen: string, uciMoves: readonly string[]) {
   const chess = new Chess(startFen);
   const moves: PlayedMove[] = uciMoves.map((uci) => {

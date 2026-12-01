@@ -1,0 +1,481 @@
+import { randomUUID } from 'node:crypto';
+import { Coach, CoachBudget, MemoryStore, type CoachModel } from '@sparring/coach';
+import type {
+  GameDetailRow,
+  GameListRow,
+  GameRepo,
+  MistakeRow,
+  NewGame,
+  PuzzleRow,
+  PuzzleUpdate,
+  SummaryRow,
+} from '@sparring/db';
+import type {
+  GameDetail,
+  GameListItem,
+  GameSummaryResponse,
+  ProfileResponse,
+  PuzzleView,
+  UploadGamesResponse,
+} from '@sparring/shared';
+import Fastify from 'fastify';
+import { describe, expect, it } from 'vitest';
+import { hashToken, memoryPlayerRepo } from '../players/repo.js';
+import { gamesRoutes, type GamesDeps } from './routes.js';
+
+const NOW = new Date('2026-12-01T12:00:00Z');
+const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
+
+function memoryGameRepo() {
+  const rows: (GameDetailRow & { externalId: string })[] = [];
+  const attempts: { playerId: string; mistakeId: string; update: PuzzleUpdate }[] = [];
+  const profiles = new Map<string, unknown>();
+  const summaries: (SummaryRow & { playerId: string; gameId: string; lang: string })[] = [];
+  const listRow = (row: (typeof rows)[0]): GameListRow => ({
+    ...row,
+    mistakeCount: row.mistakes.length,
+  });
+  const puzzles = (playerId: string): (PuzzleRow & { nextDueAt?: Date })[] =>
+    rows
+      .filter((g) => g.playerId === playerId)
+      .flatMap((g) =>
+        (g.mistakes as MemoryMistake[]).map((m) => ({
+          ...m,
+          playedAt: g.playedAt,
+          white: g.white,
+          black: g.black,
+        })),
+      );
+
+  const repo: GameRepo = {
+    async list(playerId, { limit, before }) {
+      return rows
+        .filter((g) => g.playerId === playerId && (!before || g.playedAt < before))
+        .sort((a, b) => b.playedAt.getTime() - a.playedAt.getTime())
+        .slice(0, limit)
+        .map(listRow);
+    },
+    async detail(gameId) {
+      return rows.find((g) => g.id === gameId) ?? null;
+    },
+    async insertGames(newRows: NewGame[]) {
+      let added = 0;
+      for (const row of newRows) {
+        if (rows.some((g) => g.playerId === row.playerId && g.externalId === row.externalId)) {
+          continue;
+        }
+        rows.push({
+          id: randomUUID(),
+          playerId: row.playerId,
+          source: row.source,
+          externalId: row.externalId,
+          pgn: row.pgn,
+          white: row.white,
+          black: row.black,
+          whiteRating: row.whiteRating ?? null,
+          blackRating: row.blackRating ?? null,
+          result: row.result,
+          myColor: row.myColor,
+          timeControl: row.timeControl ?? null,
+          timeClass: row.timeClass ?? null,
+          playedAt: row.playedAt,
+          openingEco: row.openingEco ?? null,
+          openingName: row.openingName ?? null,
+          analysisStatus: 'pending',
+          whiteAccuracy: null,
+          blackAccuracy: null,
+          analyses: [],
+          mistakes: [],
+        });
+        added++;
+      }
+      return added;
+    },
+    async profile(playerId) {
+      return profiles.get(playerId) ?? null;
+    },
+    async nextPuzzle(playerId, now) {
+      return puzzles(playerId).find((p) => !p.nextDueAt || p.nextDueAt <= now) ?? null;
+    },
+    async puzzle(playerId, mistakeId) {
+      return puzzles(playerId).find((p) => p.id === mistakeId) ?? null;
+    },
+    async recordAttempt(playerId, mistakeId, update) {
+      attempts.push({ playerId, mistakeId, update });
+      const mistake = rows.flatMap((g) => g.mistakes).find((m) => m.id === mistakeId)!;
+      Object.assign(mistake, {
+        status: update.status,
+        timesFixed: update.timesFixed,
+        nextDueAt: update.nextDueAt,
+      });
+    },
+    async summary(gameId, lang) {
+      return summaries.find((s) => s.gameId === gameId && s.lang === lang) ?? null;
+    },
+    async saveSummary(playerId, gameId, lang, lessons) {
+      const row = { playerId, gameId, lang, lessons, createdAt: NOW };
+      summaries.push(row);
+      return row;
+    },
+    async summariesSince(playerId, since) {
+      return summaries.filter((s) => s.playerId === playerId && s.createdAt >= since).length;
+    },
+  };
+  return { repo, rows, attempts, profiles, summaries };
+}
+
+type MemoryMistake = MistakeRow & { nextDueAt?: Date };
+
+function mistake(gameId: string, overrides: Partial<MemoryMistake> = {}): MemoryMistake {
+  return {
+    id: randomUUID(),
+    gameId,
+    ply: 6,
+    fen: FEN,
+    played: 'g8f6',
+    best: 'd8e7',
+    bestLine: ['d8e7', 'f3f7', 'e7f7', 'c4f7'],
+    classification: 'blunder',
+    drop: 0.8,
+    phase: 'opening',
+    timeTrouble: false,
+    missedMotifs: ['defensiveMove'],
+    allowedMotifs: ['mateIn1'],
+    familyId: 'mateIn1|opening|abcdefgh',
+    status: 'new',
+    timesSeen: 1,
+    timesFixed: 0,
+    ...overrides,
+  };
+}
+
+const SCHOLAR = `[Event "Live Chess"]
+[White "Bob"]
+[Black "Alice"]
+[Result "1-0"]
+[UTCDate "2026.11.30"]
+[UTCTime "10:00:00"]
+[TimeControl "600"]
+
+1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0`;
+
+const OTB = `[Event "Club"]
+[White "Carol"]
+[Black "Dave"]
+[Result "0-1"]
+[Date "2026.11.29"]
+
+1. f3 e5 2. g4 Qh4# 0-1`;
+
+async function setup(coach: GamesDeps['coach'] = null) {
+  const players = memoryPlayerRepo();
+  const games = memoryGameRepo();
+  const analysed: string[] = [];
+  const bob = await players.create('bob');
+  await players.addToken(bob.id, hashToken('bob-token'));
+  const eve = await players.create('eve');
+  await players.addToken(eve.id, hashToken('eve-token'));
+  const app = Fastify();
+  await app.register(gamesRoutes, {
+    games: games.repo,
+    players,
+    jobs: { analyse: async (id) => void analysed.push(id) },
+    coach,
+    now: () => NOW,
+  });
+  return { app, games, analysed, bob, eve };
+}
+
+const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+
+describe('POST /games', () => {
+  it('adds the uploaded games of the device player and queues their analysis', async () => {
+    const { app, analysed, bob } = await setup();
+    const upload = (headers: Record<string, string>, payload: object) =>
+      app.inject({ method: 'POST', url: '/games', headers, payload });
+
+    expect((await upload({}, { pgn: SCHOLAR })).statusCode).toBe(401);
+    expect((await upload(auth('bob-token'), { pgn: '' })).statusCode).toBe(400);
+
+    const first = await upload(auth('bob-token'), { pgn: `${SCHOLAR}\n\n${OTB}` });
+    expect(first.json<UploadGamesResponse>()).toEqual({ found: 2, added: 1, skipped: 1 });
+    expect(analysed).toEqual([bob.id]);
+
+    const again = await upload(auth('bob-token'), { pgn: SCHOLAR });
+    expect(again.json<UploadGamesResponse>()).toEqual({ found: 1, added: 0, skipped: 0 });
+    expect(analysed).toHaveLength(1);
+
+    const otb = await upload(auth('bob-token'), { pgn: OTB, color: 'black' });
+    expect(otb.json<UploadGamesResponse>()).toEqual({ found: 1, added: 1, skipped: 0 });
+
+    const many = Array.from({ length: 501 }, () => OTB).join('\n\n');
+    expect((await upload(auth('bob-token'), { pgn: many })).statusCode).toBe(413);
+  });
+});
+
+describe('GET /games', () => {
+  it('lists a player games newest first, page by page', async () => {
+    const { app } = await setup();
+    await app.inject({
+      method: 'POST',
+      url: '/games',
+      headers: auth('bob-token'),
+      payload: { pgn: `${SCHOLAR}\n\n${OTB}`, color: 'white' },
+    });
+
+    const list = (await app.inject({ url: '/games?player=BOB' })).json<GameListItem[]>();
+    expect(list.map((g) => g.white)).toEqual(['Bob', 'Carol']);
+    expect(list[0]).toMatchObject({
+      source: 'pgn',
+      myColor: 'white',
+      result: '1-0',
+      timeClass: 'rapid',
+      playedAt: '2026-11-30T10:00:00.000Z',
+      analysisStatus: 'pending',
+      accuracy: { white: null, black: null },
+      mistakes: 0,
+    });
+
+    const next = await app.inject({
+      url: `/games?player=bob&limit=1&before=${encodeURIComponent(list[0]!.playedAt)}`,
+    });
+    expect(next.json<GameListItem[]>().map((g) => g.white)).toEqual(['Carol']);
+
+    expect((await app.inject({ url: '/games?player=nobody' })).statusCode).toBe(404);
+    expect((await app.inject({ url: '/games?player=bob&limit=500' })).statusCode).toBe(400);
+  });
+
+  it('returns a game report with its moves and mistakes', async () => {
+    const { app, games } = await setup();
+    await app.inject({
+      method: 'POST',
+      url: '/games',
+      headers: auth('bob-token'),
+      payload: { pgn: SCHOLAR },
+    });
+    const game = games.rows[0]!;
+    game.analyses = [
+      {
+        gameId: game.id,
+        ply: 1,
+        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        moveUci: 'e2e4',
+        evalCp: 20,
+        mate: null,
+        bestMove: 'e2e4',
+        pv: ['e2e4', 'e7e5'],
+        multipv: [],
+        classification: 'best',
+        winBefore: 51.8,
+        winAfter: 51.8,
+        depth: 18,
+        clockMs: 600_000,
+      },
+    ];
+    game.mistakes = [mistake(game.id)];
+
+    const detail = (await app.inject({ url: `/games/${game.id}` })).json<GameDetail>();
+    expect(detail).toMatchObject({ player: 'bob', canEdit: false, pgn: SCHOLAR });
+    const owned = await app.inject({ url: `/games/${game.id}`, headers: auth('bob-token') });
+    expect(owned.json<GameDetail>().canEdit).toBe(true);
+    const other = await app.inject({ url: `/games/${game.id}`, headers: auth('eve-token') });
+    expect(other.json<GameDetail>().canEdit).toBe(false);
+    expect(detail.moves).toEqual([
+      {
+        ply: 1,
+        fen: game.analyses[0]!.fen,
+        uci: 'e2e4',
+        classification: 'best',
+        winBefore: 51.8,
+        winAfter: 51.8,
+        evalCp: 20,
+        mate: null,
+        bestMove: 'e2e4',
+        pv: ['e2e4', 'e7e5'],
+        clockMs: 600_000,
+      },
+    ]);
+    expect(detail.mistakes[0]).toMatchObject({ played: 'g8f6', best: 'd8e7', status: 'new' });
+    expect(detail.mistakes[0]).not.toHaveProperty('timesFixed');
+
+    expect((await app.inject({ url: '/games/not-a-uuid' })).statusCode).toBe(404);
+    expect((await app.inject({ url: `/games/${randomUUID()}` })).statusCode).toBe(404);
+  });
+});
+
+describe('GET /players/:username/profile', () => {
+  it('returns the profile once the worker has built it', async () => {
+    const { app, games, bob } = await setup();
+    const get = async () =>
+      (await app.inject({ url: '/players/bob/profile' })).json<ProfileResponse>();
+    expect(await get()).toEqual({ profile: null });
+    games.profiles.set(bob.id, { games: 3 });
+    expect(await get()).toEqual({ profile: { games: 3 } });
+    expect((await app.inject({ url: '/players/nobody/profile' })).statusCode).toBe(404);
+  });
+});
+
+describe('puzzles', () => {
+  async function withMistake() {
+    const ctx = await setup();
+    await ctx.app.inject({
+      method: 'POST',
+      url: '/games',
+      headers: auth('bob-token'),
+      payload: { pgn: SCHOLAR, color: 'black' },
+    });
+    const game = ctx.games.rows[0]!;
+    const row = mistake(game.id);
+    game.mistakes = [row];
+    return { ...ctx, row };
+  }
+
+  it('serves the next mistake of the device player as a puzzle', async () => {
+    const { app, row } = await withMistake();
+    expect((await app.inject({ url: '/puzzles/next' })).statusCode).toBe(401);
+
+    const puzzle = (
+      await app.inject({ url: '/puzzles/next', headers: auth('bob-token') })
+    ).json<PuzzleView>();
+    expect(puzzle).toEqual({
+      id: row.id,
+      gameId: row.gameId,
+      ply: 6,
+      fen: FEN,
+      line: ['d8e7', 'f3f7', 'e7f7'],
+      played: 'g8f6',
+      motifs: ['defensiveMove'],
+      status: 'new',
+      timesSeen: 1,
+      timesFixed: 0,
+      opponent: 'Bob',
+      playedAt: '2026-11-30T10:00:00.000Z',
+    });
+
+    expect(
+      (await app.inject({ url: '/puzzles/next', headers: auth('eve-token') })).statusCode,
+    ).toBe(204);
+  });
+
+  it('schedules the puzzle again from the attempt', async () => {
+    const { app, games, row } = await withMistake();
+    const attempt = (id: string, token: string, payload: object) =>
+      app.inject({ method: 'POST', url: `/puzzles/${id}/attempt`, headers: auth(token), payload });
+
+    const solved = await attempt(row.id, 'bob-token', { success: true, timeMs: 4200 });
+    expect(solved.json()).toEqual({
+      status: 'improving',
+      timesFixed: 1,
+      nextDueAt: '2026-12-02T12:00:00.000Z',
+    });
+    expect(games.attempts[0]).toMatchObject({ mistakeId: row.id, update: { timeMs: 4200 } });
+    expect(
+      (await app.inject({ url: '/puzzles/next', headers: auth('bob-token') })).statusCode,
+    ).toBe(204);
+
+    expect((await attempt(row.id, 'eve-token', { success: true, timeMs: 1 })).statusCode).toBe(404);
+    expect((await attempt('nope', 'bob-token', { success: true, timeMs: 1 })).statusCode).toBe(404);
+    expect((await attempt(row.id, 'bob-token', { success: 'yes' })).statusCode).toBe(400);
+  });
+});
+
+describe('POST /games/:id/summary', () => {
+  function fakeModel(answers: string[], refused = false) {
+    const prompts: string[] = [];
+    const model: CoachModel = {
+      async complete(request) {
+        prompts.push(request.prompt);
+        return { text: answers.shift() ?? '', inputTokens: 100, outputTokens: 20, refused };
+      },
+    };
+    return { model, prompts };
+  }
+
+  async function analysedGame(model: CoachModel | null, withCoach = true) {
+    const store = new MemoryStore();
+    const service = new Coach({
+      model,
+      budget: new CoachBudget(store, { messagesPerPlayer: 20, tokensPerDay: 100_000 }),
+      cache: store,
+      models: { fast: 'fast', deep: 'deep' },
+    });
+    const ctx = await setup(withCoach ? { service, summariesPerDay: 1 } : null);
+    await ctx.app.inject({
+      method: 'POST',
+      url: '/games',
+      headers: auth('bob-token'),
+      payload: { pgn: SCHOLAR, color: 'black' },
+    });
+    const game = ctx.games.rows[0]!;
+    game.analysisStatus = 'done';
+    game.blackAccuracy = 40;
+    game.mistakes = [mistake(game.id)];
+    const ask = (payload: object, token = 'bob-token', id = game.id) =>
+      ctx.app.inject({
+        method: 'POST',
+        url: `/games/${id}/summary`,
+        headers: auth(token),
+        payload,
+      });
+    return { ...ctx, game, ask };
+  }
+
+  const LESSONS = '3... Nf6 left f7 to the queen.\nCheck every capture on f7.\nDevelop with tempo.';
+
+  it('stores the lessons of the model and serves them again', async () => {
+    const { model, prompts } = fakeModel([LESSONS]);
+    const { ask, games } = await analysedGame(model);
+
+    const first = (await ask({ lang: 'en' })).json<GameSummaryResponse>();
+    expect(first).toEqual({
+      summary: {
+        lang: 'en',
+        lessons: LESSONS.split('\n'),
+        source: 'llm',
+        createdAt: NOW.toISOString(),
+      },
+      limited: false,
+    });
+    expect(prompts[0]).toContain('Player color: Black');
+    expect(prompts[0]).toContain('Accuracy: player 40%');
+    expect(games.summaries).toHaveLength(1);
+
+    expect((await ask({ lang: 'en' })).json<GameSummaryResponse>()).toEqual(first);
+    expect(prompts).toHaveLength(1);
+  });
+
+  it('writes facts lessons once the daily AI summary is used', async () => {
+    const { model, prompts } = fakeModel([LESSONS]);
+    const { ask, games } = await analysedGame(model);
+    await ask({ lang: 'en' });
+
+    const fr = (await ask({ lang: 'fr', tone: 'strict' })).json<GameSummaryResponse>();
+    expect(fr.limited).toBe(true);
+    expect(fr.summary.source).toBe('facts');
+    expect(fr.summary.lessons[0]).toMatch(/^3\.\.\. Cf6 était une gaffe : 3\.\.\. De7/);
+    expect(prompts).toHaveLength(1);
+    expect(games.summaries).toHaveLength(1);
+  });
+
+  it('does not store facts lessons', async () => {
+    const refusing = await analysedGame(fakeModel(['No.'], true).model);
+    const refused = (await refusing.ask({ lang: 'en' })).json<GameSummaryResponse>();
+    expect(refused).toMatchObject({ summary: { source: 'facts' }, limited: false });
+    expect(refusing.games.summaries).toHaveLength(0);
+
+    const noCoach = await analysedGame(null, false);
+    expect((await noCoach.ask({ lang: 'en' })).json<GameSummaryResponse>().summary.source).toBe(
+      'facts',
+    );
+  });
+
+  it('answers only the owner of an analysed game', async () => {
+    const { ask, game } = await analysedGame(null);
+    expect((await ask({ lang: 'en' }, 'nobody')).statusCode).toBe(401);
+    expect((await ask({ lang: 'en' }, 'eve-token')).statusCode).toBe(404);
+    expect((await ask({ lang: 'en' }, 'bob-token', 'nope')).statusCode).toBe(404);
+    expect((await ask({ lang: 'de' })).statusCode).toBe(400);
+    game.analysisStatus = 'running';
+    expect((await ask({ lang: 'en' })).statusCode).toBe(409);
+  });
+});

@@ -1,0 +1,56 @@
+import type {
+  CreatePlayerResponse,
+  GameListItem,
+  PlayerView,
+  ProfileResponse,
+  Side,
+  UploadGamesResponse,
+} from '@sparring/shared';
+import { API_BASE } from '../api.js';
+import { getDevice } from './device.js';
+
+export const GAMES_PAGE = 30;
+
+export class ApiError extends Error {
+  constructor(readonly status: number) {
+    super(`API ${status}`);
+  }
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T | null> {
+  const token = getDevice()?.token;
+  const headers = new Headers(init.headers);
+  if (token) headers.set('authorization', `Bearer ${token}`);
+  if (init.body) headers.set('content-type', 'application/json');
+  const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  if (!response.ok) throw new ApiError(response.status);
+  if (response.status === 204) return null;
+  return (await response.json()) as T;
+}
+
+export const createPlayer = async (username: string) =>
+  (await apiFetch<CreatePlayerResponse>('/players', {
+    method: 'POST',
+    body: JSON.stringify({ username }),
+  }))!;
+
+export const fetchPlayer = async (username: string) =>
+  (await apiFetch<PlayerView>(`/players/${encodeURIComponent(username)}`))!;
+
+export const syncPlayer = (username: string) =>
+  apiFetch(`/players/${encodeURIComponent(username)}/sync`, { method: 'POST' });
+
+export const fetchProfile = async (username: string) =>
+  (await apiFetch<ProfileResponse>(`/players/${encodeURIComponent(username)}/profile`))!;
+
+export async function fetchGames(username: string, before?: string) {
+  const query = new URLSearchParams({ player: username, limit: String(GAMES_PAGE) });
+  if (before) query.set('before', before);
+  return (await apiFetch<GameListItem[]>(`/games?${query}`))!;
+}
+
+export const uploadGames = async (pgn: string, color?: Side) =>
+  (await apiFetch<UploadGamesResponse>('/games', {
+    method: 'POST',
+    body: JSON.stringify({ pgn, ...(color && { color }) }),
+  }))!;

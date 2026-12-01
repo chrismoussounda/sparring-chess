@@ -15,6 +15,13 @@ export interface UciEngineOptions {
   timeoutMs?: number;
 }
 
+export class EngineTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`Engine did not answer within ${timeoutMs} ms`);
+    this.name = 'EngineTimeoutError';
+  }
+}
+
 type Waiter = { match: (line: string) => boolean; resolve: () => void; reject: (e: Error) => void };
 
 export class UciEngine {
@@ -31,7 +38,14 @@ export class UciEngine {
   }
 
   async start(): Promise<void> {
-    const child = spawn(this.config.path, [], { stdio: 'pipe' });
+    // A terminal's Ctrl+C reaches the whole process group (on Windows, every process on the
+    // console): in a group of its own the engine finishes the current search while the app
+    // shuts down. Stockfish still quits when its parent dies, as stdin then closes.
+    const child = spawn(this.config.path, [], {
+      stdio: 'pipe',
+      detached: true,
+      windowsHide: true,
+    });
     this.process = child;
     this.exitError = null;
 
@@ -120,10 +134,8 @@ export class UciEngine {
     if (this.exitError) return Promise.reject(this.exitError);
     return new Promise((resolve, reject) => {
       const timeoutMs = this.config.timeoutMs ?? 60_000;
-      const timer = setTimeout(() => {
-        this.waiters = this.waiters.filter((w) => w !== waiter);
-        reject(new Error(`Engine did not answer within ${timeoutMs} ms`));
-      }, timeoutMs);
+      // A late answer would resolve the next search with this one's result, so the engine goes.
+      const timer = setTimeout(() => this.fail(new EngineTimeoutError(timeoutMs)), timeoutMs);
       const waiter: Waiter = {
         match,
         resolve: () => {

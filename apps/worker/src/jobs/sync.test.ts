@@ -1,0 +1,153 @@
+import type { ImportState, NewGame, SyncStore } from '@sparring/db';
+import type { Fetch } from '@sparring/import';
+import { pino } from 'pino';
+import { describe, expect, it } from 'vitest';
+import { syncPlayer } from './sync.js';
+
+function memoryStore(lichessUsername: string | null = null) {
+  const states = new Map<string, ImportState & { status?: string; error?: string | null }>();
+  const games: NewGame[] = [];
+  const store: SyncStore = {
+    player: async () => ({ chesscomUsername: 'bob', lichessUsername }),
+    importState: async (_p, source) => {
+      if (!states.has(source))
+        states.set(source, { doneArchives: [], etags: {}, lastGameAt: null });
+      return { ...states.get(source)! };
+    },
+    saveImport: async (_p, source, patch) => {
+      states.set(source, { ...states.get(source)!, ...patch });
+    },
+    insertGames: async (rows) => {
+      const fresh = rows.filter((r) => !games.some((g) => g.externalId === r.externalId));
+      games.push(...fresh);
+      return fresh.length;
+    },
+    countGames: async (_p, source) => games.filter((g) => g.source === source).length,
+    markSynced: async () => {},
+    activePlayers: async () => [],
+  };
+  return { store, states, games };
+}
+
+const pgn = (n: number) =>
+  `[White "bob"]\n[Black "eve"]\n[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0 {${n}}`;
+const chesscomGame = (month: string, n: number) => ({
+  url: `https://www.chess.com/game/live/${month}-${n}`,
+  pgn: pgn(n),
+  end_time: Date.parse(`${month.replace('/', '-')}-0${n}T12:00:00Z`) / 1000,
+  rules: 'chess',
+  white: { username: 'bob', rating: 1000, result: 'win' },
+  black: { username: 'eve', rating: 1000, result: 'checkmated' },
+});
+
+const ARCHIVES = ['2026/10', '2026/11'].map(
+  (m) => `https://api.chess.com/pub/player/bob/games/${m}`,
+);
+
+function chesscom(rateLimitFirst = false) {
+  const calls: string[] = [];
+  let limited = rateLimitFirst;
+  const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    calls.push(`${url}${headers['If-None-Match'] ? ' (etag)' : ''}`);
+    if (limited) {
+      limited = false;
+      return new Response('', { status: 429, headers: { 'retry-after': '1' } });
+    }
+    if (url.endsWith('/archives')) return Response.json({ archives: ARCHIVES });
+    if (url.startsWith('https://lichess.org')) {
+      const line = JSON.stringify({
+        id: 'li1',
+        variant: 'standard',
+        lastMoveAt: Date.parse('2026-11-20T00:00:00Z'),
+        pgn: pgn(9).replace('"bob"', '"bob_l"'),
+        players: { white: { user: { name: 'bob_l' } }, black: { user: { name: 'eve' } } },
+      });
+      return new Response(`${line}\n`);
+    }
+    if (headers['If-None-Match']) return new Response(null, { status: 304 });
+    const month = url.slice(-7);
+    return Response.json(
+      { games: [chesscomGame(month, 1), chesscomGame(month, 2)] },
+      { headers: { etag: `W/"${month}"` } },
+    );
+  }) as Fetch;
+  return { fetchFn, calls };
+}
+
+const log = pino({ level: 'silent' });
+
+describe('syncPlayer', () => {
+  it('imports newest first up to the cap, then only revalidates', async () => {
+    const { store, states, games } = memoryStore();
+    const { fetchFn, calls } = chesscom();
+    const analysed: string[] = [];
+    const deps = {
+      store,
+      fetch: fetchFn,
+      log,
+      maxGames: 3,
+      enqueueAnalysis: async (id: string) => void analysed.push(id),
+      now: () => new Date('2026-11-15T00:00:00Z'),
+    };
+
+    expect(await syncPlayer(deps, 'p1')).toEqual({ added: 3 });
+    expect(games.map((g) => g.externalId)).toEqual([
+      'https://www.chess.com/game/live/2026/11-2',
+      'https://www.chess.com/game/live/2026/11-1',
+      'https://www.chess.com/game/live/2026/10-2',
+    ]);
+    expect(states.get('chesscom')).toMatchObject({ doneArchives: [ARCHIVES[0]], status: 'idle' });
+    expect(analysed).toEqual(['p1']);
+
+    calls.length = 0;
+    expect(await syncPlayer(deps, 'p1')).toEqual({ added: 0 });
+    expect(calls).toEqual([
+      'https://api.chess.com/pub/player/bob/games/archives',
+      `${ARCHIVES[1]} (etag)`,
+    ]);
+  });
+
+  it('waits out a 429 and also imports Lichess', async () => {
+    const { store, games } = memoryStore('bob_l');
+    const { fetchFn } = chesscom(true);
+    const waits: number[] = [];
+    await syncPlayer(
+      {
+        store,
+        fetch: fetchFn,
+        log,
+        maxGames: 10,
+        enqueueAnalysis: async () => {},
+        sleep: async (ms) => void waits.push(ms),
+        now: () => new Date('2026-11-15T00:00:00Z'),
+      },
+      'p1',
+    );
+    expect(waits).toEqual([1000]);
+    expect(games.filter((g) => g.source === 'lichess').map((g) => g.myColor)).toEqual(['white']);
+    expect(games.filter((g) => g.source === 'chesscom')).toHaveLength(4);
+  });
+
+  it('records a failed source and still queues analysis', async () => {
+    const { store, states } = memoryStore();
+    const failing = (async () => new Response('', { status: 500 })) as Fetch;
+    const analysed: string[] = [];
+    await syncPlayer(
+      {
+        store,
+        fetch: failing,
+        log,
+        maxGames: 10,
+        enqueueAnalysis: async (id) => void analysed.push(id),
+      },
+      'p1',
+    );
+    expect(states.get('chesscom')).toMatchObject({
+      status: 'failed',
+      error: 'chess.com answered 500',
+    });
+    expect(analysed).toEqual(['p1']);
+  });
+});

@@ -1,15 +1,129 @@
+import { analysisStore, createDb, mistakeStore, syncStore } from '@sparring/db';
+import { EnginePool } from '@sparring/engine';
 import { QUEUES } from '@sparring/shared';
-import { Worker } from 'bullmq';
+import { Queue, Worker } from 'bullmq';
 import { pino } from 'pino';
 import { loadConfig } from './config.js';
+import { analyseNextGame, cachedLines, MULTI_PV } from './jobs/analyse.js';
+import { extractMistakes } from './jobs/mistakes.js';
+import { PROFILE_EVERY_GAMES, rebuildProfile } from './jobs/profile.js';
+import { syncPlayer } from './jobs/sync.js';
 import { processSystemJob } from './jobs/system.js';
 
 const config = loadConfig();
 const log = pino({ level: config.LOG_LEVEL });
 // BullMQ workers require maxRetriesPerRequest: null.
 const connection = { url: config.REDIS_URL, maxRetriesPerRequest: null };
+const { db, close: closeDb } = createDb(config.DATABASE_URL, { max: 5 });
+const store = syncStore(db);
+const analyses = analysisStore(db);
+const mistakes = mistakeStore(db);
+const pool = await EnginePool.create({
+  path: config.STOCKFISH_PATH,
+  size: config.ENGINE_POOL_BATCH,
+  options: { Threads: 1, Hash: 64 },
+});
+const provider = cachedLines(
+  {
+    lines: async (fen) => {
+      const result = await pool.analyse(fen, {
+        limit: { depth: config.ANALYSIS_DEPTH },
+        multiPv: MULTI_PV,
+      });
+      return result.lines.map((line) => ({ moves: line.pv, score: line.score }));
+    },
+  },
+  analyses,
+  config.ANALYSIS_DEPTH,
+);
 
-const workers = [new Worker(QUEUES.system, (job) => processSystemJob(job, log), { connection })];
+const syncQueue = new Queue(QUEUES.sync, { connection });
+const analysisQueue = new Queue(QUEUES.analysis, { connection });
+const profileQueue = new Queue(QUEUES.profile, { connection });
+const once = { removeOnComplete: true, removeOnFail: true };
+
+async function enqueueSync(playerId: string) {
+  await syncQueue.add('sync-player', { playerId }, { jobId: `sync-${playerId}`, ...once });
+}
+
+async function enqueueAnalysis(playerId: string) {
+  await analysisQueue.add(
+    'analyse-player',
+    { playerId },
+    { jobId: `analyse-${playerId}`, ...once },
+  );
+}
+
+async function enqueueProfile(playerId: string) {
+  await profileQueue.add(
+    'build-profile',
+    { playerId },
+    { jobId: `profile-${playerId}`, delay: 5000, ...once },
+  );
+}
+
+const workers = [
+  new Worker(QUEUES.system, (job) => processSystemJob(job, log), { connection }),
+  new Worker(
+    QUEUES.sync,
+    async (job) => {
+      if (job.name === 'sync-active') {
+        const ids = await store.activePlayers(config.SYNC_ACTIVE_DAYS);
+        await Promise.all(ids.map(enqueueSync));
+        return { queued: ids.length };
+      }
+      return syncPlayer(
+        { store, fetch, log, maxGames: config.IMPORT_MAX_GAMES, enqueueAnalysis },
+        job.data.playerId,
+      );
+    },
+    // chess.com and Lichess both ask for one request at a time from a client.
+    { connection, concurrency: 1 },
+  ),
+  new Worker(
+    QUEUES.analysis,
+    (job) =>
+      analyseNextGame(
+        {
+          store: analyses,
+          provider,
+          depth: config.ANALYSIS_DEPTH,
+          log,
+          onAnalysed: (game, analysis) =>
+            mistakes.saveMistakes(job.data.playerId, game.id, extractMistakes(game, analysis)),
+        },
+        job.data.playerId,
+      ),
+    // A restart during a game stalls the job; running it again only claims the next pending
+    // game, so a few stalls must not fail it and stop the player's analysis.
+    { connection, concurrency: config.ENGINE_POOL_BATCH, maxStalledCount: 10 },
+  ),
+  new Worker(QUEUES.profile, (job) => rebuildProfile(mistakes, job.data.playerId), {
+    connection,
+    concurrency: 2,
+  }),
+];
+
+async function afterAnalysis(playerId: string, result: { gameId: string | null; more: boolean }) {
+  if (result.more) await enqueueAnalysis(playerId);
+  if (!result.gameId) return;
+  if (!result.more || (await analyses.analysedCount(playerId)) % PROFILE_EVERY_GAMES === 0) {
+    await enqueueProfile(playerId);
+  }
+}
+
+workers[2]!.on('completed', (job, result) => {
+  afterAnalysis(job.data.playerId, result).catch((err: unknown) =>
+    log.error({ err, playerId: job.data.playerId }, 'could not queue the next job'),
+  );
+});
+await Promise.all((await analyses.resetRunning()).map(enqueueAnalysis));
+
+await syncQueue.upsertJobScheduler(
+  'daily-sync',
+  { pattern: '0 3 * * *', tz: 'UTC' },
+  { name: 'sync-active' },
+);
 
 for (const worker of workers) {
   worker.on('failed', (job, err) =>
@@ -21,6 +135,9 @@ log.info({ queues: workers.map((w) => w.name) }, 'worker started');
 async function shutdown(signal: string) {
   log.info({ signal }, 'shutting down');
   await Promise.all(workers.map((w) => w.close()));
+  await Promise.all([syncQueue.close(), analysisQueue.close(), profileQueue.close()]);
+  await pool.close();
+  await closeDb();
   process.exit(0);
 }
 process.once('SIGINT', () => void shutdown('SIGINT'));

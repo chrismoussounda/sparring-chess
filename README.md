@@ -4,13 +4,16 @@
 
 Sparring is a free, open-source, bilingual (English / French) chess trainer. Type your chess.com username and it builds a training plan from your own games: an opponent that plays like a human at your level, an AI coach that explains positions in plain words, opening drills with spaced repetition, and puzzles made from your own mistakes.
 
-> 🚧 Early development. You can already play against the engine with the coach; game import and training come next.
+> 🚧 Early development. You can already play against the engine with the coach, import your games and train on your mistakes; opening drills and human-like opponents come next.
 
 ## What works today
 
 - **Play against Stockfish** from 400 to 2800, with or without a clock, as White, Black or a random colour, from the starting position or one of 17 openings. The server owns the game: clocks, takeback, draw offers, resignation, rematch, and resuming after a reload.
 - **Evaluation bar and hints** computed in your browser by Stockfish (WebAssembly). The bar is off during a game unless you turn it on, and always shown once the game is over. Hints come in three levels: whether the position holds a tactic, which piece to look at, then the best move with an arrow. The number of hints used is shown after the game.
 - **Coach**: every move is graded during the game, with accuracy and a count of mistakes at the end. The coach comments on your mistakes, every move or the engine's moves too, in English or French, and answers questions about the position (see [Coach](#coach)).
+- **Your games, analysed**: type a chess.com username and its last 300 games are imported (Lichess games and PGN files too), then analysed one by one by Stockfish on the server. The player page shows the analysis progress, what to work on (the weaknesses that cost the most winning chances per game, mistakes by phase, your openings) and the list of games (see [Import and analysis](#import-and-analysis)).
+- **Game review**: each analysed game opens on a board with graded moves, both accuracies, the evaluation bar and the key mistakes with the better move drawn as an arrow. The owner can ask the coach for three lessons from the game.
+- **Puzzles from your mistakes**: each mistake comes back as a puzzle from the position before it, scheduled again sooner after a failure and later after each success, until it is fixed.
 - **Sounds** for moves, captures, the start and end of a game and low time, with a mute switch.
 - **Board themes and piece sets**: five board colours and six piece sets, remembered on the device.
 - **Installable app (PWA)**: add Sparring to your home screen; the board and the browser engine keep working offline.
@@ -40,7 +43,7 @@ pnpm dev              # web on http://localhost:5173, API on :3000, worker
 
 ### Engines
 
-Sparring runs Stockfish in two places. The API plays its moves with native Stockfish 18 (`STOCKFISH_PATH` in `.env`). The browser runs Stockfish 19 compiled to WebAssembly (`stockfish` npm package) for the evaluation bar and hints; Vite serves its files under `/stockfish/` in development and copies them into the build.
+Sparring runs Stockfish in two places. The API plays its moves and the worker analyses imported games with native Stockfish 18 (`STOCKFISH_PATH` in `.env`). The browser runs Stockfish 19 compiled to WebAssembly (`stockfish` npm package) for the evaluation bar and hints; Vite serves its files under `/stockfish/` in development and copies them into the build.
 
 The multi-threaded engine needs `SharedArrayBuffer`, which browsers only allow on cross-origin isolated pages. The dev and preview servers already send the two headers below; **any production server must send them too** on every page and asset, or the app falls back to the slower single-threaded engine:
 
@@ -59,16 +62,17 @@ Each comment comes from the cheapest source that can say it: a fixed sentence fo
 
 The model is set in `.env`:
 
-| Variable                    | Default                               | What it does                                                        |
-| --------------------------- | ------------------------------------- | ------------------------------------------------------------------- |
-| `COACH_PROVIDER`            | `anthropic`                           | `anthropic`, or `openai-compatible` for any Chat Completions server |
-| `COACH_API_KEY`             | none (`ANTHROPIC_API_KEY` also works) | Key for the provider; leave empty to run without a model            |
-| `COACH_BASE_URL`            | provider default                      | Server URL for `openai-compatible` (OpenRouter, Groq, Ollama, …)    |
-| `COACH_MODEL_FAST`          | `claude-haiku-5-5`                    | Model for move comments; required for `openai-compatible`           |
-| `COACH_MODEL_DEEP`          | `claude-sonnet-5-5`                   | Model for answers to questions; required for `openai-compatible`    |
-| `COACH_MESSAGES_PER_PLAYER` | `20`                                  | Model messages per player per day                                   |
-| `COACH_DAILY_TOKEN_CAP`     | `2000000`                             | Tokens per day for the whole server                                 |
-| `COACH_ANALYSIS_DEPTH`      | `14`                                  | Stockfish depth used to grade moves                                 |
+| Variable                    | Default                               | What it does                                                         |
+| --------------------------- | ------------------------------------- | -------------------------------------------------------------------- |
+| `COACH_PROVIDER`            | `anthropic`                           | `anthropic`, or `openai-compatible` for any Chat Completions server  |
+| `COACH_API_KEY`             | none (`ANTHROPIC_API_KEY` also works) | Key for the provider; leave empty to run without a model             |
+| `COACH_BASE_URL`            | provider default                      | Server URL for `openai-compatible` (OpenRouter, Groq, Ollama, …)     |
+| `COACH_MODEL_FAST`          | `claude-haiku-5-5`                    | Model for move comments; required for `openai-compatible`            |
+| `COACH_MODEL_DEEP`          | `claude-sonnet-5-5`                   | Model for answers and game lessons; required for `openai-compatible` |
+| `COACH_MESSAGES_PER_PLAYER` | `20`                                  | Model messages per player per day                                    |
+| `COACH_DAILY_TOKEN_CAP`     | `2000000`                             | Tokens per day for the whole server                                  |
+| `COACH_SUMMARIES_PER_DAY`   | `1`                                   | Game lessons written by the model per player per day                 |
+| `COACH_ANALYSIS_DEPTH`      | `14`                                  | Stockfish depth used to grade moves                                  |
 
 To run the coach on a local model with [Ollama](https://ollama.com), no key needed:
 
@@ -79,6 +83,20 @@ COACH_MODEL_FAST=qwen3:8b
 COACH_MODEL_DEEP=qwen3:8b
 ```
 
+### Import and analysis
+
+A player starts from a chess.com username: no account, the device keeps a token that lets it sync, upload PGN files and train. The worker imports the newest games from chess.com (and Lichess when a Lichess username is set), syncs active players every night at 03:00 UTC, and analyses each game with Stockfish, one game at a time per player. Every move is graded like in a live game, the player's mistakes are saved with their tactical motifs, phase and pawn structure, and the weakness profile is rebuilt as games finish. Positions already analysed are cached in Postgres.
+
+| Variable            | Default                    | What it does                                             |
+| ------------------- | -------------------------- | -------------------------------------------------------- |
+| `IMPORT_MAX_GAMES`  | `300`                      | Newest games imported per player                         |
+| `SYNC_ACTIVE_DAYS`  | `30`                       | Players seen within this many days are synced each night |
+| `ENGINE_POOL_BATCH` | `2`                        | Stockfish processes the worker uses for analysis         |
+| `ANALYSIS_DEPTH`    | `18`                       | Stockfish depth for imported games                       |
+| `STOCKFISH_PATH`    | `../../.engines/stockfish` | Native engine, shared with the API                       |
+
+A game takes about 30 to 70 seconds at depth 18 with two to four engines, so a first import of 300 games takes a few hours; the player page fills in as it goes.
+
 ## Repository layout
 
 ```
@@ -87,6 +105,7 @@ apps/api        Fastify HTTP + WebSocket API
 apps/worker     BullMQ background jobs
 packages/shared Types and logic shared by browser and server
 packages/engine Native Stockfish process pool (UCI)
+packages/import chess.com and Lichess clients (Node)
 packages/tactics Attacks, pins and tactical motifs (port of the Lichess puzzler tagger)
 packages/coach  Move reports, comment templates and language model providers
 packages/db     Drizzle schema and migrations

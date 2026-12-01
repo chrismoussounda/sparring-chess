@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Language } from '@sparring/shared';
+import { positionKey, type Language } from '@sparring/shared';
 import type { CoachBudget } from './budget.js';
 import type { CoachModel, CoachRequest } from './client.js';
 import { factsComment, opponentComment } from './fallback.js';
@@ -14,6 +14,14 @@ import {
 } from './prompts.js';
 import { allowedMoves, type MoveReport } from './report.js';
 import { numberedLine } from './san.js';
+import {
+  factsSummary,
+  parseLessons,
+  summaryMoves,
+  summaryPrompt,
+  summarySystemPrompt,
+  type SummaryGame,
+} from './summary.js';
 import type { KeyValueStore } from './store.js';
 import { templateComment } from './templates.js';
 import { stripInventedMoves, validateMoves } from './validate.js';
@@ -22,6 +30,11 @@ export type CoachSource = 'template' | 'cache' | 'llm' | 'facts';
 export interface CoachResult {
   text: string;
   source: CoachSource;
+}
+
+export interface GameSummary {
+  lessons: string[];
+  source: 'llm' | 'facts';
 }
 
 export interface CoachOptions extends PromptOptions {
@@ -37,8 +50,6 @@ export interface CoachDeps {
 }
 
 const CACHE_SECONDS = 30 * 24 * 3600;
-/** Clocks do not change the position, so they stay out of the cache key. */
-const positionKey = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
 
 const RETRY_NOTE: Record<Language, (moves: string) => string> = {
   en: (moves) =>
@@ -122,6 +133,22 @@ export class Coach {
         ? `The coach cannot answer right now.${line ? ` The engine's best line is ${line}.` : ''}`
         : `Le coach ne peut pas répondre pour le moment.${line ? ` La meilleure variante du moteur est ${line}.` : ''}`;
     return { text: unavailable, source: 'facts' };
+  }
+
+  async summarizeGame(game: SummaryGame, options: CoachOptions): Promise<GameSummary> {
+    const text = await this.generate(
+      {
+        model: this.deps.models.deep,
+        system: summarySystemPrompt(options.lang, options.tone),
+        prompt: summaryPrompt(game, options),
+        effort: 'medium',
+      },
+      summaryMoves(game),
+      options,
+    );
+    const lessons = text ? parseLessons(text) : [];
+    if (lessons.length > 0) return { lessons, source: 'llm' };
+    return { lessons: factsSummary(game, options.lang), source: 'facts' };
   }
 
   /** Runs the model, checks its moves, retries once, then drops what is still invented. */

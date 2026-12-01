@@ -1,0 +1,281 @@
+import { and, asc, count, desc, eq, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import type { Db } from '../client.js';
+import {
+  analyses,
+  coachMessages,
+  games,
+  mistakeContexts,
+  mistakes,
+  puzzleAttempts,
+  type Analysis,
+  type NewGame,
+} from '../schema/games.js';
+import { playerProfiles } from '../schema/players.js';
+
+export interface GameListRow {
+  id: string;
+  source: 'app' | 'chesscom' | 'lichess' | 'pgn';
+  white: string;
+  black: string;
+  whiteRating: number | null;
+  blackRating: number | null;
+  result: string;
+  myColor: 'white' | 'black';
+  timeControl: string | null;
+  timeClass: string | null;
+  playedAt: Date;
+  openingEco: string | null;
+  openingName: string | null;
+  analysisStatus: 'pending' | 'running' | 'done' | 'failed';
+  whiteAccuracy: number | null;
+  blackAccuracy: number | null;
+  mistakeCount: number;
+}
+
+export interface MistakeRow {
+  id: string;
+  gameId: string;
+  ply: number;
+  fen: string;
+  played: string;
+  best: string;
+  bestLine: string[];
+  classification: string;
+  drop: number;
+  phase: 'opening' | 'middlegame' | 'endgame';
+  timeTrouble: boolean;
+  missedMotifs: string[];
+  allowedMotifs: string[];
+  familyId: string;
+  status: 'new' | 'repeated' | 'improving' | 'fixed';
+  timesSeen: number;
+  timesFixed: number;
+}
+
+export interface GameDetailRow extends Omit<GameListRow, 'mistakeCount'> {
+  playerId: string;
+  pgn: string;
+  analyses: Analysis[];
+  mistakes: MistakeRow[];
+}
+
+export interface PuzzleRow extends MistakeRow {
+  playedAt: Date;
+  white: string;
+  black: string;
+}
+
+export interface SummaryRow {
+  lessons: string[];
+  createdAt: Date;
+}
+
+export interface PuzzleUpdate {
+  success: boolean;
+  timeMs: number;
+  status: MistakeRow['status'];
+  timesFixed: number;
+  nextDueAt: Date;
+}
+
+export interface GameRepo {
+  list(playerId: string, options: { limit: number; before?: Date }): Promise<GameListRow[]>;
+  detail(gameId: string): Promise<GameDetailRow | null>;
+  /** Returns how many rows were new. */
+  insertGames(rows: NewGame[]): Promise<number>;
+  profile(playerId: string): Promise<unknown>;
+  nextPuzzle(playerId: string, now: Date): Promise<PuzzleRow | null>;
+  puzzle(playerId: string, mistakeId: string): Promise<PuzzleRow | null>;
+  recordAttempt(playerId: string, mistakeId: string, update: PuzzleUpdate): Promise<void>;
+  summary(gameId: string, lang: string): Promise<SummaryRow | null>;
+  /** Lessons are stored one per line. */
+  saveSummary(
+    playerId: string,
+    gameId: string,
+    lang: string,
+    lessons: string[],
+  ): Promise<SummaryRow>;
+  summariesSince(playerId: string, since: Date): Promise<number>;
+}
+
+const listColumns = {
+  id: games.id,
+  source: games.source,
+  white: games.white,
+  black: games.black,
+  whiteRating: games.whiteRating,
+  blackRating: games.blackRating,
+  result: games.result,
+  myColor: games.myColor,
+  timeControl: games.timeControl,
+  timeClass: games.timeClass,
+  playedAt: games.playedAt,
+  openingEco: games.openingEco,
+  openingName: games.openingName,
+  analysisStatus: games.analysisStatus,
+  whiteAccuracy: games.whiteAccuracy,
+  blackAccuracy: games.blackAccuracy,
+};
+
+const mistakeColumns = {
+  id: mistakes.id,
+  gameId: mistakes.gameId,
+  ply: mistakes.ply,
+  fen: mistakes.fen,
+  played: mistakes.played,
+  best: mistakes.best,
+  bestLine: mistakes.bestLine,
+  classification: mistakes.classification,
+  drop: mistakes.drop,
+  phase: mistakes.phase,
+  timeTrouble: mistakes.timeTrouble,
+  missedMotifs: mistakes.missedMotifs,
+  allowedMotifs: mistakes.allowedMotifs,
+  familyId: mistakeContexts.familyId,
+  status: mistakeContexts.status,
+  timesSeen: mistakeContexts.timesSeen,
+  timesFixed: mistakeContexts.timesFixed,
+};
+
+const puzzleColumns = {
+  ...mistakeColumns,
+  playedAt: games.playedAt,
+  white: games.white,
+  black: games.black,
+};
+
+export async function insertGames(db: Db, rows: NewGame[]): Promise<number> {
+  if (rows.length === 0) return 0;
+  const inserted = await db
+    .insert(games)
+    .values(rows)
+    .onConflictDoNothing()
+    .returning({ id: games.id });
+  return inserted.length;
+}
+
+export function gameRepo(db: Db): GameRepo {
+  const puzzles = () =>
+    db
+      .select(puzzleColumns)
+      .from(mistakes)
+      .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
+      .innerJoin(games, eq(games.id, mistakes.gameId));
+
+  return {
+    async list(playerId, { limit, before }) {
+      const mistakeCount = db
+        .select({ gameId: mistakes.gameId, n: count().as('n') })
+        .from(mistakes)
+        .where(eq(mistakes.playerId, playerId))
+        .groupBy(mistakes.gameId)
+        .as('mistake_count');
+      return db
+        .select({ ...listColumns, mistakeCount: sql<number>`coalesce(${mistakeCount.n}, 0)::int` })
+        .from(games)
+        .leftJoin(mistakeCount, eq(mistakeCount.gameId, games.id))
+        .where(and(eq(games.playerId, playerId), before ? lt(games.playedAt, before) : undefined))
+        .orderBy(desc(games.playedAt))
+        .limit(limit);
+    },
+    async detail(gameId) {
+      const [game] = await db
+        .select({ ...listColumns, playerId: games.playerId, pgn: games.pgn })
+        .from(games)
+        .where(eq(games.id, gameId));
+      if (!game) return null;
+      const moves = await db
+        .select()
+        .from(analyses)
+        .where(eq(analyses.gameId, gameId))
+        .orderBy(asc(analyses.ply));
+      const gameMistakes = await db
+        .select(mistakeColumns)
+        .from(mistakes)
+        .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
+        .where(eq(mistakes.gameId, gameId))
+        .orderBy(asc(mistakes.ply));
+      return { ...game, analyses: moves, mistakes: gameMistakes };
+    },
+    insertGames: (rows) => insertGames(db, rows),
+    async profile(playerId) {
+      const [row] = await db
+        .select({ data: playerProfiles.data })
+        .from(playerProfiles)
+        .where(eq(playerProfiles.playerId, playerId));
+      return row?.data ?? null;
+    },
+    async nextPuzzle(playerId, now) {
+      const [row] = await puzzles()
+        .where(
+          and(
+            eq(mistakes.playerId, playerId),
+            or(isNull(mistakeContexts.nextDueAt), lte(mistakeContexts.nextDueAt, now)),
+          ),
+        )
+        .orderBy(sql`${mistakeContexts.nextDueAt} asc nulls last`, desc(mistakes.drop))
+        .limit(1);
+      return row ?? null;
+    },
+    async puzzle(playerId, mistakeId) {
+      const [row] = await puzzles().where(
+        and(eq(mistakes.playerId, playerId), eq(mistakes.id, mistakeId)),
+      );
+      return row ?? null;
+    },
+    async recordAttempt(playerId, mistakeId, update) {
+      await db.transaction(async (tx) => {
+        await tx.insert(puzzleAttempts).values({
+          playerId,
+          source: 'mistake',
+          puzzleId: mistakeId,
+          success: update.success,
+          timeMs: update.timeMs,
+        });
+        await tx
+          .update(mistakeContexts)
+          .set({
+            status: update.status,
+            timesFixed: update.timesFixed,
+            nextDueAt: update.nextDueAt,
+          })
+          .where(eq(mistakeContexts.mistakeId, mistakeId));
+      });
+    },
+    async summary(gameId, lang) {
+      const [row] = await db
+        .select({ text: coachMessages.text, createdAt: coachMessages.createdAt })
+        .from(coachMessages)
+        .where(
+          and(
+            eq(coachMessages.gameId, gameId),
+            eq(coachMessages.role, 'summary'),
+            eq(coachMessages.lang, lang),
+          ),
+        )
+        .orderBy(desc(coachMessages.createdAt))
+        .limit(1);
+      return row ? { lessons: row.text.split('\n'), createdAt: row.createdAt } : null;
+    },
+    async saveSummary(playerId, gameId, lang, lessons) {
+      const [row] = await db
+        .insert(coachMessages)
+        .values({ playerId, gameId, role: 'summary', lang, text: lessons.join('\n') })
+        .returning({ createdAt: coachMessages.createdAt });
+      return { lessons, createdAt: row!.createdAt };
+    },
+    async summariesSince(playerId, since) {
+      const [row] = await db
+        .select({ n: count() })
+        .from(coachMessages)
+        .where(
+          and(
+            eq(coachMessages.playerId, playerId),
+            eq(coachMessages.role, 'summary'),
+            gte(coachMessages.createdAt, since),
+          ),
+        );
+      return row?.n ?? 0;
+    },
+  };
+}

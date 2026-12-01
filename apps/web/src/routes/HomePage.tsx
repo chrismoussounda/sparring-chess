@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { fetchHealth } from '../api.js';
+import { UsernameForm } from '../components/UsernameForm.js';
+import { primaryButton } from '../components/ui.js';
+import { setDevice, useDevice } from '../players/device.js';
 
 type ServerState = 'checking' | 'ok' | 'degraded' | 'offline';
 
@@ -30,11 +33,40 @@ function useServerState(): ServerState {
 export function HomePage() {
   const { t, i18n } = useTranslation();
   const server = useServerState();
+  const device = useDevice();
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4">
       <h1 className="text-4xl font-bold tracking-tight">Sparring</h1>
       <p className="text-center text-lg text-stone-600 dark:text-stone-400">{t('tagline')}</p>
+
+      {device ? (
+        <section className="flex w-full max-w-sm flex-col items-center gap-3 rounded-lg border border-stone-300 p-4 dark:border-stone-700">
+          <p className="text-sm text-stone-500">
+            {t('home.signedAs', { username: device.username })}
+          </p>
+          <Link
+            to="/u/$username"
+            params={{ username: device.username }}
+            className={`${primaryButton} w-full text-center`}
+          >
+            {t('home.myGames')}
+          </Link>
+          <button
+            type="button"
+            className="text-xs text-stone-500 underline underline-offset-4"
+            onClick={() => {
+              if (window.confirm(t('home.forgetConfirm', { username: device.username }))) {
+                setDevice(null);
+              }
+            }}
+          >
+            {t('home.forget')}
+          </button>
+        </section>
+      ) : (
+        <UsernameForm />
+      )}
 
       <Link
         to="/play"
@@ -62,7 +94,7 @@ export function HomePage() {
 
       <p className="flex items-center gap-2 text-sm text-stone-500" aria-live="polite">
         <span className={`size-2 rounded-full ${dotColor[server]}`} aria-hidden="true" />
-        {t('server.label')}: {t(`server.${server}`)}
+        {t('server.status', { status: t(`server.${server}`) })}
       </p>
     </main>
   );

@@ -1,0 +1,123 @@
+import type { SummaryGame } from '@sparring/coach';
+import type { Analysis, GameDetailRow, GameListRow, MistakeRow, PuzzleRow } from '@sparring/db';
+import type {
+  GameDetail,
+  GameListItem,
+  MistakeView,
+  MoveClass,
+  MoveView,
+  PuzzleView,
+} from '@sparring/shared';
+
+type GameColumns = Omit<GameListRow, 'mistakeCount'>;
+
+function gameView(game: GameColumns) {
+  return {
+    id: game.id,
+    source: game.source,
+    white: game.white,
+    black: game.black,
+    whiteRating: game.whiteRating,
+    blackRating: game.blackRating,
+    result: game.result,
+    myColor: game.myColor,
+    timeControl: game.timeControl,
+    timeClass: game.timeClass,
+    playedAt: game.playedAt.toISOString(),
+    openingEco: game.openingEco,
+    openingName: game.openingName,
+    analysisStatus: game.analysisStatus,
+    accuracy: { white: game.whiteAccuracy, black: game.blackAccuracy },
+  };
+}
+
+export function listItem(row: GameListRow): GameListItem {
+  return { ...gameView(row), mistakes: row.mistakeCount };
+}
+
+export function moveView(row: Analysis): MoveView {
+  return {
+    ply: row.ply,
+    fen: row.fen,
+    uci: row.moveUci,
+    classification: row.classification as MoveClass,
+    winBefore: row.winBefore,
+    winAfter: row.winAfter,
+    evalCp: row.evalCp,
+    mate: row.mate,
+    bestMove: row.bestMove,
+    pv: row.pv,
+    clockMs: row.clockMs,
+  };
+}
+
+export function mistakeView(row: MistakeRow): MistakeView {
+  return {
+    id: row.id,
+    gameId: row.gameId,
+    ply: row.ply,
+    fen: row.fen,
+    played: row.played,
+    best: row.best,
+    bestLine: row.bestLine,
+    classification: row.classification as MoveClass,
+    drop: row.drop,
+    phase: row.phase,
+    timeTrouble: row.timeTrouble,
+    missedMotifs: row.missedMotifs,
+    allowedMotifs: row.allowedMotifs,
+    familyId: row.familyId,
+    status: row.status,
+    timesSeen: row.timesSeen,
+  };
+}
+
+export function gameDetail(
+  row: GameDetailRow,
+  owner: Pick<GameDetail, 'player' | 'canEdit'>,
+): GameDetail {
+  return {
+    ...gameView(row),
+    ...owner,
+    pgn: row.pgn,
+    moves: row.analyses.map(moveView),
+    mistakes: row.mistakes.map(mistakeView),
+  };
+}
+
+export function puzzleView(row: PuzzleRow): PuzzleView {
+  const playerIsWhite = row.fen.split(' ')[1] === 'w';
+  // The puzzle ends on the player's move, never on a reply they would not get to answer.
+  const line = row.bestLine.length % 2 === 0 ? row.bestLine.slice(0, -1) : row.bestLine;
+  return {
+    id: row.id,
+    gameId: row.gameId,
+    ply: row.ply,
+    fen: row.fen,
+    line: line.length > 0 ? line : [row.best],
+    played: row.played,
+    motifs: row.missedMotifs,
+    status: row.status,
+    timesSeen: row.timesSeen,
+    timesFixed: row.timesFixed,
+    opponent: playerIsWhite ? row.black : row.white,
+    playedAt: row.playedAt.toISOString(),
+  };
+}
+
+export function summaryGame(game: GameDetailRow): SummaryGame {
+  const accuracy = { white: game.whiteAccuracy, black: game.blackAccuracy };
+  return {
+    myColor: game.myColor,
+    result: game.result as SummaryGame['result'],
+    opening: game.openingName,
+    accuracy: {
+      player: accuracy[game.myColor],
+      opponent: accuracy[game.myColor === 'white' ? 'black' : 'white'],
+    },
+    mistakes: game.mistakes.map((m) => ({
+      ...m,
+      classification: m.classification as MoveClass,
+    })),
+  };
+}

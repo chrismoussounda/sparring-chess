@@ -86,6 +86,28 @@ export const MOTIFS = [
 ] as const;
 export type Motif = (typeof MOTIFS)[number];
 
+export const OUTCOME_MOTIFS: ReadonlySet<string> = new Set<Motif>([
+  'mate',
+  'crushing',
+  'advantage',
+  'equality',
+  'oneMove',
+  'short',
+  'long',
+  'veryLong',
+]);
+
+// These say what kind of move the line starts with, not which tactic wins: no weakness or lesson.
+export const PLAIN_MOTIFS: ReadonlySet<string> = new Set<Motif>([
+  'castling',
+  'quietMove',
+  'defensiveMove',
+  'enPassant',
+]);
+
+export const isIdeaMotif = (motif: string) =>
+  !OUTCOME_MOTIFS.has(motif) && !PLAIN_MOTIFS.has(motif);
+
 /** python-chess piece type numbers; the original compares a piece value with one of these. */
 const PIECE_TYPE_NUMBER: Record<PieceType, number> = { p: 1, n: 2, b: 3, r: 4, q: 5, k: 6 };
 const F2 = parseSquare('f2');
