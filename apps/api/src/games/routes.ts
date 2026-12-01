@@ -198,7 +198,16 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     };
     const perspective = report.color === game.myColor ? 'player' : 'opponent';
     const stream = new PassThrough();
-    const write = (event: object) => stream.write(`${JSON.stringify(event)}\n`);
+    let open = true;
+    const close = () => {
+      if (open) stream.end();
+      open = false;
+    };
+    // A reader who moved to another ply stops listening; the model call still ends and is cached.
+    reply.raw.on('close', close);
+    const write = (event: object) => {
+      if (open) stream.write(`${JSON.stringify(event)}\n`);
+    };
     void coach.service
       .explainSteps(
         report,
@@ -209,7 +218,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
       )
       .then((result) => write({ type: 'done', ...result }))
       .catch(() => write({ type: 'error' }))
-      .finally(() => stream.end());
+      .finally(close);
     return reply.type('application/x-ndjson').send(stream);
   });
 
