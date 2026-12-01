@@ -10,7 +10,7 @@
     "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?"
   },
   "server": {
-    "label": "Serveur",
+    "status": "Serveur : {{status}}",
     "checking": "vérification…",
     "ok": "en ligne",
     "degraded": "dégradé",

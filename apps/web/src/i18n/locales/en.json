@@ -10,7 +10,7 @@
     "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?"
   },
   "server": {
-    "label": "Server",
+    "status": "Server: {{status}}",
     "checking": "checking…",
     "ok": "online",
     "degraded": "degraded",

@@ -94,7 +94,7 @@ export function HomePage() {
 
       <p className="flex items-center gap-2 text-sm text-stone-500" aria-live="polite">
         <span className={`size-2 rounded-full ${dotColor[server]}`} aria-hidden="true" />
-        {t('server.label')}: {t(`server.${server}`)}
+        {t('server.status', { status: t(`server.${server}`) })}
       </p>
     </main>
   );
