@@ -2,6 +2,7 @@ import { and, count, eq, gt, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, imports, type NewGame } from '../schema/games.js';
 import { deviceTokens, players } from '../schema/players.js';
+import { insertGames } from './games.js';
 
 export type ImportSource = 'chesscom' | 'lichess';
 
@@ -93,15 +94,7 @@ export function syncStore(db: Db): SyncStore {
         .set({ ...patch, ...(patch.status === 'idle' && { lastSyncAt: sql`now()` }) })
         .where(and(eq(imports.playerId, playerId), eq(imports.source, source)));
     },
-    async insertGames(rows) {
-      if (rows.length === 0) return 0;
-      const inserted = await db
-        .insert(games)
-        .values(rows)
-        .onConflictDoNothing()
-        .returning({ id: games.id });
-      return inserted.length;
-    },
+    insertGames: (rows) => insertGames(db, rows),
     async countGames(playerId, source) {
       const [row] = await db
         .select({ n: count() })
