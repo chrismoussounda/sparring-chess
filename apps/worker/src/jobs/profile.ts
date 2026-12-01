@@ -7,7 +7,10 @@ import {
   type PlayerProfile,
   type Results,
   type TimeClassStats,
+  TREND_DAYS,
+  TREND_MIN_GAMES,
   type Weakness,
+  type WeaknessKind,
 } from '@sparring/shared';
 import { ENDGAME_MOTIFS, isIdeaMotif } from '@sparring/tactics';
 
@@ -15,6 +18,7 @@ const TOP = 10;
 export const PROFILE_EVERY_GAMES = 10;
 const MIN_REPEATS = 2;
 const MIN_OPENING_GAMES = 3;
+const DAY_MS = 86_400_000;
 
 type Outcome = 'win' | 'draw' | 'loss';
 
@@ -127,7 +131,7 @@ export function buildProfile(
     .slice(0, TOP);
 
   return {
-    version: 1,
+    version: 2,
     builtAt: now.toISOString(),
     results: results(games),
     accuracy: average(games.map(myAccuracy)),
@@ -149,31 +153,48 @@ export function buildProfile(
     missedMotifs: countMotifs(mistakes.map((m) => m.missedMotifs)),
     allowedMotifs: countMotifs(mistakes.map((m) => m.allowedMotifs)),
     families,
-    weaknesses: rankWeaknesses(mistakes, byId, games.length),
+    weaknesses: rankWeaknesses(mistakes, byId, games.length, now),
   };
 }
+
+interface Candidate {
+  kind: WeaknessKind;
+  key: string;
+  mistakes: ProfileMistake[];
+  missed: number;
+  allowed: number;
+}
+
+const sumDrop = (mistakes: ProfileMistake[]) => mistakes.reduce((sum, m) => sum + m.drop, 0);
 
 /** Ranks candidate weaknesses by the win percentage they cost per game, so they compare across kinds. */
 export function rankWeaknesses(
   mistakes: ProfileMistake[],
   games: Map<string, ProfileGame>,
   gameCount: number,
+  now = new Date(),
 ): Weakness[] {
-  const found = new Map<string, Weakness>();
-  const add = (kind: Weakness['kind'], key: string, m: ProfileMistake) => {
+  const found = new Map<string, Candidate>();
+  const add = (
+    kind: WeaknessKind,
+    key: string,
+    m: ProfileMistake,
+    missed = false,
+    allowed = false,
+  ) => {
     const id = `${kind}:${key}`;
-    const w = found.get(id) ?? { kind, key, count: 0, cost: 0 };
-    w.count++;
-    w.cost += m.drop;
-    found.set(id, w);
+    const c = found.get(id) ?? { kind, key, mistakes: [], missed: 0, allowed: 0 };
+    c.mistakes.push(m);
+    if (missed) c.missed++;
+    if (allowed) c.allowed++;
+    found.set(id, c);
   };
   const familyGames = new Map<string, Set<string>>();
   for (const m of mistakes) {
-    for (const motif of new Set(m.allowedMotifs)) {
-      if (isIdeaMotif(motif)) add('allowed', motif, m);
-    }
-    for (const motif of new Set(m.missedMotifs)) {
-      if (isIdeaMotif(motif)) add('missed', motif, m);
+    const missed = new Set(m.missedMotifs.filter(isIdeaMotif));
+    const allowed = new Set(m.allowedMotifs.filter(isIdeaMotif));
+    for (const motif of new Set([...missed, ...allowed])) {
+      add('idea', motif, m, missed.has(motif), allowed.has(motif));
     }
     const endgame = [...m.missedMotifs, ...m.allowedMotifs].find((t) => ENDGAME_MOTIFS.has(t));
     if (endgame) add('endgame', endgame, m);
@@ -185,14 +206,42 @@ export function rankWeaknesses(
       add('opening', openingKey(game), m);
     }
   }
+
+  const span = TREND_DAYS * DAY_MS;
+  const spanOf = (gameId: string): 'recent' | 'before' | null => {
+    const age = now.getTime() - (games.get(gameId)?.playedAt.getTime() ?? 0);
+    if (age < 0) return null;
+    return age < span ? 'recent' : age < 2 * span ? 'before' : null;
+  };
+  const recentGames = [...games.keys()].filter((id) => spanOf(id) === 'recent').length;
+  const beforeGames = [...games.keys()].filter((id) => spanOf(id) === 'before').length;
+  const hasTrend = recentGames >= TREND_MIN_GAMES && beforeGames >= TREND_MIN_GAMES;
+
   const openingGames = groupBy([...games.values()], openingKey);
   return [...found.values()]
-    .filter((w) => w.count >= MIN_REPEATS)
-    .filter((w) => w.kind !== 'family' || (familyGames.get(w.key)?.size ?? 0) >= MIN_REPEATS)
+    .filter((c) => c.mistakes.length >= MIN_REPEATS)
+    .filter((c) => c.kind !== 'family' || (familyGames.get(c.key)?.size ?? 0) >= MIN_REPEATS)
     .filter(
-      (w) => w.kind !== 'opening' || (openingGames.get(w.key)?.length ?? 0) >= MIN_OPENING_GAMES,
+      (c) => c.kind !== 'opening' || (openingGames.get(c.key)?.length ?? 0) >= MIN_OPENING_GAMES,
     )
-    .map((w) => ({ ...w, cost: gameCount ? w.cost / gameCount : 0 }))
+    .map((c): Weakness => {
+      const inSpan = (s: 'recent' | 'before') => c.mistakes.filter((m) => spanOf(m.gameId) === s);
+      return {
+        kind: c.kind,
+        key: c.key,
+        count: c.mistakes.length,
+        ...(c.kind === 'idea' && { missed: c.missed, allowed: c.allowed }),
+        fixed: c.mistakes.filter((m) => m.status === 'fixed').length,
+        cost: gameCount ? sumDrop(c.mistakes) / gameCount : 0,
+        trend: hasTrend
+          ? {
+              recent: sumDrop(inSpan('recent')) / recentGames,
+              before: sumDrop(inSpan('before')) / beforeGames,
+              games: { recent: recentGames, before: beforeGames },
+            }
+          : null,
+      };
+    })
     .sort((a, b) => b.cost - a.cost || a.key.localeCompare(b.key))
     .slice(0, TOP);
 }
