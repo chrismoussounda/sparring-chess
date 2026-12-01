@@ -4,12 +4,13 @@
 
 Sparring is a free, open-source, bilingual (English / French) chess trainer. Type your chess.com username and it builds a training plan from your own games: an opponent that plays like a human at your level, an AI coach that explains positions in plain words, opening drills with spaced repetition, and puzzles made from your own mistakes.
 
-> 🚧 Early development. You can already play against the engine; the coach, game import and training come next.
+> 🚧 Early development. You can already play against the engine with the coach; game import and training come next.
 
 ## What works today
 
 - **Play against Stockfish** from 400 to 2800, with or without a clock, as White, Black or a random colour, from the starting position or one of 17 openings. The server owns the game: clocks, takeback, draw offers, resignation, rematch, and resuming after a reload.
 - **Evaluation bar and hints** computed in your browser by Stockfish (WebAssembly). The bar is off during a game unless you turn it on, and always shown once the game is over. Hints come in three levels: whether the position holds a tactic, which piece to look at, then the best move with an arrow. The number of hints used is shown after the game.
+- **Coach**: every move is graded during the game, with accuracy and a count of mistakes at the end. The coach comments on your mistakes, every move or the engine's moves too, in English or French, and answers questions about the position (see [Coach](#coach)).
 - **Sounds** for moves, captures, the start and end of a game and low time, with a mute switch.
 - **Board themes and piece sets**: five board colours and six piece sets, remembered on the device.
 - **Installable app (PWA)**: add Sparring to your home screen; the board and the browser engine keep working offline.
@@ -50,6 +51,34 @@ Cross-Origin-Embedder-Policy: require-corp
 
 `pnpm build` then `pnpm --filter @sparring/web exec vite preview` serves the production build with these headers and the service worker, which is the way to test the PWA and offline mode locally.
 
+### Coach
+
+During a game the server grades every move (best, good, inaccuracy, mistake, blunder, missed win, brilliant) from Stockfish lines, using Lichess's winning-chance thresholds, and shows the accuracy after the game. The coach then comments on the moves the player chose in the settings (off, mistakes only, every move, or out loud on the engine's moves too) and answers questions on `/play` and `/board`.
+
+Each comment comes from the cheapest source that can say it: a fixed sentence for plain cases (the best move, a missed or allowed mate, a hanging piece), then a Redis cache keyed by position, then a language model. The model only gets facts computed by the server (engine lines, tactical motifs ported from the [Lichess puzzler](https://github.com/ornicar/lichess-puzzler), hanging pieces). If it names a move that is not in those lines, it is asked once more, and moves still invented are removed. Without a model, or once the daily budget is spent, comments are built from the same facts and questions get the engine's best line, so the coach runs with no API key at all.
+
+The model is set in `.env`:
+
+| Variable                    | Default                               | What it does                                                        |
+| --------------------------- | ------------------------------------- | ------------------------------------------------------------------- |
+| `COACH_PROVIDER`            | `anthropic`                           | `anthropic`, or `openai-compatible` for any Chat Completions server |
+| `COACH_API_KEY`             | none (`ANTHROPIC_API_KEY` also works) | Key for the provider; leave empty to run without a model            |
+| `COACH_BASE_URL`            | provider default                      | Server URL for `openai-compatible` (OpenRouter, Groq, Ollama, …)    |
+| `COACH_MODEL_FAST`          | `claude-haiku-5-5`                    | Model for move comments; required for `openai-compatible`           |
+| `COACH_MODEL_DEEP`          | `claude-sonnet-5-5`                   | Model for answers to questions; required for `openai-compatible`    |
+| `COACH_MESSAGES_PER_PLAYER` | `20`                                  | Model messages per player per day                                   |
+| `COACH_DAILY_TOKEN_CAP`     | `2000000`                             | Tokens per day for the whole server                                 |
+| `COACH_ANALYSIS_DEPTH`      | `14`                                  | Stockfish depth used to grade moves                                 |
+
+To run the coach on a local model with [Ollama](https://ollama.com), no key needed:
+
+```sh
+COACH_PROVIDER=openai-compatible
+COACH_BASE_URL=http://localhost:11434/v1
+COACH_MODEL_FAST=qwen3:8b
+COACH_MODEL_DEEP=qwen3:8b
+```
+
 ## Repository layout
 
 ```
@@ -58,6 +87,8 @@ apps/api        Fastify HTTP + WebSocket API
 apps/worker     BullMQ background jobs
 packages/shared Types and logic shared by browser and server
 packages/engine Native Stockfish process pool (UCI)
+packages/tactics Attacks, pins and tactical motifs (port of the Lichess puzzler tagger)
+packages/coach  Move reports, comment templates and language model providers
 packages/db     Drizzle schema and migrations
 infra/          Docker Compose and deployment files
 ```
