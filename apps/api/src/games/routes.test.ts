@@ -46,6 +46,7 @@ function memoryGameRepo() {
       .flatMap((g) =>
         (g.mistakes as MemoryMistake[]).map((m) => ({
           puzzle: null,
+          card: null,
           explanation: null,
           ...m,
           playedAt: g.playedAt,
@@ -122,6 +123,7 @@ function memoryGameRepo() {
       Object.assign(mistake, {
         status: update.status,
         timesFixed: update.timesFixed,
+        card: update.card,
         nextDueAt: update.nextDueAt,
       });
     },
@@ -519,15 +521,15 @@ describe('puzzles', () => {
     expect(solved.json()).toEqual({
       status: 'improving',
       timesFixed: 1,
-      nextDueAt: '2026-12-02T12:00:00.000Z',
+      nextDueAt: '2026-12-01T16:00:00.000Z',
     });
     expect(games.attempts[0]).toMatchObject({
       mistakeId: row.id,
-      update: { timeMs: 4200, hints: 0 },
+      update: { timeMs: 4200, hints: 0, card: { reps: 1 } },
     });
     const helped = await attempt(row.id, 'bob-token', { success: true, timeMs: 1, hints: 2 });
-    expect(helped.json()).toMatchObject({ timesFixed: 1, nextDueAt: '2026-12-02T12:00:00.000Z' });
-    expect(games.attempts[1]).toMatchObject({ update: { hints: 2 } });
+    expect(helped.json()).toMatchObject({ timesFixed: 1 });
+    expect(games.attempts[1]).toMatchObject({ update: { hints: 2, card: { reps: 2 } } });
     expect(
       (await app.inject({ url: '/puzzles/next', headers: auth('bob-token') })).statusCode,
     ).toBe(204);
