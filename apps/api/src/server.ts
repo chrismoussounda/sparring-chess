@@ -1,6 +1,9 @@
 import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
-import { createDb } from '@sparring/db';
+import { createDb, playerRepo } from '@sparring/db';
 import { EnginePool } from '@sparring/engine';
+import { chesscomPlayer } from '@sparring/import';
+import { QUEUES } from '@sparring/shared';
+import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
@@ -8,8 +11,9 @@ import { fallbackStore } from './coach/store.js';
 import { poolEngine, poolLines } from './play/engine.js';
 
 const config = loadConfig();
-const { ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
+const { db, ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
 const redis = new Redis(config.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
+const syncQueue = new Queue(QUEUES.sync, { connection: { url: config.REDIS_URL } });
 
 let pool: EnginePool | null = null;
 let engineError: unknown = null;
@@ -54,6 +58,20 @@ const app = await buildApp(
     },
     engine: pool && poolEngine(pool),
     coach: pool && { service: coach, engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH) },
+    players: {
+      repo: playerRepo(db),
+      jobs: {
+        // One queued sync per player; removing finished jobs frees the id for the next one.
+        sync: async (playerId) => {
+          await syncQueue.add(
+            'sync-player',
+            { playerId },
+            { jobId: `sync-${playerId}`, removeOnComplete: true, removeOnFail: true },
+          );
+        },
+      },
+      chesscomExists: async (username) => !!(await chesscomPlayer(fetch, username)),
+    },
   },
   {
     logger: {
@@ -76,6 +94,7 @@ async function shutdown(signal: string) {
   app.log.info({ signal }, 'shutting down');
   await app.close();
   await pool?.close();
+  await syncQueue.close();
   redis.disconnect();
   await closeDb();
   process.exit(0);

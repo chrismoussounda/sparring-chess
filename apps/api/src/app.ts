@@ -4,6 +4,7 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 import { coachRoutes } from './coach/routes.js';
 import type { PlayEngine } from './play/engine.js';
 import { playRoutes } from './play/routes.js';
+import { playersRoutes, type PlayersDeps } from './players/routes.js';
 import type { SessionCoachDeps } from './play/session.js';
 import { SessionStore } from './play/store.js';
 import { healthRoutes, type HealthChecks } from './routes/health.js';
@@ -15,12 +16,16 @@ export interface AppDeps {
   engine: PlayEngine | null;
   coach?: Omit<SessionCoachDeps, 'subject'> | null;
   sessions?: SessionStore;
+  players?: PlayersDeps | null;
 }
 
 export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}) {
   const app = Fastify(options);
 
-  await app.register(cors, { origin: deps.webOrigin });
+  await app.register(cors, {
+    origin: deps.webOrigin,
+    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'],
+  });
   await app.register(websocket, { options: { maxPayload: 16 * 1024 } });
   await app.register(healthRoutes, { checks: deps.checks, version: deps.version });
   await app.register(playRoutes, {
@@ -29,6 +34,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     coach: deps.coach ?? null,
   });
   await app.register(coachRoutes, { coach: deps.coach ?? null });
+  if (deps.players) await app.register(playersRoutes, deps.players);
 
   return app;
 }

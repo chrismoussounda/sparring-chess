@@ -59,12 +59,18 @@ importers:
       '@sparring/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@sparring/import':
+        specifier: workspace:*
+        version: link:../../packages/import
       '@sparring/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@sparring/tactics':
         specifier: workspace:*
         version: link:../../packages/tactics
+      bullmq:
+        specifier: ^6.7.10
+        version: 6.7.10(ioredis@6.1.0)
       chess.js:
         specifier: ^1.4.0
         version: 1.4.0

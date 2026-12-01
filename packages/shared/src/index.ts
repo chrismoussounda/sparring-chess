@@ -7,3 +7,4 @@ export * from './uci/index.js';
 export * from './eval/index.js';
 export * from './coach/index.js';
 export * from './games/index.js';
+export * from './players.js';
