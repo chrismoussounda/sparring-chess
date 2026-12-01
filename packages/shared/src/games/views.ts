@@ -1,0 +1,115 @@
+import { z } from 'zod';
+import type { Side } from '../chess/game.js';
+import type { Phase } from '../chess/structure.js';
+import type { MoveClass } from '../eval/classify.js';
+import type { PlayerProfile } from '../profile.js';
+import type { GameSource } from './record.js';
+
+export const MAX_PGN_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const MAX_PGN_UPLOAD_GAMES = 500;
+
+export const uploadGamesSchema = z.object({
+  pgn: z.string().min(1).max(MAX_PGN_UPLOAD_BYTES),
+  /** For games where neither name is the player's, e.g. over-the-board games. */
+  color: z.enum(['white', 'black']).optional(),
+});
+
+export interface UploadGamesResponse {
+  found: number;
+  added: number;
+  /** Games that could not be read, or where the player's color is unknown. */
+  skipped: number;
+}
+
+export const gamesQuerySchema = z.object({
+  player: z.string(),
+  before: z.iso.datetime().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export type AnalysisStatus = 'pending' | 'running' | 'done' | 'failed';
+export type MistakeStatus = 'new' | 'repeated' | 'improving' | 'fixed';
+
+export interface GameListItem {
+  id: string;
+  source: GameSource;
+  white: string;
+  black: string;
+  whiteRating: number | null;
+  blackRating: number | null;
+  result: string;
+  myColor: Side;
+  timeControl: string | null;
+  timeClass: string | null;
+  playedAt: string;
+  openingEco: string | null;
+  openingName: string | null;
+  analysisStatus: AnalysisStatus;
+  accuracy: { white: number | null; black: number | null };
+  mistakes: number;
+}
+
+export interface MoveView {
+  ply: number;
+  fen: string;
+  uci: string;
+  classification: MoveClass;
+  winBefore: number;
+  winAfter: number;
+  /** Best score before the move, from White's side. */
+  evalCp: number | null;
+  mate: number | null;
+  bestMove: string | null;
+  pv: string[];
+  clockMs: number | null;
+}
+
+export interface MistakeView {
+  id: string;
+  gameId: string;
+  ply: number;
+  fen: string;
+  played: string;
+  best: string;
+  bestLine: string[];
+  classification: MoveClass;
+  drop: number;
+  phase: Phase;
+  timeTrouble: boolean;
+  missedMotifs: string[];
+  allowedMotifs: string[];
+  familyId: string;
+  status: MistakeStatus;
+  timesSeen: number;
+}
+
+export interface GameDetail extends Omit<GameListItem, 'mistakes'> {
+  pgn: string;
+  moves: MoveView[];
+  mistakes: MistakeView[];
+}
+
+export interface PuzzleView {
+  id: string;
+  gameId: string;
+  ply: number;
+  fen: string;
+  /** The engine's line from the puzzle position; the player plays the even indexes. */
+  line: string[];
+  played: string;
+  motifs: string[];
+  status: MistakeStatus;
+  timesSeen: number;
+  timesFixed: number;
+  opponent: string;
+  playedAt: string;
+}
+
+export const puzzleAttemptSchema = z.object({
+  success: z.boolean(),
+  timeMs: z.number().int().min(0).max(3_600_000),
+});
+
+export interface ProfileResponse {
+  profile: PlayerProfile | null;
+}
