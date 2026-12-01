@@ -1,8 +1,15 @@
-import { buildMoveReport, noteOf, type EngineLine, type MoveReport } from '@sparring/coach';
+import {
+  buildMoveReport,
+  explainMove,
+  noteOf,
+  type EngineLine,
+  type MoveReport,
+} from '@sparring/coach';
 import type { AnalysisRow, AnalysisStore, PendingGame } from '@sparring/db';
 import { EngineTimeoutError } from '@sparring/engine';
 import {
   gameAccuracy,
+  isError,
   negateScore,
   parsePgn,
   positionKey,
@@ -89,6 +96,7 @@ export async function analyseGame(pgn: string, provider: LinesProvider): Promise
 export function toRows(gameId: string, analysis: GameAnalysis, depth: number): AnalysisRow[] {
   return analysis.plies.map(({ ply, fen, uci, linesBefore, report, clockMs }) => {
     const best = whiteScore(report.scoreBefore, report.color === 'white');
+    const note = noteOf(report);
     return {
       gameId,
       ply,
@@ -104,7 +112,8 @@ export function toRows(gameId: string, analysis: GameAnalysis, depth: number): A
       winAfter: report.classification.winAfter,
       depth,
       clockMs,
-      note: noteOf(report),
+      note,
+      explanation: note || isError(report.classification.class) ? explainMove(report) : null,
     };
   });
 }

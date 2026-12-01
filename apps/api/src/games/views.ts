@@ -5,6 +5,7 @@ import type {
   GameListItem,
   MistakeView,
   MoveClass,
+  MoveExplanation,
   MoveNote,
   MoveView,
   PuzzleView,
@@ -50,6 +51,7 @@ export function moveView(row: Analysis): MoveView {
     pv: row.pv,
     clockMs: row.clockMs,
     note: (row.note as MoveNote | null) ?? null,
+    explanation: (row.explanation as MoveExplanation | null) ?? null,
   };
 }
 

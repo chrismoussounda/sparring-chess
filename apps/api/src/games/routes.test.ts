@@ -271,6 +271,7 @@ describe('GET /games', () => {
         depth: 18,
         clockMs: 600_000,
         note: null,
+        explanation: null,
       },
     ];
     game.mistakes = [mistake(game.id)];
@@ -295,6 +296,7 @@ describe('GET /games', () => {
         pv: ['e2e4', 'e7e5'],
         clockMs: 600_000,
         note: null,
+        explanation: null,
       },
     ]);
     expect(detail.mistakes[0]).toMatchObject({ played: 'g8f6', best: 'd8e7', status: 'new' });

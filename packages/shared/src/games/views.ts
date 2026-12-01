@@ -89,6 +89,7 @@ export interface MoveView {
   pv: string[];
   clockMs: number | null;
   note: MoveNote | null;
+  explanation: MoveExplanation | null;
 }
 
 export interface MistakeView {

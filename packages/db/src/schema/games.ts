@@ -94,6 +94,7 @@ export const analyses = pgTable(
     depth: integer().notNull(),
     clockMs: integer(),
     note: jsonb(),
+    explanation: jsonb(),
   },
   (t) => [primaryKey({ columns: [t.gameId, t.ply] })],
 );
