@@ -6,6 +6,7 @@ import { pino } from 'pino';
 import { loadConfig } from './config.js';
 import { analyseNextGame, cachedLines, MULTI_PV } from './jobs/analyse.js';
 import { extractMistakes } from './jobs/mistakes.js';
+import { PROFILE_EVERY_GAMES, rebuildProfile } from './jobs/profile.js';
 import { syncPlayer } from './jobs/sync.js';
 import { processSystemJob } from './jobs/system.js';
 
@@ -38,6 +39,7 @@ const provider = cachedLines(
 
 const syncQueue = new Queue(QUEUES.sync, { connection });
 const analysisQueue = new Queue(QUEUES.analysis, { connection });
+const profileQueue = new Queue(QUEUES.profile, { connection });
 const once = { removeOnComplete: true, removeOnFail: true };
 
 async function enqueueSync(playerId: string) {
@@ -49,6 +51,14 @@ async function enqueueAnalysis(playerId: string) {
     'analyse-player',
     { playerId },
     { jobId: `analyse-${playerId}`, ...once },
+  );
+}
+
+async function enqueueProfile(playerId: string) {
+  await profileQueue.add(
+    'build-profile',
+    { playerId },
+    { jobId: `profile-${playerId}`, delay: 5000, ...once },
   );
 }
 
@@ -86,10 +96,24 @@ const workers = [
       ),
     { connection, concurrency: config.ENGINE_POOL_BATCH },
   ),
+  new Worker(QUEUES.profile, (job) => rebuildProfile(mistakes, job.data.playerId), {
+    connection,
+    concurrency: 2,
+  }),
 ];
 
-workers[2]!.on('completed', (job, result: { more: boolean }) => {
-  if (result.more) void enqueueAnalysis(job.data.playerId);
+async function afterAnalysis(playerId: string, result: { gameId: string | null; more: boolean }) {
+  if (result.more) await enqueueAnalysis(playerId);
+  if (!result.gameId) return;
+  if (!result.more || (await analyses.analysedCount(playerId)) % PROFILE_EVERY_GAMES === 0) {
+    await enqueueProfile(playerId);
+  }
+}
+
+workers[2]!.on('completed', (job, result) => {
+  afterAnalysis(job.data.playerId, result).catch((err: unknown) =>
+    log.error({ err, playerId: job.data.playerId }, 'could not queue the next job'),
+  );
 });
 await Promise.all((await analyses.resetRunning()).map(enqueueAnalysis));
 
@@ -109,7 +133,7 @@ log.info({ queues: workers.map((w) => w.name) }, 'worker started');
 async function shutdown(signal: string) {
   log.info({ signal }, 'shutting down');
   await Promise.all(workers.map((w) => w.close()));
-  await Promise.all([syncQueue.close(), analysisQueue.close()]);
+  await Promise.all([syncQueue.close(), analysisQueue.close(), profileQueue.close()]);
   await pool.close();
   await closeDb();
   process.exit(0);

@@ -15,6 +15,7 @@ export interface AnalysisStore {
   /** Takes the player's newest pending game and marks it running. */
   claimNextGame(playerId: string): Promise<PendingGame | null>;
   hasPendingGames(playerId: string): Promise<boolean>;
+  analysedCount(playerId: string): Promise<number>;
   saveAnalysis(
     gameId: string,
     rows: AnalysisRow[],
@@ -55,6 +56,13 @@ export function analysisStore(db: Db): AnalysisStore {
         .where(and(eq(games.playerId, playerId), eq(games.analysisStatus, 'pending')))
         .limit(1);
       return !!row;
+    },
+    async analysedCount(playerId) {
+      const [row] = await db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(games)
+        .where(and(eq(games.playerId, playerId), eq(games.analysisStatus, 'done')));
+      return row?.n ?? 0;
     },
     async saveAnalysis(gameId, rows, accuracy) {
       await db.transaction(async (tx) => {

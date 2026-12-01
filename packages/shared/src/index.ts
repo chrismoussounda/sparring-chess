@@ -8,3 +8,4 @@ export * from './eval/index.js';
 export * from './coach/index.js';
 export * from './games/index.js';
 export * from './players.js';
+export * from './profile.js';

@@ -86,6 +86,7 @@ describe('analyseNextGame', () => {
         return { ...next, myColor: 'white', timeControl: null };
       },
       hasPendingGames: async () => [...status.values()].includes('pending'),
+      analysedCount: async () => saved.length,
       saveAnalysis: async (id) => void (status.set(id, 'done'), saved.push(id)),
       failGame: async (id) => void status.set(id, 'failed'),
       resetRunning: async () => [],
