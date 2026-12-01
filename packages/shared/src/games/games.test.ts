@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsePgn, splitPgn, timeClassOf } from './record.js';
-import { chesscomOpeningName, fromChesscom, fromLichess, fromPgn } from './sources.js';
+import { fromChesscom, fromLichess, fromPgn } from './sources.js';
 
 const CHESSCOM_PGN = `[Event "Live Chess"]
 [Site "Chess.com"]
@@ -104,8 +104,8 @@ describe('fromChesscom', () => {
       result: '0-1',
       whiteRating: 1200,
       timeClass: 'rapid',
-      openingEco: 'C50',
-      openingName: 'Italian Game Two Knights Defense',
+      openingEco: 'C55',
+      openingName: 'Italian Game: Two Knights Defense',
     });
     expect(record.playedAt.toISOString()).toBe('2026-10-31T19:39:20.000Z');
     expect(record.moves).toHaveLength(6);
@@ -114,20 +114,6 @@ describe('fromChesscom', () => {
   it('skips variants and games of other players', () => {
     expect(fromChesscom({ ...chesscomGame, rules: 'chess960' }, 'bob42')).toBeNull();
     expect(fromChesscom(chesscomGame, 'dave')).toBeNull();
-  });
-
-  it('names openings from the URL', () => {
-    expect(
-      chesscomOpeningName(
-        'https://www.chess.com/openings/Sicilian-Defense-Canal-Attack-10.h3-Bh5-11.g4',
-      ),
-    ).toBe('Sicilian Defense Canal Attack');
-    expect(
-      chesscomOpeningName(
-        'https://www.chess.com/openings/Four-Knights-Game-Spanish-Variation-4...d6-5.d4',
-      ),
-    ).toBe('Four Knights Game Spanish Variation');
-    expect(chesscomOpeningName(undefined)).toBeNull();
   });
 });
 

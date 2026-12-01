@@ -9,6 +9,7 @@ import {
   type GameRecord,
   type TimeClass,
 } from './record.js';
+import { openingOf } from './openings.js';
 
 const chesscomSide = z.object({
   username: z.string(),
@@ -59,17 +60,10 @@ const TIME_CLASS_NAMES: Record<string, TimeClass> = {
   daily: 'daily',
 };
 
-/** "https://www.chess.com/openings/Sicilian-Defense-Canal-Attack...10.h3" → "Sicilian Defense Canal Attack" */
-export function chesscomOpeningName(url: string | undefined): string | null {
-  const slug = url?.split('/openings/')[1];
-  if (!slug) return null;
-  const name = decodeURIComponent(slug)
-    .replace(/\.{3}.*$/, '')
-    .replace(/-\d+\..*$/, '')
-    .replace(/-\d+$/, '')
-    .replace(/-/g, ' ')
-    .trim();
-  return name || null;
+/** Named from the moves, as Lichess does: chess.com only gives a URL slug without punctuation. */
+function namedOpening(startFen: string, moves: readonly string[], eco?: string) {
+  const opening = openingOf(startFen, moves);
+  return { openingEco: opening?.eco ?? eco ?? null, openingName: opening?.name ?? null };
 }
 
 export function fromChesscom(game: ChesscomGame, username: string): GameRecord | null {
@@ -91,8 +85,7 @@ export function fromChesscom(game: ChesscomGame, username: string): GameRecord |
     timeControl,
     timeClass: TIME_CLASS_NAMES[game.time_class ?? ''] ?? timeClassOf(timeControl),
     playedAt: new Date(game.end_time * 1000),
-    openingEco: parsed.headers.ECO ?? null,
-    openingName: chesscomOpeningName(game.eco ?? parsed.headers.ECOUrl),
+    ...namedOpening(parsed.startFen, parsed.moves, parsed.headers.ECO),
     myColor,
     startFen: parsed.startFen,
     moves: parsed.moves,
@@ -121,8 +114,9 @@ export function fromLichess(game: LichessGame, username: string): GameRecord | n
     timeControl,
     timeClass: TIME_CLASS_NAMES[game.speed ?? ''] ?? timeClassOf(timeControl),
     playedAt: new Date(game.lastMoveAt),
-    openingEco: game.opening?.eco ?? null,
-    openingName: game.opening?.name ?? null,
+    ...(game.opening
+      ? { openingEco: game.opening.eco, openingName: game.opening.name }
+      : namedOpening(parsed.startFen, parsed.moves)),
     myColor,
     startFen: parsed.startFen,
     moves: parsed.moves,
@@ -156,8 +150,9 @@ export function fromPgn(
     timeControl,
     timeClass: timeClassOf(timeControl),
     playedAt: utcDate(headers.UTCDate ?? headers.Date, headers.UTCTime) ?? new Date(),
-    openingEco: headers.ECO ?? null,
-    openingName: headers.Opening ?? null,
+    ...(headers.Opening
+      ? { openingEco: headers.ECO ?? null, openingName: headers.Opening }
+      : namedOpening(parsed.startFen, parsed.moves, headers.ECO)),
     myColor,
     startFen: parsed.startFen,
     moves: parsed.moves,

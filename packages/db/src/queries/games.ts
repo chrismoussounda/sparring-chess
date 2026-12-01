@@ -217,6 +217,37 @@ export async function insertGames(db: Db, rows: NewGame[]): Promise<number> {
   return inserted.length;
 }
 
+export interface OpeningRow {
+  id: string;
+  playerId: string;
+  pgn: string;
+  openingEco: string | null;
+  openingName: string | null;
+}
+
+/** Imported games whose opening name came from chess.com's URL slug or was missing. */
+export function gamesToName(db: Db): Promise<OpeningRow[]> {
+  return db
+    .select({
+      id: games.id,
+      playerId: games.playerId,
+      pgn: games.pgn,
+      openingEco: games.openingEco,
+      openingName: games.openingName,
+    })
+    .from(games)
+    .where(
+      or(
+        eq(games.source, 'chesscom'),
+        and(isNull(games.openingName), sql`${games.source} <> 'app'`),
+      ),
+    );
+}
+
+export async function setOpening(db: Db, id: string, eco: string | null, name: string | null) {
+  await db.update(games).set({ openingEco: eco, openingName: name }).where(eq(games.id, id));
+}
+
 export function gameRepo(db: Db): GameRepo {
   const puzzles = () =>
     db
