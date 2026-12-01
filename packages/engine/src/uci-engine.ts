@@ -31,7 +31,14 @@ export class UciEngine {
   }
 
   async start(): Promise<void> {
-    const child = spawn(this.config.path, [], { stdio: 'pipe' });
+    // A terminal's Ctrl+C reaches the whole process group (on Windows, every process on the
+    // console): in a group of its own the engine finishes the current search while the app
+    // shuts down. Stockfish still quits when its parent dies, as stdin then closes.
+    const child = spawn(this.config.path, [], {
+      stdio: 'pipe',
+      detached: true,
+      windowsHide: true,
+    });
     this.process = child;
     this.exitError = null;
 

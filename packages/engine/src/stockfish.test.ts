@@ -73,4 +73,16 @@ describe.skipIf(!existsSync(binary) && !process.env.CI)('Stockfish', () => {
     });
     await expect(broken).rejects.toThrow('EPIPE');
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'runs the engine outside the terminal process group',
+    async () => {
+      const pid = await pool.withEngine(
+        async (engine: UciEngine) =>
+          (engine as unknown as { process: { pid: number } }).process.pid,
+      );
+      // Signal 0 only checks that a group led by the engine exists.
+      expect(() => process.kill(-pid, 0)).not.toThrow();
+    },
+  );
 });
