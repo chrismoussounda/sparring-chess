@@ -1,3 +1,4 @@
+import { WIN_DROP } from './eval/classify.js';
 import type { MistakeStatus } from './games/views.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -34,4 +35,51 @@ export function schedulePuzzle(
     timesFixed,
     nextDueAt: new Date(now.getTime() + days * DAY),
   };
+}
+
+export const PUZZLE_GOALS = ['mate', 'material', 'advantage', 'equality', 'defend'] as const;
+export type PuzzleGoal = (typeof PUZZLE_GOALS)[number];
+
+export interface PuzzleMove {
+  uci: string;
+  /** The player's win chance in percent after this move, from the engine's lines. */
+  win: number;
+}
+
+export interface PuzzleData {
+  /** Odd length: the player plays the even indexes. */
+  line: string[];
+  /** The engine's candidate moves at each of the player's turns in `line`, best first. */
+  steps: PuzzleMove[][];
+  goal: PuzzleGoal;
+  mateIn?: number;
+  /** Even the best move left the player losing. */
+  lost: boolean;
+  /** The game move was as good as the best one at this depth: nothing to train. */
+  skip: boolean;
+}
+
+export type MoveVerdict = 'best' | 'good' | 'wrong' | 'unknown';
+
+/** Like Lichess "Learn from your mistakes", a move that keeps the result counts: within the inaccuracy threshold of the best. */
+export const keepsResult = (best: number, win: number) => win > best - WIN_DROP.inaccuracy;
+
+/**
+ * Judges a move against the engine's candidates. Moves missing from a full multipv list score
+ * below its last line, so they are wrong once that line is already too weak; otherwise only a
+ * live evaluation can tell (`unknown`).
+ */
+export function judgeMove(
+  step: readonly PuzzleMove[],
+  uci: string,
+  legalMoves: number,
+): MoveVerdict {
+  const [best, ...rest] = step;
+  if (!best) return 'unknown';
+  if (uci === best.uci) return 'best';
+  const known = rest.find((m) => m.uci === uci);
+  if (known) return keepsResult(best.win, known.win) ? 'good' : 'wrong';
+  const last = step[step.length - 1]!;
+  if (step.length >= legalMoves || !keepsResult(best.win, last.win)) return 'wrong';
+  return 'unknown';
 }
