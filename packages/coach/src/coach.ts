@@ -104,7 +104,8 @@ export class Coach {
         model: this.deps.models.fast,
         system: systemPrompt(lang, tone),
         prompt: movePrompt(report, perspective, options),
-        effort: 'low',
+        // At low effort the model sometimes wrote its draft and corrections into the answer.
+        effort: 'medium',
       },
       allowedMoves(report),
       options,

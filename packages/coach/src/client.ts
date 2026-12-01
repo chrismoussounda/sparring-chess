@@ -4,7 +4,6 @@ export interface CoachRequest {
   model: string;
   system: string;
   prompt: string;
-  /** Per-move comments run at low effort; questions get more thought. */
   effort: 'low' | 'medium';
 }
 

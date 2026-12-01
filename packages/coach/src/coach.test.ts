@@ -85,7 +85,7 @@ describe('Coach.commentMove', () => {
       source: 'llm',
     });
     expect(deltas.join('')).toBe(result.text);
-    expect(requests[0]).toMatchObject({ model: 'fast-model', effort: 'low' });
+    expect(requests[0]).toMatchObject({ model: 'fast-model', effort: 'medium' });
     expect((await c.commentMove(forkReport(), 'player', options)).source).toBe('cache');
     expect(requests).toHaveLength(1);
   });
