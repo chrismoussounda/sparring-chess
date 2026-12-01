@@ -1,5 +1,5 @@
 import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
-import { createDb, playerRepo } from '@sparring/db';
+import { createDb, gameRepo, playerRepo } from '@sparring/db';
 import { EnginePool } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
 import { QUEUES } from '@sparring/shared';
@@ -14,6 +14,10 @@ const config = loadConfig();
 const { db, ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
 const redis = new Redis(config.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
 const syncQueue = new Queue(QUEUES.sync, { connection: { url: config.REDIS_URL } });
+const analysisQueue = new Queue(QUEUES.analysis, { connection: { url: config.REDIS_URL } });
+// One queued job per player; removing finished jobs frees the id for the next one.
+const once = { removeOnComplete: true, removeOnFail: true };
+const players = playerRepo(db);
 
 let pool: EnginePool | null = null;
 let engineError: unknown = null;
@@ -59,18 +63,26 @@ const app = await buildApp(
     engine: pool && poolEngine(pool),
     coach: pool && { service: coach, engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH) },
     players: {
-      repo: playerRepo(db),
+      repo: players,
       jobs: {
-        // One queued sync per player; removing finished jobs frees the id for the next one.
         sync: async (playerId) => {
-          await syncQueue.add(
-            'sync-player',
-            { playerId },
-            { jobId: `sync-${playerId}`, removeOnComplete: true, removeOnFail: true },
-          );
+          await syncQueue.add('sync-player', { playerId }, { jobId: `sync-${playerId}`, ...once });
         },
       },
       chesscomExists: async (username) => !!(await chesscomPlayer(fetch, username)),
+    },
+    games: {
+      games: gameRepo(db),
+      players,
+      jobs: {
+        analyse: async (playerId) => {
+          await analysisQueue.add(
+            'analyse-player',
+            { playerId },
+            { jobId: `analyse-${playerId}`, ...once },
+          );
+        },
+      },
     },
   },
   {
@@ -94,7 +106,7 @@ async function shutdown(signal: string) {
   app.log.info({ signal }, 'shutting down');
   await app.close();
   await pool?.close();
-  await syncQueue.close();
+  await Promise.all([syncQueue.close(), analysisQueue.close()]);
   redis.disconnect();
   await closeDb();
   process.exit(0);

@@ -24,6 +24,9 @@ export function memoryPlayerRepo(): PlayerRepo & { rows: PlayerRow[] } {
     async findByUsername(username) {
       return rows.find((r) => r.chesscomUsername === username) ?? null;
     },
+    async findById(playerId) {
+      return rows.find((r) => r.id === playerId) ?? null;
+    },
     async create(username) {
       const row: PlayerRow = {
         id: `p${rows.length + 1}`,

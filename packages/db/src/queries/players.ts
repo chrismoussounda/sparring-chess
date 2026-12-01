@@ -24,6 +24,7 @@ export interface PlayerSummary {
 
 export interface PlayerRepo {
   findByUsername(username: string): Promise<PlayerRow | null>;
+  findById(playerId: string): Promise<PlayerRow | null>;
   create(username: string): Promise<PlayerRow>;
   setLichess(playerId: string, username: string | null): Promise<void>;
   remove(playerId: string): Promise<void>;
@@ -47,6 +48,10 @@ export function playerRepo(db: Db): PlayerRepo {
         .select(columns)
         .from(players)
         .where(eq(players.chesscomUsername, username));
+      return row ?? null;
+    },
+    async findById(playerId) {
+      const [row] = await db.select(columns).from(players).where(eq(players.id, playerId));
       return row ?? null;
     },
     async create(username) {
