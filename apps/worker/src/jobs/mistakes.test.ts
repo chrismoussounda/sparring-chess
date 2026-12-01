@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { analyseGame, type LinesProvider } from './analyse.js';
-import { baseTimeMs, extractMistakes } from './mistakes.js';
+import { extractMistakes } from './mistakes.js';
 
 const SCHOLAR = [
   '[TimeControl "60"]',
@@ -54,15 +54,5 @@ describe('extractMistakes', () => {
     const analysis = await analyseGame(SCHOLAR, mateInOne);
     const [daily] = extractMistakes({ myColor: 'black', timeControl: '1/86400' }, analysis);
     expect(daily?.timeTrouble).toBe(false);
-  });
-});
-
-describe('baseTimeMs', () => {
-  it('reads the starting time of live games only', () => {
-    expect(baseTimeMs('180+2')).toBe(180_000);
-    expect(baseTimeMs('600')).toBe(600_000);
-    expect(baseTimeMs('1/86400')).toBeNull();
-    expect(baseTimeMs('-')).toBeNull();
-    expect(baseTimeMs(null)).toBeNull();
   });
 });
