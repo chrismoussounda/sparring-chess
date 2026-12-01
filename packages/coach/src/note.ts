@@ -12,6 +12,8 @@ const MIN_MATERIAL_DROP_CP = 50;
 /** Past ten pawns the engine's numbers stop meaning much to a player. */
 const MAX_EVAL_CP = 1000;
 const PLIES = 5;
+/** Longer mates are beyond what a player is expected to see. */
+const MAX_MISSED_MATE = 3;
 const VALUES: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
 function material(chess: Chess, side: Color): number {
@@ -71,6 +73,15 @@ function evalNote(report: MoveReport): Omit<MoveNote, 'position'> | null {
   return { cause: 'eval', motif: null, pawns: Math.round(drop / 10) / 10 };
 }
 
+function mateNote(report: MoveReport, position: MoveNote['position']): MoveNote | null {
+  const { scoreBefore, scoreAfter } = report;
+  if (!('mate' in scoreBefore) || scoreBefore.mate <= 0 || scoreBefore.mate > MAX_MISSED_MATE) {
+    return null;
+  }
+  if ('mate' in scoreAfter && scoreAfter.mate > 0) return null;
+  return { position, cause: 'mate', motif: null, pawns: 0 };
+}
+
 /**
  * Win percentage barely moves once a game is decided, so a move that gives up material or a lot
  * of eval goes unmarked there. It is still a habit that would cost an even game.
@@ -81,6 +92,7 @@ export function noteOf(report: MoveReport): MoveNote | null {
   const position =
     classification.winBefore >= WON ? 'won' : classification.winBefore <= LOST ? 'lost' : null;
   if (!position) return null;
+  if ('mate' in report.scoreBefore) return mateNote(report, position);
   const note = materialNote(report) ?? evalNote(report);
   return note && { position, ...note };
 }

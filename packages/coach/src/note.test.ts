@@ -105,6 +105,22 @@ describe('noteOf', () => {
     expect(even.note).toBeNull();
   });
 
+  it('notes a short mate let go, but not a long one', () => {
+    const mate = (n: number) => ({ moves: ['a1a8', 'e8e7', 'a8b7'], score: { mate: n } });
+    const after = [line('b3b2 a5a6', -900)];
+    expect(
+      noteFor({ fen: won, played: 'a1a5', linesBefore: [mate(3)], linesAfter: after }).note,
+    ).toEqual({
+      position: 'won',
+      cause: 'mate',
+      motif: null,
+      pawns: 0,
+    });
+    expect(
+      noteFor({ fen: won, played: 'a1a5', linesBefore: [mate(10)], linesAfter: after }).note,
+    ).toBeNull();
+  });
+
   it('ignores eval drops past ten pawns and mate scores', () => {
     expect(
       noteFor({ ...bb5, linesBefore: [line(bb5.linesBefore[0]!.moves.join(' '), -1100)] }).note,

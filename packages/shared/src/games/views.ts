@@ -57,7 +57,7 @@ export interface GameListItem {
  */
 export interface MoveNote {
   position: 'won' | 'lost';
-  cause: 'allowed' | 'missed' | 'eval';
+  cause: 'allowed' | 'missed' | 'eval' | 'mate';
   motif: string | null;
   pawns: number;
 }
