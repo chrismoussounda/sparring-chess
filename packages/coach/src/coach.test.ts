@@ -53,6 +53,7 @@ describe('prompts', () => {
     expect(fr).toContain('Coup joué par les Blancs : Cc7+');
     expect(fr).toContain('fourchette');
     expect(systemPrompt('fr', 'strict')).toContain('exigeant');
+    expect(systemPrompt('en', 'neutral')).toContain('Never quote evaluation numbers');
   });
 
   it('put the question last', () => {
