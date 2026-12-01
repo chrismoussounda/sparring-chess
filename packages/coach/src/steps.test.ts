@@ -213,6 +213,17 @@ describe('Coach.explainSteps', () => {
     expect(await store.get(`coach:tokens:${day}`)).toBe('360');
   });
 
+  it('falls back to the facts over budget, without calling the model', async () => {
+    const { model, requests } = fakeModel([answer(step(), step({ plies: 3 }))]);
+    const store = new MemoryStore();
+    const budget = new CoachBudget(store, { messagesPerPlayer: 1, tokensPerDay: 10_000 });
+    await budget.record(options.subject, 10);
+    const c = new Coach({ model, budget, cache: store, models: { fast: 'f', deep: 'd' } });
+    const result = await c.explainSteps(report(), 'player', options);
+    expect(result.source).toBe('facts');
+    expect(requests).toHaveLength(0);
+  });
+
   it('writes French apostrophes', async () => {
     const { model } = fakeModel([
       answer(step({ text: "Cc7+ attaque l'enfilade." }), step({ text: "C'est gagné." })),

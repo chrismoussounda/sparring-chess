@@ -157,7 +157,11 @@ export class Coach {
       const steps = JSON.parse(cached) as CoachStep[];
       return { steps, text: stepsText(steps), source: 'cache' };
     }
-    const steps = await this.generateSteps(report, perspective, options, onStage);
+    const { model, budget } = this.deps;
+    if (!model || (await budget.check(options.subject)) !== 'ok') {
+      return this.comment(report, perspective, options, onText, false);
+    }
+    const steps = await this.generateSteps(model, report, perspective, options, onStage);
     if (!steps) {
       onStage?.('writing');
       return this.comment(report, perspective, options, onText, true);
@@ -167,13 +171,13 @@ export class Coach {
   }
 
   private async generateSteps(
+    model: CoachModel,
     report: MoveReport,
     perspective: Perspective,
     options: CoachOptions,
     onStage?: (stage: CoachStage) => void,
   ): Promise<CoachStep[] | null> {
-    const { model, budget } = this.deps;
-    if (!model || (await budget.check(options.subject)) !== 'ok') return null;
+    const { budget } = this.deps;
     const request: CoachRequest = {
       model: this.deps.models.fast,
       system: systemPrompt(options.lang, options.tone),
