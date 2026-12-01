@@ -581,9 +581,11 @@ describe('puzzles', () => {
 function fakeModel(answers: string[], refused = false) {
   const prompts: string[] = [];
   const model: CoachModel = {
-    async complete(request) {
+    async complete(request, onText) {
       prompts.push(request.prompt);
-      return { text: answers.shift() ?? '', inputTokens: 100, outputTokens: 20, refused };
+      const text = answers.shift() ?? '';
+      onText?.(text);
+      return { text, inputTokens: 100, outputTokens: 20, refused };
     },
   };
   return { model, prompts };
@@ -729,16 +731,58 @@ describe('POST /games/:id/moves/:ply/comment', () => {
       .split('\n')
       .map((l) => JSON.parse(l) as object);
 
-  it('streams the comment of the model on a move of the player', async () => {
-    const { model, prompts } = fakeModel(['Nf6 leaves f7 to Qxf7#.']);
+  it('sends the steps of the model on a move of the player', async () => {
+    const steps = [
+      {
+        text: 'Nf6 leaves f7 to the queen.',
+        line: 'played',
+        plies: 1,
+        arrows: [{ from: 'h5', to: 'f7', color: 'danger' }],
+        squares: [{ square: 'f7', color: 'danger' }],
+      },
+      {
+        text: 'Qe7 guards f7.',
+        line: 'best',
+        plies: 1,
+        arrows: [{ from: 'e7', to: 'f7', color: 'good' }],
+        squares: [],
+      },
+    ];
+    const { model, prompts } = fakeModel([JSON.stringify({ steps })]);
     const { comment } = await commented(model);
     const response = await comment(6);
     expect(response.headers['content-type']).toContain('application/x-ndjson');
     expect(events(response.body)).toEqual([
-      { type: 'done', text: 'Nf6 leaves f7 to Qxf7#.', source: 'llm' },
+      {
+        type: 'done',
+        text: 'Nf6 leaves f7 to the queen. Qe7 guards f7.',
+        source: 'llm',
+        steps: [
+          {
+            ...steps[0],
+            fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
+            lastMove: 'g8f6',
+          },
+          {
+            ...steps[1],
+            fen: 'r1b1kbnr/ppppqppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
+            lastMove: 'd8e7',
+          },
+        ],
+      },
     ]);
     expect(prompts[0]).toContain('Nf6');
     expect(prompts).toHaveLength(1);
+  });
+
+  it('streams a plain comment when the steps do not hold', async () => {
+    const { model, prompts } = fakeModel(['not json', 'still not json', 'Nf6 leaves f7 to Qxf7#.']);
+    const { comment } = await commented(model);
+    expect(events((await comment(6)).body)).toEqual([
+      { type: 'delta', text: 'Nf6 leaves f7 to Qxf7#.' },
+      { type: 'done', text: 'Nf6 leaves f7 to Qxf7#.', source: 'llm' },
+    ]);
+    expect(prompts).toHaveLength(3);
   });
 
   it('answers only the owner, for a stored move, with a coach', async () => {
