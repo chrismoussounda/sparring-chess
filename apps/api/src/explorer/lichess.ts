@@ -56,6 +56,14 @@ export interface LichessExplorerDeps {
   sleep?: (ms: number) => Promise<void>;
 }
 
+/** Lichess writes castling as the king taking its rook; the rest of the app uses e1g1. */
+const CASTLING: Record<string, string> = {
+  e1h1: 'e1g1',
+  e1a1: 'e1c1',
+  e8h8: 'e8g8',
+  e8a8: 'e8c8',
+};
+
 /**
  * Lichess asks API clients for one request at a time and a full minute of silence after a 429,
  * so every lookup goes through one queue, and answers are cached since they barely move.
@@ -79,7 +87,7 @@ export class LichessExplorer {
 
   async position(request: ExplorerRequest): Promise<ExplorerPosition> {
     const url = this.url(request);
-    const key = `explorer:v1:${url.search}`;
+    const key = `explorer:v2:${url.search}`;
     const cached = await this.deps.cache.get(key);
     if (cached) return JSON.parse(cached) as ExplorerPosition;
 
@@ -151,7 +159,7 @@ export class LichessExplorer {
       black,
       opening: opening ?? null,
       moves: moves.map((move) => ({
-        uci: move.uci,
+        uci: move.san.startsWith('O-O') ? (CASTLING[move.uci] ?? move.uci) : move.uci,
         san: move.san,
         white: move.white,
         draws: move.draws,

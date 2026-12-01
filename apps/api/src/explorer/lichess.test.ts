@@ -137,4 +137,20 @@ describe('LichessExplorer', () => {
       status: 502,
     });
   });
+
+  it('writes castling with the king move', async () => {
+    const fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          ...body,
+          moves: [
+            { ...body.moves[0], uci: 'e8h8', san: 'O-O' },
+            { ...body.moves[0], uci: 'e8a8', san: 'O-O-O+' },
+          ],
+        }),
+      )) as unknown as typeof globalThis.fetch;
+    const { client } = explorer({ ...fakeLichess(), fetch });
+    const position = await client.position({ db: 'masters', fen: afterE4 });
+    expect(position.moves.map((move) => move.uci)).toEqual(['e8g8', 'e8c8']);
+  });
 });
