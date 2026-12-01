@@ -25,8 +25,14 @@ export function stripInventedMoves(text: string, invented: readonly string[]): s
   if (invented.length === 0) return text;
   // A period after a bare number is a move number ("12. Nf3"), not the end of a sentence.
   return text
-    .split(/(?<=[.!?])(?<!(?:^|\s)\d+\.)\s+/)
-    .filter((sentence) => !invented.some((move) => sentence.includes(move)))
-    .join(' ')
-    .trim();
+    .split('\n')
+    .map((line) =>
+      line
+        .split(/(?<=[.!?])(?<!(?:^|\s)\d+\.)\s+/)
+        .filter((sentence) => !invented.some((move) => sentence.includes(move)))
+        .join(' ')
+        .trim(),
+    )
+    .filter(Boolean)
+    .join('\n');
 }
