@@ -1,6 +1,6 @@
 import type { MistakeDraft } from '@sparring/db';
 import { materialSignature, pawnBitboards, pawnFiles, phaseOf, type Side } from '@sparring/shared';
-import { OUTCOME_MOTIFS } from '@sparring/tactics';
+import { isIdeaMotif } from '@sparring/tactics';
 import type { GameAnalysis } from './analyse.js';
 
 const OPENING_PLIES = 10;
@@ -29,8 +29,7 @@ export function extractMistakes(game: AnalysedGame, analysis: GameAnalysis): Mis
     const phase = phaseOf(fen, ply);
     const missedMotifs = report.bestMotifs.map(String);
     const allowedMotifs = report.replyMotifs.map(String);
-    const motif =
-      [...allowedMotifs, ...missedMotifs].find((m) => !OUTCOME_MOTIFS.has(m)) ?? 'other';
+    const motif = [...allowedMotifs, ...missedMotifs].find(isIdeaMotif) ?? 'other';
     const pawns = pawnBitboards(fen);
     return [
       {

@@ -9,7 +9,7 @@ import {
   type TimeClassStats,
   type Weakness,
 } from '@sparring/shared';
-import { OUTCOME_MOTIFS } from '@sparring/tactics';
+import { isIdeaMotif } from '@sparring/tactics';
 
 const TOP = 10;
 export const PROFILE_EVERY_GAMES = 10;
@@ -50,7 +50,7 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
 function countMotifs(lists: string[][]): MotifCount[] {
   const counts = new Map<string, number>();
   for (const motif of lists.flatMap((l) => [...new Set(l)])) {
-    if (!OUTCOME_MOTIFS.has(motif)) counts.set(motif, (counts.get(motif) ?? 0) + 1);
+    if (isIdeaMotif(motif)) counts.set(motif, (counts.get(motif) ?? 0) + 1);
   }
   return [...counts]
     .map(([motif, count]) => ({ motif, count }))
@@ -166,10 +166,10 @@ export function rankWeaknesses(
   const familyGames = new Map<string, Set<string>>();
   for (const m of mistakes) {
     for (const motif of new Set(m.allowedMotifs)) {
-      if (!OUTCOME_MOTIFS.has(motif)) add('allowed', motif, m);
+      if (isIdeaMotif(motif)) add('allowed', motif, m);
     }
     for (const motif of new Set(m.missedMotifs)) {
-      if (!OUTCOME_MOTIFS.has(motif)) add('missed', motif, m);
+      if (isIdeaMotif(motif)) add('missed', motif, m);
     }
     add('family', m.familyId, m);
     familyGames.set(m.familyId, (familyGames.get(m.familyId) ?? new Set()).add(m.gameId));

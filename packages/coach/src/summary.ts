@@ -5,7 +5,7 @@ import {
   type Phase,
   type Side,
 } from '@sparring/shared';
-import type { Motif } from '@sparring/tactics';
+import { PLAIN_MOTIFS, type Motif } from '@sparring/tactics';
 import { systemPrompt, type PromptOptions } from './prompts.js';
 import { lineToSan, numberedLine } from './san.js';
 import { motifTerms } from './terms.js';
@@ -206,8 +206,6 @@ const FACTS = {
   },
 } as const;
 
-// Tags of the engine line that make no lesson on their own.
-const PLAIN_MOTIFS = new Set(['castling', 'quietMove', 'defensiveMove', 'enPassant']);
 const lessonTerms = (motifs: readonly string[], lang: Language) =>
   terms(
     motifs.filter((motif) => !PLAIN_MOTIFS.has(motif)),

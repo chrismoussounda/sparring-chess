@@ -25,7 +25,7 @@ function mistake(gameId: string, over: Partial<ProfileMistake> = {}): ProfileMis
     phase: 'middlegame',
     timeTrouble: false,
     missedMotifs: [],
-    allowedMotifs: ['fork', 'advantage'],
+    allowedMotifs: ['fork', 'quietMove', 'advantage'],
     familyId: 'fork|middlegame|abc',
     ...over,
   };
@@ -113,7 +113,7 @@ describe('buildProfile', () => {
     expect(profile.timeTrouble).toEqual({ mistakes: 1, share: 0.2 });
   });
 
-  it('counts motifs without outcome tags and keeps families seen in two games', () => {
+  it('counts tactical motifs only and keeps families seen in two games', () => {
     expect(profile.allowedMotifs).toEqual([
       { motif: 'fork', count: 3 },
       { motif: 'pin', count: 1 },
