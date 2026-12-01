@@ -47,20 +47,20 @@
     "next": "Coup suivant",
     "last": "Dernier coup",
     "takeback": "Reprendre",
-    "flip": "Retourner l'échiquier",
+    "flip": "Retourner l’échiquier",
     "copyPgn": "Copier le PGN",
     "copied": "Copié !",
     "downloadPgn": "Télécharger le PGN",
     "newGame": "Nouvelle partie",
-    "showEval": "Afficher l'évaluation",
-    "hideEval": "Masquer l'évaluation"
+    "showEval": "Afficher l’évaluation",
+    "hideEval": "Masquer l’évaluation"
   },
   "board": {
     "title": "Partie libre"
   },
   "newGame": {
     "title": "Nouvelle partie",
-    "strength": "Niveau de l'adversaire",
+    "strength": "Niveau de l’adversaire",
     "rating": "{{rating}} Elo",
     "presets": {
       "beginner": "Débutant",
@@ -132,31 +132,31 @@
         "loss": "Tu as abandonné."
       },
       "timeout": {
-        "win": "Le moteur n'a plus de temps. Tu as gagné !",
-        "loss": "Tu n'as plus de temps."
+        "win": "Le moteur n’a plus de temps. Tu as gagné !",
+        "loss": "Tu n’as plus de temps."
       },
       "draw": {
         "stalemate": "Pat : la partie est nulle.",
         "insufficient-material": "Nulle : aucun camp ne peut mater.",
         "threefold": "Nulle par triple répétition.",
         "fifty-move": "Nulle par la règle des cinquante coups.",
-        "agreement": "Nulle d'un commun accord.",
-        "timeout-vs-insufficient": "Le temps est écoulé, mais l'adversaire ne peut pas mater : partie nulle."
+        "agreement": "Nulle d’un commun accord.",
+        "timeout-vs-insufficient": "Le temps est écoulé, mais l’adversaire ne peut pas mater : partie nulle."
       }
     },
     "errors": {
-      "engine-unavailable": "Le moteur n'est pas disponible pour le moment. Réessaie dans un instant.",
+      "engine-unavailable": "Le moteur n’est pas disponible pour le moment. Réessaie dans un instant.",
       "invalid-position": "Cette position ne peut pas être jouée.",
       "busy": "Le serveur est occupé. Réessaie dans un instant.",
       "game-not-found": "Cette partie a expiré.",
       "game-taken": "Cette partie est maintenant ouverte dans un autre onglet.",
-      "generic": "Une erreur s'est produite."
+      "generic": "Une erreur s’est produite."
     }
   },
   "hints": {
     "button": "Indice",
-    "more": "Plus d'aide",
-    "thinking": "J'étudie la position…",
+    "more": "Plus d’aide",
+    "thinking": "J’étudie la position…",
     "tactic": "Il y a une tactique dans cette position.",
     "quiet": "Pas de tactique ici. Améliore ta pièce la plus mal placée.",
     "piece": "Regarde {{piece}}.",
@@ -180,7 +180,7 @@
     "pieces": "Pièces",
     "game": "Pendant la partie",
     "sound": "Sons",
-    "evalBar": "Afficher la barre d'évaluation",
+    "evalBar": "Afficher la barre d’évaluation",
     "close": "Terminé",
     "boardThemes": {
       "brown": "Marron",
@@ -320,14 +320,14 @@
     "mateIn3": "un mat en 3",
     "mateIn4": "un mat en 4",
     "mateIn5": "un mat en 5",
-    "smotheredMate": "un mat à l'étouffée",
+    "smotheredMate": "un mat à l’étouffée",
     "backRankMate": "un mat du couloir",
-    "anastasiaMate": "le mat d'Anastasia",
+    "anastasiaMate": "le mat d’Anastasia",
     "hookMate": "un mat du crochet",
     "arabianMate": "un mat arabe",
     "bodenMate": "le mat de Boden",
     "doubleBishopMate": "un mat des deux fous",
-    "dovetailMate": "un mat en queue d'aronde",
+    "dovetailMate": "un mat en queue d’aronde",
     "attraction": "une attraction (attirer une pièce sur une mauvaise case)",
     "deflection": "une déviation (détourner un défenseur)",
     "overloading": "une surcharge (une pièce qui défend trop de choses)",
@@ -336,21 +336,21 @@
     "sacrifice": "un sacrifice",
     "xRayAttack": "une attaque en rayons X (à travers une autre pièce)",
     "fork": "une fourchette",
-    "hangingPiece": "la prise d'une pièce non défendue",
+    "hangingPiece": "la prise d’une pièce non défendue",
     "trappedPiece": "une pièce piégée",
     "discoveredAttack": "une attaque à la découverte",
     "exposedKing": "une attaque sur un roi exposé",
     "skewer": "une enfilade",
-    "interference": "une interception (couper la ligne d'un défenseur)",
+    "interference": "une interception (couper la ligne d’un défenseur)",
     "intermezzo": "un coup intermédiaire",
     "pin": "un clouage",
     "attackingF2F7": "une attaque sur f2/f7",
     "clearance": "un dégagement (libérer une ligne ou une case pour une autre pièce)",
     "promotion": "une promotion",
     "underPromotion": "une sous-promotion",
-    "capturingDefender": "l'élimination d'un défenseur",
-    "kingsideAttack": "une attaque à l'aile roi",
-    "queensideAttack": "une attaque à l'aile dame"
+    "capturingDefender": "l’élimination d’un défenseur",
+    "kingsideAttack": "une attaque à l’aile roi",
+    "queensideAttack": "une attaque à l’aile dame"
   },
   "explain": {
     "withLine": "{{text}} : {{line}}.",
@@ -523,10 +523,10 @@
       }
     },
     "comment": {
-      "ask": "Demande au coach d'expliquer ce coup",
+      "ask": "Demande au coach d’expliquer ce coup",
       "writing": "Le coach écrit…",
-      "facts": "Le coach IA n'est pas disponible ou la limite du jour est atteinte : ce texte vient du moteur seul.",
-      "failed": "Le coach n'a pas pu répondre."
+      "facts": "Le coach IA n’est pas disponible ou la limite du jour est atteinte : ce texte vient du moteur seul.",
+      "failed": "Le coach n’a pas pu répondre."
     },
     "title": "Revue de partie",
     "back": "Parties de {{player}}",
