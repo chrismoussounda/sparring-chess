@@ -158,6 +158,11 @@ export function movePrompt(
   perspective: Perspective,
   options: PromptOptions,
 ): string {
+  const l = LABELS[options.lang];
+  return [...moveFactLines(report, options), '', l.task[perspective], l.length].join('\n');
+}
+
+export function moveFactLines(report: MoveReport, options: PromptOptions): string[] {
   const { lang } = options;
   const l = LABELS[lang];
   const san = (s: string) => localSan(s, lang);
@@ -188,11 +193,8 @@ export function movePrompt(
     `${l.targets}: ${pieces(report.played.createdTargets, lang)}`,
     `${l.attacks}: ${pieces(report.played.attacks, lang)}`,
     `${l.hanging}: ${pieces(report.position.hanging, lang)}`,
-    '',
-    l.task[perspective],
-    l.length,
   );
-  return lines.join('\n');
+  return lines;
 }
 
 export interface AskContext {
@@ -267,3 +269,6 @@ export function askPrompt(context: AskContext, options: PromptOptions): string {
   );
   return lines.join('\n');
 }
+
+export const moveTask = (perspective: Perspective, lang: Language) =>
+  LABELS[lang].task[perspective];

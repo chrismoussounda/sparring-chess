@@ -83,6 +83,16 @@ describe('openaiCompatibleModel', () => {
     });
   });
 
+  it('asks for a JSON schema when the coach needs one', async () => {
+    const { baseURL, received } = await fakeServer([delta({ content: '{}' }, 'stop')]);
+    const schema = { type: 'object', additionalProperties: false, properties: {} };
+    await openaiCompatibleModel({ baseURL }).complete({ ...request, format: schema });
+    expect(received[0]!.body.response_format).toEqual({
+      type: 'json_schema',
+      json_schema: { name: 'answer', schema, strict: true },
+    });
+  });
+
   it('estimates tokens when the server sends no usage', async () => {
     const { baseURL } = await fakeServer([delta({ content: 'Develop a piece.' }, 'stop')]);
     const reply = await openaiCompatibleModel({ baseURL }).complete(request);

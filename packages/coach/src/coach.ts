@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { positionKey, type Language } from '@sparring/shared';
+import { positionKey, type CoachStep, type Language } from '@sparring/shared';
 import type { CoachBudget } from './budget.js';
 import type { CoachModel, CoachRequest } from './client.js';
 import { factsComment, opponentComment } from './fallback.js';
@@ -14,6 +14,7 @@ import {
 } from './prompts.js';
 import { allowedMoves, type MoveReport } from './report.js';
 import { numberedLine } from './san.js';
+import { checkSteps, MIN_STEPS, STEPS_SCHEMA, stepsPrompt, stepsText } from './steps.js';
 import {
   factsSummary,
   parseLessons,
@@ -30,6 +31,11 @@ export type CoachSource = 'template' | 'cache' | 'llm' | 'facts';
 export interface CoachResult {
   text: string;
   source: CoachSource;
+}
+
+export interface StepsResult extends CoachResult {
+  /** Absent when the model gave no usable steps and `text` is a plain comment. */
+  steps?: CoachStep[];
 }
 
 export interface GameSummary {
@@ -54,6 +60,13 @@ const CACHE_SECONDS = 30 * 24 * 3600;
 /** French answers use the typographic apostrophe, like the app's own strings. */
 const typography = (lang: Language) => (text: string) =>
   lang === 'fr' ? text.replaceAll("'", '’') : text;
+
+const STEPS_RETRY_NOTE: Record<Language, (errors: string) => string> = {
+  en: (errors) =>
+    `\n\nYour previous answer had steps that do not hold:\n${errors}\nWrite all the steps again.`,
+  fr: (errors) =>
+    `\n\nTa réponse précédente avait des étapes fausses :\n${errors}\nRécris toutes les étapes.`,
+};
 
 const RETRY_NOTE: Record<Language, (moves: string) => string> = {
   en: (moves) =>
@@ -114,6 +127,65 @@ export class Coach {
     if (!text) return { text: facts(), source: 'facts' };
     await this.deps.cache.set(key, text, 'EX', CACHE_SECONDS);
     return { text, source: 'llm' };
+  }
+
+  /** The move explained in steps on the board; a plain comment when the steps do not hold. */
+  async explainSteps(
+    report: MoveReport,
+    perspective: Perspective,
+    options: CoachOptions,
+    onText?: (delta: string) => void,
+  ): Promise<StepsResult> {
+    const { lang, tone } = options;
+    const key = `coach:v2:steps:${createHash('sha1')
+      .update([positionKey(report.fen), report.played.uci, perspective, lang, tone].join('|'))
+      .digest('hex')}`;
+    const cached = await this.deps.cache.get(key);
+    if (cached) {
+      const steps = JSON.parse(cached) as CoachStep[];
+      return { steps, text: stepsText(steps), source: 'cache' };
+    }
+    const steps = await this.generateSteps(report, perspective, options);
+    if (!steps) return this.reviewMove(report, perspective, options, onText);
+    await this.deps.cache.set(key, JSON.stringify(steps), 'EX', CACHE_SECONDS);
+    return { steps, text: stepsText(steps), source: 'llm' };
+  }
+
+  private async generateSteps(
+    report: MoveReport,
+    perspective: Perspective,
+    options: CoachOptions,
+  ): Promise<CoachStep[] | null> {
+    const { model, budget } = this.deps;
+    if (!model || (await budget.check(options.subject)) !== 'ok') return null;
+    const request: CoachRequest = {
+      model: this.deps.models.fast,
+      system: systemPrompt(options.lang, options.tone),
+      prompt: stepsPrompt(report, perspective, options),
+      effort: 'medium',
+      format: STEPS_SCHEMA,
+    };
+    const typo = typography(options.lang);
+    const run = async (prompt: string) => {
+      const reply = await model.complete({ ...request, prompt });
+      await budget.record(options.subject, reply.inputTokens + reply.outputTokens);
+      if (reply.refused || !reply.text) return null;
+      const checked = checkSteps(reply.text, report, perspective, options.lang);
+      checked.steps.forEach((step) => (step.text = typo(step.text)));
+      return checked;
+    };
+    try {
+      const first = await run(request.prompt);
+      if (!first) return null;
+      if (first.errors.length === 0) return first.steps;
+      const retry = await run(
+        request.prompt + STEPS_RETRY_NOTE[options.lang](first.errors.join('\n')),
+      );
+      const best = [retry?.steps ?? [], first.steps].find((steps) => steps.length >= MIN_STEPS);
+      return best ?? null;
+    } catch {
+      return null;
+    }
   }
 
   async ask(

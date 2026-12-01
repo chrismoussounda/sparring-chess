@@ -5,6 +5,8 @@ export interface CoachRequest {
   system: string;
   prompt: string;
   effort: 'low' | 'medium';
+  /** JSON schema the answer must follow. */
+  format?: Record<string, unknown>;
 }
 
 export interface CoachReply {
@@ -26,7 +28,7 @@ const FALLBACK_MODELS = /^claude-(fable-5-[12]|opus-5(-5)?|sonnet-5-5)$/;
 export function anthropicModel(apiKey: string): CoachModel {
   const client = new Anthropic({ apiKey });
   return {
-    async complete({ model, system, prompt, effort }, onText) {
+    async complete({ model, system, prompt, effort, format }, onText) {
       const params = {
         model,
         max_tokens: MAX_TOKENS,
@@ -35,7 +37,10 @@ export function anthropicModel(apiKey: string): CoachModel {
           { type: 'text' as const, text: system, cache_control: { type: 'ephemeral' as const } },
         ],
         messages: [{ role: 'user' as const, content: prompt }],
-        output_config: { effort },
+        output_config: {
+          effort,
+          ...(format && { format: { type: 'json_schema' as const, schema: format } }),
+        },
       };
       const stream = client.beta.messages.stream({
         ...params,

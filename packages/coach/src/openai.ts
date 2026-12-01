@@ -14,11 +14,17 @@ export function openaiCompatibleModel({ baseURL, apiKey }: OpenAICompatibleOptio
   const client = new OpenAI({ baseURL, apiKey: apiKey ?? 'none' });
   return {
     // No token limit or effort: servers disagree on max_tokens, max_completion_tokens and reasoning_effort.
-    async complete({ model, system, prompt }, onText) {
+    async complete({ model, system, prompt, format }, onText) {
       const stream = await client.chat.completions.create({
         model,
         stream: true,
         stream_options: { include_usage: true },
+        ...(format && {
+          response_format: {
+            type: 'json_schema' as const,
+            json_schema: { name: 'answer', schema: format, strict: true },
+          },
+        }),
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: prompt },
