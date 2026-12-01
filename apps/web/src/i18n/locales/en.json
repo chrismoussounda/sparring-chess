@@ -463,7 +463,10 @@
       "trying": "Play a move for {{side}} on the board",
       "engine": "Engine {{score}} · best {{move}}",
       "thinking": "The engine is thinking…",
-      "back": "Back to the game"
+      "back": "Back to the game",
+      "clock": "{{left}} left on the clock",
+      "clockSpent": "{{left}} left on the clock, this move took {{spent}}",
+      "trouble": "time trouble"
     },
     "note": {
       "label": "Careless",

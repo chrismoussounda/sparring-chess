@@ -29,6 +29,7 @@ import { fetchGame, summarizeGame } from '../games/api.js';
 import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
 import { explanationText } from '../games/explain.js';
 import { exploredFen, playOn, type Exploration } from '../games/explore.js';
+import { clocksOf, troubleBelowMs } from '../games/clock.js';
 import { whiteCurve } from '../games/graph.js';
 import { MARKS } from '../games/marks.js';
 import { fenAt, moveNumber, reviewOf, sanOf, scoreAt, type Review } from '../games/review.js';
@@ -255,6 +256,8 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
           onSelect={selectPly}
           grades={review.grades}
           notes={review.notes}
+          clocks={clocksOf(game.moves, game.timeControl)}
+          troubleBelowMs={troubleBelowMs(game.timeControl)}
         />
         {!exploration && (
           <MoveNavigation

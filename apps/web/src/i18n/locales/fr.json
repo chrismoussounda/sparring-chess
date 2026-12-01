@@ -462,7 +462,10 @@
       "trying": "Joue un coup pour {{side}} sur l’échiquier",
       "engine": "Moteur {{score}} · meilleur coup {{move}}",
       "thinking": "Le moteur réfléchit…",
-      "back": "Retour à la partie"
+      "back": "Retour à la partie",
+      "clock": "Il restait {{left}} à la pendule",
+      "clockSpent": "Il restait {{left}} à la pendule, ce coup a pris {{spent}}",
+      "trouble": "manque de temps"
     },
     "note": {
       "label": "Négligent",

@@ -8,6 +8,7 @@ import type { PositionAnalysis } from '../engine/useAnalysis.js';
 import { MARKS } from '../games/marks.js';
 import { commentMove } from '../games/api.js';
 import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
+import { clocksOf, formatClock, spentMs, troubleBelowMs } from '../games/clock.js';
 import { explanationText } from '../games/explain.js';
 import { lineOf, type Exploration, type ExploreKind } from '../games/explore.js';
 import { fenAt, moveNumber, sanOf, scoreAt, type Review } from '../games/review.js';
@@ -135,6 +136,9 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore 
 
   const offered = chanceAt(game.moves, ply - 1);
   const chance = chanceAt(game.moves, ply);
+  const clockMs = clocksOf(game.moves, game.timeControl)[ply];
+  const spent = spentMs(clocksOf(game.moves, game.timeControl), ply, game.timeControl);
+  const trouble = clockMs !== undefined && clockMs < (troubleBelowMs(game.timeControl) ?? 0);
   const engineLine = analysis?.lines[0];
   const trying = exploration?.kind === 'try';
 
@@ -161,6 +165,17 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore 
           </span>
         )}
       </p>
+      {clockMs !== undefined && (
+        <p className={`text-xs ${trouble ? 'text-red-600 dark:text-red-400' : 'text-stone-500'}`}>
+          {spent === null
+            ? t('review.panel.clock', { left: formatClock(clockMs) })
+            : t('review.panel.clockSpent', {
+                left: formatClock(clockMs),
+                spent: formatClock(spent),
+              })}
+          {trouble && ` · ${t('review.panel.trouble')}`}
+        </p>
+      )}
       {note && (
         <p className="text-sky-700 dark:text-sky-300">{t(`review.note.${note.position}`)}</p>
       )}
