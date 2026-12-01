@@ -174,10 +174,15 @@ export function summaryPrompt(game: SummaryGame, options: PromptOptions): string
 
 /** The model's lessons, without the numbering or bullets it may add anyway. */
 export function parseLessons(text: string): string[] {
-  return text
+  const lines = text
     .split('\n')
-    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
-    .filter(Boolean)
+    .map((line) => line.replace(/^\s*[-*•]\s*/, '').trim())
+    .filter(Boolean);
+  // A lesson may open with a move like "12. Nf3", so only a 1, 2, 3 sequence is numbering.
+  const numbered =
+    lines.length > 1 && lines.every((line, i) => new RegExp(`^${i + 1}[.)]\\s`).test(line));
+  return lines
+    .map((line) => (numbered ? line.replace(/^\d+[.)]\s+/, '') : line))
     .slice(0, SUMMARY_LESSONS);
 }
 
@@ -201,6 +206,14 @@ const FACTS = {
   },
 } as const;
 
+// Tags of the engine line that make no lesson on their own.
+const PLAIN_MOTIFS = new Set(['castling', 'quietMove', 'defensiveMove', 'enPassant']);
+const lessonTerms = (motifs: readonly string[], lang: Language) =>
+  terms(
+    motifs.filter((motif) => !PLAIN_MOTIFS.has(motif)),
+    lang,
+  );
+
 /** Lessons written from the engine facts alone, when no model answers. */
 export function factsSummary(game: SummaryGame, lang: Language): string[] {
   const f = FACTS[lang];
@@ -214,8 +227,8 @@ export function factsSummary(game: SummaryGame, lang: Language): string[] {
     const graded =
       (f.graded as Partial<Record<MoveClass, string>>)[classification] ??
       grade(classification, lang);
-    const [missed] = terms(missedMotifs, lang);
-    const [allowed] = terms(allowedMotifs, lang);
+    const [missed] = lessonTerms(missedMotifs, lang);
+    const [allowed] = lessonTerms(allowedMotifs, lang);
     return (
       f.lesson(m, graded) +
       (missed ? f.missed(missed) : allowed ? f.allowed(allowed) : '') +

@@ -126,10 +126,19 @@ describe('summaryPrompt', () => {
 
 describe('parseLessons', () => {
   it('drops numbering, bullets and blank lines and keeps three lessons', () => {
-    expect(parseLessons('1. One.\n\n- Two.\n• Three.\n2) Four.')).toEqual([
+    expect(parseLessons('1. One.\n\n2) Two.\n3. Three.\n4. Four.')).toEqual([
       'One.',
       'Two.',
       'Three.',
+    ]);
+    expect(parseLessons('- One.\n• Two.')).toEqual(['One.', 'Two.']);
+  });
+
+  it('keeps the moves a lesson opens with', () => {
+    expect(parseLessons('21. Nc7+ forks.\n3... Nf6 hangs f7.\n1. e4 is fine.')).toEqual([
+      '21. Nc7+ forks.',
+      '3... Nf6 hangs f7.',
+      '1. e4 is fine.',
     ]);
   });
 });
@@ -145,6 +154,13 @@ describe('factsSummary', () => {
     );
     expect(factsSummary({ ...game, mistakes: [] }, 'fr')).toEqual([
       'Aucune erreur ni gaffe dans cette partie : continue à vérifier chaque coup ainsi.',
+    ]);
+  });
+
+  it('names no idea for plain tags like castling', () => {
+    const castle = { ...fork, missedMotifs: ['castling', 'quietMove'], timeTrouble: false };
+    expect(factsSummary({ ...game, mistakes: [castle] }, 'en')).toEqual([
+      '21. Ke2 was a blunder: 21. Nc7+ was better.',
     ]);
   });
 
