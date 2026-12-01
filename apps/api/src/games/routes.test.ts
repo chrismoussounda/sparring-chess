@@ -28,7 +28,7 @@ const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR b KQkq - 3 3'
 
 function memoryGameRepo() {
   const rows: (GameDetailRow & { externalId: string })[] = [];
-  const attempts: { playerId: string; mistakeId: string; update: PuzzleUpdate }[] = [];
+  const attempts: { playerId: string; mistakeId: string; update: PuzzleUpdate; at: Date }[] = [];
   const profiles = new Map<string, unknown>();
   const summaries: (SummaryRow & { playerId: string; gameId: string; lang: string })[] = [];
   const listRow = (row: (typeof rows)[0]): GameListRow => ({
@@ -102,13 +102,43 @@ function memoryGameRepo() {
       return puzzles(playerId).find((p) => p.id === mistakeId) ?? null;
     },
     async recordAttempt(playerId, mistakeId, update) {
-      attempts.push({ playerId, mistakeId, update });
+      attempts.push({ playerId, mistakeId, update, at: NOW });
       const mistake = rows.flatMap((g) => g.mistakes).find((m) => m.id === mistakeId)!;
       Object.assign(mistake, {
         status: update.status,
         timesFixed: update.timesFixed,
         nextDueAt: update.nextDueAt,
       });
+    },
+    async attemptsSince(playerId, since) {
+      return attempts
+        .filter((a) => a.playerId === playerId && a.at >= since)
+        .map((a) => {
+          const p = puzzles(playerId).find((m) => m.id === a.mistakeId)!;
+          return {
+            puzzleId: p.id,
+            gameId: p.gameId,
+            ply: p.ply,
+            fen: p.fen,
+            white: p.white,
+            black: p.black,
+            playedAt: p.playedAt,
+            missedMotifs: p.missedMotifs,
+            success: a.update.success,
+            hints: a.update.hints,
+            timeMs: a.update.timeMs,
+            at: a.at,
+            status: p.status,
+            nextDueAt: p.nextDueAt ?? null,
+          };
+        });
+    },
+    async puzzlesWaiting(playerId, now) {
+      const all = puzzles(playerId);
+      return {
+        review: all.filter((p) => p.nextDueAt && p.nextDueAt <= now).length,
+        unseen: all.filter((p) => !p.nextDueAt).length,
+      };
     },
     async summary(gameId, lang) {
       return summaries.find((s) => s.gameId === gameId && s.lang === lang) ?? null;
@@ -411,6 +441,46 @@ describe('puzzles', () => {
     expect((await attempt(row.id, 'eve-token', { success: true, timeMs: 1 })).statusCode).toBe(404);
     expect((await attempt('nope', 'bob-token', { success: true, timeMs: 1 })).statusCode).toBe(404);
     expect((await attempt(row.id, 'bob-token', { success: 'yes' })).statusCode).toBe(400);
+  });
+
+  it('lists the attempts of a puzzle session', async () => {
+    const { app, row } = await withMistake();
+    const session = (since: string, token = 'bob-token') =>
+      app.inject({ url: `/puzzles/session?since=${since}`, headers: auth(token) });
+
+    expect((await session('2026-12-01T00:00:00Z')).json()).toEqual({
+      attempts: [],
+      waiting: { review: 0, unseen: 1 },
+    });
+    await app.inject({
+      method: 'POST',
+      url: `/puzzles/${row.id}/attempt`,
+      headers: auth('bob-token'),
+      payload: { success: false, timeMs: 3000, hints: 1 },
+    });
+    expect((await session('2026-12-01T00:00:00Z')).json()).toEqual({
+      attempts: [
+        {
+          puzzleId: row.id,
+          gameId: row.gameId,
+          ply: row.ply,
+          opponent: expect.any(String),
+          playedAt: expect.any(String),
+          motifs: row.missedMotifs,
+          success: false,
+          hints: 1,
+          timeMs: 3000,
+          at: NOW.toISOString(),
+          status: row.status,
+          nextDueAt: '2026-12-01T12:10:00.000Z',
+        },
+      ],
+      waiting: { review: 0, unseen: 0 },
+    });
+    expect((await session('2026-12-02T00:00:00Z')).json().attempts).toEqual([]);
+    expect((await session('2026-12-01T00:00:00Z', 'eve-token')).json().attempts).toEqual([]);
+    expect((await session('soon')).statusCode).toBe(400);
+    expect((await app.inject({ url: '/puzzles/session?since=2026-12-01' })).statusCode).toBe(401);
   });
 });
 

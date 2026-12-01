@@ -4,7 +4,14 @@ import {
   type MoveReport,
   type SummaryGame,
 } from '@sparring/coach';
-import type { Analysis, GameDetailRow, GameListRow, MistakeRow, PuzzleRow } from '@sparring/db';
+import type {
+  Analysis,
+  GameDetailRow,
+  GameListRow,
+  MistakeRow,
+  PuzzleRow,
+  SessionAttemptRow,
+} from '@sparring/db';
 import type {
   GameDetail,
   GameListItem,
@@ -14,6 +21,7 @@ import type {
   MoveNote,
   MoveView,
   PuzzleData,
+  PuzzleSessionItem,
   PuzzleView,
 } from '@sparring/shared';
 
@@ -117,6 +125,24 @@ export function puzzleView(row: PuzzleRow): PuzzleView {
     timesFixed: row.timesFixed,
     opponent: playerIsWhite ? row.black : row.white,
     playedAt: row.playedAt.toISOString(),
+  };
+}
+
+export function sessionItem(row: SessionAttemptRow): PuzzleSessionItem {
+  const playerIsWhite = row.fen.split(' ')[1] === 'w';
+  return {
+    puzzleId: row.puzzleId,
+    gameId: row.gameId,
+    ply: row.ply,
+    opponent: playerIsWhite ? row.black : row.white,
+    playedAt: row.playedAt.toISOString(),
+    motifs: row.missedMotifs,
+    success: row.success,
+    hints: row.hints,
+    timeMs: row.timeMs,
+    at: row.at.toISOString(),
+    status: row.status,
+    nextDueAt: row.nextDueAt?.toISOString() ?? null,
   };
 }
 

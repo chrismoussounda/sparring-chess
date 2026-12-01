@@ -9,6 +9,7 @@ import {
   MAX_PGN_UPLOAD_BYTES,
   MAX_PGN_UPLOAD_GAMES,
   puzzleAttemptSchema,
+  puzzleSessionQuerySchema,
   schedulePuzzle,
   splitPgn,
   summaryRequestSchema,
@@ -17,12 +18,13 @@ import {
   type GameSummaryResponse,
   type PlayerProfile,
   type ProfileResponse,
+  type PuzzleSessionView,
   type UploadGamesResponse,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { tokenPlayer } from '../players/routes.js';
-import { gameDetail, listItem, moveReport, puzzleView, summaryGame } from './views.js';
+import { gameDetail, listItem, moveReport, puzzleView, sessionItem, summaryGame } from './views.js';
 
 export interface GamesDeps {
   games: GameRepo;
@@ -208,6 +210,19 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     if (!player) return;
     const puzzle = await games.nextPuzzle(player.id, now());
     return puzzle ? puzzleView(puzzle) : reply.code(204).send();
+  });
+
+  app.get('/puzzles/session', async (request, reply) => {
+    const query = puzzleSessionQuerySchema.safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: 'invalid query' });
+    const player = await owner(request, reply);
+    if (!player) return;
+    const [attempts, waiting] = await Promise.all([
+      games.attemptsSince(player.id, query.data.since),
+      games.puzzlesWaiting(player.id, now()),
+    ]);
+    const response: PuzzleSessionView = { attempts: attempts.map(sessionItem), waiting };
+    return response;
   });
 
   app.post('/puzzles/:id/attempt', async (request, reply) => {
