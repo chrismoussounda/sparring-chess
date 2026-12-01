@@ -13,3 +13,4 @@ export * from './puzzles.js';
 export * from './srs.js';
 export * from './explorer.js';
 export * from './repertoire.js';
+export * from './starters.js';
