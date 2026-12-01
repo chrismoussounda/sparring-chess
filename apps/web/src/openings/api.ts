@@ -1,5 +1,10 @@
 import type {
   Coverage,
+  DrillAnswerResponse,
+  DrillMode,
+  DrillResult,
+  DrillSession,
+  RepertoireDue,
   ExplorerPosition,
   RepertoireColor,
   RepertoireImportResponse,
@@ -68,3 +73,17 @@ export function fetchExplorer(
   }
   return apiFetch<ExplorerPosition>(`/explorer/${source}?${query}`).then((p) => p!);
 }
+
+export const fetchDue = async () => (await apiFetch<RepertoireDue>('/repertoire/due'))!;
+
+export const fetchDrill = async (color: RepertoireColor, mode: DrillMode, rating: number) =>
+  (await apiFetch<DrillSession>(`/repertoire/${color}/drill?mode=${mode}&rating=${rating}`))!;
+
+export const answerDrill = async (
+  color: RepertoireColor,
+  answer: { position: string; uci: string; result: DrillResult; timeMs: number },
+) =>
+  (await apiFetch<DrillAnswerResponse>(`/repertoire/${color}/drill`, {
+    method: 'POST',
+    body: JSON.stringify(answer),
+  }))!;

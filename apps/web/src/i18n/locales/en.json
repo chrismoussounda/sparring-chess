@@ -747,5 +747,42 @@
       "white": "White",
       "black": "Black"
     }
+  },
+  "drill": {
+    "title": "Opening training",
+    "loading": "Preparing the lines…",
+    "failed": "The training could not be loaded.",
+    "back": "Back to the repertoire",
+    "train": "Train",
+    "modes": {
+      "review": "Review",
+      "learn": "Learn"
+    },
+    "reviewCount_one": "Review · {{count}} move",
+    "reviewCount_other": "Review · {{count}} moves",
+    "learnCount_one": "Learn · {{count}} new move",
+    "learnCount_other": "Learn · {{count}} new moves",
+    "empty": {
+      "review": "No move is due for review. Come back later, or learn new moves.",
+      "learn": "You already know every move in this repertoire. Add lines to learn more."
+    },
+    "summary": {
+      "title": "Session done",
+      "clean_one": "{{count}} move played correctly",
+      "clean_other": "{{count}} moves played correctly",
+      "hinted_one": "{{count}} move after a hint",
+      "hinted_other": "{{count}} moves after a hint",
+      "missed_one": "{{count}} move missed",
+      "missed_other": "{{count}} moves missed"
+    },
+    "again": "Another session",
+    "lineDone": "Line complete.",
+    "watch": "Watch the moves…",
+    "learn": "Your repertoire plays {{move}} here: play it.",
+    "wrong": "Not this one: your repertoire plays {{move}}. Play it to go on.",
+    "ask": "Your move: what does your repertoire play here?",
+    "hint": "Show the move",
+    "progress": "Line {{current}} of {{total}}",
+    "saveFailed": "An answer could not be saved."
   }
 }

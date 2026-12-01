@@ -1,7 +1,6 @@
 import {
   isPromotionMove,
   legalDests,
-  ratingBucket,
   sideOf,
   type RepertoireColor,
   type RepertoireMove,
@@ -17,6 +16,8 @@ import { button, choice, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { addLine, fetchCoverage, fetchRepertoire, removeMove } from '../openings/api.js';
 import { CoveragePanel, type CoverageState } from '../openings/CoveragePanel.js';
+import { DrillLinks } from '../openings/DrillLinks.js';
+import { useDue } from '../openings/useDue.js';
 import { ExplorerPanel } from '../openings/ExplorerPanel.js';
 import { ImportPanel } from '../openings/ImportPanel.js';
 import {
@@ -28,29 +29,11 @@ import {
   walkLine,
   type BlackSection,
 } from '../openings/tree.js';
-import { ApiError, fetchGames } from '../players/api.js';
+import { ApiError } from '../players/api.js';
+import { usePlayerRating } from '../openings/rating.js';
 import { useDevice } from '../players/device.js';
 
 const SECTIONS: BlackSection[] = ['e4', 'd4', 'others'];
-const DEFAULT_RATING = 1200;
-
-function usePlayerRating(username: string) {
-  const [rating, setRating] = useState(DEFAULT_RATING);
-  useEffect(() => {
-    let live = true;
-    fetchGames(username)
-      .then((games) => {
-        const last = games[0];
-        const value = last && (last.myColor === 'white' ? last.whiteRating : last.blackRating);
-        if (live && value) setRating(ratingBucket(value));
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [username]);
-  return [rating, setRating] as const;
-}
 
 export function OpeningsPage() {
   const { t } = useTranslation();
@@ -84,6 +67,7 @@ function Builder({ color, username }: { color: RepertoireColor; username: string
   const [conflict, setConflict] = useState<RepertoireMove[] | null>(null);
   const [coverage, setCoverage] = useState<CoverageState>({ kind: 'idle' });
   const [rating, setRating] = usePlayerRating(username);
+  const due = useDue(moves);
 
   const reload = useCallback(() => {
     fetchRepertoire(color)
@@ -276,6 +260,7 @@ function Builder({ color, username }: { color: RepertoireColor; username: string
             </button>
           ))}
         </div>
+        {due && <DrillLinks color={color} counts={due[color]} />}
         {color === 'black' && (
           <div className="grid grid-cols-3 gap-2" role="group" aria-label={t('repertoire.section')}>
             {SECTIONS.map((value) => (

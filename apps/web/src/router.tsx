@@ -1,6 +1,7 @@
-import type { RepertoireColor, WeaknessKind } from '@sparring/shared';
+import type { DrillMode, RepertoireColor, WeaknessKind } from '@sparring/shared';
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { BoardPage } from './routes/BoardPage.js';
+import { DrillPage } from './routes/DrillPage.js';
 import { GamePage } from './routes/GamePage.js';
 import { HomePage } from './routes/HomePage.js';
 import { OpeningsPage } from './routes/OpeningsPage.js';
@@ -28,6 +29,17 @@ const routeTree = rootRoute.addChildren([
     component: OpeningsPage,
     validateSearch: (search: Record<string, unknown>): { color: RepertoireColor } => ({
       color: search.color === 'black' ? 'black' : 'white',
+    }),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/openings/drill',
+    component: DrillPage,
+    validateSearch: (
+      search: Record<string, unknown>,
+    ): { color: RepertoireColor; mode: DrillMode } => ({
+      color: search.color === 'black' ? 'black' : 'white',
+      mode: search.mode === 'learn' ? 'learn' : 'review',
     }),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/u/$username', component: PlayerPage }),

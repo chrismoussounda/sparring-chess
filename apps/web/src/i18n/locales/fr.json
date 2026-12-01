@@ -747,5 +747,42 @@
       "white": "Blancs",
       "black": "Noirs"
     }
+  },
+  "drill": {
+    "title": "Entraînement aux ouvertures",
+    "loading": "Préparation des lignes…",
+    "failed": "Impossible de charger l’entraînement.",
+    "back": "Retour au répertoire",
+    "train": "S’entraîner",
+    "modes": {
+      "review": "Révision",
+      "learn": "Apprentissage"
+    },
+    "reviewCount_one": "Réviser · {{count}} coup",
+    "reviewCount_other": "Réviser · {{count}} coups",
+    "learnCount_one": "Apprendre · {{count}} nouveau coup",
+    "learnCount_other": "Apprendre · {{count}} nouveaux coups",
+    "empty": {
+      "review": "Aucun coup à réviser pour l’instant. Reviens plus tard, ou apprends de nouveaux coups.",
+      "learn": "Tu connais déjà tous les coups de ce répertoire. Ajoute des lignes pour en apprendre d’autres."
+    },
+    "summary": {
+      "title": "Séance terminée",
+      "clean_one": "{{count}} coup bien joué",
+      "clean_other": "{{count}} coups bien joués",
+      "hinted_one": "{{count}} coup trouvé avec un indice",
+      "hinted_other": "{{count}} coups trouvés avec un indice",
+      "missed_one": "{{count}} coup raté",
+      "missed_other": "{{count}} coups ratés"
+    },
+    "again": "Une autre séance",
+    "lineDone": "Ligne terminée.",
+    "watch": "Regarde les coups…",
+    "learn": "Ici, ton répertoire joue {{move}} : joue-le.",
+    "wrong": "Pas celui-ci : ton répertoire joue {{move}}. Joue-le pour continuer.",
+    "ask": "À toi : que joue ton répertoire ici ?",
+    "hint": "Montrer le coup",
+    "progress": "Ligne {{current}} sur {{total}}",
+    "saveFailed": "Une réponse n’a pas pu être enregistrée."
   }
 }
