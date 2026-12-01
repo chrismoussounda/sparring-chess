@@ -1,8 +1,10 @@
-import { createDb, syncStore } from '@sparring/db';
+import { analysisStore, createDb, syncStore } from '@sparring/db';
+import { EnginePool } from '@sparring/engine';
 import { QUEUES } from '@sparring/shared';
 import { Queue, Worker } from 'bullmq';
 import { pino } from 'pino';
 import { loadConfig } from './config.js';
+import { analyseNextGame, cachedLines, MULTI_PV } from './jobs/analyse.js';
 import { syncPlayer } from './jobs/sync.js';
 import { processSystemJob } from './jobs/system.js';
 
@@ -12,6 +14,25 @@ const log = pino({ level: config.LOG_LEVEL });
 const connection = { url: config.REDIS_URL, maxRetriesPerRequest: null };
 const { db, close: closeDb } = createDb(config.DATABASE_URL, { max: 5 });
 const store = syncStore(db);
+const analyses = analysisStore(db);
+const pool = await EnginePool.create({
+  path: config.STOCKFISH_PATH,
+  size: config.ENGINE_POOL_BATCH,
+  options: { Threads: 1, Hash: 64 },
+});
+const provider = cachedLines(
+  {
+    lines: async (fen) => {
+      const result = await pool.analyse(fen, {
+        limit: { depth: config.ANALYSIS_DEPTH },
+        multiPv: MULTI_PV,
+      });
+      return result.lines.map((line) => ({ moves: line.pv, score: line.score }));
+    },
+  },
+  analyses,
+  config.ANALYSIS_DEPTH,
+);
 
 const syncQueue = new Queue(QUEUES.sync, { connection });
 const analysisQueue = new Queue(QUEUES.analysis, { connection });
@@ -47,7 +68,21 @@ const workers = [
     // chess.com and Lichess both ask for one request at a time from a client.
     { connection, concurrency: 1 },
   ),
+  new Worker(
+    QUEUES.analysis,
+    (job) =>
+      analyseNextGame(
+        { store: analyses, provider, depth: config.ANALYSIS_DEPTH, log },
+        job.data.playerId,
+      ),
+    { connection, concurrency: config.ENGINE_POOL_BATCH },
+  ),
 ];
+
+workers[2]!.on('completed', (job, result: { more: boolean }) => {
+  if (result.more) void enqueueAnalysis(job.data.playerId);
+});
+await Promise.all((await analyses.resetRunning()).map(enqueueAnalysis));
 
 await syncQueue.upsertJobScheduler(
   'daily-sync',
@@ -66,6 +101,7 @@ async function shutdown(signal: string) {
   log.info({ signal }, 'shutting down');
   await Promise.all(workers.map((w) => w.close()));
   await Promise.all([syncQueue.close(), analysisQueue.close()]);
+  await pool.close();
   await closeDb();
   process.exit(0);
 }

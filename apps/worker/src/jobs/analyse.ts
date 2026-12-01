@@ -1,0 +1,135 @@
+import { buildMoveReport, type EngineLine, type MoveReport } from '@sparring/coach';
+import type { AnalysisRow, AnalysisStore } from '@sparring/db';
+import {
+  gameAccuracy,
+  negateScore,
+  parsePgn,
+  positionKey,
+  replay,
+  scoreToCp,
+  type GameAccuracy,
+  type Score,
+} from '@sparring/shared';
+import type { Logger } from 'pino';
+
+export const MULTI_PV = 3;
+
+export interface LinesProvider {
+  lines(fen: string): Promise<EngineLine[]>;
+}
+
+export interface PlyResult {
+  ply: number;
+  fen: string;
+  uci: string;
+  linesBefore: EngineLine[];
+  report: MoveReport;
+  clockMs: number | null;
+}
+
+export interface GameAnalysis {
+  plies: PlyResult[];
+  accuracy: GameAccuracy;
+}
+
+export function cachedLines(
+  provider: LinesProvider,
+  store: Pick<AnalysisStore, 'cached' | 'cache'>,
+  depth: number,
+): LinesProvider {
+  return {
+    async lines(fen) {
+      const key = `${depth}|${MULTI_PV}|${positionKey(fen)}`;
+      const hit = (await store.cached(key)) as EngineLine[] | undefined;
+      if (hit) return hit;
+      const lines = await provider.lines(fen);
+      await store.cache(key, lines);
+      return lines;
+    },
+  };
+}
+
+const whiteScore = (score: Score, whiteToMove: boolean) =>
+  whiteToMove ? score : negateScore(score);
+
+export async function analyseGame(pgn: string, provider: LinesProvider): Promise<GameAnalysis> {
+  const parsed = parsePgn(pgn);
+  if (!parsed) throw new Error('Unreadable PGN');
+  const fens = [
+    parsed.startFen,
+    ...replay(parsed.startFen, parsed.moves).moves.map((m) => m.fenAfter),
+  ];
+  const lines = await Promise.all(fens.map((fen) => provider.lines(fen)));
+
+  const plies: PlyResult[] = [];
+  const whiteCps: number[] = [];
+  parsed.moves.forEach((uci, i) => {
+    const report = buildMoveReport({
+      fen: fens[i]!,
+      played: uci,
+      linesBefore: lines[i]!,
+      linesAfter: lines[i + 1]!,
+    });
+    if (!report) return;
+    plies.push({
+      ply: i + 1,
+      fen: fens[i]!,
+      uci,
+      linesBefore: lines[i]!,
+      report,
+      clockMs: parsed.clocksMs[i] ?? null,
+    });
+    whiteCps.push(scoreToCp(whiteScore(report.scoreAfter, report.color === 'white')));
+  });
+  const firstMover = parsed.startFen.split(' ')[1] === 'b' ? 'black' : 'white';
+  return { plies, accuracy: gameAccuracy(whiteCps, firstMover) };
+}
+
+export function toRows(gameId: string, analysis: GameAnalysis, depth: number): AnalysisRow[] {
+  return analysis.plies.map(({ ply, fen, uci, linesBefore, report, clockMs }) => {
+    const best = whiteScore(report.scoreBefore, report.color === 'white');
+    return {
+      gameId,
+      ply,
+      fen,
+      moveUci: uci,
+      evalCp: 'cp' in best ? best.cp || 0 : null,
+      mate: 'mate' in best ? best.mate : null,
+      bestMove: report.best?.uci ?? null,
+      pv: [...(linesBefore[0]?.moves ?? [])].slice(0, 12),
+      multipv: linesBefore.map((l) => ({ moves: l.moves.slice(0, 12), score: l.score })),
+      classification: report.classification.class,
+      winBefore: report.classification.winBefore,
+      winAfter: report.classification.winAfter,
+      depth,
+      clockMs,
+    };
+  });
+}
+
+export interface AnalyseDeps {
+  store: AnalysisStore;
+  provider: LinesProvider;
+  depth: number;
+  log: Logger;
+  onAnalysed?: (gameId: string, analysis: GameAnalysis) => Promise<void>;
+}
+
+/** Analyses one game per run, so every player's queue advances in turn. */
+export async function analyseNextGame(deps: AnalyseDeps, playerId: string) {
+  const game = await deps.store.claimNextGame(playerId);
+  if (!game) return { gameId: null, more: false };
+  try {
+    const analysis = await analyseGame(game.pgn, deps.provider);
+    await deps.store.saveAnalysis(
+      game.id,
+      toRows(game.id, analysis, deps.depth),
+      analysis.accuracy,
+    );
+    await deps.onAnalysed?.(game.id, analysis);
+  } catch (err) {
+    deps.log.error({ err, gameId: game.id }, 'analysis failed');
+    await deps.store.failGame(game.id);
+  }
+  return { gameId: game.id, more: await deps.store.hasPendingGames(playerId) };
+}

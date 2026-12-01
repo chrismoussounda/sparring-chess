@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Language } from '@sparring/shared';
+import { positionKey, type Language } from '@sparring/shared';
 import type { CoachBudget } from './budget.js';
 import type { CoachModel, CoachRequest } from './client.js';
 import { factsComment, opponentComment } from './fallback.js';
@@ -37,8 +37,6 @@ export interface CoachDeps {
 }
 
 const CACHE_SECONDS = 30 * 24 * 3600;
-/** Clocks do not change the position, so they stay out of the cache key. */
-const positionKey = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
 
 const RETRY_NOTE: Record<Language, (moves: string) => string> = {
   en: (moves) =>

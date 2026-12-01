@@ -160,9 +160,15 @@ importers:
 
   apps/worker:
     dependencies:
+      '@sparring/coach':
+        specifier: workspace:*
+        version: link:../../packages/coach
       '@sparring/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@sparring/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@sparring/import':
         specifier: workspace:*
         version: link:../../packages/import
@@ -172,6 +178,9 @@ importers:
       bullmq:
         specifier: ^6.7.10
         version: 6.7.10(ioredis@6.1.0)
+      chess.js:
+        specifier: ^1.4.0
+        version: 1.4.0
       pino:
         specifier: ^10.4.0
         version: 10.4.0
