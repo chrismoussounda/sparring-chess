@@ -112,7 +112,7 @@ function byPosition(moves: readonly RepertoireMove[]) {
   return map;
 }
 
-const after = (position: string, uci: string) => {
+export const positionAfter = (position: string, uci: string) => {
   const chess = new Chess(`${position} 0 1`);
   chess.move(parseUci(uci));
   return positionKey(chess.fen());
@@ -127,7 +127,7 @@ export function unreachableMoves(moves: readonly RepertoireMove[]): RepertoireMo
     const position = stack.pop()!;
     if (seen.has(position)) continue;
     seen.add(position);
-    for (const move of children.get(position) ?? []) stack.push(after(position, move.uci));
+    for (const move of children.get(position) ?? []) stack.push(positionAfter(position, move.uci));
   }
   return moves.filter((move) => !seen.has(move.position));
 }
@@ -176,7 +176,7 @@ export async function repertoireCoverage(
         lost += share;
         return;
       }
-      await walk(after(position, own.uci), [...line, own.uci], share);
+      await walk(positionAfter(position, own.uci), [...line, own.uci], share);
       return;
     }
     const explorer = await stats(position);
@@ -186,7 +186,7 @@ export async function repertoireCoverage(
       const replyShare = (share * gamesIn(reply)) / total;
       if (replyShare < minShare) continue;
       if (prepared.some((move) => move.uci === reply.uci)) {
-        await walk(after(position, reply.uci), [...line, reply.uci], replyShare);
+        await walk(positionAfter(position, reply.uci), [...line, reply.uci], replyShare);
       } else {
         gaps.push({
           line,
