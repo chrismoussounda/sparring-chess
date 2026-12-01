@@ -1,49 +1,39 @@
 import { WIN_DROP } from './eval/classify.js';
 import type { MistakeStatus } from './games/views.js';
+import { reviewCard, type SrsCard } from './srs.js';
 
-const DAY = 24 * 60 * 60 * 1000;
-const RETRY_MS = 10 * 60 * 1000;
-const INTERVAL_DAYS = [1, 3, 7, 21];
 export const FIXED_AFTER = 3;
 
 export interface PuzzleSchedule {
   status: MistakeStatus;
   timesFixed: number;
+  card: SrsCard;
   nextDueAt: Date;
 }
 
 /**
- * Fixed intervals until the FSRS scheduler of Phase 4 replaces them: each solve pushes the
- * puzzle further away, a failure brings it back within minutes, and a solve with hints comes
- * back the next day without counting towards fixing the mistake.
+ * A failure is graded Again, a solve with hints Hard and a clean solve Good. Only clean solves
+ * in a row count towards fixing the mistake.
  */
 export function schedulePuzzle(
-  state: { status: MistakeStatus; timesFixed: number },
+  state: { status: MistakeStatus; timesFixed: number; card: SrsCard | null },
   success: boolean,
   now: Date,
   hints = 0,
 ): PuzzleSchedule {
-  if (success && hints > 0) {
-    return {
-      status: state.status === 'fixed' ? 'improving' : state.status,
-      timesFixed: state.timesFixed,
-      nextDueAt: new Date(now.getTime() + DAY),
-    };
-  }
-  if (!success) {
-    return {
-      status: state.status === 'fixed' ? 'improving' : state.status,
-      timesFixed: 0,
-      nextDueAt: new Date(now.getTime() + RETRY_MS),
-    };
-  }
-  const timesFixed = state.timesFixed + 1;
-  const days = INTERVAL_DAYS[Math.min(timesFixed, INTERVAL_DAYS.length) - 1]!;
-  return {
-    status: timesFixed >= FIXED_AFTER ? 'fixed' : 'improving',
-    timesFixed,
-    nextDueAt: new Date(now.getTime() + days * DAY),
-  };
+  const grade = !success ? 'again' : hints > 0 ? 'hard' : 'good';
+  const card = reviewCard(state.card, grade, now);
+  const timesFixed =
+    grade === 'good' ? state.timesFixed + 1 : grade === 'again' ? 0 : state.timesFixed;
+  const status =
+    grade === 'good'
+      ? timesFixed >= FIXED_AFTER
+        ? 'fixed'
+        : 'improving'
+      : state.status === 'fixed'
+        ? 'improving'
+        : state.status;
+  return { status, timesFixed, card, nextDueAt: new Date(card.due) };
 }
 
 export const PUZZLE_GOALS = ['mate', 'material', 'win', 'advantage', 'equality', 'defend'] as const;
