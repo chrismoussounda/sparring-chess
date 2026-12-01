@@ -525,7 +525,13 @@
     },
     "comment": {
       "ask": "Ask the coach about this move",
-      "writing": "The coach is writing…",
+      "stage": {
+        "thinking": "The coach is studying the position and the engine’s lines…",
+        "checking": "The coach is checking each step against the engine…",
+        "retrying": "A step did not hold up, so the coach is rewriting it…",
+        "writing": "The steps did not hold up, so the coach is writing a short comment instead…"
+      },
+      "elapsed": "{{seconds}} s · usually under a minute",
       "facts": "The AI coach is not available right now or today's limit is reached: this comes from the engine alone.",
       "failed": "The coach could not answer.",
       "step": "Step {{n}} of {{total}}",

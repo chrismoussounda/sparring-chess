@@ -173,11 +173,17 @@ describe('Coach.explainSteps', () => {
       'Nc7+ forks the king and rook.',
     ]);
     const deltas: string[] = [];
-    const result = await coach(model).explainSteps(report(), 'player', options, (d) =>
-      deltas.push(d),
+    const stages: string[] = [];
+    const result = await coach(model).explainSteps(
+      report(),
+      'player',
+      options,
+      (d) => deltas.push(d),
+      (stage) => stages.push(stage),
     );
     expect(result).toEqual({ text: 'Nc7+ forks the king and rook.', source: 'llm' });
     expect(deltas).toEqual(['Nc7+ forks the king and rook.']);
+    expect(stages).toEqual(['thinking', 'checking', 'retrying', 'checking', 'writing']);
     expect(requests[2]!.format).toBeUndefined();
   });
 

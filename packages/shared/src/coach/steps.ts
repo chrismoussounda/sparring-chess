@@ -27,3 +27,6 @@ export interface CoachStep {
   fen: string;
   lastMove: string | null;
 }
+
+/** What the coach is doing while a step answer is on its way. */
+export type CoachStage = 'thinking' | 'checking' | 'retrying' | 'writing';

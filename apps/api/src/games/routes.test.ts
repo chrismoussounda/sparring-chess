@@ -753,6 +753,8 @@ describe('POST /games/:id/moves/:ply/comment', () => {
     const response = await comment(6);
     expect(response.headers['content-type']).toContain('application/x-ndjson');
     expect(events(response.body)).toEqual([
+      { type: 'stage', stage: 'thinking' },
+      { type: 'stage', stage: 'checking' },
       {
         type: 'done',
         text: 'Nf6 leaves f7 to the queen. Qe7 guards f7.',
@@ -779,6 +781,11 @@ describe('POST /games/:id/moves/:ply/comment', () => {
     const { model, prompts } = fakeModel(['not json', 'still not json', 'Nf6 leaves f7 to Qxf7#.']);
     const { comment } = await commented(model);
     expect(events((await comment(6)).body)).toEqual([
+      { type: 'stage', stage: 'thinking' },
+      { type: 'stage', stage: 'checking' },
+      { type: 'stage', stage: 'retrying' },
+      { type: 'stage', stage: 'checking' },
+      { type: 'stage', stage: 'writing' },
       { type: 'delta', text: 'Nf6 leaves f7 to Qxf7#.' },
       { type: 'done', text: 'Nf6 leaves f7 to Qxf7#.', source: 'llm' },
     ]);

@@ -524,7 +524,13 @@
     },
     "comment": {
       "ask": "Demande au coach d’expliquer ce coup",
-      "writing": "Le coach écrit…",
+      "stage": {
+        "thinking": "Le coach étudie la position et les variantes du moteur…",
+        "checking": "Le coach vérifie chaque étape avec le moteur…",
+        "retrying": "Une étape ne tenait pas : le coach la réécrit…",
+        "writing": "Les étapes ne tenaient pas : le coach écrit plutôt un court commentaire…"
+      },
+      "elapsed": "{{seconds}} s · en général moins d’une minute",
       "facts": "Le coach IA n’est pas disponible ou la limite du jour est atteinte : ce texte vient du moteur seul.",
       "failed": "Le coach n’a pas pu répondre.",
       "step": "Étape {{n}} sur {{total}}",

@@ -1,5 +1,6 @@
 import {
   pickLanguage,
+  type CoachStage,
   type CoachStep,
   type GameDetail,
   type PlayedMove,
@@ -110,6 +111,32 @@ function Steps({
   );
 }
 
+/** A step answer takes up to a minute: say what the coach is doing and for how long. */
+function Progress({ stage }: { stage: CoachStage }) {
+  const { t } = useTranslation();
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="flex flex-col gap-1 py-1">
+      <p role="status" className="flex items-start gap-2">
+        <span
+          aria-hidden="true"
+          className="mt-2 size-2 shrink-0 animate-pulse rounded-full bg-sky-600 dark:bg-sky-400"
+        />
+        {t(`review.comment.stage.${stage}`)}
+      </p>
+      <p className="text-xs text-stone-500 tabular-nums dark:text-stone-400">
+        {t('review.comment.elapsed', { seconds })}
+      </p>
+    </div>
+  );
+}
+
 function MoveComment({
   gameId,
   ply,
@@ -122,9 +149,11 @@ function MoveComment({
   const { t, i18n } = useTranslation();
   const prefs = usePrefs();
   const [text, setText] = useState('');
+  const [stage, setStage] = useState<CoachStage>('thinking');
   const comment = useMutation({
     mutationFn: () => {
       setText('');
+      setStage('thinking');
       return commentMove(
         gameId,
         ply,
@@ -133,6 +162,7 @@ function MoveComment({
           tone: coachSettings(prefs, i18n.language).tone,
         },
         (delta) => setText((current) => current + delta),
+        setStage,
       );
     },
   });
@@ -145,14 +175,11 @@ function MoveComment({
         <Steps steps={steps} onStep={onStep} />
       ) : answer ? (
         <p aria-live="polite">{answer}</p>
+      ) : comment.isPending ? (
+        <Progress stage={stage} />
       ) : (
-        <button
-          type="button"
-          className={button}
-          disabled={comment.isPending}
-          onClick={() => comment.mutate()}
-        >
-          {comment.isPending ? t('review.comment.writing') : t('review.comment.ask')}
+        <button type="button" className={button} onClick={() => comment.mutate()}>
+          {t('review.comment.ask')}
         </button>
       )}
       {comment.data?.source === 'facts' && (

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { positionKey, type CoachStep, type Language } from '@sparring/shared';
+import { positionKey, type CoachStage, type CoachStep, type Language } from '@sparring/shared';
 import type { CoachBudget } from './budget.js';
 import type { CoachModel, CoachRequest } from './client.js';
 import { factsComment, opponentComment } from './fallback.js';
@@ -146,6 +146,7 @@ export class Coach {
     perspective: Perspective,
     options: CoachOptions,
     onText?: (delta: string) => void,
+    onStage?: (stage: CoachStage) => void,
   ): Promise<StepsResult> {
     const { lang, tone } = options;
     const key = `coach:v2:steps:${createHash('sha1')
@@ -156,8 +157,11 @@ export class Coach {
       const steps = JSON.parse(cached) as CoachStep[];
       return { steps, text: stepsText(steps), source: 'cache' };
     }
-    const steps = await this.generateSteps(report, perspective, options);
-    if (!steps) return this.comment(report, perspective, options, onText, true);
+    const steps = await this.generateSteps(report, perspective, options, onStage);
+    if (!steps) {
+      onStage?.('writing');
+      return this.comment(report, perspective, options, onText, true);
+    }
     await this.deps.cache.set(key, JSON.stringify(steps), 'EX', CACHE_SECONDS);
     return { steps, text: stepsText(steps), source: 'llm' };
   }
@@ -166,6 +170,7 @@ export class Coach {
     report: MoveReport,
     perspective: Perspective,
     options: CoachOptions,
+    onStage?: (stage: CoachStage) => void,
   ): Promise<CoachStep[] | null> {
     const { model, budget } = this.deps;
     if (!model || (await budget.check(options.subject)) !== 'ok') return null;
@@ -178,7 +183,9 @@ export class Coach {
     };
     const typo = typography(options.lang);
     const run = async (prompt: string, newMessage: boolean) => {
+      onStage?.(newMessage ? 'thinking' : 'retrying');
       const reply = await model.complete({ ...request, prompt });
+      onStage?.('checking');
       await budget.record(options.subject, reply.inputTokens + reply.outputTokens, newMessage);
       if (reply.refused || !reply.text) return null;
       const checked = checkSteps(reply.text, report, perspective, options.lang);

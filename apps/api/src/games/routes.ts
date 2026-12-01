@@ -200,7 +200,13 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     const stream = new PassThrough();
     const write = (event: object) => stream.write(`${JSON.stringify(event)}\n`);
     void coach.service
-      .explainSteps(report, perspective, options, (text) => write({ type: 'delta', text }))
+      .explainSteps(
+        report,
+        perspective,
+        options,
+        (text) => write({ type: 'delta', text }),
+        (stage) => write({ type: 'stage', stage }),
+      )
       .then((result) => write({ type: 'done', ...result }))
       .catch(() => write({ type: 'error' }))
       .finally(() => stream.end());

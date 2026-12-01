@@ -1,4 +1,10 @@
-import type { CoachTone, GameDetail, GameSummaryResponse, Language } from '@sparring/shared';
+import type {
+  CoachStage,
+  CoachTone,
+  GameDetail,
+  GameSummaryResponse,
+  Language,
+} from '@sparring/shared';
 import { API_BASE } from '../api.js';
 import { readCoachStream } from '../coach/api.js';
 import { apiFetch, ApiError } from '../players/api.js';
@@ -17,6 +23,7 @@ export async function commentMove(
   ply: number,
   body: { lang: Language; tone: CoachTone },
   onDelta: (text: string) => void,
+  onStage: (stage: CoachStage) => void,
 ) {
   const response = await fetch(`${API_BASE}/games/${id}/moves/${ply}/comment`, {
     method: 'POST',
@@ -27,5 +34,5 @@ export async function commentMove(
     body: JSON.stringify(body),
   });
   if (!response.ok) throw new ApiError(response.status);
-  return readCoachStream(response, onDelta);
+  return readCoachStream(response, onDelta, onStage);
 }
