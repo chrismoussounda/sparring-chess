@@ -71,6 +71,13 @@
       "when": 1796164972656,
       "tag": "0009_game_positions",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796165710831,
+      "tag": "0010_repertoire",
+      "breakpoints": true
     }
   ]
 }

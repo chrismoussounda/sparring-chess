@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { players } from './players.js';
 
 export const imports = pgTable(
@@ -91,6 +92,30 @@ export const gamePositions = pgTable(
   (t) => [
     primaryKey({ columns: [t.gameId, t.ply] }),
     index('game_positions_player_position_idx').on(t.playerId, t.position),
+  ],
+);
+
+export const repertoireMoves = pgTable(
+  'repertoire_moves',
+  {
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    color: text({ enum: ['white', 'black'] }).notNull(),
+    /** FEN without move counters, so transpositions share their moves. */
+    position: text().notNull(),
+    uci: text().notNull(),
+    san: text().notNull(),
+    own: boolean().notNull(),
+    /** The FSRS card of an own move; null until it is first drilled. */
+    card: jsonb(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.playerId, t.color, t.position, t.uci] }),
+    uniqueIndex('repertoire_moves_one_own_key')
+      .on(t.playerId, t.color, t.position)
+      .where(sql`${t.own}`),
   ],
 );
 
