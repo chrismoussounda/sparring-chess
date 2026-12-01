@@ -7,6 +7,7 @@ import { gamesRoutes, type GamesDeps } from './games/routes.js';
 import type { PlayEngine } from './play/engine.js';
 import { playRoutes } from './play/routes.js';
 import { playersRoutes, type PlayersDeps } from './players/routes.js';
+import { repertoireRoutes, type RepertoireDeps } from './repertoire/routes.js';
 import type { SessionCoachDeps } from './play/session.js';
 import { SessionStore } from './play/store.js';
 import { healthRoutes, type HealthChecks } from './routes/health.js';
@@ -21,6 +22,7 @@ export interface AppDeps {
   players?: PlayersDeps | null;
   games?: GamesDeps | null;
   explorer?: ExplorerDeps | null;
+  repertoire?: RepertoireDeps | null;
 }
 
 export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}) {
@@ -41,6 +43,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
   if (deps.players) await app.register(playersRoutes, deps.players);
   if (deps.games) await app.register(gamesRoutes, deps.games);
   if (deps.explorer) await app.register(explorerRoutes, deps.explorer);
+  if (deps.repertoire) await app.register(repertoireRoutes, deps.repertoire);
 
   return app;
 }

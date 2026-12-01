@@ -1,0 +1,122 @@
+import { MemoryStore } from '@sparring/coach';
+import type { RepertoireMoveRow, RepertoireRepo } from '@sparring/db';
+import Fastify from 'fastify';
+import { describe, expect, it } from 'vitest';
+import { LichessExplorer } from '../explorer/lichess.js';
+import { hashToken, memoryPlayerRepo } from '../players/repo.js';
+import { repertoireRoutes } from './routes.js';
+
+function memoryRepertoire(): RepertoireRepo {
+  const rows = new Map<string, RepertoireMoveRow & { color: string; playerId: string }>();
+  const key = (playerId: string, color: string, m: { position: string; uci: string }) =>
+    `${playerId}|${color}|${m.position}|${m.uci}`;
+  return {
+    moves: async (playerId, color) =>
+      [...rows.values()]
+        .filter((r) => r.playerId === playerId && r.color === color)
+        .map(({ position, uci, san, own }) => ({ position, uci, san, own })),
+    change: async (playerId, color, { remove, add }) => {
+      for (const move of remove) rows.delete(key(playerId, color, move));
+      let added = 0;
+      for (const move of add) {
+        const k = key(playerId, color, move);
+        if (rows.has(k)) continue;
+        rows.set(k, { ...move, playerId, color });
+        added += 1;
+      }
+      return added;
+    },
+  };
+}
+
+const afterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
+const auth = { authorization: 'Bearer bob-token' };
+
+async function setup() {
+  const players = memoryPlayerRepo();
+  const bob = await players.create('bob');
+  await players.addToken(bob.id, hashToken('bob-token'));
+  const explorer = new LichessExplorer({
+    token: 't',
+    cache: new MemoryStore(),
+    fetch: (async (url: URL) => {
+      const fen = new URL(url).searchParams.get('fen');
+      const moves =
+        fen === `${afterE4} 0 1`
+          ? [
+              { uci: 'e7e5', san: 'e5', white: 60, draws: 0, black: 0 },
+              { uci: 'c7c5', san: 'c5', white: 40, draws: 0, black: 0 },
+            ]
+          : [];
+      const total = moves.reduce((sum, m) => sum + m.white, 0);
+      return new Response(JSON.stringify({ white: total, draws: 0, black: 0, moves }));
+    }) as typeof fetch,
+  });
+  const app = Fastify();
+  await app.register(repertoireRoutes, { repo: memoryRepertoire(), players, explorer });
+  return app;
+}
+
+const addLine = (app: Awaited<ReturnType<typeof setup>>, moves: string[], replace = false) =>
+  app.inject({
+    method: 'POST',
+    url: '/repertoire/white/lines',
+    headers: auth,
+    payload: { moves, replace },
+  });
+
+describe('repertoire routes', () => {
+  it('needs a device player and a known color', async () => {
+    const app = await setup();
+    expect((await app.inject({ url: '/repertoire/white' })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/repertoire/green', headers: auth })).statusCode).toBe(404);
+  });
+
+  it('adds lines, refuses a second own move unless replaced, and drops what it cut off', async () => {
+    const app = await setup();
+    expect((await addLine(app, ['e2e4', 'e7e5', 'g1f3'])).json().moves).toHaveLength(3);
+    expect((await addLine(app, ['e2e5'])).statusCode).toBe(400);
+
+    const refused = await addLine(app, ['d2d4']);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().replaced).toMatchObject([{ san: 'e4' }]);
+
+    const replaced = await addLine(app, ['d2d4', 'd7d5'], true);
+    expect(replaced.json().moves.map((m: { san: string }) => m.san)).toEqual(['d4', 'd5']);
+  });
+
+  it('removes a move with the branch after it', async () => {
+    const app = await setup();
+    await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
+    await addLine(app, ['e2e4', 'c7c5', 'g1f3']);
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/repertoire/white/moves',
+      headers: auth,
+      query: { position: afterE4, uci: 'c7c5' },
+    });
+    expect(response.json().moves.map((m: { san: string }) => m.san)).toEqual(['e4', 'e5', 'Nf3']);
+  });
+
+  it('imports PGN variations and keeps existing own moves', async () => {
+    const app = await setup();
+    await addLine(app, ['e2e4', 'c7c5', 'b1c3']);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/repertoire/white/import',
+      headers: auth,
+      payload: { pgn: '1. e4 e5 (1... c5 2. Nf3 d6) 2. Nf3 *' },
+    });
+    expect(response.json()).toEqual({ added: 2, conflicts: 1 });
+  });
+
+  it('reports the coverage from the explorer', async () => {
+    const app = await setup();
+    await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
+    const response = await app.inject({ url: '/repertoire/white/coverage', headers: auth });
+    expect(response.json()).toMatchObject({
+      covered: 0.6,
+      gaps: [{ kind: 'reply', move: { san: 'c5' }, share: 0.4 }],
+    });
+  });
+});

@@ -1,5 +1,5 @@
 import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
-import { createDb, gameRepo, playerRepo, positionIndex } from '@sparring/db';
+import { createDb, gameRepo, playerRepo, positionIndex, repertoireRepo } from '@sparring/db';
 import { EnginePool } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
 import { QUEUES } from '@sparring/shared';
@@ -95,6 +95,7 @@ const app = await buildApp(
       },
     },
     explorer: { lichess: lichessExplorer, positions: positionIndex(db), players },
+    repertoire: { repo: repertoireRepo(db), players, explorer: lichessExplorer },
   },
   {
     logger: {
