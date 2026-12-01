@@ -1,9 +1,10 @@
 import type { Weakness, WeaknessKind, WeaknessPosition } from '@sparring/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/PageHeader.js';
-import { primaryButton } from '../components/ui.js';
+import { button, primaryButton } from '../components/ui.js';
 import { sanOf } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
 import { ApiError, fetchWeakness } from '../players/api.js';
@@ -23,6 +24,8 @@ const STATUS_STYLE: Record<WeaknessPosition['status'], string> = {
   improving: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
   fixed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
 };
+
+const PAGE_SIZE = 20;
 
 export function WeaknessPage() {
   const { t } = useTranslation();
@@ -51,6 +54,7 @@ export function WeaknessPage() {
         <p className="text-stone-500">{t('player.loading')}</p>
       ) : (
         <WeaknessContent
+          key={`${username}|${kind}|${key}`}
           username={username}
           kind={kind as WeaknessKind}
           weaknessKey={key}
@@ -79,6 +83,8 @@ function WeaknessContent({
   const device = useDevice();
   const gloss = weaknessGloss(t, kind, weaknessKey);
   const own = device?.username.toLowerCase() === username.toLowerCase();
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const left = positions.length - shown;
 
   return (
     <>
@@ -123,12 +129,23 @@ function WeaknessContent({
           {t('weakness.positions', { count: positions.length })}
         </h2>
         <ul className="flex flex-col divide-y divide-stone-200 dark:divide-stone-800">
-          {positions.map((position) => (
+          {positions.slice(0, shown).map((position) => (
             <li key={position.mistakeId}>
               <PositionRow position={position} />
             </li>
           ))}
         </ul>
+        {left > 0 && (
+          <button
+            type="button"
+            className={`${button} self-center`}
+            onClick={() => setShown((n) => n + PAGE_SIZE)}
+          >
+            {left > PAGE_SIZE
+              ? t('weakness.more', { page: PAGE_SIZE, left })
+              : t('weakness.rest', { count: left })}
+          </button>
+        )}
       </section>
     </>
   );

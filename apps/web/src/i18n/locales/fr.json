@@ -422,6 +422,9 @@
     "train": "S’entraîner là-dessus",
     "positions_one": "{{count}} position",
     "positions_other": "{{count}} positions",
+    "more": "Afficher {{page}} de plus ({{left}} restantes)",
+    "rest_one": "Afficher la dernière position",
+    "rest_other": "Afficher les {{count}} dernières positions",
     "from": "Contre {{opponent}}, le {{date}}",
     "moves": "Tu as joué {{played}}, le meilleur était {{best}}",
     "idea": {

@@ -422,6 +422,9 @@
     "train": "Train this",
     "positions_one": "{{count}} position",
     "positions_other": "{{count}} positions",
+    "more": "Show {{page}} more ({{left}} left)",
+    "rest_one": "Show the last position",
+    "rest_other": "Show the last {{count}} positions",
     "from": "Against {{opponent}}, {{date}}",
     "moves": "Played {{played}}, best {{best}}",
     "idea": {
