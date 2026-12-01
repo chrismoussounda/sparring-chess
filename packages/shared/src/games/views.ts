@@ -86,6 +86,9 @@ export interface MistakeView {
 }
 
 export interface GameDetail extends Omit<GameListItem, 'mistakes'> {
+  /** Username of the player whose game this is. */
+  player: string;
+  canEdit: boolean;
   pgn: string;
   moves: MoveView[];
   mistakes: MistakeView[];

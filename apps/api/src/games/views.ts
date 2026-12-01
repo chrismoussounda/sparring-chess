@@ -72,9 +72,13 @@ export function mistakeView(row: MistakeRow): MistakeView {
   };
 }
 
-export function gameDetail(row: GameDetailRow): GameDetail {
+export function gameDetail(
+  row: GameDetailRow,
+  owner: Pick<GameDetail, 'player' | 'canEdit'>,
+): GameDetail {
   return {
     ...gameView(row),
+    ...owner,
     pgn: row.pgn,
     moves: row.analyses.map(moveView),
     mistakes: row.mistakes.map(mistakeView),

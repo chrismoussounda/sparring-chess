@@ -70,8 +70,12 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
   app.get('/games/:id', async (request, reply) => {
     const params = idSchema.safeParse(request.params);
     const game = params.success ? await games.detail(params.data.id) : null;
-    if (!game) return reply.code(404).send({ error: 'unknown game' });
-    return gameDetail(game);
+    const player = game && (await players.findById(game.playerId));
+    if (!game || !player) return reply.code(404).send({ error: 'unknown game' });
+    return gameDetail(game, {
+      player: player.chesscomUsername,
+      canEdit: (await tokenPlayer(players, request)) === player.id,
+    });
   });
 
   app.post(

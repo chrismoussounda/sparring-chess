@@ -275,7 +275,11 @@ describe('GET /games', () => {
     game.mistakes = [mistake(game.id)];
 
     const detail = (await app.inject({ url: `/games/${game.id}` })).json<GameDetail>();
-    expect(detail.pgn).toBe(SCHOLAR);
+    expect(detail).toMatchObject({ player: 'bob', canEdit: false, pgn: SCHOLAR });
+    const owned = await app.inject({ url: `/games/${game.id}`, headers: auth('bob-token') });
+    expect(owned.json<GameDetail>().canEdit).toBe(true);
+    const other = await app.inject({ url: `/games/${game.id}`, headers: auth('eve-token') });
+    expect(other.json<GameDetail>().canEdit).toBe(false);
     expect(detail.moves).toEqual([
       {
         ply: 1,
