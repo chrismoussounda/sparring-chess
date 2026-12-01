@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { formatScore, whiteScore } from '../engine/evaluation.js';
 import type { PositionAnalysis } from '../engine/useAnalysis.js';
 import { MARKS } from '../games/marks.js';
+import { explanationText } from '../games/explain.js';
 import { lineOf, type Exploration, type ExploreKind } from '../games/explore.js';
 import { fenAt, moveNumber, sanOf, scoreAt, type Review } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
@@ -109,6 +110,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore 
       {note && (
         <p className="text-sky-700 dark:text-sky-300">{t(`review.note.${note.position}`)}</p>
       )}
+      {view.explanation && <p>{explanationText(t, san, view.explanation, ply)}</p>}
 
       {best.length > 0 && (
         <div className="flex flex-col gap-1">

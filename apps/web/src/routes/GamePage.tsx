@@ -1,12 +1,11 @@
 import {
+  isError,
   isPromotionMove,
   legalDests,
   pickLanguage,
   type GameDetail,
-  type MistakeView,
   type Side,
 } from '@sparring/shared';
-import { isIdeaMotif } from '@sparring/tactics';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { Chess, type Square } from 'chess.js';
@@ -26,9 +25,10 @@ import { button, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { fetchGame, summarizeGame } from '../games/api.js';
+import { explanationText } from '../games/explain.js';
 import { exploredFen, playOn, type Exploration } from '../games/explore.js';
+import { MARKS } from '../games/marks.js';
 import { fenAt, moveNumber, reviewOf, sanOf, scoreAt, type Review } from '../games/review.js';
-import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
 import { ApiError } from '../players/api.js';
 import { usePrefs } from '../prefs.js';
@@ -103,7 +103,11 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
     else playTry(from + to);
   };
 
-  const mistake = exploration ? undefined : game.mistakes.find((m) => m.ply === ply + 1);
+  const view = exploration ? undefined : game.moves.find((m) => m.ply === ply);
+  const missed =
+    view && (isError(view.classification) || view.note) && view.bestMove !== view.uci
+      ? view.bestMove
+      : null;
   const shapes: DrawShape[] = engineMove
     ? [
         {
@@ -112,19 +116,8 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
           brush: 'paleGreen',
         },
       ]
-    : mistake
-      ? [
-          {
-            orig: mistake.played.slice(0, 2) as Key,
-            dest: mistake.played.slice(2, 4) as Key,
-            brush: 'red',
-          },
-          {
-            orig: mistake.best.slice(0, 2) as Key,
-            dest: mistake.best.slice(2, 4) as Key,
-            brush: 'green',
-          },
-        ]
+    : missed
+      ? [{ orig: missed.slice(0, 2) as Key, dest: missed.slice(2, 4) as Key, brush: 'green' }]
       : [];
 
   return (
@@ -295,49 +288,59 @@ function KeyMoments({
   const { t } = useTranslation();
   const san = useSan();
 
-  const ideas = (m: MistakeView) =>
-    [
-      ...m.missedMotifs
-        .filter(isIdeaMotif)
-        .map((motif) => t('review.missed', { motif: motifName(t, motif) })),
-      ...m.allowedMotifs
-        .filter(isIdeaMotif)
-        .map((motif) => t('review.allowed', { motif: motifName(t, motif) })),
-    ].join(' · ');
+  const moments = game.moves.filter((m) => {
+    const mover: Side = fenAt(review, m.ply - 1).split(' ')[1] === 'w' ? 'white' : 'black';
+    return mover === game.myColor && (isError(m.classification) || m.note);
+  });
 
   return (
     <section aria-labelledby="moments-title" className="flex flex-col gap-2">
       <h2 id="moments-title" className="font-semibold">
         {t('review.moments')}
       </h2>
-      {game.mistakes.length === 0 ? (
+      {moments.length === 0 ? (
         <p className="text-sm text-stone-500">{t('review.noMoments')}</p>
       ) : (
         <ol className="flex flex-col gap-2">
-          {game.mistakes.map((m) => (
-            <li key={m.id}>
-              <button
-                type="button"
-                aria-current={ply === m.ply - 1 ? 'step' : undefined}
-                onClick={() => onSelect(m.ply - 1)}
-                className="flex w-full flex-col gap-0.5 rounded-md border border-stone-300 px-3 py-2 text-left text-sm aria-[current=step]:border-stone-900 dark:border-stone-700 dark:aria-[current=step]:border-stone-100"
-              >
-                <span className="flex items-center gap-2">
-                  <span className="font-mono font-semibold">
-                    {moveNumber(m.ply)} {san(review.moves[m.ply - 1]?.san ?? m.played)}
+          {moments.map((m) => {
+            const mark = MARKS[m.classification];
+            return (
+              <li key={m.ply}>
+                <button
+                  type="button"
+                  aria-current={ply === m.ply ? 'step' : undefined}
+                  onClick={() => onSelect(m.ply)}
+                  className="flex w-full flex-col gap-0.5 rounded-md border border-stone-300 px-3 py-2 text-left text-sm aria-[current=step]:border-stone-900 dark:border-stone-700 dark:aria-[current=step]:border-stone-100"
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="font-mono font-semibold">
+                      {moveNumber(m.ply)} {san(review.moves[m.ply - 1]?.san ?? m.uci)}
+                      {mark && <span className={`ml-0.5 ${mark.color}`}>{mark.mark}</span>}
+                    </span>
+                    {m.note ? (
+                      <span className="text-xs text-sky-700 dark:text-sky-300">
+                        {t('review.note.label')}
+                      </span>
+                    ) : (
+                      <>
+                        <span className="text-xs text-stone-500">
+                          {t(`coach.grades.${m.classification}`)}
+                        </span>
+                        <span className="ml-auto font-semibold text-red-600 dark:text-red-400">
+                          {t('review.lost', { value: Math.round(m.winBefore - m.winAfter) })}
+                        </span>
+                      </>
+                    )}
                   </span>
-                  <span className="text-xs text-stone-500">
-                    {t(`coach.grades.${m.classification}`)}
+                  <span>
+                    {m.explanation
+                      ? explanationText(t, san, m.explanation, m.ply)
+                      : m.bestMove && t('review.best', { move: san(sanOf(m.fen, m.bestMove)) })}
                   </span>
-                  <span className="ml-auto font-semibold text-red-600 dark:text-red-400">
-                    {t('review.lost', { value: Math.round(m.drop) })}
-                  </span>
-                </span>
-                <span>{t('review.best', { move: san(sanOf(m.fen, m.best)) })}</span>
-                {ideas(m) && <span className="text-xs text-stone-500">{ideas(m)}</span>}
-              </button>
-            </li>
-          ))}
+                </button>
+              </li>
+            );
+          })}
         </ol>
       )}
     </section>
