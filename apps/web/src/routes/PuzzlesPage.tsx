@@ -41,7 +41,7 @@ import {
   type LineStep,
   type PuzzleState,
 } from '../puzzles/session.js';
-import { currentSession, startSession, touchSession } from '../puzzles/sessionStore.js';
+import { currentSession, focusOf, startSession, touchSession } from '../puzzles/sessionStore.js';
 import { relativeTime } from '../puzzles/time.js';
 import { playSound } from '../sound.js';
 
@@ -70,9 +70,17 @@ export function PuzzlesPage() {
   });
 
   const queryClient = useQueryClient();
-  const [stored, setStored] = useState(() => (device ? currentSession(device.username) : null));
-  const session = device && stored?.username === device.username ? stored : null;
+  const focusKey = focusOf(focus);
   const [ended, setEnded] = useState(false);
+  const [stored, setStored] = useState(() =>
+    device ? currentSession(device.username, focusKey) : null,
+  );
+  if (device && (stored?.username !== device.username || stored.focus !== focusKey)) {
+    setStored(currentSession(device.username, focusKey));
+    setEnded(false);
+  }
+  const session =
+    device && stored?.username === device.username && stored.focus === focusKey ? stored : null;
   const sessionKey = [
     'puzzle',
     'session',
@@ -96,7 +104,7 @@ export function PuzzlesPage() {
   };
   const more = () => {
     if (!device) return;
-    setStored(startSession(device.username));
+    setStored(startSession(device.username, focusKey));
     setEnded(false);
     void queryClient.resetQueries({ queryKey: ['puzzle', 'next'] });
   };
