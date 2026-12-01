@@ -470,6 +470,24 @@
       "won": "Costs nothing in a won game, but would in an even one",
       "lost": "Already lost, but this makes it harder to hold"
     },
+    "chance": {
+      "label": "Missed chance",
+      "loses": "Your opponent's {{move}} left {{what}} to take, and you let it go.",
+      "allows": "Your opponent's {{move}} allowed {{idea}}, and you let it go.",
+      "mate_one": "Your opponent's {{move}} allowed mate in 1, and you let it go.",
+      "mate_other": "Your opponent's {{move}} allowed mate in {{count}}, and you let it go.",
+      "any": "Your opponent's {{move}} gave you a chance, and you let it go.",
+      "your": {
+        "punished": "You punished it with {{move}}.",
+        "missed": "You let it go with {{move}}.",
+        "partly": "You punished it only partly: {{move}} gave some of it back."
+      },
+      "their": {
+        "punished": "Your opponent punished it with {{move}}.",
+        "missed": "Your opponent let it go with {{move}}.",
+        "partly": "Your opponent punished it only partly: {{move}} gave some of it back."
+      }
+    },
     "comment": {
       "ask": "Ask the coach about this move",
       "writing": "The coach is writing…",

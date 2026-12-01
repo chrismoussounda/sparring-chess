@@ -7,6 +7,7 @@ import { formatScore, whiteScore } from '../engine/evaluation.js';
 import type { PositionAnalysis } from '../engine/useAnalysis.js';
 import { MARKS } from '../games/marks.js';
 import { commentMove } from '../games/api.js';
+import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
 import { explanationText } from '../games/explain.js';
 import { lineOf, type Exploration, type ExploreKind } from '../games/explore.js';
 import { fenAt, moveNumber, sanOf, scoreAt, type Review } from '../games/review.js';
@@ -132,6 +133,8 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore 
   const explore = (kind: ExploreKind, startFen: string, moves: PlayedMove[]) => (index: number) =>
     onExplore({ kind, startFen, moves, index });
 
+  const offered = chanceAt(game.moves, ply - 1);
+  const chance = chanceAt(game.moves, ply);
   const engineLine = analysis?.lines[0];
   const trying = exploration?.kind === 'try';
 
@@ -161,7 +164,19 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore 
       {note && (
         <p className="text-sky-700 dark:text-sky-300">{t(`review.note.${note.position}`)}</p>
       )}
+      {offered?.outcome === 'missed' && mover === game.myColor && (
+        <p className="text-amber-700 dark:text-amber-300">
+          {chanceText(t, moveLabel(review, san, offered.error), offered.error.explanation)}
+        </p>
+      )}
       {view.explanation && <p>{explanationText(t, san, view.explanation, ply)}</p>}
+      {chance && (
+        <p className={chance.outcome === 'punished' ? 'text-green-700 dark:text-green-400' : ''}>
+          {t(`review.chance.${mover === game.myColor ? 'their' : 'your'}.${chance.outcome}`, {
+            move: moveLabel(review, san, chance.reply, false),
+          })}
+        </p>
+      )}
       {game.canEdit && <MoveComment key={ply} gameId={game.id} ply={ply} />}
 
       {best.length > 0 && (

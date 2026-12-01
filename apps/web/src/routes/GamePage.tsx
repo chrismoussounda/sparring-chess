@@ -25,6 +25,7 @@ import { button, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { fetchGame, summarizeGame } from '../games/api.js';
+import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
 import { explanationText } from '../games/explain.js';
 import { exploredFen, playOn, type Exploration } from '../games/explore.js';
 import { MARKS } from '../games/marks.js';
@@ -304,6 +305,8 @@ function KeyMoments({
         <ol className="flex flex-col gap-2">
           {moments.map((m) => {
             const mark = MARKS[m.classification];
+            const chance = chanceAt(game.moves, m.ply - 1);
+            const missed = chance?.outcome === 'missed' ? chance : null;
             return (
               <li key={m.ply}>
                 <button
@@ -317,6 +320,11 @@ function KeyMoments({
                       {moveNumber(m.ply)} {san(review.moves[m.ply - 1]?.san ?? m.uci)}
                       {mark && <span className={`ml-0.5 ${mark.color}`}>{mark.mark}</span>}
                     </span>
+                    {missed && (
+                      <span className="text-xs text-amber-700 dark:text-amber-300">
+                        {t('review.chance.label')}
+                      </span>
+                    )}
                     {m.note ? (
                       <span className="text-xs text-sky-700 dark:text-sky-300">
                         {t('review.note.label')}
@@ -332,6 +340,15 @@ function KeyMoments({
                       </>
                     )}
                   </span>
+                  {missed && (
+                    <span>
+                      {chanceText(
+                        t,
+                        moveLabel(review, san, missed.error),
+                        missed.error.explanation,
+                      )}
+                    </span>
+                  )}
                   <span>
                     {m.explanation
                       ? explanationText(t, san, m.explanation, m.ply)

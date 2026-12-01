@@ -469,6 +469,24 @@
       "won": "Sans conséquence dans une partie gagnée, mais coûteux dans une partie égale",
       "lost": "La partie était perdue, mais ce coup la rend encore plus dure à tenir"
     },
+    "chance": {
+      "label": "Occasion manquée",
+      "loses": "Avec {{move}}, ton adversaire laissait {{what}} à prendre, mais tu n’en as pas profité.",
+      "allows": "Avec {{move}}, ton adversaire permettait {{idea}}, mais tu n’en as pas profité.",
+      "mate_one": "Avec {{move}}, ton adversaire permettait un mat en 1, mais tu ne l’as pas vu.",
+      "mate_other": "Avec {{move}}, ton adversaire permettait un mat en {{count}}, mais tu ne l’as pas vu.",
+      "any": "Avec {{move}}, ton adversaire t’offrait une occasion, mais tu n’en as pas profité.",
+      "your": {
+        "punished": "Tu l’as puni avec {{move}}.",
+        "missed": "Tu l’as laissé passer avec {{move}}.",
+        "partly": "Tu ne l’as puni qu’en partie : {{move}} en a rendu une part."
+      },
+      "their": {
+        "punished": "Ton adversaire l’a puni avec {{move}}.",
+        "missed": "Ton adversaire l’a laissé passer avec {{move}}.",
+        "partly": "Ton adversaire ne l’a puni qu’en partie : {{move}} en a rendu une part."
+      }
+    },
     "comment": {
       "ask": "Demande au coach d'expliquer ce coup",
       "writing": "Le coach écrit…",
