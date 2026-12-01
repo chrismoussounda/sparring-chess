@@ -384,5 +384,27 @@
     "rapid": "rapid",
     "classical": "classical",
     "daily": "daily"
+  },
+  "review": {
+    "title": "Game review",
+    "back": "Games of {{player}}",
+    "players": "Players",
+    "unknown": "This game does not exist.",
+    "loadFailed": "The game could not be loaded.",
+    "unreadable": "The moves of this game could not be read.",
+    "analysing": "Analysis in progress: grades and key moments appear when it is done.",
+    "failed": "The analysis of this game failed.",
+    "moments": "Key moments",
+    "noMoments": "No mistakes in this game.",
+    "best": "Best was {{move}}",
+    "lost": "−{{value}}%",
+    "missed": "Missed: {{motif}}",
+    "allowed": "Allowed: {{motif}}",
+    "lessons": "What to learn",
+    "lessonsHelp": "The coach picks three lessons from your mistakes in this game.",
+    "learn": "3 things to learn",
+    "writing": "Writing…",
+    "limited": "You have used today’s AI summary: these lessons come from the engine alone.",
+    "lessonsFailed": "The lessons could not be written."
   }
 }

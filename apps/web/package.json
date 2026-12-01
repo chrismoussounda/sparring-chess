@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@sparring/shared": "workspace:*",
+    "@sparring/tactics": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
     "chess.js": "^1.4.0",

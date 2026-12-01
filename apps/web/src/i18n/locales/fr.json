@@ -384,5 +384,27 @@
     "rapid": "rapide",
     "classical": "classique",
     "daily": "par correspondance"
+  },
+  "review": {
+    "title": "Revue de partie",
+    "back": "Parties de {{player}}",
+    "players": "Joueurs",
+    "unknown": "Cette partie n’existe pas.",
+    "loadFailed": "La partie n’a pas pu être chargée.",
+    "unreadable": "Les coups de cette partie n’ont pas pu être lus.",
+    "analysing": "Analyse en cours : les notes et les moments clés s’afficheront à la fin.",
+    "failed": "L’analyse de cette partie a échoué.",
+    "moments": "Moments clés",
+    "noMoments": "Aucune erreur dans cette partie.",
+    "best": "Le meilleur coup était {{move}}",
+    "lost": "−{{value}} %",
+    "missed": "Manqué : {{motif}}",
+    "allowed": "Subi : {{motif}}",
+    "lessons": "À retenir",
+    "lessonsHelp": "Le coach tire trois leçons de tes erreurs dans cette partie.",
+    "learn": "3 choses à retenir",
+    "writing": "Rédaction…",
+    "limited": "Tu as déjà utilisé le résumé IA du jour : ces leçons viennent seulement du moteur.",
+    "lessonsFailed": "Les leçons n’ont pas pu être rédigées."
   }
 }

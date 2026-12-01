@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { BoardPage } from './routes/BoardPage.js';
+import { GamePage } from './routes/GamePage.js';
 import { HomePage } from './routes/HomePage.js';
 import { PlayerPage } from './routes/PlayerPage.js';
 import { PlayPage } from './routes/PlayPage.js';
@@ -17,6 +18,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/play', component: PlayPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/board', component: BoardPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/u/$username', component: PlayerPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/games/$id', component: GamePage }),
 ]);
 
 export const router = createRouter({ routeTree });

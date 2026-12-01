@@ -1,5 +1,6 @@
 import type { GameListItem } from '@sparring/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { outcomeOf, type Outcome } from '../games/outcome.js';
 import { fetchGames, GAMES_PAGE } from '../players/api.js';
@@ -59,7 +60,11 @@ function GameRow({ game }: { game: GameListItem }) {
   const done = game.analysisStatus === 'done';
 
   return (
-    <div className="flex items-center gap-3 py-2">
+    <Link
+      to="/games/$id"
+      params={{ id: game.id }}
+      className="flex items-center gap-3 py-2 hover:bg-stone-100 dark:hover:bg-stone-900"
+    >
       <abbr
         title={t(`games.${outcome}`)}
         className={`flex size-7 shrink-0 items-center justify-center rounded text-xs font-bold no-underline ${OUTCOME_STYLE[outcome]}`}
@@ -93,6 +98,6 @@ function GameRow({ game }: { game: GameListItem }) {
           <p className="text-stone-500">{t(`games.status.${game.analysisStatus}`)}</p>
         )}
       </div>
-    </div>
+    </Link>
   );
 }

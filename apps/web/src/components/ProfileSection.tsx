@@ -1,12 +1,10 @@
 import { PHASES, type PlayerProfile, type Weakness } from '@sparring/shared';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { motifName } from '../i18n/motifs.js';
 
 const WEAKNESSES_SHOWN = 5;
 const OPENINGS_SHOWN = 5;
-
-const motifName = (t: TFunction, motif: string) =>
-  t(`motifs.${motif}`, { defaultValue: motif.replace(/([A-Z])/g, ' $1').toLowerCase() });
 
 function describe(t: TFunction, weakness: Weakness): { title: string; detail: string } {
   const { kind, key, count } = weakness;
