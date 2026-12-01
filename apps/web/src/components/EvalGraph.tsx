@@ -1,5 +1,5 @@
 import type { MoveClass } from '@sparring/shared';
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MARKS } from '../games/marks.js';
 
@@ -36,17 +36,33 @@ export function EvalGraph({ curve, ply, grades, onSelect }: Props) {
     onSelect(Math.round(((event.clientX - box.left) / box.width) * last));
   };
 
+  const keys: Record<string, number> = {
+    ArrowLeft: ply - 1,
+    ArrowRight: ply + 1,
+    Home: 0,
+    End: last,
+  };
+  // Stopped here so the page's own arrow keys do not move a second ply.
+  const step = (event: KeyboardEvent<SVGSVGElement>) => {
+    const target = keys[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onSelect(Math.min(last, Math.max(0, target)));
+  };
+
   return (
     <svg
       ref={ref}
       role="slider"
       tabIndex={0}
-      aria-keyshortcuts="ArrowLeft ArrowRight"
+      aria-keyshortcuts="ArrowLeft ArrowRight Home End"
       aria-label={t('review.graph')}
       aria-valuemin={0}
       aria-valuemax={last}
       aria-valuenow={ply}
       onPointerDown={select}
+      onKeyDown={step}
       className="h-16 w-full cursor-pointer touch-none rounded bg-stone-700 dark:bg-stone-800"
     >
       {width > 0 && (
