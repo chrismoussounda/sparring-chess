@@ -1,6 +1,7 @@
 import { isError, scoreToCp, type MoveNote } from '@sparring/shared';
 import { isIdeaMotif } from '@sparring/tactics';
 import { Chess, type Color } from 'chess.js';
+import { material, materialAfter } from './material.js';
 import type { MoveReport } from './report.js';
 
 const WON = 80;
@@ -14,23 +15,6 @@ const MAX_EVAL_CP = 1000;
 const PLIES = 5;
 /** Longer mates are beyond what a player is expected to see. */
 const MAX_MISSED_MATE = 3;
-const VALUES: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-
-function material(chess: Chess, side: Color): number {
-  let total = 0;
-  for (const row of chess.board()) {
-    for (const square of row) {
-      if (square) total += (square.color === side ? 1 : -1) * VALUES[square.type]!;
-    }
-  }
-  return total;
-}
-
-function materialAfter(fen: string, sans: readonly string[], side: Color): number {
-  const chess = new Chess(fen);
-  for (const san of sans) chess.move(san);
-  return material(chess, side);
-}
 
 function materialGap(report: MoveReport, plies: number) {
   const side: Color = report.color === 'white' ? 'w' : 'b';

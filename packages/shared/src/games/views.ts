@@ -62,6 +62,19 @@ export interface MoveNote {
   pawns: number;
 }
 
+/**
+ * Why a move is bad, as data the web words in the player's language. `line` (SAN) starts with the
+ * best move for `mateMissed`, `misses`, `missesIdea` and `eval`, else with the reply to the move.
+ * `pawns` is the material won or lost, or the mate's length for the mate kinds.
+ */
+export interface MoveExplanation {
+  kind: 'mateMissed' | 'mateAllowed' | 'loses' | 'misses' | 'allows' | 'missesIdea' | 'eval';
+  line: string[];
+  motif: string | null;
+  pawns: number;
+  piece: { type: string; square: string } | null;
+}
+
 export interface MoveView {
   ply: number;
   fen: string;

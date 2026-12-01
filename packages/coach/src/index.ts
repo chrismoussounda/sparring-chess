@@ -1,6 +1,7 @@
 export * from './budget.js';
 export * from './client.js';
 export * from './coach.js';
+export * from './explain.js';
 export * from './fallback.js';
 export * from './note.js';
 export * from './openai.js';
