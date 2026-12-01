@@ -29,6 +29,13 @@
       "when": 1796131590637,
       "tag": "0003_move_explanations",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796133994298,
+      "tag": "0004_mistake_puzzles",
+      "breakpoints": true
     }
   ]
 }

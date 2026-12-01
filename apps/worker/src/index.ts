@@ -6,6 +6,7 @@ import { pino } from 'pino';
 import { loadConfig } from './config.js';
 import { analyseNextGame, cachedLines, MULTI_PV } from './jobs/analyse.js';
 import { extractMistakes } from './jobs/mistakes.js';
+import { withPuzzles } from './jobs/puzzles.js';
 import { PROFILE_EVERY_GAMES, rebuildProfile } from './jobs/profile.js';
 import { syncPlayer } from './jobs/sync.js';
 import { processSystemJob } from './jobs/system.js';
@@ -89,8 +90,12 @@ const workers = [
           provider,
           depth: config.ANALYSIS_DEPTH,
           log,
-          onAnalysed: (game, analysis) =>
-            mistakes.saveMistakes(job.data.playerId, game.id, extractMistakes(game, analysis)),
+          onAnalysed: async (game, analysis) =>
+            mistakes.saveMistakes(
+              job.data.playerId,
+              game.id,
+              await withPuzzles(extractMistakes(game, analysis), analysis, provider),
+            ),
         },
         job.data.playerId,
       ),

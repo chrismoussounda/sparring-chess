@@ -15,6 +15,7 @@ export interface MistakeDraft {
   allowedMotifs: string[];
   phase: 'opening' | 'middlegame' | 'endgame';
   timeTrouble: boolean;
+  puzzle?: unknown;
   context: {
     openingMoves: string[];
     whitePawns: string;

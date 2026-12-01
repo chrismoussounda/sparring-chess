@@ -121,6 +121,7 @@ export const mistakes = pgTable(
     phase: text({ enum: ['opening', 'middlegame', 'endgame'] }).notNull(),
     /** The player's clock was under 10% of the starting time. */
     timeTrouble: boolean().notNull().default(false),
+    puzzle: jsonb(),
     reviewedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
