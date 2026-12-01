@@ -214,6 +214,15 @@ importers:
         specifier: workspace:*
         version: link:../shared
 
+  packages/import:
+    dependencies:
+      '@sparring/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/shared:
     dependencies:
       chess.js:
