@@ -1,10 +1,11 @@
-import { analysisStore, createDb, syncStore } from '@sparring/db';
+import { analysisStore, createDb, mistakeStore, syncStore } from '@sparring/db';
 import { EnginePool } from '@sparring/engine';
 import { QUEUES } from '@sparring/shared';
 import { Queue, Worker } from 'bullmq';
 import { pino } from 'pino';
 import { loadConfig } from './config.js';
 import { analyseNextGame, cachedLines, MULTI_PV } from './jobs/analyse.js';
+import { extractMistakes } from './jobs/mistakes.js';
 import { syncPlayer } from './jobs/sync.js';
 import { processSystemJob } from './jobs/system.js';
 
@@ -15,6 +16,7 @@ const connection = { url: config.REDIS_URL, maxRetriesPerRequest: null };
 const { db, close: closeDb } = createDb(config.DATABASE_URL, { max: 5 });
 const store = syncStore(db);
 const analyses = analysisStore(db);
+const mistakes = mistakeStore(db);
 const pool = await EnginePool.create({
   path: config.STOCKFISH_PATH,
   size: config.ENGINE_POOL_BATCH,
@@ -72,7 +74,14 @@ const workers = [
     QUEUES.analysis,
     (job) =>
       analyseNextGame(
-        { store: analyses, provider, depth: config.ANALYSIS_DEPTH, log },
+        {
+          store: analyses,
+          provider,
+          depth: config.ANALYSIS_DEPTH,
+          log,
+          onAnalysed: (game, analysis) =>
+            mistakes.saveMistakes(job.data.playerId, game.id, extractMistakes(game, analysis)),
+        },
         job.data.playerId,
       ),
     { connection, concurrency: config.ENGINE_POOL_BATCH },

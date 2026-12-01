@@ -100,10 +100,18 @@ describe('analyseNextGame', () => {
       { id: 'a', pgn: SCHOLAR },
       { id: 'b', pgn: 'broken' },
     ]);
-    const deps = { store: s, provider: mateInOne, depth: 10, log: pino({ level: 'silent' }) };
+    const analysed: string[] = [];
+    const deps = {
+      store: s,
+      provider: mateInOne,
+      depth: 10,
+      log: pino({ level: 'silent' }),
+      onAnalysed: async (game: { id: string }) => void analysed.push(game.id),
+    };
     expect(await analyseNextGame(deps, 'p')).toEqual({ gameId: 'a', more: true });
     expect(await analyseNextGame(deps, 'p')).toEqual({ gameId: 'b', more: false });
     expect(Object.fromEntries(status)).toEqual({ a: 'done', b: 'failed' });
+    expect(analysed).toEqual(['a']);
     expect(await analyseNextGame(deps, 'p')).toEqual({ gameId: null, more: false });
   });
 });
