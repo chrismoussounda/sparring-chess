@@ -578,6 +578,8 @@
     "checking": "Vérification de ton coup…",
     "goodToo": "Bien joué aussi !",
     "preferred": "Le moteur préférait {{move}}.",
+    "showEngineMove": "Montrer le coup du moteur",
+    "hideEngineMove": "Cacher le coup du moteur",
     "played": "Dans la partie, tu as joué {{move}}.",
     "focusIdea": {
       "missed": "Ce coup a laissé passer {{idea}}.",

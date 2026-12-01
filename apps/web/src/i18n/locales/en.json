@@ -578,6 +578,8 @@
     "checking": "Checking your move…",
     "goodToo": "Good too!",
     "preferred": "The engine preferred {{move}}.",
+    "showEngineMove": "Show the engine’s move",
+    "hideEngineMove": "Hide the engine’s move",
     "played": "In the game you played {{move}}.",
     "focusIdea": {
       "missed": "This move missed {{idea}}.",

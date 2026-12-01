@@ -219,8 +219,10 @@ function Trainer({
   const refutation = useAnalysis(afterWrong);
   const replyLine = refutation?.done ? (refutation.lines[0]?.pv.slice(0, REPLY_PLIES) ?? []) : [];
   const color: Side = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black';
+  const [engineMove, setEngineMove] = useState(false);
+  const shownPreferred = !walk && engineMove ? state.preferred : undefined;
   const walkStep = walk && walk.at > 0 ? walk.steps[walk.at - 1] : undefined;
-  const boardFen = walk ? (walkStep?.fen ?? walk.base) : state.fen;
+  const boardFen = walk ? (walkStep?.fen ?? walk.base) : (shownPreferred?.fen ?? state.fen);
   const chess = useMemo(() => new Chess(boardFen), [boardFen]);
   const attempt = useMutation({
     mutationFn: ({ success, hints }: { success: boolean; hints: number }) =>
@@ -274,6 +276,7 @@ function Trainer({
     setHint({ index: 0, level: 0, used: 0 });
     setTries((n) => n + 1);
     setWalk(null);
+    setEngineMove(false);
   };
   const side = color === 'white' ? 'w' : 'b';
   const startWalk = (base: string, line: readonly string[], text: string | null) =>
@@ -304,9 +307,9 @@ function Trainer({
           turn={chess.turn() === 'w' ? 'white' : 'black'}
           movable={!walk && playerTurn(state) ? color : undefined}
           dests={legalDests(chess)}
-          lastMove={walk ? walkStep?.lastMove : state.lastMove}
+          lastMove={walk ? walkStep?.lastMove : shownPreferred ? undefined : state.lastMove}
           check={chess.inCheck()}
-          shapes={walk ? [] : shapes}
+          shapes={walk ? [] : shownPreferred ? [arrow(shownPreferred.uci, 'green')] : shapes}
           onMove={onMove}
         />
       </div>
@@ -376,11 +379,23 @@ function Trainer({
                 {t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved')}
               </p>
               {state.preferred && (
-                <p className="text-sm">
-                  {t('puzzles.preferred', {
-                    move: san(sanOf(state.preferred.fen, state.preferred.uci)),
-                  })}
-                </p>
+                <>
+                  <p className="text-sm">
+                    {t('puzzles.preferred', {
+                      move: san(sanOf(state.preferred.fen, state.preferred.uci)),
+                    })}
+                  </p>
+                  {!walk && (
+                    <button
+                      type="button"
+                      aria-pressed={engineMove}
+                      className={`${button} self-start`}
+                      onClick={() => setEngineMove((on) => !on)}
+                    >
+                      {t(engineMove ? 'puzzles.hideEngineMove' : 'puzzles.showEngineMove')}
+                    </button>
+                  )}
+                </>
               )}
             </>
           ) : (
