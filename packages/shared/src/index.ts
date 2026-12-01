@@ -11,3 +11,4 @@ export * from './players.js';
 export * from './profile.js';
 export * from './puzzles.js';
 export * from './srs.js';
+export * from './explorer.js';
