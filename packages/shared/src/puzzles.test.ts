@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { judgeMove, schedulePuzzle } from './puzzles.js';
+import { judgeMove, schedulePuzzle, sessionTotals } from './puzzles.js';
 
 const now = new Date('2026-12-01T00:00:00Z');
 const days = (d: Date) => (d.getTime() - now.getTime()) / 86_400_000;
@@ -62,5 +62,41 @@ describe('judgeMove', () => {
 
   it('knows every move when the lines cover all legal moves', () => {
     expect(judgeMove(step.slice(0, 2), 'c1f4', 2)).toBe('wrong');
+  });
+});
+
+describe('sessionTotals', () => {
+  const attempt = (puzzleId: string, success: boolean, hints = 0) => ({
+    puzzleId,
+    success,
+    hints,
+    timeMs: 1000,
+    status: 'improving' as const,
+  });
+
+  it('counts each puzzle by its first attempt', () => {
+    expect(
+      sessionTotals([
+        attempt('a', true),
+        attempt('b', true, 2),
+        attempt('c', false),
+        attempt('d', false),
+        attempt('c', true),
+        attempt('d', false),
+      ]),
+    ).toEqual({
+      puzzles: 4,
+      firstTry: 1,
+      withHints: 1,
+      failed: 2,
+      solvedLater: 1,
+      fixed: 0,
+      timeMs: 6000,
+    });
+  });
+
+  it('counts a puzzle fixed in the session once', () => {
+    const fixed = { ...attempt('a', true), status: 'fixed' as const };
+    expect(sessionTotals([fixed, fixed]).fixed).toBe(1);
   });
 });

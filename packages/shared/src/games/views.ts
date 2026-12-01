@@ -148,6 +148,30 @@ export const puzzleAttemptSchema = z.object({
   hints: z.number().int().min(0).max(3).default(0),
 });
 
+export const puzzleSessionQuerySchema = z.object({ since: z.coerce.date() });
+
+export interface PuzzleSessionItem {
+  puzzleId: string;
+  gameId: string;
+  ply: number;
+  opponent: string;
+  playedAt: string;
+  motifs: string[];
+  success: boolean;
+  hints: number;
+  timeMs: number;
+  at: string;
+  status: MistakeStatus;
+  nextDueAt: string | null;
+}
+
+export interface PuzzleSessionView {
+  /** Oldest first. */
+  attempts: PuzzleSessionItem[];
+  /** Seen puzzles due now, and puzzles never tried yet. */
+  waiting: { review: number; unseen: number };
+}
+
 export interface ProfileResponse {
   profile: PlayerProfile | null;
 }

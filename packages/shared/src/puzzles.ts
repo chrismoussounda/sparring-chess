@@ -92,3 +92,56 @@ export function judgeMove(
   if (step.length >= legalMoves || !keepsResult(best.win, last.win)) return 'wrong';
   return 'unknown';
 }
+
+export const SESSION_SIZE = 10;
+/** Like Lichess's puzzle session, a session left alone for an hour is over. */
+export const SESSION_IDLE_MS = 60 * 60 * 1000;
+
+export interface SessionTotals {
+  puzzles: number;
+  firstTry: number;
+  withHints: number;
+  failed: number;
+  /** Puzzles failed earlier in the session and solved when they came back. */
+  solvedLater: number;
+  fixed: number;
+  timeMs: number;
+}
+
+/** Each puzzle counts once, by its first attempt of the session; attempts are oldest first. */
+export function sessionTotals(
+  attempts: readonly {
+    puzzleId: string;
+    success: boolean;
+    hints: number;
+    timeMs: number;
+    status: MistakeStatus;
+  }[],
+): SessionTotals {
+  const totals: SessionTotals = {
+    puzzles: 0,
+    firstTry: 0,
+    withHints: 0,
+    failed: 0,
+    solvedLater: 0,
+    fixed: 0,
+    timeMs: 0,
+  };
+  const first = new Map<string, boolean>();
+  for (const attempt of attempts) {
+    totals.timeMs += attempt.timeMs;
+    const seen = first.get(attempt.puzzleId);
+    if (seen === undefined) {
+      first.set(attempt.puzzleId, attempt.success);
+      totals.puzzles++;
+      if (!attempt.success) totals.failed++;
+      else if (attempt.hints > 0) totals.withHints++;
+      else totals.firstTry++;
+      if (attempt.status === 'fixed') totals.fixed++;
+    } else if (!seen && attempt.success) {
+      first.set(attempt.puzzleId, true);
+      totals.solvedLater++;
+    }
+  }
+  return totals;
+}
