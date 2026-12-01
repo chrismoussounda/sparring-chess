@@ -96,11 +96,21 @@ export class Coach {
   }
 
   /** The model's comment on a move the player asked about, even when a template fits. */
-  async reviewMove(
+  reviewMove(
     report: MoveReport,
     perspective: Perspective,
     options: CoachOptions,
     onText?: (delta: string) => void,
+  ): Promise<CoachResult> {
+    return this.comment(report, perspective, options, onText, false);
+  }
+
+  private async comment(
+    report: MoveReport,
+    perspective: Perspective,
+    options: CoachOptions,
+    onText: ((delta: string) => void) | undefined,
+    followUp: boolean,
   ): Promise<CoachResult> {
     const { lang, tone } = options;
     const facts = () =>
@@ -123,6 +133,7 @@ export class Coach {
       allowedMoves(report),
       options,
       onText,
+      followUp,
     );
     if (!text) return { text: facts(), source: 'facts' };
     await this.deps.cache.set(key, text, 'EX', CACHE_SECONDS);
@@ -146,7 +157,7 @@ export class Coach {
       return { steps, text: stepsText(steps), source: 'cache' };
     }
     const steps = await this.generateSteps(report, perspective, options);
-    if (!steps) return this.reviewMove(report, perspective, options, onText);
+    if (!steps) return this.comment(report, perspective, options, onText, true);
     await this.deps.cache.set(key, JSON.stringify(steps), 'EX', CACHE_SECONDS);
     return { steps, text: stepsText(steps), source: 'llm' };
   }
@@ -166,20 +177,21 @@ export class Coach {
       format: STEPS_SCHEMA,
     };
     const typo = typography(options.lang);
-    const run = async (prompt: string) => {
+    const run = async (prompt: string, newMessage: boolean) => {
       const reply = await model.complete({ ...request, prompt });
-      await budget.record(options.subject, reply.inputTokens + reply.outputTokens);
+      await budget.record(options.subject, reply.inputTokens + reply.outputTokens, newMessage);
       if (reply.refused || !reply.text) return null;
       const checked = checkSteps(reply.text, report, perspective, options.lang);
       checked.steps.forEach((step) => (step.text = typo(step.text)));
       return checked;
     };
     try {
-      const first = await run(request.prompt);
+      const first = await run(request.prompt, true);
       if (!first) return null;
       if (first.errors.length === 0) return first.steps;
       const retry = await run(
         request.prompt + STEPS_RETRY_NOTE[options.lang](first.errors.join('\n')),
+        false,
       );
       const best = [retry?.steps ?? [], first.steps].find((steps) => steps.length >= MIN_STEPS);
       return best ?? null;
@@ -238,19 +250,24 @@ export class Coach {
     return { lessons: factsSummary(game, options.lang), source: 'facts' };
   }
 
-  /** Runs the model, checks its moves, retries once, then drops what is still invented. */
+  /**
+   * Runs the model, checks its moves, retries once, then drops what is still invented.
+   * A follow-up answers a question already counted (the steps fell through), so it is not checked
+   * against the quota again.
+   */
   private async generate(
     request: CoachRequest,
     allowed: readonly string[],
     options: CoachOptions,
     onText?: (delta: string) => void,
+    followUp = false,
   ): Promise<string | null> {
     const { model, budget } = this.deps;
-    if (!model || (await budget.check(options.subject)) !== 'ok') return null;
+    if (!model || (!followUp && (await budget.check(options.subject)) !== 'ok')) return null;
     const typo = typography(options.lang);
     try {
       const first = await model.complete(request, onText && ((delta) => onText(typo(delta))));
-      await budget.record(options.subject, first.inputTokens + first.outputTokens);
+      await budget.record(options.subject, first.inputTokens + first.outputTokens, !followUp);
       if (first.refused || !first.text) return null;
       const checked = validateMoves(first.text, allowed, options.lang);
       if (checked.ok) return typo(first.text);
@@ -259,7 +276,7 @@ export class Coach {
         ...request,
         prompt: request.prompt + RETRY_NOTE[options.lang](checked.invented.join(', ')),
       });
-      await budget.record(options.subject, retry.inputTokens + retry.outputTokens);
+      await budget.record(options.subject, retry.inputTokens + retry.outputTokens, false);
       if (retry.refused || !retry.text) return null;
       const again = validateMoves(retry.text, allowed, options.lang);
       return typo(stripInventedMoves(retry.text, again.invented)) || null;

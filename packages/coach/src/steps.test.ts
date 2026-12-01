@@ -181,6 +181,23 @@ describe('Coach.explainSteps', () => {
     expect(requests[2]!.format).toBeUndefined();
   });
 
+  it('counts the steps, their retry and the fallback as one message', async () => {
+    const { model, requests } = fakeModel([
+      answer(step()),
+      answer(step({ plies: 9 })),
+      'Nc7+ forks the king and rook.',
+    ]);
+    const store = new MemoryStore();
+    const budget = new CoachBudget(store, { messagesPerPlayer: 1, tokensPerDay: 10_000 });
+    const c = new Coach({ model, budget, cache: store, models: { fast: 'f', deep: 'd' } });
+    const result = await c.explainSteps(report(), 'player', options);
+    expect(result).toEqual({ text: 'Nc7+ forks the king and rook.', source: 'llm' });
+    expect(requests).toHaveLength(3);
+    const day = new Date().toISOString().slice(0, 10);
+    expect(await store.get(`coach:messages:${day}:${options.subject}`)).toBe('1');
+    expect(await store.get(`coach:tokens:${day}`)).toBe('360');
+  });
+
   it('writes French apostrophes', async () => {
     const { model } = fakeModel([
       answer(step({ text: "Cc7+ attaque l'enfilade." }), step({ text: "C'est gagné." })),
