@@ -11,6 +11,7 @@ import type {
   MistakeRow,
   PuzzleRow,
   SessionAttemptRow,
+  WeaknessPositionRow,
 } from '@sparring/db';
 import type {
   GameDetail,
@@ -23,6 +24,8 @@ import type {
   PuzzleData,
   PuzzleSessionItem,
   PuzzleView,
+  WeaknessPosition,
+  WeaknessRef,
 } from '@sparring/shared';
 
 type GameColumns = Omit<GameListRow, 'mistakeCount'>;
@@ -174,4 +177,29 @@ export function moveReport(game: GameDetailRow, ply: number): MoveReport | null 
     linesBefore: row.multipv as EngineLine[],
     linesAfter: (next?.multipv as EngineLine[] | undefined) ?? [],
   });
+}
+
+export function weaknessPosition(ref: WeaknessRef) {
+  return (row: WeaknessPositionRow): WeaknessPosition => {
+    const missed = row.missedMotifs.includes(ref.key);
+    const allowed = row.allowedMotifs.includes(ref.key);
+    return {
+      mistakeId: row.id,
+      gameId: row.gameId,
+      ply: row.ply,
+      fen: row.fen,
+      played: row.played,
+      best: row.best,
+      classification: row.classification as MoveClass,
+      drop: row.drop,
+      ...(ref.kind === 'idea' && {
+        idea: missed && allowed ? 'both' : missed ? 'missed' : 'allowed',
+      }),
+      opponent: row.myColor === 'white' ? row.black : row.white,
+      playedAt: row.playedAt.toISOString(),
+      status: row.status,
+      timesSeen: row.timesSeen,
+      nextDueAt: row.nextDueAt?.toISOString() ?? null,
+    };
+  };
 }

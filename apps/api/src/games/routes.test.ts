@@ -9,14 +9,17 @@ import type {
   PuzzleRow,
   PuzzleUpdate,
   SummaryRow,
+  WeaknessFilter,
 } from '@sparring/db';
 import type {
   GameDetail,
   GameListItem,
   GameSummaryResponse,
   ProfileResponse,
+  PuzzleSessionView,
   PuzzleView,
   UploadGamesResponse,
+  WeaknessResponse,
 } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
@@ -35,7 +38,9 @@ function memoryGameRepo() {
     ...row,
     mistakeCount: row.mistakes.length,
   });
-  const puzzles = (playerId: string): (PuzzleRow & { nextDueAt?: Date })[] =>
+  const puzzles = (
+    playerId: string,
+  ): (PuzzleRow & { nextDueAt?: Date; myColor: 'white' | 'black' })[] =>
     rows
       .filter((g) => g.playerId === playerId)
       .flatMap((g) =>
@@ -45,8 +50,13 @@ function memoryGameRepo() {
           playedAt: g.playedAt,
           white: g.white,
           black: g.black,
+          myColor: g.myColor,
         })),
       );
+  const matches = (weakness: WeaknessFilter | undefined) => (p: MistakeRow) =>
+    !weakness ||
+    (weakness.kind === 'idea' &&
+      (p.missedMotifs.includes(weakness.key) || p.allowedMotifs.includes(weakness.key)));
 
   const repo: GameRepo = {
     async list(playerId, { limit, before }) {
@@ -95,8 +105,12 @@ function memoryGameRepo() {
     async profile(playerId) {
       return profiles.get(playerId) ?? null;
     },
-    async nextPuzzle(playerId, now) {
-      return puzzles(playerId).find((p) => !p.nextDueAt || p.nextDueAt <= now) ?? null;
+    async nextPuzzle(playerId, now, weakness) {
+      return (
+        puzzles(playerId)
+          .filter(matches(weakness))
+          .find((p) => !p.nextDueAt || p.nextDueAt <= now) ?? null
+      );
     },
     async puzzle(playerId, mistakeId) {
       return puzzles(playerId).find((p) => p.id === mistakeId) ?? null;
@@ -133,12 +147,18 @@ function memoryGameRepo() {
           };
         });
     },
-    async puzzlesWaiting(playerId, now) {
-      const all = puzzles(playerId);
+    async puzzlesWaiting(playerId, now, weakness) {
+      const all = puzzles(playerId).filter(matches(weakness));
       return {
         review: all.filter((p) => p.nextDueAt && p.nextDueAt <= now).length,
         unseen: all.filter((p) => !p.nextDueAt).length,
       };
+    },
+    async weaknessPositions(playerId, weakness) {
+      return puzzles(playerId)
+        .filter(matches(weakness))
+        .map((p) => ({ ...p, nextDueAt: p.nextDueAt ?? null }))
+        .sort((a, b) => b.drop - a.drop);
     },
     async summary(gameId, lang) {
       return summaries.find((s) => s.gameId === gameId && s.lang === lang) ?? null;
@@ -393,6 +413,75 @@ describe('puzzles', () => {
     expect(
       (await app.inject({ url: '/puzzles/next', headers: auth('eve-token') })).statusCode,
     ).toBe(204);
+  });
+
+  it('lists the positions of a weakness and trains only them', async () => {
+    const { app, games, bob, row } = await withMistake();
+    const game = games.rows[0]!;
+    const pin = mistake(game.id, {
+      ply: 8,
+      drop: 30,
+      missedMotifs: ['pin'],
+      allowedMotifs: ['pin', 'fork'],
+    });
+    game.mistakes = [row, pin];
+    const weakness = {
+      kind: 'idea',
+      key: 'pin',
+      count: 1,
+      missed: 1,
+      allowed: 1,
+      fixed: 0,
+      cost: 3,
+      trend: null,
+    };
+    games.profiles.set(bob.id, { weaknesses: [weakness] });
+
+    const res = await app.inject({ url: '/players/bob/weaknesses/idea?key=pin' });
+    expect(res.json<WeaknessResponse>()).toEqual({
+      weakness,
+      positions: [
+        {
+          mistakeId: pin.id,
+          gameId: game.id,
+          ply: 8,
+          fen: FEN,
+          played: 'g8f6',
+          best: 'd8e7',
+          classification: 'blunder',
+          drop: 30,
+          idea: 'both',
+          opponent: 'Bob',
+          playedAt: '2026-11-30T10:00:00.000Z',
+          status: 'new',
+          timesSeen: 1,
+          nextDueAt: null,
+        },
+      ],
+    });
+    expect(
+      (await app.inject({ url: '/players/bob/weaknesses/idea?key=fork' })).json<WeaknessResponse>(),
+    ).toMatchObject({ weakness: null, positions: [{ mistakeId: pin.id, idea: 'allowed' }] });
+    expect((await app.inject({ url: '/players/bob/weaknesses/nope' })).statusCode).toBe(400);
+    expect((await app.inject({ url: '/players/nobody/weaknesses/idea?key=pin' })).statusCode).toBe(
+      404,
+    );
+
+    const next = await app.inject({
+      url: '/puzzles/next?kind=idea&key=pin',
+      headers: auth('bob-token'),
+    });
+    expect(next.json<PuzzleView>().id).toBe(pin.id);
+    const none = await app.inject({
+      url: '/puzzles/next?kind=idea&key=skewer',
+      headers: auth('bob-token'),
+    });
+    expect(none.statusCode).toBe(204);
+    const session = await app.inject({
+      url: '/puzzles/session?since=2026-12-01T00:00:00Z&kind=idea&key=pin',
+      headers: auth('bob-token'),
+    });
+    expect(session.json<PuzzleSessionView>().waiting).toEqual({ review: 0, unseen: 1 });
   });
 
   it('serves the stored puzzle line, steps and goal', async () => {

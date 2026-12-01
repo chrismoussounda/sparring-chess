@@ -9,22 +9,33 @@ import {
   MAX_PGN_UPLOAD_BYTES,
   MAX_PGN_UPLOAD_GAMES,
   puzzleAttemptSchema,
+  puzzleNextQuerySchema,
   puzzleSessionQuerySchema,
   schedulePuzzle,
   splitPgn,
   summaryRequestSchema,
   uploadGamesSchema,
+  weaknessRefSchema,
   type GameRecord,
   type GameSummaryResponse,
   type PlayerProfile,
   type ProfileResponse,
   type PuzzleSessionView,
   type UploadGamesResponse,
+  type WeaknessResponse,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { tokenPlayer } from '../players/routes.js';
-import { gameDetail, listItem, moveReport, puzzleView, sessionItem, summaryGame } from './views.js';
+import {
+  gameDetail,
+  listItem,
+  moveReport,
+  puzzleView,
+  sessionItem,
+  summaryGame,
+  weaknessPosition,
+} from './views.js';
 
 export interface GamesDeps {
   games: GameRepo;
@@ -205,21 +216,49 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     return response;
   });
 
+  app.get('/players/:username/weaknesses/:kind', async (request, reply) => {
+    const params = request.params as { username: string; kind: string };
+    const ref = weaknessRefSchema.safeParse({ ...(request.query as object), kind: params.kind });
+    if (!ref.success) return reply.code(400).send({ error: 'invalid weakness' });
+    const player = await byUsername(params.username, reply);
+    if (!player) return;
+    const [profile, positions] = await Promise.all([
+      games.profile(player.id) as Promise<PlayerProfile | null>,
+      games.weaknessPositions(player.id, ref.data),
+    ]);
+    const response: WeaknessResponse = {
+      weakness:
+        profile?.weaknesses.find((w) => w.kind === ref.data.kind && w.key === ref.data.key) ?? null,
+      positions: positions.map(weaknessPosition(ref.data)),
+    };
+    return response;
+  });
+
+  function weaknessOf(query: unknown) {
+    const parsed = puzzleNextQuerySchema.safeParse(query);
+    if (!parsed.success) return null;
+    const { kind, key } = parsed.data;
+    return { weakness: kind ? { kind, key } : undefined };
+  }
+
   app.get('/puzzles/next', async (request, reply) => {
+    const filter = weaknessOf(request.query);
+    if (!filter) return reply.code(400).send({ error: 'invalid query' });
     const player = await owner(request, reply);
     if (!player) return;
-    const puzzle = await games.nextPuzzle(player.id, now());
+    const puzzle = await games.nextPuzzle(player.id, now(), filter.weakness);
     return puzzle ? puzzleView(puzzle) : reply.code(204).send();
   });
 
   app.get('/puzzles/session', async (request, reply) => {
     const query = puzzleSessionQuerySchema.safeParse(request.query);
-    if (!query.success) return reply.code(400).send({ error: 'invalid query' });
+    const filter = weaknessOf(request.query);
+    if (!query.success || !filter) return reply.code(400).send({ error: 'invalid query' });
     const player = await owner(request, reply);
     if (!player) return;
     const [attempts, waiting] = await Promise.all([
       games.attemptsSince(player.id, query.data.since),
-      games.puzzlesWaiting(player.id, now()),
+      games.puzzlesWaiting(player.id, now(), filter.weakness),
     ]);
     const response: PuzzleSessionView = { attempts: attempts.map(sessionItem), waiting };
     return response;
