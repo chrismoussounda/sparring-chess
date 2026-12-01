@@ -4,6 +4,7 @@ import { coachToneSchema } from '../coach/settings.js';
 import type { Phase } from '../chess/structure.js';
 import type { MoveClass } from '../eval/classify.js';
 import type { PlayerProfile } from '../profile.js';
+import type { PuzzleGoal, PuzzleMove } from '../puzzles.js';
 import { SUPPORTED_LANGUAGES, type Language } from '../i18n.js';
 import type { GameSource } from './record.js';
 
@@ -127,6 +128,11 @@ export interface PuzzleView {
   fen: string;
   /** The engine's line from the puzzle position; the player plays the even indexes. */
   line: string[];
+  /** Candidate moves at each of the player's turns, to accept moves that keep the result. */
+  steps: PuzzleMove[][];
+  goal: PuzzleGoal | null;
+  mateIn?: number;
+  lost: boolean;
   played: string;
   motifs: string[];
   status: MistakeStatus;

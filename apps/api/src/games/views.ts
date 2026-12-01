@@ -13,6 +13,7 @@ import type {
   MoveExplanation,
   MoveNote,
   MoveView,
+  PuzzleData,
   PuzzleView,
 } from '@sparring/shared';
 
@@ -96,6 +97,7 @@ export function gameDetail(
 
 export function puzzleView(row: PuzzleRow): PuzzleView {
   const playerIsWhite = row.fen.split(' ')[1] === 'w';
+  const puzzle = row.puzzle as PuzzleData | null;
   // The puzzle ends on the player's move, never on a reply they would not get to answer.
   const line = row.bestLine.length % 2 === 0 ? row.bestLine.slice(0, -1) : row.bestLine;
   return {
@@ -103,7 +105,11 @@ export function puzzleView(row: PuzzleRow): PuzzleView {
     gameId: row.gameId,
     ply: row.ply,
     fen: row.fen,
-    line: line.length > 0 ? line : [row.best],
+    line: puzzle?.line ?? (line.length > 0 ? line : [row.best]),
+    steps: puzzle?.steps ?? [],
+    goal: puzzle?.goal ?? null,
+    ...(puzzle?.mateIn ? { mateIn: puzzle.mateIn } : {}),
+    lost: puzzle?.lost ?? false,
     played: row.played,
     motifs: row.missedMotifs,
     status: row.status,

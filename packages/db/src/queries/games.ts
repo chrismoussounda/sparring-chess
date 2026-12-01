@@ -60,6 +60,7 @@ export interface GameDetailRow extends Omit<GameListRow, 'mistakeCount'> {
 }
 
 export interface PuzzleRow extends MistakeRow {
+  puzzle: unknown;
   playedAt: Date;
   white: string;
   black: string;
@@ -139,6 +140,7 @@ const mistakeColumns = {
 
 const puzzleColumns = {
   ...mistakeColumns,
+  puzzle: mistakes.puzzle,
   playedAt: games.playedAt,
   white: games.white,
   black: games.black,
@@ -211,6 +213,7 @@ export function gameRepo(db: Db): GameRepo {
           and(
             eq(mistakes.playerId, playerId),
             or(isNull(mistakeContexts.nextDueAt), lte(mistakeContexts.nextDueAt, now)),
+            sql`coalesce((${mistakes.puzzle}->>'skip')::boolean, false) = false`,
           ),
         )
         .orderBy(sql`${mistakeContexts.nextDueAt} asc nulls last`, desc(mistakes.drop))
