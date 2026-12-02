@@ -133,6 +133,15 @@ async function afterAnalysis(playerId: string, result: { gameId: string | null; 
   }
 }
 
+// A game saved while the indexing job finished its last batch was refused by the fixed id.
+workers[0]!.on('completed', (job) => {
+  if (job.name !== 'index-positions') return;
+  positions
+    .unindexedGames(1)
+    .then((left) => (left.length > 0 ? enqueueIndexing() : undefined))
+    .catch((err: unknown) => log.error({ err }, 'could not queue the indexing again'));
+});
+
 workers[2]!.on('completed', (job, result) => {
   afterAnalysis(job.data.playerId, result).catch((err: unknown) =>
     log.error({ err, playerId: job.data.playerId }, 'could not queue the next job'),
