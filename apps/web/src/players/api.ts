@@ -4,6 +4,7 @@ import type {
   GameListItem,
   PlayerView,
   ProfileResponse,
+  RevengeOverview,
   Side,
   UploadGamesResponse,
   WeaknessKind,
@@ -48,6 +49,9 @@ export const fetchProfile = async (username: string) =>
 
 export const fetchChances = async (username: string) =>
   (await apiFetch<ChancesResponse>(`/players/${encodeURIComponent(username)}/chances`))!;
+
+export const fetchRevenge = async (username: string) =>
+  (await apiFetch<RevengeOverview>(`/players/${encodeURIComponent(username)}/revenge`))!;
 
 export const fetchWeakness = async (username: string, kind: WeaknessKind, key: string) =>
   (await apiFetch<WeaknessResponse>(

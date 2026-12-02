@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   playFrom,
+  revengeOn,
   settingsToSave,
   timeControlOf,
   toGameStart,
@@ -31,6 +32,15 @@ describe('toGameStart', () => {
       opportunityLevel: 'beginner',
     });
     expect(start).toMatchObject({ opportunity: 'hint', opportunityLevel: 'beginner' });
+  });
+
+  it('asks for a revenge game without a start position', () => {
+    const opening = { ...DEFAULT_SETTINGS, start: { kind: 'opening' as const, id: 'london' } };
+    const auto = toGameStart(revengeOn(opening, null));
+    expect(auto?.revenge).toEqual({});
+    expect(auto?.moves).toBeUndefined();
+    const id = '00000000-0000-4000-8000-000000000001';
+    expect(toGameStart(revengeOn(DEFAULT_SETTINGS, id))?.revenge).toEqual({ mistakeId: id });
   });
 
   it('refuses an invalid FEN', () => {
@@ -99,6 +109,12 @@ describe('settingsToSave', () => {
   it('keeps the saved start and colour after playing from a position', () => {
     const next = { ...playFrom(saved, fen), rating: 1600 };
     expect(settingsToSave(next, saved, fen)).toEqual({ ...saved, rating: 1600 });
+  });
+
+  it('does not keep a chosen mistake as the default', () => {
+    const next = revengeOn(saved, '00000000-0000-4000-8000-000000000001');
+    expect(settingsToSave(next, saved, null).revenge).toEqual({ kind: 'off' });
+    expect(settingsToSave(revengeOn(saved, null), saved, null).revenge).toEqual({ kind: 'auto' });
   });
 
   it('saves a position the player chose', () => {

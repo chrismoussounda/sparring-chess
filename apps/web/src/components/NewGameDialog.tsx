@@ -10,10 +10,19 @@ import {
   type StrengthPreset,
   type TimeControlPreset,
 } from '@sparring/shared';
+import { useQuery } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
-import { CUSTOM_LIMITS, type NewGameSettings, type StartPosition } from '../play/settings.js';
+import {
+  CUSTOM_LIMITS,
+  type NewGameSettings,
+  type RevengeChoice,
+  type StartPosition,
+} from '../play/settings.js';
+import { fetchRevenge } from '../players/api.js';
+import { useDevice } from '../players/device.js';
+import { RevengeOptionText } from './RevengeOptionText.js';
 import { button, choice, primaryButton } from './ui.js';
 
 interface Props {
@@ -23,6 +32,11 @@ interface Props {
   busy: boolean;
   error?: string | null;
 }
+
+const REVENGE_KINDS = ['off', 'auto', 'pick'] as const;
+
+const pickRow =
+  'flex w-full items-center rounded-md border border-stone-300 px-3 py-2 aria-pressed:border-stone-900 aria-pressed:bg-stone-100 aria-pressed:ring-1 aria-pressed:ring-stone-900 dark:border-stone-700 dark:aria-pressed:border-stone-100 dark:aria-pressed:bg-stone-800 dark:aria-pressed:ring-stone-100';
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -46,7 +60,22 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
   const set = (patch: Partial<NewGameSettings>) => setSettings((s) => ({ ...s, ...patch }));
   const setStart = (start: StartPosition) => set({ start });
 
-  const fenInvalid = settings.start.kind === 'fen' && !isValidFen(settings.start.fen.trim());
+  const device = useDevice();
+  const revenge: RevengeChoice = device ? settings.revenge : { kind: 'off' };
+  const revengeGame = revenge.kind !== 'off';
+  const options = useQuery({
+    queryKey: ['revenge', device?.username],
+    queryFn: () => fetchRevenge(device!.username),
+    enabled: !!device && revengeGame,
+  });
+  const picked =
+    revenge.kind === 'pick'
+      ? revenge.mistakeId || (options.data?.options[0]?.mistakeId ?? '')
+      : null;
+
+  const fenInvalid =
+    !revengeGame && settings.start.kind === 'fen' && !isValidFen(settings.start.fen.trim());
+  const blocked = fenInvalid || picked === '';
 
   return (
     <Drawer.Root
@@ -67,7 +96,11 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
             className="flex flex-col gap-5 overflow-y-auto p-5 pt-2"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!fenInvalid) onStart(settings);
+              if (blocked) return;
+              onStart({
+                ...settings,
+                revenge: picked ? { kind: 'pick', mistakeId: picked } : revenge,
+              });
             }}
           >
             <Drawer.Title className="text-xl font-bold">{t('newGame.title')}</Drawer.Title>
@@ -130,21 +163,75 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
               </Field>
             )}
 
-            <Field label={t('newGame.color')}>
-              <div className="grid grid-cols-3 gap-2">
-                {(['white', 'random', 'black'] as const).map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    className={choice}
-                    aria-pressed={settings.color === color}
-                    onClick={() => set({ color })}
-                  >
-                    {t(`newGame.colors.${color}`)}
-                  </button>
-                ))}
-              </div>
-            </Field>
+            {device && (
+              <Field label={t('newGame.revenge')}>
+                <div className="grid grid-cols-3 gap-2">
+                  {REVENGE_KINDS.map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      className={`${choice} px-1`}
+                      aria-pressed={revenge.kind === kind}
+                      onClick={() =>
+                        set({ revenge: kind === 'pick' ? { kind, mistakeId: '' } : { kind } })
+                      }
+                    >
+                      {t(`newGame.revenges.${kind}`)}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-sm text-stone-600 dark:text-stone-400">
+                  {t(`newGame.revengeHints.${revenge.kind}`)}
+                </p>
+                {revengeGame &&
+                  (options.isPending ? (
+                    <p className="text-sm text-stone-500">{t('newGame.revengeLoading')}</p>
+                  ) : options.isError ? (
+                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                      {t('newGame.revengeFailed')}
+                    </p>
+                  ) : options.data.options.length === 0 ? (
+                    <p className="text-sm text-stone-500">{t('newGame.revengeNone')}</p>
+                  ) : (
+                    revenge.kind === 'pick' && (
+                      <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto p-px">
+                        {options.data.options.map((option) => (
+                          <li key={option.mistakeId}>
+                            <button
+                              type="button"
+                              className={pickRow}
+                              aria-pressed={picked === option.mistakeId}
+                              onClick={() =>
+                                set({ revenge: { kind: 'pick', mistakeId: option.mistakeId } })
+                              }
+                            >
+                              <RevengeOptionText option={option} />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )
+                  ))}
+              </Field>
+            )}
+
+            {!revengeGame && (
+              <Field label={t('newGame.color')}>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['white', 'random', 'black'] as const).map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      className={choice}
+                      aria-pressed={settings.color === color}
+                      onClick={() => set({ color })}
+                    >
+                      {t(`newGame.colors.${color}`)}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+            )}
 
             <Field label={t('newGame.timeControl')}>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
@@ -195,62 +282,64 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
               )}
             </Field>
 
-            <Field label={t('newGame.start')}>
-              <div className="grid grid-cols-3 gap-2">
-                {(['standard', 'opening', 'fen'] as const).map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    className={choice}
-                    aria-pressed={settings.start.kind === kind}
-                    onClick={() =>
-                      setStart(
-                        kind === 'standard'
-                          ? { kind }
-                          : kind === 'opening'
-                            ? { kind, id: OPENINGS[0]?.id ?? '' }
-                            : { kind, fen: '' },
-                      )
-                    }
-                  >
-                    {t(`newGame.${kind}`)}
-                  </button>
-                ))}
-              </div>
-              {settings.start.kind === 'opening' && (
-                <select
-                  id={ids.opening}
-                  aria-label={t('newGame.opening')}
-                  value={settings.start.id}
-                  onChange={(e) => setStart({ kind: 'opening', id: e.target.value })}
-                  className="rounded-md border border-stone-300 bg-transparent px-3 py-2 dark:border-stone-700"
-                >
-                  {OPENINGS.map((opening) => (
-                    <option key={opening.id} value={opening.id}>
-                      {opening.eco} · {t(`openings.${opening.id}`)}
-                    </option>
+            {!revengeGame && (
+              <Field label={t('newGame.start')}>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['standard', 'opening', 'fen'] as const).map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      className={choice}
+                      aria-pressed={settings.start.kind === kind}
+                      onClick={() =>
+                        setStart(
+                          kind === 'standard'
+                            ? { kind }
+                            : kind === 'opening'
+                              ? { kind, id: OPENINGS[0]?.id ?? '' }
+                              : { kind, fen: '' },
+                        )
+                      }
+                    >
+                      {t(`newGame.${kind}`)}
+                    </button>
                   ))}
-                </select>
-              )}
-              {settings.start.kind === 'fen' && (
-                <>
-                  <input
-                    id={ids.fen}
-                    aria-label={t('newGame.fen')}
-                    placeholder={t('newGame.fenPlaceholder')}
-                    value={settings.start.fen}
-                    onChange={(e) => setStart({ kind: 'fen', fen: e.target.value })}
-                    aria-invalid={fenInvalid && settings.start.fen !== ''}
-                    className="rounded-md border border-stone-300 bg-transparent px-3 py-2 font-mono text-xs aria-invalid:border-red-500 dark:border-stone-700"
-                    spellCheck={false}
-                    autoComplete="off"
-                  />
-                  {fenInvalid && settings.start.fen !== '' && (
-                    <p className="text-sm text-red-600">{t('newGame.invalidFen')}</p>
-                  )}
-                </>
-              )}
-            </Field>
+                </div>
+                {settings.start.kind === 'opening' && (
+                  <select
+                    id={ids.opening}
+                    aria-label={t('newGame.opening')}
+                    value={settings.start.id}
+                    onChange={(e) => setStart({ kind: 'opening', id: e.target.value })}
+                    className="rounded-md border border-stone-300 bg-transparent px-3 py-2 dark:border-stone-700"
+                  >
+                    {OPENINGS.map((opening) => (
+                      <option key={opening.id} value={opening.id}>
+                        {opening.eco} · {t(`openings.${opening.id}`)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {settings.start.kind === 'fen' && (
+                  <>
+                    <input
+                      id={ids.fen}
+                      aria-label={t('newGame.fen')}
+                      placeholder={t('newGame.fenPlaceholder')}
+                      value={settings.start.fen}
+                      onChange={(e) => setStart({ kind: 'fen', fen: e.target.value })}
+                      aria-invalid={fenInvalid && settings.start.fen !== ''}
+                      className="rounded-md border border-stone-300 bg-transparent px-3 py-2 font-mono text-xs aria-invalid:border-red-500 dark:border-stone-700"
+                      spellCheck={false}
+                      autoComplete="off"
+                    />
+                    {fenInvalid && settings.start.fen !== '' && (
+                      <p className="text-sm text-red-600">{t('newGame.invalidFen')}</p>
+                    )}
+                  </>
+                )}
+              </Field>
+            )}
 
             <Field label={t('newGame.opportunity')}>
               <div className="grid grid-cols-3 gap-2">
@@ -321,7 +410,7 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
                   {t('newGame.cancel')}
                 </button>
               )}
-              <button type="submit" className={primaryButton} disabled={busy || fenInvalid}>
+              <button type="submit" className={primaryButton} disabled={busy || blocked}>
                 {t('newGame.play')}
               </button>
             </div>

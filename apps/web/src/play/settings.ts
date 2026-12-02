@@ -18,6 +18,10 @@ import { readStorage, writeStorage } from '../storage.js';
 export type StartPosition =
   { kind: 'standard' } | { kind: 'opening'; id: string } | { kind: 'fen'; fen: string };
 
+/** Off, a target drawn by the server, or a mistake the player chose. */
+export type RevengeChoice =
+  { kind: 'off' } | { kind: 'auto' } | { kind: 'pick'; mistakeId: string };
+
 export interface NewGameSettings {
   rating: number;
   personality: Personality;
@@ -30,6 +34,7 @@ export interface NewGameSettings {
   opportunity: OpportunityMode;
   opportunityLevel: OpportunityLevel;
   blunderCheck: boolean;
+  revenge: RevengeChoice;
 }
 
 export const DEFAULT_SETTINGS: NewGameSettings = {
@@ -44,6 +49,7 @@ export const DEFAULT_SETTINGS: NewGameSettings = {
   opportunity: 'off',
   opportunityLevel: 'normal',
   blunderCheck: false,
+  revenge: { kind: 'off' },
 };
 
 const STORAGE_KEY = 'sparring.newGame';
@@ -72,14 +78,23 @@ export function playFrom(settings: NewGameSettings, fen: string): NewGameSetting
   };
 }
 
-/** What to remember of a game's settings: a position played from stays out of the saved defaults. */
+/** A revenge game on one chosen mistake, or on one the server picks. */
+export function revengeOn(settings: NewGameSettings, mistakeId: string | null): NewGameSettings {
+  return { ...settings, revenge: mistakeId ? { kind: 'pick', mistakeId } : { kind: 'auto' } };
+}
+
+/**
+ * What to remember of a game's settings: a position played from and a chosen mistake stay out of
+ * the saved defaults.
+ */
 export function settingsToSave(
   next: NewGameSettings,
   saved: NewGameSettings,
   playedFrom: string | null,
 ): NewGameSettings {
-  if (next.start.kind !== 'fen' || next.start.fen !== playedFrom) return next;
-  return { ...next, start: saved.start, color: saved.color };
+  const kept = next.revenge.kind === 'pick' ? { ...next, revenge: saved.revenge } : next;
+  if (kept.start.kind !== 'fen' || kept.start.fen !== playedFrom) return kept;
+  return { ...kept, start: saved.start, color: saved.color };
 }
 
 export const CUSTOM_LIMITS = { minMinutes: 1, maxMinutes: 180, maxIncrement: 60 } as const;
@@ -111,7 +126,11 @@ export function toGameStart(settings: NewGameSettings, coach?: CoachSettings): G
       opportunityLevel: settings.opportunityLevel,
     }),
   };
-  const { start } = settings;
+  const { start, revenge } = settings;
+  // The server plays the past game's line and colour, so the start and colour choices do not apply.
+  if (revenge.kind !== 'off') {
+    return { ...base, revenge: revenge.kind === 'pick' ? { mistakeId: revenge.mistakeId } : {} };
+  }
   if (start.kind === 'standard') return base;
   if (start.kind === 'opening') {
     const opening = openingById(start.id);

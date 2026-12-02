@@ -115,7 +115,21 @@
     },
     "beginnerGifts": "Des cadeaux plus gros, pour débuter",
     "blunderCheck": "Vérification anti-gaffe",
-    "blunderCheckHint": "Avant chacun de tes coups, repère les échecs, prises et menaces de l’adversaire."
+    "blunderCheckHint": "Avant chacun de tes coups, repère les échecs, prises et menaces de l’adversaire.",
+    "revenge": "Revanche",
+    "revenges": {
+      "off": "Non",
+      "auto": "Automatique",
+      "pick": "Choisir une erreur"
+    },
+    "revengeHints": {
+      "off": "Une partie normale.",
+      "auto": "Ton adversaire mène la partie vers une erreur que tu as déjà faite, parmi celles à revoir. Tu joues la couleur que tu avais alors.",
+      "pick": "Choisis l’erreur à affronter de nouveau. Tu joues la couleur que tu avais dans cette partie."
+    },
+    "revengeLoading": "Chargement de tes erreurs…",
+    "revengeNone": "Pas encore d’erreur à venger : importe et analyse d’abord quelques parties.",
+    "revengeFailed": "Impossible de charger tes erreurs."
   },
   "openings": {
     "italian": "Partie italienne",
@@ -183,7 +197,8 @@
       "busy": "Le serveur est occupé. Réessaie dans un instant.",
       "game-not-found": "Cette partie a expiré.",
       "game-taken": "Cette partie est maintenant ouverte dans un autre onglet.",
-      "generic": "Une erreur s’est produite."
+      "generic": "Une erreur s’est produite.",
+      "revenge-unavailable": "Aucune erreur passée à venger : analyse d’abord tes parties, ou choisis une autre erreur."
     }
   },
   "hints": {
@@ -956,7 +971,20 @@
     "now": "Maintenant",
     "help": "Réfléchir pas à pas d’abord",
     "walk": "Revoir pas à pas",
-    "helped": "Trouvé avec la routine de réflexion : ça reviendra un peu plus tôt."
+    "helped": "Trouvé avec la routine de réflexion : ça reviendra un peu plus tôt.",
+    "option": "{{move}} contre {{opponent}}",
+    "times_one": "Première de ce genre",
+    "times_other": "Même genre : {{count}} fois",
+    "due": "À revoir",
+    "section": {
+      "title": "Revanche sur tes erreurs",
+      "text": "Dans une partie revanche, ton adversaire te ramène vers une position où tu as déjà fait une erreur. Chaque erreur passe de nouvelle à corrigée à mesure que tu trouves le bon coup.",
+      "next": "À venir",
+      "play": "Jouer une partie revanche",
+      "rematch": "Revanche"
+    },
+    "steering": "Partie revanche : ton adversaire te ramène vers ta partie du {{date}} contre {{opponent}}.",
+    "notReached": "Cette fois, la partie n’est pas arrivée jusqu’à ton erreur contre {{opponent}}."
   },
   "thinking": {
     "title": "Réfléchir pas à pas",

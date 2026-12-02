@@ -32,8 +32,11 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/play',
     component: PlayPage,
-    validateSearch: (search: Record<string, unknown>): { fen?: string } =>
-      typeof search.fen === 'string' && isValidFen(search.fen) ? { fen: search.fen } : {},
+    validateSearch: (search: Record<string, unknown>): { fen?: string; revenge?: string } => ({
+      ...(typeof search.fen === 'string' && isValidFen(search.fen) && { fen: search.fen }),
+      ...(typeof search.revenge === 'string' &&
+        /^(auto|[0-9a-f-]{36})$/.test(search.revenge) && { revenge: search.revenge }),
+    }),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/board', component: BoardPage }),
   createRoute({

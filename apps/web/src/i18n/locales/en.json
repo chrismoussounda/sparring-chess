@@ -115,7 +115,21 @@
     },
     "beginnerGifts": "Bigger gifts, for beginners",
     "blunderCheck": "Blunder check",
-    "blunderCheckHint": "Before each of your moves, name the opponent’s checks, captures and threats."
+    "blunderCheckHint": "Before each of your moves, name the opponent’s checks, captures and threats.",
+    "revenge": "Revenge",
+    "revenges": {
+      "off": "Off",
+      "auto": "Automatic",
+      "pick": "Pick a mistake"
+    },
+    "revengeHints": {
+      "off": "A normal game.",
+      "auto": "Your opponent steers the game toward a mistake you made before, among those due for review. You play the colour you had then.",
+      "pick": "Choose the mistake to meet again. You play the colour you had in that game."
+    },
+    "revengeLoading": "Loading your mistakes…",
+    "revengeNone": "No mistake to take revenge on yet: import and analyse some games first.",
+    "revengeFailed": "Your mistakes could not be loaded."
   },
   "openings": {
     "italian": "Italian Game",
@@ -183,7 +197,8 @@
       "busy": "The server is busy. Try again in a moment.",
       "game-not-found": "That game has expired.",
       "game-taken": "This game is now open in another tab.",
-      "generic": "Something went wrong."
+      "generic": "Something went wrong.",
+      "revenge-unavailable": "No past mistake to take revenge on: analyse your games first, or pick another mistake."
     }
   },
   "hints": {
@@ -956,7 +971,20 @@
     "now": "Now",
     "help": "Think it through first",
     "walk": "Walk through it",
-    "helped": "Found with the thinking routine, so it comes back a little sooner."
+    "helped": "Found with the thinking routine, so it comes back a little sooner.",
+    "option": "{{move}} against {{opponent}}",
+    "times_one": "First of its kind",
+    "times_other": "Same kind: {{count}} times",
+    "due": "Due",
+    "section": {
+      "title": "Revenge on your mistakes",
+      "text": "In a revenge game, your opponent steers toward a position where you went wrong before. Each mistake goes from new to fixed as you find the right move.",
+      "next": "Next up",
+      "play": "Play a revenge game",
+      "rematch": "Rematch"
+    },
+    "steering": "Revenge game: your opponent steers toward your game against {{opponent}} on {{date}}.",
+    "notReached": "This time the game did not reach your mistake against {{opponent}}."
   },
   "thinking": {
     "title": "Think it through",

@@ -39,6 +39,7 @@ import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
 import {
   loadSettings,
   playFrom,
+  revengeOn,
   saveSettings,
   settingsToSave,
   toRevengeJump,
@@ -62,12 +63,15 @@ function opponentPgnName({ personality, rating }: GameSnapshot): string {
 export function PlayPage() {
   const { t, i18n } = useTranslation();
   const { state, derived, actions } = useEngineGame();
-  const { fen: fromFen } = useSearch({ from: '/play' });
+  const { fen: fromFen, revenge: revengeLink } = useSearch({ from: '/play' });
+  const fromLink = !!(fromFen || revengeLink);
   const routerNavigate = useNavigate({ from: '/play' });
-  const [settings, setSettings] = useState(() =>
-    fromFen ? playFrom(loadSettings(), fromFen) : loadSettings(),
-  );
-  const [dialogOpen, setDialogOpen] = useState(!!fromFen);
+  const [settings, setSettings] = useState(() => {
+    const saved = loadSettings();
+    if (revengeLink) return revengeOn(saved, revengeLink === 'auto' ? null : revengeLink);
+    return fromFen ? playFrom(saved, fromFen) : saved;
+  });
+  const [dialogOpen, setDialogOpen] = useState(fromLink);
   const [playedFrom, setPlayedFrom] = useState<string | null>(fromFen ?? null);
   const [flipped, setFlipped] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
@@ -102,12 +106,12 @@ export function PlayPage() {
     setSettings(next);
     if (actions.start(next, coach)) {
       setDialogOpen(false);
-      if (fromFen) void routerNavigate({ search: {}, replace: true });
+      if (fromLink) void routerNavigate({ search: {}, replace: true });
     }
   };
   const cancelDialog = () => {
     setDialogOpen(false);
-    if (fromFen) void routerNavigate({ search: {}, replace: true });
+    if (fromLink) void routerNavigate({ search: {}, replace: true });
   };
 
   const errorText =
