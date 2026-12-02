@@ -1,5 +1,12 @@
 import { lineToSan, type Coach, type CoachResult } from '@sparring/coach';
-import { englishSan, negateScore, type CoachTone, type Language } from '@sparring/shared';
+import {
+  englishSan,
+  negateScore,
+  OPENING_IDEAS,
+  OPENING_TRAPS,
+  type CoachTone,
+  type Language,
+} from '@sparring/shared';
 import { positionFacts } from '@sparring/tactics';
 import { Chess } from 'chess.js';
 import type { LineEngine } from './gameCoach.js';
@@ -18,6 +25,30 @@ export interface AskRequest {
   tone: CoachTone;
   rating?: number;
   subject: string;
+  about?: StudyRef;
+}
+
+export interface StudyRef {
+  kind: 'trap' | 'idea';
+  id: string;
+}
+
+/** The fixed text of a trap or idea card, looked up here so the client cannot write the prompt. */
+export function studyContext({ kind, id }: StudyRef, lang: Language) {
+  if (kind === 'trap') {
+    const trap = OPENING_TRAPS.find((t) => t.id === id);
+    if (!trap) return undefined;
+    const text = trap.text[lang];
+    return { name: text.name, text: `${text.idea} ${text.lesson}`, line: trap.line.split(' ') };
+  }
+  const idea = OPENING_IDEAS.find((i) => i.id === id);
+  if (!idea) return undefined;
+  const text = idea.text[lang];
+  return {
+    name: text.title,
+    text: `${text.plan} ${text.structure} ${text.watch}`,
+    line: idea.line.split(' '),
+  };
 }
 
 /** Moves the question names that are legal in the position, in English SAN. */
@@ -52,6 +83,7 @@ export async function askCoach(
     ),
   ]);
   const facts = positionFacts(fen);
+  const study = request.about && studyContext(request.about, lang);
   return coach.ask(
     {
       fen,
@@ -64,6 +96,7 @@ export async function askCoach(
       asked,
       hanging: facts.hanging,
       threats: facts.threats,
+      ...(study && { study }),
     },
     { lang, tone, subject: request.subject, ...(request.rating && { rating: request.rating }) },
     onText,

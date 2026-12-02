@@ -64,6 +64,18 @@ describe('POST /coach/ask', () => {
       payload: { fen: 'nope', question: 'Hi', lang: 'en' },
     });
     expect(bad.statusCode).toBe(400);
+    const unknown = await server.inject({
+      method: 'POST',
+      url: '/coach/ask',
+      payload: { fen: afterE4, question: 'Hi', lang: 'en', about: { kind: 'trap', id: 'nope' } },
+    });
+    expect(unknown.statusCode).toBe(400);
+    const trap = await server.inject({
+      method: 'POST',
+      url: '/coach/ask',
+      payload: { fen: afterE4, question: 'Hi', lang: 'en', about: { kind: 'trap', id: 'scholar' } },
+    });
+    expect(trap.statusCode).toBe(200);
     await server.close();
     const offline = await app(false);
     const response = await offline.inject({
