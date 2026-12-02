@@ -213,7 +213,7 @@ export const puzzleAttempts = pgTable(
     playerId: uuid()
       .notNull()
       .references(() => players.id, { onDelete: 'cascade' }),
-    source: text({ enum: ['mistake', 'lichess', 'opening'] }).notNull(),
+    source: text({ enum: ['mistake', 'lichess', 'opening', 'chance'] }).notNull(),
     puzzleId: text().notNull(),
     success: boolean().notNull(),
     timeMs: integer().notNull(),
@@ -275,6 +275,17 @@ export const opportunities = pgTable(
     level: text({ enum: ['beginner', 'normal'] }).notNull(),
     /** Null until the player answers. */
     taken: boolean(),
+    /** The player's move when they let the chance go. */
+    played: text(),
+    /** A missed chance's puzzle, as `mistakes.puzzle`. */
+    puzzle: jsonb(),
+    status: text({ enum: ['new', 'repeated', 'improving', 'fixed'] })
+      .notNull()
+      .default('new'),
+    timesSeen: integer().notNull().default(0),
+    timesFixed: integer().notNull().default(0),
+    nextDueAt: timestamp({ withTimezone: true }),
+    card: jsonb(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
