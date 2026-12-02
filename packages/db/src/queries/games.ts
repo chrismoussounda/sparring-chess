@@ -337,7 +337,7 @@ export function gameRepo(db: Db): GameRepo {
             eq(games.playerId, playerId),
             or(eq(games.source, 'chesscom'), eq(games.source, 'lichess')),
             // A correspondence rating says little about how someone plays with a clock.
-            ne(games.timeClass, 'daily'),
+            or(isNull(games.timeClass), ne(games.timeClass, 'daily')),
             sql`${rating} is not null`,
           ),
         )
