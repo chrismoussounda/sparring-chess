@@ -17,13 +17,14 @@ export interface PromptOptions {
 
 const TONES: Record<Language, Record<CoachTone, string>> = {
   en: {
-    encouraging: 'Be warm and encouraging; point out what went right before what went wrong.',
+    encouraging:
+      'Be warm and encouraging; about a played move, say what went right before what went wrong.',
     neutral: 'Be calm and factual.',
     strict: 'Be direct and demanding, like a strict club trainer, but never rude.',
   },
   fr: {
     encouraging:
-      'Sois chaleureux et encourageant ; souligne ce qui va bien avant ce qui ne va pas.',
+      'Sois chaleureux et encourageant ; sur un coup joué, souligne ce qui va bien avant ce qui ne va pas.',
     neutral: 'Reste calme et factuel.',
     strict: 'Sois direct et exigeant, comme un entraîneur de club sévère, mais jamais blessant.',
   },
@@ -43,6 +44,7 @@ const SYSTEM: Record<Language, (tone: string) => string> = {
       '- Give the idea a human can use, never just "the engine prefers".',
       '- Name squares as "the e4 square" or "on e4"; write moves in standard notation.',
       '- End with a short tip the player can reuse in future games.',
+      '- Start with the answer itself: never open with praise or filler such as "Good question", whatever the tone.',
       '- Plain text only: no markdown, no lists, no headings.',
     ].join('\n'),
   fr: (tone) =>
@@ -59,6 +61,7 @@ const SYSTEM: Record<Language, (tone: string) => string> = {
       '- Désigne les cases ainsi : « la case e4 » ou « en e4 » ; écris les coups en notation française (R, D, T, F, C).',
       '- Utilise les termes français : fourchette, clouage, enfilade, attaque à la découverte, pièce en prise…',
       '- Termine par un court conseil réutilisable dans tes prochaines parties.',
+      '- Commence directement par la réponse : jamais de compliment ni de formule creuse comme « Bonne question », quel que soit le ton.',
       '- Texte brut uniquement : pas de markdown, pas de listes, pas de titres.',
     ].join('\n'),
 };
@@ -205,7 +208,14 @@ export interface AskContext {
   /** Engine lines from `fen`, best first, in SAN with scores for the side to move. */
   lines: readonly { moves: readonly string[]; score: Score }[];
   /** Moves the player asked about, with the engine's answer to each. */
-  asked: readonly { move: string; reply: readonly string[]; score: Score }[];
+  asked: readonly {
+    move: string;
+    reply: readonly string[];
+    score: Score;
+    /** Set when the move is asked about an earlier position of the line, in place of `instead`. */
+    before?: string;
+    instead?: string;
+  }[];
   hanging: readonly PlacedPiece[];
   threats: readonly string[];
   /** The opening card or trap the player is reading, with its line in SAN from the start. */
@@ -217,7 +227,9 @@ const ASK = {
     history: 'Last moves',
     toMove: (side: string) => `${side} to move`,
     lines: 'Engine lines (score for the side to move)',
-    asked: 'Moves the player asks about (score for the side to move)',
+    asked:
+      'Moves the player asks about, with the best reply line (score for the side that plays the move)',
+    instead: (move: string) => `instead of ${move}`,
     hanging: 'Pieces in danger',
     threats: 'Moves that attack something',
     question: 'Question',
@@ -229,7 +241,9 @@ const ASK = {
     history: 'Derniers coups',
     toMove: (side: string) => `Au trait : ${side}`,
     lines: 'Variantes du moteur (évaluation pour le camp au trait)',
-    asked: 'Coups demandés par le joueur (évaluation pour le camp au trait)',
+    asked:
+      'Coups demandés par le joueur, avec la meilleure suite (évaluation pour le camp qui joue le coup)',
+    instead: (move: string) => `au lieu de ${move}`,
     hanging: 'Pièces en danger',
     threats: 'Coups qui attaquent quelque chose',
     question: 'Question',
@@ -259,10 +273,13 @@ export function askPrompt(context: AskContext, options: PromptOptions): string {
   if (context.asked.length > 0) {
     lines.push(
       `${a.asked}:`,
-      ...context.asked.map(
-        (m) =>
-          `- ${localSan(m.move, lang)} → ${m.reply.map((s) => localSan(s, lang)).join(' ')} (${formatScore(m.score, lang)})`,
-      ),
+      ...context.asked.map((m) => {
+        const move =
+          m.before && m.instead
+            ? `${numberedLine(m.before, [m.move], lang)} (${a.instead(numberedLine(m.before, [m.instead], lang))})`
+            : localSan(m.move, lang);
+        return `- ${move} → ${m.reply.map((s) => localSan(s, lang)).join(' ')} (${formatScore(m.score, lang)})`;
+      }),
     );
   }
   lines.push(

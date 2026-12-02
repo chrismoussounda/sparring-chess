@@ -90,6 +90,31 @@ describe('prompts', () => {
     expect(prompt).toContain('What the player is studying: Scholar’s Mate. f7 is weak.');
     expect(prompt).toContain('Its line: 1. e4 e5 2. Bc4');
   });
+
+  it('numbers a move asked in place of an earlier one', () => {
+    const prompt = askPrompt(
+      {
+        fen: forkContext.fen,
+        question: 'And Bxf7+ instead?',
+        history: [],
+        lines: [],
+        asked: [
+          {
+            move: 'Bxf7+',
+            reply: ['Ke7'],
+            score: { cp: -300 },
+            before: 'r1b1kbnr/pppp1ppp/8/4N1q1/2BnP3/8/PPPP1PPP/RNBQK2R w KQkq - 2 5',
+            instead: 'Nxf7',
+          },
+        ],
+        hanging: [],
+        threats: [],
+      },
+      options,
+    );
+    expect(prompt).toContain('- 5. Bxf7+ (instead of 5. Nxf7) → Ke7');
+    expect(systemPrompt('en', 'neutral')).toContain('never open with praise');
+  });
 });
 
 describe('Coach.commentMove', () => {
