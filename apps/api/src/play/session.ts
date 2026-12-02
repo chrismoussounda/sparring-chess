@@ -49,6 +49,8 @@ export type StartOptions = Omit<
 export const OFFER_RATE = 0.8;
 /** Plies between two chances, so the player has time to answer and play on. */
 export const OFFER_GAP = 4;
+/** A chance search can take most of a second, more than the opponent's clock allows when it runs low. */
+export const MIN_OFFER_THINK_MS = 600;
 
 interface Chance {
   view: OpportunityView;
@@ -402,7 +404,7 @@ export class PlaySession {
     let standIn = this.standIn;
     let offered: Opportunity | null = null;
     try {
-      offered = await this.offer(fen);
+      offered = this.clocks && budget < MIN_OFFER_THINK_MS ? null : await this.offer(fen);
       uci = offered?.uci ?? null;
       if (!uci) {
         const played = await this.engine.play(fen, {

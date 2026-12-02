@@ -120,6 +120,21 @@ describe('PlaySession opportunities', () => {
     expect(unlucky.offer).not.toHaveBeenCalled();
   });
 
+  it('offers nothing when the clock leaves too little time to search', async () => {
+    const short = giftEngine();
+    setup(
+      { color: 'black', opportunity: 'on', timeControl: { initialMs: 10_000, incrementMs: 0 } },
+      short,
+      () => 0,
+    );
+    await engineThinks();
+    const long = giftEngine();
+    setup({ color: 'black', opportunity: 'on', timeControl: tenMinutes }, long, () => 0);
+    await engineThinks();
+    expect(short.offer).not.toHaveBeenCalled();
+    expect(long.offer).toHaveBeenCalled();
+  });
+
   it("keeps a known player's chances as they are offered, answered and taken back", async () => {
     const log = { offered: vi.fn(), answered: vi.fn(), truncate: vi.fn() };
     const { session } = setup(
