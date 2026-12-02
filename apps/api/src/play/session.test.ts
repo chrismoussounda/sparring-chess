@@ -18,7 +18,15 @@ function fakeEngine(script: string[] = [], evaluation = 0): PlayEngine {
 
 function setup(options: Partial<StartOptions> = {}, engine = fakeEngine()) {
   const session = PlaySession.create(
-    { mode: 'normal', color: 'white', rating: 1500, timeControl: null, moves: [], ...options },
+    {
+      mode: 'normal',
+      color: 'white',
+      rating: 1500,
+      personality: 'human',
+      timeControl: null,
+      moves: [],
+      ...options,
+    },
     { engine, random: () => 0.5 },
   );
   if (typeof session === 'string') throw new Error(session);
@@ -70,7 +78,15 @@ describe('PlaySession', () => {
     const engine = fakeEngine();
     const create = (startFen: string) =>
       PlaySession.create(
-        { mode: 'normal', color: 'white', rating: 1500, timeControl: null, moves: [], startFen },
+        {
+          mode: 'normal',
+          color: 'white',
+          rating: 1500,
+          personality: 'limited',
+          timeControl: null,
+          moves: [],
+          startFen,
+        },
         { engine },
       );
     expect(create('not a fen')).toBe('invalid-position');
@@ -222,6 +238,10 @@ describe('PlaySession', () => {
     expect(engine.play).toHaveBeenCalledWith(expect.any(String), {
       elo: 1500,
       movetimeMs: 525,
+      personality: 'human',
+      timeControl: null,
+      startFen: expect.any(String),
+      moves: ruyLopez,
     });
   });
 

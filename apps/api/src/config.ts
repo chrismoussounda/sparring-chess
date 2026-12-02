@@ -11,6 +11,7 @@ const configSchema = z.object({
   REDIS_URL: z.string().url(),
   STOCKFISH_PATH: z.string().default('../../.engines/stockfish'),
   ENGINE_POOL_LIVE: z.coerce.number().int().positive().default(2),
+  MAIA3_URL: z.string().url().optional(),
   COACH_ANALYSIS_DEPTH: z.coerce.number().int().min(6).max(30).default(14),
   COACH_PROVIDER: z.enum(COACH_PROVIDERS).default('anthropic'),
   COACH_API_KEY: z.string().min(1).optional(),

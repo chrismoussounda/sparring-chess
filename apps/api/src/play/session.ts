@@ -173,6 +173,7 @@ export class PlaySession {
       gameId: this.id,
       color: this.color,
       rating: this.options.rating,
+      personality: this.options.personality,
       timeControl: this.options.timeControl,
       startFen: this.options.startFen,
       setupPlies: this.setupPlies,
@@ -337,6 +338,10 @@ export class PlaySession {
       uci = await this.engine.play(fen, {
         elo: this.options.rating,
         movetimeMs: Math.min(budget, MAX_SEARCH_MS),
+        personality: this.options.personality,
+        timeControl: this.options.timeControl,
+        startFen: this.options.startFen,
+        moves: [...this.moves],
       });
     } catch {
       uci = null;

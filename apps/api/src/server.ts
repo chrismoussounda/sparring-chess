@@ -1,6 +1,6 @@
 import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
 import { createDb, gameRepo, playerRepo, positionIndex, repertoireRepo } from '@sparring/db';
-import { EnginePool } from '@sparring/engine';
+import { EnginePool, Maia3Client } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
 import { QUEUES } from '@sparring/shared';
 import { Queue } from 'bullmq';
@@ -31,6 +31,8 @@ try {
 } catch (err) {
   engineError = err;
 }
+
+const maia = config.MAIA3_URL ? new Maia3Client({ url: config.MAIA3_URL, timeoutMs: 3000 }) : null;
 
 const cacheStore = fallbackStore(redis);
 const coachModel = createCoachModel({
@@ -69,7 +71,13 @@ const app = await buildApp(
         if (!pool) throw new Error('Stockfish is not running');
       },
     },
-    engine: pool && poolEngine(pool),
+    engine:
+      pool &&
+      poolEngine(pool, {
+        maia,
+        // The game goes on with Stockfish held to the rating.
+        onMaiaError: (err) => app.log.warn({ err }, 'Maia-3 failed, Stockfish plays instead'),
+      }),
     coach: pool && { service: coach, engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH) },
     players: {
       repo: players,
@@ -118,6 +126,7 @@ if (!coachModel) {
 if (!lichessExplorer) {
   app.log.warn("No LICHESS_TOKEN: the opening explorer only shows the player's own games");
 }
+if (!maia) app.log.warn('No MAIA3_URL: human-like opponents play with Stockfish');
 if (engineError) {
   app.log.error({ err: engineError, path: config.STOCKFISH_PATH }, 'Stockfish could not start');
 }
