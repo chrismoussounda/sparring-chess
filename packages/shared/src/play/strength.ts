@@ -7,6 +7,10 @@ export const STRENGTH_PRESETS = {
   strong: 1800,
   master: 2400,
 } as const;
+/** human: Maia-3 at the rating; limited: Stockfish held to the rating; full: Stockfish at full strength. */
+export const PERSONALITIES = ['human', 'limited', 'full'] as const;
+export type Personality = (typeof PERSONALITIES)[number];
+
 export type StrengthPreset = keyof typeof STRENGTH_PRESETS;
 
 export function clampRating(rating: number): number {

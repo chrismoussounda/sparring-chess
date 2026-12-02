@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
 import { MOVE_CLASSES } from '../eval/classify.js';
 import { SUPPORTED_LANGUAGES } from '../i18n.js';
-import { MAX_RATING, MIN_RATING } from './strength.js';
+import { MAX_RATING, MIN_RATING, PERSONALITIES } from './strength.js';
 import { timeControlSchema } from './time-control.js';
 
 const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
@@ -21,6 +21,7 @@ export const gameStartSchema = z.object({
   mode: z.literal('normal').default('normal'),
   color: z.enum(['white', 'black', 'random']),
   rating: z.number().int().min(MIN_RATING).max(MAX_RATING),
+  personality: z.enum(PERSONALITIES).default('limited'),
   timeControl: timeControlSchema.nullable(),
   startFen: z.string().max(100).optional(),
   /** Moves played from startFen before the game begins, e.g. an opening line. */
@@ -109,6 +110,7 @@ export const gameSnapshotSchema = z.object({
   gameId: z.string(),
   color: side,
   rating: z.number(),
+  personality: z.enum(PERSONALITIES),
   timeControl: timeControlSchema.nullable(),
   startFen: z.string(),
   /** Number of leading moves that were set up before the game and cannot be taken back. */
