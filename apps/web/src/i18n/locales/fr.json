@@ -927,5 +927,10 @@
     "allRecent": "Toutes ces 4 dernières semaines",
     "puzzles": "Les occasions que tu as manquées reviennent en exercices, avec tes erreurs.",
     "openPuzzles": "Ouvrir tes exercices"
+  },
+  "revenge": {
+    "left": "La partie s’est éloignée de ton erreur contre {{opponent}}.",
+    "jumpHint": "Reprends directement depuis cette position, avec ta couleur et tes pendules de l’époque.",
+    "jump": "Y aller directement"
   }
 }

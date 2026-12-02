@@ -25,6 +25,7 @@ import { NewGameDialog } from '../components/NewGameDialog.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { PlayerBar } from '../components/PlayerBar.js';
+import { RevengeLeft } from '../components/RevengeLeft.js';
 import { button, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { buildHint } from '../engine/hints.js';
@@ -37,6 +38,7 @@ import {
   playFrom,
   saveSettings,
   settingsToSave,
+  toRevengeJump,
   type NewGameSettings,
 } from '../play/settings.js';
 import { useEngineGame } from '../play/useEngineGame.js';
@@ -190,6 +192,9 @@ export function PlayPage() {
     playerToMove &&
     openChance?.taken === null &&
     openChance.ply === state.moves.length;
+  const revenge = state.revenge;
+  const jumpTarget =
+    !over && revenge?.target && revenge.left !== null && !revenge.result ? revenge.target : null;
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-2 px-4 py-3">
       <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
@@ -251,6 +256,16 @@ export function PlayPage() {
             <p className="rounded-md border border-amber-400 px-3 py-2 text-sm text-amber-800 dark:border-amber-600 dark:text-amber-300">
               {t('chances.cue')}
             </p>
+          )}
+          {jumpTarget && (
+            <RevengeLeft
+              target={jumpTarget}
+              onJump={() =>
+                actions.start(
+                  toRevengeJump(game, jumpTarget.mistakeId, settings.opportunityLevel, coach),
+                )
+              }
+            />
           )}
           {state.standIn && !over && (
             <p className="rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-600 dark:border-stone-700 dark:text-stone-300">

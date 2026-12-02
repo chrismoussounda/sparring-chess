@@ -5,6 +5,7 @@ import {
   settingsToSave,
   timeControlOf,
   toGameStart,
+  toRevengeJump,
 } from './settings.js';
 
 describe('toGameStart', () => {
@@ -34,6 +35,35 @@ describe('toGameStart', () => {
 
   it('refuses an invalid FEN', () => {
     expect(toGameStart({ ...DEFAULT_SETTINGS, start: { kind: 'fen', fen: 'nope' } })).toBeNull();
+  });
+});
+
+describe('toRevengeJump', () => {
+  const game = {
+    color: 'black' as const,
+    rating: 1500,
+    personality: 'human' as const,
+    opportunity: 'off' as const,
+    timeControl: { initialMs: 180_000, incrementMs: 0 },
+  };
+  const id = '0c800c03-5b6e-4d1f-9a2b-3c4d5e6f7a8b';
+
+  it('asks the server for the target position with the same opponent', () => {
+    expect(toRevengeJump(game, id, 'normal')).toEqual({
+      type: 'game.start',
+      color: 'black',
+      rating: 1500,
+      personality: 'human',
+      timeControl: { initialMs: 180_000, incrementMs: 0 },
+      revenge: { mistakeId: id, jump: true },
+    });
+  });
+
+  it('keeps chances on when the game had them', () => {
+    expect(toRevengeJump({ ...game, opportunity: 'on' }, id, 'beginner')).toMatchObject({
+      opportunity: 'on',
+      opportunityLevel: 'beginner',
+    });
   });
 });
 

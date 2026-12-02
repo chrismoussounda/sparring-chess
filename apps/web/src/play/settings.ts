@@ -5,6 +5,7 @@ import {
   START_FEN,
   TIME_CONTROL_PRESETS,
   type CoachSettings,
+  type GameSnapshot,
   type GameStart,
   type OpportunityLevel,
   type OpportunityMode,
@@ -116,4 +117,23 @@ export function toGameStart(settings: NewGameSettings, coach?: CoachSettings): G
   }
   const fen = start.fen.trim();
   return isValidFen(fen) ? { ...base, startFen: fen } : null;
+}
+
+/** Restarts on the revenge target itself; the server sets the position, colour and clocks. */
+export function toRevengeJump(
+  game: Pick<GameSnapshot, 'color' | 'rating' | 'personality' | 'opportunity' | 'timeControl'>,
+  mistakeId: string,
+  opportunityLevel: OpportunityLevel,
+  coach?: CoachSettings,
+): GameStart {
+  return {
+    type: 'game.start',
+    ...(coach && { coach }),
+    color: game.color,
+    rating: clampRating(game.rating),
+    personality: game.personality,
+    timeControl: game.timeControl,
+    ...(game.opportunity !== 'off' && { opportunity: game.opportunity, opportunityLevel }),
+    revenge: { mistakeId, jump: true },
+  };
 }

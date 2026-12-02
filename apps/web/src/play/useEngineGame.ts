@@ -1,4 +1,4 @@
-import type { CoachSettings } from '@sparring/shared';
+import type { CoachSettings, GameStart } from '@sparring/shared';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { deriveGame } from '../game/derive.js';
 import { getDevice } from '../players/device.js';
@@ -68,8 +68,8 @@ export function useEngineGame() {
   const actions = useMemo(() => {
     const send = (message: Parameters<PlaySocket['send']>[0]) => socket.current?.send(message);
     return {
-      start(settings: NewGameSettings, coach: CoachSettings): boolean {
-        const start = toGameStart(settings, coach);
+      start(settings: NewGameSettings | GameStart, coach?: CoachSettings): boolean {
+        const start = 'type' in settings ? settings : toGameStart(settings, coach);
         if (!start) return false;
         const token = getDevice()?.token;
         const message = token ? { ...start, token } : start;

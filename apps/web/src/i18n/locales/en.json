@@ -927,5 +927,10 @@
     "allRecent": "All in the last 4 weeks",
     "puzzles": "The chances you missed come back as puzzles, with your mistakes.",
     "openPuzzles": "Open your puzzles"
+  },
+  "revenge": {
+    "left": "The game has moved away from your mistake against {{opponent}}.",
+    "jumpHint": "Start again from that position, with the colour and clocks you had then.",
+    "jump": "Jump straight there"
   }
 }
