@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chanceChoice,
+  DEFAULT_FIND_TARGET,
   findOpportunities,
   pickOpportunity,
   tookOpportunity,
@@ -120,5 +122,38 @@ describe('tookOpportunity', () => {
 
   it('counts a move that lets the chance go as missed', () => {
     expect(tookOpportunity(offered, 'e1d2', { offered: 67, after: 41 })).toBe(false);
+  });
+});
+
+describe('chanceChoice', () => {
+  const answered = (theme: string, taken: number, missed: number) => [
+    ...Array.from({ length: taken }, () => ({ theme, taken: true })),
+    ...Array.from({ length: missed }, () => ({ theme, taken: false })),
+  ];
+
+  it('weights the motifs the player misses most in their games', () => {
+    const { themeWeights } = chanceChoice(
+      [
+        { motif: 'fork', count: 10 },
+        { motif: 'pin', count: 5 },
+      ],
+      [],
+    );
+    expect(themeWeights).toEqual({ fork: 3, pin: 2 });
+  });
+
+  it('weights up a theme the player lets go and down one they always take', () => {
+    const { themeWeights } = chanceChoice(
+      [],
+      [...answered('fork', 0, 3), ...answered('pin', 3, 0)],
+    );
+    expect(themeWeights).toEqual({ fork: 1.5, pin: 0.5 });
+  });
+
+  it('aims at harder chances once the player takes most of them', () => {
+    expect(chanceChoice([], answered('fork', 2, 2)).findTarget).toBe(DEFAULT_FIND_TARGET);
+    expect(chanceChoice([], answered('fork', 4, 0)).findTarget).toBe(DEFAULT_FIND_TARGET);
+    expect(chanceChoice([], answered('fork', 5, 0)).findTarget).toBeCloseTo(0.4);
+    expect(chanceChoice([], answered('fork', 6, 2)).findTarget).toBeCloseTo(0.5);
   });
 });

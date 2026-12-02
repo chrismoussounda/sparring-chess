@@ -153,3 +153,49 @@ function chanceMotifs(
   }
   return null;
 }
+
+export interface ChanceHistory {
+  theme: string;
+  taken: boolean;
+}
+
+/** Answered chances needed before the player's record moves the difficulty or a theme's weight. */
+const MIN_ANSWERED = 5;
+const MIN_THEME_ANSWERED = 3;
+/** The find probability to aim at once the player takes every chance: harder ones. */
+const HARDEST_FIND_TARGET = 0.4;
+
+/**
+ * Weights the themes the player misses in their own games and fails to take in sparring, and
+ * lowers the find target as the player takes more chances, so the gifts get harder to see.
+ */
+export function chanceChoice(
+  missedMotifs: readonly { motif: string; count: number }[],
+  /** The player's answered chances, newest first. */
+  history: readonly ChanceHistory[],
+): OpportunityChoice {
+  const themeWeights: Partial<Record<Motif, number>> = {};
+  const most = Math.max(0, ...missedMotifs.map((m) => m.count));
+  for (const { motif, count } of missedMotifs) {
+    if (most > 0) themeWeights[motif as Motif] = 1 + (2 * count) / most;
+  }
+  const byTheme = new Map<string, { taken: number; answered: number }>();
+  for (const { theme, taken } of history) {
+    const t = byTheme.get(theme) ?? { taken: 0, answered: 0 };
+    t.answered++;
+    if (taken) t.taken++;
+    byTheme.set(theme, t);
+  }
+  for (const [theme, { taken, answered }] of byTheme) {
+    if (answered < MIN_THEME_ANSWERED) continue;
+    const motif = theme as Motif;
+    themeWeights[motif] = (themeWeights[motif] ?? 1) * (1.5 - taken / answered);
+  }
+  const recent = history.slice(0, 20);
+  const rate = recent.filter((c) => c.taken).length / recent.length;
+  const findTarget =
+    recent.length < MIN_ANSWERED || rate <= 0.5
+      ? DEFAULT_FIND_TARGET
+      : DEFAULT_FIND_TARGET - ((DEFAULT_FIND_TARGET - HARDEST_FIND_TARGET) * (rate - 0.5)) / 0.5;
+  return { themeWeights, findTarget };
+}
