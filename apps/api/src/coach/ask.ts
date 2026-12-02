@@ -31,15 +31,23 @@ export interface AskRequest {
 export interface StudyRef {
   kind: 'trap' | 'idea';
   id: string;
+  /** The side the player studies it with. */
+  color?: 'white' | 'black';
 }
 
 /** The fixed text of a trap or idea card, looked up here so the client cannot write the prompt. */
-export function studyContext({ kind, id }: StudyRef, lang: Language) {
+export function studyContext({ kind, id, color }: StudyRef, lang: Language) {
+  const player = color && { player: color };
   if (kind === 'trap') {
     const trap = OPENING_TRAPS.find((t) => t.id === id);
     if (!trap) return undefined;
     const text = trap.text[lang];
-    return { name: text.name, text: `${text.idea} ${text.lesson}`, line: trap.line.split(' ') };
+    return {
+      name: text.name,
+      text: `${text.idea} ${text.lesson}`,
+      line: trap.line.split(' '),
+      ...player,
+    };
   }
   const idea = OPENING_IDEAS.find((i) => i.id === id);
   if (!idea) return undefined;
@@ -48,6 +56,7 @@ export function studyContext({ kind, id }: StudyRef, lang: Language) {
     name: text.title,
     text: `${text.plan} ${text.structure} ${text.watch}`,
     line: idea.line.split(' '),
+    ...player,
   };
 }
 

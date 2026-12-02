@@ -10,7 +10,13 @@ const askBodySchema = z.object({
   question: z.string().trim().min(1).max(500),
   history: z.array(z.string().max(10)).max(600).default([]),
   lang: z.enum(SUPPORTED_LANGUAGES),
-  about: z.object({ kind: z.enum(['trap', 'idea']), id: z.string().max(40) }).optional(),
+  about: z
+    .object({
+      kind: z.enum(['trap', 'idea']),
+      id: z.string().max(40),
+      color: z.enum(['white', 'black']).optional(),
+    })
+    .optional(),
   tone: coachToneSchema.default('encouraging'),
 });
 
