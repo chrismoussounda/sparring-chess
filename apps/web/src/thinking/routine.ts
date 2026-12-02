@@ -1,4 +1,4 @@
-import { THINKING_STEPS, type RoutinePlan, type ThinkingStep } from '@sparring/shared';
+import { THINKING_STEPS, parseUci, type RoutinePlan, type ThinkingStep } from '@sparring/shared';
 import type { RoutineAnswers } from '@sparring/tactics';
 import { Chess } from 'chess.js';
 
@@ -71,4 +71,21 @@ export function passTurn(fen: string): string | null {
   } catch {
     return null;
   }
+}
+
+export interface RoutineStart {
+  fen: string;
+  last: { fen: string; uci: string } | null;
+}
+
+/** The position after the first `count` moves, with the move that led to it. */
+export function routineAt(startFen: string, moves: readonly string[], count: number): RoutineStart {
+  const chess = new Chess(startFen);
+  let last: RoutineStart['last'] = null;
+  for (const uci of moves.slice(0, count)) {
+    const before = chess.fen();
+    chess.move(parseUci(uci));
+    last = { fen: before, uci };
+  }
+  return { fen: chess.fen(), last };
 }

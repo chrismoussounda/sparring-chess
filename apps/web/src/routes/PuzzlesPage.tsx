@@ -16,6 +16,7 @@ import type { Square } from 'chess.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Board } from '../components/board/Board.js';
+import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SessionStrip, SessionSummary } from '../components/PuzzleSession.js';
 import { button, choice, primaryButton } from '../components/ui.js';
@@ -226,6 +227,7 @@ function Trainer({
   const replyLine = refutation?.done ? (refutation.lines[0]?.pv.slice(0, REPLY_PLIES) ?? []) : [];
   const color: Side = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black';
   const [engineMove, setEngineMove] = useState(false);
+  const [thinking, setThinking] = useState(false);
   const shownPreferred = !walk && engineMove ? state.preferred : undefined;
   const walkStep = walk && walk.at > 0 ? walk.steps[walk.at - 1] : undefined;
   const boardFen = walk ? (walkStep?.fen ?? walk.base) : (shownPreferred?.fen ?? state.fen);
@@ -378,11 +380,18 @@ function Trainer({
                         : t('hints.best', { san: san(sanOf(state.fen, expected)) })}
                   </p>
                 ))}
-              {playerTurn(state) && level < ladder.length && (
-                <button type="button" className={`${button} self-start`} onClick={askHint}>
-                  {t(level === 0 ? 'hints.button' : 'hints.more')}
-                </button>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {state.index === 0 && tries === 0 && (
+                  <button type="button" className={button} onClick={() => setThinking(true)}>
+                    {t('puzzles.think')}
+                  </button>
+                )}
+                {playerTurn(state) && level < ladder.length && (
+                  <button type="button" className={button} onClick={askHint}>
+                    {t(level === 0 ? 'hints.button' : 'hints.more')}
+                  </button>
+                )}
+              </div>
             </>
           ) : state.outcome === 'checking' ? (
             <p className="text-stone-500">{t('puzzles.checking')}</p>
@@ -526,6 +535,13 @@ function Trainer({
           </button>
         )}
       </aside>
+      {thinking && (
+        <ThinkingRoutine
+          source={puzzle.source === 'chance' ? 'chance' : 'puzzle'}
+          fen={puzzle.fen}
+          onClose={() => setThinking(false)}
+        />
+      )}
     </>
   );
 }

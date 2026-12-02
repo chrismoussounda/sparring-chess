@@ -4,6 +4,7 @@ import {
   resultOf,
   type GameSnapshot,
   type Side,
+  type ThinkingSource,
 } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -46,6 +47,8 @@ import { useGameSounds } from '../play/useGameSounds.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import { playSound } from '../sound.js';
 import { Suggestions } from '../components/Suggestions.js';
+import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
+import type { RoutineStart } from '../thinking/routine.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
@@ -68,6 +71,7 @@ export function PlayPage() {
   const [confirmResign, setConfirmResign] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [hintCounter, setHintCounter] = useState(initialHints);
+  const [routine, setRoutine] = useState<(RoutineStart & { source: ThinkingSource }) | null>(null);
   const prefs = usePrefs();
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
   const coach = useMemo(() => coachSettings(prefs, i18n.language), [prefs, i18n.language]);
@@ -270,6 +274,10 @@ export function PlayPage() {
                   ),
                 )
               }
+              onThink={(start, help) => {
+                if (help) actions.revengeHelp();
+                setRoutine({ ...start, source: help ? 'revenge' : 'repeat' });
+              }}
             />
           )}
           {state.standIn && !over && (
@@ -297,6 +305,7 @@ export function PlayPage() {
                 setPlayedFrom(fen);
                 setDialogOpen(true);
               }}
+              onThink={(start) => setRoutine({ ...start, source: 'chance' })}
             />
           )}
           {over && hints.used > 0 && (
@@ -418,6 +427,14 @@ export function PlayPage() {
           onCancel={cancelDialog}
           busy={state.starting}
           error={errorText}
+        />
+      )}
+      {routine && (
+        <ThinkingRoutine
+          source={routine.source}
+          fen={routine.fen}
+          last={routine.last}
+          onClose={() => setRoutine(null)}
         />
       )}
     </main>

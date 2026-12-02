@@ -424,21 +424,24 @@ function ChipGroup({
       <div className="flex flex-wrap gap-1">
         {chips.map((chip) => {
           const picked = picks.includes(chip.key);
-          const mark = !checked
-            ? ''
-            : chip.answer
-              ? picked
-                ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
-                : 'border-amber-500 border-dashed'
-              : picked
-                ? 'border-red-500 text-red-600 line-through dark:text-red-400'
-                : 'opacity-50';
+          // Once checked the pressed colours would hide the marks, so the chip drops them.
+          const style = !checked
+            ? choice
+            : `rounded-md border text-sm ${
+                chip.answer
+                  ? picked
+                    ? 'border-emerald-600 font-semibold text-emerald-700 dark:text-emerald-400'
+                    : 'border-dashed border-amber-500'
+                  : picked
+                    ? 'border-red-500 text-red-600 line-through dark:text-red-400'
+                    : 'border-stone-300 opacity-50 dark:border-stone-700'
+              }`;
           return (
             <button
               key={chip.key}
               type="button"
               aria-pressed={picked}
-              className={`${choice} px-2 py-1 ${mark}`}
+              className={`${style} px-2 py-1`}
               onClick={() => onToggle(chip.key)}
             >
               {san(chip.san)}

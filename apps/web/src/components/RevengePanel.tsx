@@ -9,6 +9,7 @@ import { Chess } from 'chess.js';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useSan } from '../i18n/useSan.js';
+import { routineAt, type RoutineStart } from '../thinking/routine.js';
 import { Board } from './board/Board.js';
 import { primaryButton } from './ui.js';
 
@@ -20,9 +21,18 @@ export interface RevengePanelProps {
   startFen: string;
   moves: readonly string[];
   onJump: () => void;
+  /** Opens the thinking routine; `help` when it is used during the pause, before answering. */
+  onThink: (start: RoutineStart, help: boolean) => void;
 }
 
-export function RevengePanel({ revenge, over, startFen, moves, onJump }: RevengePanelProps) {
+export function RevengePanel({
+  revenge,
+  over,
+  startFen,
+  moves,
+  onJump,
+  onThink,
+}: RevengePanelProps) {
   const { t, i18n } = useTranslation();
   const san = useSan();
   const { target, pause, result, left } = revenge;
@@ -37,6 +47,7 @@ export function RevengePanel({ revenge, over, startFen, moves, onJump }: Revenge
       <div className={`${card} border-emerald-500 dark:border-emerald-700`} aria-live="polite">
         <p className="font-semibold">{t('revenge.fixed.title')}</p>
         <p>{t('revenge.fixed.text', { ...past, played: san(result.played) })}</p>
+        {result.helped && <p className="text-stone-500">{t('revenge.helped')}</p>}
       </div>
     );
 
@@ -70,6 +81,13 @@ export function RevengePanel({ revenge, over, startFen, moves, onJump }: Revenge
             />
           </div>
         )}
+        <button
+          type="button"
+          className={primaryButton}
+          onClick={() => onThink(routineAt(startFen, moves, result.ply - 1), false)}
+        >
+          {t('revenge.walk')}
+        </button>
       </div>
     );
   }
@@ -80,6 +98,13 @@ export function RevengePanel({ revenge, over, startFen, moves, onJump }: Revenge
         <p className="font-semibold">{t('revenge.pause.title')}</p>
         <p>{t('revenge.pause.text', past)}</p>
         <p className="text-stone-500">{t('revenge.pause.clock')}</p>
+        <button
+          type="button"
+          className="self-start text-sm underline underline-offset-2"
+          onClick={() => onThink(routineAt(startFen, moves, moves.length), true)}
+        >
+          {t('revenge.help')}
+        </button>
       </div>
     );
 

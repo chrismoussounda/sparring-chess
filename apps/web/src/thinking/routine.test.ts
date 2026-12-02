@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forcingChips, passTurn, routineSteps } from './routine.js';
+import { forcingChips, passTurn, routineAt, routineSteps } from './routine.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -30,5 +30,20 @@ describe('passTurn', () => {
   it('gives the move to the other side, or null when that side would be in check already', () => {
     expect(passTurn(START)?.split(' ')[1]).toBe('b');
     expect(passTurn('4k3/8/8/8/8/8/4R3/4K3 b - - 0 1')).toBeNull();
+  });
+});
+
+describe('routineAt', () => {
+  it('returns the position after the moves and the move that led to it', () => {
+    const { fen, last } = routineAt(START, ['e2e4', 'e7e5', 'g1f3'], 2);
+    expect(fen).toBe('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2');
+    expect(last).toEqual({
+      fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+      uci: 'e7e5',
+    });
+  });
+
+  it('has no last move at the start', () => {
+    expect(routineAt(START, ['e2e4'], 0)).toEqual({ fen: START, last: null });
   });
 });
