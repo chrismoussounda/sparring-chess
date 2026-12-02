@@ -913,5 +913,13 @@
     "total_one": "Je t’ai offert 1 occasion : tu en as saisi {{taken}}.",
     "total_other": "Je t’ai offert {{count}} occasions : tu en as saisi {{taken}}.",
     "missed": "Après {{move}}, {{reply}} gagnait."
+  },
+  "chanceStats": {
+    "title": "Occasions saisies",
+    "intro": "Combien de fois tu saisis les occasions que ton partenaire te donne, thème par thème.",
+    "empty": "Active les occasions dans une nouvelle partie : ce que tu saisis, thème par thème, s’affichera ici.",
+    "recent": "Ces 4 dernières semaines : {{recent}} · avant : {{before}}",
+    "noneRecent": "Aucune ces 4 dernières semaines · avant : {{before}}",
+    "allRecent": "Toutes ces 4 dernières semaines"
   }
 }

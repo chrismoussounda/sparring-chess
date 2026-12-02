@@ -913,5 +913,13 @@
     "total_one": "I gave you 1 chance: you took {{taken}}.",
     "total_other": "I gave you {{count}} chances: you took {{taken}}.",
     "missed": "After {{move}}, {{reply}} won."
+  },
+  "chanceStats": {
+    "title": "Chances taken",
+    "intro": "How often you take the chances your sparring partner gives you, by theme.",
+    "empty": "Turn on Chances in a new game: what you take, theme by theme, will show here.",
+    "recent": "Last 4 weeks: {{recent}} · before: {{before}}",
+    "noneRecent": "None in the last 4 weeks · before: {{before}}",
+    "allRecent": "All in the last 4 weeks"
   }
 }
