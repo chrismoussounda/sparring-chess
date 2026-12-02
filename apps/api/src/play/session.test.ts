@@ -1,4 +1,4 @@
-import type { ServerMessage } from '@sparring/shared';
+import { replay, START_FEN, type ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayEngine } from './engine.js';
@@ -463,7 +463,14 @@ describe('PlaySession revenge', () => {
   afterE4E5.move('e4');
   afterE4E5.move('e5');
 
-  function revengeGame() {
+  function revengeGame(
+    engine = fakeEngine(['e7e5']),
+    past: Pick<RevengeGoal, 'line'> & { fen: string; ply: number } = {
+      line: ['e2e4', 'e7e5'],
+      fen: afterE4E5.fen(),
+      ply: 3,
+    },
+  ) {
     const record = vi.fn();
     const goal: RevengeGoal = {
       target: {
@@ -471,17 +478,16 @@ describe('PlaySession revenge', () => {
         playedAt: '2026-11-20T18:00:00.000Z',
         opponent: 'rival',
         color: 'white',
-        ply: 3,
+        ply: past.ply,
         move: 'Nh3',
-        fen: afterE4E5.fen(),
+        fen: past.fen,
       },
       played: 'g1h3',
       drop: 12,
       motifs: [],
-      line: ['e2e4', 'e7e5'],
+      line: past.line,
       record,
     };
-    const engine = fakeEngine(['e7e5']);
     const session = PlaySession.create(
       {
         mode: 'normal',
@@ -540,5 +546,52 @@ describe('PlaySession revenge', () => {
       result: { outcome: 'fixed', played: 'Nf3' },
     });
     expect(record).toHaveBeenCalledOnce();
+  });
+
+  it("waits for the mistake's own position while the game follows the past line", async () => {
+    const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
+    const { session, messages } = revengeGame(fakeEngine(['e7e5', 'b8c6']), {
+      line,
+      fen: replay(START_FEN, line).chess.fen(),
+      ply: 5,
+    });
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(messages.some((m) => m.type === 'revenge.pause')).toBe(false);
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await engineThinks();
+    expect(session.snapshot().revenge?.pause).toEqual({ ply: 4, distance: 0 });
+  });
+
+  // After 1.d4 e5 the old Nh3 is legal and the pawns differ by two pushes: distance 4.
+  const nearTarget = replay(START_FEN, ['d2d4', 'e7e5', 'g1h3']).chess.fen().split(' ')[0]!;
+
+  it('pauses off the line where the old move still costs about as much', async () => {
+    const engine = fakeEngine(['e7e5']);
+    vi.mocked(engine.evaluate).mockImplementation(async (fen) =>
+      fen.startsWith(nearTarget) ? 300 : 0,
+    );
+    const { session, messages, record } = revengeGame(engine);
+    session.handle({ type: 'move', uci: 'd2d4' });
+    await engineThinks();
+    expect(session.snapshot().revenge?.pause).toEqual({ ply: 2, distance: 4 });
+    session.handle({ type: 'move', uci: 'g1h3' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.find((m) => m.type === 'revenge.result')).toMatchObject({
+      result: { outcome: 'repeated', played: 'Nh3' },
+    });
+    expect(record).toHaveBeenCalledOnce();
+  });
+
+  it('plays on where the old move would no longer be a mistake', async () => {
+    const { session, messages, record } = revengeGame();
+    session.handle({ type: 'move', uci: 'd2d4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'g1h3' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.some((m) => m.type === 'revenge.pause' || m.type === 'revenge.result')).toBe(
+      false,
+    );
+    expect(record).not.toHaveBeenCalled();
   });
 });

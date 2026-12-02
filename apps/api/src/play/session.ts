@@ -56,6 +56,14 @@ export const OFFER_GAP = 4;
 /** A chance search can take most of a second, more than the opponent's clock allows when it runs low. */
 export const MIN_OFFER_THINK_MS = 600;
 
+interface RevengeTrap {
+  distance: number;
+  /** The player's win chances in the position. */
+  win: number;
+  /** Win-% points the old move costs in this position. */
+  cost: number;
+}
+
 interface Chance {
   view: OpportunityView;
   opportunity: Opportunity;
@@ -75,8 +83,13 @@ export type SessionMessage =
   | { type: 'coach.settings'; coach: CoachSettings }
   | { type: 'coach.ask'; id: string; question: string };
 
-/** Positions this close to the target stop the game; same pawns and a couple of pieces elsewhere. */
-export const REVENGE_PAUSE_DISTANCE = 4;
+/**
+ * Positions this close to the target may stop the game. Past the one-move mark (about 2.5) the
+ * distance alone says little: on the dev games the old move still loses near a third of the time.
+ */
+export const REVENGE_PAUSE_DISTANCE = 6;
+/** Share of the old drop the old move must still cost here for the position to hold the same trap. */
+export const REVENGE_TRAP_SHARE = 0.5;
 /** Plies before another pause, when the player's answer was neither the old mistake nor a good move. */
 export const REVENGE_PAUSE_GAP = 6;
 
@@ -141,8 +154,8 @@ export class PlaySession {
   private readonly log: ChanceLog | null;
   private readonly revenge: RevengeGoal | null;
   private revengeView: RevengeView | null = null;
-  /** The player's win chances in the paused position, once the engine has scored it. */
-  private pauseWin: Promise<number | null> | null = null;
+  /** The paused position's scores, from the check that stopped the game. */
+  private pauseTrap: RevengeTrap | null = null;
   private lastPausePly = -Infinity;
 
   private constructor(
@@ -491,8 +504,11 @@ export class PlaySession {
       return this.send({ type: 'error', code: 'engine-unavailable' });
     }
 
-    const wait = budget - (Date.now() - started);
-    if (wait > 0) await sleep(wait);
+    // The trap check runs while the opponent is still "thinking", so the pause costs no time.
+    const [trap] = await Promise.all([
+      this.revengeTrap(uci),
+      sleep(Math.max(0, budget - (Date.now() - started))),
+    ]);
     if (generation !== this.generation || this.over) return;
     if (!this.applyMove(uci)) return;
     this.standIn = standIn;
@@ -519,41 +535,72 @@ export class PlaySession {
       );
       this.send({ type: 'opportunity.offered', opportunity: { ...view } });
     }
-    if (!this.checkStatus()) this.maybePause();
+    if (!this.checkStatus() && trap) this.pause(trap);
   }
 
-  private maybePause() {
+  /**
+   * Whether the position after the engine's move should stop the game: on the past game's line
+   * only the mistake's own position does; elsewhere a near position where the old move is still
+   * legal and still costs a good share of what it cost then.
+   */
+  private async revengeTrap(uci: string): Promise<RevengeTrap | null> {
     const goal = this.revenge;
     const view = this.revengeView;
-    if (!goal || !view || view.result || view.pause) return;
-    if (this.moves.length - this.lastPausePly < REVENGE_PAUSE_GAP) return;
-    const fen = this.chess.fen();
-    const distance = positionDistance(
-      { fen, ply: this.moves.length },
-      { fen: goal.target.fen, ply: goal.target.ply - 1 },
-    );
-    if (distance > REVENGE_PAUSE_DISTANCE) return;
+    if (!goal || !view || view.result) return null;
+    const moves = [...this.moves, uci];
+    if (moves.length - this.lastPausePly < REVENGE_PAUSE_GAP) return null;
+    const fen = replay(this.chess.fen(), [uci]).chess.fen();
+    const target = { fen: goal.target.fen, ply: goal.target.ply - 1 };
+    const exact =
+      fen.split(' ').slice(0, 2).join(' ') === target.fen.split(' ').slice(0, 2).join(' ');
+    const onLine =
+      this.options.startFen === START_FEN &&
+      moves.length < goal.line.length &&
+      moves.every((m, i) => goal.line[i] === m);
+    if (onLine && !exact) return null;
+    const distance = exact ? 0 : positionDistance({ fen, ply: moves.length }, target);
+    if (distance > REVENGE_PAUSE_DISTANCE) return null;
+    let old: Chess | null = null;
+    if (!exact) {
+      try {
+        old = replay(fen, [goal.played]).chess;
+      } catch {
+        return null; // the old move is not legal here
+      }
+      if (old.isGameOver()) return null;
+    }
+    try {
+      const win = winPercentFromCp(await this.engine.evaluate(fen));
+      if (!old) return { distance, win, cost: goal.drop };
+      const cost = win - (100 - winPercentFromCp(await this.engine.evaluate(old.fen())));
+      if (cost < Math.max(WIN_DROP.inaccuracy, goal.drop * REVENGE_TRAP_SHARE)) return null;
+      return { distance, win, cost };
+    } catch {
+      return null;
+    }
+  }
+
+  private pause(trap: RevengeTrap) {
+    const view = this.revengeView;
+    if (!view || view.result || view.pause) return;
     // Charge the time spent so far before the clock stops.
     if (this.clocks && this.clockRunning) {
       this.clocks[this.turn] -= Date.now() - this.turnStartedAt;
     }
     clearTimeout(this.flagTimer);
     this.lastPausePly = this.moves.length;
-    view.pause = { ply: this.moves.length, distance };
-    this.pauseWin = this.engine
-      .evaluate(fen)
-      .then(winPercentFromCp)
-      .catch(() => null);
+    view.pause = { ply: this.moves.length, distance: trap.distance };
+    this.pauseTrap = trap;
     this.send({ type: 'revenge.pause', pause: { ...view.pause }, clocks: this.clockSnapshot() });
   }
 
-  /** Same move as the past mistake, or as costly, repeats it; a good move fixes it. */
+  /** The old move, or one as costly as it is here, repeats the mistake; a good move fixes it. */
   private judgeRevenge(fenBefore: string, played: string) {
     const goal = this.revenge;
     const view = this.revengeView;
-    const before = this.pauseWin;
-    this.pauseWin = null;
-    if (!goal || !view) return;
+    const trap = this.pauseTrap;
+    this.pauseTrap = null;
+    if (!goal || !view || !trap) return;
     const ply = this.moves.length;
     const fenAfter = this.chess.fen();
     const settle = (outcome: RevengeOutcome | null) => {
@@ -563,15 +610,12 @@ export class PlaySession {
       goal.record({ outcome, ply, fen: fenBefore, played });
       this.send({ type: 'revenge.result', result: { ...view.result } });
     };
-    const sameMistake =
-      fenBefore.split(' ')[0] === goal.target.fen.split(' ')[0] && played === goal.played;
-    if (sameMistake) return settle('repeated');
-    if (!before) return;
-    Promise.all([before, this.engine.evaluate(fenAfter)])
-      .then(([win, cp]) => {
-        if (win === null) return settle(null);
-        const drop = win - (100 - winPercentFromCp(cp));
-        if (drop >= goal.drop) return settle('repeated');
+    if (played === goal.played) return settle('repeated');
+    this.engine
+      .evaluate(fenAfter)
+      .then((cp) => {
+        const drop = trap.win - (100 - winPercentFromCp(cp));
+        if (drop >= Math.min(goal.drop, trap.cost)) return settle('repeated');
         settle(drop < WIN_DROP.inaccuracy ? 'fixed' : null);
       })
       .catch(() => settle(null));
@@ -643,7 +687,7 @@ export class PlaySession {
     }
     this.generation++;
     if (this.revengeView) this.revengeView.pause = null;
-    this.pauseWin = null;
+    this.pauseTrap = null;
     this.moves = this.moves.slice(0, index);
     this.coach?.truncate(this.moves.length);
     this.chances = this.chances.filter((c) => c.view.ply <= this.moves.length);
