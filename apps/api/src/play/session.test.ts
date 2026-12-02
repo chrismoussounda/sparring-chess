@@ -484,7 +484,6 @@ describe('PlaySession revenge', () => {
       },
       played: 'g1h3',
       drop: 12,
-      motifs: [],
       line: past.line,
       record,
     };

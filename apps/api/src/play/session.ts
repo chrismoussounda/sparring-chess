@@ -99,7 +99,6 @@ export interface RevengeGoal {
   played: string;
   /** Win-% points the mistake cost. */
   drop: number;
-  motifs: string[];
   /** The past game's moves before the mistake, from the standard start. */
   line: string[];
   record(result: { outcome: RevengeOutcome; ply: number; fen: string; played: string }): void;
@@ -481,14 +480,7 @@ export class PlaySession {
           ...(this.playerRating !== null && { playerRating: this.playerRating }),
           ...(this.revenge &&
             !this.revengeView?.result && {
-              steer: {
-                line: this.revenge.line,
-                goal: {
-                  fen: this.revenge.target.fen,
-                  ply: this.revenge.target.ply - 1,
-                  motifs: this.revenge.motifs,
-                },
-              },
+              steer: { line: this.revenge.line },
             }),
         });
         uci = played?.uci ?? null;

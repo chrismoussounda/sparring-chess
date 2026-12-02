@@ -1,7 +1,8 @@
 import type { EnginePool, Maia3Client, UciEngine } from '@sparring/engine';
-import { START_FEN, toLichess } from '@sparring/shared';
+import { START_FEN, toLichess, type ExplorerPosition } from '@sparring/shared';
+import { Chess } from 'chess.js';
 import { describe, expect, it, vi } from 'vitest';
-import { lineMove, poolEngine, type PlayRequest } from './engine.js';
+import { bookMove, lineMove, poolEngine, type PlayRequest } from './engine.js';
 
 const FEN_AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 
@@ -177,34 +178,177 @@ describe('poolEngine.offer', () => {
 });
 
 describe('lineMove', () => {
-  const steer = { line: ['e2e4', 'e7e5', 'g1f3'], goal: { fen: START_FEN, ply: 3 } };
+  const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
 
   it('follows the past game while this one is on its line', () => {
-    expect(lineMove(steer, START_FEN, ['e2e4'])).toBe('e7e5');
-    expect(lineMove(steer, START_FEN, ['d2d4'])).toBeNull();
-    expect(lineMove(steer, START_FEN, ['e2e4', 'e7e5', 'g1f3'])).toBeNull();
+    expect(lineMove(line, FEN_AFTER_E4)).toBe('e7e5');
+    expect(lineMove(line, fenAfter(['d2d4']))).toBeNull();
+    expect(lineMove(line, fenAfter(line))).toBeNull();
+  });
+
+  it('finds the line again after a transposition', () => {
+    expect(
+      lineMove(
+        ['g1f3', 'g8f6', 'd2d4', 'd7d5', 'c2c4'],
+        fenAfter(['d2d4', 'd7d5', 'g1f3', 'g8f6']),
+      ),
+    ).toBe('c2c4');
+  });
+});
+
+function fenAfter(moves: string[]): string {
+  const chess = new Chess();
+  for (const uci of moves) chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+  return chess.fen();
+}
+
+const book = (moves: [string, number][]): ExplorerPosition => ({
+  white: 0,
+  draws: moves.reduce((sum, [, games]) => sum + games, 0),
+  black: 0,
+  opening: null,
+  moves: moves.map(([uci, games]) => ({
+    uci,
+    san: uci,
+    white: 0,
+    draws: games,
+    black: 0,
+    averageRating: null,
+    opening: null,
+  })),
+});
+
+describe('bookMove', () => {
+  // The past game went 1.e4 c5 2.Nf3 d6; this one went 1.e4 e6.
+  const line = ['e2e4', 'c7c5', 'g1f3', 'd7d6'];
+  const fen = fenAfter(['e2e4', 'e7e6']);
+
+  it('plays the move players make that comes closest to the past line', () => {
+    expect(
+      bookMove(
+        book([
+          ['d2d4', 800],
+          ['g1f3', 150],
+          ['d2d3', 50],
+        ]),
+        fen,
+        2,
+        line,
+      ),
+    ).toBe('g1f3');
+  });
+
+  it('goes back onto the line through a transposition', () => {
+    const line = ['d2d4', 'd7d5', 'c2c4', 'e7e6', 'b1c3'];
+    const fen = fenAfter(['c2c4', 'e7e6', 'd2d4', 'd7d5']);
+    expect(
+      bookMove(
+        book([
+          ['g1f3', 500],
+          ['b1c3', 300],
+          ['c4d5', 200],
+        ]),
+        fen,
+        4,
+        line,
+      ),
+    ).toBe('b1c3');
+  });
+
+  it('leaves out moves too rare at the rating', () => {
+    expect(
+      bookMove(
+        book([
+          ['d2d4', 990],
+          ['g1f3', 10],
+        ]),
+        fen,
+        2,
+        line,
+      ),
+    ).toBe('d2d4');
+  });
+
+  it('says the opening is over when few players reached the position', () => {
+    expect(bookMove(book([['g1f3', 20]]), fen, 2, line)).toBeNull();
   });
 });
 
 describe('poolEngine steering', () => {
-  const afterE4C5 = 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
-  const goal = { fen: 'rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2', ply: 3 };
+  const line = ['e2e4', 'c7c5', 'g1f3', 'd7d6'];
+  const fen = fenAfter(['e2e4', 'e7e6']);
+  const steered = { ...request('limited'), moves: ['e2e4', 'e7e6'], steer: { line } };
 
-  it('leaves the line for the fair move closest to the target', async () => {
-    const { pool, calls } = fakePool();
-    calls.analyse.mockResolvedValueOnce({
-      bestMove: 'd2d4',
-      lines: [
-        { pv: ['d2d4'], score: { cp: 40 } },
-        { pv: ['g1f3'], score: { cp: 20 } },
-        { pv: ['a2a4'], score: { cp: -300 } },
-      ],
-    } as never);
-    const move = await poolEngine(pool).play(afterE4C5, {
+  it('follows the past line without asking the explorer', async () => {
+    const { pool } = fakePool();
+    const explorer = vi.fn();
+    const move = await poolEngine(pool, { explorer }).play(FEN_AFTER_E4, {
       ...request('limited'),
-      moves: ['e2e4', 'c7c5'],
-      steer: { line: ['e2e4', 'e7e5'], goal },
+      steer: { line },
     });
-    expect(move).toEqual({ uci: 'g1f3' });
+    expect(move).toEqual({ uci: 'c7c5', steer: 'line' });
+    expect(explorer).not.toHaveBeenCalled();
+  });
+
+  it("asks the explorer at the opponent's rating and time control off the line", async () => {
+    const { pool, calls } = fakePool();
+    const explorer = vi.fn(async () =>
+      book([
+        ['d2d4', 800],
+        ['g1f3', 200],
+      ]),
+    );
+    const move = await poolEngine(pool, { explorer }).play(fen, steered);
+    expect(move).toEqual({ uci: 'g1f3', steer: 'book' });
+    expect(explorer).toHaveBeenCalledWith({
+      fen,
+      rating: toLichess(1200, 'rapid'),
+      speeds: ['rapid'],
+    });
+    expect(calls.analyse).not.toHaveBeenCalled();
+  });
+
+  it('plays its own move, marked off the target, once the opening is over', async () => {
+    const { pool } = fakePool();
+    const explorer = vi.fn(async () => book([['g1f3', 10]]));
+    const move = await poolEngine(pool, { explorer }).play(fen, steered);
+    expect(move).toEqual({ uci: 'c7c5', steer: 'off' });
+  });
+
+  it('stops asking the explorer a few plies past the mistake', async () => {
+    const { pool } = fakePool();
+    const explorer = vi.fn();
+    const moves = ['e2e4', 'e7e6', 'd2d4', 'd7d5', 'b1c3', 'g8f6', 'c1g5', 'f8e7'];
+    const move = await poolEngine(pool, { explorer }).play(fenAfter(moves), {
+      ...steered,
+      moves,
+    });
+    expect(move).toEqual({ uci: 'c7c5', steer: 'off' });
+    expect(explorer).not.toHaveBeenCalled();
+  });
+
+  it('falls back to its own move, not marked, when the explorer fails or is slow', async () => {
+    const { pool } = fakePool();
+    const onExplorerError = vi.fn();
+    const failing = poolEngine(pool, {
+      explorer: async () => Promise.reject(new Error('down')),
+      onExplorerError,
+    });
+    expect(await failing.play(fen, steered)).toEqual({ uci: 'c7c5' });
+    expect(onExplorerError).toHaveBeenCalled();
+
+    vi.useFakeTimers();
+    try {
+      const slow = poolEngine(pool, { explorer: () => new Promise(() => {}) }).play(fen, steered);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(await slow).toEqual({ uci: 'c7c5' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('plays as usual without an explorer', async () => {
+    const { pool } = fakePool();
+    expect(await poolEngine(pool).play(fen, steered)).toEqual({ uci: 'c7c5', steer: 'off' });
   });
 });

@@ -85,8 +85,12 @@ const app = await buildApp(
       pool &&
       poolEngine(pool, {
         maia,
+        explorer:
+          lichessExplorer && ((request) => lichessExplorer.position({ db: 'lichess', ...request })),
         // The game goes on with Stockfish held to the rating.
         onMaiaError: (err) => app.log.warn({ err }, 'Maia-3 failed, Stockfish plays instead'),
+        onExplorerError: (err) =>
+          app.log.warn({ err }, 'the explorer failed, a revenge opponent plays its own move'),
       }),
     coach: pool && {
       service: coach,

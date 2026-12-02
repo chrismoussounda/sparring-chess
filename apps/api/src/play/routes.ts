@@ -74,7 +74,6 @@ function revengeGoal(
     },
     played: row.played,
     drop: row.drop,
-    motifs: row.motifTags,
     line: past?.headers.FEN ? [] : (past?.moves.slice(0, row.ply - 1) ?? []),
     record: ({ outcome, ply, fen, played }) => {
       const update = scheduleRevenge(state, outcome, new Date());
