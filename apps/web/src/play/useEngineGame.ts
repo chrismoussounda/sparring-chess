@@ -97,6 +97,9 @@ export function useEngineGame() {
       resign() {
         send({ type: 'resign' });
       },
+      revengeHelp() {
+        send({ type: 'revenge.help' });
+      },
       offerDraw() {
         dispatch({ type: 'draw.offer' });
         send({ type: 'draw.offer' });
