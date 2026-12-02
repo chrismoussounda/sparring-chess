@@ -1,5 +1,5 @@
 import type { Opportunity } from '@sparring/coach';
-import type { OfferedOpportunity } from '@sparring/db';
+import type { OfferedOpportunity, RevengeTargetRow } from '@sparring/db';
 import { toLichess, type PlayerProfile, type ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import type { PlayEngine } from './engine.js';
 import { SessionStore } from './store.js';
 
 type ChancesRepo = NonNullable<AppDeps['chances']>['repo'];
+type RevengeDeps = NonNullable<AppDeps['revenge']>;
 
 const up = () => Promise.resolve();
 const engine: PlayEngine = {
@@ -28,6 +29,7 @@ async function connect(
   playEngine: PlayEngine | null = engine,
   sessions = new SessionStore(),
   chances: AppDeps['chances'] = null,
+  revenge: AppDeps['revenge'] = null,
 ) {
   const app = await buildApp({
     webOrigin: 'http://localhost:5173',
@@ -36,6 +38,7 @@ async function connect(
     engine: playEngine,
     sessions,
     chances,
+    revenge,
   });
   const address = await app.listen({ host: '127.0.0.1', port: 0 });
   close = () => app.close();
@@ -365,5 +368,123 @@ describe('WS /ws/play', () => {
     expect(setPuzzle.mock.calls[0]?.[1]).toBe(2);
     expect(setPuzzle.mock.calls[0]?.[2]).toMatchObject({ line: ['e4d5'] });
     client.ws.terminate();
+  });
+
+  describe('revenge games', () => {
+    const mistakeId = '00000000-0000-4000-8000-000000000001';
+    const past = new Chess();
+    for (const san of ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']) past.move(san);
+    const target: RevengeTargetRow = {
+      mistakeId,
+      gameId: 'g1',
+      ply: 6,
+      fen: past.fen(),
+      played: 'c6d4',
+      best: 'g8f6',
+      bestLine: ['g8f6'],
+      drop: 12,
+      missedMotifs: [],
+      allowedMotifs: [],
+      phase: 'opening',
+      openingMoves: [],
+      motifTags: [],
+      familyId: 'f1',
+      status: 'new',
+      timesSeen: 1,
+      timesFixed: 0,
+      card: null,
+      nextDueAt: null,
+      myColor: 'black',
+      white: 'rival',
+      black: 'me',
+      playedAt: new Date('2026-11-01T10:00:00Z'),
+      pgn: '[White "rival"]\n[Black "me"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 *',
+      timeControl: '600',
+    };
+    const repo = (rows: RevengeTargetRow[]): RevengeDeps => ({
+      candidates: vi.fn(async () => rows),
+      target: vi.fn(async (_player, id) => rows.find((r) => r.mistakeId === id) ?? null),
+      recordEncounter: vi.fn(async () => true),
+    });
+    const chances = async () => {
+      const players = memoryPlayerRepo();
+      await players.addToken('p1', hashToken('secret'));
+      const repo: ChancesRepo = {
+        offered: async () => {},
+        answered: async () => {},
+        truncate: async () => {},
+        history: async () => [],
+        setPuzzle: async () => {},
+      };
+      return { players, repo, profile: async () => null };
+    };
+
+    it('reports revenge as unavailable without a device token', async () => {
+      const revenge = repo([target]);
+      const { open, sessions } = await connect(
+        engine,
+        new SessionStore(),
+        await chances(),
+        revenge,
+      );
+      const client = await open();
+      client.send({ ...start, revenge: {} });
+      expect(await client.next()).toEqual({ type: 'error', code: 'revenge-unavailable' });
+      expect(revenge.candidates).not.toHaveBeenCalled();
+      expect(sessions.size).toBe(0);
+      client.ws.terminate();
+    });
+
+    it('reports revenge as unavailable when the player has no mistake to meet', async () => {
+      const { open } = await connect(engine, new SessionStore(), await chances(), repo([]));
+      const client = await open();
+      client.send({ ...start, revenge: {}, token: 'secret' });
+      expect(await client.next()).toEqual({ type: 'error', code: 'revenge-unavailable' });
+      client.send({ ...start, revenge: { mistakeId }, token: 'secret' });
+      expect(await client.next()).toEqual({ type: 'error', code: 'revenge-unavailable' });
+      client.ws.terminate();
+    });
+
+    it('starts a game in the past colour with the revenge target', async () => {
+      const revenge = repo([target]);
+      const { open } = await connect(engine, new SessionStore(), await chances(), revenge);
+      const client = await open();
+      client.send({ ...start, revenge: { mistakeId }, token: 'secret' });
+      const started = await client.next();
+      expect(started).toMatchObject({
+        type: 'game.started',
+        game: {
+          color: 'black',
+          revenge: {
+            target: {
+              mistakeId,
+              playedAt: '2026-11-01T10:00:00.000Z',
+              opponent: 'rival',
+              color: 'black',
+              ply: 6,
+              move: 'Nd4',
+              fen: target.fen,
+            },
+            pause: null,
+            result: null,
+          },
+        },
+      });
+      expect(revenge.target).toHaveBeenCalledWith('p1', mistakeId);
+      client.ws.terminate();
+    });
+
+    it('picks a target itself when the player names none', async () => {
+      const revenge = repo([target]);
+      const { open } = await connect(engine, new SessionStore(), await chances(), revenge);
+      const client = await open();
+      client.send({ ...start, revenge: {}, token: 'secret' });
+      expect(await client.next()).toMatchObject({
+        type: 'game.started',
+        game: { revenge: { target: { mistakeId } } },
+      });
+      expect(revenge.candidates).toHaveBeenCalledWith('p1', 20);
+      client.ws.terminate();
+    });
   });
 });
