@@ -589,7 +589,7 @@
   },
   "puzzles": {
     "open": "S’entraîner sur tes erreurs",
-    "title": "Tes erreurs",
+    "title": "Tes exercices",
     "noDevice": "Les exercices viennent de tes propres parties.",
     "start": "Commence avec ton pseudo chess.com",
     "loadFailed": "L’exercice n’a pas pu être chargé.",

@@ -589,7 +589,7 @@
   },
   "puzzles": {
     "open": "Train on your mistakes",
-    "title": "Your mistakes",
+    "title": "Your puzzles",
     "noDevice": "Puzzles are made from your own games.",
     "start": "Start with your chess.com username",
     "loadFailed": "The puzzle could not be loaded.",
