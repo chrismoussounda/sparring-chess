@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, timeControlOf, toGameStart } from './settings.js';
+import { DEFAULT_SETTINGS, playFrom, timeControlOf, toGameStart } from './settings.js';
 
 describe('toGameStart', () => {
   it('builds a standard game', () => {
@@ -39,5 +39,19 @@ describe('timeControlOf', () => {
       incrementMs: 60_000,
     });
     expect(timeControlOf({ ...DEFAULT_SETTINGS, timeControl: 'untimed' })).toBeNull();
+  });
+});
+
+describe('playFrom', () => {
+  it('starts from the position with the side to move', () => {
+    const fen = 'r1bqk2r/pppp1ppp/2n2n2/2b1p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 6 5';
+    const settings = playFrom({ ...DEFAULT_SETTINGS, color: 'black', rating: 1500 }, fen);
+    expect(settings).toMatchObject({ start: { kind: 'fen', fen }, color: 'white', rating: 1500 });
+    expect(toGameStart(settings)).toMatchObject({ startFen: fen, color: 'white' });
+  });
+
+  it('plays Black when Black is to move', () => {
+    const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+    expect(playFrom(DEFAULT_SETTINGS, fen).color).toBe('black');
   });
 });

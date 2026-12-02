@@ -60,6 +60,15 @@ export function saveSettings(settings: NewGameSettings) {
   writeStorage(STORAGE_KEY, JSON.stringify(settings));
 }
 
+/** The player takes the side to move, so a puzzle or a missed chance plays on from their turn. */
+export function playFrom(settings: NewGameSettings, fen: string): NewGameSettings {
+  return {
+    ...settings,
+    start: { kind: 'fen', fen },
+    color: fen.split(' ')[1] === 'b' ? 'black' : 'white',
+  };
+}
+
 export const CUSTOM_LIMITS = { minMinutes: 1, maxMinutes: 180, maxIncrement: 60 } as const;
 
 export function timeControlOf(settings: NewGameSettings): TimeControl {

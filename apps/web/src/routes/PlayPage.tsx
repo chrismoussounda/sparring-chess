@@ -6,6 +6,7 @@ import {
   type Side,
 } from '@sparring/shared';
 import { Chess } from 'chess.js';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { DrawShape } from 'chessground/draw';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -31,7 +32,7 @@ import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { clockTime, hasPlayerMove } from '../play/engineGame.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
-import { loadSettings, saveSettings, type NewGameSettings } from '../play/settings.js';
+import { loadSettings, playFrom, saveSettings, type NewGameSettings } from '../play/settings.js';
 import { useEngineGame } from '../play/useEngineGame.js';
 import { useGameSounds } from '../play/useGameSounds.js';
 import { setPrefs, usePrefs } from '../prefs.js';
@@ -48,8 +49,12 @@ function opponentPgnName({ personality, rating }: GameSnapshot): string {
 export function PlayPage() {
   const { t, i18n } = useTranslation();
   const { state, derived, actions } = useEngineGame();
-  const [settings, setSettings] = useState(loadSettings);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const { fen: fromFen } = useSearch({ from: '/play' });
+  const routerNavigate = useNavigate({ from: '/play' });
+  const [settings, setSettings] = useState(() =>
+    fromFen ? playFrom(loadSettings(), fromFen) : loadSettings(),
+  );
+  const [dialogOpen, setDialogOpen] = useState(!!fromFen);
   const [flipped, setFlipped] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
@@ -79,7 +84,14 @@ export function PlayPage() {
   const start = (next: NewGameSettings) => {
     saveSettings(next);
     setSettings(next);
-    if (actions.start(next, coach)) setDialogOpen(false);
+    if (actions.start(next, coach)) {
+      setDialogOpen(false);
+      if (fromFen) void routerNavigate({ search: {}, replace: true });
+    }
+  };
+  const cancelDialog = () => {
+    setDialogOpen(false);
+    if (fromFen) void routerNavigate({ search: {}, replace: true });
   };
 
   const errorText =
@@ -243,7 +255,17 @@ export function PlayPage() {
             <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
           )}
           {over && <GameSummary reviews={Object.values(state.reviews)} />}
-          {over && game.opportunity !== 'off' && <ChanceTracker chances={state.opportunities} />}
+          {over && game.opportunity !== 'off' && (
+            <ChanceTracker
+              chances={state.opportunities}
+              startFen={game.startFen}
+              moves={state.moves}
+              onPlayFrom={(fen) => {
+                setSettings(playFrom(settings, fen));
+                setDialogOpen(true);
+              }}
+            />
+          )}
           {over && hints.used > 0 && (
             <p className="text-sm text-stone-500">{t('hints.used', { count: hints.used })}</p>
           )}
@@ -359,7 +381,7 @@ export function PlayPage() {
         <NewGameDialog
           initial={settings}
           onStart={start}
-          onCancel={() => setDialogOpen(false)}
+          onCancel={cancelDialog}
           busy={state.starting}
           error={errorText}
         />

@@ -1,10 +1,19 @@
 import type { OpportunityView } from '@sparring/shared';
 import { useTranslation } from 'react-i18next';
+import { deriveGame } from '../game/derive.js';
 import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
+import { button } from './ui.js';
+
+interface Props {
+  chances: OpportunityView[];
+  startFen: string;
+  moves: readonly string[];
+  onPlayFrom: (fen: string) => void;
+}
 
 /** How many of the opponent's gifts the player took, by theme, and the ones they let go. */
-export function ChanceTracker({ chances }: { chances: OpportunityView[] }) {
+export function ChanceTracker({ chances, startFen, moves, onPlayFrom }: Props) {
   const { t } = useTranslation();
   const san = useSan();
   if (chances.length === 0) {
@@ -28,9 +37,18 @@ export function ChanceTracker({ chances }: { chances: OpportunityView[] }) {
           .join(' · ')}
       </p>
       {missed.map((c) => (
-        <p key={c.ply} className="text-stone-600 dark:text-stone-400">
-          {t('chances.missed', { move: san(c.move), reply: san(c.reply) })}
-        </p>
+        <div key={c.ply} className="flex items-center justify-between gap-2">
+          <p className="text-stone-600 dark:text-stone-400">
+            {t('chances.missed', { move: san(c.move), reply: san(c.reply) })}
+          </p>
+          <button
+            type="button"
+            className={`${button} shrink-0`}
+            onClick={() => onPlayFrom(deriveGame(startFen, moves.slice(0, c.ply), null).fen)}
+          >
+            {t('play.fromHere')}
+          </button>
+        </div>
       ))}
     </div>
   );

@@ -54,7 +54,8 @@
     "downloadPgn": "Télécharger le PGN",
     "newGame": "Nouvelle partie",
     "showEval": "Afficher l’évaluation",
-    "hideEval": "Masquer l’évaluation"
+    "hideEval": "Masquer l’évaluation",
+    "fromHere": "Jouer à partir d’ici"
   },
   "board": {
     "title": "Partie libre"

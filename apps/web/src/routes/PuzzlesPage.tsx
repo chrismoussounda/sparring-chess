@@ -506,6 +506,11 @@ function Trainer({
             {t('puzzles.retry')}
           </button>
         )}
+        {finished && puzzle.source === 'chance' && (
+          <Link to="/play" search={{ fen: puzzle.fen }} className={`${button} text-center`}>
+            {t('play.fromHere')}
+          </Link>
+        )}
         {finished && (
           <button
             type="button"

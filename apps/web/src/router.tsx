@@ -1,4 +1,9 @@
-import type { DrillMode, RepertoireColor, WeaknessKind } from '@sparring/shared';
+import {
+  isValidFen,
+  type DrillMode,
+  type RepertoireColor,
+  type WeaknessKind,
+} from '@sparring/shared';
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { BoardPage } from './routes/BoardPage.js';
 import { DrillPage } from './routes/DrillPage.js';
@@ -23,7 +28,13 @@ const rootRoute = createRootRoute({
 
 const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/play', component: PlayPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/play',
+    component: PlayPage,
+    validateSearch: (search: Record<string, unknown>): { fen?: string } =>
+      typeof search.fen === 'string' && isValidFen(search.fen) ? { fen: search.fen } : {},
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/board', component: BoardPage }),
   createRoute({
     getParentRoute: () => rootRoute,

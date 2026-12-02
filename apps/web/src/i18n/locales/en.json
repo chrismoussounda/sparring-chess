@@ -54,7 +54,8 @@
     "downloadPgn": "Download PGN",
     "newGame": "New game",
     "showEval": "Show evaluation",
-    "hideEval": "Hide evaluation"
+    "hideEval": "Hide evaluation",
+    "fromHere": "Play from here"
   },
   "board": {
     "title": "Free play"
