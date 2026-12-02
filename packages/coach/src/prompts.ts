@@ -1,4 +1,4 @@
-import { type CoachTone, type Language, localSan, type Score } from '@sparring/shared';
+import { type CoachTone, type Language, localSan, type Score, START_FEN } from '@sparring/shared';
 import type { PlacedPiece } from '@sparring/tactics';
 import type { MoveReport } from './report.js';
 import { numberedLine } from './san.js';
@@ -208,6 +208,8 @@ export interface AskContext {
   asked: readonly { move: string; reply: readonly string[]; score: Score }[];
   hanging: readonly PlacedPiece[];
   threats: readonly string[];
+  /** The opening card or trap the player is reading, with its line in SAN from the start. */
+  study?: { name: string; text: string; line: readonly string[] };
 }
 
 const ASK = {
@@ -219,6 +221,8 @@ const ASK = {
     hanging: 'Pieces in danger',
     threats: 'Moves that attack something',
     question: 'Question',
+    study: 'What the player is studying',
+    studyLine: 'Its line',
     task: 'Answer the question in at most 4 short sentences, using only these facts and lines. If the facts do not answer it, say so honestly.',
   },
   fr: {
@@ -229,6 +233,8 @@ const ASK = {
     hanging: 'Pièces en danger',
     threats: 'Coups qui attaquent quelque chose',
     question: 'Question',
+    study: 'Ce que le joueur étudie',
+    studyLine: 'Sa ligne',
     task: 'Réponds à la question en 4 phrases courtes au plus, avec seulement ces faits et ces variantes. Si les faits ne permettent pas de répondre, dis-le honnêtement.',
   },
 } as const;
@@ -262,11 +268,14 @@ export function askPrompt(context: AskContext, options: PromptOptions): string {
   lines.push(
     `${a.hanging}: ${pieces(context.hanging, lang)}`,
     `${a.threats}: ${context.threats.map((s) => localSan(s, lang)).join(', ') || LABELS[lang].none}`,
-    '',
-    `${a.question}: ${context.question}`,
-    '',
-    a.task,
   );
+  if (context.study) {
+    lines.push(
+      `${a.study}: ${context.study.name}. ${context.study.text}`,
+      `${a.studyLine}: ${numberedLine(START_FEN, context.study.line, lang)}`,
+    );
+  }
+  lines.push('', `${a.question}: ${context.question}`, '', a.task);
   return lines.join('\n');
 }
 

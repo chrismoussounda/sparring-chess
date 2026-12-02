@@ -72,6 +72,24 @@ describe('prompts', () => {
     );
     expect(prompt.split('\n').at(-3)).toBe('Question: What is my plan?');
   });
+
+  it('adds the card the player is studying before the question', () => {
+    const prompt = askPrompt(
+      {
+        fen: forkContext.fen,
+        question: 'Why?',
+        history: [],
+        lines: [],
+        asked: [],
+        hanging: [],
+        threats: [],
+        study: { name: 'Scholar’s Mate', text: 'f7 is weak.', line: ['e4', 'e5', 'Bc4'] },
+      },
+      options,
+    );
+    expect(prompt).toContain('What the player is studying: Scholar’s Mate. f7 is weak.');
+    expect(prompt).toContain('Its line: 1. e4 e5 2. Bc4');
+  });
 });
 
 describe('Coach.commentMove', () => {
@@ -196,6 +214,28 @@ describe('Coach.ask', () => {
     expect((await coach(null).ask(context, options)).text).toBe(
       "The coach cannot answer right now. The engine's best line is 1. Nc7+ Ke7 2. Nxa8 (+9.0).",
     );
+  });
+
+  it('lets the answer use the moves of the studied line', async () => {
+    const context = {
+      fen: forkContext.fen,
+      question: 'Why not Qd2?',
+      history: [],
+      lines: [{ moves: ['Nc7+'], score: { cp: 900 } }],
+      asked: [],
+      hanging: [],
+      threats: [],
+    };
+    const answer = 'After Qd2, Qc1 is mate.';
+    const study = { name: 'Trap', text: 'Mate on c1.', line: ['Qd2', 'Qc1#'] };
+    const withStudy = fakeModel([answer]);
+    expect(await coach(withStudy.model).ask({ ...context, study }, options)).toEqual({
+      text: answer,
+      source: 'llm',
+    });
+    const without = fakeModel([answer, answer]);
+    await coach(without.model).ask(context, options);
+    expect(without.requests).toHaveLength(2);
   });
 });
 
