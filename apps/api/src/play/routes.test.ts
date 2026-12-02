@@ -291,6 +291,38 @@ describe('WS /ws/play', () => {
     twice.ws.terminate();
   });
 
+  it('saves an answer only after its chance', async () => {
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const writes: string[] = [];
+    const repo: ChancesRepo = {
+      offered: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        writes.push('offered');
+      },
+      answered: async () => void writes.push('answered'),
+      truncate: async () => void writes.push('truncate'),
+      history: async () => [],
+      setPuzzle: async () => {},
+    };
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const gifting: PlayEngine = { ...engine, offer: async () => gift };
+    const { open } = await connect(gifting, new SessionStore(), {
+      players,
+      repo,
+      profile: async () => null,
+    });
+    const client = await open();
+    client.send({ ...start, opportunity: 'on', token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    while ((await client.next()).type !== 'opportunity.offered');
+    client.send({ type: 'move', uci: 'e4d5' });
+    while ((await client.next()).type !== 'opportunity.result');
+    await vi.waitFor(() => expect(writes).toEqual(['offered', 'answered']));
+    client.ws.terminate();
+  });
+
   it('turns a missed chance into a puzzle', async () => {
     const players = memoryPlayerRepo();
     await players.addToken('p1', hashToken('secret'));

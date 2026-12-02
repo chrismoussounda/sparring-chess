@@ -49,8 +49,13 @@ function chanceLog(
   sessionId: string,
   log: FastifyBaseLogger,
 ): ChanceLog {
-  const run = (write: Promise<void>) =>
-    write.catch((error: unknown) => log.warn({ err: error }, 'could not save a chance'));
+  // One write at a time, so an answer or a takeback never reaches the database before its offer.
+  let queue = Promise.resolve();
+  const run = (write: () => Promise<void>) => {
+    queue = queue
+      .then(write)
+      .catch((error: unknown) => log.warn({ err: error }, 'could not save a chance'));
+  };
   const fens = new Map<number, string>();
   const keepPuzzle = async (ply: number, played: string) => {
     const fen = fens.get(ply);
@@ -62,7 +67,7 @@ function chanceLog(
   return {
     offered: (ply, fen, o, level) => {
       fens.set(ply, fen);
-      void run(
+      run(() =>
         repo.offered({
           playerId,
           sessionId,
@@ -79,12 +84,11 @@ function chanceLog(
       );
     },
     answered: (ply, taken, played) =>
-      void run(
-        repo
-          .answered(sessionId, ply, taken, played)
-          .then(() => (taken === false && played ? keepPuzzle(ply, played) : undefined)),
-      ),
-    truncate: (plies) => void run(repo.truncate(sessionId, plies)),
+      run(async () => {
+        await repo.answered(sessionId, ply, taken, played);
+        if (taken === false && played) await keepPuzzle(ply, played);
+      }),
+    truncate: (plies) => run(() => repo.truncate(sessionId, plies)),
   };
 }
 
