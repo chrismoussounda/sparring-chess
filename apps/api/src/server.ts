@@ -30,6 +30,7 @@ const once = { removeOnComplete: true, removeOnFail: true };
 const players = playerRepo(db);
 const games = gameRepo(db);
 const opportunities = opportunityRepo(db);
+const revenge = revengeRepo(db);
 
 let pool: EnginePool | null = null;
 let engineError: unknown = null;
@@ -136,7 +137,8 @@ const app = await buildApp(
       rating: games.playerRating,
       lines: pool && poolLines(pool, config.COACH_ANALYSIS_DEPTH),
     },
-    revenge: revengeRepo(db),
+    revenge,
+    revengeOverview: { repo: revenge, players },
     thinking: { repo: thinkingRepo(db), players },
   },
   {

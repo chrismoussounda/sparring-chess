@@ -10,6 +10,7 @@ import { playersRoutes, type PlayersDeps } from './players/routes.js';
 import { repertoireRoutes, type RepertoireDeps } from './repertoire/routes.js';
 import type { SessionCoachDeps } from './play/session.js';
 import { SessionStore } from './play/store.js';
+import { revengeRoutes, type RevengeDeps } from './revenge/routes.js';
 import { thinkingRoutes, type ThinkingDeps } from './thinking/routes.js';
 import { healthRoutes, type HealthChecks } from './routes/health.js';
 
@@ -27,6 +28,7 @@ export interface AppDeps {
   chances?: PlayRoutesOptions['chances'];
   revenge?: PlayRoutesOptions['revenge'];
   thinking?: ThinkingDeps | null;
+  revengeOverview?: RevengeDeps | null;
 }
 
 export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}) {
@@ -51,6 +53,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
   if (deps.explorer) await app.register(explorerRoutes, deps.explorer);
   if (deps.repertoire) await app.register(repertoireRoutes, deps.repertoire);
   if (deps.thinking) await app.register(thinkingRoutes, deps.thinking);
+  if (deps.revengeOverview) await app.register(revengeRoutes, deps.revengeOverview);
 
   return app;
 }

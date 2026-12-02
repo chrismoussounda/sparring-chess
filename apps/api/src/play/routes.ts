@@ -20,6 +20,7 @@ import {
   toLichess,
   type gameStartSchema,
   type PlayerProfile,
+  type RevengeTarget,
   type ServerMessage,
 } from '@sparring/shared';
 import type { z } from 'zod';
@@ -71,6 +72,23 @@ export function jumpStart(row: RevengeTargetRow) {
   };
 }
 
+export function revengeTarget(
+  row: Omit<RevengeTargetRow, 'pgn' | 'timeControl' | 'card'>,
+): RevengeTarget {
+  return {
+    mistakeId: row.mistakeId,
+    playedAt: row.playedAt.toISOString(),
+    opponent: row.myColor === 'white' ? row.black : row.white,
+    color: row.myColor,
+    ply: row.ply,
+    move: sanOf(row.fen, row.played),
+    fen: row.fen,
+    best: sanOf(row.fen, row.best),
+    allowed: row.allowedMotifs,
+    missed: row.missedMotifs,
+  };
+}
+
 function revengeGoal(
   row: RevengeTargetRow,
   repo: Pick<RevengeRepo, 'recordEncounter'>,
@@ -85,18 +103,7 @@ function revengeGoal(
     card: row.card as SrsCard | null,
   };
   return {
-    target: {
-      mistakeId: row.mistakeId,
-      playedAt: row.playedAt.toISOString(),
-      opponent: row.myColor === 'white' ? row.black : row.white,
-      color: row.myColor,
-      ply: row.ply,
-      move: past?.moves[row.ply - 1] === row.played ? sanAt(past, row.ply) : row.played,
-      fen: row.fen,
-      best: sanOf(row.fen, row.best),
-      allowed: row.allowedMotifs,
-      missed: row.missedMotifs,
-    },
+    target: revengeTarget(row),
     played: row.played,
     drop: row.drop,
     line: past?.headers.FEN ? [] : (past?.moves.slice(0, row.ply - 1) ?? []),
@@ -128,12 +135,6 @@ function sanOf(fen: string, uci: string): string {
   } catch {
     return uci;
   }
-}
-
-function sanAt(past: NonNullable<ReturnType<typeof parsePgn>>, ply: number): string {
-  const chess = new Chess(past.startFen);
-  for (const uci of past.moves.slice(0, ply - 1)) chess.move(parseUci(uci));
-  return chess.move(parseUci(past.moves[ply - 1]!)).san;
 }
 
 /** Answered chances read to fit the next ones. */
