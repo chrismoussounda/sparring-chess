@@ -93,6 +93,9 @@ function revengeGoal(
       ply: row.ply,
       move: past?.moves[row.ply - 1] === row.played ? sanAt(past, row.ply) : row.played,
       fen: row.fen,
+      best: sanOf(row.fen, row.best),
+      allowed: row.allowedMotifs,
+      missed: row.missedMotifs,
     },
     played: row.played,
     drop: row.drop,
@@ -108,6 +111,14 @@ function revengeGoal(
         .catch((error: unknown) => log.warn({ err: error }, 'could not save a revenge encounter'));
     },
   };
+}
+
+function sanOf(fen: string, uci: string): string {
+  try {
+    return new Chess(fen).move(parseUci(uci)).san;
+  } catch {
+    return uci;
+  }
 }
 
 function sanAt(past: NonNullable<ReturnType<typeof parsePgn>>, ply: number): string {

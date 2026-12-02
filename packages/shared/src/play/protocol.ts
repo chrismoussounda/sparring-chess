@@ -154,6 +154,12 @@ export const revengeTargetSchema = z.object({
   move: z.string(),
   /** The position the player faced before the mistake. */
   fen: z.string(),
+  /** The engine's move in that position, in SAN. */
+  best: z.string(),
+  /** What the mistake let the opponent do, as tactics motifs. */
+  allowed: z.array(z.string()),
+  /** What the best move would have won, as tactics motifs. */
+  missed: z.array(z.string()),
 });
 export type RevengeTarget = z.infer<typeof revengeTargetSchema>;
 
