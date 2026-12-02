@@ -1,6 +1,6 @@
 import type { Opportunity } from '@sparring/coach';
 import type { OfferedOpportunity } from '@sparring/db';
-import type { PlayerProfile, ServerMessage } from '@sparring/shared';
+import { toLichess, type PlayerProfile, type ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
@@ -206,6 +206,38 @@ describe('WS /ws/play', () => {
       themeWeights: { pin: 3, fork: 1.5 },
       findTarget: 0.6,
     });
+    client.ws.terminate();
+  });
+
+  it("gives the engine a known player's own rating on the Lichess scale", async () => {
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history: async () => [],
+    };
+    const rating = vi.fn(async () => ({
+      rating: 900,
+      source: 'chesscom' as const,
+      timeClass: 'blitz',
+    }));
+    const play = vi.fn<PlayEngine['play']>(async () => 'e7e5');
+    const { open } = await connect({ ...engine, play }, new SessionStore(), {
+      players,
+      repo,
+      profile: async () => null,
+      rating,
+    });
+    const client = await open();
+    client.send({ ...start, token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    while ((await client.next()).type !== 'engine.move');
+    expect(rating).toHaveBeenCalledWith('p1', null);
+    expect(play.mock.calls[0]?.[1].playerRating).toBe(toLichess(900, 'blitz'));
     client.ws.terminate();
   });
 

@@ -63,6 +63,19 @@ describe('poolEngine', () => {
     expect(calls.withEngine).not.toHaveBeenCalled();
   });
 
+  it("gives Maia the player's own rating as the opponent's", async () => {
+    const { pool } = fakePool();
+    const maia = fakeMaia(async () => [{ moves: { e7e5: 1 }, wdl: [300, 400, 300], after: {} }]);
+    await poolEngine(pool, { maia }).play(FEN_AFTER_E4, {
+      ...request('human'),
+      playerRating: 1650,
+    });
+    const rating = toLichess(1200, 'rapid');
+    expect(maia.policy).toHaveBeenCalledWith([
+      { fen: START_FEN, moves: ['e2e4'], eloSelf: rating, eloOppo: 1650 },
+    ]);
+  });
+
   it('falls back to limited Stockfish when Maia-3 fails', async () => {
     const { pool, engine } = fakePool();
     const onMaiaError = vi.fn();
@@ -128,6 +141,17 @@ describe('poolEngine.offer', () => {
     });
     expect(calls.analyse).toHaveBeenCalledTimes(2);
     expect(maia.policy.mock.calls[0]![0]).toHaveLength(2);
+  });
+
+  it("reads the gift at the opponent's rating and the reply at the player's", async () => {
+    const { pool } = forkPool();
+    const maia = fakeMaia(async () => [{ moves: { f8e8: 0.2 } }, { moves: { d5c7: 0.6 } }]);
+    await poolEngine(pool, { maia }).offer(FORK, { ...offerRequest, playerRating: 1650 });
+    const rating = toLichess(1200, null);
+    expect(maia.policy.mock.calls[0]![0]).toMatchObject([
+      { eloSelf: rating, eloOppo: 1650 },
+      { eloSelf: 1650, eloOppo: rating },
+    ]);
   });
 
   it('still offers the chance when Maia fails', async () => {

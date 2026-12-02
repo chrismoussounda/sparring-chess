@@ -28,6 +28,8 @@ export interface PlayRequest {
   /** The whole game, since Maia-3 reads the positions before the current one. */
   startFen: string;
   moves: string[];
+  /** The player's own Lichess-scale rating, when their games tell it; else the opponent's is used. */
+  playerRating?: number | null;
 }
 
 export interface OfferRequest extends Omit<PlayRequest, 'movetimeMs' | 'personality'> {
@@ -54,7 +56,10 @@ export function poolEngine(
   { maia, random = Math.random, onMaiaError }: PoolEngineDeps = {},
 ): PlayEngine {
   return {
-    play: async (fen, { elo, movetimeMs, personality, timeControl, startFen, moves }) => {
+    play: async (
+      fen,
+      { elo, movetimeMs, personality, timeControl, startFen, moves, playerRating },
+    ) => {
       if (personality === 'full') {
         return (await pool.analyse(fen, { limit: { movetimeMs } }, 'live')).bestMove;
       }
@@ -63,7 +68,7 @@ export function poolEngine(
           // Maia-3 learned from Lichess games, whose ratings run higher than chess.com's.
           const rating = toLichess(elo, timeClassOfControl(timeControl));
           const [policy] = await maia.policy([
-            { fen: startFen, moves, eloSelf: rating, eloOppo: rating },
+            { fen: startFen, moves, eloSelf: rating, eloOppo: playerRating ?? rating },
           ]);
           const move = policy && sampleHumanMove(policy.moves, random);
           if (move) return move;
@@ -73,7 +78,7 @@ export function poolEngine(
       }
       return playMove(pool, fen, { elo, movetimeMs, priority: 'live', random });
     },
-    offer: async (fen, { elo, level, choice, timeControl, startFen, moves }) => {
+    offer: async (fen, { elo, level, choice, timeControl, startFen, moves, playerRating }) => {
       const top = await pool.analyse(
         fen,
         { limit: { depth: OFFER_DEPTH }, multiPv: OFFER_LINES },
@@ -93,14 +98,15 @@ export function poolEngine(
         ),
       );
       const rating = toLichess(elo, timeClassOfControl(timeControl));
+      const player = playerRating ?? rating;
       const policies = maia
         ? await maia
             .policy([
-              { fen: startFen, moves, eloSelf: rating, eloOppo: rating },
+              { fen: startFen, moves, eloSelf: rating, eloOppo: player },
               ...band.map((line) => ({
                 fen: startFen,
                 moves: [...moves, line.pv[0]!],
-                eloSelf: rating,
+                eloSelf: player,
                 eloOppo: rating,
               })),
             ])

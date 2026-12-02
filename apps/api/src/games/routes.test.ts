@@ -109,6 +109,7 @@ function memoryGameRepo() {
     async profile(playerId) {
       return profiles.get(playerId) ?? null;
     },
+    playerRating: async () => null,
     async nextPuzzle(playerId, now, weakness) {
       return (
         puzzles(playerId)

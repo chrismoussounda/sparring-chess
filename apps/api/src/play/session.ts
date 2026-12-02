@@ -90,6 +90,8 @@ export interface SessionDeps {
   chances?: ((sessionId: string) => ChanceLog) | null;
   /** Fits the chances to a known player's record. */
   chanceChoice?: OpportunityChoice | null;
+  /** A known player's own Lichess-scale rating, for Maia. */
+  playerRating?: number | null;
 }
 
 export class PlaySession {
@@ -121,6 +123,7 @@ export class PlaySession {
     coach: SessionCoachDeps | null,
     chances: ((sessionId: string) => ChanceLog) | null,
     private readonly chanceChoice: OpportunityChoice | null,
+    private readonly playerRating: number | null,
   ) {
     this.log = chances?.(this.id) ?? null;
     this.random = random ?? Math.random;
@@ -135,7 +138,8 @@ export class PlaySession {
           human: coach.human && {
             model: coach.human,
             // Maia-3 learned from Lichess games, whose ratings run higher than chess.com's.
-            rating: toLichess(options.rating, timeClassOfControl(options.timeControl)),
+            rating:
+              playerRating ?? toLichess(options.rating, timeClassOfControl(options.timeControl)),
           },
         })
       : null;
@@ -168,6 +172,7 @@ export class PlaySession {
       deps.coach ?? null,
       deps.chances ?? null,
       deps.chanceChoice ?? null,
+      deps.playerRating ?? null,
     );
   }
 
@@ -403,6 +408,7 @@ export class PlaySession {
         timeControl: this.options.timeControl,
         startFen: this.options.startFen,
         moves: [...this.moves],
+        ...(this.playerRating !== null && { playerRating: this.playerRating }),
       });
     } catch {
       uci = null;
@@ -453,6 +459,7 @@ export class PlaySession {
         timeControl: this.options.timeControl,
         startFen: this.options.startFen,
         moves: [...this.moves],
+        ...(this.playerRating !== null && { playerRating: this.playerRating }),
       });
     } catch {
       return null;

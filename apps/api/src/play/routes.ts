@@ -1,7 +1,10 @@
 import { buildPuzzle, chanceChoice, type OpportunityChoice } from '@sparring/coach';
-import type { OpportunityRepo, PlayerRepo } from '@sparring/db';
+import type { OpportunityRepo, PlayerRatingRow, PlayerRepo } from '@sparring/db';
 import {
   clientMessageSchema,
+  TIME_CLASSES,
+  timeClassOfControl,
+  toLichess,
   type gameStartSchema,
   type PlayerProfile,
   type ServerMessage,
@@ -23,6 +26,7 @@ export interface PlayRoutesOptions {
     players: PlayerRepo;
     repo: PlayRepo;
     profile: (playerId: string) => Promise<PlayerProfile | null>;
+    rating?: (playerId: string, timeClass: string | null) => Promise<PlayerRatingRow | null>;
     /** Builds the puzzles of missed chances; without it they are only counted. */
     lines?: LineEngine | null;
   } | null;
@@ -112,6 +116,23 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     }
   };
 
+  const ratingFor = async (
+    playerId: string,
+    timeControl: z.output<typeof gameStartSchema>['timeControl'],
+  ): Promise<number | null> => {
+    if (!chances?.rating) return null;
+    try {
+      const row = await chances.rating(playerId, timeClassOfControl(timeControl));
+      if (!row) return null;
+      if (row.source === 'lichess') return row.rating;
+      const timeClass = TIME_CLASSES.find((c) => c === row.timeClass) ?? null;
+      return toLichess(row.rating, timeClass);
+    } catch (error) {
+      app.log.warn({ err: error }, "could not read the player's rating");
+      return null;
+    }
+  };
+
   app.addHook('onClose', () => store.clear());
 
   app.get('/ws/play', { websocket: true }, (socket, request) => {
@@ -138,10 +159,12 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     const start = async (message: z.output<typeof gameStartSchema>) => {
       if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
       const playerId = await playerOf(message.token);
-      const choice =
+      const [choice, playerRating] = await Promise.all([
         playerId && message.opportunity && message.opportunity !== 'off'
-          ? await choiceFor(playerId)
-          : null;
+          ? choiceFor(playerId)
+          : null,
+        playerId ? ratingFor(playerId, message.timeControl) : null,
+      ]);
       if (current) {
         store.remove(current);
         current = null;
@@ -156,6 +179,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
                 chanceLog(chances.repo, chances.lines ?? null, playerId, sessionId, app.log)
             : null,
         chanceChoice: choice,
+        playerRating,
       });
       if (typeof session === 'string') return send({ type: 'error', code: session });
       store.add(session, owner);
