@@ -82,6 +82,11 @@ const EASY_PROBABILITY = 0.25;
 const MEDIUM_PROBABILITY = 0.08;
 /** A move Maia almost never plays is hard to find whatever rule it follows. */
 const ENGINE_ONLY_PROBABILITY = 0.02;
+/**
+ * Maia spreads little weight over book moves outside the main one (1. Nf3 gets 2-5 % beside 1. e4),
+ * so a move that follows a named rule is held to a lower floor and is never worse than medium.
+ */
+const PRINCIPLE_ENGINE_ONLY_PROBABILITY = 0.01;
 
 /** What the player is shown: the human best move first, at most `limit` moves. */
 export function suggestionViews(suggestions: readonly HumanSuggestion[], limit = 3): Suggestion[] {
@@ -177,9 +182,9 @@ function openFile(fen: string, file: string): boolean {
   });
 }
 
-function difficultyOf(probability: number): Difficulty {
+function difficultyOf(probability: number, namedRule: boolean): Difficulty {
   if (probability >= EASY_PROBABILITY) return 'easy';
-  if (probability >= MEDIUM_PROBABILITY) return 'medium';
+  if (probability >= MEDIUM_PROBABILITY || namedRule) return 'medium';
   return 'advanced';
 }
 
@@ -207,7 +212,8 @@ export function humanSuggestions(input: HumanSuggestionsInput): HumanSuggestion[
     const principle = principleOf(input.fen, facts, position);
     const probability = input.humanProbabilities?.[uci];
     const known = input.humanProbabilities !== undefined;
-    const rare = known && (probability ?? 0) < ENGINE_ONLY_PROBABILITY;
+    const floor = principle ? PRINCIPLE_ENGINE_ONLY_PROBABILITY : ENGINE_ONLY_PROBABILITY;
+    const rare = known && (probability ?? 0) < floor;
     // Without a named rule, a move humans often play is still a natural one, not the engine's.
     const natural = (probability ?? 0) >= MEDIUM_PROBABILITY;
     const kind: SuggestionKind = motifs.length
@@ -216,7 +222,11 @@ export function humanSuggestions(input: HumanSuggestionsInput): HumanSuggestion[
         ? 'principle'
         : 'engine-only';
     const difficulty: Difficulty | undefined =
-      kind === 'engine-only' ? 'advanced' : known ? difficultyOf(probability ?? 0) : undefined;
+      kind === 'engine-only'
+        ? 'advanced'
+        : known
+          ? difficultyOf(probability ?? 0, kind === 'principle' && principle !== undefined)
+          : undefined;
     suggestions.push({
       uci,
       san: facts.san,

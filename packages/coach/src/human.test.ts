@@ -34,6 +34,25 @@ describe('humanSuggestions', () => {
     expect(result[2]).toMatchObject({ principle: 'develop', difficulty: 'medium' });
   });
 
+  it('rates a move that follows a named rule medium at worst, even when Maia rarely plays it', () => {
+    const result = humanSuggestions({
+      fen: START,
+      lines: startLines,
+      humanProbabilities: { e2e4: 0.63, d2d4: 0.25, g1f3: 0.015, h2h4: 0.001 },
+    });
+    expect(result.find((s) => s.san === 'Nf3')).toMatchObject({
+      kind: 'principle',
+      principle: 'develop',
+      difficulty: 'medium',
+    });
+    const rare = humanSuggestions({
+      fen: START,
+      lines: startLines,
+      humanProbabilities: { e2e4: 0.63, d2d4: 0.25, g1f3: 0.005 },
+    });
+    expect(rare.find((s) => s.san === 'Nf3')).toMatchObject({ kind: 'engine-only' });
+  });
+
   it('takes a wider margin when asked', () => {
     const sans = humanSuggestions({ fen: START, lines: startLines, marginCp: 50 }).map(
       (s) => s.san,
