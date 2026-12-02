@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Side } from '../chess/game.js';
+import type { Suggestion } from '../coach/human.js';
 import { coachToneSchema } from '../coach/settings.js';
 import type { Phase } from '../chess/structure.js';
 import type { MoveClass } from '../eval/classify.js';
@@ -91,6 +92,8 @@ export interface MoveView {
   clockMs: number | null;
   note: MoveNote | null;
   explanation: MoveExplanation | null;
+  /** Near-best moves for a human, the human best move first. */
+  suggestions: Suggestion[];
 }
 
 export interface MistakeView {

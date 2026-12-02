@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { suggestionSchema } from '../coach/human.js';
 import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
 import { MOVE_CLASSES } from '../eval/classify.js';
 import { SUPPORTED_LANGUAGES } from '../i18n.js';
@@ -92,6 +93,8 @@ export const moveReviewSchema = z.object({
   accuracy: z.number(),
   best: uci.nullable(),
   bestSan: z.string().nullable(),
+  /** Near-best moves for a human, the human best move first. */
+  suggestions: z.array(suggestionSchema).default([]),
 });
 export type MoveReview = z.infer<typeof moveReviewSchema>;
 
