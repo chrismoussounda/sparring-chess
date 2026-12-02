@@ -333,6 +333,9 @@ function Builder({ color, username }: { color: RepertoireColor; username: string
           onPrepare={(next) => goTo(next)}
         />
         <ImportPanel color={color} onImported={reload} />
+        <Link to="/openings/traps" search={{ side: 'set' }} className={`${button} text-center`}>
+          {t('traps.link')}
+        </Link>
       </aside>
     </main>
   );

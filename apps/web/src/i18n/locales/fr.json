@@ -790,5 +790,31 @@
     "plan": "Plan :",
     "structure": "Structure :",
     "watch": "Attention :"
+  },
+  "traps": {
+    "title": "Pièges d’ouverture",
+    "link": "Pièges d’ouverture",
+    "intro": "De courtes lignes où un coup qui semble naturel perd tout de suite. Tends chaque piège toi-même, puis apprends à l’éviter.",
+    "repertoire": "Mon répertoire",
+    "setBy": {
+      "white": "Tendu par les Blancs",
+      "black": "Tendu par les Noirs"
+    },
+    "sides": {
+      "set": "Le tendre",
+      "avoid": "L’éviter"
+    },
+    "side": "Ton camp",
+    "play": "Joue {{move}}.",
+    "critical": "Attention : le coup naturel ici tombe dans le piège. Trouve un coup sûr.",
+    "notThis": "Pas celui-là. Trouve le coup sûr.",
+    "showSafe": "Montrer le coup sûr",
+    "avoided": "Bien joué : {{move}} évite le piège.",
+    "fell": "{{move}} tombe dans le piège. Regarde la punition.",
+    "done": "Le piège a fonctionné : c’est toute la ligne.",
+    "idea": "L’idée :",
+    "lesson": "La leçon :",
+    "again": "Recommencer",
+    "all": "Tous les pièges"
   }
 }

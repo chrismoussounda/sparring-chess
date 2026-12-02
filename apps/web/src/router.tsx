@@ -7,8 +7,10 @@ import { HomePage } from './routes/HomePage.js';
 import { OpeningsPage } from './routes/OpeningsPage.js';
 import { PlayerPage } from './routes/PlayerPage.js';
 import { isWeaknessKind } from './players/weakness.js';
+import type { TrapSide } from './openings/trap.js';
 import { PlayPage } from './routes/PlayPage.js';
 import { PuzzlesPage } from './routes/PuzzlesPage.js';
+import { TrapsPage } from './routes/TrapsPage.js';
 import { WeaknessPage } from './routes/WeaknessPage.js';
 
 const rootRoute = createRootRoute({
@@ -40,6 +42,15 @@ const routeTree = rootRoute.addChildren([
     ): { color: RepertoireColor; mode: DrillMode } => ({
       color: search.color === 'black' ? 'black' : 'white',
       mode: search.mode === 'learn' ? 'learn' : 'review',
+    }),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/openings/traps',
+    component: TrapsPage,
+    validateSearch: (search: Record<string, unknown>): { id?: string; side: TrapSide } => ({
+      ...(typeof search.id === 'string' ? { id: search.id } : {}),
+      side: search.side === 'avoid' ? 'avoid' : 'set',
     }),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/u/$username', component: PlayerPage }),

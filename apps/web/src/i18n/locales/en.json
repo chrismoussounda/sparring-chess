@@ -790,5 +790,31 @@
     "plan": "Plan:",
     "structure": "Structure:",
     "watch": "Watch out:"
+  },
+  "traps": {
+    "title": "Opening traps",
+    "link": "Opening traps",
+    "intro": "Short lines where one natural-looking move loses at once. Set each trap yourself, then learn to step around it.",
+    "repertoire": "My repertoire",
+    "setBy": {
+      "white": "Set by White",
+      "black": "Set by Black"
+    },
+    "sides": {
+      "set": "Set it",
+      "avoid": "Avoid it"
+    },
+    "side": "Your side",
+    "play": "Play {{move}}.",
+    "critical": "Careful: the natural move here falls into the trap. Find a safe move.",
+    "notThis": "Not that one. Find the safe move.",
+    "showSafe": "Show the safe move",
+    "avoided": "Well done: {{move}} steps around the trap.",
+    "fell": "{{move}} falls into the trap. Watch the punishment.",
+    "done": "Trap sprung: that is the whole line.",
+    "idea": "The idea:",
+    "lesson": "The lesson:",
+    "again": "Try again",
+    "all": "All traps"
   }
 }
