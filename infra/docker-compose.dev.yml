@@ -30,6 +30,29 @@ services:
       timeout: 3s
       retries: 10
 
+  maia3:
+    build: ../services/maia3
+    image: sparring-maia3
+    environment:
+      MAIA3_MODEL: ${MAIA3_MODEL:-maia3-5m}
+      MAIA3_THREADS: ${MAIA3_THREADS:-1}
+    ports:
+      - '8100:8000'
+    volumes:
+      - maia3models:/root/.cache/huggingface
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   pgdata:
   redisdata:
+  maia3models:
