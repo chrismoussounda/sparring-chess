@@ -113,7 +113,9 @@
       "on": "De temps en temps, l’adversaire se trompe et t’offre une occasion. À la fin, tu vois combien tu en as saisi.",
       "hint": "Pareil, et un signal te prévient quand une occasion est sur l’échiquier."
     },
-    "beginnerGifts": "Des cadeaux plus gros, pour débuter"
+    "beginnerGifts": "Des cadeaux plus gros, pour débuter",
+    "blunderCheck": "Vérification anti-gaffe",
+    "blunderCheckHint": "Avant chacun de tes coups, repère les échecs, prises et menaces de l’adversaire."
   },
   "openings": {
     "italian": "Partie italienne",
@@ -698,7 +700,8 @@
     },
     "focus": "Entraînement : {{name}}",
     "all": "Toutes tes erreurs",
-    "noneFocus": "Rien à travailler là-dessus pour l’instant."
+    "noneFocus": "Rien à travailler là-dessus pour l’instant.",
+    "think": "Réfléchir pas à pas"
   },
   "repertoire": {
     "title": "Ouvertures",
@@ -916,7 +919,8 @@
     "none": "Aucune occasion dans cette partie.",
     "total_one": "Je t’ai offert 1 occasion : tu en as saisi {{taken}}.",
     "total_other": "Je t’ai offert {{count}} occasions : tu en as saisi {{taken}}.",
-    "missed": "Après {{move}}, {{reply}} gagnait."
+    "missed": "Après {{move}}, {{reply}} gagnait.",
+    "think": "Réfléchir pas à pas"
   },
   "chanceStats": {
     "title": "Occasions saisies",
@@ -949,6 +953,82 @@
       "best": "Le meilleur coup était {{best}}."
     },
     "then": "Avant ({{date}})",
-    "now": "Maintenant"
+    "now": "Maintenant",
+    "help": "Réfléchir pas à pas d’abord",
+    "walk": "Revoir pas à pas",
+    "helped": "Trouvé avec la routine de réflexion : ça reviendra un peu plus tôt."
+  },
+  "thinking": {
+    "title": "Réfléchir pas à pas",
+    "stepOf": "Étape {{n}} sur {{total}}",
+    "close": "Fermer",
+    "skip": "Passer",
+    "check": "Vérifier",
+    "next": "Étape suivante",
+    "finish": "Terminer",
+    "back": "Retour",
+    "full": "Faire toute la routine",
+    "found_one": "Tu en as trouvé {{found}} sur {{count}}.",
+    "found_other": "Tu en as trouvé {{found}} sur {{count}}.",
+    "none": "Exact : il n’y avait rien à trouver.",
+    "noneHere": "Il n’y avait rien à trouver ici.",
+    "steps": {
+      "change": {
+        "title": "Qu’a changé son dernier coup ?",
+        "text": "Touche tes pièces que son dernier coup attaque ou affaiblit."
+      },
+      "forcing": {
+        "title": "Échecs, prises, menaces",
+        "text": "Choisis les échecs, les prises et les menaces, les tiens et les siens.",
+        "mine": "Toi",
+        "theirs": "Lui, si c’était à son tour"
+      },
+      "loose": {
+        "title": "Quelles pièces sont en prise ?",
+        "text": "Touche tes pièces non défendues, et toute pièce ou tout pion plus attaqué que défendu."
+      },
+      "plan": {
+        "title": "Quelle est ta plus mauvaise pièce ?",
+        "text": "Touche la pièce qui sert le moins. L’améliorer est souvent un bon plan."
+      },
+      "candidates": {
+        "title": "Deux ou trois coups candidats",
+        "text": "Joue jusqu’à 3 coups sur l’échiquier. Je cherche la meilleure réponse à chacun."
+      }
+    },
+    "plan": {
+      "right": "Oui, c’est la pièce qui a le moins de coups.",
+      "wrong": "Une autre pièce a moins de coups : celle en vert.",
+      "next": "Cherche un coup qui la remet dans le jeu."
+    },
+    "candidates": {
+      "checking": "vérification…",
+      "ready": "vérifié",
+      "good": "bon",
+      "playable": "jouable",
+      "bad": "perd trop",
+      "unknown": "impossible à vérifier",
+      "best": "Le meilleur coup était {{move}}."
+    },
+    "reminder": {
+      "title": "Tu connais la routine. Avant de jouer :",
+      "text": "Tes dernières séances se sont bien passées, alors voici juste un rappel.",
+      "ok": "C’est noté"
+    },
+    "summary": {
+      "title": "Ton bilan",
+      "skipped": "passée",
+      "score": "{{percent}} %",
+      "text": "Les étapes que tu passes ou rates reviendront en premier la prochaine fois."
+    }
+  },
+  "blunderCheck": {
+    "title": "Avant de jouer {{move}}",
+    "text": "Parmi ses réponses, lesquelles sont des échecs, des prises ou des menaces ?",
+    "play": "Jouer {{move}}",
+    "other": "Choisir un autre coup",
+    "found_one": "Tu as trouvé {{found}} réponse forcée sur {{count}}.",
+    "found_other": "Tu as trouvé {{found}} réponses forcées sur {{count}}.",
+    "none": "Aucune réponse forcée : ça a l’air sûr."
   }
 }
