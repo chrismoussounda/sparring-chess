@@ -17,6 +17,15 @@ describe('toGameStart', () => {
     expect(start?.moves).toEqual(['d2d4', 'd7d5', 'g1f3', 'g8f6', 'c1f4']);
   });
 
+  it('asks for chances only when the player wants them', () => {
+    const start = toGameStart({
+      ...DEFAULT_SETTINGS,
+      opportunity: 'hint',
+      opportunityLevel: 'beginner',
+    });
+    expect(start).toMatchObject({ opportunity: 'hint', opportunityLevel: 'beginner' });
+  });
+
   it('refuses an invalid FEN', () => {
     expect(toGameStart({ ...DEFAULT_SETTINGS, start: { kind: 'fen', fen: 'nope' } })).toBeNull();
   });

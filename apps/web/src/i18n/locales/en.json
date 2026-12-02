@@ -99,7 +99,19 @@
     "invalidFen": "This FEN is not a valid position.",
     "takebacks": "Allow takebacks",
     "play": "Play",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "opportunity": "Chances",
+    "opportunities": {
+      "off": "Off",
+      "on": "On",
+      "hint": "With a cue"
+    },
+    "opportunityHints": {
+      "off": "The opponent plays its normal game.",
+      "on": "Now and then the opponent slips and hands you a chance. At the end you see how many you took.",
+      "hint": "The same, and a cue tells you when a chance is on the board."
+    },
+    "beginnerGifts": "Bigger gifts, for beginners"
   },
   "openings": {
     "italian": "Italian Game",
@@ -894,5 +906,12 @@
     "showEngine": "Show the computer’s move",
     "engineNote": "{{move}} is the computer’s choice; at your level, {{human}} is just as good and easier to play.",
     "engineOnly": "{{move}} is the computer’s choice, a hard move to find at your level."
+  },
+  "chances": {
+    "cue": "Something just changed… look closely.",
+    "none": "No chance came up this game.",
+    "total_one": "I gave you 1 chance: you took {{taken}}.",
+    "total_other": "I gave you {{count}} chances: you took {{taken}}.",
+    "missed": "After {{move}}, {{reply}} won."
   }
 }

@@ -99,7 +99,19 @@
     "invalidFen": "Cette FEN ne décrit pas une position valide.",
     "takebacks": "Autoriser les reprises",
     "play": "Jouer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "opportunity": "Occasions",
+    "opportunities": {
+      "off": "Non",
+      "on": "Oui",
+      "hint": "Avec un signal"
+    },
+    "opportunityHints": {
+      "off": "L’adversaire joue normalement.",
+      "on": "De temps en temps, l’adversaire se trompe et t’offre une occasion. À la fin, tu vois combien tu en as saisi.",
+      "hint": "Pareil, et un signal te prévient quand une occasion est sur l’échiquier."
+    },
+    "beginnerGifts": "Des cadeaux plus gros, pour débuter"
   },
   "openings": {
     "italian": "Partie italienne",
@@ -894,5 +906,12 @@
     "showEngine": "Voir le coup de l’ordinateur",
     "engineNote": "{{move}} est le choix de l’ordinateur ; à ton niveau, {{human}} vaut autant et se joue plus facilement.",
     "engineOnly": "{{move}} est le choix de l’ordinateur, un coup difficile à trouver à ton niveau."
+  },
+  "chances": {
+    "cue": "Quelque chose vient de changer… regarde bien.",
+    "none": "Aucune occasion dans cette partie.",
+    "total_one": "Je t’ai offert 1 occasion : tu en as saisi {{taken}}.",
+    "total_other": "Je t’ai offert {{count}} occasions : tu en as saisi {{taken}}.",
+    "missed": "Après {{move}}, {{reply}} gagnait."
   }
 }

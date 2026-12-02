@@ -3,6 +3,7 @@ import {
   MAX_RATING,
   MIN_RATING,
   OPENINGS,
+  OPPORTUNITY_MODES,
   PERSONALITIES,
   STRENGTH_PRESETS,
   TIME_CONTROL_PRESETS,
@@ -248,6 +249,38 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
                     <p className="text-sm text-red-600">{t('newGame.invalidFen')}</p>
                   )}
                 </>
+              )}
+            </Field>
+
+            <Field label={t('newGame.opportunity')}>
+              <div className="grid grid-cols-3 gap-2">
+                {OPPORTUNITY_MODES.map((opportunity) => (
+                  <button
+                    key={opportunity}
+                    type="button"
+                    className={`${choice} px-1`}
+                    aria-pressed={settings.opportunity === opportunity}
+                    onClick={() => set({ opportunity })}
+                  >
+                    {t(`newGame.opportunities.${opportunity}`)}
+                  </button>
+                ))}
+              </div>
+              <p className="text-sm text-stone-600 dark:text-stone-400">
+                {t(`newGame.opportunityHints.${settings.opportunity}`)}
+              </p>
+              {settings.opportunity !== 'off' && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={settings.opportunityLevel === 'beginner'}
+                    onChange={(e) =>
+                      set({ opportunityLevel: e.target.checked ? 'beginner' : 'normal' })
+                    }
+                    className="size-4 accent-stone-900 dark:accent-stone-100"
+                  />
+                  {t('newGame.beginnerGifts')}
+                </label>
               )}
             </Field>
 

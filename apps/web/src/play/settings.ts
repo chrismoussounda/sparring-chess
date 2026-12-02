@@ -6,6 +6,8 @@ import {
   TIME_CONTROL_PRESETS,
   type CoachSettings,
   type GameStart,
+  type OpportunityLevel,
+  type OpportunityMode,
   type Personality,
   type TimeControl,
   type TimeControlPreset,
@@ -24,6 +26,8 @@ export interface NewGameSettings {
   customIncrement: number;
   start: StartPosition;
   takebacks: boolean;
+  opportunity: OpportunityMode;
+  opportunityLevel: OpportunityLevel;
 }
 
 export const DEFAULT_SETTINGS: NewGameSettings = {
@@ -35,6 +39,8 @@ export const DEFAULT_SETTINGS: NewGameSettings = {
   customIncrement: 5,
   start: { kind: 'standard' },
   takebacks: true,
+  opportunity: 'off',
+  opportunityLevel: 'normal',
 };
 
 const STORAGE_KEY = 'sparring.newGame';
@@ -78,6 +84,10 @@ export function toGameStart(settings: NewGameSettings, coach?: CoachSettings): G
     rating: clampRating(settings.rating),
     personality: settings.personality,
     timeControl: timeControlOf(settings),
+    ...(settings.opportunity !== 'off' && {
+      opportunity: settings.opportunity,
+      opportunityLevel: settings.opportunityLevel,
+    }),
   };
   const { start } = settings;
   if (start.kind === 'standard') return base;

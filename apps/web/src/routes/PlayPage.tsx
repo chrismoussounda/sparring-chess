@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { Board } from '../components/board/Board.js';
+import { ChanceTracker } from '../components/ChanceTracker.js';
 import { CoachPanel } from '../components/CoachPanel.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
@@ -163,6 +164,13 @@ export function PlayPage() {
 
   // After the engine answers, the player's own last move is still the one worth reviewing.
   const selectedReview = state.reviews[derived.ply] ?? state.reviews[derived.ply - 1];
+  const openChance = state.opportunities.at(-1);
+  const cue =
+    game.opportunity === 'hint' &&
+    !over &&
+    playerToMove &&
+    openChance?.taken === null &&
+    openChance.ply === state.moves.length;
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-2 px-4 py-3">
       <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
@@ -220,6 +228,11 @@ export function PlayPage() {
               t('engine.thinking')
             )}
           </p>
+          {cue && (
+            <p className="rounded-md border border-amber-400 px-3 py-2 text-sm text-amber-800 dark:border-amber-600 dark:text-amber-300">
+              {t('chances.cue')}
+            </p>
+          )}
           {errorText && (
             <p role="alert" className="text-sm text-red-600">
               {errorText}
@@ -230,6 +243,7 @@ export function PlayPage() {
             <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
           )}
           {over && <GameSummary reviews={Object.values(state.reviews)} />}
+          {over && game.opportunity !== 'off' && <ChanceTracker chances={state.opportunities} />}
           {over && hints.used > 0 && (
             <p className="text-sm text-stone-500">{t('hints.used', { count: hints.used })}</p>
           )}
