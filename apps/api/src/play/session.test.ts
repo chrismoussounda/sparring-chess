@@ -23,6 +23,7 @@ function setup(
   engine = fakeEngine(),
   random = () => 0.5,
   chances?: SessionDeps['chances'],
+  chanceChoice?: SessionDeps['chanceChoice'],
 ) {
   const session = PlaySession.create(
     {
@@ -34,7 +35,7 @@ function setup(
       moves: [],
       ...options,
     },
-    { engine, random, chances },
+    { engine, random, chances, chanceChoice },
   );
   if (typeof session === 'string') throw new Error(session);
   const messages: ServerMessage[] = [];
@@ -141,6 +142,15 @@ describe('PlaySession opportunities', () => {
     session.handle({ type: 'takeback' });
     expect(log.truncate).toHaveBeenLastCalledWith(2);
     expect(log.answered).toHaveBeenLastCalledWith(2, null);
+  });
+
+  it("asks for chances fitted to the player's record", async () => {
+    const engine = giftEngine();
+    const choice = { themeWeights: { fork: 3 }, findTarget: 0.5 };
+    const { session } = setup({ opportunity: 'on' }, engine, () => 0, undefined, choice);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(engine.offer).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ choice }));
   });
 
   it('forgets a chance that a takeback removes', async () => {

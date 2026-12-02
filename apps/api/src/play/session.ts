@@ -22,7 +22,13 @@ import {
   type Side,
   type TimeControl,
 } from '@sparring/shared';
-import { tookOpportunity, type Coach, type HumanModel, type Opportunity } from '@sparring/coach';
+import {
+  tookOpportunity,
+  type Coach,
+  type HumanModel,
+  type Opportunity,
+  type OpportunityChoice,
+} from '@sparring/coach';
 import { COACH_OFF, type CoachSettings } from '@sparring/shared';
 import type { Chess } from 'chess.js';
 import type { z } from 'zod';
@@ -82,6 +88,8 @@ export interface SessionDeps {
   random?: () => number;
   coach?: SessionCoachDeps | null;
   chances?: ((sessionId: string) => ChanceLog) | null;
+  /** Fits the chances to a known player's record. */
+  chanceChoice?: OpportunityChoice | null;
 }
 
 export class PlaySession {
@@ -112,6 +120,7 @@ export class PlaySession {
     random: (() => number) | undefined,
     coach: SessionCoachDeps | null,
     chances: ((sessionId: string) => ChanceLog) | null,
+    private readonly chanceChoice: OpportunityChoice | null,
   ) {
     this.log = chances?.(this.id) ?? null;
     this.random = random ?? Math.random;
@@ -158,6 +167,7 @@ export class PlaySession {
       deps.random,
       deps.coach ?? null,
       deps.chances ?? null,
+      deps.chanceChoice ?? null,
     );
   }
 
@@ -439,6 +449,7 @@ export class PlaySession {
       return await this.engine.offer(fen, {
         elo: this.options.rating,
         level: this.options.opportunityLevel ?? 'normal',
+        ...(this.chanceChoice && { choice: this.chanceChoice }),
         timeControl: this.options.timeControl,
         startFen: this.options.startFen,
         moves: [...this.moves],

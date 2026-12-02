@@ -1,5 +1,11 @@
+import { chanceChoice, type OpportunityChoice } from '@sparring/coach';
 import type { OpportunityRepo, PlayerRepo } from '@sparring/db';
-import { clientMessageSchema, type gameStartSchema, type ServerMessage } from '@sparring/shared';
+import {
+  clientMessageSchema,
+  type gameStartSchema,
+  type PlayerProfile,
+  type ServerMessage,
+} from '@sparring/shared';
 import type { z } from 'zod';
 import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
 import { hashToken } from '../players/repo.js';
@@ -12,8 +18,15 @@ export interface PlayRoutesOptions {
   store: SessionStore;
   coach: Omit<SessionCoachDeps, 'subject'> | null;
   /** Keeps the chances of players who send their device token. */
-  chances?: { players: PlayerRepo; repo: OpportunityRepo } | null;
+  chances?: {
+    players: PlayerRepo;
+    repo: OpportunityRepo;
+    profile: (playerId: string) => Promise<PlayerProfile | null>;
+  } | null;
 }
+
+/** Answered chances read to fit the next ones. */
+const HISTORY_LIMIT = 50;
 
 function chanceLog(
   repo: OpportunityRepo,
@@ -59,6 +72,20 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     }
   };
 
+  const choiceFor = async (playerId: string): Promise<OpportunityChoice | null> => {
+    if (!chances) return null;
+    try {
+      const [profile, history] = await Promise.all([
+        chances.profile(playerId),
+        chances.repo.history(playerId, HISTORY_LIMIT),
+      ]);
+      return chanceChoice(profile?.missedMotifs ?? [], history);
+    } catch (error) {
+      app.log.warn({ err: error }, "could not read the player's chances");
+      return null;
+    }
+  };
+
   app.addHook('onClose', () => store.clear());
 
   app.get('/ws/play', { websocket: true }, (socket, request) => {
@@ -85,6 +112,10 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     const start = async (message: z.output<typeof gameStartSchema>) => {
       if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
       const playerId = await playerOf(message.token);
+      const choice =
+        playerId && message.opportunity && message.opportunity !== 'off'
+          ? await choiceFor(playerId)
+          : null;
       if (current) {
         store.remove(current);
         current = null;
@@ -97,6 +128,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
           chances && playerId
             ? (sessionId) => chanceLog(chances.repo, playerId, sessionId, app.log)
             : null,
+        chanceChoice: choice,
       });
       if (typeof session === 'string') return send({ type: 'error', code: session });
       store.add(session, owner);

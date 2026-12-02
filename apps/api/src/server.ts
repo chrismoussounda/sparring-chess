@@ -9,7 +9,7 @@ import {
 } from '@sparring/db';
 import { EnginePool, Maia3Client } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
-import { QUEUES } from '@sparring/shared';
+import { QUEUES, type PlayerProfile } from '@sparring/shared';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
@@ -26,6 +26,8 @@ const analysisQueue = new Queue(QUEUES.analysis, { connection: { url: config.RED
 // One queued job per player; removing finished jobs frees the id for the next one.
 const once = { removeOnComplete: true, removeOnFail: true };
 const players = playerRepo(db);
+const games = gameRepo(db);
+const opportunities = opportunityRepo(db);
 
 let pool: EnginePool | null = null;
 let engineError: unknown = null;
@@ -100,7 +102,7 @@ const app = await buildApp(
       chesscomExists: async (username) => !!(await chesscomPlayer(fetch, username)),
     },
     games: {
-      games: gameRepo(db),
+      games,
       players,
       coach: { service: coach, summariesPerDay: config.COACH_SUMMARIES_PER_DAY },
       jobs: {
@@ -120,7 +122,11 @@ const app = await buildApp(
       explorer: lichessExplorer,
       positions: positionIndex(db),
     },
-    chances: { players, repo: opportunityRepo(db) },
+    chances: {
+      players,
+      repo: opportunities,
+      profile: (playerId) => games.profile(playerId) as Promise<PlayerProfile | null>,
+    },
   },
   {
     logger: {

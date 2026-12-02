@@ -1,6 +1,6 @@
 import type { Opportunity } from '@sparring/coach';
 import type { OfferedOpportunity, OpportunityRepo } from '@sparring/db';
-import type { ServerMessage } from '@sparring/shared';
+import type { PlayerProfile, ServerMessage } from '@sparring/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { buildApp, type AppDeps } from '../app.js';
@@ -148,11 +148,16 @@ describe('WS /ws/play', () => {
       offered: async (chance) => void saved.push(chance),
       answered: async () => {},
       truncate: async () => {},
+      history: async () => [],
     };
     // The session offers a chance on most moves, not all.
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const gifting: PlayEngine = { ...engine, play: async () => 'd7d5', offer: async () => gift };
-    const { open } = await connect(gifting, new SessionStore(), { players, repo });
+    const { open } = await connect(gifting, new SessionStore(), {
+      players,
+      repo,
+      profile: async () => null,
+    });
     const client = await open();
     client.send({ ...start, opportunity: 'on', token: 'secret' });
     await client.next();
@@ -162,6 +167,39 @@ describe('WS /ws/play', () => {
     expect(saved).toMatchObject([
       { playerId: 'p1', ply: 2, offeredMove: 'd7d5', expectedReply: 'e4d5', level: 'normal' },
     ]);
+    client.ws.terminate();
+  });
+
+  it("fits a known player's chances to their record", async () => {
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const history = vi.fn(async () =>
+      Array.from({ length: 3 }, () => ({ theme: 'fork', taken: false })),
+    );
+    const repo: OpportunityRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      history,
+    };
+    const profile = async () => ({ missedMotifs: [{ motif: 'pin', count: 4 }] }) as PlayerProfile;
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const offer = vi.fn<PlayEngine['offer']>(async () => null);
+    const { open } = await connect({ ...engine, offer }, new SessionStore(), {
+      players,
+      repo,
+      profile,
+    });
+    const client = await open();
+    client.send({ ...start, opportunity: 'on', token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    while ((await client.next()).type !== 'engine.move');
+    expect(history).toHaveBeenCalledWith('p1', 50);
+    expect(offer.mock.calls[0]?.[1].choice).toEqual({
+      themeWeights: { pin: 3, fork: 1.5 },
+      findTarget: 0.6,
+    });
     client.ws.terminate();
   });
 });
