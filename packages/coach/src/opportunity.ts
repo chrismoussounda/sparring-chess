@@ -70,9 +70,9 @@ export function findOpportunities(input: OpportunityInput): Opportunity[] {
     const facts = moveFacts(input.fen, candidate.uci);
     if (!facts) continue;
     const after = afterMove(input.fen, candidate.uci);
-    const motifs = chanceMotifs(input.fen, candidate.uci, best.moves);
-    const theme = motifs.find(isIdeaMotif) ?? (motifs.includes('mate') ? 'mate' : undefined);
-    if (!theme) continue;
+    const chance = chanceMotifs(input.fen, candidate.uci, best.moves);
+    if (!chance) continue;
+    const { motifs, theme } = chance;
     const findProbability = candidate.findProbabilities?.[reply];
     found.push({
       uci: candidate.uci,
@@ -131,13 +131,25 @@ function afterMove(fen: string, uci: string): string {
   return chess.fen();
 }
 
-/** Tagged as Lichess tags a puzzle: the opponent's move sets it, the player solves it. */
-function chanceMotifs(fen: string, offered: string, replies: readonly string[]): Motif[] {
-  const plies = Math.min(replies.length, CHANCE_PLIES);
-  const odd = plies % 2 === 1 ? plies : plies - 1;
-  try {
-    return cook(puzzleLine(fen, [offered, ...replies.slice(0, odd)]));
-  } catch {
-    return [];
+/**
+ * Tagged as Lichess tags a puzzle: the opponent's move sets it, the player solves it. The shortest
+ * line that names an idea wins: a longer engine line runs past the gain and gets tagged by what
+ * follows (a capture answered by a check reads as `defensiveMove`).
+ */
+function chanceMotifs(
+  fen: string,
+  offered: string,
+  replies: readonly string[],
+): { motifs: Motif[]; theme: Motif } | null {
+  for (let plies = 1; plies <= Math.min(replies.length, CHANCE_PLIES); plies += 2) {
+    let motifs: Motif[];
+    try {
+      motifs = cook(puzzleLine(fen, [offered, ...replies.slice(0, plies)]));
+    } catch {
+      return null;
+    }
+    const theme = motifs.find(isIdeaMotif) ?? (motifs.includes('mate') ? 'mate' : undefined);
+    if (theme) return { motifs, theme };
   }
+  return null;
 }

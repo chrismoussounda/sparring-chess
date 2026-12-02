@@ -37,6 +37,18 @@ describe('findOpportunities', () => {
     expect(chance!.gain).toBeGreaterThan(20);
   });
 
+  it('tags the shortest line, before the engine line runs past the gain', () => {
+    // After 11. Bd4, 11...a5 leaves the h8 rook to Bxh8; the engine line goes on Qe4+ Kf1.
+    const [chance] = findOpportunities({
+      fen: 'r1b1k1nr/pp1ppp1p/6p1/8/2qBP3/2P5/P1P2PPP/1R1QK2R b Kkq - 3 11',
+      bestScore: { cp: -50 },
+      candidates: [
+        { uci: 'a7a5', replies: [{ moves: ['d4h8', 'c4e4', 'e1f1'], score: { cp: 250 } }] },
+      ],
+    });
+    expect(chance).toMatchObject({ replySan: 'Bxh8', theme: 'hangingPiece' });
+  });
+
   it('keeps outright blunders for the beginner level', () => {
     const input = {
       fen: FEN,
