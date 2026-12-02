@@ -1,6 +1,10 @@
-import type { PlayerRepo, RepertoireRepo } from '@sparring/db';
+import type { PlayerRepo, PositionIndex, RepertoireRepo } from '@sparring/db';
 import {
+  bookExit,
+  bookQuerySchema,
+  bookSummary,
   drillAnswerSchema,
+  gamesIn,
   drillCounts,
   drillGrade,
   drillQuerySchema,
@@ -17,7 +21,9 @@ import {
   repertoireLineSchema,
   repertoireRemoveSchema,
   unreachableMoves,
+  type BookView,
   type CardMove,
+  type GameBookView,
   type DrillAnswerResponse,
   type ExplorerPosition,
   type RepertoireColor,
@@ -36,6 +42,7 @@ export interface RepertoireDeps {
   repo: RepertoireRepo;
   players: PlayerRepo;
   explorer: LichessExplorer | null;
+  positions: Pick<PositionIndex, 'openings'>;
 }
 
 const coverageQuerySchema = z.object({
@@ -47,6 +54,7 @@ const keyOf = (move: { position: string; uci: string }) => `${move.position}|${m
 const START = positionKey('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
 /** Explorer lookups per drill request: the queue is one request at a time, so keep it short. */
 const MAX_DRILL_LOOKUPS = 12;
+const BOOK_GAMES = 300;
 
 /** Opponent positions with several prepared replies, nearest to the start first. */
 function branchingPositions(moves: readonly RepertoireMove[]) {
@@ -132,6 +140,50 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       black: drillCounts(await cardMoves(playerId, 'black'), now),
     };
     return due;
+  });
+
+  app.get('/repertoire/book', async (request, reply) => {
+    const playerId = await tokenPlayer(deps.players, request);
+    if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
+    const repertoire = {
+      white: await repo.moves(playerId, 'white'),
+      black: await repo.moves(playerId, 'black'),
+    };
+    const games = await deps.positions.openings({ playerId, limit: BOOK_GAMES });
+    const view: BookView = {
+      openings: bookSummary(
+        games.flatMap((game) => {
+          const exit = bookExit(game.color, game.positions, repertoire[game.color]);
+          return exit ? [{ color: game.color, openingName: game.openingName, exit }] : [];
+        }),
+      ),
+    };
+    return view;
+  });
+
+  app.get('/repertoire/book/:gameId', async (request, reply) => {
+    const playerId = await tokenPlayer(deps.players, request);
+    if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
+    const params = z.object({ gameId: z.uuid() }).safeParse(request.params);
+    const query = bookQuerySchema.safeParse(request.query);
+    if (!params.success || !query.success) return reply.code(400).send({ error: 'invalid query' });
+    const [game] = await deps.positions.openings({ gameId: params.data.gameId });
+    if (!game || game.playerId !== playerId) return reply.code(404).send({ error: 'unknown game' });
+    const exit = bookExit(game.color, game.positions, await repo.moves(playerId, game.color));
+    let theory: GameBookView['theory'] = null;
+    if (exit?.played && deps.explorer) {
+      const stats = await deps.explorer
+        .position({ db: 'lichess', fen: `${exit.position} 0 1`, rating: query.data.rating })
+        .catch(() => null);
+      if (stats) {
+        const total = gamesIn(stats);
+        const played = stats.moves.find((move) => move.uci === exit.played!.uci);
+        const games = played ? gamesIn(played) : 0;
+        theory = { games, share: total > 0 ? games / total : 0 };
+      }
+    }
+    const view: GameBookView = { color: game.color, exit, theory };
+    return view;
   });
 
   app.get('/repertoire/:color/drill', async (request, reply) => {

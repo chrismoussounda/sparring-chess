@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { gamePositions, games } from '../schema/games.js';
 
@@ -24,6 +24,14 @@ export interface PlayerMoveRow {
   lastPlayedAt: Date;
 }
 
+export interface GameOpening {
+  gameId: string;
+  playerId: string;
+  color: 'white' | 'black';
+  openingName: string | null;
+  positions: IndexedPosition[];
+}
+
 export interface PositionIndex {
   unindexedGames(limit: number): Promise<UnindexedGame[]>;
   savePositions(game: UnindexedGame, positions: IndexedPosition[]): Promise<void>;
@@ -32,6 +40,10 @@ export interface PositionIndex {
     position: string,
     color?: 'white' | 'black',
   ): Promise<PlayerMoveRow[]>;
+  /** The indexed opening plies of the player's latest games, or of one game. */
+  openings(
+    filter: { playerId: string; limit: number } | { gameId: string },
+  ): Promise<GameOpening[]>;
 }
 
 const resultCount = (result: string) =>
@@ -89,5 +101,47 @@ export function positionIndex(db: Db): PositionIndex {
         )
         .groupBy(gamePositions.moveUci)
         .orderBy(sql`count(*) desc`, asc(gamePositions.moveUci)),
+
+    async openings(filter) {
+      const rows = await db
+        .select({
+          gameId: games.id,
+          playerId: games.playerId,
+          color: games.myColor,
+          openingName: games.openingName,
+        })
+        .from(games)
+        .where(
+          'gameId' in filter
+            ? eq(games.id, filter.gameId)
+            : and(eq(games.playerId, filter.playerId), eq(games.positionsIndexed, true)),
+        )
+        .orderBy(desc(games.playedAt))
+        .limit('gameId' in filter ? 1 : filter.limit);
+      if (rows.length === 0) return [];
+      const positions = await db
+        .select({
+          gameId: gamePositions.gameId,
+          ply: gamePositions.ply,
+          position: gamePositions.position,
+          uci: gamePositions.moveUci,
+          san: gamePositions.moveSan,
+        })
+        .from(gamePositions)
+        .where(
+          inArray(
+            gamePositions.gameId,
+            rows.map((row) => row.gameId),
+          ),
+        )
+        .orderBy(asc(gamePositions.gameId), asc(gamePositions.ply));
+      const byGame = new Map<string, IndexedPosition[]>();
+      for (const { gameId, ...position } of positions) {
+        const list = byGame.get(gameId) ?? [];
+        list.push(position);
+        byGame.set(gameId, list);
+      }
+      return rows.map((row) => ({ ...row, positions: byGame.get(row.gameId) ?? [] }));
+    },
   };
 }

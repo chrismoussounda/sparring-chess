@@ -95,7 +95,12 @@ const app = await buildApp(
       },
     },
     explorer: { lichess: lichessExplorer, positions: positionIndex(db), players },
-    repertoire: { repo: repertoireRepo(db), players, explorer: lichessExplorer },
+    repertoire: {
+      repo: repertoireRepo(db),
+      players,
+      explorer: lichessExplorer,
+      positions: positionIndex(db),
+    },
   },
   {
     logger: {

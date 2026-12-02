@@ -1,5 +1,6 @@
 import { MemoryStore } from '@sparring/coach';
-import type { RepertoireMoveRow, RepertoireRepo } from '@sparring/db';
+import type { GameOpening, RepertoireMoveRow, RepertoireRepo } from '@sparring/db';
+import { openingPositions } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { LichessExplorer } from '../explorer/lichess.js';
@@ -41,9 +42,20 @@ function memoryRepertoire(): RepertoireRepo {
 const afterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
 const auth = { authorization: 'Bearer bob-token' };
 
+const GAME_ID = '00000000-0000-4000-8000-000000000001';
+
 async function setup() {
   const players = memoryPlayerRepo();
   const bob = await players.create('bob');
+  const games: GameOpening[] = [
+    {
+      gameId: GAME_ID,
+      playerId: bob.id,
+      color: 'white',
+      openingName: 'Sicilian Defense: Alapin',
+      positions: openingPositions('1. e4 c5 2. c3 *'),
+    },
+  ];
   await players.addToken(bob.id, hashToken('bob-token'));
   const explorer = new LichessExplorer({
     token: 't',
@@ -62,7 +74,17 @@ async function setup() {
     }) as typeof fetch,
   });
   const app = Fastify();
-  await app.register(repertoireRoutes, { repo: memoryRepertoire(), players, explorer });
+  await app.register(repertoireRoutes, {
+    repo: memoryRepertoire(),
+    players,
+    explorer,
+    positions: {
+      openings: async (filter) =>
+        games.filter((g) =>
+          'gameId' in filter ? g.gameId === filter.gameId : g.playerId === filter.playerId,
+        ),
+    },
+  });
   return app;
 }
 
@@ -157,5 +179,34 @@ describe('repertoire routes', () => {
     ).toBe(400);
     const after = await app.inject({ url: '/repertoire/due', headers: auth });
     expect(after.json().white).toEqual({ due: 0, new: 2, total: 3 });
+  });
+
+  it('finds where a game left the repertoire', async () => {
+    const app = await setup();
+    expect((await app.inject({ url: '/repertoire/book' })).statusCode).toBe(401);
+    await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
+    const book = await app.inject({ url: `/repertoire/book/${GAME_ID}`, headers: auth });
+    expect(book.json()).toMatchObject({
+      color: 'white',
+      exit: { kind: 'opponent', ply: 2, played: { san: 'c5' }, prepared: [{ san: 'e5' }] },
+      theory: { games: 40, share: 0.4 },
+    });
+    const summary = await app.inject({ url: '/repertoire/book', headers: auth });
+    expect(summary.json().openings).toEqual([
+      {
+        color: 'white',
+        name: 'Sicilian Defense',
+        games: 1,
+        averageMove: 1,
+        you: 0,
+        opponent: 1,
+        end: 0,
+        stayed: 0,
+      },
+    ]);
+    const other = '00000000-0000-4000-8000-000000000002';
+    expect((await app.inject({ url: `/repertoire/book/${other}`, headers: auth })).statusCode).toBe(
+      404,
+    );
   });
 });
