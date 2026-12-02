@@ -1,5 +1,6 @@
 import { type CoachTone, type Language, localSan, type Score, START_FEN } from '@sparring/shared';
 import type { PlacedPiece } from '@sparring/tactics';
+import type { HumanSuggestion } from './human.js';
 import type { MoveReport } from './report.js';
 import { numberedLine } from './san.js';
 import { pieceWords } from './templates.js';
@@ -92,6 +93,20 @@ const LABELS = {
     targets: 'Enemy pieces the move puts in danger',
     attacks: 'Enemy pieces the moved piece attacks',
     hanging: 'Pieces in danger before the move',
+    human: 'Moves a player a little above this level can find, the human best move first',
+    humanRule:
+      'When you give a better move, prefer the human best move and explain its idea. Never present an engine-only move as the one to find: if you mention it, say it is the computer’s choice and that at this level the human best move is just as good and easier to play.',
+    kinds: { principle: 'principle', tactical: 'tactic', 'engine-only': 'engine-only' },
+    natural: 'a natural move',
+    principles: {
+      castle: 'castle',
+      develop: 'develop a piece',
+      centre: 'take the centre',
+      'open-file': 'use an open file',
+      'save-piece': 'save a piece in danger',
+      'attack-loose': 'attack an undefended piece',
+    },
+    difficulties: { easy: 'easy', medium: 'medium', advanced: 'advanced' },
     opening: 'Opening',
     none: 'none',
     mate: (n: number) => (n > 0 ? `forced mate in ${n}` : `gets mated in ${-n}`),
@@ -129,6 +144,21 @@ const LABELS = {
     targets: 'Pièces adverses mises en danger par le coup',
     attacks: 'Pièces adverses attaquées par la pièce jouée',
     hanging: 'Pièces en danger avant le coup',
+    human:
+      'Coups qu’un joueur un peu au-dessus de ce niveau peut trouver, le meilleur coup humain en premier',
+    humanRule:
+      'Quand tu donnes un meilleur coup, préfère le meilleur coup humain et explique son idée. Ne présente jamais un coup de machine comme celui à trouver : si tu en parles, dis que c’est le choix de l’ordinateur et qu’à ce niveau le meilleur coup humain vaut autant et se joue plus facilement.',
+    kinds: { principle: 'principe', tactical: 'tactique', 'engine-only': 'coup de machine' },
+    natural: 'coup naturel',
+    principles: {
+      castle: 'roquer',
+      develop: 'développer une pièce',
+      centre: 'prendre le centre',
+      'open-file': 'occuper une colonne ouverte',
+      'save-piece': 'sauver une pièce en danger',
+      'attack-loose': 'attaquer une pièce non défendue',
+    },
+    difficulties: { easy: 'facile', medium: 'moyen', advanced: 'avancé' },
     opening: 'Ouverture',
     none: 'aucune',
     mate: (n: number) => (n > 0 ? `mat forcé en ${n}` : `se fait mater en ${-n}`),
@@ -162,7 +192,22 @@ export function movePrompt(
   options: PromptOptions,
 ): string {
   const l = LABELS[options.lang];
-  return [...moveFactLines(report, options), '', l.task[perspective], l.length].join('\n');
+  const human = perspective === 'player' && report.suggestions.length > 0 ? [l.humanRule] : [];
+  return [...moveFactLines(report, options), '', l.task[perspective], ...human, l.length].join(
+    '\n',
+  );
+}
+
+function suggestionLabel(suggestion: HumanSuggestion, lang: Language): string {
+  const l = LABELS[lang];
+  const idea =
+    suggestion.kind === 'principle'
+      ? `${l.kinds.principle}: ${suggestion.principle ? l.principles[suggestion.principle] : l.natural}`
+      : suggestion.kind === 'tactical'
+        ? `${l.kinds.tactical}: ${motifTerms(suggestion.motifs, lang).join(', ')}`
+        : l.kinds['engine-only'];
+  const difficulty = suggestion.difficulty ? `, ${l.difficulties[suggestion.difficulty]}` : '';
+  return `${localSan(suggestion.san, lang)} (${idea}${difficulty})`;
 }
 
 export function moveFactLines(report: MoveReport, options: PromptOptions): string[] {
@@ -186,6 +231,9 @@ export function moveFactLines(report: MoveReport, options: PromptOptions): strin
         .map((a) => `${numberedLine(report.fen, a.line, lang)} (${formatScore(a.score, lang)})`)
         .join('; ')}`,
     );
+  }
+  if (report.suggestions.length > 0) {
+    lines.push(`${l.human}: ${report.suggestions.map((s) => suggestionLabel(s, lang)).join('; ')}`);
   }
   const best = motifTerms(report.bestMotifs, lang);
   const reply = motifTerms(report.replyMotifs, lang);

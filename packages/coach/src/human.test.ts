@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { humanSuggestions } from './human.js';
+import { movePrompt } from './prompts.js';
+import { buildMoveReport } from './report.js';
+import { templateComment } from './templates.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const ITALIAN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
@@ -113,5 +116,41 @@ describe('humanSuggestions', () => {
   it('returns nothing without an engine line', () => {
     expect(humanSuggestions({ fen: START, lines: [] })).toEqual([]);
     expect(humanSuggestions({ fen: START, lines: [{ moves: [], score: { cp: 0 } }] })).toEqual([]);
+  });
+});
+
+describe('human suggestions in the coach', () => {
+  const report = buildMoveReport({
+    fen: START,
+    played: 'g1f3',
+    linesBefore: [
+      { moves: ['a2a3', 'e7e5'], score: { cp: 50 } },
+      { moves: ['g1f3', 'd7d5'], score: { cp: 20 } },
+    ],
+    linesAfter: [{ moves: ['d7d5'], score: { cp: -20 } }],
+    humanProbabilities: { a2a3: 0.001, g1f3: 0.3 },
+  })!;
+
+  it('lists them in the prompt with the rule about engine-only moves', () => {
+    const en = movePrompt(report, 'player', { lang: 'en', tone: 'neutral' });
+    expect(en).toContain(
+      'the human best move first: Nf3 (principle: develop a piece, easy); a3 (engine-only, advanced)',
+    );
+    expect(en).toContain('say it is the computer’s choice');
+    const fr = movePrompt(report, 'player', { lang: 'fr', tone: 'neutral' });
+    expect(fr).toContain(
+      'Cf3 (principe: développer une pièce, facile); a3 (coup de machine, avancé)',
+    );
+    expect(movePrompt(report, 'opponent', { lang: 'en', tone: 'neutral' })).not.toContain(
+      'computer’s choice',
+    );
+  });
+
+  it('calls the natural move as good as an engine-only best move', () => {
+    expect(report.classification.class).toBe('good');
+    expect(templateComment(report, 'en')).toBe(
+      'Nf3 is the natural move here and just as good. The computer prefers a3, which is hard to find and not needed at your level.',
+    );
+    expect(templateComment(report, 'fr')).toContain('Cf3 est le coup naturel ici');
   });
 });

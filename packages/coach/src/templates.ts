@@ -43,6 +43,7 @@ type Phrases = {
   best: (played: string) => string;
   brilliant: (played: string) => string;
   good: (played: string, best: string) => string;
+  natural: (played: string, best: string) => string;
 };
 
 const PHRASES: Record<Language, Phrases> = {
@@ -58,6 +59,8 @@ const PHRASES: Record<Language, Phrases> = {
     best: (played) => `${played} is the best move.`,
     brilliant: (played) => `${played}! A sacrifice that works, and a hard one to find.`,
     good: (played, best) => `${played} is fine; ${best} was a little more precise.`,
+    natural: (played, best) =>
+      `${played} is the natural move here and just as good. The computer prefers ${best}, which is hard to find and not needed at your level.`,
   },
   fr: {
     mateIn1: (best) => `${best} était mat.`,
@@ -71,6 +74,8 @@ const PHRASES: Record<Language, Phrases> = {
     best: (played) => `${played} est le meilleur coup.`,
     brilliant: (played) => `${played} ! Un sacrifice qui fonctionne, et difficile à trouver.`,
     good: (played, best) => `${played} est correct ; ${best} était un peu plus précis.`,
+    natural: (played, best) =>
+      `${played} est le coup naturel ici, et il vaut autant. L’ordinateur préfère ${best}, difficile à trouver et inutile à ton niveau.`,
   },
 };
 
@@ -129,6 +134,16 @@ export function templateComment(report: MoveReport, lang: Language): string | nu
   );
   if (cls === 'brilliant') return say.brilliant(played);
   if (cls === 'best' && quiet) return say.best(played);
+  const engineBest = report.suggestions.find((s) => s.engineRank === 1);
+  const humanBest = report.suggestions[0];
+  if (
+    cls === 'good' &&
+    best &&
+    engineBest?.kind === 'engine-only' &&
+    humanBest?.uci === report.played.uci
+  ) {
+    return say.natural(played, best);
+  }
   if (cls === 'good' && quiet && best) return say.good(played, best);
   return null;
 }
