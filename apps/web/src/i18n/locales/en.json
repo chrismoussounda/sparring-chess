@@ -931,6 +931,24 @@
   "revenge": {
     "left": "The game has moved away from your mistake against {{opponent}}.",
     "jumpHint": "Start again from that position, with the colour and clocks you had then.",
-    "jump": "Jump straight there"
+    "jump": "Jump straight there",
+    "pause": {
+      "title": "You have been here before",
+      "text": "On {{date}} against {{opponent}}, you played {{move}} in this position, and it cost you.",
+      "clock": "The clock is stopped: take your time."
+    },
+    "fixed": {
+      "title": "Revenge taken",
+      "text": "This time you played {{played}} instead of {{move}}."
+    },
+    "repeated": {
+      "same": "{{move}} again: the same mistake.",
+      "other": "{{played}} also costs too much here.",
+      "allowed": "Against {{opponent}}, {{move}} allowed {{idea}}.",
+      "missed": "Against {{opponent}}, {{move}} missed {{idea}}.",
+      "best": "The better move was {{best}}."
+    },
+    "then": "Then ({{date}})",
+    "now": "Now"
   }
 }

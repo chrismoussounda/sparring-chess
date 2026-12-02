@@ -931,6 +931,24 @@
   "revenge": {
     "left": "La partie s’est éloignée de ton erreur contre {{opponent}}.",
     "jumpHint": "Reprends directement depuis cette position, avec ta couleur et tes pendules de l’époque.",
-    "jump": "Y aller directement"
+    "jump": "Y aller directement",
+    "pause": {
+      "title": "Tu as déjà vu cette position",
+      "text": "Le {{date}} contre {{opponent}}, tu as joué {{move}} ici, et ça t’a coûté cher.",
+      "clock": "La pendule est arrêtée : prends ton temps."
+    },
+    "fixed": {
+      "title": "Revanche prise",
+      "text": "Cette fois, tu as joué {{played}} au lieu de {{move}}."
+    },
+    "repeated": {
+      "same": "Encore {{move}} : la même erreur.",
+      "other": "{{played}} coûte trop cher ici aussi.",
+      "allowed": "Contre {{opponent}}, {{move}} permettait {{idea}}.",
+      "missed": "Contre {{opponent}}, {{move}} laissait passer {{idea}}.",
+      "best": "Le meilleur coup était {{best}}."
+    },
+    "then": "Avant ({{date}})",
+    "now": "Maintenant"
   }
 }

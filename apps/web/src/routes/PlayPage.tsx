@@ -25,7 +25,7 @@ import { NewGameDialog } from '../components/NewGameDialog.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { PlayerBar } from '../components/PlayerBar.js';
-import { RevengeLeft } from '../components/RevengeLeft.js';
+import { RevengePanel } from '../components/RevengePanel.js';
 import { button, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { buildHint } from '../engine/hints.js';
@@ -192,9 +192,6 @@ export function PlayPage() {
     playerToMove &&
     openChance?.taken === null &&
     openChance.ply === state.moves.length;
-  const revenge = state.revenge;
-  const jumpTarget =
-    !over && revenge?.target && revenge.left !== null && !revenge.result ? revenge.target : null;
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-2 px-4 py-3">
       <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
@@ -257,12 +254,20 @@ export function PlayPage() {
               {t('chances.cue')}
             </p>
           )}
-          {jumpTarget && (
-            <RevengeLeft
-              target={jumpTarget}
+          {state.revenge?.target && (
+            <RevengePanel
+              revenge={state.revenge}
+              over={!!over}
+              startFen={game.startFen}
+              moves={state.moves}
               onJump={() =>
                 actions.start(
-                  toRevengeJump(game, jumpTarget.mistakeId, settings.opportunityLevel, coach),
+                  toRevengeJump(
+                    game,
+                    state.revenge!.target!.mistakeId,
+                    settings.opportunityLevel,
+                    coach,
+                  ),
                 )
               }
             />

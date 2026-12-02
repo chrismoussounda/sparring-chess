@@ -202,6 +202,9 @@ describe('revenge messages', () => {
     ply: 21,
     move: 'Nxe5',
     fen: START_FEN,
+    best: 'Nf3',
+    allowed: ['fork'],
+    missed: [],
   };
 
   it('stops the clocks during a pause and resumes them on the move', () => {
