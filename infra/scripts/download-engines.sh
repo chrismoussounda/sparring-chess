@@ -2,8 +2,6 @@
 set -euo pipefail
 
 STOCKFISH_VERSION="${STOCKFISH_VERSION:-sf_18}"
-LC0_VERSION="${LC0_VERSION:-v0.32.1}"
-MAIA_LEVELS="1100 1200 1300 1400 1500 1600 1700 1800 1900"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DEST="$ROOT/.engines"
 
@@ -51,24 +49,3 @@ else
   stockfish="$DEST/stockfish"
 fi
 echo "Installed $("$stockfish" quit | head -1)"
-
-mkdir -p "$DEST/maia"
-for level in $MAIA_LEVELS; do
-  file="$DEST/maia/maia-$level.pb.gz"
-  [[ -s "$file" ]] || curl -fsSL "https://github.com/CSSLab/maia-chess/releases/download/v1.0/maia-$level.pb.gz" -o "$file"
-done
-echo "Installed Maia-1 weights ($MAIA_LEVELS) to .engines/maia"
-
-# lc0 publishes Windows builds only; elsewhere it must be built (see lc0's README) and put on PATH.
-if $windows; then
-  echo "Downloading lc0 $LC0_VERSION (cpu-openblas)"
-  curl -fsSL "https://github.com/LeelaChessZero/lc0/releases/download/$LC0_VERSION/lc0-$LC0_VERSION-windows-cpu-openblas.zip" -o "$tmp/lc0.zip"
-  rm -rf "$DEST/lc0" && mkdir -p "$DEST/lc0"
-  unzip -q "$tmp/lc0.zip" -x '*.pb.gz' -d "$DEST/lc0"
-  echo "Installed lc0 to .engines/lc0/lc0.exe"
-elif command -v lc0 >/dev/null; then
-  mkdir -p "$DEST/lc0" && ln -sf "$(command -v lc0)" "$DEST/lc0/lc0"
-  echo "Linked $(command -v lc0) to .engines/lc0/lc0"
-else
-  echo "lc0 not found: build it from https://github.com/LeelaChessZero/lc0 to play against Maia-1" >&2
-fi
