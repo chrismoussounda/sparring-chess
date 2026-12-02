@@ -50,6 +50,9 @@ import { relativeTime } from '../puzzles/time.js';
 import { playSound } from '../sound.js';
 
 const REPLY_MS = 500;
+
+const shortDate = (iso: string, language: string) =>
+  new Date(iso).toLocaleDateString(language, { dateStyle: 'medium' });
 const HINT_LADDER = ['idea', 'piece', 'move'] as const;
 const REPLY_PLIES = 5;
 
@@ -322,19 +325,21 @@ function Trainer({
         {focus && <FocusLine focus={focus} />}
         <SessionStrip attempts={attempts} current={puzzle.id} onEnd={onEnd} />
         <p className="text-sm text-stone-500">
-          <Link
-            to="/games/$id"
-            params={{ id: puzzle.gameId }}
-            search={{ ply: puzzle.ply }}
-            className="hover:underline"
-          >
-            {t('puzzles.from', {
-              opponent: puzzle.opponent,
-              date: new Date(puzzle.playedAt).toLocaleDateString(i18n.language, {
-                dateStyle: 'medium',
-              }),
-            })}
-          </Link>
+          {puzzle.gameId === null ? (
+            t('puzzles.fromChance', { date: shortDate(puzzle.playedAt, i18n.language) })
+          ) : (
+            <Link
+              to="/games/$id"
+              params={{ id: puzzle.gameId }}
+              search={{ ply: puzzle.ply }}
+              className="hover:underline"
+            >
+              {t('puzzles.from', {
+                opponent: puzzle.opponent,
+                date: shortDate(puzzle.playedAt, i18n.language),
+              })}
+            </Link>
+          )}
           {puzzle.timesSeen > 1 && ` · ${t('puzzles.seen', { count: puzzle.timesSeen })}`}
         </p>
 

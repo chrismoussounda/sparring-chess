@@ -595,6 +595,7 @@
     "none": "Nothing to train right now: come back after more games are analysed or tomorrow.",
     "backToGames": "Back to your games",
     "from": "From your game against {{opponent}}, {{date}}",
+    "fromChance": "A chance you missed against Sparring, {{date}}",
     "seen_one": "seen once",
     "seen_other": "seen {{count}} times",
     "find": {
@@ -690,7 +691,8 @@
       "vs": "vs {{opponent}}, {{date}}",
       "more": "Train {{count}} more",
       "show": "See your session",
-      "empty": "No puzzle tried in this session yet."
+      "empty": "No puzzle tried in this session yet.",
+      "chance": "Missed chance, {{date}}"
     },
     "focus": "Training: {{name}}",
     "all": "All your mistakes",

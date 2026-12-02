@@ -595,6 +595,7 @@
     "none": "Rien à travailler pour l’instant : reviens quand d’autres parties seront analysées, ou demain.",
     "backToGames": "Retour à tes parties",
     "from": "Tiré de ta partie contre {{opponent}}, le {{date}}",
+    "fromChance": "Une occasion que tu as manquée contre Sparring, le {{date}}",
     "seen_one": "vu une fois",
     "seen_other": "vu {{count}} fois",
     "find": {
@@ -690,7 +691,8 @@
       "vs": "contre {{opponent}}, {{date}}",
       "more": "Encore {{count}} exercices",
       "show": "Voir le bilan",
-      "empty": "Aucun exercice tenté dans cette séance."
+      "empty": "Aucun exercice tenté dans cette séance.",
+      "chance": "Occasion manquée, le {{date}}"
     },
     "focus": "Entraînement : {{name}}",
     "all": "Toutes tes erreurs",
