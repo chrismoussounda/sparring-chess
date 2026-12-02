@@ -1,4 +1,4 @@
-import type { GameSnapshot } from '@sparring/shared';
+import type { GameSnapshot, ServerMessage } from '@sparring/shared';
 import { START_FEN } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
 import { clockTime, engineGameReducer, hasPlayerMove, initialEngineGame } from './engineGame.js';
@@ -19,6 +19,7 @@ const snapshot: GameSnapshot = {
   coach: { level: 'off', tone: 'encouraging', lang: 'en' },
   reviews: [],
   comments: [],
+  revenge: null,
 };
 
 const started = engineGameReducer(initialEngineGame, {
@@ -189,5 +190,65 @@ describe('coach messages', () => {
     expect(state.reviews).toEqual({});
     expect(state.comments).toEqual([]);
     expect(Object.keys(state.drafts)).toEqual(['q1']);
+  });
+});
+
+describe('revenge messages', () => {
+  const target = {
+    mistakeId: '6f1c0d52-8d3e-4c1e-9a77-2b8f6f3f5a10',
+    playedAt: '2026-11-20T18:00:00.000Z',
+    opponent: 'rival',
+    color: 'white' as const,
+    ply: 21,
+    move: 'Nxe5',
+    fen: START_FEN,
+  };
+
+  it('stops the clocks during a pause and resumes them on the move', () => {
+    const run = (state: typeof started, message: ServerMessage, at = 0) =>
+      engineGameReducer(state, { type: 'server', message, at });
+    let state = run(started, {
+      type: 'game.started',
+      game: {
+        ...snapshot,
+        moves: ['e2e4', 'e7e5'],
+        revenge: { target, pause: null, result: null },
+      },
+    });
+    state = run(
+      state,
+      {
+        type: 'revenge.pause',
+        pause: { ply: 2, distance: 1.5 },
+        clocks: { white: 50_000, black: 55_000, running: null },
+      },
+      1000,
+    );
+    expect(state.revenge?.pause).toEqual({ ply: 2, distance: 1.5 });
+    expect(clockTime(state.clocks, state.clocksAt, 'white', 9000)).toBe(50_000);
+
+    state = engineGameReducer(state, { type: 'move', uci: 'g1f3', at: 9000 });
+    expect(state.revenge?.pause).toBeNull();
+    expect(state.clocks).toMatchObject({ white: 52_000, running: 'black' });
+
+    state = run(state, {
+      type: 'revenge.result',
+      result: { ply: 3, outcome: 'fixed', played: 'Nf3' },
+    });
+    state = run(state, { type: 'takeback.done', moves: ['e2e4', 'e7e5'], clocks: null });
+    expect(state.revenge).toEqual({
+      target,
+      pause: null,
+      result: { ply: 3, outcome: 'fixed', played: 'Nf3' },
+    });
+  });
+
+  it('takes a target picked after the start', () => {
+    const state = engineGameReducer(started, {
+      type: 'server',
+      message: { type: 'revenge.target', target },
+      at: 0,
+    });
+    expect(state.revenge).toEqual({ target, pause: null, result: null });
   });
 });
