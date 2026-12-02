@@ -3,6 +3,7 @@ import { suggestionSchema } from '../coach/human.js';
 import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
 import { MOVE_CLASSES } from '../eval/classify.js';
 import { SUPPORTED_LANGUAGES } from '../i18n.js';
+import { REVENGE_OUTCOMES } from '../revenge.js';
 import {
   MAX_RATING,
   MIN_RATING,
@@ -23,6 +24,12 @@ export const coachSettingsSchema = z.object({
 export type CoachSettings = z.infer<typeof coachSettingsSchema>;
 export const COACH_OFF: CoachSettings = { level: 'off', tone: 'encouraging', lang: 'en' };
 
+export const revengeStartSchema = z.object({
+  /** The mistake to meet again; without it the server picks one the player is due to face. */
+  mistakeId: z.uuid().optional(),
+});
+export type RevengeStart = z.infer<typeof revengeStartSchema>;
+
 export const gameStartSchema = z.object({
   type: z.literal('game.start'),
   mode: z.literal('normal').default('normal'),
@@ -36,6 +43,8 @@ export const gameStartSchema = z.object({
   /** Moves played from startFen before the game begins, e.g. an opening line. */
   moves: z.array(uci).max(60).default([]),
   coach: coachSettingsSchema.default(COACH_OFF),
+  /** Steers the game toward one of the player's past mistakes; needs the device token. */
+  revenge: revengeStartSchema.optional(),
   /** The player's device token: a browser socket cannot send an Authorization header. */
   token: z.string().min(1).max(128).optional(),
 });
@@ -130,6 +139,45 @@ export const opportunityViewSchema = z.object({
 });
 export type OpportunityView = z.infer<typeof opportunityViewSchema>;
 
+export const revengeTargetSchema = z.object({
+  mistakeId: z.string(),
+  /** When the past game was played, as an ISO date. */
+  playedAt: z.string(),
+  opponent: z.string(),
+  /** The player's colour in the past game. */
+  color: side,
+  /** 1-based ply of the mistake in the past game. */
+  ply: z.number().int().positive(),
+  /** The move the player chose then, in SAN. */
+  move: z.string(),
+  /** The position the player faced before the mistake. */
+  fen: z.string(),
+});
+export type RevengeTarget = z.infer<typeof revengeTargetSchema>;
+
+/** The game stopped, clock included, on a position close to the target; the player's move ends it. */
+export const revengePauseSchema = z.object({
+  ply: z.number().int().nonnegative(),
+  distance: z.number().nonnegative(),
+});
+export type RevengePause = z.infer<typeof revengePauseSchema>;
+
+export const revengeResultSchema = z.object({
+  /** The ply of the player's answer. */
+  ply: z.number().int().positive(),
+  outcome: z.enum(REVENGE_OUTCOMES),
+  /** The player's answer, in SAN. */
+  played: z.string(),
+});
+export type RevengeResult = z.infer<typeof revengeResultSchema>;
+
+export const revengeViewSchema = z.object({
+  target: revengeTargetSchema.nullable(),
+  pause: revengePauseSchema.nullable(),
+  result: revengeResultSchema.nullable(),
+});
+export type RevengeView = z.infer<typeof revengeViewSchema>;
+
 export const gameSnapshotSchema = z.object({
   gameId: z.string(),
   color: side,
@@ -149,6 +197,7 @@ export const gameSnapshotSchema = z.object({
   comments: z.array(coachMessageSchema),
   /** Stockfish played the last move because Maia did not answer. */
   standIn: z.boolean().optional(),
+  revenge: revengeViewSchema.nullable(),
 });
 export type GameSnapshot = z.infer<typeof gameSnapshotSchema>;
 
@@ -163,6 +212,7 @@ export const errorCodeSchema = z.enum([
   'game-over',
   'engine-unavailable',
   'busy',
+  'revenge-unavailable',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
@@ -194,5 +244,8 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
     text: z.string(),
   }),
   z.object({ type: z.literal('coach.done'), message: coachMessageSchema }),
+  z.object({ type: z.literal('revenge.target'), target: revengeTargetSchema }),
+  z.object({ type: z.literal('revenge.pause'), pause: revengePauseSchema, clocks: clocksSchema }),
+  z.object({ type: z.literal('revenge.result'), result: revengeResultSchema }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;

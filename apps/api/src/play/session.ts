@@ -241,6 +241,7 @@ export class PlaySession {
       clocks: this.clockSnapshot(),
       over: this.over,
       ...(this.standIn && { standIn: true }),
+      revenge: null,
       ...(this.coach?.snapshot() ?? { coach: this.coachSettings, reviews: [], comments: [] }),
     };
   }

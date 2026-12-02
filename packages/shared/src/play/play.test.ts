@@ -69,6 +69,31 @@ describe('protocol', () => {
     ).toBe(false);
   });
 
+  it('takes an optional mistake for a revenge game', () => {
+    const start = { type: 'game.start', color: 'white', rating: 1100, timeControl: null };
+    const auto = clientMessageSchema.parse({ ...start, revenge: {} });
+    expect(auto).toMatchObject({ revenge: {} });
+    const id = '6f1c0d52-8d3e-4c1e-9a77-2b8f6f3f5a10';
+    expect(clientMessageSchema.parse({ ...start, revenge: { mistakeId: id } })).toMatchObject({
+      revenge: { mistakeId: id },
+    });
+    expect(
+      clientMessageSchema.safeParse({ ...start, revenge: { mistakeId: 'nope' } }).success,
+    ).toBe(false);
+  });
+
+  it('parses revenge results', () => {
+    const message = {
+      type: 'revenge.result',
+      result: { ply: 21, outcome: 'repeated', played: 'Nxe5' },
+    };
+    expect(serverMessageSchema.parse(message)).toEqual(message);
+    expect(
+      serverMessageSchema.safeParse({ ...message, result: { ...message.result, outcome: 'meh' } })
+        .success,
+    ).toBe(false);
+  });
+
   it('parses server messages', () => {
     const message = { type: 'engine.move', uci: 'e7e5', clocks: null };
     expect(serverMessageSchema.parse(message)).toEqual(message);
