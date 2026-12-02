@@ -26,7 +26,11 @@ async function app(withCoach = true) {
     webOrigin: 'http://localhost:5173',
     version: 'test',
     checks: { database: up, redis: up, engine: up },
-    engine: { play: async () => 'e7e5', offer: async () => null, evaluate: async () => 0 },
+    engine: {
+      play: async () => ({ uci: 'e7e5' }),
+      offer: async () => null,
+      evaluate: async () => 0,
+    },
     coach: withCoach ? coach : null,
   });
   close = () => server.close();

@@ -9,9 +9,9 @@ function fakeEngine(script: string[] = [], evaluation = 0): PlayEngine {
   return {
     play: vi.fn(async (fen: string) => {
       const next = script.shift();
-      if (next) return next;
+      if (next) return { uci: next };
       const move = new Chess(fen).moves({ verbose: true })[0];
-      return move ? move.lan : null;
+      return move ? { uci: move.lan } : null;
     }),
     offer: vi.fn(async () => null),
     evaluate: vi.fn(async () => evaluation),
@@ -173,6 +173,22 @@ describe('PlaySession', () => {
     await engineThinks();
     expect(messages[1]).toEqual({ type: 'engine.move', uci: 'e7e5', clocks: null });
     expect(session.snapshot().moves).toEqual(['e2e4', 'e7e5']);
+  });
+
+  it('tells the player while Stockfish stands in for Maia', async () => {
+    const engine = fakeEngine();
+    vi.mocked(engine.play)
+      .mockResolvedValueOnce({ uci: 'e7e5', standIn: true })
+      .mockResolvedValueOnce({ uci: 'g8f6' });
+    const { session, last } = setup({}, engine);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(last()).toEqual({ type: 'engine.move', uci: 'e7e5', clocks: null, standIn: true });
+    expect(session.snapshot().standIn).toBe(true);
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await engineThinks();
+    expect(last()).toEqual({ type: 'engine.move', uci: 'g8f6', clocks: null });
+    expect(session.snapshot().standIn).toBeUndefined();
   });
 
   it('lets the engine open when the player has Black', async () => {
@@ -391,7 +407,7 @@ describe('PlaySession', () => {
     await engineThinks();
     expect(stalled.last()).toEqual({ type: 'error', code: 'engine-unavailable' });
     vi.mocked(broken.play).mockReset();
-    vi.mocked(broken.play).mockResolvedValue('e2e4');
+    vi.mocked(broken.play).mockResolvedValue({ uci: 'e2e4' });
     stalled.session.attach(() => undefined);
     await engineThinks();
     expect(stalled.session.snapshot().moves).toEqual(['e2e4']);

@@ -13,7 +13,7 @@ type ChancesRepo = NonNullable<AppDeps['chances']>['repo'];
 
 const up = () => Promise.resolve();
 const engine: PlayEngine = {
-  play: async () => 'e7e5',
+  play: async () => ({ uci: 'e7e5' }),
   offer: async () => null,
   evaluate: async () => 0,
 };
@@ -157,7 +157,11 @@ describe('WS /ws/play', () => {
     };
     // The session offers a chance on most moves, not all.
     vi.spyOn(Math, 'random').mockReturnValue(0);
-    const gifting: PlayEngine = { ...engine, play: async () => 'd7d5', offer: async () => gift };
+    const gifting: PlayEngine = {
+      ...engine,
+      play: async () => ({ uci: 'd7d5' }),
+      offer: async () => gift,
+    };
     const { open } = await connect(gifting, new SessionStore(), {
       players,
       repo,
@@ -224,7 +228,7 @@ describe('WS /ws/play', () => {
       source: 'chesscom' as const,
       timeClass: 'blitz',
     }));
-    const play = vi.fn<PlayEngine['play']>(async () => 'e7e5');
+    const play = vi.fn<PlayEngine['play']>(async () => ({ uci: 'e7e5' }));
     const { open } = await connect({ ...engine, play }, new SessionStore(), {
       players,
       repo,
@@ -260,7 +264,11 @@ describe('WS /ws/play', () => {
       },
     };
     vi.spyOn(Math, 'random').mockReturnValue(0);
-    const gifting: PlayEngine = { ...engine, play: async () => 'd7d5', offer: async () => gift };
+    const gifting: PlayEngine = {
+      ...engine,
+      play: async () => ({ uci: 'd7d5' }),
+      offer: async () => gift,
+    };
     const { open } = await connect(gifting, new SessionStore(), {
       players,
       repo,

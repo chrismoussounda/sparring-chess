@@ -147,6 +147,8 @@ export const gameSnapshotSchema = z.object({
   coach: coachSettingsSchema,
   reviews: z.array(moveReviewSchema),
   comments: z.array(coachMessageSchema),
+  /** Stockfish played the last move because Maia did not answer. */
+  standIn: z.boolean().optional(),
 });
 export type GameSnapshot = z.infer<typeof gameSnapshotSchema>;
 
@@ -167,7 +169,12 @@ export type ErrorCode = z.infer<typeof errorCodeSchema>;
 export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('game.started'), game: gameSnapshotSchema }),
   z.object({ type: z.literal('move.ack'), uci, clocks: clocksSchema }),
-  z.object({ type: z.literal('engine.move'), uci, clocks: clocksSchema }),
+  z.object({
+    type: z.literal('engine.move'),
+    uci,
+    clocks: clocksSchema,
+    standIn: z.boolean().optional(),
+  }),
   z.object({ type: z.literal('opportunity.offered'), opportunity: opportunityViewSchema }),
   z.object({
     type: z.literal('opportunity.result'),

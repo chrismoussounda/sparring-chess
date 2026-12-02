@@ -37,7 +37,7 @@ describe('poolEngine', () => {
   it('plays full Stockfish with no strength limit', async () => {
     const { pool, calls, engine } = fakePool();
     const move = await poolEngine(pool).play(FEN_AFTER_E4, request('full'));
-    expect(move).toBe('e7e5');
+    expect(move).toEqual({ uci: 'e7e5' });
     expect(calls.analyse).toHaveBeenCalledWith(
       FEN_AFTER_E4,
       { limit: { movetimeMs: 800 } },
@@ -55,7 +55,7 @@ describe('poolEngine', () => {
       FEN_AFTER_E4,
       request('human'),
     );
-    expect(move).toBe('e7e5');
+    expect(move).toEqual({ uci: 'e7e5' });
     const rating = toLichess(1200, 'rapid');
     expect(maia.policy).toHaveBeenCalledWith([
       { fen: START_FEN, moves: ['e2e4'], eloSelf: rating, eloOppo: rating },
@@ -76,7 +76,7 @@ describe('poolEngine', () => {
     ]);
   });
 
-  it('falls back to limited Stockfish when Maia-3 fails', async () => {
+  it('falls back to limited Stockfish, marked as a stand-in, when Maia-3 fails', async () => {
     const { pool, engine } = fakePool();
     const onMaiaError = vi.fn();
     const maia = fakeMaia(async () => {
@@ -85,12 +85,13 @@ describe('poolEngine', () => {
     const move = await poolEngine(pool, { maia, onMaiaError }).play(FEN_AFTER_E4, request('human'));
     expect(onMaiaError).toHaveBeenCalledOnce();
     expect(engine.analyse).toHaveBeenCalled();
-    expect(move).toBeTruthy();
+    expect(move).toMatchObject({ standIn: true });
   });
 
   it('plays limited Stockfish without a Maia-3 service', async () => {
     const { pool, calls } = fakePool();
-    await poolEngine(pool).play(FEN_AFTER_E4, request('human'));
+    const move = await poolEngine(pool).play(FEN_AFTER_E4, request('human'));
+    expect(move).toMatchObject({ standIn: true });
     expect(calls.withEngine).toHaveBeenCalled();
     expect(calls.analyse).not.toHaveBeenCalled();
   });

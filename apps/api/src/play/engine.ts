@@ -37,8 +37,14 @@ export interface OfferRequest extends Omit<PlayRequest, 'movetimeMs' | 'personal
   choice?: OpportunityChoice;
 }
 
+export interface EngineMove {
+  uci: string;
+  /** Stockfish played in place of Maia for a human-like opponent. */
+  standIn?: boolean;
+}
+
 export interface PlayEngine {
-  play(fen: string, request: PlayRequest): Promise<string | null>;
+  play(fen: string, request: PlayRequest): Promise<EngineMove | null>;
   /** A move that hands the player a chance fitting their level, or null when none fits. */
   offer(fen: string, request: OfferRequest): Promise<Opportunity | null>;
   /** Centipawns from the side to move's point of view. */
@@ -61,7 +67,8 @@ export function poolEngine(
       { elo, movetimeMs, personality, timeControl, startFen, moves, playerRating },
     ) => {
       if (personality === 'full') {
-        return (await pool.analyse(fen, { limit: { movetimeMs } }, 'live')).bestMove;
+        const best = (await pool.analyse(fen, { limit: { movetimeMs } }, 'live')).bestMove;
+        return best ? { uci: best } : null;
       }
       if (personality === 'human' && maia) {
         try {
@@ -71,12 +78,14 @@ export function poolEngine(
             { fen: startFen, moves, eloSelf: rating, eloOppo: playerRating ?? rating },
           ]);
           const move = policy && sampleHumanMove(policy.moves, random);
-          if (move) return move;
+          if (move) return { uci: move };
         } catch (error) {
           onMaiaError?.(error);
         }
       }
-      return playMove(pool, fen, { elo, movetimeMs, priority: 'live', random });
+      const move = await playMove(pool, fen, { elo, movetimeMs, priority: 'live', random });
+      if (!move) return null;
+      return personality === 'human' ? { uci: move, standIn: true } : { uci: move };
     },
     offer: async (fen, { elo, level, choice, timeControl, startFen, moves, playerRating }) => {
       const top = await pool.analyse(

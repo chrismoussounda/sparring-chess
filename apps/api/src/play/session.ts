@@ -113,6 +113,7 @@ export class PlaySession {
   private readonly coach: GameCoach | null;
   private coachSettings: CoachSettings;
   private chances: Chance[] = [];
+  private standIn = false;
   private readonly log: ChanceLog | null;
 
   private constructor(
@@ -237,6 +238,7 @@ export class PlaySession {
       moves: [...this.moves],
       clocks: this.clockSnapshot(),
       over: this.over,
+      ...(this.standIn && { standIn: true }),
       ...(this.coach?.snapshot() ?? { coach: this.coachSettings, reviews: [], comments: [] }),
     };
   }
@@ -397,19 +399,24 @@ export class PlaySession {
     const started = Date.now();
 
     let uci: string | null;
+    let standIn = this.standIn;
     let offered: Opportunity | null = null;
     try {
       offered = await this.offer(fen);
       uci = offered?.uci ?? null;
-      uci ??= await this.engine.play(fen, {
-        elo: this.options.rating,
-        movetimeMs: Math.min(budget, MAX_SEARCH_MS),
-        personality: this.options.personality,
-        timeControl: this.options.timeControl,
-        startFen: this.options.startFen,
-        moves: [...this.moves],
-        ...(this.playerRating !== null && { playerRating: this.playerRating }),
-      });
+      if (!uci) {
+        const played = await this.engine.play(fen, {
+          elo: this.options.rating,
+          movetimeMs: Math.min(budget, MAX_SEARCH_MS),
+          personality: this.options.personality,
+          timeControl: this.options.timeControl,
+          startFen: this.options.startFen,
+          moves: [...this.moves],
+          ...(this.playerRating !== null && { playerRating: this.playerRating }),
+        });
+        uci = played?.uci ?? null;
+        standIn = played?.standIn ?? false;
+      }
     } catch {
       uci = null;
     }
@@ -424,7 +431,13 @@ export class PlaySession {
     if (wait > 0) await sleep(wait);
     if (generation !== this.generation || this.over) return;
     if (!this.applyMove(uci)) return;
-    this.send({ type: 'engine.move', uci, clocks: this.clockSnapshot() });
+    this.standIn = standIn;
+    this.send({
+      type: 'engine.move',
+      uci,
+      clocks: this.clockSnapshot(),
+      ...(standIn && { standIn: true }),
+    });
     if (offered) {
       const view = {
         ply: this.moves.length,
