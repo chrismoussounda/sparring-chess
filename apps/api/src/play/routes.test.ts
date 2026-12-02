@@ -245,6 +245,52 @@ describe('WS /ws/play', () => {
     client.ws.terminate();
   });
 
+  it('keeps only the latest game when starts overlap or the socket closes first', async () => {
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const owner = players.tokenOwner.bind(players);
+    let hold: (() => void) | null = null;
+    vi.spyOn(players, 'tokenOwner').mockImplementation(async (hash) => {
+      await new Promise<void>((resolve) => (hold = resolve));
+      return owner(hash);
+    });
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      history: async () => [],
+      setPuzzle: async () => {},
+    };
+    const { open, sessions } = await connect(engine, new SessionStore(), {
+      players,
+      repo,
+      profile: async () => null,
+    });
+    const twice = await open();
+    twice.send({ ...start, token: 'secret' });
+    await vi.waitFor(() => expect(hold).not.toBeNull());
+    const first = hold!;
+    hold = null;
+    twice.send({ ...start, token: 'secret' });
+    await vi.waitFor(() => expect(hold).not.toBeNull());
+    first();
+    hold!();
+    expect((await twice.next()).type).toBe('game.started');
+    expect(sessions.size).toBe(1);
+
+    hold = null;
+    const gone = await open();
+    gone.send({ ...start, token: 'secret' });
+    await vi.waitFor(() => expect(hold).not.toBeNull());
+    gone.ws.terminate();
+    await new Promise((resolve) => gone.ws.once('close', resolve));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    hold!();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sessions.size).toBe(1);
+    twice.ws.terminate();
+  });
+
   it('turns a missed chance into a puzzle', async () => {
     const players = memoryPlayerRepo();
     await players.addToken('p1', hashToken('secret'));

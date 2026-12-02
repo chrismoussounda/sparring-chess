@@ -137,6 +137,9 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
 
   app.get('/ws/play', { websocket: true }, (socket, request) => {
     let current: PlaySession | null = null;
+    let closed = false;
+    // Starts wait on the database; only the latest one may create a game.
+    let starts = 0;
     const send = (message: ServerMessage) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
     };
@@ -158,6 +161,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
 
     const start = async (message: z.output<typeof gameStartSchema>) => {
       if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
+      const attempt = ++starts;
       const playerId = await playerOf(message.token);
       const [choice, playerRating] = await Promise.all([
         playerId && message.opportunity && message.opportunity !== 'off'
@@ -165,6 +169,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
           : null,
         playerId ? ratingFor(playerId, message.timeControl) : null,
       ]);
+      if (closed || attempt !== starts) return;
       if (current) {
         store.remove(current);
         current = null;
@@ -199,6 +204,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
         case 'game.start':
           return void start(message);
         case 'game.resume': {
+          starts++;
           const session = store.claim(message.gameId, owner);
           if (!session) return send({ type: 'error', code: 'game-not-found' });
           return join(session);
@@ -210,6 +216,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     });
 
     socket.on('close', () => {
+      closed = true;
       if (current) store.release(current, owner);
     });
   });
