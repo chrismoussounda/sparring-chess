@@ -183,6 +183,27 @@ export interface ProfileResponse {
   profile: PlayerProfile | null;
 }
 
+export interface ChanceCount {
+  answered: number;
+  taken: number;
+}
+
+/** How often the player takes the chances the sparring opponent gives, per theme. */
+export interface ChanceThemeStats extends ChanceCount {
+  theme: string;
+  /** The last {@link CHANCE_RECENT_DAYS} days. */
+  recent: ChanceCount;
+  /** Before them. */
+  before: ChanceCount;
+}
+
+export const CHANCE_RECENT_DAYS = 28;
+
+export interface ChancesResponse {
+  /** Most answered first. */
+  themes: ChanceThemeStats[];
+}
+
 export const weaknessRefSchema = z.object({
   kind: z.enum(WEAKNESS_KINDS),
   key: z.string().max(300).default(''),

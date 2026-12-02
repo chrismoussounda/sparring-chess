@@ -144,7 +144,7 @@ describe('WS /ws/play', () => {
     const players = memoryPlayerRepo();
     await players.addToken('p1', hashToken('secret'));
     const saved: OfferedOpportunity[] = [];
-    const repo: OpportunityRepo = {
+    const repo: Omit<OpportunityRepo, 'conversion'> = {
       offered: async (chance) => void saved.push(chance),
       answered: async () => {},
       truncate: async () => {},
@@ -176,7 +176,7 @@ describe('WS /ws/play', () => {
     const history = vi.fn(async () =>
       Array.from({ length: 3 }, () => ({ theme: 'fork', taken: false })),
     );
-    const repo: OpportunityRepo = {
+    const repo: Omit<OpportunityRepo, 'conversion'> = {
       offered: async () => {},
       answered: async () => {},
       truncate: async () => {},

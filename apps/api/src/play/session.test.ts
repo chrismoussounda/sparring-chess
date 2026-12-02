@@ -150,7 +150,10 @@ describe('PlaySession opportunities', () => {
     const { session } = setup({ opportunity: 'on' }, engine, () => 0, undefined, choice);
     session.handle({ type: 'move', uci: 'e2e4' });
     await engineThinks();
-    expect(engine.offer).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ choice }));
+    expect(engine.offer).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ choice }),
+    );
   });
 
   it('forgets a chance that a takeback removes', async () => {

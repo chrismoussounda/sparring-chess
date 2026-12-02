@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 import { factsSummary, type Coach } from '@sparring/coach';
-import { gameRow, type GameRepo, type PlayerRepo, type PlayerRow } from '@sparring/db';
 import {
+  gameRow,
+  type GameRepo,
+  type OpportunityRepo,
+  type PlayerRepo,
+  type PlayerRow,
+} from '@sparring/db';
+import {
+  CHANCE_RECENT_DAYS,
   chessUsernameSchema,
   fromPgn,
   gamesQuerySchema,
@@ -16,6 +23,7 @@ import {
   summaryRequestSchema,
   uploadGamesSchema,
   weaknessRefSchema,
+  type ChancesResponse,
   type GameRecord,
   type GameSummaryResponse,
   type PlayerProfile,
@@ -41,6 +49,7 @@ import {
 export interface GamesDeps {
   games: GameRepo;
   players: PlayerRepo;
+  chances: Pick<OpportunityRepo, 'conversion'>;
   jobs: { analyse(playerId: string): Promise<void> };
   coach?: { service: Coach; summariesPerDay: number } | null;
   now?: () => Date;
@@ -53,7 +62,7 @@ const utcMidnight = (date: Date) =>
   new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 
 export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
-  const { games, players, jobs, coach } = deps;
+  const { games, players, chances, jobs, coach } = deps;
   const now = deps.now ?? (() => new Date());
 
   async function byUsername(value: unknown, reply: FastifyReply): Promise<PlayerRow | null> {
@@ -228,6 +237,23 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     if (!player) return;
     const response: ProfileResponse = {
       profile: (await games.profile(player.id)) as PlayerProfile | null,
+    };
+    return response;
+  });
+
+  app.get('/players/:username/chances', async (request, reply) => {
+    const player = await byUsername((request.params as { username: string }).username, reply);
+    if (!player) return;
+    const since = new Date(now().getTime() - CHANCE_RECENT_DAYS * 86_400_000);
+    const rows = await chances.conversion(player.id, since);
+    const response: ChancesResponse = {
+      themes: rows.map((r) => ({
+        theme: r.theme,
+        answered: r.answered,
+        taken: r.taken,
+        recent: { answered: r.recentAnswered, taken: r.recentTaken },
+        before: { answered: r.answered - r.recentAnswered, taken: r.taken - r.recentTaken },
+      })),
     };
     return response;
   });

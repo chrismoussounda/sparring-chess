@@ -20,7 +20,7 @@ export interface PlayRoutesOptions {
   /** Keeps the chances of players who send their device token. */
   chances?: {
     players: PlayerRepo;
-    repo: OpportunityRepo;
+    repo: PlayRepo;
     profile: (playerId: string) => Promise<PlayerProfile | null>;
   } | null;
 }
@@ -28,8 +28,10 @@ export interface PlayRoutesOptions {
 /** Answered chances read to fit the next ones. */
 const HISTORY_LIMIT = 50;
 
+type PlayRepo = Omit<OpportunityRepo, 'conversion'>;
+
 function chanceLog(
-  repo: OpportunityRepo,
+  repo: PlayRepo,
   playerId: string,
   sessionId: string,
   log: FastifyBaseLogger,

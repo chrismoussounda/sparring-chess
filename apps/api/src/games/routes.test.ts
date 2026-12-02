@@ -12,6 +12,7 @@ import type {
   WeaknessFilter,
 } from '@sparring/db';
 import type {
+  ChancesResponse,
   GameDetail,
   GameListItem,
   GameSummaryResponse,
@@ -22,7 +23,7 @@ import type {
   WeaknessResponse,
 } from '@sparring/shared';
 import Fastify from 'fastify';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { gamesRoutes, type GamesDeps } from './routes.js';
 
@@ -229,15 +230,17 @@ async function setup(coach: GamesDeps['coach'] = null) {
   await players.addToken(bob.id, hashToken('bob-token'));
   const eve = await players.create('eve');
   await players.addToken(eve.id, hashToken('eve-token'));
+  const conversion = vi.fn<GamesDeps['chances']['conversion']>(async () => []);
   const app = Fastify();
   await app.register(gamesRoutes, {
     games: games.repo,
     players,
+    chances: { conversion },
     jobs: { analyse: async (id) => void analysed.push(id) },
     coach,
     now: () => NOW,
   });
-  return { app, games, analysed, bob, eve };
+  return { app, games, analysed, bob, eve, conversion };
 }
 
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
@@ -378,6 +381,29 @@ describe('GET /players/:username/profile', () => {
     games.profiles.set(bob.id, { games: 3 });
     expect(await get()).toEqual({ profile: { games: 3 } });
     expect((await app.inject({ url: '/players/nobody/profile' })).statusCode).toBe(404);
+  });
+});
+
+describe('GET /players/:username/chances', () => {
+  it('splits the taken chances per theme between the last four weeks and before', async () => {
+    const { app, bob, conversion } = await setup();
+    conversion.mockResolvedValue([
+      { theme: 'fork', answered: 5, taken: 3, recentAnswered: 2, recentTaken: 2 },
+    ]);
+    const response = await app.inject({ url: '/players/bob/chances' });
+    expect(response.json<ChancesResponse>()).toEqual({
+      themes: [
+        {
+          theme: 'fork',
+          answered: 5,
+          taken: 3,
+          recent: { answered: 2, taken: 2 },
+          before: { answered: 3, taken: 1 },
+        },
+      ],
+    });
+    expect(conversion).toHaveBeenCalledWith(bob.id, new Date(NOW.getTime() - 28 * 86_400_000));
+    expect((await app.inject({ url: '/players/nobody/chances' })).statusCode).toBe(404);
   });
 });
 

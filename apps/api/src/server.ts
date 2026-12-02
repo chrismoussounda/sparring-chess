@@ -103,6 +103,7 @@ const app = await buildApp(
     },
     games: {
       games,
+      chances: opportunities,
       players,
       coach: { service: coach, summariesPerDay: config.COACH_SUMMARIES_PER_DAY },
       jobs: {
