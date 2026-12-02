@@ -1,4 +1,10 @@
-import { formatTimeControl, gameStatus, resultOf, type Side } from '@sparring/shared';
+import {
+  formatTimeControl,
+  gameStatus,
+  resultOf,
+  type GameSnapshot,
+  type Side,
+} from '@sparring/shared';
 import { Chess } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -31,6 +37,11 @@ import { setPrefs, usePrefs } from '../prefs.js';
 import { playSound } from '../sound.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
+
+function opponentPgnName({ personality, rating }: GameSnapshot): string {
+  if (personality === 'full') return 'Stockfish';
+  return `${personality === 'human' ? 'Maia' : 'Stockfish'} ${rating}`;
+}
 
 export function PlayPage() {
   const { t, i18n } = useTranslation();
@@ -97,7 +108,7 @@ export function PlayPage() {
   const orientation = flipped ? other(color) : color;
   const playerToMove = derived.turn === color;
   const canMove = !over && derived.isLive && playerToMove;
-  const engineName = t('engine.name', { rating: game.rating });
+  const engineName = t(`engine.names.${game.personality}`, { rating: game.rating });
   const gamePlies = state.moves.length - game.setupPlies;
   const lowTimeMs = game.timeControl ? Math.min(20_000, game.timeControl.initialMs / 10) : 0;
   const play = (from: string, to: string) => {
@@ -139,8 +150,8 @@ export function PlayPage() {
         Event: 'Sparring',
         Site: window.location.origin,
         Date: pgnDate(),
-        White: color === 'white' ? 'Player' : `Stockfish ${game.rating}`,
-        Black: color === 'black' ? 'Player' : `Stockfish ${game.rating}`,
+        White: color === 'white' ? 'Player' : opponentPgnName(game),
+        Black: color === 'black' ? 'Player' : opponentPgnName(game),
         TimeControl: game.timeControl
           ? `${game.timeControl.initialMs / 1000}+${game.timeControl.incrementMs / 1000}`
           : '-',

@@ -7,6 +7,7 @@ describe('toGameStart', () => {
       type: 'game.start',
       color: 'random',
       rating: 1200,
+      personality: 'human',
       timeControl: { initialMs: 900_000, incrementMs: 10_000 },
     });
   });

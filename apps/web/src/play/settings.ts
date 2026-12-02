@@ -6,6 +6,7 @@ import {
   TIME_CONTROL_PRESETS,
   type CoachSettings,
   type GameStart,
+  type Personality,
   type TimeControl,
   type TimeControlPreset,
 } from '@sparring/shared';
@@ -16,6 +17,7 @@ export type StartPosition =
 
 export interface NewGameSettings {
   rating: number;
+  personality: Personality;
   color: 'white' | 'black' | 'random';
   timeControl: TimeControlPreset | 'custom';
   customMinutes: number;
@@ -26,6 +28,7 @@ export interface NewGameSettings {
 
 export const DEFAULT_SETTINGS: NewGameSettings = {
   rating: 1200,
+  personality: 'human',
   color: 'random',
   timeControl: '15+10',
   customMinutes: 20,
@@ -73,6 +76,7 @@ export function toGameStart(settings: NewGameSettings, coach?: CoachSettings): G
     ...(coach && { coach }),
     color: settings.color,
     rating: clampRating(settings.rating),
+    personality: settings.personality,
     timeControl: timeControlOf(settings),
   };
   const { start } = settings;

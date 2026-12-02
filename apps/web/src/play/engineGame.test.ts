@@ -7,6 +7,7 @@ const snapshot: GameSnapshot = {
   gameId: 'g1',
   color: 'white',
   rating: 1200,
+  personality: 'limited',
   timeControl: { initialMs: 60_000, incrementMs: 2_000 },
   startFen: START_FEN,
   setupPlies: 0,

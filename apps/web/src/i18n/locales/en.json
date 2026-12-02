@@ -61,6 +61,17 @@
   },
   "newGame": {
     "title": "New game",
+    "personality": "Opponent",
+    "personalities": {
+      "human": "Human-like",
+      "limited": "Engine",
+      "full": "Full Stockfish"
+    },
+    "personalityHints": {
+      "human": "Plays the moves a human at this rating would play (Maia-3).",
+      "limited": "Stockfish held to this rating.",
+      "full": "Stockfish at full strength, to test yourself for real."
+    },
     "strength": "Opponent strength",
     "rating": "{{rating}} Elo",
     "presets": {
@@ -111,7 +122,11 @@
     "open-game": "Open Game (1…e5)"
   },
   "engine": {
-    "name": "Stockfish {{rating}}",
+    "names": {
+      "human": "Maia {{rating}}",
+      "limited": "Stockfish {{rating}}",
+      "full": "Stockfish"
+    },
     "thinking": "The engine is thinking…"
   },
   "game": {

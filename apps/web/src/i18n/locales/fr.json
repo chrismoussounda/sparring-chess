@@ -61,6 +61,17 @@
   },
   "newGame": {
     "title": "Nouvelle partie",
+    "personality": "Adversaire",
+    "personalities": {
+      "human": "Humain",
+      "limited": "Moteur",
+      "full": "Stockfish max"
+    },
+    "personalityHints": {
+      "human": "Joue les coups qu’un humain de ce niveau jouerait (Maia-3).",
+      "limited": "Stockfish bridé à ce niveau.",
+      "full": "Stockfish à pleine puissance, pour te tester pour de vrai."
+    },
     "strength": "Niveau de l’adversaire",
     "rating": "{{rating}} Elo",
     "presets": {
@@ -111,7 +122,11 @@
     "open-game": "Partie ouverte (1…e5)"
   },
   "engine": {
-    "name": "Stockfish {{rating}}",
+    "names": {
+      "human": "Maia {{rating}}",
+      "limited": "Stockfish {{rating}}",
+      "full": "Stockfish"
+    },
     "thinking": "Le moteur réfléchit…"
   },
   "game": {
