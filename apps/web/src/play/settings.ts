@@ -69,6 +69,16 @@ export function playFrom(settings: NewGameSettings, fen: string): NewGameSetting
   };
 }
 
+/** What to remember of a game's settings: a position played from stays out of the saved defaults. */
+export function settingsToSave(
+  next: NewGameSettings,
+  saved: NewGameSettings,
+  playedFrom: string | null,
+): NewGameSettings {
+  if (next.start.kind !== 'fen' || next.start.fen !== playedFrom) return next;
+  return { ...next, start: saved.start, color: saved.color };
+}
+
 export const CUSTOM_LIMITS = { minMinutes: 1, maxMinutes: 180, maxIncrement: 60 } as const;
 
 export function timeControlOf(settings: NewGameSettings): TimeControl {

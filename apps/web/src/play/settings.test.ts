@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, playFrom, timeControlOf, toGameStart } from './settings.js';
+import {
+  DEFAULT_SETTINGS,
+  playFrom,
+  settingsToSave,
+  timeControlOf,
+  toGameStart,
+} from './settings.js';
 
 describe('toGameStart', () => {
   it('builds a standard game', () => {
@@ -53,5 +59,20 @@ describe('playFrom', () => {
   it('plays Black when Black is to move', () => {
     const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
     expect(playFrom(DEFAULT_SETTINGS, fen).color).toBe('black');
+  });
+});
+
+describe('settingsToSave', () => {
+  const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+  const saved = { ...DEFAULT_SETTINGS, color: 'white' as const };
+
+  it('keeps the saved start and colour after playing from a position', () => {
+    const next = { ...playFrom(saved, fen), rating: 1600 };
+    expect(settingsToSave(next, saved, fen)).toEqual({ ...saved, rating: 1600 });
+  });
+
+  it('saves a position the player chose', () => {
+    const next = playFrom(saved, fen);
+    expect(settingsToSave(next, saved, null)).toBe(next);
   });
 });

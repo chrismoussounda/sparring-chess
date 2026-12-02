@@ -32,7 +32,13 @@ import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { clockTime, hasPlayerMove } from '../play/engineGame.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
-import { loadSettings, playFrom, saveSettings, type NewGameSettings } from '../play/settings.js';
+import {
+  loadSettings,
+  playFrom,
+  saveSettings,
+  settingsToSave,
+  type NewGameSettings,
+} from '../play/settings.js';
 import { useEngineGame } from '../play/useEngineGame.js';
 import { useGameSounds } from '../play/useGameSounds.js';
 import { setPrefs, usePrefs } from '../prefs.js';
@@ -55,6 +61,7 @@ export function PlayPage() {
     fromFen ? playFrom(loadSettings(), fromFen) : loadSettings(),
   );
   const [dialogOpen, setDialogOpen] = useState(!!fromFen);
+  const [playedFrom, setPlayedFrom] = useState<string | null>(fromFen ?? null);
   const [flipped, setFlipped] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
@@ -82,7 +89,7 @@ export function PlayPage() {
     [hinting, analysis, derived],
   );
   const start = (next: NewGameSettings) => {
-    saveSettings(next);
+    saveSettings(settingsToSave(next, loadSettings(), playedFrom));
     setSettings(next);
     if (actions.start(next, coach)) {
       setDialogOpen(false);
@@ -267,6 +274,7 @@ export function PlayPage() {
               moves={state.moves}
               onPlayFrom={(fen) => {
                 setSettings(playFrom(settings, fen));
+                setPlayedFrom(fen);
                 setDialogOpen(true);
               }}
             />
