@@ -1,12 +1,15 @@
 import type { Opportunity } from '@sparring/coach';
-import type { OfferedOpportunity, OpportunityRepo } from '@sparring/db';
+import type { OfferedOpportunity } from '@sparring/db';
 import type { PlayerProfile, ServerMessage } from '@sparring/shared';
+import { Chess } from 'chess.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { buildApp, type AppDeps } from '../app.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import type { PlayEngine } from './engine.js';
 import { SessionStore } from './store.js';
+
+type ChancesRepo = NonNullable<AppDeps['chances']>['repo'];
 
 const up = () => Promise.resolve();
 const engine: PlayEngine = {
@@ -54,6 +57,18 @@ async function connect(
   };
   return { open, sessions };
 }
+
+const gift: Opportunity = {
+  uci: 'd7d5',
+  san: 'd5',
+  reply: 'e4d5',
+  replySan: 'exd5',
+  line: ['exd5'],
+  theme: 'hangingPiece',
+  motifs: ['hangingPiece'],
+  gain: 15,
+  win: 65,
+};
 
 const start = { type: 'game.start', color: 'white', rating: 1500, timeControl: null };
 
@@ -130,24 +145,14 @@ describe('WS /ws/play', () => {
   });
 
   it('saves the chances of a player who sends a device token', async () => {
-    const gift: Opportunity = {
-      uci: 'd7d5',
-      san: 'd5',
-      reply: 'e4d5',
-      replySan: 'exd5',
-      line: ['exd5'],
-      theme: 'hangingPiece',
-      motifs: ['hangingPiece'],
-      gain: 15,
-      win: 65,
-    };
     const players = memoryPlayerRepo();
     await players.addToken('p1', hashToken('secret'));
     const saved: OfferedOpportunity[] = [];
-    const repo: Omit<OpportunityRepo, 'conversion'> = {
+    const repo: ChancesRepo = {
       offered: async (chance) => void saved.push(chance),
       answered: async () => {},
       truncate: async () => {},
+      setPuzzle: async () => {},
       history: async () => [],
     };
     // The session offers a chance on most moves, not all.
@@ -176,10 +181,11 @@ describe('WS /ws/play', () => {
     const history = vi.fn(async () =>
       Array.from({ length: 3 }, () => ({ theme: 'fork', taken: false })),
     );
-    const repo: Omit<OpportunityRepo, 'conversion'> = {
+    const repo: ChancesRepo = {
       offered: async () => {},
       answered: async () => {},
       truncate: async () => {},
+      setPuzzle: async () => {},
       history,
     };
     const profile = async () => ({ missedMotifs: [{ motif: 'pin', count: 4 }] }) as PlayerProfile;
@@ -200,6 +206,46 @@ describe('WS /ws/play', () => {
       themeWeights: { pin: 3, fork: 1.5 },
       findTarget: 0.6,
     });
+    client.ws.terminate();
+  });
+
+  it('turns a missed chance into a puzzle', async () => {
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const setPuzzle = vi.fn<ChancesRepo['setPuzzle']>(async () => {});
+    const answered = vi.fn<ChancesRepo['answered']>(async () => {});
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered,
+      truncate: async () => {},
+      history: async () => [],
+      setPuzzle,
+    };
+    const lines = {
+      lines: async (fen: string) => {
+        const legal = new Chess(fen).moves({ verbose: true }).map((m) => m.lan);
+        return [{ moves: [legal.includes('e4d5') ? 'e4d5' : legal[0]!], score: { cp: 300 } }];
+      },
+    };
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const gifting: PlayEngine = { ...engine, play: async () => 'd7d5', offer: async () => gift };
+    const { open } = await connect(gifting, new SessionStore(), {
+      players,
+      repo,
+      profile: async () => null,
+      lines,
+    });
+    const client = await open();
+    client.send({ ...start, opportunity: 'on', token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    while ((await client.next()).type !== 'opportunity.offered');
+    client.send({ type: 'move', uci: 'g1f3' });
+    while ((await client.next()).type !== 'opportunity.result');
+    await vi.waitFor(() => expect(setPuzzle).toHaveBeenCalled());
+    expect(answered).toHaveBeenCalledWith(expect.any(String), 2, false, 'g1f3');
+    expect(setPuzzle.mock.calls[0]?.[1]).toBe(2);
+    expect(setPuzzle.mock.calls[0]?.[2]).toMatchObject({ line: ['e4d5'] });
     client.ws.terminate();
   });
 });

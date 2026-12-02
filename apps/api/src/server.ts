@@ -127,6 +127,7 @@ const app = await buildApp(
       players,
       repo: opportunities,
       profile: (playerId) => games.profile(playerId) as Promise<PlayerProfile | null>,
+      lines: pool && poolLines(pool, config.COACH_ANALYSIS_DEPTH),
     },
   },
   {

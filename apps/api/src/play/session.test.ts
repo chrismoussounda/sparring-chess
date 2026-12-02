@@ -138,7 +138,7 @@ describe('PlaySession opportunities', () => {
     );
     session.handle({ type: 'move', uci: 'e4d5' });
     await vi.advanceTimersByTimeAsync(0);
-    expect(log.answered).toHaveBeenLastCalledWith(2, true);
+    expect(log.answered).toHaveBeenLastCalledWith(2, true, 'e4d5');
     session.handle({ type: 'takeback' });
     expect(log.truncate).toHaveBeenLastCalledWith(2);
     expect(log.answered).toHaveBeenLastCalledWith(2, null);

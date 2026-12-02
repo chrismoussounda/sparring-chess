@@ -58,7 +58,7 @@ interface Chance {
 /** Where a known player's chances are kept, to follow what they take over time. */
 export interface ChanceLog {
   offered(ply: number, fen: string, opportunity: Opportunity, level: OpportunityLevel): void;
-  answered(ply: number, taken: boolean | null): void;
+  answered(ply: number, taken: boolean | null, played?: string): void;
   truncate(plies: number): void;
 }
 export type SessionMessage =
@@ -464,7 +464,7 @@ export class PlaySession {
     const settle = (taken: boolean) => {
       if (!this.chances.includes(chance) || chance.view.taken !== null) return;
       chance.view.taken = taken;
-      this.log?.answered(chance.view.ply, taken);
+      this.log?.answered(chance.view.ply, taken, played);
       this.send({ type: 'opportunity.result', ply: chance.view.ply, taken });
     };
     // The engine scores the position for the opponent, now to move.

@@ -1,4 +1,4 @@
-import { chanceChoice, type OpportunityChoice } from '@sparring/coach';
+import { buildPuzzle, chanceChoice, type OpportunityChoice } from '@sparring/coach';
 import type { OpportunityRepo, PlayerRepo } from '@sparring/db';
 import {
   clientMessageSchema,
@@ -9,6 +9,7 @@ import {
 import type { z } from 'zod';
 import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
 import { hashToken } from '../players/repo.js';
+import type { LineEngine } from '../coach/gameCoach.js';
 import type { PlayEngine } from './engine.js';
 import { PlaySession, type ChanceLog, type SessionCoachDeps } from './session.js';
 import type { SessionOwner, SessionStore } from './store.js';
@@ -22,24 +23,41 @@ export interface PlayRoutesOptions {
     players: PlayerRepo;
     repo: PlayRepo;
     profile: (playerId: string) => Promise<PlayerProfile | null>;
+    /** Builds the puzzles of missed chances; without it they are only counted. */
+    lines?: LineEngine | null;
   } | null;
 }
 
 /** Answered chances read to fit the next ones. */
 const HISTORY_LIMIT = 50;
+/** Lines per position when a missed chance becomes a puzzle, as the worker reads them for mistakes. */
+const PUZZLE_LINES = 3;
 
-type PlayRepo = Omit<OpportunityRepo, 'conversion'>;
+type PlayRepo = Pick<
+  OpportunityRepo,
+  'offered' | 'answered' | 'truncate' | 'history' | 'setPuzzle'
+>;
 
 function chanceLog(
   repo: PlayRepo,
+  lines: LineEngine | null,
   playerId: string,
   sessionId: string,
   log: FastifyBaseLogger,
 ): ChanceLog {
   const run = (write: Promise<void>) =>
     write.catch((error: unknown) => log.warn({ err: error }, 'could not save a chance'));
+  const fens = new Map<number, string>();
+  const keepPuzzle = async (ply: number, played: string) => {
+    const fen = fens.get(ply);
+    if (!lines || !fen) return;
+    const at = (position: string) => lines.lines(position, PUZZLE_LINES);
+    const puzzle = await buildPuzzle(fen, played, await at(fen), at);
+    if (puzzle) await repo.setPuzzle(sessionId, ply, puzzle);
+  };
   return {
-    offered: (ply, fen, o, level) =>
+    offered: (ply, fen, o, level) => {
+      fens.set(ply, fen);
       void run(
         repo.offered({
           playerId,
@@ -54,8 +72,14 @@ function chanceLog(
           naturalness: o.naturalness ?? null,
           level,
         }),
+      );
+    },
+    answered: (ply, taken, played) =>
+      void run(
+        repo
+          .answered(sessionId, ply, taken, played)
+          .then(() => (taken === false && played ? keepPuzzle(ply, played) : undefined)),
       ),
-    answered: (ply, taken) => void run(repo.answered(sessionId, ply, taken)),
     truncate: (plies) => void run(repo.truncate(sessionId, plies)),
   };
 }
@@ -128,7 +152,8 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
         coach: coach && { ...coach, subject: request.ip },
         chances:
           chances && playerId
-            ? (sessionId) => chanceLog(chances.repo, playerId, sessionId, app.log)
+            ? (sessionId) =>
+                chanceLog(chances.repo, chances.lines ?? null, playerId, sessionId, app.log)
             : null,
         chanceChoice: choice,
       });
