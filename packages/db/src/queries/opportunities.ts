@@ -25,6 +25,16 @@ export interface OpportunityRepo {
   truncate(sessionId: string, plies: number): Promise<void>;
   /** The player's answered chances, newest first. */
   history(playerId: string, limit: number): Promise<{ theme: string; taken: boolean }[]>;
+  /** Answered and taken chances per theme, in all and since `since`. */
+  conversion(playerId: string, since: Date): Promise<ThemeConversion[]>;
+}
+
+export interface ThemeConversion {
+  theme: string;
+  answered: number;
+  taken: number;
+  recentAnswered: number;
+  recentTaken: number;
 }
 
 export function opportunityRepo(db: Db): OpportunityRepo {
@@ -68,6 +78,21 @@ export function opportunityRepo(db: Db): OpportunityRepo {
         .orderBy(desc(opportunities.createdAt), desc(opportunities.ply))
         .limit(limit);
       return rows.map((r) => ({ theme: r.theme, taken: r.taken === true }));
+    },
+    conversion: async (playerId, since) => {
+      const recent = sql`${opportunities.createdAt} >= ${since.toISOString()}::timestamptz`;
+      return db
+        .select({
+          theme: opportunities.theme,
+          answered: sql<number>`count(*)::int`,
+          taken: sql<number>`count(*) filter (where ${opportunities.taken})::int`,
+          recentAnswered: sql<number>`count(*) filter (where ${recent})::int`,
+          recentTaken: sql<number>`count(*) filter (where ${opportunities.taken} and ${recent})::int`,
+        })
+        .from(opportunities)
+        .where(and(eq(opportunities.playerId, playerId), isNotNull(opportunities.taken)))
+        .groupBy(opportunities.theme)
+        .orderBy(desc(sql`count(*)`), opportunities.theme);
     },
   };
 }
