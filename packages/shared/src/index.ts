@@ -15,3 +15,4 @@ export * from './explorer.js';
 export * from './repertoire.js';
 export * from './drill.js';
 export * from './starters.js';
+export * from './ideas.js';
