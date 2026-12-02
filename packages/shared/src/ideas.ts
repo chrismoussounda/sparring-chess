@@ -56,7 +56,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
         plan: 'c3 prépare d4 pour prendre le centre, ou un d3 tranquille avec Te1, Fb3 et le cavalier qui passe par Cbd2–f1–g3.',
         structure: 'Pions en e4 et c3–d3 (ou c3–d4) : ton fou c4 vise f7.',
         watch:
-          'Ne lance pas Cg5 tout seul : roque d’abord. Après d4 exd4 cxd4, garde e4 protégé : ...Cxe4 est un tour classique.',
+          'Ne lance pas Cg5 tout seul : roque d’abord. Après d4 exd4 cxd4, garde e4 protégé : ...Cxe4 est un piège classique.',
       },
     },
   },
@@ -67,17 +67,16 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
       en: {
         title: 'Two Knights: the quiet d3',
         plan: 'd3 protects e4 and avoids sharp lines. Castle, play Re1, c3 and Bb3, then look for d4 or a kingside attack.',
-        structure:
-          'A closed centre with pawns on e4 and d3: the fight is about the d4 and d5 squares.',
-        watch: 'Ng5 hitting f7 only works when Black cannot answer with ...d5 or ...h6 safely.',
+        structure: 'A quiet centre (e4–d3 against e5): the fight is about the d4 and d5 squares.',
+        watch:
+          'An early Ng5 hits f7, but after ...O-O it only loses time. Castle and finish your development first.',
       },
       fr: {
-        title: 'Deux cavaliers : le calme d3',
+        title: 'Défense des deux cavaliers : le coup tranquille 4.d3',
         plan: 'd3 protège e4 et évite les lignes tranchantes. Roque, joue Te1, c3 et Fb3, puis cherche d4 ou une attaque à l’aile roi.',
-        structure:
-          'Un centre fermé avec des pions en e4 et d3 : la lutte porte sur les cases d4 et d5.',
+        structure: 'Un centre calme (e4–d3 contre e5) : la lutte porte sur les cases d4 et d5.',
         watch:
-          'Cg5 contre f7 ne marche que si les Noirs ne peuvent pas répondre ...d5 ou ...h6 sans risque.',
+          'Un Cg5 précoce attaque f7, mais après ...O-O il fait juste perdre du temps. Roque et termine ton développement d’abord.',
       },
     },
   },
@@ -112,7 +111,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
         plan: 'Your light-squared bishop gets out before ...e6. Then ...e6, ...c5 to hit d4, and ...Nc6, ...Qb6 against it.',
         structure: 'White has space with the e5 pawn; you attack the base of the chain on d4.',
         watch:
-          'If White plays g4, the bishop drops back to g6. Do not take on d4 too early if it frees White’s pieces.',
+          'After Nc3 and g4, retreat to g6 (never ...Be4). Against an immediate g4, ...Be4 and only then ...Bg6. Do not take on d4 too early if it frees White’s pieces.',
       },
       fr: {
         title: 'Caro-Kann : variante d’avance',
@@ -120,7 +119,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
         structure:
           'Les Blancs ont de l’espace avec le pion e5 ; toi, tu attaques la base de la chaîne en d4.',
         watch:
-          'Si les Blancs jouent g4, le fou recule en g6. Ne prends pas en d4 trop tôt si ça libère les pièces blanches.',
+          'Après Cc3 et g4, recule en g6 (jamais ...Fe4). Contre un g4 immédiat, ...Fe4 puis ...Fg6. Ne prends pas en d4 trop tôt si ça libère les pièces blanches.',
       },
     },
   },
@@ -134,7 +133,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
         structure:
           'You gave up the centre for free piece play: pawns on c6 and e6 make a strong wall.',
         watch:
-          'Against h4–h5, play ...h6 so the bishop has h7. With a White queen on e2, play ...Ndf6, never ...Ngf6.',
+          'Against h4–h5, play ...h6 so the bishop has h7. Answer Bd3 by trading the light-squared bishops (...Bxd3).',
       },
       fr: {
         title: 'Caro-Kann : variante classique',
@@ -142,7 +141,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
         structure:
           'Tu as cédé le centre contre un jeu de pièces libre : les pions c6 et e6 forment un mur solide.',
         watch:
-          'Contre h4–h5, joue ...h6 pour que le fou ait h7. Avec la dame blanche en e2, joue ...Cdf6, jamais ...Cgf6.',
+          'Contre h4–h5, joue ...h6 pour que le fou ait h7. Réponds à Fd3 en échangeant les fous de cases blanches (...Fxd3).',
       },
     },
   },
@@ -155,14 +154,14 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
         plan: 'Mirror White: ...Nf6, ...d6, castle, then ...a6 and ...Ba7 so the bishop keeps its diagonal when White pushes d4 or b4.',
         structure: 'Pawns on e4 and e5: each bishop aims at the other king’s f-pawn.',
         watch:
-          'f7 is your weak point: watch Ng5 and Qh5 ideas, and the c3–d4 push that hits your bishop and e5.',
+          'f7 is your weak point: watch Ng5 ideas, the Evans Gambit (b4), and the c3–d4 push that hits your bishop and e5.',
       },
       fr: {
         title: 'Partie italienne avec les Noirs',
         plan: 'Fais comme les Blancs : ...Cf6, ...d6, roque, puis ...a6 et ...Fa7 pour que ton fou garde sa diagonale quand les Blancs poussent d4 ou b4.',
         structure: 'Pions en e4 et e5 : chaque fou vise le pion f de l’autre roi.',
         watch:
-          'f7 est ton point faible : surveille Cg5 et Dh5, et la poussée c3–d4 qui attaque ton fou et e5.',
+          'f7 est ton point faible : surveille les idées Cg5, le gambit Evans (b4) et la poussée c3–d4 qui attaque ton fou et e5.',
       },
     },
   },
@@ -182,7 +181,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
         title: 'Partie espagnole : défense Morphy',
         plan: 'Questionne le fou tout de suite. Puis ...Cf6, ...Fe7, ...b5 et ...d6, et roque : une installation classique.',
         structure:
-          'Les Blancs pèsent sur c6, le défenseur de e5 ; tu tiens e5 et prends de l’espace à l’aile dame.',
+          'Le fou blanc pèse sur c6, le défenseur de e5 ; tu tiens e5 et prends de l’espace à l’aile dame.',
         watch:
           'Après Fxc6 dxc6, Cxe5 ne gagne pas un pion : ...Dd4 le reprend. Plus tard, ...b5 et ...c5–c4 peuvent même enfermer le fou en b3 (l’arche de Noé).',
       },
@@ -198,7 +197,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
         structure:
           'The d5 pawn holds the centre; your light-squared bishop on c8 is the piece to free later.',
         watch:
-          'After cxd5 exd5, Nxd5 looks like a free pawn but loses the queen (the Elephant trap): let White fall for it, do not fear it.',
+          'After cxd5 exd5, Nxd5? just drops a knight: with your bishop on e7 the f6 knight is not pinned, so ...Nxd5 wins a piece.',
       },
       fr: {
         title: 'Gambit dame refusé',
@@ -206,7 +205,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
         structure:
           'Le pion d5 tient le centre ; ton fou de cases blanches en c8 est la pièce à libérer plus tard.',
         watch:
-          'Après cxd5 exd5, Cxd5 a l’air de gagner un pion mais perd la dame (le piège de l’éléphant) : laisse les Blancs y tomber, ne le crains pas.',
+          'Après cxd5 exd5, Cxd5 ? perd simplement un cavalier : avec ton fou en e7, le cavalier f6 n’est pas cloué, donc ...Cxd5 gagne une pièce.',
       },
     },
   },
@@ -219,14 +218,14 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
         plan: 'Hit the centre early with ...c5, then ...Nc6 and ...Qb6 against b2, before White’s setup is complete.',
         structure: 'White builds c3–d4–e3; your pawns on c5 and d5 contest d4.',
         watch:
-          'If White ignores b2, take it only when your queen can get out again. ...Bd6 trades off the strong f4 bishop.',
+          'If White ignores b2, take it only when your queen can get out again. With a White knight on c3, ...Qb6 allows Nb5. After ...e6, ...Bd6 trades off the strong f4 bishop.',
       },
       fr: {
         title: 'Contre le Londres',
         plan: 'Frappe le centre tôt avec ...c5, puis ...Cc6 et ...Db6 contre b2, avant que l’installation blanche soit finie.',
         structure: 'Les Blancs construisent c3–d4–e3 ; tes pions c5 et d5 contestent d4.',
         watch:
-          'Si les Blancs oublient b2, ne le prends que si ta dame peut ressortir. ...Fd6 échange le fort fou f4.',
+          'Si les Blancs oublient b2, ne le prends que si ta dame peut ressortir. Avec un cavalier blanc en c3, ...Db6 permet Cb5. Après ...e6, ...Fd6 échange le fort fou f4.',
       },
     },
   },
