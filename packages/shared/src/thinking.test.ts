@@ -3,6 +3,7 @@ import {
   routinePlan,
   scoreCandidates,
   scorePicks,
+  thinkingProfile,
   thinkingRunSchema,
   type ThinkingProfile,
 } from './thinking.js';
@@ -64,8 +65,23 @@ describe('thinkingRunSchema', () => {
       source: 'puzzle',
       fen: '8/8/8/8/8/8/8/K6k w - - 0 1',
       scores: { change: 1, plan: null },
+      guided: true,
     };
     expect(thinkingRunSchema.parse(run)).toEqual(run);
     expect(thinkingRunSchema.safeParse({ ...run, scores: { change: 2 } }).success).toBe(false);
+  });
+});
+
+describe('thinkingProfile', () => {
+  it('averages each step over the runs that showed it, skips counting as 0', () => {
+    const profile = thinkingProfile([
+      { change: 1, loose: null },
+      { change: 0.5 },
+      { change: 0, loose: 1 },
+    ]);
+    expect(profile.runs).toBe(3);
+    expect(profile.steps.change).toEqual({ runs: 3, average: 0.5, skipped: 0 });
+    expect(profile.steps.loose).toEqual({ runs: 2, average: 0.5, skipped: 1 });
+    expect(profile.steps.plan).toBeUndefined();
   });
 });

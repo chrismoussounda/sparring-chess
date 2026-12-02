@@ -13,6 +13,8 @@ export const thinkingRunSchema = z.object({
   source: z.enum(THINKING_SOURCES),
   fen: z.string().min(1).max(100),
   scores: z.partialRecord(z.enum(THINKING_STEPS), stepScore),
+  /** The whole routine was shown, not a faded one. */
+  guided: z.boolean(),
 });
 export type ThinkingRun = z.infer<typeof thinkingRunSchema>;
 
@@ -25,6 +27,30 @@ export interface StepProfile {
 export interface ThinkingProfile {
   runs: number;
   steps: Partial<Record<ThinkingStep, StepProfile>>;
+}
+
+/** The profile reads recent runs only, so the routine fades as the player improves. */
+export const PROFILE_RUNS = 20;
+
+/** Steps a faded run left out are absent from its scores and do not count. */
+export function thinkingProfile(
+  runs: readonly Partial<Record<string, number | null>>[],
+): ThinkingProfile {
+  const profile: ThinkingProfile = { runs: runs.length, steps: {} };
+  for (const step of THINKING_STEPS) {
+    let count = 0;
+    let total = 0;
+    let skipped = 0;
+    for (const scores of runs) {
+      if (!(step in scores)) continue;
+      count++;
+      const score = scores[step];
+      if (score == null) skipped++;
+      else total += score;
+    }
+    if (count > 0) profile.steps[step] = { runs: count, average: total / count, skipped };
+  }
+  return profile;
 }
 
 /** Share of the right picks among everything picked or expected: 1 when both are empty. */

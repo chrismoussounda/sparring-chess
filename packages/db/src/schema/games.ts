@@ -319,3 +319,22 @@ export const revengeEncounters = pgTable(
     index('revenge_encounters_player_at_idx').on(t.playerId, t.at.desc()),
   ],
 );
+
+/** One walk through the thinking routine and how well each step went. */
+export const thinkingRuns = pgTable(
+  'thinking_runs',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    source: text({ enum: ['revenge', 'repeat', 'puzzle', 'chance', 'blunder'] }).notNull(),
+    fen: text().notNull(),
+    /** Step → score from 0 to 1, null when skipped; steps the faded routine left out are absent. */
+    scores: jsonb().notNull(),
+    /** The whole routine was shown, not a faded one. */
+    guided: boolean().notNull(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('thinking_runs_player_at_idx').on(t.playerId, t.at.desc())],
+);
