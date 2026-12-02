@@ -15,6 +15,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { button, choice, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { addLine, fetchCoverage, fetchRepertoire, removeMove } from '../openings/api.js';
+import { BookPanel } from '../openings/BookPanel.js';
 import { CoveragePanel, type CoverageState } from '../openings/CoveragePanel.js';
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
@@ -40,7 +41,7 @@ const SECTIONS: BlackSection[] = ['e4', 'd4', 'others'];
 export function OpeningsPage() {
   const { t } = useTranslation();
   const device = useDevice();
-  const { color } = useSearch({ from: '/openings' });
+  const { color, line } = useSearch({ from: '/openings' });
 
   if (!device) {
     return (
@@ -53,17 +54,39 @@ export function OpeningsPage() {
       </main>
     );
   }
-  return <Builder key={color} color={color} username={device.username} />;
+  return (
+    <Builder
+      key={`${color}|${line ?? ''}`}
+      color={color}
+      start={line ? startLine(line) : null}
+      username={device.username}
+    />
+  );
 }
 
-function Builder({ color, username }: { color: RepertoireColor; username: string }) {
+/** The `line` search param, kept up to its last legal move. */
+function startLine(param: string): string[] {
+  const moves = param.split(',');
+  const { steps } = walkLine(moves);
+  return moves.slice(0, steps.length);
+}
+
+function Builder({
+  color,
+  start,
+  username,
+}: {
+  color: RepertoireColor;
+  start: string[] | null;
+  username: string;
+}) {
   const { t } = useTranslation();
   const san = useSan();
   const navigate = useNavigate({ from: '/openings' });
   const [moves, setMoves] = useState<RepertoireMove[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [line, setLine] = useState<string[]>(color === 'black' ? SECTION_LINES.e4 : []);
-  const [ply, setPly] = useState(color === 'black' ? 1 : 0);
+  const [line, setLine] = useState<string[]>(start ?? (color === 'black' ? SECTION_LINES.e4 : []));
+  const [ply, setPly] = useState(start ? start.length : color === 'black' ? 1 : 0);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState<RepertoireMove[] | null>(null);
@@ -332,6 +355,7 @@ function Builder({ color, username }: { color: RepertoireColor; username: string
           onCheck={checkCoverage}
           onPrepare={(next) => goTo(next)}
         />
+        <BookPanel color={color} size={moves?.length ?? 0} />
         <ImportPanel color={color} onImported={reload} />
         <Link to="/openings/traps" search={{ side: 'set' }} className={`${button} text-center`}>
           {t('traps.link')}

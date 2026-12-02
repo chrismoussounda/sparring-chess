@@ -1,4 +1,5 @@
 import type {
+  BookView,
   Coverage,
   DrillAnswerResponse,
   DrillMode,
@@ -6,6 +7,7 @@ import type {
   DrillSession,
   RepertoireDue,
   ExplorerPosition,
+  GameBookView,
   RepertoireColor,
   RepertoireImportResponse,
   RepertoireMove,
@@ -87,3 +89,8 @@ export const answerDrill = async (
     method: 'POST',
     body: JSON.stringify(answer),
   }))!;
+
+export const fetchBook = async () => (await apiFetch<BookView>('/repertoire/book'))!;
+
+export const fetchGameBook = async (gameId: string, rating: number) =>
+  (await apiFetch<GameBookView>(`/repertoire/book/${gameId}?rating=${rating}`))!;

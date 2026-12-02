@@ -826,5 +826,32 @@
     "engineFailed": "The engine is not available in this browser.",
     "triedOver": "The game is over in this line.",
     "backToLine": "Back to the line"
+  },
+  "book": {
+    "title": "Opening preparation",
+    "you": "You left your repertoire with {{move}} (you prepared {{prepared}}).",
+    "opponent": "Your opponent left your repertoire with {{move}} (you prepared {{prepared}}).",
+    "end": "Your preparation ended before {{move}}.",
+    "stayed": "The game stayed in your repertoire for every move checked.",
+    "theory": "{{move}} is played in {{percent}} % of Lichess games at your level.",
+    "rare": "{{move}} is rare at your level: out of theory.",
+    "drill": "Drill this",
+    "drilled": "Added to your review: this move comes back in about 10 minutes.",
+    "drillFailed": "The move could not be added to your review.",
+    "prepare": "Prepare a reply",
+    "games": {
+      "title": "In your games",
+      "none": "None of your recent games with this colour reach your repertoire yet.",
+      "count_one": "{{count}} game",
+      "count_other": "{{count}} games",
+      "average": "Your games leave it around move {{move}}.",
+      "allStayed": "Your games stay in it.",
+      "split": {
+        "you": "you left it: {{count}}",
+        "opponent": "opponent left it: {{count}}",
+        "end": "prep ended: {{count}}",
+        "stayed": "stayed in it: {{count}}"
+      }
+    }
   }
 }

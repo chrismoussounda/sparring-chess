@@ -29,8 +29,13 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/openings',
     component: OpeningsPage,
-    validateSearch: (search: Record<string, unknown>): { color: RepertoireColor } => ({
+    validateSearch: (
+      search: Record<string, unknown>,
+    ): { color: RepertoireColor; line?: string } => ({
       color: search.color === 'black' ? 'black' : 'white',
+      ...(typeof search.line === 'string' && /^[a-h1-8qrbn,]+$/.test(search.line)
+        ? { line: search.line }
+        : {}),
     }),
   }),
   createRoute({

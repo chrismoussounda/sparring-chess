@@ -36,6 +36,7 @@ import { whiteCurve } from '../games/graph.js';
 import { MARKS } from '../games/marks.js';
 import { fenAt, moveNumber, reviewOf, sanOf, scoreAt, type Review } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
+import { BookExitPanel } from '../openings/BookExitPanel.js';
 import { ApiError } from '../players/api.js';
 import { usePrefs } from '../prefs.js';
 
@@ -298,6 +299,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             onSelect={selectPly}
           />
         )}
+        {game.canEdit && <BookExitPanel gameId={game.id} username={game.player} />}
         {game.analysisStatus === 'done' && game.canEdit && <Lessons gameId={game.id} />}
       </aside>
     </main>

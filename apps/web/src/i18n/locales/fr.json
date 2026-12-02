@@ -826,5 +826,32 @@
     "engineFailed": "Le moteur n’est pas disponible dans ce navigateur.",
     "triedOver": "La partie est terminée dans cette ligne.",
     "backToLine": "Revenir à la ligne"
+  },
+  "book": {
+    "title": "Préparation de l’ouverture",
+    "you": "Tu as quitté ton répertoire avec {{move}} (tu avais préparé {{prepared}}).",
+    "opponent": "Ton adversaire est sorti de ton répertoire avec {{move}} (tu avais préparé {{prepared}}).",
+    "end": "Ta préparation s’arrêtait avant {{move}}.",
+    "stayed": "La partie est restée dans ton répertoire sur tous les coups vérifiés.",
+    "theory": "{{move}} se joue dans {{percent}} % des parties Lichess à ton niveau.",
+    "rare": "{{move}} est rare à ton niveau : on sort de la théorie.",
+    "drill": "Le réviser",
+    "drilled": "Ajouté à tes révisions : ce coup reviendra dans une dizaine de minutes.",
+    "drillFailed": "Impossible d’ajouter ce coup à tes révisions.",
+    "prepare": "Préparer une réponse",
+    "games": {
+      "title": "Dans tes parties",
+      "none": "Aucune de tes parties récentes avec cette couleur n’atteint encore ton répertoire.",
+      "count_one": "{{count}} partie",
+      "count_other": "{{count}} parties",
+      "average": "Tes parties en sortent vers le coup {{move}}.",
+      "allStayed": "Tes parties y restent.",
+      "split": {
+        "you": "sorties par toi : {{count}}",
+        "opponent": "par l’adversaire : {{count}}",
+        "end": "fin de préparation : {{count}}",
+        "stayed": "restées dedans : {{count}}"
+      }
+    }
   }
 }
