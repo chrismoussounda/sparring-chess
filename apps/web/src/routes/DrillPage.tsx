@@ -271,7 +271,13 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
           </button>
         )}
         {idea && (
-          <IdeaCard key={idea.id} idea={idea} fen={chess.fen()} history={steps.map((s) => s.san)} />
+          <IdeaCard
+            key={idea.id}
+            idea={idea}
+            fen={chess.fen()}
+            history={steps.map((s) => s.san)}
+            color={color}
+          />
         )}
         {saveFailed && <p className="text-sm text-red-600">{t('drill.saveFailed')}</p>}
         <BackLink color={color} />

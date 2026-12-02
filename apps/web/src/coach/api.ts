@@ -13,6 +13,7 @@ export interface AskBody {
 export interface StudyRef {
   kind: 'trap' | 'idea';
   id: string;
+  color?: 'white' | 'black';
 }
 
 type AskEvent =

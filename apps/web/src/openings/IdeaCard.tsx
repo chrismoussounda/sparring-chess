@@ -1,4 +1,4 @@
-import { pickLanguage, type OpeningIdea } from '@sparring/shared';
+import { pickLanguage, type OpeningIdea, type RepertoireColor } from '@sparring/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AskCoach } from '../components/AskCoach.js';
@@ -9,13 +9,14 @@ interface Props {
   idea: OpeningIdea;
   fen: string;
   history: readonly string[];
+  color: RepertoireColor;
 }
 
-export function IdeaCard({ idea, fen, history }: Props) {
+export function IdeaCard({ idea, fen, history, color }: Props) {
   const { t, i18n } = useTranslation();
   const text = idea.text[pickLanguage([i18n.language])];
   const [asking, setAsking] = useState(false);
-  const { answers, ask } = useStudyAsk({ kind: 'idea', id: idea.id });
+  const { answers, ask } = useStudyAsk({ kind: 'idea', id: idea.id, color });
   return (
     <section
       aria-label={t('openingIdea.title')}

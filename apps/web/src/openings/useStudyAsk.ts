@@ -9,7 +9,7 @@ export function useStudyAsk(about: StudyRef) {
   const { t, i18n } = useTranslation();
   const prefs = usePrefs();
   const [answers, setAnswers] = useState<Answer[]>([]);
-  const { kind, id: aboutId } = about;
+  const { kind, id: aboutId, color } = about;
 
   const ask = useCallback(
     (question: string, fen: string, history: readonly string[]) => {
@@ -20,7 +20,14 @@ export function useStudyAsk(about: StudyRef) {
       const { lang, tone } = coachSettings(prefs, i18n.language);
       let streamed = '';
       askCoach(
-        { fen, question, history: [...history], lang, tone, about: { kind, id: aboutId } },
+        {
+          fen,
+          question,
+          history: [...history],
+          lang,
+          tone,
+          about: { kind, id: aboutId, ...(color && { color }) },
+        },
         (delta) => {
           streamed += delta;
           update({ text: streamed });
@@ -29,7 +36,7 @@ export function useStudyAsk(about: StudyRef) {
         .then((text) => update({ text, pending: false }))
         .catch(() => update({ text: t('coach.unavailable'), pending: false }));
     },
-    [prefs, i18n.language, t, kind, aboutId],
+    [prefs, i18n.language, t, kind, aboutId, color],
   );
 
   return { answers, ask, clear: () => setAnswers([]) };

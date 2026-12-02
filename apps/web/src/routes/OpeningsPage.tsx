@@ -339,7 +339,15 @@ function Builder({
           </ul>
         </section>
 
-        {idea && <IdeaCard key={idea.id} idea={idea} fen={fen} history={steps.map((s) => s.san)} />}
+        {idea && (
+          <IdeaCard
+            key={idea.id}
+            idea={idea}
+            fen={fen}
+            history={steps.map((s) => s.san)}
+            color={color}
+          />
+        )}
         <ExplorerPanel
           fen={fen}
           color={color}
