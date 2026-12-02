@@ -1,10 +1,13 @@
 import type { ChanceCount, ChanceThemeStats } from '@sparring/shared';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { motifName } from '../i18n/motifs.js';
+import { button } from './ui.js';
 
 export function ChanceStats({ themes, canEdit }: { themes: ChanceThemeStats[]; canEdit: boolean }) {
   const { t, i18n } = useTranslation();
   if (themes.length === 0 && !canEdit) return null;
+  const missed = themes.some((theme) => theme.taken < theme.answered);
   const percent = new Intl.NumberFormat(i18n.language, { style: 'percent' });
   const count = ({ taken, answered }: ChanceCount) => `${taken}/${answered}`;
   const span = (theme: ChanceThemeStats) =>
@@ -53,6 +56,14 @@ export function ChanceStats({ themes, canEdit }: { themes: ChanceThemeStats[]; c
               );
             })}
           </ul>
+          {canEdit && missed && (
+            <>
+              <p className="text-sm text-stone-500">{t('chanceStats.puzzles')}</p>
+              <Link to="/puzzles" className={`${button} text-center`}>
+                {t('chanceStats.openPuzzles')}
+              </Link>
+            </>
+          )}
         </>
       )}
     </section>

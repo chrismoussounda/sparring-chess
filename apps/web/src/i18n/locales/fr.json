@@ -923,6 +923,8 @@
     "empty": "Active les occasions dans une nouvelle partie : ce que tu saisis, thème par thème, s’affichera ici.",
     "recent": "Ces 4 dernières semaines : {{recent}} · avant : {{before}}",
     "noneRecent": "Aucune ces 4 dernières semaines · avant : {{before}}",
-    "allRecent": "Toutes ces 4 dernières semaines"
+    "allRecent": "Toutes ces 4 dernières semaines",
+    "puzzles": "Les occasions que tu as manquées reviennent en exercices, avec tes erreurs.",
+    "openPuzzles": "Ouvrir tes exercices"
   }
 }

@@ -923,6 +923,8 @@
     "empty": "Turn on Chances in a new game: what you take, theme by theme, will show here.",
     "recent": "Last 4 weeks: {{recent}} · before: {{before}}",
     "noneRecent": "None in the last 4 weeks · before: {{before}}",
-    "allRecent": "All in the last 4 weeks"
+    "allRecent": "All in the last 4 weeks",
+    "puzzles": "The chances you missed come back as puzzles, with your mistakes.",
+    "openPuzzles": "Open your puzzles"
   }
 }
