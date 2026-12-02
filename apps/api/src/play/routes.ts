@@ -100,12 +100,12 @@ function revengeGoal(
     played: row.played,
     drop: row.drop,
     line: past?.headers.FEN ? [] : (past?.moves.slice(0, row.ply - 1) ?? []),
-    record: ({ outcome, ply, fen, played }) => {
-      const update = scheduleRevenge(state, outcome, new Date());
+    record: ({ outcome, ply, fen, played, helped }) => {
+      const update = scheduleRevenge(state, outcome, new Date(), helped);
       Object.assign(state, update);
       repo
         .recordEncounter(
-          { playerId, mistakeId: row.mistakeId, sessionId: sessionId(), ply, fen, outcome, played },
+          { playerId, mistakeId: row.mistakeId, sessionId: sessionId(), ply, fen, outcome, played, helped },
           update,
         )
         .catch((error: unknown) => log.warn({ err: error }, 'could not save a revenge encounter'));

@@ -7,14 +7,16 @@ export type RevengeOutcome = (typeof REVENGE_OUTCOMES)[number];
 
 /**
  * Meeting a mistake again in a real game is scheduled like its puzzle: getting it right counts as
- * a clean solve, playing it again resets the run and marks it repeated.
+ * a clean solve, or a solve with a hint when the thinking routine helped; playing it again resets
+ * the run and marks it repeated.
  */
 export function scheduleRevenge(
   state: { status: MistakeStatus; timesFixed: number; card: SrsCard | null },
   outcome: RevengeOutcome,
   now: Date,
+  helped = false,
 ): PuzzleSchedule {
-  const schedule = schedulePuzzle(state, outcome === 'fixed', now);
+  const schedule = schedulePuzzle(state, outcome === 'fixed', now, helped ? 1 : 0);
   return outcome === 'repeated' ? { ...schedule, status: 'repeated' } : schedule;
 }
 

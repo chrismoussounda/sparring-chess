@@ -311,6 +311,8 @@ export const revengeEncounters = pgTable(
     fen: text().notNull(),
     outcome: text({ enum: ['fixed', 'repeated'] }).notNull(),
     played: text().notNull(),
+    /** The thinking routine helped during the pause. */
+    helped: boolean().notNull().default(false),
     at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

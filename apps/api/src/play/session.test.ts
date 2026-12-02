@@ -550,6 +550,30 @@ describe('PlaySession revenge', () => {
     expect(record).toHaveBeenCalledOnce();
   });
 
+  it('marks a fix found with the thinking routine as helped', async () => {
+    const { session, messages, record } = revengeGame();
+    session.handle({ type: 'revenge.help' });
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'revenge.help' });
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.find((m) => m.type === 'revenge.result')).toMatchObject({
+      result: { outcome: 'fixed', helped: true },
+    });
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ helped: true }));
+  });
+
+  it('ignores help asked outside a pause', async () => {
+    const { session, record } = revengeGame();
+    session.handle({ type: 'revenge.help' });
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ helped: false }));
+  });
+
   it("waits for the mistake's own position while the game follows the past line", async () => {
     const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
     const { session, messages } = revengeGame(fakeEngine(['e7e5', 'b8c6']), {

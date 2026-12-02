@@ -13,6 +13,10 @@ describe('scheduleRevenge', () => {
     expect(schedule.nextDueAt.getTime()).toBeGreaterThan(now.getTime());
   });
 
+  it('counts a fix found with the thinking routine like a solve with a hint', () => {
+    expect(scheduleRevenge(fresh, 'fixed', now, true)).toMatchObject({ timesFixed: 0 });
+  });
+
   it('marks a repeat as repeated and resets the run', () => {
     const improving = { status: 'improving' as const, timesFixed: 2, card: null };
     expect(scheduleRevenge(improving, 'repeated', now)).toMatchObject({

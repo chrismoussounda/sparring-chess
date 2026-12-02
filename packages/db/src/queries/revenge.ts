@@ -38,6 +38,7 @@ export interface RevengeEncounter {
   fen: string;
   outcome: 'fixed' | 'repeated';
   played: string;
+  helped: boolean;
 }
 
 export interface RevengeUpdate {

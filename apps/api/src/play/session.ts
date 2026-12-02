@@ -83,6 +83,7 @@ export type SessionMessage =
   | { type: 'takeback' }
   | { type: 'resign' }
   | { type: 'draw.offer' }
+  | { type: 'revenge.help' }
   | { type: 'coach.settings'; coach: CoachSettings }
   | { type: 'coach.ask'; id: string; question: string };
 
@@ -104,7 +105,13 @@ export interface RevengeGoal {
   drop: number;
   /** The past game's moves before the mistake, from the standard start. */
   line: string[];
-  record(result: { outcome: RevengeOutcome; ply: number; fen: string; played: string }): void;
+  record(result: {
+    outcome: RevengeOutcome;
+    ply: number;
+    fen: string;
+    played: string;
+    helped: boolean;
+  }): void;
 }
 
 /** How much of the client's own clock reading is trusted over the server's, to absorb network lag. */
@@ -158,6 +165,7 @@ export class PlaySession {
   private revengeView: RevengeView | null = null;
   /** The paused position's scores, from the check that stopped the game. */
   private pauseTrap: RevengeTrap | null = null;
+  private helped = false;
   private lastPausePly = -Infinity;
 
   private constructor(
@@ -340,6 +348,9 @@ export class PlaySession {
         });
       case 'draw.offer':
         return void this.offerDraw();
+      case 'revenge.help':
+        if (this.revengeView?.pause) this.helped = true;
+        return;
     }
   }
 
@@ -621,15 +632,17 @@ export class PlaySession {
     const goal = this.revenge;
     const view = this.revengeView;
     const trap = this.pauseTrap;
+    const helped = this.helped;
     this.pauseTrap = null;
+    this.helped = false;
     if (!goal || !view || !trap) return;
     const ply = this.moves.length;
     const fenAfter = this.chess.fen();
     const settle = (outcome: RevengeOutcome | null) => {
       if (!outcome || view.result || this.moves[ply - 1] !== played) return;
       const san = replay(fenBefore, [played]).moves[0]!.san;
-      view.result = { ply, outcome, played: san };
-      goal.record({ outcome, ply, fen: fenBefore, played });
+      view.result = { ply, outcome, played: san, ...(helped && { helped }) };
+      goal.record({ outcome, ply, fen: fenBefore, played, helped });
       this.send({ type: 'revenge.result', result: { ...view.result } });
     };
     if (played === goal.played) return settle('repeated');
@@ -712,6 +725,7 @@ export class PlaySession {
       if ((this.revengeView.left ?? 0) > index) this.revengeView.left = null;
     }
     this.pauseTrap = null;
+    this.helped = false;
     this.moves = this.moves.slice(0, index);
     this.coach?.truncate(this.moves.length);
     this.chances = this.chances.filter((c) => c.view.ply <= this.moves.length);

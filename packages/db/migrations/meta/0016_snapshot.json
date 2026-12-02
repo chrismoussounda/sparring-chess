@@ -1,5 +1,5 @@
 {
-  "id": "e0fe0226-c94c-48ce-8da4-bd7cd88b0260",
+  "id": "9b8cfc0c-6e46-47c4-9269-5e1136ca004f",
   "prevId": "bc689d17-d7c2-4c38-805a-22cf717fe31b",
   "version": "7",
   "dialect": "postgresql",
@@ -1684,6 +1684,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "helped": {
+          "name": "helped",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "at": {
           "name": "at",

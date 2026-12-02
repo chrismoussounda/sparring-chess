@@ -63,6 +63,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('takeback') }),
   z.object({ type: z.literal('resign') }),
   z.object({ type: z.literal('draw.offer') }),
+  /** The player opened the thinking routine during a revenge pause. */
+  z.object({ type: z.literal('revenge.help') }),
   z.object({ type: z.literal('coach.settings'), coach: coachSettingsSchema }),
   z.object({
     type: z.literal('coach.ask'),
@@ -176,6 +178,8 @@ export const revengeResultSchema = z.object({
   outcome: z.enum(REVENGE_OUTCOMES),
   /** The player's answer, in SAN. */
   played: z.string(),
+  /** The player walked through the thinking routine during the pause. */
+  helped: z.boolean().optional(),
 });
 export type RevengeResult = z.infer<typeof revengeResultSchema>;
 
