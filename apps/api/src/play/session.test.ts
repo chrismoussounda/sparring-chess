@@ -174,6 +174,20 @@ describe('PlaySession opportunities', () => {
     expect(session.snapshot().opportunities[0]?.taken).toBeNull();
   });
 
+  it('searches the move with the time the chance search left', async () => {
+    const engine = fakeEngine(['e7e5']);
+    engine.offer = vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 900));
+      return null;
+    });
+    const blitz = { initialMs: 180_000, incrementMs: 0 };
+    const { session } = setup({ opportunity: 'on', timeControl: blitz }, engine, () => 0);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await vi.advanceTimersByTimeAsync(1000);
+    // A 1080 ms think budget less the 900 ms the chance search took.
+    expect(vi.mocked(engine.play).mock.calls[0]![1].movetimeMs).toBe(180);
+  });
+
   it("asks for chances fitted to the player's record", async () => {
     const engine = giftEngine();
     const choice = { themeWeights: { fork: 3 }, findTarget: 0.5 };

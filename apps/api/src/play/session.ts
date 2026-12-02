@@ -33,7 +33,7 @@ import { COACH_OFF, type CoachSettings } from '@sparring/shared';
 import type { Chess } from 'chess.js';
 import type { z } from 'zod';
 import { GameCoach, type LineEngine } from '../coach/gameCoach.js';
-import { engineAcceptsDraw, engineThinkTime, MAX_SEARCH_MS } from './decisions.js';
+import { engineAcceptsDraw, engineThinkTime, MAX_SEARCH_MS, MIN_SEARCH_MS } from './decisions.js';
 import type { PlayEngine } from './engine.js';
 
 export type StartOptions = Omit<
@@ -409,7 +409,10 @@ export class PlaySession {
       if (!uci) {
         const played = await this.engine.play(fen, {
           elo: this.options.rating,
-          movetimeMs: Math.min(budget, MAX_SEARCH_MS),
+          movetimeMs: Math.max(
+            MIN_SEARCH_MS,
+            Math.min(budget - (Date.now() - started), MAX_SEARCH_MS),
+          ),
           personality: this.options.personality,
           timeControl: this.options.timeControl,
           startFen: this.options.startFen,

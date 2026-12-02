@@ -2,6 +2,8 @@ import type { TimeControl } from '@sparring/shared';
 
 /** Longest real search; the rest of the thinking time is waited out so the server stays free. */
 export const MAX_SEARCH_MS = 1500;
+/** Shortest search, once a chance search has used up the thinking time. */
+export const MIN_SEARCH_MS = 50;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
