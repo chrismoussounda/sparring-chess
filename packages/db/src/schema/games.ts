@@ -293,3 +293,29 @@ export const opportunities = pgTable(
     index('opportunities_player_created_idx').on(t.playerId, t.createdAt.desc()),
   ],
 );
+
+/** Each time a revenge game brought a past mistake back, and whether the player got it right. */
+export const revengeEncounters = pgTable(
+  'revenge_encounters',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    mistakeId: uuid()
+      .notNull()
+      .references(() => mistakes.id, { onDelete: 'cascade' }),
+    /** The live game, which is not stored. */
+    sessionId: uuid().notNull(),
+    ply: integer().notNull(),
+    fen: text().notNull(),
+    outcome: text({ enum: ['fixed', 'repeated'] }).notNull(),
+    played: text().notNull(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // One per game: a takeback and a second try do not count twice.
+    uniqueIndex('revenge_encounters_session_mistake_key').on(t.sessionId, t.mistakeId),
+    index('revenge_encounters_player_at_idx').on(t.playerId, t.at.desc()),
+  ],
+);
