@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@sparring/shared": "workspace:*"
+    "@sparring/shared": "workspace:*",
+    "chess.js": "^1.4.0"
   }
 }

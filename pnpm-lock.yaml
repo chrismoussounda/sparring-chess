@@ -243,6 +243,9 @@ importers:
       '@sparring/shared':
         specifier: workspace:*
         version: link:../shared
+      chess.js:
+        specifier: ^1.4.0
+        version: 1.4.0
 
   packages/import:
     dependencies:
