@@ -16,6 +16,7 @@ import {
   type PositionFacts,
 } from '@sparring/tactics';
 import { Chess } from 'chess.js';
+import { humanSuggestions, type HumanSuggestion } from './human.js';
 import { lineToSan } from './san.js';
 
 export interface EngineLine {
@@ -33,8 +34,8 @@ export interface MoveContext {
   linesBefore: readonly EngineLine[];
   /** Engine lines after the move (the other side to move), best first. */
   linesAfter: readonly EngineLine[];
-  /** How likely a player of this level is to find the move (Maia), when known. */
-  humanProbability?: number;
+  /** Maia probabilities for the mover's moves, by UCI move, when known. */
+  humanProbabilities?: Readonly<Record<string, number>>;
 }
 
 const MAX_LINE_PLIES = 8;
@@ -69,6 +70,8 @@ export interface MoveReport {
   position: PositionFacts;
   positionAfter: PositionFacts;
   sacrifice: boolean;
+  /** Near-best moves for a human, the human best move first. */
+  suggestions: HumanSuggestion[];
 }
 
 function motifLine(fen: string, moves: readonly string[]): Motif[] {
@@ -129,8 +132,8 @@ export function buildMoveReport(context: MoveContext): MoveReport | null {
       best: bestUci,
       topMoves: context.linesBefore.map((l) => l.moves[0] ?? ''),
       sacrifice,
-      ...(context.humanProbability !== undefined && {
-        humanProbability: context.humanProbability,
+      ...(context.humanProbabilities && {
+        humanProbability: context.humanProbabilities[played] ?? 0,
       }),
     }),
     bestMotifs: motifLine(fen, top.moves),
@@ -138,6 +141,11 @@ export function buildMoveReport(context: MoveContext): MoveReport | null {
     position: positionFacts(fen),
     positionAfter: positionFacts(fenAfter),
     sacrifice,
+    suggestions: humanSuggestions({
+      fen,
+      lines: context.linesBefore,
+      ...(context.humanProbabilities && { humanProbabilities: context.humanProbabilities }),
+    }),
   };
 }
 

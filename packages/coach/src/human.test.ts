@@ -69,6 +69,16 @@ describe('humanSuggestions', () => {
     expect(nf3).toMatchObject({ kind: 'engine-only', principle: 'develop', humanProbability: 0 });
   });
 
+  it('calls a move humans often play natural even without a named rule', () => {
+    const [kd2] = humanSuggestions({
+      fen: '4k3/8/3p4/8/8/5N2/8/4K3 w - - 0 1',
+      lines: [{ moves: ['e1d2'], score: { cp: 290 } }],
+      humanProbabilities: { e1d2: 0.5 },
+    });
+    expect(kd2).toMatchObject({ kind: 'principle', difficulty: 'easy' });
+    expect(kd2).not.toHaveProperty('principle');
+  });
+
   it('labels castling', () => {
     const [castle] = humanSuggestions({
       fen: ITALIAN,

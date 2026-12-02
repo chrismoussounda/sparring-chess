@@ -1,4 +1,11 @@
-import { CP_CEILING, type Score } from '@sparring/shared';
+import {
+  CP_CEILING,
+  type Difficulty,
+  type Principle,
+  type Score,
+  type Suggestion,
+  type SuggestionKind,
+} from '@sparring/shared';
 import {
   cook,
   moveFacts,
@@ -11,20 +18,6 @@ import {
 } from '@sparring/tactics';
 import type { EngineLine } from './report.js';
 import { lineToSan } from './san.js';
-
-export const SUGGESTION_KINDS = ['principle', 'tactical', 'engine-only'] as const;
-export type SuggestionKind = (typeof SUGGESTION_KINDS)[number];
-export const DIFFICULTIES = ['easy', 'medium', 'advanced'] as const;
-export type Difficulty = (typeof DIFFICULTIES)[number];
-export const PRINCIPLES = [
-  'castle',
-  'develop',
-  'centre',
-  'open-file',
-  'save-piece',
-  'attack-loose',
-] as const;
-export type Principle = (typeof PRINCIPLES)[number];
 
 export interface HumanSuggestion {
   uci: string;
@@ -54,6 +47,33 @@ export interface HumanSuggestionsInput {
   marginCp?: number;
 }
 
+/** A position for the human model, ratings on the Lichess scale as Maia-3 expects. */
+export interface HumanPosition {
+  fen: string;
+  /** Moves played from `fen` to reach the position: the model reads the recent history. */
+  moves: string[];
+  eloSelf: number;
+  eloOppo: number;
+}
+
+export type HumanModel = (positions: HumanPosition[]) => Promise<Record<string, number>[]>;
+
+/** Suggestions aim a little above the mover's level, so they teach without being out of reach. */
+export const HUMAN_LEVEL_STEP = 100;
+
+/** The probabilities worth keeping for a move: the played move and the engine's candidates. */
+export function keptProbabilities(
+  probabilities: Readonly<Record<string, number>>,
+  played: string,
+  lines: readonly EngineLine[],
+): Record<string, number> {
+  const kept: Record<string, number> = {};
+  for (const uci of [played, ...lines.map((l) => l.moves[0])]) {
+    if (uci) kept[uci] = probabilities[uci] ?? 0;
+  }
+  return kept;
+}
+
 export const DEFAULT_MARGIN_CP = 40;
 /** Lichess puzzles stop at the mover's 4th move: longer lines are not a short, concrete idea. */
 const MAX_TACTIC_PLIES = 7;
@@ -62,6 +82,17 @@ const EASY_PROBABILITY = 0.25;
 const MEDIUM_PROBABILITY = 0.08;
 /** A move Maia almost never plays is hard to find whatever rule it follows. */
 const ENGINE_ONLY_PROBABILITY = 0.02;
+
+/** What the player is shown: the human best move first, at most `limit` moves. */
+export function suggestionViews(suggestions: readonly HumanSuggestion[], limit = 3): Suggestion[] {
+  return suggestions.slice(0, limit).map((s) => ({
+    uci: s.uci,
+    san: s.san,
+    kind: s.kind,
+    ...(s.principle && { principle: s.principle }),
+    ...(s.difficulty && { difficulty: s.difficulty }),
+  }));
+}
 
 const NOT_TACTICAL: ReadonlySet<Motif> = new Set<Motif>([
   ...(OUTCOME_MOTIFS as ReadonlySet<Motif>),
@@ -177,9 +208,11 @@ export function humanSuggestions(input: HumanSuggestionsInput): HumanSuggestion[
     const probability = input.humanProbabilities?.[uci];
     const known = input.humanProbabilities !== undefined;
     const rare = known && (probability ?? 0) < ENGINE_ONLY_PROBABILITY;
+    // Without a named rule, a move humans often play is still a natural one, not the engine's.
+    const natural = (probability ?? 0) >= MEDIUM_PROBABILITY;
     const kind: SuggestionKind = motifs.length
       ? 'tactical'
-      : principle && !rare
+      : (principle && !rare) || natural
         ? 'principle'
         : 'engine-only';
     const difficulty: Difficulty | undefined =
