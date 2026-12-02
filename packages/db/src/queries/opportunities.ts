@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { opportunities, puzzleAttempts } from '../schema/games.js';
 import type { PuzzleUpdate } from './games.js';
@@ -32,6 +32,8 @@ export interface OpportunityRepo {
   nextPuzzle(playerId: string, now: Date): Promise<ChancePuzzleRow | null>;
   puzzle(playerId: string, id: string): Promise<ChancePuzzleRow | null>;
   recordAttempt(playerId: string, id: string, update: PuzzleUpdate): Promise<void>;
+  attemptsSince(playerId: string, since: Date): Promise<ChanceAttemptRow[]>;
+  waiting(playerId: string, now: Date): Promise<{ review: number; unseen: number }>;
   /** Drops the chances of moves taken back. */
   truncate(sessionId: string, plies: number): Promise<void>;
   /** The player's answered chances, newest first. */
@@ -42,6 +44,7 @@ export interface OpportunityRepo {
 
 export interface ChancePuzzleRow {
   id: string;
+  ply: number;
   fen: string;
   offeredMove: string;
   expectedReply: string;
@@ -55,6 +58,19 @@ export interface ChancePuzzleRow {
   createdAt: Date;
 }
 
+export interface ChanceAttemptRow {
+  puzzleId: string;
+  fen: string;
+  theme: string;
+  createdAt: Date;
+  success: boolean;
+  hints: number;
+  timeMs: number;
+  at: Date;
+  status: ChancePuzzleRow['status'];
+  nextDueAt: Date | null;
+}
+
 export interface ThemeConversion {
   theme: string;
   answered: number;
@@ -65,6 +81,7 @@ export interface ThemeConversion {
 
 const puzzleColumns = {
   id: opportunities.id,
+  ply: opportunities.ply,
   fen: opportunities.fen,
   offeredMove: opportunities.offeredMove,
   expectedReply: opportunities.expectedReply,
@@ -172,6 +189,45 @@ export function opportunityRepo(db: Db): OpportunityRepo {
           })
           .where(eq(opportunities.id, id));
       });
+    },
+    attemptsSince: (playerId, since) =>
+      db
+        .select({
+          puzzleId: opportunities.id,
+          fen: opportunities.fen,
+          theme: opportunities.theme,
+          createdAt: opportunities.createdAt,
+          success: puzzleAttempts.success,
+          hints: puzzleAttempts.hints,
+          timeMs: puzzleAttempts.timeMs,
+          at: puzzleAttempts.at,
+          status: opportunities.status,
+          nextDueAt: opportunities.nextDueAt,
+        })
+        .from(puzzleAttempts)
+        .innerJoin(opportunities, sql`${opportunities.id}::text = ${puzzleAttempts.puzzleId}`)
+        .where(
+          and(
+            eq(puzzleAttempts.playerId, playerId),
+            eq(puzzleAttempts.source, 'chance'),
+            gte(puzzleAttempts.at, since),
+          ),
+        )
+        .orderBy(asc(puzzleAttempts.at)),
+    waiting: async (playerId, now) => {
+      const [row] = await db
+        .select({
+          review:
+            sql<number>`count(*) filter (where ${opportunities.nextDueAt} <= ${now.toISOString()}::timestamptz)`.mapWith(
+              Number,
+            ),
+          unseen: sql<number>`count(*) filter (where ${opportunities.nextDueAt} is null)`.mapWith(
+            Number,
+          ),
+        })
+        .from(opportunities)
+        .where(missedWithPuzzle(playerId));
+      return { review: row?.review ?? 0, unseen: row?.unseen ?? 0 };
     },
     history: async (playerId, limit) => {
       const rows = await db
