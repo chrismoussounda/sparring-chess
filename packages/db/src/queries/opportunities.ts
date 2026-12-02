@@ -120,6 +120,13 @@ export function opportunityRepo(db: Db): OpportunityRepo {
             naturalness: chance.naturalness,
             level: chance.level,
             taken: null,
+            played: null,
+            puzzle: null,
+            status: 'new',
+            timesSeen: 0,
+            timesFixed: 0,
+            nextDueAt: null,
+            card: null,
             createdAt: sql`now()`,
           },
         });
