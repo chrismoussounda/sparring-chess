@@ -1,4 +1,4 @@
-import { winPercent, type Score } from '@sparring/shared';
+import { winPercent, type OpportunityLevel, type Score } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { cook, isIdeaMotif, moveFacts, puzzleLine, type Motif } from '@sparring/tactics';
 import type { EngineLine } from './report.js';
@@ -14,8 +14,6 @@ const CHANCE_PLIES = 3;
 export const NATURAL_FLOOR = 0.02;
 /** Chances the player finds about this often are hard enough to teach, easy enough not to frustrate. */
 export const DEFAULT_FIND_TARGET = 0.6;
-
-export type OpportunityLevel = 'beginner' | 'normal';
 
 export interface OpportunityCandidate {
   /** The opponent's move. */
@@ -49,6 +47,8 @@ export interface Opportunity {
   motifs: Motif[];
   /** The player's win chances, in percentage points, after the move compared with best play. */
   gain: number;
+  /** The player's win chances after the move, in percent. */
+  win: number;
   naturalness?: number;
   findProbability?: number;
 }
@@ -64,7 +64,8 @@ export function findOpportunities(input: OpportunityInput): Opportunity[] {
     const reply = best?.moves[0];
     if (!best || !reply) continue;
     if (candidate.naturalness !== undefined && candidate.naturalness < NATURAL_FLOOR) continue;
-    const gain = winPercent(best.score) - before;
+    const win = winPercent(best.score);
+    const gain = win - before;
     if (gain < MIN_OPPORTUNITY_GAIN || gain > cap) continue;
     const facts = moveFacts(input.fen, candidate.uci);
     if (!facts) continue;
@@ -82,6 +83,7 @@ export function findOpportunities(input: OpportunityInput): Opportunity[] {
       theme,
       motifs,
       gain,
+      win,
       ...(candidate.naturalness !== undefined && { naturalness: candidate.naturalness }),
       ...(findProbability !== undefined && { findProbability }),
     });

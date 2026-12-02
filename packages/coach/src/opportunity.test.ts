@@ -72,6 +72,7 @@ const chance = (theme: Opportunity['theme'], findProbability: number): Opportuni
   theme,
   motifs: [theme],
   gain: 20,
+  win: 70,
   findProbability,
   naturalness: 0.2,
 });
