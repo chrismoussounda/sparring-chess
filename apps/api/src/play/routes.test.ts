@@ -474,6 +474,29 @@ describe('WS /ws/play', () => {
       client.ws.terminate();
     });
 
+    it("jumps straight to the mistake with the past game's clocks, paused", async () => {
+      const revenge = repo([
+        {
+          ...target,
+          pgn: '1. e4 {[%clk 0:09:58]} e5 {[%clk 0:09:55]} 2. Nf3 {[%clk 0:09:50]} Nc6 {[%clk 0:09:40]} 3. Bc4 {[%clk 0:09:30]} Nd4 {[%clk 0:09:20]} *',
+        },
+      ]);
+      const { open } = await connect(engine, new SessionStore(), await chances(), revenge);
+      const client = await open();
+      client.send({ ...start, revenge: { mistakeId, jump: true }, token: 'secret' });
+      expect(await client.next()).toMatchObject({
+        type: 'game.started',
+        game: {
+          color: 'black',
+          moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'],
+          timeControl: { initialMs: 600_000, incrementMs: 0 },
+          clocks: { white: 570_000, black: 580_000, running: null },
+          revenge: { pause: { ply: 5, distance: 0 } },
+        },
+      });
+      client.ws.terminate();
+    });
+
     it('picks a target itself when the player names none', async () => {
       const revenge = repo([target]);
       const { open } = await connect(engine, new SessionStore(), await chances(), revenge);

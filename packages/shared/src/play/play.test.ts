@@ -6,6 +6,7 @@ import { clampRating } from './strength.js';
 import {
   formatClock,
   formatTimeControl,
+  parseTimeControl,
   TIME_CONTROL_PRESETS,
   timeClassOfControl,
 } from './time-control.js';
@@ -36,6 +37,14 @@ describe('time controls', () => {
     expect(timeClassOfControl({ initialMs: 180_000, incrementMs: 2000 })).toBe('blitz');
     expect(timeClassOfControl(TIME_CONTROL_PRESETS['30+0'])).toBe('classical');
     expect(timeClassOfControl(null)).toBeNull();
+  });
+
+  it('reads PGN time controls the board can play', () => {
+    expect(parseTimeControl('600')).toEqual({ initialMs: 600_000, incrementMs: 0 });
+    expect(parseTimeControl('900+10')).toEqual({ initialMs: 900_000, incrementMs: 10_000 });
+    expect(parseTimeControl('1/86400')).toBeNull();
+    expect(parseTimeControl('30')).toBeNull();
+    expect(parseTimeControl(null)).toBeNull();
   });
 
   it('formats clocks with tenths under ten seconds', () => {

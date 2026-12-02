@@ -10,6 +10,7 @@ import type {
 import {
   clientMessageSchema,
   parsePgn,
+  parseTimeControl,
   pickRevengeTarget,
   scheduleRevenge,
   type SrsCard,
@@ -48,6 +49,27 @@ export interface PlayRoutesOptions {
 
 /** Mistakes read to draw an automatic revenge target from. */
 const REVENGE_CANDIDATES = 20;
+
+/** The past game up to the mistake, with the time each side had left there. */
+export function jumpStart(row: RevengeTargetRow) {
+  const past = parsePgn(row.pgn);
+  if (!past) return null;
+  const moves = past.moves.slice(0, row.ply - 1);
+  const timeControl = parseTimeControl(row.timeControl);
+  const firstMover = new Chess(past.startFen).turn() === 'w' ? 'white' : 'black';
+  const clockOf = (side: 'white' | 'black') => {
+    const first = side === firstMover ? 0 : 1;
+    let last: number | null = null;
+    for (let i = first; i < moves.length; i += 2) last = past.clocksMs[i] ?? null;
+    return last ?? timeControl!.initialMs;
+  };
+  return {
+    startFen: past.startFen,
+    moves,
+    timeControl,
+    clocks: timeControl && { white: clockOf('white'), black: clockOf('black') },
+  };
+}
 
 function revengeGoal(
   row: RevengeTargetRow,
@@ -250,13 +272,16 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       ]);
       if (closed || attempt !== starts) return;
       if (message.revenge && !target) return send({ type: 'error', code: 'revenge-unavailable' });
+      const jump = target && message.revenge?.jump ? jumpStart(target) : null;
+      if (message.revenge?.jump && !jump)
+        return send({ type: 'error', code: 'revenge-unavailable' });
       if (current) {
         store.remove(current);
         current = null;
       }
       if (store.full) return send({ type: 'error', code: 'busy' });
       let sessionId = '';
-      const session = PlaySession.create(message, {
+      const session = PlaySession.create(jump ? { ...message, ...jump } : message, {
         engine,
         coach: coach && { ...coach, subject: request.ip },
         chances:

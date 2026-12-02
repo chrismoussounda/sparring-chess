@@ -6,6 +6,7 @@ import {
   isValidFen,
   parseUci,
   positionDistance,
+  positionKey,
   replay,
   sideOf,
   START_FEN,
@@ -47,6 +48,8 @@ export type StartOptions = Omit<
   coach?: CoachSettings;
   opportunity?: OpportunityMode;
   opportunityLevel?: OpportunityLevel;
+  /** Time left on each side at the start, as in the past game a revenge jump comes from. */
+  clocks?: { white: number; black: number } | null;
 };
 
 /** A chance on most of the opponent's eligible moves would stop being a lesson. */
@@ -58,8 +61,8 @@ export const MIN_OFFER_THINK_MS = 600;
 
 interface RevengeTrap {
   distance: number;
-  /** The player's win chances in the position. */
-  win: number;
+  /** The player's win chances in the position; still being searched when the game opens on it. */
+  win: number | Promise<number>;
   /** Win-% points the old move costs in this position. */
   cost: number;
 }
@@ -201,8 +204,23 @@ export class PlaySession {
     this.chess = chess;
     this.moves = [...options.moves];
     this.clocks = options.timeControl
-      ? { white: options.timeControl.initialMs, black: options.timeControl.initialMs }
+      ? (options.clocks ?? {
+          white: options.timeControl.initialMs,
+          black: options.timeControl.initialMs,
+        })
       : null;
+    if (revenge && this.turn === this.color && this.atTarget(chess.fen())) {
+      this.lastPausePly = this.moves.length;
+      this.revengeView!.pause = { ply: this.moves.length, distance: 0 };
+      const win = this.engine.evaluate(chess.fen()).then(winPercentFromCp);
+      win.catch(() => undefined);
+      this.pauseTrap = { distance: 0, win, cost: revenge.drop };
+    }
+  }
+
+  private atTarget(fen: string) {
+    const target = this.revenge?.target.fen;
+    return !!target && positionKey(fen) === positionKey(target);
   }
 
   static create(options: StartOptions, deps: SessionDeps): PlaySession | ErrorCode {
@@ -548,8 +566,7 @@ export class PlaySession {
     if (moves.length - this.lastPausePly < REVENGE_PAUSE_GAP) return null;
     const fen = replay(this.chess.fen(), [uci]).chess.fen();
     const target = { fen: goal.target.fen, ply: goal.target.ply - 1 };
-    const exact =
-      fen.split(' ').slice(0, 2).join(' ') === target.fen.split(' ').slice(0, 2).join(' ');
+    const exact = this.atTarget(fen);
     const onLine =
       this.options.startFen === START_FEN &&
       moves.length < goal.line.length &&
@@ -616,10 +633,9 @@ export class PlaySession {
       this.send({ type: 'revenge.result', result: { ...view.result } });
     };
     if (played === goal.played) return settle('repeated');
-    this.engine
-      .evaluate(fenAfter)
-      .then((cp) => {
-        const drop = trap.win - (100 - winPercentFromCp(cp));
+    Promise.all([trap.win, this.engine.evaluate(fenAfter)])
+      .then(([win, cp]) => {
+        const drop = win - (100 - winPercentFromCp(cp));
         if (drop >= Math.min(goal.drop, trap.cost)) return settle('repeated');
         settle(drop < WIN_DROP.inaccuracy ? 'fixed' : null);
       })

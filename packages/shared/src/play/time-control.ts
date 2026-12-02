@@ -30,6 +30,20 @@ export function timeClassOfControl(tc: TimeControl): TimeClass | null {
   return tc ? timeClassOf(`${tc.initialMs / 1000}+${tc.incrementMs / 1000}`) : null;
 }
 
+/**
+ * A PGN time control such as `600` or `900+10` as one the board can play; null for daily games
+ * and controls it cannot hold.
+ */
+export function parseTimeControl(text: string | null | undefined): TimeControl {
+  const match = /^(\d+)(?:\+(\d+))?$/.exec(text ?? '');
+  if (!match) return null;
+  const parsed = timeControlSchema.safeParse({
+    initialMs: Number(match[1]) * 1000,
+    incrementMs: Number(match[2] ?? 0) * 1000,
+  });
+  return parsed.success ? parsed.data : null;
+}
+
 export function formatTimeControl(tc: TimeControl): string {
   if (!tc) return '∞';
   return `${tc.initialMs / 60_000}+${tc.incrementMs / 1000}`;

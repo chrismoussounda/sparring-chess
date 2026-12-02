@@ -27,6 +27,8 @@ export const COACH_OFF: CoachSettings = { level: 'off', tone: 'encouraging', lan
 export const revengeStartSchema = z.object({
   /** The mistake to meet again; without it the server picks one the player is due to face. */
   mistakeId: z.uuid().optional(),
+  /** Start on the mistake's position, with the past game's time control and clocks. */
+  jump: z.boolean().optional(),
 });
 export type RevengeStart = z.infer<typeof revengeStartSchema>;
 
