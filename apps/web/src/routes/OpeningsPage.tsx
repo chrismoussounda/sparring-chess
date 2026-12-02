@@ -316,7 +316,7 @@ function Builder({ color, username }: { color: RepertoireColor; username: string
           </ul>
         </section>
 
-        {idea && <IdeaCard idea={idea} />}
+        {idea && <IdeaCard key={idea.id} idea={idea} fen={fen} history={steps.map((s) => s.san)} />}
         <ExplorerPanel
           fen={fen}
           color={color}

@@ -789,7 +789,8 @@
     "title": "The idea",
     "plan": "Plan:",
     "structure": "Structure:",
-    "watch": "Watch out:"
+    "watch": "Watch out:",
+    "ask": "Ask the coach about this"
   },
   "traps": {
     "title": "Opening traps",
@@ -815,6 +816,15 @@
     "idea": "The idea:",
     "lesson": "The lesson:",
     "again": "Try again",
-    "all": "All traps"
+    "all": "All traps",
+    "askTitle": "Ask the coach about this trap",
+    "tryAnother": "Try another move",
+    "tryPrompt": "Play any move here instead: the engine answers and the coach says what it changes.",
+    "tryNext": "Your move: the engine answers each one.",
+    "triedQuestion": "What if I play {{move}} here instead? Does it hold, and what becomes of the trap?",
+    "engineThinking": "The engine is thinking…",
+    "engineFailed": "The engine is not available in this browser.",
+    "triedOver": "The game is over in this line.",
+    "backToLine": "Back to the line"
   }
 }

@@ -1,9 +1,21 @@
 import { pickLanguage, type OpeningIdea } from '@sparring/shared';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AskCoach } from '../components/AskCoach.js';
+import { button } from '../components/ui.js';
+import { useStudyAsk } from './useStudyAsk.js';
 
-export function IdeaCard({ idea }: { idea: OpeningIdea }) {
+interface Props {
+  idea: OpeningIdea;
+  fen: string;
+  history: readonly string[];
+}
+
+export function IdeaCard({ idea, fen, history }: Props) {
   const { t, i18n } = useTranslation();
   const text = idea.text[pickLanguage([i18n.language])];
+  const [asking, setAsking] = useState(false);
+  const { answers, ask } = useStudyAsk({ kind: 'idea', id: idea.id });
   return (
     <section
       aria-label={t('openingIdea.title')}
@@ -15,6 +27,19 @@ export function IdeaCard({ idea }: { idea: OpeningIdea }) {
           <span className="font-medium">{t(`openingIdea.${part}`)}</span> {text[part]}
         </p>
       ))}
+      {asking ? (
+        <div className="mt-2">
+          <AskCoach answers={answers} onAsk={(question) => ask(question, fen, history)} />
+        </div>
+      ) : (
+        <button
+          type="button"
+          className={`${button} mt-2 self-start`}
+          onClick={() => setAsking(true)}
+        >
+          {t('openingIdea.ask')}
+        </button>
+      )}
     </section>
   );
 }

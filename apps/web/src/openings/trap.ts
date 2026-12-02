@@ -52,3 +52,7 @@ export function playerMove(
   }
   return same(uci, line.moves[state.ply] ?? '') ? advance(trap, line.moves, state) : null;
 }
+
+/** "Try another move" starts where the trap is decided; this colour plays, the engine answers. */
+export const triedColor = (trap: OpeningTrap): RepertoireColor =>
+  trap.errorPly % 2 === 0 ? 'white' : 'black';

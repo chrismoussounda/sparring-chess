@@ -1,6 +1,14 @@
 import { OPENING_TRAPS } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { advance, isPlayerPly, playerMove, START, trapLine, type TrapState } from './trap.js';
+import {
+  advance,
+  isPlayerPly,
+  playerMove,
+  START,
+  trapLine,
+  triedColor,
+  type TrapState,
+} from './trap.js';
 
 const elephant = OPENING_TRAPS.find((trap) => trap.id === 'elephant')!;
 const line = trapLine(elephant);
@@ -32,5 +40,11 @@ describe('trap trainer', () => {
       outcome: 'fell',
     });
     expect(playerMove(elephant, 'avoid', line, state, 'a2a3')).toBeNull();
+  });
+
+  it('lets the victim try another move where the trap is decided', () => {
+    expect(triedColor(elephant)).toBe('white');
+    const blackburne = OPENING_TRAPS.find((trap) => trap.id === 'blackburne-shilling')!;
+    expect(triedColor(blackburne)).toBe('white');
   });
 });

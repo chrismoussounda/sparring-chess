@@ -789,7 +789,8 @@
     "title": "L’idée",
     "plan": "Plan :",
     "structure": "Structure :",
-    "watch": "Attention :"
+    "watch": "Attention :",
+    "ask": "Pose une question au coach"
   },
   "traps": {
     "title": "Pièges d’ouverture",
@@ -815,6 +816,15 @@
     "idea": "L’idée :",
     "lesson": "La leçon :",
     "again": "Recommencer",
-    "all": "Tous les pièges"
+    "all": "Tous les pièges",
+    "askTitle": "Pose une question au coach sur ce piège",
+    "tryAnother": "Essayer un autre coup",
+    "tryPrompt": "Joue le coup de ton choix ici : le moteur répond et le coach t’explique ce que ça change.",
+    "tryNext": "À toi : le moteur répond à chaque coup.",
+    "triedQuestion": "Et si je joue {{move}} ici à la place ? Est-ce que ça tient, et que devient le piège ?",
+    "engineThinking": "Le moteur réfléchit…",
+    "engineFailed": "Le moteur n’est pas disponible dans ce navigateur.",
+    "triedOver": "La partie est terminée dans cette ligne.",
+    "backToLine": "Revenir à la ligne"
   }
 }
