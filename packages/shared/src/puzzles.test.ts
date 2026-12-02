@@ -34,6 +34,23 @@ describe('schedulePuzzle', () => {
     expect(hours(failed.nextDueAt) * 60).toBe(10);
     expect(schedulePuzzle({ ...fresh, status: 'repeated' }, false, now).status).toBe('repeated');
   });
+
+  it('keeps the spacing of a card carried over from the fixed schedule', () => {
+    const carried = {
+      due: now.toISOString(),
+      stability: 21,
+      difficulty: 5,
+      elapsedDays: 0,
+      scheduledDays: 21,
+      learningSteps: 0,
+      reps: 4,
+      lapses: 0,
+      state: 2,
+      lastReview: new Date(now.getTime() - 21 * 86_400_000).toISOString(),
+    };
+    const next = schedulePuzzle({ status: 'fixed', timesFixed: 4, card: carried }, true, now);
+    expect(hours(next.nextDueAt) / 24).toBeGreaterThan(21);
+  });
 });
 
 describe('judgeMove', () => {
