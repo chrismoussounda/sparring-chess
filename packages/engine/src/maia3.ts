@@ -48,6 +48,27 @@ const response = z.object({
   ),
 });
 
+/**
+ * Samples a move the way a human at the rating would choose it. Moves under `floor` are left out:
+ * Maia spreads a little weight over moves almost nobody plays.
+ */
+export function sampleHumanMove(
+  moves: Record<string, number>,
+  random: () => number = Math.random,
+  floor = 0.01,
+): string | null {
+  const entries = Object.entries(moves);
+  const kept = entries.filter(([, p]) => p >= floor);
+  const pool = kept.length > 0 ? kept : entries;
+  const total = pool.reduce((sum, [, p]) => sum + p, 0);
+  let roll = random() * total;
+  for (const [move, p] of pool) {
+    roll -= p;
+    if (roll <= 0) return move;
+  }
+  return pool.at(-1)?.[0] ?? null;
+}
+
 export function expectedScore([win, draw]: Wdl): number {
   return (win + draw / 2) / 1000;
 }

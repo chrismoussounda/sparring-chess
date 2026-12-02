@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { expectedScore, Maia3Client, Maia3Error, type Maia3Position } from './maia3.js';
+import {
+  expectedScore,
+  Maia3Client,
+  Maia3Error,
+  sampleHumanMove,
+  type Maia3Position,
+} from './maia3.js';
 
 const policy = { moves: { e2e4: 0.6, d2d4: 0.4 }, wdl: [400, 300, 300], after: {} };
 
@@ -87,6 +93,15 @@ describe('Maia3Client', () => {
     await expect(new Maia3Client({ url: 'http://maia', fetch }).health()).rejects.toThrow(
       'Maia-3 is unreachable: fetch failed',
     );
+  });
+
+  it('samples human moves by probability, leaving out the rare ones', () => {
+    const moves = { e2e4: 0.5, d2d4: 0.495, g2g4: 0.005 };
+    expect(sampleHumanMove(moves, () => 0)).toBe('e2e4');
+    expect(sampleHumanMove(moves, () => 0.6)).toBe('d2d4');
+    expect(sampleHumanMove(moves, () => 0.9999)).toBe('d2d4');
+    expect(sampleHumanMove({ a2a3: 0.004, h2h3: 0.006 }, () => 0.9)).toBe('h2h3');
+    expect(sampleHumanMove({}, () => 0.5)).toBeNull();
   });
 
   it('turns a WDL into an expected score', () => {
