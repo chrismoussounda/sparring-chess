@@ -285,7 +285,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       )}
       {game.canEdit && <MoveComment key={ply} gameId={game.id} ply={ply} onStep={onStep} />}
 
-      <Suggestions suggestions={view.suggestions} played={move.uci} />
+      <Suggestions key={ply} suggestions={view.suggestions} played={move.uci} />
       {best.length > 0 && (
         <div className="flex flex-col gap-1">
           <p>{t('review.best', { move: san(best[0]!.san) })}</p>
