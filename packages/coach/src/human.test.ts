@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { humanSuggestions } from './human.js';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const ITALIAN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
+const FORK = 'r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1';
+
+const startLines = [
+  { moves: ['e2e4', 'e7e5'], score: { cp: 30 } },
+  { moves: ['d2d4', 'd7d5'], score: { cp: 25 } },
+  { moves: ['g1f3', 'd7d5'], score: { cp: 20 } },
+  { moves: ['h2h4', 'd7d5'], score: { cp: -20 } },
+];
+
+describe('humanSuggestions', () => {
+  it('keeps moves within the margin and puts the likeliest human move first', () => {
+    const result = humanSuggestions({
+      fen: START,
+      lines: startLines,
+      humanProbabilities: { e2e4: 0.3, d2d4: 0.35, g1f3: 0.1, h2h4: 0.001 },
+    });
+    expect(result.map((s) => s.san)).toEqual(['d4', 'e4', 'Nf3']);
+    expect(result[0]).toMatchObject({
+      kind: 'principle',
+      principle: 'centre',
+      difficulty: 'easy',
+      engineRank: 2,
+      humanProbability: 0.35,
+      line: ['d4', 'd5'],
+    });
+    expect(result[2]).toMatchObject({ principle: 'develop', difficulty: 'medium' });
+  });
+
+  it('takes a wider margin when asked', () => {
+    const sans = humanSuggestions({ fen: START, lines: startLines, marginCp: 50 }).map(
+      (s) => s.san,
+    );
+    expect(sans).toEqual(['e4', 'd4', 'Nf3', 'h4']);
+  });
+
+  it('leaves the difficulty out without Maia, except for engine-only moves', () => {
+    const result = humanSuggestions({ fen: START, lines: startLines, marginCp: 50 });
+    expect(result[0]).not.toHaveProperty('difficulty');
+    expect(result[0]).not.toHaveProperty('humanProbability');
+    expect(result[3]).toMatchObject({ san: 'h4', kind: 'engine-only', difficulty: 'advanced' });
+  });
+
+  it('puts an engine-only best move after the human ones', () => {
+    const result = humanSuggestions({
+      fen: START,
+      lines: [
+        { moves: ['a2a3'], score: { cp: 35 } },
+        { moves: ['e2e4'], score: { cp: 30 } },
+      ],
+      humanProbabilities: { a2a3: 0.001, e2e4: 0.4 },
+    });
+    expect(result.map((s) => [s.san, s.kind, s.engineRank])).toEqual([
+      ['e4', 'principle', 2],
+      ['a3', 'engine-only', 1],
+    ]);
+  });
+
+  it('calls a principle move Maia never plays engine-only', () => {
+    const [nf3] = humanSuggestions({
+      fen: START,
+      lines: [{ moves: ['g1f3'], score: { cp: 20 } }],
+      humanProbabilities: { e2e4: 0.9 },
+    });
+    expect(nf3).toMatchObject({ kind: 'engine-only', principle: 'develop', humanProbability: 0 });
+  });
+
+  it('labels castling', () => {
+    const [castle] = humanSuggestions({
+      fen: ITALIAN,
+      lines: [{ moves: ['e1g1', 'f6e4'], score: { cp: 40 } }],
+    });
+    expect(castle).toMatchObject({ san: 'O-O', kind: 'principle', principle: 'castle' });
+  });
+
+  it('labels a short winning line as tactical', () => {
+    const [fork] = humanSuggestions({
+      fen: FORK,
+      lines: [{ moves: ['d5c7', 'e8e7', 'c7a8'], score: { cp: 900 } }],
+      humanProbabilities: { d5c7: 0.05 },
+    });
+    expect(fork).toMatchObject({ san: 'Nc7+', kind: 'tactical', difficulty: 'advanced' });
+    expect(fork!.motifs).toContain('fork');
+    expect(fork!.motifs).not.toContain('short');
+  });
+
+  it('keeps any mate over an evaluation', () => {
+    const result = humanSuggestions({
+      fen: FORK,
+      lines: [
+        { moves: ['d5c7'], score: { mate: 3 } },
+        { moves: ['d5f6'], score: { mate: 4 } },
+        { moves: ['e1d2'], score: { cp: 900 } },
+      ],
+    });
+    expect(result.map((s) => s.uci)).toEqual(['d5c7', 'd5f6']);
+  });
+
+  it('returns nothing without an engine line', () => {
+    expect(humanSuggestions({ fen: START, lines: [] })).toEqual([]);
+    expect(humanSuggestions({ fen: START, lines: [{ moves: [], score: { cp: 0 } }] })).toEqual([]);
+  });
+});
