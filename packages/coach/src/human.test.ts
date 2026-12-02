@@ -109,6 +109,20 @@ describe('humanSuggestions', () => {
     expect(castle).toMatchObject({ san: 'O-O', kind: 'principle', principle: 'castle' });
   });
 
+  it('does not call a quiet move tactical for a tactic later in its line', () => {
+    const [d3] = humanSuggestions({
+      fen: 'r1b1kbnr/pppp1Npp/8/8/2BnP3/8/PPPP1PqP/RNBQK2R w KQkq - 0 6',
+      lines: [
+        {
+          moves: ['d2d3', 'g2h1', 'e1d2', 'h1d1', 'd2d1', 'd7d5', 'c4d5', 'c8g4'],
+          score: { cp: -493 },
+        },
+      ],
+      humanProbabilities: { d2d3: 0.015, h1f1: 0.85 },
+    });
+    expect(d3).toMatchObject({ san: 'd3', kind: 'engine-only', motifs: [] });
+  });
+
   it('labels a short winning line as tactical', () => {
     const [fork] = humanSuggestions({
       fen: FORK,

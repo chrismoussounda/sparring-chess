@@ -208,7 +208,9 @@ export function humanSuggestions(input: HumanSuggestionsInput): HumanSuggestion[
     const facts = moveFacts(input.fen, uci);
     if (!facts) return;
     seen.add(uci);
-    const motifs = tacticalMotifs(input.fen, line.moves);
+    // A quiet move whose line holds a tactic later on is not one: the player would not see it.
+    const forcing = facts.captured !== null || facts.check || facts.createdTargets.length > 0;
+    const motifs = forcing ? tacticalMotifs(input.fen, line.moves) : [];
     const principle = principleOf(input.fen, facts, position);
     const probability = input.humanProbabilities?.[uci];
     const known = input.humanProbabilities !== undefined;
