@@ -1,7 +1,7 @@
 import type { EnginePool, Maia3Client, UciEngine } from '@sparring/engine';
 import { START_FEN, toLichess } from '@sparring/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { poolEngine, type PlayRequest } from './engine.js';
+import { lineMove, poolEngine, type PlayRequest } from './engine.js';
 
 const FEN_AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 
@@ -173,5 +173,38 @@ describe('poolEngine.offer', () => {
     })) as never);
     expect(await poolEngine(pool).offer(FORK, offerRequest)).toBeNull();
     expect(calls.analyse).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('lineMove', () => {
+  const steer = { line: ['e2e4', 'e7e5', 'g1f3'], goal: { fen: START_FEN, ply: 3 } };
+
+  it('follows the past game while this one is on its line', () => {
+    expect(lineMove(steer, START_FEN, ['e2e4'])).toBe('e7e5');
+    expect(lineMove(steer, START_FEN, ['d2d4'])).toBeNull();
+    expect(lineMove(steer, START_FEN, ['e2e4', 'e7e5', 'g1f3'])).toBeNull();
+  });
+});
+
+describe('poolEngine steering', () => {
+  const afterE4C5 = 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+  const goal = { fen: 'rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2', ply: 3 };
+
+  it('leaves the line for the fair move closest to the target', async () => {
+    const { pool, calls } = fakePool();
+    calls.analyse.mockResolvedValueOnce({
+      bestMove: 'd2d4',
+      lines: [
+        { pv: ['d2d4'], score: { cp: 40 } },
+        { pv: ['g1f3'], score: { cp: 20 } },
+        { pv: ['a2a4'], score: { cp: -300 } },
+      ],
+    } as never);
+    const move = await poolEngine(pool).play(afterE4C5, {
+      ...request('limited'),
+      moves: ['e2e4', 'c7c5'],
+      steer: { line: ['e2e4', 'e7e5'], goal },
+    });
+    expect(move).toEqual({ uci: 'g1f3' });
   });
 });

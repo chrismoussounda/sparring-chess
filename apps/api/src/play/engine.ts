@@ -10,12 +10,15 @@ import {
 import { Chess } from 'chess.js';
 import { playMove, sampleHumanMove, type EnginePool, type Maia3Client } from '@sparring/engine';
 import {
+  positionDistance,
+  START_FEN,
   scoreToCp,
   timeClassOfControl,
   toLichess,
   winPercent,
   type OpportunityLevel,
   type Personality,
+  type SimilarityInput,
   type TimeControl,
 } from '@sparring/shared';
 
@@ -30,9 +33,29 @@ export interface PlayRequest {
   moves: string[];
   /** The player's own Lichess-scale rating, when their games tell it; else the opponent's is used. */
   playerRating?: number | null;
+  /** Steers a revenge game toward the position of a past mistake. */
+  steer?: Steer;
 }
 
-export interface OfferRequest extends Omit<PlayRequest, 'movetimeMs' | 'personality'> {
+export interface Steer {
+  /** The past game's moves before the mistake, from the standard start. */
+  line: string[];
+  goal: SimilarityInput;
+}
+
+/** Win-% points the opponent may give up to head for the target, so it stays a fair game. */
+export const STEER_MAX_LOSS = 8;
+/** Win-% points one unit of distance is worth when choosing among the fair moves. */
+export const STEER_DISTANCE_WEIGHT = 1.5;
+const STEER_LINES = 6;
+
+/** The next move of the past game while this game is still on its line. */
+export function lineMove(steer: Steer, startFen: string, moves: readonly string[]): string | null {
+  if (startFen !== START_FEN || moves.length >= steer.line.length) return null;
+  return moves.every((m, i) => steer.line[i] === m) ? steer.line[moves.length]! : null;
+}
+
+export interface OfferRequest extends Omit<PlayRequest, 'movetimeMs' | 'personality' | 'steer'> {
   level: OpportunityLevel;
   choice?: OpportunityChoice;
 }
@@ -64,8 +87,14 @@ export function poolEngine(
   return {
     play: async (
       fen,
-      { elo, movetimeMs, personality, timeControl, startFen, moves, playerRating },
+      { elo, movetimeMs, personality, timeControl, startFen, moves, playerRating, steer },
     ) => {
+      if (steer) {
+        const next = lineMove(steer, startFen, moves);
+        if (next) return { uci: next };
+        const steered = await steerMove(pool, fen, moves.length, steer, movetimeMs);
+        if (steered) return { uci: steered };
+      }
       if (personality === 'full') {
         const best = (await pool.analyse(fen, { limit: { movetimeMs } }, 'live')).bestMove;
         return best ? { uci: best } : null;
@@ -148,6 +177,33 @@ export function poolEngine(
       return score ? scoreToCp(score) : 0;
     },
   };
+}
+
+async function steerMove(
+  pool: EnginePool,
+  fen: string,
+  ply: number,
+  steer: Steer,
+  movetimeMs: number,
+): Promise<string | null> {
+  const { lines } = await pool.analyse(
+    fen,
+    { limit: { movetimeMs }, multiPv: STEER_LINES },
+    'live',
+  );
+  const best = lines[0];
+  if (!best) return null;
+  let choice: string | null = null;
+  let top = -Infinity;
+  for (const line of lines) {
+    const uci = line.pv[0];
+    const win = winPercent(line.score);
+    if (!uci || winPercent(best.score) - win > STEER_MAX_LOSS) continue;
+    const distance = positionDistance({ fen: afterMove(fen, uci), ply: ply + 1 }, steer.goal);
+    const value = win - STEER_DISTANCE_WEIGHT * distance;
+    if (value > top) [choice, top] = [uci, value];
+  }
+  return choice;
 }
 
 const OFFER_DEPTH = 12;
