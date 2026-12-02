@@ -38,7 +38,7 @@ import type { Chess } from 'chess.js';
 import type { z } from 'zod';
 import { GameCoach, type LineEngine } from '../coach/gameCoach.js';
 import { engineAcceptsDraw, engineThinkTime, MAX_SEARCH_MS, MIN_SEARCH_MS } from './decisions.js';
-import type { PlayEngine } from './engine.js';
+import type { PlayEngine, SteerSource } from './engine.js';
 
 export type StartOptions = Omit<
   z.output<typeof gameStartSchema>,
@@ -170,7 +170,8 @@ export class PlaySession {
   ) {
     this.log = chances?.(this.id) ?? null;
     this.revenge = revenge;
-    if (revenge) this.revengeView = { target: revenge.target, pause: null, result: null };
+    if (revenge)
+      this.revengeView = { target: revenge.target, pause: null, result: null, left: null };
     this.random = random ?? Math.random;
     this.coachSettings = options.coach ?? COACH_OFF;
     this.coach = coach
@@ -462,6 +463,7 @@ export class PlaySession {
 
     let uci: string | null;
     let standIn = this.standIn;
+    let steer: SteerSource | undefined;
     let offered: Opportunity | null = null;
     try {
       offered = this.clocks && budget < MIN_OFFER_THINK_MS ? null : await this.offer(fen);
@@ -485,6 +487,7 @@ export class PlaySession {
         });
         uci = played?.uci ?? null;
         standIn = played?.standIn ?? false;
+        steer = played?.steer;
       }
     } catch {
       uci = null;
@@ -527,7 +530,9 @@ export class PlaySession {
       );
       this.send({ type: 'opportunity.offered', opportunity: { ...view } });
     }
-    if (!this.checkStatus() && trap) this.pause(trap);
+    if (this.checkStatus()) return;
+    if (steer === 'off') this.leaveTarget();
+    if (trap) this.pause(trap);
   }
 
   /**
@@ -570,6 +575,14 @@ export class PlaySession {
     } catch {
       return null;
     }
+  }
+
+  /** The game can no longer reach the target, so the player may jump straight to it. */
+  private leaveTarget() {
+    const view = this.revengeView;
+    if (!view || view.result || view.left) return;
+    view.left = this.moves.length;
+    this.send({ type: 'revenge.left', ply: view.left });
   }
 
   private pause(trap: RevengeTrap) {
@@ -678,7 +691,10 @@ export class PlaySession {
       }
     }
     this.generation++;
-    if (this.revengeView) this.revengeView.pause = null;
+    if (this.revengeView) {
+      this.revengeView.pause = null;
+      if ((this.revengeView.left ?? 0) > index) this.revengeView.left = null;
+    }
     this.pauseTrap = null;
     this.moves = this.moves.slice(0, index);
     this.coach?.truncate(this.moves.length);

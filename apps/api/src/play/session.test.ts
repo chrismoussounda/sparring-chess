@@ -582,6 +582,27 @@ describe('PlaySession revenge', () => {
     expect(record).toHaveBeenCalledOnce();
   });
 
+  it('says once when the game has left the target, until a takeback brings it back', async () => {
+    const engine = fakeEngine();
+    vi.mocked(engine.play).mockImplementation(async (fen) => ({
+      uci: new Chess(fen).moves({ verbose: true }).find((m) => m.piece === 'n')!.lan,
+      steer: 'off',
+    }));
+    const { session, messages } = revengeGame(engine);
+    session.handle({ type: 'move', uci: 'd2d4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'c2c4' });
+    await engineThinks();
+    expect(messages.filter((m) => m.type === 'revenge.left')).toEqual([
+      { type: 'revenge.left', ply: 2 },
+    ]);
+    expect(session.snapshot().revenge?.left).toBe(2);
+    session.handle({ type: 'takeback' });
+    expect(session.snapshot().revenge?.left).toBe(2);
+    session.handle({ type: 'takeback' });
+    expect(session.snapshot().revenge?.left).toBeNull();
+  });
+
   it('plays on where the old move would no longer be a mistake', async () => {
     const { session, messages, record } = revengeGame();
     session.handle({ type: 'move', uci: 'd2d4' });

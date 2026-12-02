@@ -72,10 +72,18 @@ export const initialEngineGame: EngineGameState = {
   revenge: null,
 };
 
-const noRevenge: RevengeView = { target: null, pause: null, result: null };
+const noRevenge: RevengeView = { target: null, pause: null, result: null, left: null };
 
 /** A move or a takeback ends the pause; the result stays, since the game already counted it. */
 const unpause = (revenge: RevengeView | null) => revenge && { ...revenge, pause: null };
+
+/** A takeback before the ply that left the target puts the game back in reach of it. */
+const takenBack = (revenge: RevengeView | null, plies: number) =>
+  revenge && {
+    ...revenge,
+    pause: null,
+    left: revenge.left !== null && revenge.left > plies ? null : revenge.left,
+  };
 
 /** Keeps the coach's work on the moves still on the board. */
 function pruneCoach(state: EngineGameState, plies: number) {
@@ -153,7 +161,7 @@ function serverReducer(
         clocksAt: at,
         takebackPending: false,
         viewPly: null,
-        revenge: unpause(state.revenge),
+        revenge: takenBack(state.revenge, message.moves.length),
         ...pruneCoach(state, message.moves.length),
         opportunities: state.opportunities
           .filter((o) => o.ply <= message.moves.length)
@@ -214,6 +222,8 @@ function serverReducer(
       };
     case 'revenge.result':
       return { ...state, revenge: { ...(state.revenge ?? noRevenge), result: message.result } };
+    case 'revenge.left':
+      return { ...state, revenge: { ...(state.revenge ?? noRevenge), left: message.ply } };
   }
 }
 

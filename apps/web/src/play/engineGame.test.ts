@@ -212,7 +212,7 @@ describe('revenge messages', () => {
       game: {
         ...snapshot,
         moves: ['e2e4', 'e7e5'],
-        revenge: { target, pause: null, result: null },
+        revenge: { target, pause: null, result: null, left: null },
       },
     });
     state = run(
@@ -240,7 +240,24 @@ describe('revenge messages', () => {
       target,
       pause: null,
       result: { ply: 3, outcome: 'fixed', played: 'Nf3' },
+      left: null,
     });
+  });
+
+  it('keeps where the game left the target until a takeback goes back before it', () => {
+    const run = (state: typeof started, message: ServerMessage) =>
+      engineGameReducer(state, { type: 'server', message, at: 0 });
+    const moves = ['e2e4', 'c7c5', 'g1f3', 'd7d6'];
+    let state = run(started, {
+      type: 'game.started',
+      game: { ...snapshot, moves, revenge: { target, pause: null, result: null, left: null } },
+    });
+    state = run(state, { type: 'revenge.left', ply: 4 });
+    expect(state.revenge?.left).toBe(4);
+    state = run(state, { type: 'takeback.done', moves, clocks: null });
+    expect(state.revenge?.left).toBe(4);
+    state = run(state, { type: 'takeback.done', moves: moves.slice(0, 2), clocks: null });
+    expect(state.revenge?.left).toBeNull();
   });
 
   it('takes a target picked after the start', () => {
@@ -249,6 +266,6 @@ describe('revenge messages', () => {
       message: { type: 'revenge.target', target },
       at: 0,
     });
-    expect(state.revenge).toEqual({ target, pause: null, result: null });
+    expect(state.revenge).toEqual({ target, pause: null, result: null, left: null });
   });
 });

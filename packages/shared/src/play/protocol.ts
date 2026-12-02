@@ -175,6 +175,8 @@ export const revengeViewSchema = z.object({
   target: revengeTargetSchema.nullable(),
   pause: revengePauseSchema.nullable(),
   result: revengeResultSchema.nullable(),
+  /** The ply where the opponent's move took the game off the past line and out of the opening books. */
+  left: z.number().int().positive().nullable(),
 });
 export type RevengeView = z.infer<typeof revengeViewSchema>;
 
@@ -247,5 +249,6 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('revenge.target'), target: revengeTargetSchema }),
   z.object({ type: z.literal('revenge.pause'), pause: revengePauseSchema, clocks: clocksSchema }),
   z.object({ type: z.literal('revenge.result'), result: revengeResultSchema }),
+  z.object({ type: z.literal('revenge.left'), ply: z.number().int().positive() }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
