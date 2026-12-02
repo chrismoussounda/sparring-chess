@@ -105,7 +105,16 @@ function revengeGoal(
       Object.assign(state, update);
       repo
         .recordEncounter(
-          { playerId, mistakeId: row.mistakeId, sessionId: sessionId(), ply, fen, outcome, played, helped },
+          {
+            playerId,
+            mistakeId: row.mistakeId,
+            sessionId: sessionId(),
+            ply,
+            fen,
+            outcome,
+            played,
+            helped,
+          },
           update,
         )
         .catch((error: unknown) => log.warn({ err: error }, 'could not save a revenge encounter'));
