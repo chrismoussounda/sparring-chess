@@ -40,6 +40,8 @@ import {
   gameDetail,
   listItem,
   moveReport,
+  chancePuzzleView,
+  chanceSessionItem,
   puzzleView,
   sessionItem,
   summaryGame,
@@ -49,7 +51,10 @@ import {
 export interface GamesDeps {
   games: GameRepo;
   players: PlayerRepo;
-  chances: Pick<OpportunityRepo, 'conversion'>;
+  chances: Pick<
+    OpportunityRepo,
+    'conversion' | 'nextPuzzle' | 'puzzle' | 'recordAttempt' | 'attemptsSince' | 'waiting'
+  >;
   jobs: { analyse(playerId: string): Promise<void> };
   coach?: { service: Coach; summariesPerDay: number } | null;
   now?: () => Date;
@@ -288,8 +293,15 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     if (!filter) return reply.code(400).send({ error: 'invalid query' });
     const player = await owner(request, reply);
     if (!player) return;
-    const puzzle = await games.nextPuzzle(player.id, now(), filter.weakness);
-    return puzzle ? puzzleView(puzzle) : reply.code(204).send();
+    const [mistake, chance] = await Promise.all([
+      games.nextPuzzle(player.id, now(), filter.weakness),
+      filter.weakness ? null : chances.nextPuzzle(player.id, now()),
+    ]);
+    // Due reviews come before new puzzles; a missed chance, fresher, before a mistake.
+    if (chance && (chance.card !== null || !mistake || mistake.card === null)) {
+      return chancePuzzleView(chance);
+    }
+    return mistake ? puzzleView(mistake) : reply.code(204).send();
   });
 
   app.get('/puzzles/session', async (request, reply) => {
@@ -298,11 +310,22 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     if (!query.success || !filter) return reply.code(400).send({ error: 'invalid query' });
     const player = await owner(request, reply);
     if (!player) return;
-    const [attempts, waiting] = await Promise.all([
+    const noChances = { review: 0, unseen: 0 };
+    const [attempts, chanceAttempts, waiting, chancesWaiting] = await Promise.all([
       games.attemptsSince(player.id, query.data.since),
+      chances.attemptsSince(player.id, query.data.since),
       games.puzzlesWaiting(player.id, now(), filter.weakness),
+      filter.weakness ? noChances : chances.waiting(player.id, now()),
     ]);
-    const response: PuzzleSessionView = { attempts: attempts.map(sessionItem), waiting };
+    const response: PuzzleSessionView = {
+      attempts: [...attempts.map(sessionItem), ...chanceAttempts.map(chanceSessionItem)].sort(
+        (a, b) => a.at.localeCompare(b.at),
+      ),
+      waiting: {
+        review: waiting.review + chancesWaiting.review,
+        unseen: waiting.unseen + chancesWaiting.unseen,
+      },
+    };
     return response;
   });
 
@@ -312,12 +335,17 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     if (!body.success) return reply.code(400).send({ error: 'invalid attempt' });
     const player = await owner(request, reply);
     if (!player) return;
-    const puzzle = params.success ? await games.puzzle(player.id, params.data.id) : null;
+    const id = params.success ? params.data.id : null;
+    const mistake = id ? await games.puzzle(player.id, id) : null;
+    const puzzle = mistake ?? (id ? await chances.puzzle(player.id, id) : null);
     if (!puzzle) return reply.code(404).send({ error: 'unknown puzzle' });
 
     const card = puzzle.card as SrsCard | null;
     const next = schedulePuzzle({ ...puzzle, card }, body.data.success, now(), body.data.hints);
-    await games.recordAttempt(player.id, puzzle.id, { ...body.data, ...next });
+    const update = { ...body.data, ...next };
+    await (mistake
+      ? games.recordAttempt(player.id, puzzle.id, update)
+      : chances.recordAttempt(player.id, puzzle.id, update));
     return {
       status: next.status,
       timesFixed: next.timesFixed,

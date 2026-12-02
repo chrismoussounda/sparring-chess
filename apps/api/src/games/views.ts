@@ -8,6 +8,8 @@ import {
 } from '@sparring/coach';
 import type {
   Analysis,
+  ChanceAttemptRow,
+  ChancePuzzleRow,
   GameDetailRow,
   GameListRow,
   MistakeRow,
@@ -121,6 +123,7 @@ export function puzzleView(row: PuzzleRow): PuzzleView {
   const line = row.bestLine.length % 2 === 0 ? row.bestLine.slice(0, -1) : row.bestLine;
   return {
     id: row.id,
+    source: 'mistake',
     gameId: row.gameId,
     ply: row.ply,
     fen: row.fen,
@@ -145,11 +148,55 @@ export function sessionItem(row: SessionAttemptRow): PuzzleSessionItem {
   const playerIsWhite = row.fen.split(' ')[1] === 'w';
   return {
     puzzleId: row.puzzleId,
+    source: 'mistake',
     gameId: row.gameId,
     ply: row.ply,
     opponent: playerIsWhite ? row.black : row.white,
     playedAt: row.playedAt.toISOString(),
     motifs: row.missedMotifs,
+    success: row.success,
+    hints: row.hints,
+    timeMs: row.timeMs,
+    at: row.at.toISOString(),
+    status: row.status,
+    nextDueAt: row.nextDueAt?.toISOString() ?? null,
+  };
+}
+
+export function chancePuzzleView(row: ChancePuzzleRow): PuzzleView {
+  const puzzle = row.puzzle as PuzzleData;
+  return {
+    id: row.id,
+    source: 'chance',
+    gameId: null,
+    ply: row.ply,
+    fen: row.fen,
+    line: puzzle.line,
+    steps: puzzle.steps,
+    goal: puzzle.goal,
+    ...(puzzle.mateIn ? { mateIn: puzzle.mateIn } : {}),
+    lost: puzzle.lost,
+    played: row.played ?? '',
+    motifs: [row.theme],
+    allowed: [],
+    explanation: null,
+    status: row.status,
+    timesSeen: row.timesSeen,
+    timesFixed: row.timesFixed,
+    opponent: '',
+    playedAt: row.createdAt.toISOString(),
+  };
+}
+
+export function chanceSessionItem(row: ChanceAttemptRow): PuzzleSessionItem {
+  return {
+    puzzleId: row.puzzleId,
+    source: 'chance',
+    gameId: null,
+    ply: 0,
+    opponent: '',
+    playedAt: row.createdAt.toISOString(),
+    motifs: [row.theme],
     success: row.success,
     hints: row.hints,
     timeMs: row.timeMs,

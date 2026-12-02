@@ -124,9 +124,14 @@ export interface GameDetail extends Omit<GameListItem, 'mistakes'> {
   mistakes: MistakeView[];
 }
 
+/** A mistake from the player's own games, or a chance they missed against Sparring. */
+export type PuzzleSource = 'mistake' | 'chance';
+
 export interface PuzzleView {
   id: string;
-  gameId: string;
+  source: PuzzleSource;
+  /** Null for a chance: sparring games are not stored. */
+  gameId: string | null;
   ply: number;
   fen: string;
   /** The engine's line from the puzzle position; the player plays the even indexes. */
@@ -159,7 +164,8 @@ export const puzzleSessionQuerySchema = z.object({ since: z.coerce.date() });
 
 export interface PuzzleSessionItem {
   puzzleId: string;
-  gameId: string;
+  source: PuzzleSource;
+  gameId: string | null;
   ply: number;
   opponent: string;
   playedAt: string;
