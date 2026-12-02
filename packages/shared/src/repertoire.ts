@@ -150,7 +150,8 @@ export interface Coverage {
 
 /**
  * Walks the repertoire with explorer frequencies. A line counts while at least `minShare` of
- * games reach it; your own moves keep the whole share, opponent moves split it.
+ * games reach it; your own moves keep the whole share, opponent moves split it. A position
+ * reached by two lines is walked for each, so both shares count.
  */
 export async function repertoireCoverage(
   color: RepertoireColor,
@@ -161,25 +162,40 @@ export async function repertoireCoverage(
   const minShare = options.minShare ?? DEFAULT_MIN_SHARE;
   const maxPlies = options.maxPlies ?? MAX_REPERTOIRE_PLIES;
   const children = byPosition(moves);
-  const gaps: CoverageGap[] = [];
-  const seen = new Set<string>();
+  const gaps = new Map<string, CoverageGap>();
+  const looked = new Map<string, Promise<ExplorerPosition | null>>();
+  const onPath = new Set<string>();
   let lost = 0;
 
+  const gap = (found: CoverageGap) => {
+    lost += found.share;
+    const key = `${found.position}|${found.move?.uci ?? ''}`;
+    const known = gaps.get(key);
+    if (known) known.share += found.share;
+    else gaps.set(key, found);
+  };
+  const lookup = (position: string) => {
+    if (!looked.has(position)) looked.set(position, stats(position));
+    return looked.get(position)!;
+  };
+
   const walk = async (position: string, line: string[], share: number): Promise<void> => {
-    if (seen.has(position) || line.length >= maxPlies) return;
-    seen.add(position);
+    if (onPath.has(position) || line.length >= maxPlies) return;
+    onPath.add(position);
+    try {
+      await step(position, line, share);
+    } finally {
+      onPath.delete(position);
+    }
+  };
+  const step = async (position: string, line: string[], share: number) => {
     const prepared = children.get(position) ?? [];
     if (isOwnPosition(position, color)) {
       const own = prepared.find((move) => move.own);
-      if (!own) {
-        gaps.push({ line, position, kind: 'choose', move: null, share });
-        lost += share;
-        return;
-      }
-      await walk(positionAfter(position, own.uci), [...line, own.uci], share);
-      return;
+      if (!own) return gap({ line, position, kind: 'choose', move: null, share });
+      return walk(positionAfter(position, own.uci), [...line, own.uci], share);
     }
-    const explorer = await stats(position);
+    const explorer = await lookup(position);
     const total = explorer ? gamesIn(explorer) : 0;
     if (!explorer || total === 0) return;
     for (const reply of explorer.moves) {
@@ -188,19 +204,18 @@ export async function repertoireCoverage(
       if (prepared.some((move) => move.uci === reply.uci)) {
         await walk(positionAfter(position, reply.uci), [...line, reply.uci], replyShare);
       } else {
-        gaps.push({
+        gap({
           line,
           position,
           kind: 'reply',
           move: { uci: reply.uci, san: reply.san },
           share: replyShare,
         });
-        lost += replyShare;
       }
     }
   };
 
   await walk(positionKey(DEFAULT_POSITION), [], 1);
-  gaps.sort((a, b) => b.share - a.share);
-  return { covered: Math.max(0, 1 - lost), gaps };
+  const sorted = [...gaps.values()].sort((a, b) => b.share - a.share);
+  return { covered: Math.max(0, 1 - lost), gaps: sorted };
 }

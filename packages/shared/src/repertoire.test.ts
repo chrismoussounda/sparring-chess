@@ -3,6 +3,7 @@ import type { ExplorerPosition } from './explorer.js';
 import {
   lineMoves,
   pgnMoves,
+  positionAfter,
   repertoireCoverage,
   unreachableMoves,
   type RepertoireMove,
@@ -107,6 +108,32 @@ describe('repertoireCoverage', () => {
       ['reply', 'a6', 0.052],
     ]);
     expect(coverage.covered).toBeCloseTo(0.5 / 95.5, 6);
+  });
+
+  it('counts every line that transposes into an unprepared position', async () => {
+    const at = (line: string[]) => line.reduce(positionAfter, START);
+    const table: Record<string, ExplorerPosition> = {
+      [at(['d2d4'])]: stats([
+        ['g8f6', 'Nf6', 60],
+        ['e7e6', 'e6', 40],
+      ]),
+      [at(['d2d4', 'g8f6', 'c2c4'])]: stats([['e7e6', 'e6', 1]]),
+      [at(['d2d4', 'e7e6', 'c2c4'])]: stats([['g8f6', 'Nf6', 1]]),
+      [at(['d2d4', 'g8f6', 'c2c4', 'e7e6', 'g1f3'])]: stats([
+        ['d7d5', 'd5', 1],
+        ['b7b6', 'b6', 1],
+      ]),
+    };
+    const moves = [
+      ...lineMoves('white', ['d2d4', 'g8f6', 'c2c4', 'e7e6', 'g1f3'])!,
+      ...lineMoves('white', ['d2d4', 'e7e6', 'c2c4', 'g8f6', 'g1f3'])!,
+    ];
+    const coverage = await repertoireCoverage('white', moves, async (p) => table[p] ?? null);
+    expect(coverage.gaps.map((g) => [g.move?.san, g.share])).toEqual([
+      ['d5', 0.5],
+      ['b6', 0.5],
+    ]);
+    expect(coverage.covered).toBeCloseTo(0, 6);
   });
 
   it('asks for the first move of an empty repertoire', async () => {
