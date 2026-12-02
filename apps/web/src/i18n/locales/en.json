@@ -41,6 +41,7 @@
   },
   "play": {
     "title": "Play the engine",
+    "standIn": "Maia is unavailable: Stockfish plays for now.",
     "promoteTo": "Promote to",
     "navigation": "Move navigation",
     "first": "First move",

@@ -45,6 +45,27 @@ describe('engineGameReducer', () => {
     expect(second.moves).toEqual(['e2e4', 'e7e5', 'g1f3']);
   });
 
+  it('follows whether Stockfish stands in for Maia', () => {
+    const resumed = engineGameReducer(initialEngineGame, {
+      type: 'server',
+      message: { type: 'game.started', game: { ...snapshot, standIn: true } },
+      at: 0,
+    });
+    expect(resumed.standIn).toBe(true);
+    const back = engineGameReducer(resumed, {
+      type: 'server',
+      message: { type: 'engine.move', uci: 'e2e4', clocks: null },
+      at: 0,
+    });
+    expect(back.standIn).toBe(false);
+    const down = engineGameReducer(back, {
+      type: 'server',
+      message: { type: 'engine.move', uci: 'e7e5', clocks: null, standIn: true },
+      at: 0,
+    });
+    expect(down.standIn).toBe(true);
+  });
+
   it('replaces the moves after a takeback and clears pending flags', () => {
     const pending = engineGameReducer(
       { ...started, moves: ['e2e4', 'e7e5'] },

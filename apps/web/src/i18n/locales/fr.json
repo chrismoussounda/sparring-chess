@@ -41,6 +41,7 @@
   },
   "play": {
     "title": "Jouer contre le moteur",
+    "standIn": "Maia ne répond pas : Stockfish joue à sa place pour l’instant.",
     "promoteTo": "Promouvoir en",
     "navigation": "Navigation dans les coups",
     "first": "Premier coup",

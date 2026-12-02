@@ -34,6 +34,8 @@ export interface EngineGameState {
   opportunities: OpportunityView[];
   /** Coach answers still streaming, by id. */
   drafts: Record<string, Omit<CoachMessage, 'source'>>;
+  /** Stockfish is playing in place of Maia. */
+  standIn: boolean;
 }
 
 export type EngineGameAction =
@@ -64,6 +66,7 @@ export const initialEngineGame: EngineGameState = {
   opportunities: [],
   comments: [],
   drafts: {},
+  standIn: false,
 };
 
 /** Keeps the coach's work on the moves still on the board. */
@@ -118,6 +121,7 @@ function serverReducer(
         reviews: Object.fromEntries(game.reviews.map((r) => [r.ply, r])),
         comments: game.comments,
         drafts: {},
+        standIn: game.standIn ?? false,
       };
     }
     case 'move.ack':
@@ -130,6 +134,7 @@ function serverReducer(
         clocksAt: at,
         drawDeclined: false,
         viewPly: null,
+        standIn: message.standIn ?? false,
       };
     case 'takeback.done':
       return {
