@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Side } from '../chess/game.js';
+import type { Suggestion } from '../coach/human.js';
 import { coachToneSchema } from '../coach/settings.js';
 import type { Phase } from '../chess/structure.js';
 import type { MoveClass } from '../eval/classify.js';
@@ -91,6 +92,8 @@ export interface MoveView {
   clockMs: number | null;
   note: MoveNote | null;
   explanation: MoveExplanation | null;
+  /** Near-best moves for a human, the human best move first. */
+  suggestions: Suggestion[];
 }
 
 export interface MistakeView {
@@ -121,9 +124,14 @@ export interface GameDetail extends Omit<GameListItem, 'mistakes'> {
   mistakes: MistakeView[];
 }
 
+/** A mistake from the player's own games, or a chance they missed against Sparring. */
+export type PuzzleSource = 'mistake' | 'chance';
+
 export interface PuzzleView {
   id: string;
-  gameId: string;
+  source: PuzzleSource;
+  /** Null for a chance: sparring games are not stored. */
+  gameId: string | null;
   ply: number;
   fen: string;
   /** The engine's line from the puzzle position; the player plays the even indexes. */
@@ -156,7 +164,8 @@ export const puzzleSessionQuerySchema = z.object({ since: z.coerce.date() });
 
 export interface PuzzleSessionItem {
   puzzleId: string;
-  gameId: string;
+  source: PuzzleSource;
+  gameId: string | null;
   ply: number;
   opponent: string;
   playedAt: string;
@@ -178,6 +187,27 @@ export interface PuzzleSessionView {
 
 export interface ProfileResponse {
   profile: PlayerProfile | null;
+}
+
+export interface ChanceCount {
+  answered: number;
+  taken: number;
+}
+
+/** How often the player takes the chances the sparring opponent gives, per theme. */
+export interface ChanceThemeStats extends ChanceCount {
+  theme: string;
+  /** The last {@link CHANCE_RECENT_DAYS} days. */
+  recent: ChanceCount;
+  /** Before them. */
+  before: ChanceCount;
+}
+
+export const CHANCE_RECENT_DAYS = 28;
+
+export interface ChancesResponse {
+  /** Most answered first. */
+  themes: ChanceThemeStats[];
 }
 
 export const weaknessRefSchema = z.object({

@@ -1,26 +1,41 @@
-import type { ServerMessage } from '@sparring/shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { Opportunity } from '@sparring/coach';
+import type { OfferedOpportunity } from '@sparring/db';
+import { toLichess, type PlayerProfile, type ServerMessage } from '@sparring/shared';
+import { Chess } from 'chess.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { buildApp } from '../app.js';
+import { buildApp, type AppDeps } from '../app.js';
+import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import type { PlayEngine } from './engine.js';
 import { SessionStore } from './store.js';
 
+type ChancesRepo = NonNullable<AppDeps['chances']>['repo'];
+
 const up = () => Promise.resolve();
 const engine: PlayEngine = {
-  play: async () => 'e7e5',
+  play: async () => ({ uci: 'e7e5' }),
+  offer: async () => null,
   evaluate: async () => 0,
 };
 
 let close: (() => Promise<void>) | undefined;
-afterEach(() => close?.());
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await close?.();
+});
 
-async function connect(playEngine: PlayEngine | null = engine, sessions = new SessionStore()) {
+async function connect(
+  playEngine: PlayEngine | null = engine,
+  sessions = new SessionStore(),
+  chances: AppDeps['chances'] = null,
+) {
   const app = await buildApp({
     webOrigin: 'http://localhost:5173',
     version: 'test',
     checks: { database: up, redis: up, engine: up },
     engine: playEngine,
     sessions,
+    chances,
   });
   const address = await app.listen({ host: '127.0.0.1', port: 0 });
   close = () => app.close();
@@ -42,6 +57,18 @@ async function connect(playEngine: PlayEngine | null = engine, sessions = new Se
   };
   return { open, sessions };
 }
+
+const gift: Opportunity = {
+  uci: 'd7d5',
+  san: 'd5',
+  reply: 'e4d5',
+  replySan: 'exd5',
+  line: ['exd5'],
+  theme: 'hangingPiece',
+  motifs: ['hangingPiece'],
+  gain: 15,
+  win: 65,
+};
 
 const start = { type: 'game.start', color: 'white', rating: 1500, timeControl: null };
 
@@ -115,5 +142,228 @@ describe('WS /ws/play', () => {
     expect(await second.next()).toMatchObject({ type: 'move.ack', uci: 'e2e4' });
     expect(await second.next()).toMatchObject({ type: 'engine.move', uci: 'e7e5' });
     second.ws.terminate();
+  });
+
+  it('saves the chances of a player who sends a device token', async () => {
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const saved: OfferedOpportunity[] = [];
+    const repo: ChancesRepo = {
+      offered: async (chance) => void saved.push(chance),
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history: async () => [],
+    };
+    // The session offers a chance on most moves, not all.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const gifting: PlayEngine = {
+      ...engine,
+      play: async () => ({ uci: 'd7d5' }),
+      offer: async () => gift,
+    };
+    const { open } = await connect(gifting, new SessionStore(), {
+      players,
+      repo,
+      profile: async () => null,
+    });
+    const client = await open();
+    client.send({ ...start, opportunity: 'on', token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    let message = await client.next();
+    while (message.type !== 'opportunity.offered') message = await client.next();
+    expect(saved).toMatchObject([
+      { playerId: 'p1', ply: 2, offeredMove: 'd7d5', expectedReply: 'e4d5', level: 'normal' },
+    ]);
+    client.ws.terminate();
+  });
+
+  it("fits a known player's chances to their record", async () => {
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const history = vi.fn(async () =>
+      Array.from({ length: 3 }, () => ({ theme: 'fork', taken: false })),
+    );
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history,
+    };
+    const profile = async () => ({ missedMotifs: [{ motif: 'pin', count: 4 }] }) as PlayerProfile;
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const offer = vi.fn<PlayEngine['offer']>(async () => null);
+    const { open } = await connect({ ...engine, offer }, new SessionStore(), {
+      players,
+      repo,
+      profile,
+    });
+    const client = await open();
+    client.send({ ...start, opportunity: 'on', token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    while ((await client.next()).type !== 'engine.move');
+    expect(history).toHaveBeenCalledWith('p1', 50);
+    expect(offer.mock.calls[0]?.[1].choice).toEqual({
+      themeWeights: { pin: 3, fork: 1.5 },
+      findTarget: 0.6,
+    });
+    client.ws.terminate();
+  });
+
+  it("gives the engine a known player's own rating on the Lichess scale", async () => {
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history: async () => [],
+    };
+    const rating = vi.fn(async () => ({
+      rating: 900,
+      source: 'chesscom' as const,
+      timeClass: 'blitz',
+    }));
+    const play = vi.fn<PlayEngine['play']>(async () => ({ uci: 'e7e5' }));
+    const { open } = await connect({ ...engine, play }, new SessionStore(), {
+      players,
+      repo,
+      profile: async () => null,
+      rating,
+    });
+    const client = await open();
+    client.send({ ...start, token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    while ((await client.next()).type !== 'engine.move');
+    expect(rating).toHaveBeenCalledWith('p1', null);
+    expect(play.mock.calls[0]?.[1].playerRating).toBe(toLichess(900, 'blitz'));
+    client.ws.terminate();
+  });
+
+  it('keeps only the latest game when starts overlap or the socket closes first', async () => {
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const owner = players.tokenOwner.bind(players);
+    let hold: (() => void) | null = null;
+    vi.spyOn(players, 'tokenOwner').mockImplementation(async (hash) => {
+      await new Promise<void>((resolve) => (hold = resolve));
+      return owner(hash);
+    });
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      history: async () => [],
+      setPuzzle: async () => {},
+    };
+    const { open, sessions } = await connect(engine, new SessionStore(), {
+      players,
+      repo,
+      profile: async () => null,
+    });
+    const twice = await open();
+    twice.send({ ...start, token: 'secret' });
+    await vi.waitFor(() => expect(hold).not.toBeNull());
+    const first = hold!;
+    hold = null;
+    twice.send({ ...start, token: 'secret' });
+    await vi.waitFor(() => expect(hold).not.toBeNull());
+    first();
+    hold!();
+    expect((await twice.next()).type).toBe('game.started');
+    expect(sessions.size).toBe(1);
+
+    hold = null;
+    const gone = await open();
+    gone.send({ ...start, token: 'secret' });
+    await vi.waitFor(() => expect(hold).not.toBeNull());
+    gone.ws.terminate();
+    await new Promise((resolve) => gone.ws.once('close', resolve));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    hold!();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sessions.size).toBe(1);
+    twice.ws.terminate();
+  });
+
+  it('saves an answer only after its chance', async () => {
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const writes: string[] = [];
+    const repo: ChancesRepo = {
+      offered: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        writes.push('offered');
+      },
+      answered: async () => void writes.push('answered'),
+      truncate: async () => void writes.push('truncate'),
+      history: async () => [],
+      setPuzzle: async () => {},
+    };
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const gifting: PlayEngine = { ...engine, offer: async () => gift };
+    const { open } = await connect(gifting, new SessionStore(), {
+      players,
+      repo,
+      profile: async () => null,
+    });
+    const client = await open();
+    client.send({ ...start, opportunity: 'on', token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    while ((await client.next()).type !== 'opportunity.offered');
+    client.send({ type: 'move', uci: 'e4d5' });
+    while ((await client.next()).type !== 'opportunity.result');
+    await vi.waitFor(() => expect(writes).toEqual(['offered', 'answered']));
+    client.ws.terminate();
+  });
+
+  it('turns a missed chance into a puzzle', async () => {
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const setPuzzle = vi.fn<ChancesRepo['setPuzzle']>(async () => {});
+    const answered = vi.fn<ChancesRepo['answered']>(async () => {});
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered,
+      truncate: async () => {},
+      history: async () => [],
+      setPuzzle,
+    };
+    const lines = {
+      lines: async (fen: string) => {
+        const legal = new Chess(fen).moves({ verbose: true }).map((m) => m.lan);
+        return [{ moves: [legal.includes('e4d5') ? 'e4d5' : legal[0]!], score: { cp: 300 } }];
+      },
+    };
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const gifting: PlayEngine = {
+      ...engine,
+      play: async () => ({ uci: 'd7d5' }),
+      offer: async () => gift,
+    };
+    const { open } = await connect(gifting, new SessionStore(), {
+      players,
+      repo,
+      profile: async () => null,
+      lines,
+    });
+    const client = await open();
+    client.send({ ...start, opportunity: 'on', token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    while ((await client.next()).type !== 'opportunity.offered');
+    client.send({ type: 'move', uci: 'g1f3' });
+    while ((await client.next()).type !== 'opportunity.result');
+    await vi.waitFor(() => expect(setPuzzle).toHaveBeenCalled());
+    expect(answered).toHaveBeenCalledWith(expect.any(String), 2, false, 'g1f3');
+    expect(setPuzzle.mock.calls[0]?.[1]).toBe(2);
+    expect(setPuzzle.mock.calls[0]?.[2]).toMatchObject({ line: ['e4d5'] });
+    client.ws.terminate();
   });
 });

@@ -3,7 +3,12 @@ import { replay, START_FEN } from '../chess/index.js';
 import { OPENINGS } from './openings.js';
 import { clientMessageSchema, serverMessageSchema } from './protocol.js';
 import { clampRating } from './strength.js';
-import { formatClock, formatTimeControl, TIME_CONTROL_PRESETS } from './time-control.js';
+import {
+  formatClock,
+  formatTimeControl,
+  TIME_CONTROL_PRESETS,
+  timeClassOfControl,
+} from './time-control.js';
 
 describe('openings', () => {
   it('are legal lines with unique ids', () => {
@@ -26,6 +31,13 @@ describe('time controls', () => {
     expect(formatTimeControl(TIME_CONTROL_PRESETS.untimed)).toBe('∞');
   });
 
+  it('buckets time controls like imported games', () => {
+    expect(timeClassOfControl(TIME_CONTROL_PRESETS['10+0'])).toBe('rapid');
+    expect(timeClassOfControl({ initialMs: 180_000, incrementMs: 2000 })).toBe('blitz');
+    expect(timeClassOfControl(TIME_CONTROL_PRESETS['30+0'])).toBe('classical');
+    expect(timeClassOfControl(null)).toBeNull();
+  });
+
   it('formats clocks with tenths under ten seconds', () => {
     expect(formatClock(600_000)).toBe('10:00');
     expect(formatClock(3_725_000)).toBe('1:02:05');
@@ -42,7 +54,7 @@ describe('protocol', () => {
       rating: 1100,
       timeControl: null,
     });
-    expect(message).toMatchObject({ mode: 'normal', moves: [] });
+    expect(message).toMatchObject({ mode: 'normal', personality: 'limited', moves: [] });
   });
 
   it('rejects malformed moves and ratings', () => {

@@ -1,10 +1,18 @@
-import { formatTimeControl, gameStatus, resultOf, type Side } from '@sparring/shared';
+import {
+  formatTimeControl,
+  gameStatus,
+  resultOf,
+  type GameSnapshot,
+  type Side,
+} from '@sparring/shared';
 import { Chess } from 'chess.js';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { DrawShape } from 'chessground/draw';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { Board } from '../components/board/Board.js';
+import { ChanceTracker } from '../components/ChanceTracker.js';
 import { CoachPanel } from '../components/CoachPanel.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
@@ -24,19 +32,36 @@ import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { clockTime, hasPlayerMove } from '../play/engineGame.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
-import { loadSettings, saveSettings, type NewGameSettings } from '../play/settings.js';
+import {
+  loadSettings,
+  playFrom,
+  saveSettings,
+  settingsToSave,
+  type NewGameSettings,
+} from '../play/settings.js';
 import { useEngineGame } from '../play/useEngineGame.js';
 import { useGameSounds } from '../play/useGameSounds.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import { playSound } from '../sound.js';
+import { Suggestions } from '../components/Suggestions.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
+
+function opponentPgnName({ personality, rating }: GameSnapshot): string {
+  if (personality === 'full') return 'Stockfish';
+  return `${personality === 'human' ? 'Maia' : 'Stockfish'} ${rating}`;
+}
 
 export function PlayPage() {
   const { t, i18n } = useTranslation();
   const { state, derived, actions } = useEngineGame();
-  const [settings, setSettings] = useState(loadSettings);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const { fen: fromFen } = useSearch({ from: '/play' });
+  const routerNavigate = useNavigate({ from: '/play' });
+  const [settings, setSettings] = useState(() =>
+    fromFen ? playFrom(loadSettings(), fromFen) : loadSettings(),
+  );
+  const [dialogOpen, setDialogOpen] = useState(!!fromFen);
+  const [playedFrom, setPlayedFrom] = useState<string | null>(fromFen ?? null);
   const [flipped, setFlipped] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
@@ -64,9 +89,16 @@ export function PlayPage() {
     [hinting, analysis, derived],
   );
   const start = (next: NewGameSettings) => {
-    saveSettings(next);
+    saveSettings(settingsToSave(next, loadSettings(), playedFrom));
     setSettings(next);
-    if (actions.start(next, coach)) setDialogOpen(false);
+    if (actions.start(next, coach)) {
+      setDialogOpen(false);
+      if (fromFen) void routerNavigate({ search: {}, replace: true });
+    }
+  };
+  const cancelDialog = () => {
+    setDialogOpen(false);
+    if (fromFen) void routerNavigate({ search: {}, replace: true });
   };
 
   const errorText =
@@ -97,7 +129,7 @@ export function PlayPage() {
   const orientation = flipped ? other(color) : color;
   const playerToMove = derived.turn === color;
   const canMove = !over && derived.isLive && playerToMove;
-  const engineName = t('engine.name', { rating: game.rating });
+  const engineName = t(`engine.names.${game.personality}`, { rating: game.rating });
   const gamePlies = state.moves.length - game.setupPlies;
   const lowTimeMs = game.timeControl ? Math.min(20_000, game.timeControl.initialMs / 10) : 0;
   const play = (from: string, to: string) => {
@@ -139,8 +171,8 @@ export function PlayPage() {
         Event: 'Sparring',
         Site: window.location.origin,
         Date: pgnDate(),
-        White: color === 'white' ? 'Player' : `Stockfish ${game.rating}`,
-        Black: color === 'black' ? 'Player' : `Stockfish ${game.rating}`,
+        White: color === 'white' ? 'Player' : opponentPgnName(game),
+        Black: color === 'black' ? 'Player' : opponentPgnName(game),
         TimeControl: game.timeControl
           ? `${game.timeControl.initialMs / 1000}+${game.timeControl.incrementMs / 1000}`
           : '-',
@@ -149,6 +181,15 @@ export function PlayPage() {
       over?.result ?? '*',
     );
 
+  // After the engine answers, the player's own last move is still the one worth reviewing.
+  const selectedReview = state.reviews[derived.ply] ?? state.reviews[derived.ply - 1];
+  const openChance = state.opportunities.at(-1);
+  const cue =
+    game.opportunity === 'hint' &&
+    !over &&
+    playerToMove &&
+    openChance?.taken === null &&
+    openChance.ply === state.moves.length;
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-2 px-4 py-3">
       <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
@@ -206,6 +247,16 @@ export function PlayPage() {
               t('engine.thinking')
             )}
           </p>
+          {cue && (
+            <p className="rounded-md border border-amber-400 px-3 py-2 text-sm text-amber-800 dark:border-amber-600 dark:text-amber-300">
+              {t('chances.cue')}
+            </p>
+          )}
+          {state.standIn && !over && (
+            <p className="rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-600 dark:border-stone-700 dark:text-stone-300">
+              {t('play.standIn')}
+            </p>
+          )}
           {errorText && (
             <p role="alert" className="text-sm text-red-600">
               {errorText}
@@ -216,10 +267,30 @@ export function PlayPage() {
             <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
           )}
           {over && <GameSummary reviews={Object.values(state.reviews)} />}
+          {over && game.opportunity !== 'off' && (
+            <ChanceTracker
+              chances={state.opportunities}
+              startFen={game.startFen}
+              moves={state.moves}
+              onPlayFrom={(fen) => {
+                setSettings(playFrom(settings, fen));
+                setPlayedFrom(fen);
+                setDialogOpen(true);
+              }}
+            />
+          )}
           {over && hints.used > 0 && (
             <p className="text-sm text-stone-500">{t('hints.used', { count: hints.used })}</p>
           )}
 
+          {selectedReview && (
+            <Suggestions
+              key={selectedReview.ply}
+              suggestions={selectedReview.suggestions}
+              played={state.moves[selectedReview.ply - 1]!}
+              className="rounded-md border border-stone-300 px-3 py-2 text-sm dark:border-stone-700"
+            />
+          )}
           <CoachPanel
             level={coach.level}
             comments={state.comments}
@@ -324,7 +395,7 @@ export function PlayPage() {
         <NewGameDialog
           initial={settings}
           onStart={start}
-          onCancel={() => setDialogOpen(false)}
+          onCancel={cancelDialog}
           busy={state.starting}
           error={errorText}
         />

@@ -1,6 +1,7 @@
 import type { CoachSettings } from '@sparring/shared';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { deriveGame } from '../game/derive.js';
+import { getDevice } from '../players/device.js';
 import { readStorage, removeStorage, writeStorage } from '../storage.js';
 import { clockTime, engineGameReducer, initialEngineGame } from './engineGame.js';
 import { toGameStart, type NewGameSettings } from './settings.js';
@@ -68,8 +69,10 @@ export function useEngineGame() {
     const send = (message: Parameters<PlaySocket['send']>[0]) => socket.current?.send(message);
     return {
       start(settings: NewGameSettings, coach: CoachSettings): boolean {
-        const message = toGameStart(settings, coach);
-        if (!message) return false;
+        const start = toGameStart(settings, coach);
+        if (!start) return false;
+        const token = getDevice()?.token;
+        const message = token ? { ...start, token } : start;
         removeStorage(GAME_KEY);
         resumeOnOpen.current = true;
         socket.current?.clearQueue();

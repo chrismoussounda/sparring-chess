@@ -10,6 +10,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
+import { Suggestions } from './Suggestions.js';
 import { formatScore, whiteScore } from '../engine/evaluation.js';
 import type { PositionAnalysis } from '../engine/useAnalysis.js';
 import { MARKS } from '../games/marks.js';
@@ -284,6 +285,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       )}
       {game.canEdit && <MoveComment key={ply} gameId={game.id} ply={ply} onStep={onStep} />}
 
+      <Suggestions key={ply} suggestions={view.suggestions} played={move.uci} />
       {best.length > 0 && (
         <div className="flex flex-col gap-1">
           <p>{t('review.best', { move: san(best[0]!.san) })}</p>

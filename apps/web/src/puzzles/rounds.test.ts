@@ -4,6 +4,7 @@ import { sessionRounds } from './rounds.js';
 
 const item = (puzzleId: string, success: boolean, hints = 0): PuzzleSessionItem => ({
   puzzleId,
+  source: 'mistake',
   gameId: 'g',
   ply: 10,
   opponent: 'eve',

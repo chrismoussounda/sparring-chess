@@ -41,6 +41,7 @@
   },
   "play": {
     "title": "Play the engine",
+    "standIn": "Maia is unavailable: Stockfish plays for now.",
     "promoteTo": "Promote to",
     "navigation": "Move navigation",
     "first": "First move",
@@ -54,13 +55,25 @@
     "downloadPgn": "Download PGN",
     "newGame": "New game",
     "showEval": "Show evaluation",
-    "hideEval": "Hide evaluation"
+    "hideEval": "Hide evaluation",
+    "fromHere": "Play from here"
   },
   "board": {
     "title": "Free play"
   },
   "newGame": {
     "title": "New game",
+    "personality": "Opponent",
+    "personalities": {
+      "human": "Human-like",
+      "limited": "Engine",
+      "full": "Full Stockfish"
+    },
+    "personalityHints": {
+      "human": "Plays the moves a human at this rating would play (Maia-3).",
+      "limited": "Stockfish held to this rating.",
+      "full": "Stockfish at full strength, to test yourself for real."
+    },
     "strength": "Opponent strength",
     "rating": "{{rating}} Elo",
     "presets": {
@@ -88,7 +101,19 @@
     "invalidFen": "This FEN is not a valid position.",
     "takebacks": "Allow takebacks",
     "play": "Play",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "opportunity": "Chances",
+    "opportunities": {
+      "off": "Off",
+      "on": "On",
+      "hint": "With a cue"
+    },
+    "opportunityHints": {
+      "off": "The opponent plays its normal game.",
+      "on": "Now and then the opponent slips and hands you a chance. At the end you see how many you took.",
+      "hint": "The same, and a cue tells you when a chance is on the board."
+    },
+    "beginnerGifts": "Bigger gifts, for beginners"
   },
   "openings": {
     "italian": "Italian Game",
@@ -111,7 +136,11 @@
     "open-game": "Open Game (1…e5)"
   },
   "engine": {
-    "name": "Stockfish {{rating}}",
+    "names": {
+      "human": "Maia {{rating}}",
+      "limited": "Stockfish {{rating}}",
+      "full": "Stockfish"
+    },
     "thinking": "The engine is thinking…"
   },
   "game": {
@@ -561,13 +590,14 @@
   },
   "puzzles": {
     "open": "Train on your mistakes",
-    "title": "Your mistakes",
+    "title": "Your puzzles",
     "noDevice": "Puzzles are made from your own games.",
     "start": "Start with your chess.com username",
     "loadFailed": "The puzzle could not be loaded.",
     "none": "Nothing to train right now: come back after more games are analysed or tomorrow.",
     "backToGames": "Back to your games",
     "from": "From your game against {{opponent}}, {{date}}",
+    "fromChance": "A chance you missed against Sparring, {{date}}",
     "seen_one": "seen once",
     "seen_other": "seen {{count}} times",
     "find": {
@@ -663,7 +693,8 @@
       "vs": "vs {{opponent}}, {{date}}",
       "more": "Train {{count}} more",
       "show": "See your session",
-      "empty": "No puzzle tried in this session yet."
+      "empty": "No puzzle tried in this session yet.",
+      "chance": "Missed chance, {{date}}"
     },
     "focus": "Training: {{name}}",
     "all": "All your mistakes",
@@ -853,5 +884,48 @@
         "stayed": "stayed in it: {{count}}"
       }
     }
+  },
+  "suggest": {
+    "label": "Moves a human can find",
+    "human": "Human best move: {{move}}",
+    "also": "Also good: {{move}}",
+    "kind": {
+      "tactical": "Tactic",
+      "engine-only": "Computer move"
+    },
+    "principle": {
+      "natural": "Natural move",
+      "castle": "Castle",
+      "develop": "Develop a piece",
+      "centre": "Take the centre",
+      "open-file": "Use an open file",
+      "save-piece": "Save a piece in danger",
+      "attack-loose": "Attack an undefended piece"
+    },
+    "difficulty": {
+      "easy": "easy",
+      "medium": "medium",
+      "advanced": "advanced"
+    },
+    "showEngine": "Show the computer’s move",
+    "engineNote": "{{move}} is the computer’s choice; at your level, {{human}} is just as good and easier to play.",
+    "engineOnly": "{{move}} is the computer’s choice, a hard move to find at your level."
+  },
+  "chances": {
+    "cue": "Something just changed… look closely.",
+    "none": "No chance came up this game.",
+    "total_one": "I gave you 1 chance: you took {{taken}}.",
+    "total_other": "I gave you {{count}} chances: you took {{taken}}.",
+    "missed": "After {{move}}, {{reply}} won."
+  },
+  "chanceStats": {
+    "title": "Chances taken",
+    "intro": "How often you take the chances your sparring partner gives you, by theme.",
+    "empty": "Turn on Chances in a new game: what you take, theme by theme, will show here.",
+    "recent": "Last 4 weeks: {{recent}} · before: {{before}}",
+    "noneRecent": "None in the last 4 weeks · before: {{before}}",
+    "allRecent": "All in the last 4 weeks",
+    "puzzles": "The chances you missed come back as puzzles, with your mistakes.",
+    "openPuzzles": "Open your puzzles"
   }
 }

@@ -1,8 +1,15 @@
 import { z } from 'zod';
+import { suggestionSchema } from '../coach/human.js';
 import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
 import { MOVE_CLASSES } from '../eval/classify.js';
 import { SUPPORTED_LANGUAGES } from '../i18n.js';
-import { MAX_RATING, MIN_RATING } from './strength.js';
+import {
+  MAX_RATING,
+  MIN_RATING,
+  OPPORTUNITY_LEVELS,
+  OPPORTUNITY_MODES,
+  PERSONALITIES,
+} from './strength.js';
 import { timeControlSchema } from './time-control.js';
 
 const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
@@ -21,11 +28,16 @@ export const gameStartSchema = z.object({
   mode: z.literal('normal').default('normal'),
   color: z.enum(['white', 'black', 'random']),
   rating: z.number().int().min(MIN_RATING).max(MAX_RATING),
+  personality: z.enum(PERSONALITIES).default('limited'),
+  opportunity: z.enum(OPPORTUNITY_MODES).default('off'),
+  opportunityLevel: z.enum(OPPORTUNITY_LEVELS).default('normal'),
   timeControl: timeControlSchema.nullable(),
   startFen: z.string().max(100).optional(),
   /** Moves played from startFen before the game begins, e.g. an opening line. */
   moves: z.array(uci).max(60).default([]),
   coach: coachSettingsSchema.default(COACH_OFF),
+  /** The player's device token: a browser socket cannot send an Authorization header. */
+  token: z.string().min(1).max(128).optional(),
 });
 export type GameStart = z.input<typeof gameStartSchema>;
 
@@ -91,6 +103,8 @@ export const moveReviewSchema = z.object({
   accuracy: z.number(),
   best: uci.nullable(),
   bestSan: z.string().nullable(),
+  /** Near-best moves for a human, the human best move first. */
+  suggestions: z.array(suggestionSchema).default([]),
 });
 export type MoveReview = z.infer<typeof moveReviewSchema>;
 
@@ -105,10 +119,24 @@ export const coachMessageSchema = z.object({
 });
 export type CoachMessage = z.infer<typeof coachMessageSchema>;
 
+export const opportunityViewSchema = z.object({
+  /** The ply of the opponent's move that offered the chance. */
+  ply: z.number().int().positive(),
+  move: z.string(),
+  reply: z.string(),
+  theme: z.string(),
+  /** Null until the player has answered. */
+  taken: z.boolean().nullable(),
+});
+export type OpportunityView = z.infer<typeof opportunityViewSchema>;
+
 export const gameSnapshotSchema = z.object({
   gameId: z.string(),
   color: side,
   rating: z.number(),
+  personality: z.enum(PERSONALITIES),
+  opportunity: z.enum(OPPORTUNITY_MODES),
+  opportunities: z.array(opportunityViewSchema),
   timeControl: timeControlSchema.nullable(),
   startFen: z.string(),
   /** Number of leading moves that were set up before the game and cannot be taken back. */
@@ -119,6 +147,8 @@ export const gameSnapshotSchema = z.object({
   coach: coachSettingsSchema,
   reviews: z.array(moveReviewSchema),
   comments: z.array(coachMessageSchema),
+  /** Stockfish played the last move because Maia did not answer. */
+  standIn: z.boolean().optional(),
 });
 export type GameSnapshot = z.infer<typeof gameSnapshotSchema>;
 
@@ -139,7 +169,18 @@ export type ErrorCode = z.infer<typeof errorCodeSchema>;
 export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('game.started'), game: gameSnapshotSchema }),
   z.object({ type: z.literal('move.ack'), uci, clocks: clocksSchema }),
-  z.object({ type: z.literal('engine.move'), uci, clocks: clocksSchema }),
+  z.object({
+    type: z.literal('engine.move'),
+    uci,
+    clocks: clocksSchema,
+    standIn: z.boolean().optional(),
+  }),
+  z.object({ type: z.literal('opportunity.offered'), opportunity: opportunityViewSchema }),
+  z.object({
+    type: z.literal('opportunity.result'),
+    ply: z.number().int().positive(),
+    taken: z.boolean(),
+  }),
   z.object({ type: z.literal('takeback.done'), moves: z.array(uci), clocks: clocksSchema }),
   z.object({ type: z.literal('draw.declined') }),
   z.object({ type: z.literal('game.over'), over: gameOverSchema, clocks: clocksSchema }),

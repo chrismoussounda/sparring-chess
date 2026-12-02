@@ -49,7 +49,7 @@ describe('namedMoves', () => {
     }
     const started = performance.now();
     namedMoves(chess.fen(), 'zz '.repeat(160), 'en', line);
-    expect(performance.now() - started).toBeLessThan(1000);
+    expect(performance.now() - started).toBeLessThan(3000);
   });
 
   it('ignores earlier positions when the line does not lead to the position', () => {

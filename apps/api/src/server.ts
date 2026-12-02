@@ -1,8 +1,15 @@
 import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
-import { createDb, gameRepo, playerRepo, positionIndex, repertoireRepo } from '@sparring/db';
-import { EnginePool } from '@sparring/engine';
+import {
+  createDb,
+  gameRepo,
+  opportunityRepo,
+  playerRepo,
+  positionIndex,
+  repertoireRepo,
+} from '@sparring/db';
+import { EnginePool, Maia3Client } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
-import { QUEUES } from '@sparring/shared';
+import { QUEUES, type PlayerProfile } from '@sparring/shared';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
@@ -19,6 +26,8 @@ const analysisQueue = new Queue(QUEUES.analysis, { connection: { url: config.RED
 // One queued job per player; removing finished jobs frees the id for the next one.
 const once = { removeOnComplete: true, removeOnFail: true };
 const players = playerRepo(db);
+const games = gameRepo(db);
+const opportunities = opportunityRepo(db);
 
 let pool: EnginePool | null = null;
 let engineError: unknown = null;
@@ -31,6 +40,8 @@ try {
 } catch (err) {
   engineError = err;
 }
+
+const maia = config.MAIA3_URL ? new Maia3Client({ url: config.MAIA3_URL, timeoutMs: 3000 }) : null;
 
 const cacheStore = fallbackStore(redis);
 const coachModel = createCoachModel({
@@ -69,8 +80,18 @@ const app = await buildApp(
         if (!pool) throw new Error('Stockfish is not running');
       },
     },
-    engine: pool && poolEngine(pool),
-    coach: pool && { service: coach, engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH) },
+    engine:
+      pool &&
+      poolEngine(pool, {
+        maia,
+        // The game goes on with Stockfish held to the rating.
+        onMaiaError: (err) => app.log.warn({ err }, 'Maia-3 failed, Stockfish plays instead'),
+      }),
+    coach: pool && {
+      service: coach,
+      engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH),
+      human: maia && ((positions) => maia.policy(positions).then((r) => r.map((p) => p.moves))),
+    },
     players: {
       repo: players,
       jobs: {
@@ -81,7 +102,8 @@ const app = await buildApp(
       chesscomExists: async (username) => !!(await chesscomPlayer(fetch, username)),
     },
     games: {
-      games: gameRepo(db),
+      games,
+      chances: opportunities,
       players,
       coach: { service: coach, summariesPerDay: config.COACH_SUMMARIES_PER_DAY },
       jobs: {
@@ -101,6 +123,13 @@ const app = await buildApp(
       explorer: lichessExplorer,
       positions: positionIndex(db),
     },
+    chances: {
+      players,
+      repo: opportunities,
+      profile: (playerId) => games.profile(playerId) as Promise<PlayerProfile | null>,
+      rating: games.playerRating,
+      lines: pool && poolLines(pool, config.COACH_ANALYSIS_DEPTH),
+    },
   },
   {
     logger: {
@@ -118,6 +147,7 @@ if (!coachModel) {
 if (!lichessExplorer) {
   app.log.warn("No LICHESS_TOKEN: the opening explorer only shows the player's own games");
 }
+if (!maia) app.log.warn('No MAIA3_URL: human-like opponents play with Stockfish');
 if (engineError) {
   app.log.error({ err: engineError, path: config.STOCKFISH_PATH }, 'Stockfish could not start');
 }

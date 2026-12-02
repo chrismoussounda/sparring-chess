@@ -16,3 +16,5 @@ export * from './templates.js';
 export * from './terms.js';
 export * from './validate.js';
 export * from './puzzle.js';
+export * from './human.js';
+export * from './opportunity.js';

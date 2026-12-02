@@ -1,8 +1,11 @@
 import {
   buildMoveReport,
   explainMove,
+  HUMAN_LEVEL_STEP,
+  keptProbabilities,
   noteOf,
   type EngineLine,
+  type HumanModel,
   type MoveReport,
 } from '@sparring/coach';
 import type { AnalysisRow, AnalysisStore, PendingGame } from '@sparring/db';
@@ -15,8 +18,11 @@ import {
   positionKey,
   replay,
   scoreToCp,
+  timeClassOf,
+  toLichess,
   type GameAccuracy,
   type Score,
+  type Side,
 } from '@sparring/shared';
 import type { Logger } from 'pino';
 
@@ -33,6 +39,7 @@ export interface PlyResult {
   linesBefore: EngineLine[];
   report: MoveReport;
   clockMs: number | null;
+  human: Record<string, number> | null;
 }
 
 export interface GameAnalysis {
@@ -60,23 +67,76 @@ export function cachedLines(
 const whiteScore = (score: Score, whiteToMove: boolean) =>
   whiteToMove ? score : negateScore(score);
 
-export async function analyseGame(pgn: string, provider: LinesProvider): Promise<GameAnalysis> {
+export interface HumanInput {
+  model: HumanModel;
+  /** Lichess-scale ratings. */
+  ratings: Record<Side, number>;
+}
+
+/** A game with no rating is guessed at an average club level. */
+const DEFAULT_RATING = 1500;
+
+/** The players' ratings on the Lichess scale Maia-3 was trained on. */
+export function maiaRatings(game: {
+  source: string;
+  timeControl: string | null;
+  whiteRating: number | null;
+  blackRating: number | null;
+}): Record<Side, number> {
+  const white = game.whiteRating ?? game.blackRating ?? DEFAULT_RATING;
+  const black = game.blackRating ?? game.whiteRating ?? DEFAULT_RATING;
+  if (game.source === 'lichess') return { white, black };
+  const timeClass = timeClassOf(game.timeControl);
+  return { white: toLichess(white, timeClass), black: toLichess(black, timeClass) };
+}
+
+/** Null when the model fails: the analysis goes on without it. */
+async function humanProbabilities(
+  human: HumanInput | undefined,
+  startFen: string,
+  moves: readonly string[],
+): Promise<Record<string, number>[] | null> {
+  if (!human || moves.length === 0) return null;
+  const whiteFirst = startFen.split(' ')[1] !== 'b';
+  const positions = moves.map((_, i) => {
+    const mover: Side = (i % 2 === 0) === whiteFirst ? 'white' : 'black';
+    const other: Side = mover === 'white' ? 'black' : 'white';
+    return {
+      fen: startFen,
+      moves: moves.slice(0, i),
+      eloSelf: human.ratings[mover] + HUMAN_LEVEL_STEP,
+      eloOppo: human.ratings[other],
+    };
+  });
+  return human.model(positions).catch(() => null);
+}
+
+export async function analyseGame(
+  pgn: string,
+  provider: LinesProvider,
+  human?: HumanInput,
+): Promise<GameAnalysis> {
   const parsed = parsePgn(pgn);
   if (!parsed) throw new Error('Unreadable PGN');
   const fens = [
     parsed.startFen,
     ...replay(parsed.startFen, parsed.moves).moves.map((m) => m.fenAfter),
   ];
-  const lines = await Promise.all(fens.map((fen) => provider.lines(fen)));
+  const [lines, probabilities] = await Promise.all([
+    Promise.all(fens.map((fen) => provider.lines(fen))),
+    humanProbabilities(human, parsed.startFen, parsed.moves),
+  ]);
 
   const plies: PlyResult[] = [];
   const whiteCps: number[] = [];
   parsed.moves.forEach((uci, i) => {
+    const moveProbabilities = probabilities?.[i];
     const report = buildMoveReport({
       fen: fens[i]!,
       played: uci,
       linesBefore: lines[i]!,
       linesAfter: lines[i + 1]!,
+      ...(moveProbabilities && { humanProbabilities: moveProbabilities }),
     });
     if (!report) return;
     plies.push({
@@ -86,6 +146,7 @@ export async function analyseGame(pgn: string, provider: LinesProvider): Promise
       linesBefore: lines[i]!,
       report,
       clockMs: parsed.clocksMs[i] ?? null,
+      human: moveProbabilities ? keptProbabilities(moveProbabilities, uci, lines[i]!) : null,
     });
     whiteCps.push(scoreToCp(whiteScore(report.scoreAfter, report.color === 'white')));
   });
@@ -94,7 +155,7 @@ export async function analyseGame(pgn: string, provider: LinesProvider): Promise
 }
 
 export function toRows(gameId: string, analysis: GameAnalysis, depth: number): AnalysisRow[] {
-  return analysis.plies.map(({ ply, fen, uci, linesBefore, report, clockMs }) => {
+  return analysis.plies.map(({ ply, fen, uci, linesBefore, report, clockMs, human }) => {
     const best = whiteScore(report.scoreBefore, report.color === 'white');
     const note = noteOf(report);
     return {
@@ -114,6 +175,7 @@ export function toRows(gameId: string, analysis: GameAnalysis, depth: number): A
       clockMs,
       note,
       explanation: note || isError(report.classification.class) ? explainMove(report) : null,
+      human,
     };
   });
 }
@@ -121,6 +183,7 @@ export function toRows(gameId: string, analysis: GameAnalysis, depth: number): A
 export interface AnalyseDeps {
   store: AnalysisStore;
   provider: LinesProvider;
+  human?: HumanModel;
   depth: number;
   log: Logger;
   onAnalysed?: (game: PendingGame, analysis: GameAnalysis) => Promise<void>;
@@ -131,11 +194,12 @@ export async function analyseNextGame(deps: AnalyseDeps, playerId: string) {
   const game = await deps.store.claimNextGame(playerId);
   if (!game) return { gameId: null, more: false };
   try {
-    const analysis = await analyseGame(game.pgn, deps.provider).catch((err: unknown) => {
+    const human = deps.human && { model: deps.human, ratings: maiaRatings(game) };
+    const analysis = await analyseGame(game.pgn, deps.provider, human).catch((err: unknown) => {
       if (!(err instanceof EngineTimeoutError)) throw err;
       // One slow position must not fail the game for good; cached positions make the retry cheap.
       deps.log.warn({ err, gameId: game.id }, 'engine timed out, retrying the game once');
-      return analyseGame(game.pgn, deps.provider);
+      return analyseGame(game.pgn, deps.provider, human);
     });
     await deps.store.saveAnalysis(
       game.id,

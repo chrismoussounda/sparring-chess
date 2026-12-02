@@ -3,6 +3,8 @@ import {
   MAX_RATING,
   MIN_RATING,
   OPENINGS,
+  OPPORTUNITY_MODES,
+  PERSONALITIES,
   STRENGTH_PRESETS,
   TIME_CONTROL_PRESETS,
   type StrengthPreset,
@@ -70,42 +72,63 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
           >
             <Drawer.Title className="text-xl font-bold">{t('newGame.title')}</Drawer.Title>
 
-            <Field label={t('newGame.strength')}>
-              <div className="flex items-center gap-3">
-                <input
-                  id={ids.rating}
-                  type="range"
-                  min={MIN_RATING}
-                  max={MAX_RATING}
-                  step={50}
-                  value={settings.rating}
-                  onChange={(e) => set({ rating: Number(e.target.value) })}
-                  className="w-full accent-stone-900 dark:accent-stone-100"
-                  aria-label={t('newGame.strength')}
-                />
-                <output
-                  htmlFor={ids.rating}
-                  className="shrink-0 text-right font-mono whitespace-nowrap tabular-nums"
-                >
-                  {t('newGame.rating', { rating: settings.rating })}
-                </output>
+            <Field label={t('newGame.personality')}>
+              <div className="grid grid-cols-3 gap-2">
+                {PERSONALITIES.map((personality) => (
+                  <button
+                    key={personality}
+                    type="button"
+                    className={`${choice} px-1`}
+                    aria-pressed={settings.personality === personality}
+                    onClick={() => set({ personality })}
+                  >
+                    {t(`newGame.personalities.${personality}`)}
+                  </button>
+                ))}
               </div>
-              <div className="grid grid-cols-4 gap-2">
-                {(Object.entries(STRENGTH_PRESETS) as [StrengthPreset, number][]).map(
-                  ([preset, rating]) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      className={`${choice} px-1`}
-                      aria-pressed={settings.rating === rating}
-                      onClick={() => set({ rating })}
-                    >
-                      {t(`newGame.presets.${preset}`)}
-                    </button>
-                  ),
-                )}
-              </div>
+              <p className="text-sm text-stone-600 dark:text-stone-400">
+                {t(`newGame.personalityHints.${settings.personality}`)}
+              </p>
             </Field>
+
+            {settings.personality !== 'full' && (
+              <Field label={t('newGame.strength')}>
+                <div className="flex items-center gap-3">
+                  <input
+                    id={ids.rating}
+                    type="range"
+                    min={MIN_RATING}
+                    max={MAX_RATING}
+                    step={50}
+                    value={settings.rating}
+                    onChange={(e) => set({ rating: Number(e.target.value) })}
+                    className="w-full accent-stone-900 dark:accent-stone-100"
+                    aria-label={t('newGame.strength')}
+                  />
+                  <output
+                    htmlFor={ids.rating}
+                    className="shrink-0 text-right font-mono whitespace-nowrap tabular-nums"
+                  >
+                    {t('newGame.rating', { rating: settings.rating })}
+                  </output>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {(Object.entries(STRENGTH_PRESETS) as [StrengthPreset, number][]).map(
+                    ([preset, rating]) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        className={`${choice} px-1`}
+                        aria-pressed={settings.rating === rating}
+                        onClick={() => set({ rating })}
+                      >
+                        {t(`newGame.presets.${preset}`)}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </Field>
+            )}
 
             <Field label={t('newGame.color')}>
               <div className="grid grid-cols-3 gap-2">
@@ -226,6 +249,38 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
                     <p className="text-sm text-red-600">{t('newGame.invalidFen')}</p>
                   )}
                 </>
+              )}
+            </Field>
+
+            <Field label={t('newGame.opportunity')}>
+              <div className="grid grid-cols-3 gap-2">
+                {OPPORTUNITY_MODES.map((opportunity) => (
+                  <button
+                    key={opportunity}
+                    type="button"
+                    className={`${choice} px-1`}
+                    aria-pressed={settings.opportunity === opportunity}
+                    onClick={() => set({ opportunity })}
+                  >
+                    {t(`newGame.opportunities.${opportunity}`)}
+                  </button>
+                ))}
+              </div>
+              <p className="text-sm text-stone-600 dark:text-stone-400">
+                {t(`newGame.opportunityHints.${settings.opportunity}`)}
+              </p>
+              {settings.opportunity !== 'off' && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={settings.opportunityLevel === 'beginner'}
+                    onChange={(e) =>
+                      set({ opportunityLevel: e.target.checked ? 'beginner' : 'normal' })
+                    }
+                    className="size-4 accent-stone-900 dark:accent-stone-100"
+                  />
+                  {t('newGame.beginnerGifts')}
+                </label>
               )}
             </Field>
 

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Coach, CoachBudget, MemoryStore, type CoachModel } from '@sparring/coach';
 import type {
+  ChancePuzzleRow,
   GameDetailRow,
   GameListRow,
   GameRepo,
@@ -12,6 +13,7 @@ import type {
   WeaknessFilter,
 } from '@sparring/db';
 import type {
+  ChancesResponse,
   GameDetail,
   GameListItem,
   GameSummaryResponse,
@@ -22,7 +24,7 @@ import type {
   WeaknessResponse,
 } from '@sparring/shared';
 import Fastify from 'fastify';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { gamesRoutes, type GamesDeps } from './routes.js';
 
@@ -107,6 +109,7 @@ function memoryGameRepo() {
     async profile(playerId) {
       return profiles.get(playerId) ?? null;
     },
+    playerRating: async () => null,
     async nextPuzzle(playerId, now, weakness) {
       return (
         puzzles(playerId)
@@ -229,15 +232,27 @@ async function setup(coach: GamesDeps['coach'] = null) {
   await players.addToken(bob.id, hashToken('bob-token'));
   const eve = await players.create('eve');
   await players.addToken(eve.id, hashToken('eve-token'));
+  const conversion = vi.fn<GamesDeps['chances']['conversion']>(async () => []);
+  const chanceRows: ChancePuzzleRow[] = [];
+  const chanceAttempts: { id: string; update: PuzzleUpdate }[] = [];
+  const chances: GamesDeps['chances'] = {
+    conversion,
+    nextPuzzle: async () => chanceRows[0] ?? null,
+    puzzle: async (_player, id) => chanceRows.find((r) => r.id === id) ?? null,
+    recordAttempt: async (_player, id, update) => void chanceAttempts.push({ id, update }),
+    attemptsSince: async () => [],
+    waiting: async () => ({ review: 0, unseen: chanceRows.length }),
+  };
   const app = Fastify();
   await app.register(gamesRoutes, {
     games: games.repo,
     players,
+    chances,
     jobs: { analyse: async (id) => void analysed.push(id) },
     coach,
     now: () => NOW,
   });
-  return { app, games, analysed, bob, eve };
+  return { app, games, analysed, bob, eve, conversion, chanceRows, chanceAttempts };
 }
 
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
@@ -318,7 +333,10 @@ describe('GET /games', () => {
         mate: null,
         bestMove: 'e2e4',
         pv: ['e2e4', 'e7e5'],
-        multipv: [],
+        multipv: [
+          { moves: ['e2e4', 'e7e5'], score: { cp: 20 } },
+          { moves: ['a2a3', 'e7e5'], score: { cp: 0 } },
+        ],
         classification: 'best',
         winBefore: 51.8,
         winAfter: 51.8,
@@ -326,6 +344,7 @@ describe('GET /games', () => {
         clockMs: 600_000,
         note: null,
         explanation: null,
+        human: { e2e4: 0.4, a2a3: 0.001 },
       },
     ];
     game.mistakes = [mistake(game.id)];
@@ -351,6 +370,10 @@ describe('GET /games', () => {
         clockMs: 600_000,
         note: null,
         explanation: null,
+        suggestions: [
+          { uci: 'e2e4', san: 'e4', kind: 'principle', principle: 'centre', difficulty: 'easy' },
+          { uci: 'a2a3', san: 'a3', kind: 'engine-only', difficulty: 'advanced' },
+        ],
       },
     ]);
     expect(detail.mistakes[0]).toMatchObject({ played: 'g8f6', best: 'd8e7', status: 'new' });
@@ -373,6 +396,29 @@ describe('GET /players/:username/profile', () => {
   });
 });
 
+describe('GET /players/:username/chances', () => {
+  it('splits the taken chances per theme between the last four weeks and before', async () => {
+    const { app, bob, conversion } = await setup();
+    conversion.mockResolvedValue([
+      { theme: 'fork', answered: 5, taken: 3, recentAnswered: 2, recentTaken: 2 },
+    ]);
+    const response = await app.inject({ url: '/players/bob/chances' });
+    expect(response.json<ChancesResponse>()).toEqual({
+      themes: [
+        {
+          theme: 'fork',
+          answered: 5,
+          taken: 3,
+          recent: { answered: 2, taken: 2 },
+          before: { answered: 3, taken: 1 },
+        },
+      ],
+    });
+    expect(conversion).toHaveBeenCalledWith(bob.id, new Date(NOW.getTime() - 28 * 86_400_000));
+    expect((await app.inject({ url: '/players/nobody/chances' })).statusCode).toBe(404);
+  });
+});
+
 describe('puzzles', () => {
   async function withMistake() {
     const ctx = await setup();
@@ -388,6 +434,56 @@ describe('puzzles', () => {
     return { ...ctx, row };
   }
 
+  it('serves a missed chance before a new mistake and schedules it', async () => {
+    const { app, chanceRows, chanceAttempts } = await withMistake();
+    chanceRows.push({
+      id: '6f1f2f9e-58c4-4c8f-9a51-7d4a3b1f0c11',
+      ply: 2,
+      fen: FEN,
+      offeredMove: 'd7d5',
+      expectedReply: 'e4d5',
+      theme: 'fork',
+      played: 'g1f3',
+      puzzle: {
+        line: ['e4d5'],
+        steps: [[{ uci: 'e4d5', win: 70 }]],
+        goal: 'material',
+        lost: false,
+      },
+      status: 'new',
+      timesSeen: 0,
+      timesFixed: 0,
+      card: null,
+      createdAt: NOW,
+    });
+    const puzzle = (
+      await app.inject({ url: '/puzzles/next', headers: auth('bob-token') })
+    ).json<PuzzleView>();
+    expect(puzzle).toMatchObject({
+      id: chanceRows[0]!.id,
+      source: 'chance',
+      gameId: null,
+      line: ['e4d5'],
+      goal: 'material',
+      played: 'g1f3',
+      motifs: ['fork'],
+    });
+    const attempt = await app.inject({
+      method: 'POST',
+      url: `/puzzles/${chanceRows[0]!.id}/attempt`,
+      headers: auth('bob-token'),
+      payload: { success: true, timeMs: 5000, hints: 0 },
+    });
+    expect(attempt.statusCode).toBe(200);
+    expect(chanceAttempts).toMatchObject([{ id: chanceRows[0]!.id, update: { timesFixed: 1 } }]);
+
+    const focused = await app.inject({
+      url: '/puzzles/next?kind=idea&key=defensiveMove',
+      headers: auth('bob-token'),
+    });
+    expect(focused.json<PuzzleView>().source).toBe('mistake');
+  });
+
   it('serves the next mistake of the device player as a puzzle', async () => {
     const { app, row } = await withMistake();
     expect((await app.inject({ url: '/puzzles/next' })).statusCode).toBe(401);
@@ -397,6 +493,7 @@ describe('puzzles', () => {
     ).json<PuzzleView>();
     expect(puzzle).toEqual({
       id: row.id,
+      source: 'mistake',
       gameId: row.gameId,
       ply: 6,
       fen: FEN,
@@ -558,6 +655,7 @@ describe('puzzles', () => {
       attempts: [
         {
           puzzleId: row.id,
+          source: 'mistake',
           gameId: row.gameId,
           ply: row.ply,
           opponent: expect.any(String),
@@ -701,6 +799,7 @@ describe('POST /games/:id/moves/:ply/comment', () => {
     clockMs: null,
     note: null,
     explanation: null,
+    human: null,
   });
 
   async function commented(model: CoachModel | null, withCoach = true) {

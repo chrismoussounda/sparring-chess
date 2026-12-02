@@ -6,6 +6,9 @@ import {
   TIME_CONTROL_PRESETS,
   type CoachSettings,
   type GameStart,
+  type OpportunityLevel,
+  type OpportunityMode,
+  type Personality,
   type TimeControl,
   type TimeControlPreset,
 } from '@sparring/shared';
@@ -16,22 +19,28 @@ export type StartPosition =
 
 export interface NewGameSettings {
   rating: number;
+  personality: Personality;
   color: 'white' | 'black' | 'random';
   timeControl: TimeControlPreset | 'custom';
   customMinutes: number;
   customIncrement: number;
   start: StartPosition;
   takebacks: boolean;
+  opportunity: OpportunityMode;
+  opportunityLevel: OpportunityLevel;
 }
 
 export const DEFAULT_SETTINGS: NewGameSettings = {
   rating: 1200,
+  personality: 'human',
   color: 'random',
   timeControl: '15+10',
   customMinutes: 20,
   customIncrement: 5,
   start: { kind: 'standard' },
   takebacks: true,
+  opportunity: 'off',
+  opportunityLevel: 'normal',
 };
 
 const STORAGE_KEY = 'sparring.newGame';
@@ -49,6 +58,25 @@ export function loadSettings(): NewGameSettings {
 
 export function saveSettings(settings: NewGameSettings) {
   writeStorage(STORAGE_KEY, JSON.stringify(settings));
+}
+
+/** The player takes the side to move, so a puzzle or a missed chance plays on from their turn. */
+export function playFrom(settings: NewGameSettings, fen: string): NewGameSettings {
+  return {
+    ...settings,
+    start: { kind: 'fen', fen },
+    color: fen.split(' ')[1] === 'b' ? 'black' : 'white',
+  };
+}
+
+/** What to remember of a game's settings: a position played from stays out of the saved defaults. */
+export function settingsToSave(
+  next: NewGameSettings,
+  saved: NewGameSettings,
+  playedFrom: string | null,
+): NewGameSettings {
+  if (next.start.kind !== 'fen' || next.start.fen !== playedFrom) return next;
+  return { ...next, start: saved.start, color: saved.color };
 }
 
 export const CUSTOM_LIMITS = { minMinutes: 1, maxMinutes: 180, maxIncrement: 60 } as const;
@@ -73,7 +101,12 @@ export function toGameStart(settings: NewGameSettings, coach?: CoachSettings): G
     ...(coach && { coach }),
     color: settings.color,
     rating: clampRating(settings.rating),
+    personality: settings.personality,
     timeControl: timeControlOf(settings),
+    ...(settings.opportunity !== 'off' && {
+      opportunity: settings.opportunity,
+      opportunityLevel: settings.opportunityLevel,
+    }),
   };
   const { start } = settings;
   if (start.kind === 'standard') return base;

@@ -1,4 +1,11 @@
-import { buildMoveReport, type Coach, type EngineLine } from '@sparring/coach';
+import {
+  buildMoveReport,
+  HUMAN_LEVEL_STEP,
+  suggestionViews,
+  type Coach,
+  type EngineLine,
+  type HumanModel,
+} from '@sparring/coach';
 import {
   isError,
   moveAccuracy,
@@ -22,6 +29,8 @@ export interface GameCoachDeps {
   subject: string;
   rating: number;
   send: (message: ServerMessage) => void;
+  /** Maia, with the game's rating on the Lichess scale; reviews go on without it when it fails. */
+  human?: { model: HumanModel; rating: number } | null;
 }
 
 export interface PlayedMove {
@@ -30,6 +39,9 @@ export interface PlayedMove {
   /** 1-based index of the move in the game. */
   ply: number;
   byPlayer: boolean;
+  startFen: string;
+  /** Moves from `startFen` to `fenBefore`. */
+  history: readonly string[];
 }
 
 const MULTI_PV = 3;
@@ -121,12 +133,29 @@ export class GameCoach {
     return pending;
   }
 
+  private async humanProbabilities(move: PlayedMove) {
+    const human = this.deps.human;
+    if (!human) return undefined;
+    const [moves] = await human
+      .model([
+        {
+          fen: move.startFen,
+          moves: [...move.history],
+          eloSelf: human.rating + HUMAN_LEVEL_STEP,
+          eloOppo: human.rating,
+        },
+      ])
+      .catch(() => []);
+    return moves;
+  }
+
   private async review(move: PlayedMove, epoch: number) {
     const chess = new Chess(move.fenBefore);
     chess.move({ from: move.uci.slice(0, 2), to: move.uci.slice(2, 4), promotion: move.uci[4] });
-    const [linesBefore, linesAfter] = await Promise.all([
+    const [linesBefore, linesAfter, humanProbabilities] = await Promise.all([
       this.lines(move.fenBefore, MULTI_PV),
       this.lines(chess.fen(), MULTI_PV),
+      this.humanProbabilities(move),
     ]);
     if (epoch !== this.epoch || this.disposed) return;
     const report = buildMoveReport({
@@ -134,6 +163,7 @@ export class GameCoach {
       played: move.uci,
       linesBefore,
       linesAfter,
+      ...(humanProbabilities && { humanProbabilities }),
     });
     if (!report) return;
 
@@ -147,6 +177,7 @@ export class GameCoach {
         accuracy: moveAccuracy(classification.winBefore, classification.winAfter),
         best: report.best?.uci ?? null,
         bestSan: report.bestLine[0] ?? null,
+        suggestions: suggestionViews(report.suggestions),
       };
       this.reviews.set(move.ply, review);
       this.deps.send({ type: 'move.review', review });

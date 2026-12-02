@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, timeControlOf, toGameStart } from './settings.js';
+import {
+  DEFAULT_SETTINGS,
+  playFrom,
+  settingsToSave,
+  timeControlOf,
+  toGameStart,
+} from './settings.js';
 
 describe('toGameStart', () => {
   it('builds a standard game', () => {
@@ -7,6 +13,7 @@ describe('toGameStart', () => {
       type: 'game.start',
       color: 'random',
       rating: 1200,
+      personality: 'human',
       timeControl: { initialMs: 900_000, incrementMs: 10_000 },
     });
   });
@@ -14,6 +21,15 @@ describe('toGameStart', () => {
   it('plays the opening moves first', () => {
     const start = toGameStart({ ...DEFAULT_SETTINGS, start: { kind: 'opening', id: 'london' } });
     expect(start?.moves).toEqual(['d2d4', 'd7d5', 'g1f3', 'g8f6', 'c1f4']);
+  });
+
+  it('asks for chances only when the player wants them', () => {
+    const start = toGameStart({
+      ...DEFAULT_SETTINGS,
+      opportunity: 'hint',
+      opportunityLevel: 'beginner',
+    });
+    expect(start).toMatchObject({ opportunity: 'hint', opportunityLevel: 'beginner' });
   });
 
   it('refuses an invalid FEN', () => {
@@ -29,5 +45,34 @@ describe('timeControlOf', () => {
       incrementMs: 60_000,
     });
     expect(timeControlOf({ ...DEFAULT_SETTINGS, timeControl: 'untimed' })).toBeNull();
+  });
+});
+
+describe('playFrom', () => {
+  it('starts from the position with the side to move', () => {
+    const fen = 'r1bqk2r/pppp1ppp/2n2n2/2b1p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 6 5';
+    const settings = playFrom({ ...DEFAULT_SETTINGS, color: 'black', rating: 1500 }, fen);
+    expect(settings).toMatchObject({ start: { kind: 'fen', fen }, color: 'white', rating: 1500 });
+    expect(toGameStart(settings)).toMatchObject({ startFen: fen, color: 'white' });
+  });
+
+  it('plays Black when Black is to move', () => {
+    const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+    expect(playFrom(DEFAULT_SETTINGS, fen).color).toBe('black');
+  });
+});
+
+describe('settingsToSave', () => {
+  const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+  const saved = { ...DEFAULT_SETTINGS, color: 'white' as const };
+
+  it('keeps the saved start and colour after playing from a position', () => {
+    const next = { ...playFrom(saved, fen), rating: 1600 };
+    expect(settingsToSave(next, saved, fen)).toEqual({ ...saved, rating: 1600 });
+  });
+
+  it('saves a position the player chose', () => {
+    const next = playFrom(saved, fen);
+    expect(settingsToSave(next, saved, null)).toBe(next);
   });
 });

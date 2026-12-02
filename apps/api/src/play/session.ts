@@ -8,25 +8,61 @@ import {
   replay,
   sideOf,
   START_FEN,
+  winPercentFromCp,
+  timeClassOfControl,
+  toLichess,
   type Clocks,
   type ErrorCode,
   type GameOver,
   type GameSnapshot,
+  type OpportunityLevel,
+  type OpportunityMode,
+  type OpportunityView,
   type ServerMessage,
   type Side,
   type TimeControl,
 } from '@sparring/shared';
-import type { Coach } from '@sparring/coach';
+import {
+  tookOpportunity,
+  type Coach,
+  type HumanModel,
+  type Opportunity,
+  type OpportunityChoice,
+} from '@sparring/coach';
 import { COACH_OFF, type CoachSettings } from '@sparring/shared';
 import type { Chess } from 'chess.js';
 import type { z } from 'zod';
 import { GameCoach, type LineEngine } from '../coach/gameCoach.js';
-import { engineAcceptsDraw, engineThinkTime, MAX_SEARCH_MS } from './decisions.js';
+import { engineAcceptsDraw, engineThinkTime, MAX_SEARCH_MS, MIN_SEARCH_MS } from './decisions.js';
 import type { PlayEngine } from './engine.js';
 
-export type StartOptions = Omit<z.output<typeof gameStartSchema>, 'type' | 'coach'> & {
+export type StartOptions = Omit<
+  z.output<typeof gameStartSchema>,
+  'type' | 'coach' | 'opportunity' | 'opportunityLevel' | 'token'
+> & {
   coach?: CoachSettings;
+  opportunity?: OpportunityMode;
+  opportunityLevel?: OpportunityLevel;
 };
+
+/** A chance on most of the opponent's eligible moves would stop being a lesson. */
+export const OFFER_RATE = 0.8;
+/** Plies between two chances, so the player has time to answer and play on. */
+export const OFFER_GAP = 4;
+/** A chance search can take most of a second, more than the opponent's clock allows when it runs low. */
+export const MIN_OFFER_THINK_MS = 600;
+
+interface Chance {
+  view: OpportunityView;
+  opportunity: Opportunity;
+}
+
+/** Where a known player's chances are kept, to follow what they take over time. */
+export interface ChanceLog {
+  offered(ply: number, fen: string, opportunity: Opportunity, level: OpportunityLevel): void;
+  answered(ply: number, taken: boolean | null, played?: string): void;
+  truncate(plies: number): void;
+}
 export type SessionMessage =
   | { type: 'move'; uci: string; clockMs?: number }
   | { type: 'takeback' }
@@ -46,12 +82,18 @@ export interface SessionCoachDeps {
   engine: LineEngine;
   /** Who the coach's daily quota is counted for. */
   subject: string;
+  human?: HumanModel | null;
 }
 
 export interface SessionDeps {
   engine: PlayEngine;
   random?: () => number;
   coach?: SessionCoachDeps | null;
+  chances?: ((sessionId: string) => ChanceLog) | null;
+  /** Fits the chances to a known player's record. */
+  chanceChoice?: OpportunityChoice | null;
+  /** A known player's own Lichess-scale rating, for Maia. */
+  playerRating?: number | null;
 }
 
 export class PlaySession {
@@ -72,6 +114,9 @@ export class PlaySession {
   private readonly random: () => number;
   private readonly coach: GameCoach | null;
   private coachSettings: CoachSettings;
+  private chances: Chance[] = [];
+  private standIn = false;
+  private readonly log: ChanceLog | null;
 
   private constructor(
     private readonly options: StartOptions & { startFen: string },
@@ -79,7 +124,11 @@ export class PlaySession {
     private readonly engine: PlayEngine,
     random: (() => number) | undefined,
     coach: SessionCoachDeps | null,
+    chances: ((sessionId: string) => ChanceLog) | null,
+    private readonly chanceChoice: OpportunityChoice | null,
+    private readonly playerRating: number | null,
   ) {
+    this.log = chances?.(this.id) ?? null;
     this.random = random ?? Math.random;
     this.coachSettings = options.coach ?? COACH_OFF;
     this.coach = coach
@@ -89,6 +138,12 @@ export class PlaySession {
           subject: coach.subject,
           rating: options.rating,
           send: (message) => this.send(message),
+          human: coach.human && {
+            model: coach.human,
+            // Maia-3 learned from Lichess games, whose ratings run higher than chess.com's.
+            rating:
+              playerRating ?? toLichess(options.rating, timeClassOfControl(options.timeControl)),
+          },
         })
       : null;
     this.color =
@@ -118,6 +173,9 @@ export class PlaySession {
       deps.engine,
       deps.random,
       deps.coach ?? null,
+      deps.chances ?? null,
+      deps.chanceChoice ?? null,
+      deps.playerRating ?? null,
     );
   }
 
@@ -173,12 +231,16 @@ export class PlaySession {
       gameId: this.id,
       color: this.color,
       rating: this.options.rating,
+      personality: this.options.personality,
+      opportunity: this.options.opportunity ?? 'off',
+      opportunities: this.chances.map((c) => ({ ...c.view })),
       timeControl: this.options.timeControl,
       startFen: this.options.startFen,
       setupPlies: this.setupPlies,
       moves: [...this.moves],
       clocks: this.clockSnapshot(),
       over: this.over,
+      ...(this.standIn && { standIn: true }),
       ...(this.coach?.snapshot() ?? { coach: this.coachSettings, reviews: [], comments: [] }),
     };
   }
@@ -225,8 +287,11 @@ export class PlaySession {
   private playerMove(uci: string, clockMs?: number) {
     if (this.turn !== this.color) return this.send({ type: 'error', code: 'not-your-turn' });
     if (!this.isLegal(uci)) return this.send({ type: 'error', code: 'invalid-move' });
+    const open = this.chances.at(-1);
+    const answers = open?.view.taken === null && open.view.ply === this.moves.length;
     if (!this.applyMove(uci, clockMs)) return;
     this.send({ type: 'move.ack', uci, clocks: this.clockSnapshot() });
+    if (answers) this.judge(open, uci);
     if (!this.checkStatus()) void this.think();
   }
 
@@ -256,6 +321,7 @@ export class PlaySession {
       this.clocks[side] = remaining + (this.options.timeControl?.incrementMs ?? 0);
     }
     const fenBefore = this.chess.fen();
+    const history = [...this.moves];
     this.chess.move(parseUci(uci));
     this.moves.push(uci);
     this.coach?.moved({
@@ -263,6 +329,8 @@ export class PlaySession {
       uci,
       ply: this.moves.length,
       byPlayer: side === this.color,
+      startFen: this.options.startFen,
+      history,
     });
     this.turnStartedAt = Date.now();
     this.armFlagTimer();
@@ -333,11 +401,27 @@ export class PlaySession {
     const started = Date.now();
 
     let uci: string | null;
+    let standIn = this.standIn;
+    let offered: Opportunity | null = null;
     try {
-      uci = await this.engine.play(fen, {
-        elo: this.options.rating,
-        movetimeMs: Math.min(budget, MAX_SEARCH_MS),
-      });
+      offered = this.clocks && budget < MIN_OFFER_THINK_MS ? null : await this.offer(fen);
+      uci = offered?.uci ?? null;
+      if (!uci) {
+        const played = await this.engine.play(fen, {
+          elo: this.options.rating,
+          movetimeMs: Math.max(
+            MIN_SEARCH_MS,
+            Math.min(budget - (Date.now() - started), MAX_SEARCH_MS),
+          ),
+          personality: this.options.personality,
+          timeControl: this.options.timeControl,
+          startFen: this.options.startFen,
+          moves: [...this.moves],
+          ...(this.playerRating !== null && { playerRating: this.playerRating }),
+        });
+        uci = played?.uci ?? null;
+        standIn = played?.standIn ?? false;
+      }
     } catch {
       uci = null;
     }
@@ -352,8 +436,73 @@ export class PlaySession {
     if (wait > 0) await sleep(wait);
     if (generation !== this.generation || this.over) return;
     if (!this.applyMove(uci)) return;
-    this.send({ type: 'engine.move', uci, clocks: this.clockSnapshot() });
+    this.standIn = standIn;
+    this.send({
+      type: 'engine.move',
+      uci,
+      clocks: this.clockSnapshot(),
+      ...(standIn && { standIn: true }),
+    });
+    if (offered) {
+      const view = {
+        ply: this.moves.length,
+        move: offered.san,
+        reply: offered.replySan,
+        theme: offered.theme,
+        taken: null,
+      };
+      this.chances.push({ view, opportunity: offered });
+      this.log?.offered(
+        view.ply,
+        this.chess.fen(),
+        offered,
+        this.options.opportunityLevel ?? 'normal',
+      );
+      this.send({ type: 'opportunity.offered', opportunity: { ...view } });
+    }
     this.checkStatus();
+  }
+
+  private async offer(fen: string): Promise<Opportunity | null> {
+    const mode = this.options.opportunity ?? 'off';
+    const last = this.chances.at(-1);
+    if (mode === 'off' || last?.view.taken === null) return null;
+    if (last && this.moves.length - last.view.ply < OFFER_GAP) return null;
+    if (this.random() >= OFFER_RATE) return null;
+    try {
+      return await this.engine.offer(fen, {
+        elo: this.options.rating,
+        level: this.options.opportunityLevel ?? 'normal',
+        ...(this.chanceChoice && { choice: this.chanceChoice }),
+        timeControl: this.options.timeControl,
+        startFen: this.options.startFen,
+        moves: [...this.moves],
+        ...(this.playerRating !== null && { playerRating: this.playerRating }),
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  private judge(chance: Chance, played: string) {
+    const fen = this.chess.fen();
+    const settle = (taken: boolean) => {
+      const stale = this.moves[chance.view.ply] !== played;
+      if (stale || !this.chances.includes(chance) || chance.view.taken !== null) return;
+      chance.view.taken = taken;
+      this.log?.answered(chance.view.ply, taken, played);
+      this.send({ type: 'opportunity.result', ply: chance.view.ply, taken });
+    };
+    // The engine scores the position for the opponent, now to move.
+    this.engine
+      .evaluate(fen)
+      .then((cp) => {
+        const after = 100 - winPercentFromCp(cp);
+        settle(
+          tookOpportunity(chance.opportunity, played, { offered: chance.opportunity.win, after }),
+        );
+      })
+      .catch(() => settle(played === chance.opportunity.reply));
   }
 
   private takeback() {
@@ -381,6 +530,13 @@ export class PlaySession {
     this.generation++;
     this.moves = this.moves.slice(0, index);
     this.coach?.truncate(this.moves.length);
+    this.chances = this.chances.filter((c) => c.view.ply <= this.moves.length);
+    this.log?.truncate(this.moves.length);
+    const last = this.chances.at(-1);
+    if (last && last.view.ply === this.moves.length && last.view.taken !== null) {
+      last.view.taken = null;
+      this.log?.answered(last.view.ply, null);
+    }
     this.chess = replay(this.options.startFen, this.moves).chess;
     this.turnStartedAt = Date.now();
     this.armFlagTimer();

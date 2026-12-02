@@ -7,6 +7,9 @@ const snapshot: GameSnapshot = {
   gameId: 'g1',
   color: 'white',
   rating: 1200,
+  personality: 'limited',
+  opportunity: 'off',
+  opportunities: [],
   timeControl: { initialMs: 60_000, incrementMs: 2_000 },
   startFen: START_FEN,
   setupPlies: 0,
@@ -40,6 +43,27 @@ describe('engineGameReducer', () => {
     const second = engineGameReducer(reply, { type: 'move', uci: 'g1f3', at: 6_000 });
     expect(second.clocks).toEqual({ white: 57_000, black: 60_000, running: 'black' });
     expect(second.moves).toEqual(['e2e4', 'e7e5', 'g1f3']);
+  });
+
+  it('follows whether Stockfish stands in for Maia', () => {
+    const resumed = engineGameReducer(initialEngineGame, {
+      type: 'server',
+      message: { type: 'game.started', game: { ...snapshot, standIn: true } },
+      at: 0,
+    });
+    expect(resumed.standIn).toBe(true);
+    const back = engineGameReducer(resumed, {
+      type: 'server',
+      message: { type: 'engine.move', uci: 'e2e4', clocks: null },
+      at: 0,
+    });
+    expect(back.standIn).toBe(false);
+    const down = engineGameReducer(back, {
+      type: 'server',
+      message: { type: 'engine.move', uci: 'e7e5', clocks: null, standIn: true },
+      at: 0,
+    });
+    expect(down.standIn).toBe(true);
   });
 
   it('replaces the moves after a takeback and clears pending flags', () => {
@@ -96,9 +120,39 @@ describe('coach messages', () => {
     accuracy: 50,
     best: 'e2e4',
     bestSan: 'e4',
+    suggestions: [],
   };
   const server = (state: typeof started, message: Parameters<typeof engineGameReducer>[1]) =>
     engineGameReducer(state, message);
+
+  it('tracks the chances handed to the player and forgets them after a takeback', () => {
+    const chance = { ply: 2, move: 'd5', reply: 'exd5', theme: 'hangingPiece', taken: null };
+    const server = (state: typeof started, message: Parameters<typeof engineGameReducer>[1]) =>
+      engineGameReducer(state, message);
+    let state = server(started, {
+      type: 'server',
+      at: 0,
+      message: { type: 'opportunity.offered', opportunity: chance },
+    });
+    state = server(state, {
+      type: 'server',
+      at: 0,
+      message: { type: 'opportunity.result', ply: 2, taken: true },
+    });
+    expect(state.opportunities).toEqual([{ ...chance, taken: true }]);
+    state = server(state, {
+      type: 'server',
+      at: 0,
+      message: { type: 'takeback.done', moves: ['e2e4', 'd7d5'], clocks: null },
+    });
+    expect(state.opportunities).toEqual([chance]);
+    state = server(state, {
+      type: 'server',
+      at: 0,
+      message: { type: 'takeback.done', moves: [], clocks: null },
+    });
+    expect(state.opportunities).toEqual([]);
+  });
 
   it('keeps reviews, streams drafts and drops them after a takeback', () => {
     let state = server(started, { type: 'move', uci: 'd2d4', at: 0 });

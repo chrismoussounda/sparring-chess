@@ -1,23 +1,149 @@
-import { clientMessageSchema, type ServerMessage } from '@sparring/shared';
-import type { FastifyPluginAsync } from 'fastify';
+import { buildPuzzle, chanceChoice, type OpportunityChoice } from '@sparring/coach';
+import type { OpportunityRepo, PlayerRatingRow, PlayerRepo } from '@sparring/db';
+import {
+  clientMessageSchema,
+  TIME_CLASSES,
+  timeClassOfControl,
+  toLichess,
+  type gameStartSchema,
+  type PlayerProfile,
+  type ServerMessage,
+} from '@sparring/shared';
+import type { z } from 'zod';
+import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
+import { hashToken } from '../players/repo.js';
+import type { LineEngine } from '../coach/gameCoach.js';
 import type { PlayEngine } from './engine.js';
-import { PlaySession, type SessionCoachDeps } from './session.js';
+import { PlaySession, type ChanceLog, type SessionCoachDeps } from './session.js';
 import type { SessionOwner, SessionStore } from './store.js';
 
 export interface PlayRoutesOptions {
   engine: PlayEngine | null;
   store: SessionStore;
   coach: Omit<SessionCoachDeps, 'subject'> | null;
+  /** Keeps the chances of players who send their device token. */
+  chances?: {
+    players: PlayerRepo;
+    repo: PlayRepo;
+    profile: (playerId: string) => Promise<PlayerProfile | null>;
+    rating?: (playerId: string, timeClass: string | null) => Promise<PlayerRatingRow | null>;
+    /** Builds the puzzles of missed chances; without it they are only counted. */
+    lines?: LineEngine | null;
+  } | null;
+}
+
+/** Answered chances read to fit the next ones. */
+const HISTORY_LIMIT = 50;
+/** Lines per position when a missed chance becomes a puzzle, as the worker reads them for mistakes. */
+const PUZZLE_LINES = 3;
+
+type PlayRepo = Pick<
+  OpportunityRepo,
+  'offered' | 'answered' | 'truncate' | 'history' | 'setPuzzle'
+>;
+
+function chanceLog(
+  repo: PlayRepo,
+  lines: LineEngine | null,
+  playerId: string,
+  sessionId: string,
+  log: FastifyBaseLogger,
+): ChanceLog {
+  // One write at a time, so an answer or a takeback never reaches the database before its offer.
+  let queue = Promise.resolve();
+  const run = (write: () => Promise<void>) => {
+    queue = queue
+      .then(write)
+      .catch((error: unknown) => log.warn({ err: error }, 'could not save a chance'));
+  };
+  const fens = new Map<number, string>();
+  const keepPuzzle = async (ply: number, played: string) => {
+    const fen = fens.get(ply);
+    if (!lines || !fen) return;
+    const at = (position: string) => lines.lines(position, PUZZLE_LINES);
+    const puzzle = await buildPuzzle(fen, played, await at(fen), at);
+    if (puzzle) await repo.setPuzzle(sessionId, ply, puzzle);
+  };
+  return {
+    offered: (ply, fen, o, level) => {
+      fens.set(ply, fen);
+      run(() =>
+        repo.offered({
+          playerId,
+          sessionId,
+          ply,
+          fen,
+          offeredMove: o.uci,
+          expectedReply: o.reply,
+          theme: o.theme,
+          gain: o.gain,
+          findProbability: o.findProbability ?? null,
+          naturalness: o.naturalness ?? null,
+          level,
+        }),
+      );
+    },
+    answered: (ply, taken, played) =>
+      run(async () => {
+        await repo.answered(sessionId, ply, taken, played);
+        if (taken === false && played) await keepPuzzle(ply, played);
+      }),
+    truncate: (plies) => run(() => repo.truncate(sessionId, plies)),
+  };
 }
 
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach },
+  { engine, store, coach, chances },
 ) => {
+  const playerOf = async (token: string | undefined) => {
+    if (!token || !chances) return null;
+    try {
+      return await chances.players.tokenOwner(hashToken(token));
+    } catch (error) {
+      app.log.warn({ err: error }, 'could not read the device token');
+      return null;
+    }
+  };
+
+  const choiceFor = async (playerId: string): Promise<OpportunityChoice | null> => {
+    if (!chances) return null;
+    try {
+      const [profile, history] = await Promise.all([
+        chances.profile(playerId),
+        chances.repo.history(playerId, HISTORY_LIMIT),
+      ]);
+      return chanceChoice(profile?.missedMotifs ?? [], history);
+    } catch (error) {
+      app.log.warn({ err: error }, "could not read the player's chances");
+      return null;
+    }
+  };
+
+  const ratingFor = async (
+    playerId: string,
+    timeControl: z.output<typeof gameStartSchema>['timeControl'],
+  ): Promise<number | null> => {
+    if (!chances?.rating) return null;
+    try {
+      const row = await chances.rating(playerId, timeClassOfControl(timeControl));
+      if (!row) return null;
+      if (row.source === 'lichess') return row.rating;
+      const timeClass = TIME_CLASSES.find((c) => c === row.timeClass) ?? null;
+      return toLichess(row.rating, timeClass);
+    } catch (error) {
+      app.log.warn({ err: error }, "could not read the player's rating");
+      return null;
+    }
+  };
+
   app.addHook('onClose', () => store.clear());
 
   app.get('/ws/play', { websocket: true }, (socket, request) => {
     let current: PlaySession | null = null;
+    let closed = false;
+    // Starts wait on the database; only the latest one may create a game.
+    let starts = 0;
     const send = (message: ServerMessage) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
     };
@@ -37,6 +163,37 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       session.attach(send);
     };
 
+    const start = async (message: z.output<typeof gameStartSchema>) => {
+      if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
+      const attempt = ++starts;
+      const playerId = await playerOf(message.token);
+      const [choice, playerRating] = await Promise.all([
+        playerId && message.opportunity && message.opportunity !== 'off'
+          ? choiceFor(playerId)
+          : null,
+        playerId ? ratingFor(playerId, message.timeControl) : null,
+      ]);
+      if (closed || attempt !== starts) return;
+      if (current) {
+        store.remove(current);
+        current = null;
+      }
+      if (store.full) return send({ type: 'error', code: 'busy' });
+      const session = PlaySession.create(message, {
+        engine,
+        coach: coach && { ...coach, subject: request.ip },
+        chances:
+          chances && playerId
+            ? (sessionId) =>
+                chanceLog(chances.repo, chances.lines ?? null, playerId, sessionId, app.log)
+            : null,
+        chanceChoice: choice,
+        playerRating,
+      });
+      if (typeof session === 'string') return send({ type: 'error', code: session });
+      store.add(session, owner);
+      join(session);
+    };
     socket.on('message', (raw) => {
       let parsed;
       try {
@@ -48,22 +205,10 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       const message = parsed.data;
 
       switch (message.type) {
-        case 'game.start': {
-          if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
-          if (current) {
-            store.remove(current);
-            current = null;
-          }
-          if (store.full) return send({ type: 'error', code: 'busy' });
-          const session = PlaySession.create(message, {
-            engine,
-            coach: coach && { ...coach, subject: request.ip },
-          });
-          if (typeof session === 'string') return send({ type: 'error', code: session });
-          store.add(session, owner);
-          return join(session);
-        }
+        case 'game.start':
+          return void start(message);
         case 'game.resume': {
+          starts++;
           const session = store.claim(message.gameId, owner);
           if (!session) return send({ type: 'error', code: 'game-not-found' });
           return join(session);
@@ -75,6 +220,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     });
 
     socket.on('close', () => {
+      closed = true;
       if (current) store.release(current, owner);
     });
   });

@@ -17,7 +17,7 @@
     "format:check": "prettier --check .",
     "services:up": "docker compose -f infra/docker-compose.dev.yml up -d --wait",
     "services:down": "docker compose -f infra/docker-compose.dev.yml down",
-    "engines:download": "infra/scripts/download-engines.sh",
+    "engines:download": "bash infra/scripts/download-engines.sh",
     "db:generate": "pnpm --filter @sparring/db generate",
     "db:migrate": "pnpm --filter @sparring/db migrate"
   },

@@ -2,24 +2,40 @@ import type { ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayEngine } from './engine.js';
-import { PlaySession, type StartOptions } from './session.js';
+import type { Opportunity } from '@sparring/coach';
+import { PlaySession, type SessionDeps, type StartOptions } from './session.js';
 
 function fakeEngine(script: string[] = [], evaluation = 0): PlayEngine {
   return {
     play: vi.fn(async (fen: string) => {
       const next = script.shift();
-      if (next) return next;
+      if (next) return { uci: next };
       const move = new Chess(fen).moves({ verbose: true })[0];
-      return move ? move.lan : null;
+      return move ? { uci: move.lan } : null;
     }),
+    offer: vi.fn(async () => null),
     evaluate: vi.fn(async () => evaluation),
   };
 }
 
-function setup(options: Partial<StartOptions> = {}, engine = fakeEngine()) {
+function setup(
+  options: Partial<StartOptions> = {},
+  engine = fakeEngine(),
+  random = () => 0.5,
+  chances?: SessionDeps['chances'],
+  chanceChoice?: SessionDeps['chanceChoice'],
+) {
   const session = PlaySession.create(
-    { mode: 'normal', color: 'white', rating: 1500, timeControl: null, moves: [], ...options },
-    { engine, random: () => 0.5 },
+    {
+      mode: 'normal',
+      color: 'white',
+      rating: 1500,
+      personality: 'human',
+      timeControl: null,
+      moves: [],
+      ...options,
+    },
+    { engine, random, chances, chanceChoice },
   );
   if (typeof session === 'string') throw new Error(session);
   const messages: ServerMessage[] = [];
@@ -41,6 +57,158 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const gift: Opportunity = {
+  uci: 'd7d5',
+  san: 'd5',
+  reply: 'e4d5',
+  replySan: 'exd5',
+  line: ['exd5'],
+  theme: 'hangingPiece',
+  motifs: ['hangingPiece'],
+  gain: 15,
+  win: 65,
+};
+
+function giftEngine(evaluation = 0) {
+  const engine = fakeEngine([], evaluation);
+  engine.offer = vi.fn(async () => gift);
+  return engine;
+}
+
+describe('PlaySession opportunities', () => {
+  it('plays the gift and reports the chance', async () => {
+    const { session, messages } = setup({ opportunity: 'hint' }, giftEngine(), () => 0);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(messages.slice(1)).toEqual([
+      { type: 'engine.move', uci: 'd7d5', clocks: null },
+      {
+        type: 'opportunity.offered',
+        opportunity: { ply: 2, move: 'd5', reply: 'exd5', theme: 'hangingPiece', taken: null },
+      },
+    ]);
+  });
+
+  it('marks the chance taken when the player finds the reply', async () => {
+    const { session } = setup({ opportunity: 'on' }, giftEngine(), () => 0);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'e4d5' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.snapshot().opportunities).toEqual([
+      { ply: 2, move: 'd5', reply: 'exd5', theme: 'hangingPiece', taken: true },
+    ]);
+  });
+
+  it('marks the chance missed when the player lets the gain go', async () => {
+    const { session, messages } = setup({ opportunity: 'on' }, giftEngine(0), () => 0);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'a2a3' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages).toContainEqual({ type: 'opportunity.result', ply: 2, taken: false });
+  });
+
+  it('offers nothing when the mode is off or the dice say no', async () => {
+    const off = giftEngine();
+    setup({ color: 'black' }, off, () => 0);
+    await engineThinks();
+    const unlucky = giftEngine();
+    setup({ color: 'black', opportunity: 'on' }, unlucky, () => 0.9);
+    await engineThinks();
+    expect(off.offer).not.toHaveBeenCalled();
+    expect(unlucky.offer).not.toHaveBeenCalled();
+  });
+
+  it('offers nothing when the clock leaves too little time to search', async () => {
+    const short = giftEngine();
+    setup(
+      { color: 'black', opportunity: 'on', timeControl: { initialMs: 10_000, incrementMs: 0 } },
+      short,
+      () => 0,
+    );
+    await engineThinks();
+    const long = giftEngine();
+    setup({ color: 'black', opportunity: 'on', timeControl: tenMinutes }, long, () => 0);
+    await engineThinks();
+    expect(short.offer).not.toHaveBeenCalled();
+    expect(long.offer).toHaveBeenCalled();
+  });
+
+  it("keeps a known player's chances as they are offered, answered and taken back", async () => {
+    const log = { offered: vi.fn(), answered: vi.fn(), truncate: vi.fn() };
+    const { session } = setup(
+      { opportunity: 'on' },
+      giftEngine(),
+      () => 0,
+      () => log,
+    );
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(log.offered).toHaveBeenCalledWith(
+      2,
+      'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      gift,
+      'normal',
+    );
+    session.handle({ type: 'move', uci: 'e4d5' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log.answered).toHaveBeenLastCalledWith(2, true, 'e4d5');
+    session.handle({ type: 'takeback' });
+    expect(log.truncate).toHaveBeenLastCalledWith(2);
+    expect(log.answered).toHaveBeenLastCalledWith(2, null);
+  });
+
+  it('ignores the judgement of an answer that was taken back', async () => {
+    const engine = giftEngine();
+    let resolve: (cp: number) => void = () => {};
+    engine.evaluate = vi.fn(() => new Promise<number>((r) => (resolve = r)));
+    const { session, messages } = setup({ opportunity: 'on' }, engine, () => 0);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'a2a3' });
+    session.handle({ type: 'takeback' });
+    resolve(0);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.some((m) => m.type === 'opportunity.result')).toBe(false);
+    expect(session.snapshot().opportunities[0]?.taken).toBeNull();
+  });
+
+  it('searches the move with the time the chance search left', async () => {
+    const engine = fakeEngine(['e7e5']);
+    engine.offer = vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 900));
+      return null;
+    });
+    const blitz = { initialMs: 180_000, incrementMs: 0 };
+    const { session } = setup({ opportunity: 'on', timeControl: blitz }, engine, () => 0);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await vi.advanceTimersByTimeAsync(1000);
+    // A 1080 ms think budget less the 900 ms the chance search took.
+    expect(vi.mocked(engine.play).mock.calls[0]![1].movetimeMs).toBe(180);
+  });
+
+  it("asks for chances fitted to the player's record", async () => {
+    const engine = giftEngine();
+    const choice = { themeWeights: { fork: 3 }, findTarget: 0.5 };
+    const { session } = setup({ opportunity: 'on' }, engine, () => 0, undefined, choice);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(engine.offer).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ choice }),
+    );
+  });
+
+  it('forgets a chance that a takeback removes', async () => {
+    const { session } = setup({ opportunity: 'on' }, giftEngine(), () => 0);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'takeback' });
+    expect(session.snapshot().opportunities).toEqual([]);
+  });
+});
+
 describe('PlaySession', () => {
   it('answers a player move with an engine move', async () => {
     const { session, messages } = setup({}, fakeEngine(['e7e5']));
@@ -49,6 +217,22 @@ describe('PlaySession', () => {
     await engineThinks();
     expect(messages[1]).toEqual({ type: 'engine.move', uci: 'e7e5', clocks: null });
     expect(session.snapshot().moves).toEqual(['e2e4', 'e7e5']);
+  });
+
+  it('tells the player while Stockfish stands in for Maia', async () => {
+    const engine = fakeEngine();
+    vi.mocked(engine.play)
+      .mockResolvedValueOnce({ uci: 'e7e5', standIn: true })
+      .mockResolvedValueOnce({ uci: 'g8f6' });
+    const { session, last } = setup({}, engine);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(last()).toEqual({ type: 'engine.move', uci: 'e7e5', clocks: null, standIn: true });
+    expect(session.snapshot().standIn).toBe(true);
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await engineThinks();
+    expect(last()).toEqual({ type: 'engine.move', uci: 'g8f6', clocks: null });
+    expect(session.snapshot().standIn).toBeUndefined();
   });
 
   it('lets the engine open when the player has Black', async () => {
@@ -70,7 +254,15 @@ describe('PlaySession', () => {
     const engine = fakeEngine();
     const create = (startFen: string) =>
       PlaySession.create(
-        { mode: 'normal', color: 'white', rating: 1500, timeControl: null, moves: [], startFen },
+        {
+          mode: 'normal',
+          color: 'white',
+          rating: 1500,
+          personality: 'limited',
+          timeControl: null,
+          moves: [],
+          startFen,
+        },
         { engine },
       );
     expect(create('not a fen')).toBe('invalid-position');
@@ -222,6 +414,10 @@ describe('PlaySession', () => {
     expect(engine.play).toHaveBeenCalledWith(expect.any(String), {
       elo: 1500,
       movetimeMs: 525,
+      personality: 'human',
+      timeControl: null,
+      startFen: expect.any(String),
+      moves: ruyLopez,
     });
   });
 
@@ -255,7 +451,7 @@ describe('PlaySession', () => {
     await engineThinks();
     expect(stalled.last()).toEqual({ type: 'error', code: 'engine-unavailable' });
     vi.mocked(broken.play).mockReset();
-    vi.mocked(broken.play).mockResolvedValue('e2e4');
+    vi.mocked(broken.play).mockResolvedValue({ uci: 'e2e4' });
     stalled.session.attach(() => undefined);
     await engineThinks();
     expect(stalled.session.snapshot().moves).toEqual(['e2e4']);

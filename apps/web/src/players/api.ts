@@ -1,4 +1,5 @@
 import type {
+  ChancesResponse,
   CreatePlayerResponse,
   GameListItem,
   PlayerView,
@@ -44,6 +45,9 @@ export const syncPlayer = (username: string) =>
 
 export const fetchProfile = async (username: string) =>
   (await apiFetch<ProfileResponse>(`/players/${encodeURIComponent(username)}/profile`))!;
+
+export const fetchChances = async (username: string) =>
+  (await apiFetch<ChancesResponse>(`/players/${encodeURIComponent(username)}/chances`))!;
 
 export const fetchWeakness = async (username: string, kind: WeaknessKind, key: string) =>
   (await apiFetch<WeaknessResponse>(

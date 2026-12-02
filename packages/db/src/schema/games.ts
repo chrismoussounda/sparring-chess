@@ -142,6 +142,8 @@ export const analyses = pgTable(
     clockMs: integer(),
     note: jsonb(),
     explanation: jsonb(),
+    /** Maia probabilities of the played and the engine's moves, a little above the mover's level. */
+    human: jsonb().$type<Record<string, number>>(),
   },
   (t) => [primaryKey({ columns: [t.gameId, t.ply] })],
 );
@@ -211,7 +213,7 @@ export const puzzleAttempts = pgTable(
     playerId: uuid()
       .notNull()
       .references(() => players.id, { onDelete: 'cascade' }),
-    source: text({ enum: ['mistake', 'lichess', 'opening'] }).notNull(),
+    source: text({ enum: ['mistake', 'lichess', 'opening', 'chance'] }).notNull(),
     puzzleId: text().notNull(),
     success: boolean().notNull(),
     timeMs: integer().notNull(),
@@ -249,3 +251,45 @@ export type Game = typeof games.$inferSelect;
 export type NewGame = typeof games.$inferInsert;
 export type Analysis = typeof analyses.$inferSelect;
 export type Mistake = typeof mistakes.$inferSelect;
+
+/** Chances the opponent handed the player in a live game, and whether the player took them. */
+export const opportunities = pgTable(
+  'opportunities',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    /** The live game; such games are not stored, so there is nothing to reference. */
+    sessionId: uuid().notNull(),
+    /** Plies played once the gift is on the board. */
+    ply: integer().notNull(),
+    /** The position after the gift, the player to move. */
+    fen: text().notNull(),
+    offeredMove: text().notNull(),
+    expectedReply: text().notNull(),
+    theme: text().notNull(),
+    gain: real().notNull(),
+    findProbability: real(),
+    naturalness: real(),
+    level: text({ enum: ['beginner', 'normal'] }).notNull(),
+    /** Null until the player answers. */
+    taken: boolean(),
+    /** The player's move when they let the chance go. */
+    played: text(),
+    /** A missed chance's puzzle, as `mistakes.puzzle`. */
+    puzzle: jsonb(),
+    status: text({ enum: ['new', 'repeated', 'improving', 'fixed'] })
+      .notNull()
+      .default('new'),
+    timesSeen: integer().notNull().default(0),
+    timesFixed: integer().notNull().default(0),
+    nextDueAt: timestamp({ withTimezone: true }),
+    card: jsonb(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('opportunities_session_ply_key').on(t.sessionId, t.ply),
+    index('opportunities_player_created_idx').on(t.playerId, t.createdAt.desc()),
+  ],
+);

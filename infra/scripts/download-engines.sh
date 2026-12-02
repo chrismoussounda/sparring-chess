@@ -13,6 +13,7 @@ cpu_has() {
   fi
 }
 
+windows=false
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64)
     if cpu_has avx2; then build=ubuntu-x86-64-avx2
@@ -23,18 +24,28 @@ case "$(uname -s)-$(uname -m)" in
   Darwin-arm64) build=macos-m1-apple-silicon ;;
   Darwin-x86_64)
     if cpu_has avx2; then build=macos-x86-64-avx2; else build=macos-x86-64-sse41-popcnt; fi ;;
+  MINGW*-x86_64 | MSYS*-x86_64)
+    windows=true
+    # Git Bash has no /proc/cpuinfo; every x86-64 CPU sold since 2015 has AVX2.
+    build="${STOCKFISH_BUILD:-windows-x86-64-avx2}" ;;
   *) echo "No Stockfish build for $(uname -s) $(uname -m)" >&2; exit 1 ;;
 esac
 
-url="https://github.com/official-stockfish/Stockfish/releases/download/$STOCKFISH_VERSION/stockfish-$build.tar"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$DEST"
 
 echo "Downloading Stockfish $STOCKFISH_VERSION ($build)"
-curl -fsSL "$url" -o "$tmp/stockfish.tar"
-tar -xf "$tmp/stockfish.tar" -C "$tmp"
-
-mkdir -p "$DEST"
-install -m 755 "$tmp/stockfish/stockfish-$build" "$DEST/stockfish"
-"$DEST/stockfish" quit >/dev/null
-echo "Installed $("$DEST/stockfish" quit | head -1) to .engines/stockfish"
+base="https://github.com/official-stockfish/Stockfish/releases/download/$STOCKFISH_VERSION"
+if $windows; then
+  curl -fsSL "$base/stockfish-$build.zip" -o "$tmp/stockfish.zip"
+  unzip -q "$tmp/stockfish.zip" -d "$tmp"
+  install -m 755 "$tmp/stockfish/stockfish-$build.exe" "$DEST/stockfish.exe"
+  stockfish="$DEST/stockfish.exe"
+else
+  curl -fsSL "$base/stockfish-$build.tar" -o "$tmp/stockfish.tar"
+  tar -xf "$tmp/stockfish.tar" -C "$tmp"
+  install -m 755 "$tmp/stockfish/stockfish-$build" "$DEST/stockfish"
+  stockfish="$DEST/stockfish"
+fi
+echo "Installed $("$stockfish" quit | head -1)"

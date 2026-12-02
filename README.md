@@ -25,7 +25,7 @@ Requirements: Node 24 (see `.nvmrc`), pnpm 10, Docker.
 ```sh
 pnpm install
 cp .env.example .env
-pnpm services:up      # Postgres + Redis in Docker
+pnpm services:up      # Postgres, Redis and the Maia-3 service in Docker
 pnpm db:migrate
 pnpm engines:download # Stockfish 18 for the server, into .engines/
 pnpm dev              # web on http://localhost:5173, API on :3000, worker
@@ -53,6 +53,10 @@ Cross-Origin-Embedder-Policy: require-corp
 ```
 
 `pnpm build` then `pnpm --filter @sparring/web exec vite preview` serves the production build with these headers and the service worker, which is the way to test the PWA and offline mode locally.
+
+### Human-like opponent (Maia-3)
+
+[Maia-3](https://github.com/CSSLab/maia3) predicts the move a human of a given rating plays. It runs as a small Python service (`services/maia3`, FastAPI, CPU) on port 8100 in development; `POST /policy` takes a batch of up to 64 positions, each with its move history and both ratings on the Lichess scale, and returns every legal move's probability, the win/draw/loss chances and, for the moves asked, the chances after them. The image ships the 5M model; `MAIA3_MODEL` picks `maia3-23m` or `maia3-79m` instead (downloaded on first start into the `maia3models` volume) and `MAIA3_THREADS` sets the CPU threads (1 is the fastest for one position, 2 for batches). Its tests run inside the container: `docker compose -f infra/docker-compose.dev.yml exec maia3 python -m pytest tests`. `packages/engine` holds the TypeScript client; set `MAIA3_URL=http://localhost:8100` to run its live test.
 
 ### Coach
 
@@ -109,6 +113,7 @@ packages/import chess.com and Lichess clients (Node)
 packages/tactics Attacks, pins and tactical motifs (port of the Lichess puzzler tagger)
 packages/coach  Move reports, comment templates and language model providers
 packages/db     Drizzle schema and migrations
+services/maia3  Maia-3 human move service (Python)
 infra/          Docker Compose and deployment files
 ```
 
@@ -117,6 +122,7 @@ infra/          Docker Compose and deployment files
 | Asset                                       | Author                                                            | License           |
 | ------------------------------------------- | ----------------------------------------------------------------- | ----------------- |
 | Stockfish 19 WASM (`stockfish` npm package) | The Stockfish developers, Nathan Rugg                             | GPL-3.0           |
+| Maia-3 models                               | [CSSLab](https://github.com/CSSLab/maia3)                         | AGPL-3.0          |
 | Sounds (`apps/web/public/sound`)            | [Lichess](https://github.com/lichess-org/lila)                    | AGPL-3.0-or-later |
 | cburnett pieces                             | [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) | GPL-2.0-or-later  |
 | merida pieces                               | Armando Hernandez Marroquin                                       | GPL-2.0-or-later  |

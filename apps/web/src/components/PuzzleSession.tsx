@@ -78,6 +78,8 @@ export function SessionSummary({
   onMore: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const shortDate = (iso: string) =>
+    new Date(iso).toLocaleDateString(i18n.language, { dateStyle: 'medium' });
   const totals = sessionTotals(attempts);
   const rounds = sessionRounds(attempts);
   const ideas = new Map<string, number>();
@@ -135,19 +137,23 @@ export function SessionSummary({
               <span className={`mt-1.5 size-2.5 shrink-0 rounded-sm ${COLORS[round.result]}`} />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="font-medium">{resultLabel(t, round)}</span>
-                <Link
-                  to="/games/$id"
-                  params={{ id: round.item.gameId }}
-                  search={{ ply: round.item.ply }}
-                  className="truncate text-stone-500 hover:underline"
-                >
-                  {t('puzzles.session.vs', {
-                    opponent: round.item.opponent,
-                    date: new Date(round.item.playedAt).toLocaleDateString(i18n.language, {
-                      dateStyle: 'medium',
-                    }),
-                  })}
-                </Link>
+                {round.item.gameId === null ? (
+                  <span className="truncate text-stone-500">
+                    {t('puzzles.session.chance', { date: shortDate(round.item.playedAt) })}
+                  </span>
+                ) : (
+                  <Link
+                    to="/games/$id"
+                    params={{ id: round.item.gameId }}
+                    search={{ ply: round.item.ply }}
+                    className="truncate text-stone-500 hover:underline"
+                  >
+                    {t('puzzles.session.vs', {
+                      opponent: round.item.opponent,
+                      date: shortDate(round.item.playedAt),
+                    })}
+                  </Link>
+                )}
               </div>
               <span className="shrink-0 text-stone-500">
                 {round.item.status === 'fixed'

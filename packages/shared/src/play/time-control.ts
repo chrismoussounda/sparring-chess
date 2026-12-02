@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { timeClassOf, type TimeClass } from '../games/record.js';
 
 export const timeControlSchema = z.object({
   initialMs: z
@@ -23,6 +24,11 @@ export const TIME_CONTROL_PRESETS = {
   '30+0': minutes(30),
 } as const satisfies Record<string, TimeControl>;
 export type TimeControlPreset = keyof typeof TIME_CONTROL_PRESETS;
+
+/** The speed bucket of a time control, as for imported games; null when untimed. */
+export function timeClassOfControl(tc: TimeControl): TimeClass | null {
+  return tc ? timeClassOf(`${tc.initialMs / 1000}+${tc.incrementMs / 1000}`) : null;
+}
 
 export function formatTimeControl(tc: TimeControl): string {
   if (!tc) return '∞';
