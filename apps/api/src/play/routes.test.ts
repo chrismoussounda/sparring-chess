@@ -8,6 +8,7 @@ import { SessionStore } from './store.js';
 const up = () => Promise.resolve();
 const engine: PlayEngine = {
   play: async () => 'e7e5',
+  offer: async () => null,
   evaluate: async () => 0,
 };
 

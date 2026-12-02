@@ -2,6 +2,7 @@ import type { ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayEngine } from './engine.js';
+import type { Opportunity } from '@sparring/coach';
 import { PlaySession, type StartOptions } from './session.js';
 
 function fakeEngine(script: string[] = [], evaluation = 0): PlayEngine {
@@ -12,11 +13,12 @@ function fakeEngine(script: string[] = [], evaluation = 0): PlayEngine {
       const move = new Chess(fen).moves({ verbose: true })[0];
       return move ? move.lan : null;
     }),
+    offer: vi.fn(async () => null),
     evaluate: vi.fn(async () => evaluation),
   };
 }
 
-function setup(options: Partial<StartOptions> = {}, engine = fakeEngine()) {
+function setup(options: Partial<StartOptions> = {}, engine = fakeEngine(), random = () => 0.5) {
   const session = PlaySession.create(
     {
       mode: 'normal',
@@ -27,7 +29,7 @@ function setup(options: Partial<StartOptions> = {}, engine = fakeEngine()) {
       moves: [],
       ...options,
     },
-    { engine, random: () => 0.5 },
+    { engine, random },
   );
   if (typeof session === 'string') throw new Error(session);
   const messages: ServerMessage[] = [];
@@ -47,6 +49,78 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+});
+
+const gift: Opportunity = {
+  uci: 'd7d5',
+  san: 'd5',
+  reply: 'e4d5',
+  replySan: 'exd5',
+  line: ['exd5'],
+  theme: 'hangingPiece',
+  motifs: ['hangingPiece'],
+  gain: 15,
+  win: 65,
+};
+
+function giftEngine(evaluation = 0) {
+  const engine = fakeEngine([], evaluation);
+  engine.offer = vi.fn(async () => gift);
+  return engine;
+}
+
+describe('PlaySession opportunities', () => {
+  it('plays the gift and reports the chance', async () => {
+    const { session, messages } = setup({ opportunity: 'hint' }, giftEngine(), () => 0);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(messages.slice(1)).toEqual([
+      { type: 'engine.move', uci: 'd7d5', clocks: null },
+      {
+        type: 'opportunity.offered',
+        opportunity: { ply: 2, move: 'd5', reply: 'exd5', theme: 'hangingPiece', taken: null },
+      },
+    ]);
+  });
+
+  it('marks the chance taken when the player finds the reply', async () => {
+    const { session } = setup({ opportunity: 'on' }, giftEngine(), () => 0);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'e4d5' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.snapshot().opportunities).toEqual([
+      { ply: 2, move: 'd5', reply: 'exd5', theme: 'hangingPiece', taken: true },
+    ]);
+  });
+
+  it('marks the chance missed when the player lets the gain go', async () => {
+    const { session, messages } = setup({ opportunity: 'on' }, giftEngine(0), () => 0);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'a2a3' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages).toContainEqual({ type: 'opportunity.result', ply: 2, taken: false });
+  });
+
+  it('offers nothing when the mode is off or the dice say no', async () => {
+    const off = giftEngine();
+    setup({ color: 'black' }, off, () => 0);
+    await engineThinks();
+    const unlucky = giftEngine();
+    setup({ color: 'black', opportunity: 'on' }, unlucky, () => 0.9);
+    await engineThinks();
+    expect(off.offer).not.toHaveBeenCalled();
+    expect(unlucky.offer).not.toHaveBeenCalled();
+  });
+
+  it('forgets a chance that a takeback removes', async () => {
+    const { session } = setup({ opportunity: 'on' }, giftEngine(), () => 0);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'takeback' });
+    expect(session.snapshot().opportunities).toEqual([]);
+  });
 });
 
 describe('PlaySession', () => {
