@@ -36,6 +36,8 @@ export const gameStartSchema = z.object({
   /** Moves played from startFen before the game begins, e.g. an opening line. */
   moves: z.array(uci).max(60).default([]),
   coach: coachSettingsSchema.default(COACH_OFF),
+  /** The player's device token: a browser socket cannot send an Authorization header. */
+  token: z.string().min(1).max(128).optional(),
 });
 export type GameStart = z.input<typeof gameStartSchema>;
 

@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayEngine } from './engine.js';
 import type { Opportunity } from '@sparring/coach';
-import { PlaySession, type StartOptions } from './session.js';
+import { PlaySession, type SessionDeps, type StartOptions } from './session.js';
 
 function fakeEngine(script: string[] = [], evaluation = 0): PlayEngine {
   return {
@@ -18,7 +18,12 @@ function fakeEngine(script: string[] = [], evaluation = 0): PlayEngine {
   };
 }
 
-function setup(options: Partial<StartOptions> = {}, engine = fakeEngine(), random = () => 0.5) {
+function setup(
+  options: Partial<StartOptions> = {},
+  engine = fakeEngine(),
+  random = () => 0.5,
+  chances?: SessionDeps['chances'],
+) {
   const session = PlaySession.create(
     {
       mode: 'normal',
@@ -29,7 +34,7 @@ function setup(options: Partial<StartOptions> = {}, engine = fakeEngine(), rando
       moves: [],
       ...options,
     },
-    { engine, random },
+    { engine, random, chances },
   );
   if (typeof session === 'string') throw new Error(session);
   const messages: ServerMessage[] = [];
@@ -112,6 +117,30 @@ describe('PlaySession opportunities', () => {
     await engineThinks();
     expect(off.offer).not.toHaveBeenCalled();
     expect(unlucky.offer).not.toHaveBeenCalled();
+  });
+
+  it("keeps a known player's chances as they are offered, answered and taken back", async () => {
+    const log = { offered: vi.fn(), answered: vi.fn(), truncate: vi.fn() };
+    const { session } = setup(
+      { opportunity: 'on' },
+      giftEngine(),
+      () => 0,
+      () => log,
+    );
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(log.offered).toHaveBeenCalledWith(
+      2,
+      'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      gift,
+      'normal',
+    );
+    session.handle({ type: 'move', uci: 'e4d5' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log.answered).toHaveBeenLastCalledWith(2, true);
+    session.handle({ type: 'takeback' });
+    expect(log.truncate).toHaveBeenLastCalledWith(2);
+    expect(log.answered).toHaveBeenLastCalledWith(2, null);
   });
 
   it('forgets a chance that a takeback removes', async () => {

@@ -1,19 +1,64 @@
-import { clientMessageSchema, type ServerMessage } from '@sparring/shared';
-import type { FastifyPluginAsync } from 'fastify';
+import type { OpportunityRepo, PlayerRepo } from '@sparring/db';
+import { clientMessageSchema, type gameStartSchema, type ServerMessage } from '@sparring/shared';
+import type { z } from 'zod';
+import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
+import { hashToken } from '../players/repo.js';
 import type { PlayEngine } from './engine.js';
-import { PlaySession, type SessionCoachDeps } from './session.js';
+import { PlaySession, type ChanceLog, type SessionCoachDeps } from './session.js';
 import type { SessionOwner, SessionStore } from './store.js';
 
 export interface PlayRoutesOptions {
   engine: PlayEngine | null;
   store: SessionStore;
   coach: Omit<SessionCoachDeps, 'subject'> | null;
+  /** Keeps the chances of players who send their device token. */
+  chances?: { players: PlayerRepo; repo: OpportunityRepo } | null;
+}
+
+function chanceLog(
+  repo: OpportunityRepo,
+  playerId: string,
+  sessionId: string,
+  log: FastifyBaseLogger,
+): ChanceLog {
+  const run = (write: Promise<void>) =>
+    write.catch((error: unknown) => log.warn({ err: error }, 'could not save a chance'));
+  return {
+    offered: (ply, fen, o, level) =>
+      void run(
+        repo.offered({
+          playerId,
+          sessionId,
+          ply,
+          fen,
+          offeredMove: o.uci,
+          expectedReply: o.reply,
+          theme: o.theme,
+          gain: o.gain,
+          findProbability: o.findProbability ?? null,
+          naturalness: o.naturalness ?? null,
+          level,
+        }),
+      ),
+    answered: (ply, taken) => void run(repo.answered(sessionId, ply, taken)),
+    truncate: (plies) => void run(repo.truncate(sessionId, plies)),
+  };
 }
 
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach },
+  { engine, store, coach, chances },
 ) => {
+  const playerOf = async (token: string | undefined) => {
+    if (!token || !chances) return null;
+    try {
+      return await chances.players.tokenOwner(hashToken(token));
+    } catch (error) {
+      app.log.warn({ err: error }, 'could not read the device token');
+      return null;
+    }
+  };
+
   app.addHook('onClose', () => store.clear());
 
   app.get('/ws/play', { websocket: true }, (socket, request) => {
@@ -37,6 +82,26 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       session.attach(send);
     };
 
+    const start = async (message: z.output<typeof gameStartSchema>) => {
+      if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
+      const playerId = await playerOf(message.token);
+      if (current) {
+        store.remove(current);
+        current = null;
+      }
+      if (store.full) return send({ type: 'error', code: 'busy' });
+      const session = PlaySession.create(message, {
+        engine,
+        coach: coach && { ...coach, subject: request.ip },
+        chances:
+          chances && playerId
+            ? (sessionId) => chanceLog(chances.repo, playerId, sessionId, app.log)
+            : null,
+      });
+      if (typeof session === 'string') return send({ type: 'error', code: session });
+      store.add(session, owner);
+      join(session);
+    };
     socket.on('message', (raw) => {
       let parsed;
       try {
@@ -48,21 +113,8 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       const message = parsed.data;
 
       switch (message.type) {
-        case 'game.start': {
-          if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
-          if (current) {
-            store.remove(current);
-            current = null;
-          }
-          if (store.full) return send({ type: 'error', code: 'busy' });
-          const session = PlaySession.create(message, {
-            engine,
-            coach: coach && { ...coach, subject: request.ip },
-          });
-          if (typeof session === 'string') return send({ type: 'error', code: session });
-          store.add(session, owner);
-          return join(session);
-        }
+        case 'game.start':
+          return void start(message);
         case 'game.resume': {
           const session = store.claim(message.gameId, owner);
           if (!session) return send({ type: 'error', code: 'game-not-found' });

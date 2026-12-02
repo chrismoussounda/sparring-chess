@@ -1,7 +1,10 @@
+import type { Opportunity } from '@sparring/coach';
+import type { OfferedOpportunity, OpportunityRepo } from '@sparring/db';
 import type { ServerMessage } from '@sparring/shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { buildApp } from '../app.js';
+import { buildApp, type AppDeps } from '../app.js';
+import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import type { PlayEngine } from './engine.js';
 import { SessionStore } from './store.js';
 
@@ -13,15 +16,23 @@ const engine: PlayEngine = {
 };
 
 let close: (() => Promise<void>) | undefined;
-afterEach(() => close?.());
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await close?.();
+});
 
-async function connect(playEngine: PlayEngine | null = engine, sessions = new SessionStore()) {
+async function connect(
+  playEngine: PlayEngine | null = engine,
+  sessions = new SessionStore(),
+  chances: AppDeps['chances'] = null,
+) {
   const app = await buildApp({
     webOrigin: 'http://localhost:5173',
     version: 'test',
     checks: { database: up, redis: up, engine: up },
     engine: playEngine,
     sessions,
+    chances,
   });
   const address = await app.listen({ host: '127.0.0.1', port: 0 });
   close = () => app.close();
@@ -116,5 +127,41 @@ describe('WS /ws/play', () => {
     expect(await second.next()).toMatchObject({ type: 'move.ack', uci: 'e2e4' });
     expect(await second.next()).toMatchObject({ type: 'engine.move', uci: 'e7e5' });
     second.ws.terminate();
+  });
+
+  it('saves the chances of a player who sends a device token', async () => {
+    const gift: Opportunity = {
+      uci: 'd7d5',
+      san: 'd5',
+      reply: 'e4d5',
+      replySan: 'exd5',
+      line: ['exd5'],
+      theme: 'hangingPiece',
+      motifs: ['hangingPiece'],
+      gain: 15,
+      win: 65,
+    };
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const saved: OfferedOpportunity[] = [];
+    const repo: OpportunityRepo = {
+      offered: async (chance) => void saved.push(chance),
+      answered: async () => {},
+      truncate: async () => {},
+    };
+    // The session offers a chance on most moves, not all.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const gifting: PlayEngine = { ...engine, play: async () => 'd7d5', offer: async () => gift };
+    const { open } = await connect(gifting, new SessionStore(), { players, repo });
+    const client = await open();
+    client.send({ ...start, opportunity: 'on', token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    let message = await client.next();
+    while (message.type !== 'opportunity.offered') message = await client.next();
+    expect(saved).toMatchObject([
+      { playerId: 'p1', ply: 2, offeredMove: 'd7d5', expectedReply: 'e4d5', level: 'normal' },
+    ]);
+    client.ws.terminate();
   });
 });

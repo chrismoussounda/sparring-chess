@@ -32,7 +32,7 @@ import type { PlayEngine } from './engine.js';
 
 export type StartOptions = Omit<
   z.output<typeof gameStartSchema>,
-  'type' | 'coach' | 'opportunity' | 'opportunityLevel'
+  'type' | 'coach' | 'opportunity' | 'opportunityLevel' | 'token'
 > & {
   coach?: CoachSettings;
   opportunity?: OpportunityMode;
@@ -47,6 +47,13 @@ export const OFFER_GAP = 4;
 interface Chance {
   view: OpportunityView;
   opportunity: Opportunity;
+}
+
+/** Where a known player's chances are kept, to follow what they take over time. */
+export interface ChanceLog {
+  offered(ply: number, fen: string, opportunity: Opportunity, level: OpportunityLevel): void;
+  answered(ply: number, taken: boolean | null): void;
+  truncate(plies: number): void;
 }
 export type SessionMessage =
   | { type: 'move'; uci: string; clockMs?: number }
@@ -74,6 +81,7 @@ export interface SessionDeps {
   engine: PlayEngine;
   random?: () => number;
   coach?: SessionCoachDeps | null;
+  chances?: ((sessionId: string) => ChanceLog) | null;
 }
 
 export class PlaySession {
@@ -95,6 +103,7 @@ export class PlaySession {
   private readonly coach: GameCoach | null;
   private coachSettings: CoachSettings;
   private chances: Chance[] = [];
+  private readonly log: ChanceLog | null;
 
   private constructor(
     private readonly options: StartOptions & { startFen: string },
@@ -102,7 +111,9 @@ export class PlaySession {
     private readonly engine: PlayEngine,
     random: (() => number) | undefined,
     coach: SessionCoachDeps | null,
+    chances: ((sessionId: string) => ChanceLog) | null,
   ) {
+    this.log = chances?.(this.id) ?? null;
     this.random = random ?? Math.random;
     this.coachSettings = options.coach ?? COACH_OFF;
     this.coach = coach
@@ -146,6 +157,7 @@ export class PlaySession {
       deps.engine,
       deps.random,
       deps.coach ?? null,
+      deps.chances ?? null,
     );
   }
 
@@ -406,6 +418,12 @@ export class PlaySession {
         taken: null,
       };
       this.chances.push({ view, opportunity: offered });
+      this.log?.offered(
+        view.ply,
+        this.chess.fen(),
+        offered,
+        this.options.opportunityLevel ?? 'normal',
+      );
       this.send({ type: 'opportunity.offered', opportunity: { ...view } });
     }
     this.checkStatus();
@@ -435,6 +453,7 @@ export class PlaySession {
     const settle = (taken: boolean) => {
       if (!this.chances.includes(chance) || chance.view.taken !== null) return;
       chance.view.taken = taken;
+      this.log?.answered(chance.view.ply, taken);
       this.send({ type: 'opportunity.result', ply: chance.view.ply, taken });
     };
     // The engine scores the position for the opponent, now to move.
@@ -475,8 +494,12 @@ export class PlaySession {
     this.moves = this.moves.slice(0, index);
     this.coach?.truncate(this.moves.length);
     this.chances = this.chances.filter((c) => c.view.ply <= this.moves.length);
+    this.log?.truncate(this.moves.length);
     const last = this.chances.at(-1);
-    if (last && last.view.ply === this.moves.length) last.view.taken = null;
+    if (last && last.view.ply === this.moves.length && last.view.taken !== null) {
+      last.view.taken = null;
+      this.log?.answered(last.view.ply, null);
+    }
     this.chess = replay(this.options.startFen, this.moves).chess;
     this.turnStartedAt = Date.now();
     this.armFlagTimer();

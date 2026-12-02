@@ -1,5 +1,12 @@
 import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
-import { createDb, gameRepo, playerRepo, positionIndex, repertoireRepo } from '@sparring/db';
+import {
+  createDb,
+  gameRepo,
+  opportunityRepo,
+  playerRepo,
+  positionIndex,
+  repertoireRepo,
+} from '@sparring/db';
 import { EnginePool, Maia3Client } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
 import { QUEUES } from '@sparring/shared';
@@ -113,6 +120,7 @@ const app = await buildApp(
       explorer: lichessExplorer,
       positions: positionIndex(db),
     },
+    chances: { players, repo: opportunityRepo(db) },
   },
   {
     logger: {

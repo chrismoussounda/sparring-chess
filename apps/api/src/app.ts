@@ -5,7 +5,7 @@ import { coachRoutes } from './coach/routes.js';
 import { explorerRoutes, type ExplorerDeps } from './explorer/routes.js';
 import { gamesRoutes, type GamesDeps } from './games/routes.js';
 import type { PlayEngine } from './play/engine.js';
-import { playRoutes } from './play/routes.js';
+import { playRoutes, type PlayRoutesOptions } from './play/routes.js';
 import { playersRoutes, type PlayersDeps } from './players/routes.js';
 import { repertoireRoutes, type RepertoireDeps } from './repertoire/routes.js';
 import type { SessionCoachDeps } from './play/session.js';
@@ -23,6 +23,7 @@ export interface AppDeps {
   games?: GamesDeps | null;
   explorer?: ExplorerDeps | null;
   repertoire?: RepertoireDeps | null;
+  chances?: PlayRoutesOptions['chances'];
 }
 
 export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}) {
@@ -38,6 +39,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     engine: deps.engine,
     store: deps.sessions ?? new SessionStore(),
     coach: deps.coach ?? null,
+    chances: deps.chances ?? null,
   });
   await app.register(coachRoutes, { coach: deps.coach ?? null });
   if (deps.players) await app.register(playersRoutes, deps.players);
