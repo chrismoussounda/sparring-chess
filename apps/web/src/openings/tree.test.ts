@@ -7,6 +7,7 @@ import {
   lineText,
   movesAt,
   sectionOf,
+  ideaOnLine,
   walkLine,
 } from './tree.js';
 
@@ -50,5 +51,14 @@ describe('openings tree', () => {
   it('numbers the moves of a line', () => {
     expect(lineText(['e4', 'e5', 'Nf3'])).toBe('1.e4 e5 2.Nf3');
     expect(lineText([])).toBe('');
+  });
+});
+
+describe('ideaOnLine', () => {
+  it('keeps the deepest idea card on the line', () => {
+    const italian = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'];
+    expect(ideaOnLine(italian)?.id).toBe('italian-black');
+    expect(ideaOnLine([...italian, 'c2c3', 'g8f6'])?.id).toBe('giuoco-piano');
+    expect(ideaOnLine(['e2e4'])).toBeUndefined();
   });
 });

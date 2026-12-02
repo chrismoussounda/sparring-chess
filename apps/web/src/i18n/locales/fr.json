@@ -784,5 +784,11 @@
     "hint": "Montrer le coup",
     "progress": "Ligne {{current}} sur {{total}}",
     "saveFailed": "Une réponse n’a pas pu être enregistrée."
+  },
+  "openingIdea": {
+    "title": "L’idée",
+    "plan": "Plan :",
+    "structure": "Structure :",
+    "watch": "Attention :"
   }
 }

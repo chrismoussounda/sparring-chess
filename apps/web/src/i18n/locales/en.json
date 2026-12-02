@@ -784,5 +784,11 @@
     "hint": "Show the move",
     "progress": "Line {{current}} of {{total}}",
     "saveFailed": "An answer could not be saved."
+  },
+  "openingIdea": {
+    "title": "The idea",
+    "plan": "Plan:",
+    "structure": "Structure:",
+    "watch": "Watch out:"
   }
 }

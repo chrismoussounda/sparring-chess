@@ -19,9 +19,11 @@ import { CoveragePanel, type CoverageState } from '../openings/CoveragePanel.js'
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
 import { ExplorerPanel } from '../openings/ExplorerPanel.js';
+import { IdeaCard } from '../openings/IdeaCard.js';
 import { ImportPanel } from '../openings/ImportPanel.js';
 import {
   gapInSection,
+  ideaOnLine,
   lineSaved,
   movesAt,
   SECTION_LINES,
@@ -88,6 +90,7 @@ function Builder({ color, username }: { color: RepertoireColor; username: string
   const saved = moves !== null && lineSaved(moves, current);
   const section = sectionOf(current);
   const last = steps.at(-1);
+  const idea = ideaOnLine(current);
 
   const goTo = (next: string[], at = next.length) => {
     setLine(next);
@@ -313,6 +316,7 @@ function Builder({ color, username }: { color: RepertoireColor; username: string
           </ul>
         </section>
 
+        {idea && <IdeaCard idea={idea} />}
         <ExplorerPanel
           fen={fen}
           color={color}

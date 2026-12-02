@@ -1,7 +1,9 @@
 import {
+  ideaAt,
   parseUci,
   positionKey,
   type CoverageGap,
+  type OpeningIdea,
   type RepertoireColor,
   type RepertoireMove,
 } from '@sparring/shared';
@@ -69,3 +71,18 @@ export function gapInSection(gap: CoverageGap, color: RepertoireColor, section: 
 /** "1.e4 e5 2.Nf3", from the start position. */
 export const lineText = (sans: readonly string[]) =>
   sans.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}.${san}` : san)).join(' ');
+
+/** The idea card of the deepest position on a line that has one. */
+export function ideaOnLine(line: readonly string[]): OpeningIdea | undefined {
+  const chess = new Chess();
+  let found: OpeningIdea | undefined;
+  for (const uci of line) {
+    try {
+      chess.move(parseUci(uci));
+    } catch {
+      break;
+    }
+    found = ideaAt(positionKey(chess.fen())) ?? found;
+  }
+  return found;
+}

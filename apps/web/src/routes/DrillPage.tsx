@@ -16,7 +16,8 @@ import { useSan } from '../i18n/useSan.js';
 import { answerDrill, fetchDrill } from '../openings/api.js';
 import { moveKey, stepAt } from '../openings/drill.js';
 import { usePlayerRating } from '../openings/rating.js';
-import { lineText, walkLine } from '../openings/tree.js';
+import { IdeaCard } from '../openings/IdeaCard.js';
+import { ideaOnLine, lineText, walkLine } from '../openings/tree.js';
 import { useDevice } from '../players/device.js';
 
 const AUTO_MS = 450;
@@ -130,7 +131,9 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
   const line = session.lines[lineIndex];
   const step = line ? stepAt(line, ply, mode, done) : 'end';
   const expected = line?.moves[ply];
-  const { chess, steps } = walkLine(line ? line.moves.slice(0, ply).map((m) => m.uci) : []);
+  const played = line ? line.moves.slice(0, ply).map((m) => m.uci) : [];
+  const { chess, steps } = walkLine(played);
+  const idea = mode === 'learn' ? ideaOnLine(played) : undefined;
 
   useEffect(() => {
     if (!line) return;
@@ -267,6 +270,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
             {t('drill.hint')}
           </button>
         )}
+        {idea && <IdeaCard idea={idea} />}
         {saveFailed && <p className="text-sm text-red-600">{t('drill.saveFailed')}</p>}
         <BackLink color={color} />
       </aside>
