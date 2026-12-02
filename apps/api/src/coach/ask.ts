@@ -15,6 +15,7 @@ const MULTI_PV = 3;
 const MAX_ASKED_MOVES = 2;
 const HISTORY_PLIES = 8;
 const LINE_PLIES = 8;
+const MAX_EARLIER_POSITIONS = 40;
 
 export interface AskRequest {
   fen: string;
@@ -91,8 +92,13 @@ export function namedMoves(
   lang: Language,
   history: readonly string[] = [],
 ): NamedMove[] {
-  const positions = linePositions(fen, history);
-  const played = new Set(positions.map(({ played }) => sanKey(played.san)));
+  const line = linePositions(fen, history);
+  const played = new Set(line.map(({ played }) => sanKey(played.san)));
+  const positions = line.slice(-MAX_EARLIER_POSITIONS).map(({ before, played }) => ({
+    played,
+    moves: legalByKey(before),
+  }));
+  const current = legalByKey(fen);
   const tokens = question.match(/[A-Za-z0-9=+#-]+/g) ?? [];
   const now: NamedMove[] = [];
   const sameSquare: NamedMove[] = [];
@@ -100,17 +106,14 @@ export function namedMoves(
   const seen = new Set<string>();
   for (const token of tokens) {
     for (const key of tokenKeys(token, lang)) {
-      const current = new Chess(fen).moves({ verbose: true }).find((m) => sanKey(m.san) === key);
-      if (current) {
-        add(now, { san: current.san, before: fen, after: current.after });
+      const move = current.get(key);
+      if (move) {
+        add(now, { san: move.san, before: fen, after: move.after });
         break;
       }
       if (played.has(key)) break;
       const found = positions
-        .map(({ before, played }) => ({
-          played,
-          move: new Chess(before).moves({ verbose: true }).find((m) => sanKey(m.san) === key),
-        }))
+        .map(({ moves, played }) => ({ played, move: moves.get(key) }))
         .filter(({ move, played }) => move && move.san !== played.san)
         .map(({ move, played }) => ({ move: move!, played }));
       const best = found.find(({ move, played }) => move.to === played.to) ?? found.at(-1);
@@ -134,6 +137,10 @@ export function namedMoves(
     seen.add(key);
     list.push(move);
   }
+}
+
+function legalByKey(fen: string) {
+  return new Map(new Chess(fen).moves({ verbose: true }).map((m) => [sanKey(m.san), m]));
 }
 
 /** Each earlier position of the line with the move played there, when the line leads to `fen`. */

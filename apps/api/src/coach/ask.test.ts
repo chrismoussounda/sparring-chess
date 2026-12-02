@@ -39,6 +39,19 @@ describe('namedMoves', () => {
     expect(namedMoves(fenAfter(line), 'Why did I play Nf3?', 'en', line)).toEqual([]);
   });
 
+  it('stays fast on a long line and a long question', () => {
+    const chess = new Chess();
+    const line: string[] = [];
+    for (let i = 0; i < 300; i++) {
+      const moves = chess.moves();
+      if (moves.length === 0) break;
+      line.push(chess.move(moves[(i * 7) % moves.length]!).san);
+    }
+    const started = performance.now();
+    namedMoves(chess.fen(), 'zz '.repeat(160), 'en', line);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it('ignores earlier positions when the line does not lead to the position', () => {
     expect(namedMoves(fenAfter(SHILLING), 'What about Bf7?', 'en', ['d4'])).toEqual([]);
   });
