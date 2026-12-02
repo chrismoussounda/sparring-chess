@@ -1,7 +1,19 @@
+import { Chess } from 'chess.js';
 import { buildPuzzle, chanceChoice, type OpportunityChoice } from '@sparring/coach';
-import type { OpportunityRepo, PlayerRatingRow, PlayerRepo } from '@sparring/db';
+import type {
+  OpportunityRepo,
+  PlayerRatingRow,
+  PlayerRepo,
+  RevengeRepo,
+  RevengeTargetRow,
+} from '@sparring/db';
 import {
   clientMessageSchema,
+  parsePgn,
+  pickRevengeTarget,
+  scheduleRevenge,
+  type SrsCard,
+  parseUci,
   TIME_CLASSES,
   timeClassOfControl,
   toLichess,
@@ -14,7 +26,7 @@ import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
 import { hashToken } from '../players/repo.js';
 import type { LineEngine } from '../coach/gameCoach.js';
 import type { PlayEngine } from './engine.js';
-import { PlaySession, type ChanceLog, type SessionCoachDeps } from './session.js';
+import { PlaySession, type ChanceLog, type RevengeGoal, type SessionCoachDeps } from './session.js';
 import type { SessionOwner, SessionStore } from './store.js';
 
 export interface PlayRoutesOptions {
@@ -30,6 +42,57 @@ export interface PlayRoutesOptions {
     /** Builds the puzzles of missed chances; without it they are only counted. */
     lines?: LineEngine | null;
   } | null;
+  /** Past mistakes for revenge games; reached with the same device token. */
+  revenge?: Pick<RevengeRepo, 'candidates' | 'target' | 'recordEncounter'> | null;
+}
+
+/** Mistakes read to draw an automatic revenge target from. */
+const REVENGE_CANDIDATES = 20;
+
+function revengeGoal(
+  row: RevengeTargetRow,
+  repo: Pick<RevengeRepo, 'recordEncounter'>,
+  playerId: string,
+  sessionId: () => string,
+  log: FastifyBaseLogger,
+): RevengeGoal {
+  const past = parsePgn(row.pgn);
+  const state = {
+    status: row.status,
+    timesFixed: row.timesFixed,
+    card: row.card as SrsCard | null,
+  };
+  return {
+    target: {
+      mistakeId: row.mistakeId,
+      playedAt: row.playedAt.toISOString(),
+      opponent: row.myColor === 'white' ? row.black : row.white,
+      color: row.myColor,
+      ply: row.ply,
+      move: past?.moves[row.ply - 1] === row.played ? sanAt(past, row.ply) : row.played,
+      fen: row.fen,
+    },
+    played: row.played,
+    drop: row.drop,
+    motifs: row.motifTags,
+    line: past?.headers.FEN ? [] : (past?.moves.slice(0, row.ply - 1) ?? []),
+    record: ({ outcome, ply, fen, played }) => {
+      const update = scheduleRevenge(state, outcome, new Date());
+      Object.assign(state, update);
+      repo
+        .recordEncounter(
+          { playerId, mistakeId: row.mistakeId, sessionId: sessionId(), ply, fen, outcome, played },
+          update,
+        )
+        .catch((error: unknown) => log.warn({ err: error }, 'could not save a revenge encounter'));
+    },
+  };
+}
+
+function sanAt(past: NonNullable<ReturnType<typeof parsePgn>>, ply: number): string {
+  const chess = new Chess(past.startFen);
+  for (const uci of past.moves.slice(0, ply - 1)) chess.move(parseUci(uci));
+  return chess.move(parseUci(past.moves[ply - 1]!)).san;
 }
 
 /** Answered chances read to fit the next ones. */
@@ -94,7 +157,7 @@ function chanceLog(
 
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach, chances },
+  { engine, store, coach, chances, revenge },
 ) => {
   const playerOf = async (token: string | undefined) => {
     if (!token || !chances) return null;
@@ -137,6 +200,18 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     }
   };
 
+  const revengeTarget = async (playerId: string, mistakeId: string | undefined) => {
+    if (!revenge) return null;
+    try {
+      if (mistakeId) return await revenge.target(playerId, mistakeId);
+      const rows = await revenge.candidates(playerId, REVENGE_CANDIDATES);
+      return pickRevengeTarget(rows, new Date());
+    } catch (error) {
+      app.log.warn({ err: error }, 'could not read the revenge targets');
+      return null;
+    }
+  };
+
   app.addHook('onClose', () => store.clear());
 
   app.get('/ws/play', { websocket: true }, (socket, request) => {
@@ -167,18 +242,21 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
       const attempt = ++starts;
       const playerId = await playerOf(message.token);
-      const [choice, playerRating] = await Promise.all([
+      const [choice, playerRating, target] = await Promise.all([
         playerId && message.opportunity && message.opportunity !== 'off'
           ? choiceFor(playerId)
           : null,
         playerId ? ratingFor(playerId, message.timeControl) : null,
+        playerId && message.revenge ? revengeTarget(playerId, message.revenge.mistakeId) : null,
       ]);
       if (closed || attempt !== starts) return;
+      if (message.revenge && !target) return send({ type: 'error', code: 'revenge-unavailable' });
       if (current) {
         store.remove(current);
         current = null;
       }
       if (store.full) return send({ type: 'error', code: 'busy' });
+      let sessionId = '';
       const session = PlaySession.create(message, {
         engine,
         coach: coach && { ...coach, subject: request.ip },
@@ -189,8 +267,13 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
             : null,
         chanceChoice: choice,
         playerRating,
+        revenge:
+          target && playerId && revenge
+            ? revengeGoal(target, revenge, playerId, () => sessionId, app.log)
+            : null,
       });
       if (typeof session === 'string') return send({ type: 'error', code: session });
+      sessionId = session.id;
       store.add(session, owner);
       join(session);
     };

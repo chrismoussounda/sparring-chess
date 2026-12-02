@@ -3,6 +3,7 @@ import {
   createDb,
   gameRepo,
   opportunityRepo,
+  revengeRepo,
   playerRepo,
   positionIndex,
   repertoireRepo,
@@ -130,6 +131,7 @@ const app = await buildApp(
       rating: games.playerRating,
       lines: pool && poolLines(pool, config.COACH_ANALYSIS_DEPTH),
     },
+    revenge: revengeRepo(db),
   },
   {
     logger: {

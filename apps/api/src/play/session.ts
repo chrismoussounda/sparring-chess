@@ -5,6 +5,7 @@ import {
   hasMatingMaterial,
   isValidFen,
   parseUci,
+  positionDistance,
   replay,
   sideOf,
   START_FEN,
@@ -18,6 +19,9 @@ import {
   type OpportunityLevel,
   type OpportunityMode,
   type OpportunityView,
+  type RevengeOutcome,
+  type RevengeTarget,
+  type RevengeView,
   type ServerMessage,
   type Side,
   type TimeControl,
@@ -29,7 +33,7 @@ import {
   type Opportunity,
   type OpportunityChoice,
 } from '@sparring/coach';
-import { COACH_OFF, type CoachSettings } from '@sparring/shared';
+import { COACH_OFF, WIN_DROP, type CoachSettings } from '@sparring/shared';
 import type { Chess } from 'chess.js';
 import type { z } from 'zod';
 import { GameCoach, type LineEngine } from '../coach/gameCoach.js';
@@ -38,7 +42,7 @@ import type { PlayEngine } from './engine.js';
 
 export type StartOptions = Omit<
   z.output<typeof gameStartSchema>,
-  'type' | 'coach' | 'opportunity' | 'opportunityLevel' | 'token'
+  'type' | 'coach' | 'opportunity' | 'opportunityLevel' | 'token' | 'revenge'
 > & {
   coach?: CoachSettings;
   opportunity?: OpportunityMode;
@@ -71,6 +75,23 @@ export type SessionMessage =
   | { type: 'coach.settings'; coach: CoachSettings }
   | { type: 'coach.ask'; id: string; question: string };
 
+/** Positions this close to the target stop the game; same pawns and a couple of pieces elsewhere. */
+export const REVENGE_PAUSE_DISTANCE = 4;
+/** Plies before another pause, when the player's answer was neither the old mistake nor a good move. */
+export const REVENGE_PAUSE_GAP = 6;
+
+/** The past mistake a revenge game steers toward. */
+export interface RevengeGoal {
+  target: RevengeTarget;
+  played: string;
+  /** Win-% points the mistake cost. */
+  drop: number;
+  motifs: string[];
+  /** The past game's moves before the mistake, from the standard start. */
+  line: string[];
+  record(result: { outcome: RevengeOutcome; ply: number; fen: string; played: string }): void;
+}
+
 /** How much of the client's own clock reading is trusted over the server's, to absorb network lag. */
 export const MAX_LAG_MS = 1000;
 
@@ -94,6 +115,7 @@ export interface SessionDeps {
   chanceChoice?: OpportunityChoice | null;
   /** A known player's own Lichess-scale rating, for Maia. */
   playerRating?: number | null;
+  revenge?: RevengeGoal | null;
 }
 
 export class PlaySession {
@@ -117,6 +139,11 @@ export class PlaySession {
   private chances: Chance[] = [];
   private standIn = false;
   private readonly log: ChanceLog | null;
+  private readonly revenge: RevengeGoal | null;
+  private revengeView: RevengeView | null = null;
+  /** The player's win chances in the paused position, once the engine has scored it. */
+  private pauseWin: Promise<number | null> | null = null;
+  private lastPausePly = -Infinity;
 
   private constructor(
     private readonly options: StartOptions & { startFen: string },
@@ -127,8 +154,11 @@ export class PlaySession {
     chances: ((sessionId: string) => ChanceLog) | null,
     private readonly chanceChoice: OpportunityChoice | null,
     private readonly playerRating: number | null,
+    revenge: RevengeGoal | null,
   ) {
     this.log = chances?.(this.id) ?? null;
+    this.revenge = revenge;
+    if (revenge) this.revengeView = { target: revenge.target, pause: null, result: null };
     this.random = random ?? Math.random;
     this.coachSettings = options.coach ?? COACH_OFF;
     this.coach = coach
@@ -146,8 +176,13 @@ export class PlaySession {
           },
         })
       : null;
-    this.color =
-      options.color === 'random' ? (this.random() < 0.5 ? 'white' : 'black') : options.color;
+    this.color = revenge
+      ? revenge.target.color
+      : options.color === 'random'
+        ? this.random() < 0.5
+          ? 'white'
+          : 'black'
+        : options.color;
     this.startTurn = sideOf(replay(options.startFen, []).chess.turn());
     const { chess } = replay(options.startFen, options.moves);
     this.chess = chess;
@@ -176,6 +211,7 @@ export class PlaySession {
       deps.chances ?? null,
       deps.chanceChoice ?? null,
       deps.playerRating ?? null,
+      deps.revenge ?? null,
     );
   }
 
@@ -200,8 +236,13 @@ export class PlaySession {
   }
 
   /** Clocks start once each side has made its first move. */
-  private get clockRunning() {
+  private get clockStarted() {
     return this.clocks !== null && this.over === null && this.gamePlies >= 2;
+  }
+
+  /** The clock stops while a revenge pause waits for the player's move. */
+  private get clockRunning() {
+    return this.clockStarted && !this.revengeView?.pause;
   }
 
   attach(listener: (message: ServerMessage) => void) {
@@ -241,7 +282,7 @@ export class PlaySession {
       clocks: this.clockSnapshot(),
       over: this.over,
       ...(this.standIn && { standIn: true }),
-      revenge: null,
+      revenge: this.revengeView && { ...this.revengeView },
       ...(this.coach?.snapshot() ?? { coach: this.coachSettings, reviews: [], comments: [] }),
     };
   }
@@ -290,9 +331,12 @@ export class PlaySession {
     if (!this.isLegal(uci)) return this.send({ type: 'error', code: 'invalid-move' });
     const open = this.chances.at(-1);
     const answers = open?.view.taken === null && open.view.ply === this.moves.length;
+    const pause = this.revengeView?.pause ?? null;
+    const fenBefore = this.chess.fen();
     if (!this.applyMove(uci, clockMs)) return;
     this.send({ type: 'move.ack', uci, clocks: this.clockSnapshot() });
     if (answers) this.judge(open, uci);
+    if (pause) this.judgeRevenge(fenBefore, uci);
     if (!this.checkStatus()) void this.think();
   }
 
@@ -320,7 +364,10 @@ export class PlaySession {
         return false;
       }
       this.clocks[side] = remaining + (this.options.timeControl?.incrementMs ?? 0);
+    } else if (this.clocks && this.clockStarted) {
+      this.clocks[side] += this.options.timeControl?.incrementMs ?? 0;
     }
+    if (this.revengeView) this.revengeView.pause = null;
     const fenBefore = this.chess.fen();
     const history = [...this.moves];
     this.chess.move(parseUci(uci));
@@ -419,6 +466,17 @@ export class PlaySession {
           startFen: this.options.startFen,
           moves: [...this.moves],
           ...(this.playerRating !== null && { playerRating: this.playerRating }),
+          ...(this.revenge &&
+            !this.revengeView?.result && {
+              steer: {
+                line: this.revenge.line,
+                goal: {
+                  fen: this.revenge.target.fen,
+                  ply: this.revenge.target.ply - 1,
+                  motifs: this.revenge.motifs,
+                },
+              },
+            }),
         });
         uci = played?.uci ?? null;
         standIn = played?.standIn ?? false;
@@ -461,7 +519,62 @@ export class PlaySession {
       );
       this.send({ type: 'opportunity.offered', opportunity: { ...view } });
     }
-    this.checkStatus();
+    if (!this.checkStatus()) this.maybePause();
+  }
+
+  private maybePause() {
+    const goal = this.revenge;
+    const view = this.revengeView;
+    if (!goal || !view || view.result || view.pause) return;
+    if (this.moves.length - this.lastPausePly < REVENGE_PAUSE_GAP) return;
+    const fen = this.chess.fen();
+    const distance = positionDistance(
+      { fen, ply: this.moves.length },
+      { fen: goal.target.fen, ply: goal.target.ply - 1 },
+    );
+    if (distance > REVENGE_PAUSE_DISTANCE) return;
+    // Charge the time spent so far before the clock stops.
+    if (this.clocks && this.clockRunning) {
+      this.clocks[this.turn] -= Date.now() - this.turnStartedAt;
+    }
+    clearTimeout(this.flagTimer);
+    this.lastPausePly = this.moves.length;
+    view.pause = { ply: this.moves.length, distance };
+    this.pauseWin = this.engine
+      .evaluate(fen)
+      .then(winPercentFromCp)
+      .catch(() => null);
+    this.send({ type: 'revenge.pause', pause: { ...view.pause }, clocks: this.clockSnapshot() });
+  }
+
+  /** Same move as the past mistake, or as costly, repeats it; a good move fixes it. */
+  private judgeRevenge(fenBefore: string, played: string) {
+    const goal = this.revenge;
+    const view = this.revengeView;
+    const before = this.pauseWin;
+    this.pauseWin = null;
+    if (!goal || !view) return;
+    const ply = this.moves.length;
+    const fenAfter = this.chess.fen();
+    const settle = (outcome: RevengeOutcome | null) => {
+      if (!outcome || view.result || this.moves[ply - 1] !== played) return;
+      const san = replay(fenBefore, [played]).moves[0]!.san;
+      view.result = { ply, outcome, played: san };
+      goal.record({ outcome, ply, fen: fenBefore, played });
+      this.send({ type: 'revenge.result', result: { ...view.result } });
+    };
+    const sameMistake =
+      fenBefore.split(' ')[0] === goal.target.fen.split(' ')[0] && played === goal.played;
+    if (sameMistake) return settle('repeated');
+    if (!before) return;
+    Promise.all([before, this.engine.evaluate(fenAfter)])
+      .then(([win, cp]) => {
+        if (win === null) return settle(null);
+        const drop = win - (100 - winPercentFromCp(cp));
+        if (drop >= goal.drop) return settle('repeated');
+        settle(drop < WIN_DROP.inaccuracy ? 'fixed' : null);
+      })
+      .catch(() => settle(null));
   }
 
   private async offer(fen: string): Promise<Opportunity | null> {
@@ -529,6 +642,8 @@ export class PlaySession {
       }
     }
     this.generation++;
+    if (this.revengeView) this.revengeView.pause = null;
+    this.pauseWin = null;
     this.moves = this.moves.slice(0, index);
     this.coach?.truncate(this.moves.length);
     this.chances = this.chances.filter((c) => c.view.ply <= this.moves.length);
