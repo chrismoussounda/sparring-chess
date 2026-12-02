@@ -1,4 +1,5 @@
 import type { MistakeStatus } from './games/views.js';
+import type { RevengeTarget } from './play/protocol.js';
 import { schedulePuzzle, type PuzzleSchedule } from './puzzles.js';
 import type { SrsCard } from './srs.js';
 
@@ -53,4 +54,23 @@ export function pickRevengeTarget<T extends RevengeCandidate>(
     if (roll < 0) return candidates[i]!;
   }
   return candidates.findLast((_, i) => weights[i]! > 0) ?? null;
+}
+
+export const MISTAKE_STATUSES = [
+  'new',
+  'repeated',
+  'improving',
+  'fixed',
+] as const satisfies readonly MistakeStatus[];
+
+/** A mistake the player can choose to meet again. */
+export interface RevengeOption extends RevengeTarget {
+  status: MistakeStatus;
+  timesSeen: number;
+  due: boolean;
+}
+
+export interface RevengeOverview {
+  counts: Record<MistakeStatus, number>;
+  options: RevengeOption[];
 }
