@@ -868,5 +868,31 @@
         "stayed": "stayed in it: {{count}}"
       }
     }
+  },
+  "suggest": {
+    "label": "Moves a human can find",
+    "human": "Human best move: {{move}}",
+    "also": "Also good: {{move}}",
+    "kind": {
+      "tactical": "Tactic",
+      "engine-only": "Computer move"
+    },
+    "principle": {
+      "natural": "Natural move",
+      "castle": "Castle",
+      "develop": "Develop a piece",
+      "centre": "Take the centre",
+      "open-file": "Use an open file",
+      "save-piece": "Save a piece in danger",
+      "attack-loose": "Attack an undefended piece"
+    },
+    "difficulty": {
+      "easy": "easy",
+      "medium": "medium",
+      "advanced": "advanced"
+    },
+    "showEngine": "Show the computer’s move",
+    "engineNote": "{{move}} is the computer’s choice; at your level, {{human}} is just as good and easier to play.",
+    "engineOnly": "{{move}} is the computer’s choice, a hard move to find at your level."
   }
 }

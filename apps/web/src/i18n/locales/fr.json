@@ -868,5 +868,31 @@
         "stayed": "restées dedans : {{count}}"
       }
     }
+  },
+  "suggest": {
+    "label": "Coups qu’un humain peut trouver",
+    "human": "Meilleur coup humain : {{move}}",
+    "also": "Bon aussi : {{move}}",
+    "kind": {
+      "tactical": "Tactique",
+      "engine-only": "Coup de machine"
+    },
+    "principle": {
+      "natural": "Coup naturel",
+      "castle": "Roquer",
+      "develop": "Développer une pièce",
+      "centre": "Prendre le centre",
+      "open-file": "Occuper une colonne ouverte",
+      "save-piece": "Sauver une pièce en danger",
+      "attack-loose": "Attaquer une pièce non défendue"
+    },
+    "difficulty": {
+      "easy": "facile",
+      "medium": "moyen",
+      "advanced": "avancé"
+    },
+    "showEngine": "Voir le coup de l’ordinateur",
+    "engineNote": "{{move}} est le choix de l’ordinateur ; à ton niveau, {{human}} vaut autant et se joue plus facilement.",
+    "engineOnly": "{{move}} est le choix de l’ordinateur, un coup difficile à trouver à ton niveau."
   }
 }

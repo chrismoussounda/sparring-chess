@@ -35,6 +35,7 @@ import { useEngineGame } from '../play/useEngineGame.js';
 import { useGameSounds } from '../play/useGameSounds.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import { playSound } from '../sound.js';
+import { Suggestions } from '../components/Suggestions.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
@@ -160,6 +161,8 @@ export function PlayPage() {
       over?.result ?? '*',
     );
 
+  // After the engine answers, the player's own last move is still the one worth reviewing.
+  const selectedReview = state.reviews[derived.ply] ?? state.reviews[derived.ply - 1];
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-2 px-4 py-3">
       <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
@@ -231,6 +234,13 @@ export function PlayPage() {
             <p className="text-sm text-stone-500">{t('hints.used', { count: hints.used })}</p>
           )}
 
+          {selectedReview && (
+            <Suggestions
+              suggestions={selectedReview.suggestions}
+              played={state.moves[selectedReview.ply - 1]!}
+              className="rounded-md border border-stone-300 px-3 py-2 text-sm dark:border-stone-700"
+            />
+          )}
           <CoachPanel
             level={coach.level}
             comments={state.comments}
