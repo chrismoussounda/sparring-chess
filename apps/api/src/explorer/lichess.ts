@@ -141,6 +141,12 @@ export class LichessExplorer {
     const response = await this.fetch(url, {
       headers: { authorization: `Bearer ${this.deps.token}`, accept: 'application/json' },
       signal: AbortSignal.timeout(TIMEOUT_MS),
+    }).catch((err: unknown) => {
+      const timedOut = err instanceof Error && err.name === 'TimeoutError';
+      throw new ExplorerError(
+        timedOut ? 'the Lichess explorer is too slow' : 'the Lichess explorer cannot be reached',
+        timedOut ? 503 : 502,
+      );
     });
     if (response.status === 429) {
       this.pausedUntil = this.now() + BACK_OFF_MS;
@@ -150,7 +156,7 @@ export class LichessExplorer {
     if (!response.ok) {
       throw new ExplorerError(`the Lichess explorer answered ${response.status}`, 502);
     }
-    const parsed = positionSchema.safeParse(await response.json());
+    const parsed = positionSchema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) throw new ExplorerError('unexpected Lichess explorer answer', 502);
     const { white, draws, black, opening, moves } = parsed.data;
     return {

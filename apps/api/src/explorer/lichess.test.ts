@@ -138,6 +138,23 @@ describe('LichessExplorer', () => {
     });
   });
 
+  it('reports a timeout, a network failure and a broken answer as explorer errors', async () => {
+    const failing = (fail: () => Promise<Response>) =>
+      new LichessExplorer({
+        token: 'secret',
+        cache: new MemoryStore(),
+        fetch: fail as typeof globalThis.fetch,
+      }).position({ db: 'masters', fen: afterE4 });
+    const timeout = () => Promise.reject(new DOMException('timed out', 'TimeoutError'));
+    await expect(failing(timeout)).rejects.toMatchObject({ status: 503 });
+    await expect(failing(() => Promise.reject(new TypeError('fetch failed')))).rejects.toThrow(
+      ExplorerError,
+    );
+    await expect(failing(async () => new Response('<html>'))).rejects.toMatchObject({
+      status: 502,
+    });
+  });
+
   it('writes castling with the king move', async () => {
     const fetch = (async () =>
       new Response(
