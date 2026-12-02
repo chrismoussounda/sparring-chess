@@ -219,8 +219,13 @@ export interface AskContext {
   hanging: readonly PlacedPiece[];
   threats: readonly string[];
   /** The opening card or trap the player is reading, with its line in SAN from the start. */
-  study?: { name: string; text: string; line: readonly string[] };
+  study?: { name: string; text: string; line: readonly string[]; player?: 'white' | 'black' };
 }
+
+const SIDES = {
+  en: { white: 'White', black: 'Black' },
+  fr: { white: 'Blancs', black: 'Noirs' },
+} as const;
 
 const ASK = {
   en: {
@@ -235,6 +240,8 @@ const ASK = {
     question: 'Question',
     study: 'What the player is studying',
     studyLine: 'Its line',
+    player: (side: string) =>
+      `The player plays ${side}: give advice for ${side}, even when the other side is to move.`,
     task: 'Answer the question in at most 4 short sentences, using only these facts and lines. If the facts do not answer it, say so honestly.',
   },
   fr: {
@@ -249,6 +256,8 @@ const ASK = {
     question: 'Question',
     study: 'Ce que le joueur étudie',
     studyLine: 'Sa ligne',
+    player: (side: string) =>
+      `Le joueur a les ${side} : conseille les ${side}, même quand l’autre camp est au trait.`,
     task: 'Réponds à la question en 4 phrases courtes au plus, avec seulement ces faits et ces variantes. Si les faits ne permettent pas de répondre, dis-le honnêtement.',
   },
 } as const;
@@ -291,6 +300,7 @@ export function askPrompt(context: AskContext, options: PromptOptions): string {
       `${a.study}: ${context.study.name}. ${context.study.text}`,
       `${a.studyLine}: ${numberedLine(START_FEN, context.study.line, lang)}`,
     );
+    if (context.study.player) lines.push(a.player(SIDES[lang][context.study.player]));
   }
   lines.push('', `${a.question}: ${context.question}`, '', a.task);
   return lines.join('\n');

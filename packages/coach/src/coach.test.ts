@@ -83,12 +83,18 @@ describe('prompts', () => {
         asked: [],
         hanging: [],
         threats: [],
-        study: { name: 'Scholar’s Mate', text: 'f7 is weak.', line: ['e4', 'e5', 'Bc4'] },
+        study: {
+          name: 'Scholar’s Mate',
+          text: 'f7 is weak.',
+          line: ['e4', 'e5', 'Bc4'],
+          player: 'white',
+        },
       },
       options,
     );
     expect(prompt).toContain('What the player is studying: Scholar’s Mate. f7 is weak.');
     expect(prompt).toContain('Its line: 1. e4 e5 2. Bc4');
+    expect(prompt).toContain('The player plays White: give advice for White');
   });
 
   it('numbers a move asked in place of an earlier one', () => {
