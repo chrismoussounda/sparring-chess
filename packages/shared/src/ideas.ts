@@ -269,7 +269,7 @@ export const OPENING_TRAPS: readonly OpeningTrap[] = [
       },
       fr: {
         name: 'Attaque Fegatello (Fried Liver)',
-        idea: 'Le sacrifice du cavalier en f7 attire le roi en e6 : la dame et le cavalier c3 s’acharnent alors sur le cavalier d5, cloué par le fou c4.',
+        idea: 'Le sacrifice du cavalier en f7 attire le roi en e6 : la dame et le cavalier c3 attaquent alors le cavalier d5, cloué par le fou c4.',
         lesson:
           'Après 5.exd5, joue ...Ca5 et la partie reste égale. Reprendre par ...Cxd5 ne perd pas, mais après 6.Cxf7 l’attaque dure et elle est très difficile à tenir sur l’échiquier.',
       },
@@ -284,13 +284,13 @@ export const OPENING_TRAPS: readonly OpeningTrap[] = [
     text: {
       en: {
         name: 'Légal’s Mate',
-        idea: 'White breaks the pin with Nxe5 and gives up the queen: the bishop and both knights mate the king.',
+        idea: 'White ignores the pin with Nxe5 and gives up the queen: the bishop and both knights mate the king.',
         lesson:
           'A pin against the queen is not absolute: the knight may still move. Before taking the queen, check what the freed pieces do. Take back on e5 instead: you are only a pawn down.',
       },
       fr: {
         name: 'Mat de Légal',
-        idea: 'Les Blancs se libèrent du clouage par Cxe5 et donnent la dame : le fou et les deux cavaliers matent le roi.',
+        idea: 'Les Blancs ignorent le clouage par Cxe5 et donnent la dame : le fou et les deux cavaliers matent le roi.',
         lesson:
           'Un clouage contre la dame n’est pas absolu : le cavalier peut quand même bouger. Avant de prendre la dame, regarde ce que font les pièces libérées. Reprends plutôt en e5 : tu n’as qu’un pion de moins.',
       },
@@ -300,8 +300,8 @@ export const OPENING_TRAPS: readonly OpeningTrap[] = [
     id: 'blackburne-shilling',
     setter: 'black',
     line: 'e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+ Be2 Nf3#',
-    errorPly: 6,
-    safe: 'Nxd4',
+    errorPly: 8,
+    safe: 'O-O',
     text: {
       en: {
         name: 'Blackburne Shilling Gambit',
@@ -326,13 +326,13 @@ export const OPENING_TRAPS: readonly OpeningTrap[] = [
     text: {
       en: {
         name: 'Englund Gambit trap',
-        idea: 'The queen raids b2; if White covers the rook with Bc3, ...Bb4 pins the bishop to the king and ...Qc1 mates.',
+        idea: 'The queen raids b2; if White covers the rook with Bc3, ...Bb4 pins the bishop to the king and wins the a1 rook; if 7.Qd2?, ...Bxc3 8.Qxc3 Qc1 is mate.',
         lesson:
           'After ...Qxb2, play Nc3: the d1 queen now guards a1 and c1 stays covered. Material is level, but White is well ahead in development and will chase the black queen.',
       },
       fr: {
         name: 'Piège du gambit Englund',
-        idea: 'La dame pille b2 ; si les Blancs protègent la tour par Fc3, ...Fb4 cloue le fou sur le roi et ...Dc1 mate.',
+        idea: 'La dame pille b2 ; si les Blancs protègent la tour par Fc3, ...Fb4 cloue le fou sur le roi et gagne la tour a1 ; si 7.Dd2 ?, ...Fxc3 8.Dxc3 Dc1 est mat.',
         lesson:
           'Après ...Dxb2, joue Cc3 : la dame d1 protège alors a1 et c1 reste couverte. Le matériel est égal, mais les Blancs ont une belle avance de développement et vont chasser la dame noire.',
       },
@@ -347,13 +347,13 @@ export const OPENING_TRAPS: readonly OpeningTrap[] = [
     text: {
       en: {
         name: 'Elephant Trap',
-        idea: 'Nxd5 seems to win a pawn because the f6 knight is pinned, but ...Nxd5! gives up the queen: after Bxd8, ...Bb4+ wins it back and Black ends a piece up.',
+        idea: 'Nxd5 seems to win a pawn because the f6 knight is pinned, but ...Nxd5! gives up the queen: after Bxd8, ...Bb4+ wins it back and Black ends up a piece for a pawn.',
         lesson:
           'While Black’s bishop is still on f8, the f6 knight is not really pinned: if the bishop takes the queen, ...Bb4+ wins it back. Keep developing with e3.',
       },
       fr: {
         name: 'Piège de l’éléphant',
-        idea: 'Cxd5 semble gagner un pion car le cavalier f6 est cloué, mais ...Cxd5 ! donne la dame : après Fxd8, ...Fb4+ la reprend et les Noirs gagnent une pièce.',
+        idea: 'Cxd5 semble gagner un pion car le cavalier f6 est cloué, mais ...Cxd5 ! donne la dame : après Fxd8, ...Fb4+ la reprend et les Noirs gagnent une pièce contre un pion.',
         lesson:
           'Tant que le fou noir est encore en f8, le cavalier f6 n’est pas vraiment cloué : si le fou prend la dame, ...Fb4+ la reprend. Continue ton développement avec e3.',
       },
@@ -369,14 +369,12 @@ export const OPENING_TRAPS: readonly OpeningTrap[] = [
       en: {
         name: 'Caro-Kann smothered mate',
         idea: 'With the queen on e2, Nd6 is mate: the e7 pawn is pinned and the king has no square.',
-        lesson:
-          'With a White queen on e2 and a knight on e4, play ...Ndf6 (or ...e6 first), never ...Ngf6.',
+        lesson: 'With a White queen on e2 and a knight on e4, play ...Ndf6, never ...Ngf6.',
       },
       fr: {
         name: 'Mat étouffé dans la Caro-Kann',
         idea: 'Avec la dame en e2, Cd6 est mat : le pion e7 est cloué et le roi n’a aucune case.',
-        lesson:
-          'Avec une dame blanche en e2 et un cavalier en e4, joue ...Cdf6 (ou d’abord ...e6), jamais ...Cgf6.',
+        lesson: 'Avec une dame blanche en e2 et un cavalier en e4, joue ...Cdf6, jamais ...Cgf6.',
       },
     },
   },
