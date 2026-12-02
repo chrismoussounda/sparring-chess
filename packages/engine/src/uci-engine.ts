@@ -82,16 +82,7 @@ export class UciEngine {
 
   /** One search at a time; concurrent calls run in order. */
   analyse(fen: string, search: SearchOptions): Promise<Analysis> {
-    return this.queue(() => this.search(fen, search));
-  }
-
-  /** Sends `commands` (the last one a `go`) and passes every line to `onLine` until `bestmove`. */
-  run(commands: string[], onLine: (line: string) => void): Promise<void> {
-    return this.queue(() => this.exchange(commands, onLine));
-  }
-
-  private queue<T>(task: () => Promise<T>): Promise<T> {
-    const run = this.busy.then(task);
+    const run = this.busy.then(() => this.search(fen, search));
     this.busy = run.catch(() => undefined);
     return run;
   }
@@ -109,30 +100,27 @@ export class UciEngine {
   private async search(fen: string, { limit, multiPv = 1 }: SearchOptions): Promise<Analysis> {
     const lines = new Map<number, AnalysisLine>();
     let bestMove: string | null = null;
-    await this.exchange(
-      [`setoption name MultiPV value ${multiPv}`, `position fen ${fen}`, goCommand(limit)],
-      (line) => {
-        const info = parseInfo(line);
-        if (info && info.multipv <= multiPv) lines.set(info.multipv, info);
-        const best = parseBestMove(line);
-        if (best !== undefined) bestMove = best;
-      },
-    );
+    const collect = (line: string) => {
+      const info = parseInfo(line);
+      if (info && info.multipv <= multiPv) lines.set(info.multipv, info);
+      const best = parseBestMove(line);
+      if (best !== undefined) bestMove = best;
+    };
+
+    this.listeners.add(collect);
+    try {
+      this.send(`setoption name MultiPV value ${multiPv}`);
+      this.send(`position fen ${fen}`);
+      this.send(goCommand(limit));
+      await this.waitFor((l) => parseBestMove(l) !== undefined);
+    } finally {
+      this.listeners.delete(collect);
+    }
 
     return {
       bestMove,
       lines: [...lines.values()].sort((a, b) => a.multipv - b.multipv),
     };
-  }
-
-  private async exchange(commands: string[], onLine: (line: string) => void) {
-    this.listeners.add(onLine);
-    try {
-      for (const command of commands) this.send(command);
-      await this.waitFor((l) => parseBestMove(l) !== undefined);
-    } finally {
-      this.listeners.delete(onLine);
-    }
   }
 
   private async ready(timeoutMs = this.timeoutMs) {
