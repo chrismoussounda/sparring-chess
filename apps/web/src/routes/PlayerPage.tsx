@@ -7,10 +7,18 @@ import { ChanceStats } from '../components/ChanceStats.js';
 import { GameList } from '../components/GameList.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ProfileSection } from '../components/ProfileSection.js';
+import { RevengeSection } from '../components/RevengeSection.js';
 import { button, primaryButton } from '../components/ui.js';
 import { UploadSheet } from '../components/UploadSheet.js';
 import { UsernameForm } from '../components/UsernameForm.js';
-import { ApiError, fetchChances, fetchPlayer, fetchProfile, syncPlayer } from '../players/api.js';
+import {
+  ApiError,
+  fetchChances,
+  fetchPlayer,
+  fetchProfile,
+  fetchRevenge,
+  syncPlayer,
+} from '../players/api.js';
 
 const POLL_MS = 4000;
 
@@ -53,6 +61,11 @@ function PlayerContent({ player }: { player: PlayerView }) {
     queryFn: () => fetchProfile(player.username),
     placeholderData: (previous) => previous,
   });
+  const revenge = useQuery({
+    queryKey: ['revenge', player.username, analysed],
+    queryFn: () => fetchRevenge(player.username),
+    placeholderData: (previous) => previous,
+  });
   const chances = useQuery({
     queryKey: ['chances', player.username],
     queryFn: () => fetchChances(player.username),
@@ -67,6 +80,7 @@ function PlayerContent({ player }: { player: PlayerView }) {
         </Link>
       )}
       {profile.data && <ProfileSection username={player.username} profile={profile.data.profile} />}
+      {revenge.data && <RevengeSection overview={revenge.data} canEdit={player.canEdit} />}
       {chances.data && <ChanceStats themes={chances.data.themes} canEdit={player.canEdit} />}
       <GameList username={player.username} refreshKey={analysed + failed} />
     </>

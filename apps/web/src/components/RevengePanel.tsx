@@ -119,7 +119,11 @@ export function RevengePanel({
       </div>
     );
 
-  return null;
+  return (
+    <p className="text-sm text-stone-500" aria-live="polite">
+      {t(over ? 'revenge.notReached' : 'revenge.steering', past)}
+    </p>
+  );
 }
 
 function MiniBoard({
