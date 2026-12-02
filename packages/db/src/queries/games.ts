@@ -1,4 +1,18 @@
-import { and, asc, count, desc, eq, gte, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  isNull,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { Db } from '../client.js';
 import {
   analyses,
@@ -111,12 +125,20 @@ export interface PuzzleUpdate {
   nextDueAt: Date;
 }
 
+export interface PlayerRatingRow {
+  rating: number;
+  source: 'chesscom' | 'lichess';
+  timeClass: string | null;
+}
+
 export interface GameRepo {
   list(playerId: string, options: { limit: number; before?: Date }): Promise<GameListRow[]>;
   detail(gameId: string): Promise<GameDetailRow | null>;
   /** Returns how many rows were new. */
   insertGames(rows: NewGame[]): Promise<number>;
   profile(playerId: string): Promise<unknown>;
+  /** The player's rating in their latest rated game, of this time class when they have one. */
+  playerRating(playerId: string, timeClass: string | null): Promise<PlayerRatingRow | null>;
   nextPuzzle(playerId: string, now: Date, weakness?: WeaknessFilter): Promise<PuzzleRow | null>;
   puzzle(playerId: string, mistakeId: string): Promise<PuzzleRow | null>;
   recordAttempt(playerId: string, mistakeId: string, update: PuzzleUpdate): Promise<void>;
@@ -302,6 +324,31 @@ export function gameRepo(db: Db): GameRepo {
         .from(playerProfiles)
         .where(eq(playerProfiles.playerId, playerId));
       return row?.data ?? null;
+    },
+    async playerRating(playerId, timeClass) {
+      const rating = sql<
+        number | null
+      >`case when ${games.myColor} = 'white' then ${games.whiteRating} else ${games.blackRating} end`;
+      const [row] = await db
+        .select({ rating, source: games.source, timeClass: games.timeClass })
+        .from(games)
+        .where(
+          and(
+            eq(games.playerId, playerId),
+            or(eq(games.source, 'chesscom'), eq(games.source, 'lichess')),
+            // A correspondence rating says little about how someone plays with a clock.
+            ne(games.timeClass, 'daily'),
+            sql`${rating} is not null`,
+          ),
+        )
+        .orderBy(
+          desc(sql`coalesce(${games.timeClass} = ${timeClass}, false)`),
+          desc(games.playedAt),
+        )
+        .limit(1);
+      return row && row.rating !== null && (row.source === 'chesscom' || row.source === 'lichess')
+        ? { rating: row.rating, source: row.source, timeClass: row.timeClass }
+        : null;
     },
     async nextPuzzle(playerId, now, weakness) {
       const [row] = await puzzles()
