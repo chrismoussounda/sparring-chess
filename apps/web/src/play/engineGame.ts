@@ -6,6 +6,7 @@ import {
   type ErrorCode,
   type GameOver,
   type GameSnapshot,
+  type OpportunityView,
   type ServerMessage,
   type Side,
 } from '@sparring/shared';
@@ -29,6 +30,8 @@ export interface EngineGameState {
   /** Grades of the player's moves, by ply. */
   reviews: Record<number, MoveReview>;
   comments: CoachMessage[];
+  /** Chances the opponent handed the player, in order. */
+  opportunities: OpportunityView[];
   /** Coach answers still streaming, by id. */
   drafts: Record<string, Omit<CoachMessage, 'source'>>;
 }
@@ -58,6 +61,7 @@ export const initialEngineGame: EngineGameState = {
   error: null,
   viewPly: null,
   reviews: {},
+  opportunities: [],
   comments: [],
   drafts: {},
 };
@@ -104,6 +108,7 @@ function serverReducer(
         clocks: game.clocks,
         clocksAt: at,
         over: game.over,
+        opportunities: game.opportunities,
         starting: false,
         takebackPending: false,
         drawPending: false,
@@ -135,6 +140,18 @@ function serverReducer(
         takebackPending: false,
         viewPly: null,
         ...pruneCoach(state, message.moves.length),
+        opportunities: state.opportunities
+          .filter((o) => o.ply <= message.moves.length)
+          .map((o) => (o.ply === message.moves.length ? { ...o, taken: null } : o)),
+      };
+    case 'opportunity.offered':
+      return { ...state, opportunities: [...state.opportunities, message.opportunity] };
+    case 'opportunity.result':
+      return {
+        ...state,
+        opportunities: state.opportunities.map((o) =>
+          o.ply === message.ply ? { ...o, taken: message.taken } : o,
+        ),
       };
     case 'draw.declined':
       return { ...state, drawPending: false, drawDeclined: true };

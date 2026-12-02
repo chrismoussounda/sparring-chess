@@ -8,6 +8,8 @@ const snapshot: GameSnapshot = {
   color: 'white',
   rating: 1200,
   personality: 'limited',
+  opportunity: 'off',
+  opportunities: [],
   timeControl: { initialMs: 60_000, incrementMs: 2_000 },
   startFen: START_FEN,
   setupPlies: 0,
@@ -101,6 +103,35 @@ describe('coach messages', () => {
   };
   const server = (state: typeof started, message: Parameters<typeof engineGameReducer>[1]) =>
     engineGameReducer(state, message);
+
+  it('tracks the chances handed to the player and forgets them after a takeback', () => {
+    const chance = { ply: 2, move: 'd5', reply: 'exd5', theme: 'hangingPiece', taken: null };
+    const server = (state: typeof started, message: Parameters<typeof engineGameReducer>[1]) =>
+      engineGameReducer(state, message);
+    let state = server(started, {
+      type: 'server',
+      at: 0,
+      message: { type: 'opportunity.offered', opportunity: chance },
+    });
+    state = server(state, {
+      type: 'server',
+      at: 0,
+      message: { type: 'opportunity.result', ply: 2, taken: true },
+    });
+    expect(state.opportunities).toEqual([{ ...chance, taken: true }]);
+    state = server(state, {
+      type: 'server',
+      at: 0,
+      message: { type: 'takeback.done', moves: ['e2e4', 'd7d5'], clocks: null },
+    });
+    expect(state.opportunities).toEqual([chance]);
+    state = server(state, {
+      type: 'server',
+      at: 0,
+      message: { type: 'takeback.done', moves: [], clocks: null },
+    });
+    expect(state.opportunities).toEqual([]);
+  });
 
   it('keeps reviews, streams drafts and drops them after a takeback', () => {
     let state = server(started, { type: 'move', uci: 'd2d4', at: 0 });
