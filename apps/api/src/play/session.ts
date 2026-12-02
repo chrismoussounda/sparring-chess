@@ -40,7 +40,7 @@ export type StartOptions = Omit<
 };
 
 /** A chance on most of the opponent's eligible moves would stop being a lesson. */
-export const OFFER_RATE = 0.3;
+export const OFFER_RATE = 0.8;
 /** Plies between two chances, so the player has time to answer and play on. */
 export const OFFER_GAP = 4;
 

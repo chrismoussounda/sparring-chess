@@ -4,14 +4,14 @@ import { cook, isIdeaMotif, moveFacts, puzzleLine, type Motif } from '@sparring/
 import type { EngineLine } from './report.js';
 import { lineToSan } from './san.js';
 
-/** A chance must be worth at least a mistake's swing to the player. */
-export const MIN_OPPORTUNITY_GAIN = 10;
+/** Just under a mistake's swing (10): over real games most gifts of 8–10 points still carry a tactic. */
+export const MIN_OPPORTUNITY_GAIN = 8;
 /** Past this the gift is an outright blunder, kept for the beginner level. */
 export const MAX_OPPORTUNITY_GAIN = 30;
 /** The win must show within the player's move, the reply and the player's next move. */
 const CHANCE_PLIES = 3;
 /** Below this Maia almost never plays the move: the gift would look fake. */
-export const NATURAL_FLOOR = 0.02;
+export const NATURAL_FLOOR = 0.01;
 /** Chances the player finds about this often are hard enough to teach, easy enough not to frustrate. */
 export const DEFAULT_FIND_TARGET = 0.6;
 

@@ -60,7 +60,7 @@ describe('findOpportunities', () => {
   });
 
   it('leaves out a gift a human at the opponent level would not give', () => {
-    const candidates = [{ ...ke8, naturalness: 0.01 }];
+    const candidates = [{ ...ke8, naturalness: 0.005 }];
     expect(findOpportunities({ fen: FEN, bestScore: { cp: 100 }, candidates })).toEqual([]);
   });
 

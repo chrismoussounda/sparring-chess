@@ -76,7 +76,7 @@ export function poolEngine(
     offer: async (fen, { elo, level, choice, timeControl, startFen, moves }) => {
       const top = await pool.analyse(
         fen,
-        { limit: { depth: OFFER_DEPTH }, multiPv: level === 'beginner' ? 10 : 6 },
+        { limit: { depth: OFFER_DEPTH }, multiPv: OFFER_LINES },
         'live',
       );
       const best = top.lines[0];
@@ -136,6 +136,8 @@ export function poolEngine(
 }
 
 const OFFER_DEPTH = 12;
+/** Quiet positions rarely hold a gift among the top 6 moves; 10 finds one about twice as often. */
+const OFFER_LINES = 10;
 
 function afterMove(fen: string, uci: string): string {
   const chess = new Chess(fen);
