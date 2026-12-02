@@ -1,4 +1,4 @@
-import type { EngineLine } from '@sparring/coach';
+import type { EngineLine, HumanPosition } from '@sparring/coach';
 import type { AnalysisStore } from '@sparring/db';
 import { EngineTimeoutError } from '@sparring/engine';
 import { Chess } from 'chess.js';
@@ -8,6 +8,7 @@ import {
   analyseGame,
   analyseNextGame,
   cachedLines,
+  maiaRatings,
   toRows,
   type LinesProvider,
 } from './analyse.js';
@@ -50,8 +51,63 @@ describe('analyseGame', () => {
     expect(rows[4]?.explanation).toBeNull();
   });
 
+  it('asks the human model once for the whole game, a little above each mover', async () => {
+    const asked: HumanPosition[][] = [];
+    const analysis = await analyseGame(SCHOLAR, mateInOne, {
+      ratings: { white: 1200, black: 900 },
+      model: async (positions) => {
+        asked.push(positions);
+        return positions.map((_, i): Record<string, number> =>
+          i === 5 ? { g8f6: 0.6, d8e7: 0.1 } : { h5f7: 0.2 },
+        );
+      },
+    });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toHaveLength(7);
+    expect(asked[0]![0]).toMatchObject({ moves: [], eloSelf: 1300, eloOppo: 900 });
+    expect(asked[0]![5]).toMatchObject({
+      moves: ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5'],
+      eloSelf: 1000,
+      eloOppo: 1200,
+    });
+    expect(analysis.plies[5]!.human).toEqual({
+      g8f6: 0.6,
+      [analysis.plies[5]!.linesBefore[0]!.moves[0]!]: 0,
+    });
+    expect(analysis.plies[6]!.report.suggestions[0]).toMatchObject({
+      san: 'Qxf7#',
+      kind: 'tactical',
+    });
+    expect(toRows('g1', analysis, 18)[5]!.human).toEqual(analysis.plies[5]!.human);
+  });
+
+  it('goes on without the human model when it fails', async () => {
+    const analysis = await analyseGame(SCHOLAR, mateInOne, {
+      ratings: { white: 1200, black: 900 },
+      model: async () => {
+        throw new Error('down');
+      },
+    });
+    expect(analysis.plies).toHaveLength(7);
+    expect(analysis.plies.every((p) => p.human === null)).toBe(true);
+  });
+
   it('rejects text that is not a game', async () => {
     await expect(analyseGame('nonsense', mateInOne)).rejects.toThrow('Unreadable PGN');
+  });
+});
+
+describe('maiaRatings', () => {
+  it('converts chess.com ratings and keeps Lichess ones', () => {
+    const game = { timeControl: '600', whiteRating: 1200, blackRating: null };
+    const chesscom = maiaRatings({ ...game, source: 'chesscom' });
+    expect(chesscom.white).toBeGreaterThan(1200);
+    expect(chesscom.black).toBe(chesscom.white);
+    expect(maiaRatings({ ...game, source: 'lichess' })).toEqual({ white: 1200, black: 1200 });
+    expect(maiaRatings({ ...game, whiteRating: null, source: 'lichess' })).toEqual({
+      white: 1500,
+      black: 1500,
+    });
   });
 });
 
@@ -86,7 +142,14 @@ describe('analyseNextGame', () => {
         const next = games.find((g) => status.get(g.id) === 'pending');
         if (!next) return null;
         status.set(next.id, 'running');
-        return { ...next, myColor: 'white', timeControl: null };
+        return {
+          ...next,
+          myColor: 'white',
+          timeControl: null,
+          source: 'pgn',
+          whiteRating: null,
+          blackRating: null,
+        };
       },
       hasPendingGames: async () => [...status.values()].includes('pending'),
       analysedCount: async () => saved.length,

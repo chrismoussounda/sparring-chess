@@ -1,5 +1,6 @@
 import { analysisStore, createDb, mistakeStore, positionIndex, syncStore } from '@sparring/db';
-import { EnginePool } from '@sparring/engine';
+import type { HumanModel } from '@sparring/coach';
+import { EnginePool, Maia3Client } from '@sparring/engine';
 import { QUEUES } from '@sparring/shared';
 import { Queue, Worker } from 'bullmq';
 import { pino } from 'pino';
@@ -39,6 +40,21 @@ const provider = cachedLines(
   analyses,
   config.ANALYSIS_DEPTH,
 );
+
+const maia = config.MAIA3_URL
+  ? new Maia3Client({ url: config.MAIA3_URL, timeoutMs: 30_000 })
+  : null;
+const human: HumanModel | undefined = maia
+  ? (positions) =>
+      maia.policy(positions).then(
+        (policies) => policies.map((p) => p.moves),
+        (err: unknown) => {
+          log.warn({ err }, 'Maia-3 failed, analysing without human probabilities');
+          throw err;
+        },
+      )
+  : undefined;
+if (!maia) log.warn('No MAIA3_URL: analysis runs without human probabilities');
 
 const syncQueue = new Queue(QUEUES.sync, { connection });
 const analysisQueue = new Queue(QUEUES.analysis, { connection });
@@ -103,6 +119,7 @@ const workers = [
         {
           store: analyses,
           provider,
+          ...(human && { human }),
           depth: config.ANALYSIS_DEPTH,
           log,
           onAnalysed: async (game, analysis) =>

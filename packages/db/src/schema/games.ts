@@ -142,6 +142,8 @@ export const analyses = pgTable(
     clockMs: integer(),
     note: jsonb(),
     explanation: jsonb(),
+    /** Maia probabilities of the played and the engine's moves, a little above the mover's level. */
+    human: jsonb().$type<Record<string, number>>(),
   },
   (t) => [primaryKey({ columns: [t.gameId, t.ply] })],
 );

@@ -9,6 +9,9 @@ export interface PendingGame {
   pgn: string;
   myColor: 'white' | 'black';
   timeControl: string | null;
+  source: 'app' | 'chesscom' | 'lichess' | 'pgn';
+  whiteRating: number | null;
+  blackRating: number | null;
 }
 
 export interface AnalysisStore {
@@ -38,6 +41,9 @@ export function analysisStore(db: Db): AnalysisStore {
             pgn: games.pgn,
             myColor: games.myColor,
             timeControl: games.timeControl,
+            source: games.source,
+            whiteRating: games.whiteRating,
+            blackRating: games.blackRating,
           })
           .from(games)
           .where(and(eq(games.playerId, playerId), eq(games.analysisStatus, 'pending')))
