@@ -1,5 +1,7 @@
 import {
   buildMoveReport,
+  humanSuggestions,
+  suggestionViews,
   type EngineLine,
   type MoveReport,
   type SummaryGame,
@@ -55,6 +57,11 @@ export function listItem(row: GameListRow): GameListItem {
 }
 
 export function moveView(row: Analysis): MoveView {
+  const suggestions = humanSuggestions({
+    fen: row.fen,
+    lines: row.multipv as EngineLine[],
+    ...(row.human && { humanProbabilities: row.human }),
+  });
   return {
     ply: row.ply,
     fen: row.fen,
@@ -69,6 +76,7 @@ export function moveView(row: Analysis): MoveView {
     clockMs: row.clockMs,
     note: (row.note as MoveNote | null) ?? null,
     explanation: (row.explanation as MoveExplanation | null) ?? null,
+    suggestions: suggestionViews(suggestions),
   };
 }
 
@@ -178,6 +186,7 @@ export function moveReport(game: GameDetailRow, ply: number): MoveReport | null 
     played: row.moveUci,
     linesBefore: row.multipv as EngineLine[],
     linesAfter: (next?.multipv as EngineLine[] | undefined) ?? [],
+    ...(row.human && { humanProbabilities: row.human }),
   });
 }
 

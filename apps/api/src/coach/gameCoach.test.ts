@@ -1,4 +1,11 @@
-import { Coach, CoachBudget, MemoryStore, type EngineLine } from '@sparring/coach';
+import {
+  Coach,
+  CoachBudget,
+  MemoryStore,
+  type EngineLine,
+  type HumanModel,
+  type HumanPosition,
+} from '@sparring/coach';
 import type { CoachSettings, ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
@@ -27,7 +34,11 @@ const coachService = () => {
   });
 };
 
-function setup(level: CoachSettings['level'], script?: Record<string, EngineLine[]>) {
+function setup(
+  level: CoachSettings['level'],
+  script?: Record<string, EngineLine[]>,
+  human?: HumanModel,
+) {
   const messages: ServerMessage[] = [];
   const coach = new GameCoach(
     { level, tone: 'neutral', lang: 'en' },
@@ -37,6 +48,7 @@ function setup(level: CoachSettings['level'], script?: Record<string, EngineLine
       subject: 'test',
       rating: 1200,
       send: (m) => messages.push(m),
+      ...(human && { human: { model: human, rating: 1500 } }),
     },
   );
   return { coach, messages };
@@ -51,7 +63,14 @@ const blunderScript = {
 describe('GameCoach', () => {
   it('reviews a player move and explains a blunder', async () => {
     const { coach, messages } = setup('mistakes', blunderScript);
-    coach.moved({ fenBefore: knight, uci: 'f3e5', ply: 1, byPlayer: true });
+    coach.moved({
+      fenBefore: knight,
+      startFen: knight,
+      history: [],
+      uci: 'f3e5',
+      ply: 1,
+      byPlayer: true,
+    });
     await coach.idle();
     expect(messages[0]).toMatchObject({
       type: 'move.review',
@@ -65,22 +84,92 @@ describe('GameCoach', () => {
     expect(coach.snapshot().comments).toHaveLength(1);
   });
 
+  it('lists the human best move with the Maia probabilities a little above the level', async () => {
+    const asked: HumanPosition[] = [];
+    const script = {
+      '4k3/8/3p4/8/8/5N2/8/4K3 w - -': [
+        { moves: ['f3d4'], score: { cp: 300 } },
+        { moves: ['e1d2'], score: { cp: 290 } },
+      ],
+    };
+    const { coach, messages } = setup('mistakes', script, async (positions) => {
+      asked.push(...positions);
+      return [{ f3d4: 0.005, e1d2: 0.5 }];
+    });
+    coach.moved({
+      fenBefore: knight,
+      startFen: knight,
+      history: [],
+      uci: 'f3d4',
+      ply: 1,
+      byPlayer: true,
+    });
+    await coach.idle();
+    expect(asked).toEqual([{ fen: knight, moves: [], eloSelf: 1600, eloOppo: 1500 }]);
+    expect(messages[0]).toMatchObject({
+      type: 'move.review',
+      review: {
+        suggestions: [
+          { san: 'Kd2', kind: 'principle', difficulty: 'easy' },
+          { san: 'Nd4', kind: 'engine-only', difficulty: 'advanced' },
+        ],
+      },
+    });
+  });
+
+  it('reviews without the human model when it fails', async () => {
+    const { coach, messages } = setup('mistakes', blunderScript, async () => {
+      throw new Error('down');
+    });
+    coach.moved({
+      fenBefore: knight,
+      startFen: knight,
+      history: [],
+      uci: 'f3d4',
+      ply: 1,
+      byPlayer: true,
+    });
+    await coach.idle();
+    expect(messages[0]).toMatchObject({ type: 'move.review', review: { class: 'best' } });
+  });
+
   it('only reviews good moves when coaching mistakes', async () => {
     const { coach, messages } = setup('mistakes');
-    coach.moved({ fenBefore: knight, uci: 'f3d4', ply: 1, byPlayer: true });
+    coach.moved({
+      fenBefore: knight,
+      startFen: knight,
+      history: [],
+      uci: 'f3d4',
+      ply: 1,
+      byPlayer: true,
+    });
     await coach.idle();
     expect(messages.map((m) => m.type)).toEqual(['move.review']);
   });
 
   it('stays silent when off, and explains the opponent when thinking aloud', async () => {
     const off = setup('off');
-    off.coach.moved({ fenBefore: knight, uci: 'f3e5', ply: 1, byPlayer: true });
+    off.coach.moved({
+      fenBefore: knight,
+      startFen: knight,
+      history: [],
+      uci: 'f3e5',
+      ply: 1,
+      byPlayer: true,
+    });
     await off.coach.idle();
     expect(off.messages).toEqual([]);
 
     const aloud = setup('think-aloud');
     const fen = '4k3/8/3p4/4N3/8/8/8/4K3 b - - 0 1';
-    aloud.coach.moved({ fenBefore: fen, uci: 'd6e5', ply: 2, byPlayer: false });
+    aloud.coach.moved({
+      fenBefore: fen,
+      startFen: fen,
+      history: [],
+      uci: 'd6e5',
+      ply: 2,
+      byPlayer: false,
+    });
     await aloud.coach.idle();
     expect(aloud.messages).toEqual([
       {
@@ -98,7 +187,14 @@ describe('GameCoach', () => {
 
   it('drops work on moves that were taken back', async () => {
     const { coach, messages } = setup('every', blunderScript);
-    coach.moved({ fenBefore: knight, uci: 'f3e5', ply: 1, byPlayer: true });
+    coach.moved({
+      fenBefore: knight,
+      startFen: knight,
+      history: [],
+      uci: 'f3e5',
+      ply: 1,
+      byPlayer: true,
+    });
     coach.truncate(0);
     await coach.idle();
     expect(messages).toEqual([]);

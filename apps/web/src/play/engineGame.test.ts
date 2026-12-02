@@ -97,6 +97,7 @@ describe('coach messages', () => {
     accuracy: 50,
     best: 'e2e4',
     bestSan: 'e4',
+    suggestions: [],
   };
   const server = (state: typeof started, message: Parameters<typeof engineGameReducer>[1]) =>
     engineGameReducer(state, message);

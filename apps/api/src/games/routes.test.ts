@@ -318,7 +318,10 @@ describe('GET /games', () => {
         mate: null,
         bestMove: 'e2e4',
         pv: ['e2e4', 'e7e5'],
-        multipv: [],
+        multipv: [
+          { moves: ['e2e4', 'e7e5'], score: { cp: 20 } },
+          { moves: ['a2a3', 'e7e5'], score: { cp: 0 } },
+        ],
         classification: 'best',
         winBefore: 51.8,
         winAfter: 51.8,
@@ -326,6 +329,7 @@ describe('GET /games', () => {
         clockMs: 600_000,
         note: null,
         explanation: null,
+        human: { e2e4: 0.4, a2a3: 0.001 },
       },
     ];
     game.mistakes = [mistake(game.id)];
@@ -351,6 +355,10 @@ describe('GET /games', () => {
         clockMs: 600_000,
         note: null,
         explanation: null,
+        suggestions: [
+          { uci: 'e2e4', san: 'e4', kind: 'principle', principle: 'centre', difficulty: 'easy' },
+          { uci: 'a2a3', san: 'a3', kind: 'engine-only', difficulty: 'advanced' },
+        ],
       },
     ]);
     expect(detail.mistakes[0]).toMatchObject({ played: 'g8f6', best: 'd8e7', status: 'new' });
@@ -701,6 +709,7 @@ describe('POST /games/:id/moves/:ply/comment', () => {
     clockMs: null,
     note: null,
     explanation: null,
+    human: null,
   });
 
   async function commented(model: CoachModel | null, withCoach = true) {

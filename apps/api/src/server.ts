@@ -78,7 +78,11 @@ const app = await buildApp(
         // The game goes on with Stockfish held to the rating.
         onMaiaError: (err) => app.log.warn({ err }, 'Maia-3 failed, Stockfish plays instead'),
       }),
-    coach: pool && { service: coach, engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH) },
+    coach: pool && {
+      service: coach,
+      engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH),
+      human: maia && ((positions) => maia.policy(positions).then((r) => r.map((p) => p.moves))),
+    },
     players: {
       repo: players,
       jobs: {

@@ -8,6 +8,8 @@ import {
   replay,
   sideOf,
   START_FEN,
+  timeClassOfControl,
+  toLichess,
   type Clocks,
   type ErrorCode,
   type GameOver,
@@ -16,7 +18,7 @@ import {
   type Side,
   type TimeControl,
 } from '@sparring/shared';
-import type { Coach } from '@sparring/coach';
+import type { Coach, HumanModel } from '@sparring/coach';
 import { COACH_OFF, type CoachSettings } from '@sparring/shared';
 import type { Chess } from 'chess.js';
 import type { z } from 'zod';
@@ -46,6 +48,7 @@ export interface SessionCoachDeps {
   engine: LineEngine;
   /** Who the coach's daily quota is counted for. */
   subject: string;
+  human?: HumanModel | null;
 }
 
 export interface SessionDeps {
@@ -89,6 +92,11 @@ export class PlaySession {
           subject: coach.subject,
           rating: options.rating,
           send: (message) => this.send(message),
+          human: coach.human && {
+            model: coach.human,
+            // Maia-3 learned from Lichess games, whose ratings run higher than chess.com's.
+            rating: toLichess(options.rating, timeClassOfControl(options.timeControl)),
+          },
         })
       : null;
     this.color =
@@ -257,6 +265,7 @@ export class PlaySession {
       this.clocks[side] = remaining + (this.options.timeControl?.incrementMs ?? 0);
     }
     const fenBefore = this.chess.fen();
+    const history = [...this.moves];
     this.chess.move(parseUci(uci));
     this.moves.push(uci);
     this.coach?.moved({
@@ -264,6 +273,8 @@ export class PlaySession {
       uci,
       ply: this.moves.length,
       byPlayer: side === this.color,
+      startFen: this.options.startFen,
+      history,
     });
     this.turnStartedAt = Date.now();
     this.armFlagTimer();
