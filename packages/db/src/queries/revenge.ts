@@ -52,6 +52,8 @@ export interface RevengeRepo {
   /** Mistakes a revenge game can aim at, due and often repeated ones first. */
   candidates(playerId: string, limit: number): Promise<RevengeTargetRow[]>;
   target(playerId: string, mistakeId: string): Promise<RevengeTargetRow | null>;
+  /** How many of the player's mistakes are in each status, the ones not worth a revenge left out. */
+  statusCounts(playerId: string): Promise<Record<RevengeTargetRow['status'], number>>;
   /** Saves the encounter and moves the mistake on; false when this game already counted it. */
   recordEncounter(encounter: RevengeEncounter, update: RevengeUpdate): Promise<boolean>;
   /** Newest first. */
@@ -114,6 +116,17 @@ export function revengeRepo(db: Db): RevengeRepo {
         and(eq(mistakes.playerId, playerId), eq(mistakes.id, mistakeId)),
       );
       return row ?? null;
+    },
+    statusCounts: async (playerId) => {
+      const rows = await db
+        .select({ status: mistakeContexts.status, count: sql<number>`count(*)::int` })
+        .from(mistakes)
+        .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
+        .where(and(eq(mistakes.playerId, playerId), worthIt))
+        .groupBy(mistakeContexts.status);
+      const counts = { new: 0, repeated: 0, improving: 0, fixed: 0 };
+      for (const row of rows) counts[row.status] = row.count;
+      return counts;
     },
     recordEncounter: (encounter, update) =>
       db.transaction(async (tx) => {
