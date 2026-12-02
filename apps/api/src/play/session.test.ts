@@ -159,6 +159,21 @@ describe('PlaySession opportunities', () => {
     expect(log.answered).toHaveBeenLastCalledWith(2, null);
   });
 
+  it('ignores the judgement of an answer that was taken back', async () => {
+    const engine = giftEngine();
+    let resolve: (cp: number) => void = () => {};
+    engine.evaluate = vi.fn(() => new Promise<number>((r) => (resolve = r)));
+    const { session, messages } = setup({ opportunity: 'on' }, engine, () => 0);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'a2a3' });
+    session.handle({ type: 'takeback' });
+    resolve(0);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.some((m) => m.type === 'opportunity.result')).toBe(false);
+    expect(session.snapshot().opportunities[0]?.taken).toBeNull();
+  });
+
   it("asks for chances fitted to the player's record", async () => {
     const engine = giftEngine();
     const choice = { themeWeights: { fork: 3 }, findTarget: 0.5 };

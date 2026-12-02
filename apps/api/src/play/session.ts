@@ -484,7 +484,8 @@ export class PlaySession {
   private judge(chance: Chance, played: string) {
     const fen = this.chess.fen();
     const settle = (taken: boolean) => {
-      if (!this.chances.includes(chance) || chance.view.taken !== null) return;
+      const stale = this.moves[chance.view.ply] !== played;
+      if (stale || !this.chances.includes(chance) || chance.view.taken !== null) return;
       chance.view.taken = taken;
       this.log?.answered(chance.view.ply, taken, played);
       this.send({ type: 'opportunity.result', ply: chance.view.ply, taken });
