@@ -44,7 +44,7 @@ const auth = { authorization: 'Bearer bob-token' };
 
 const GAME_ID = '00000000-0000-4000-8000-000000000001';
 
-async function setup() {
+async function setup(options: { hang?: boolean } = {}) {
   const players = memoryPlayerRepo();
   const bob = await players.create('bob');
   const games: GameOpening[] = [
@@ -61,6 +61,7 @@ async function setup() {
     token: 't',
     cache: new MemoryStore(),
     fetch: (async (url: URL) => {
+      if (options.hang) await new Promise(() => undefined);
       const fen = new URL(url).searchParams.get('fen');
       const moves =
         fen === `${afterE4} 0 1`
@@ -78,6 +79,7 @@ async function setup() {
     repo: memoryRepertoire(),
     players,
     explorer,
+    drillLookupMs: 50,
     positions: {
       openings: async (filter) =>
         games.filter((g) =>
@@ -179,6 +181,15 @@ describe('repertoire routes', () => {
     ).toBe(400);
     const after = await app.inject({ url: '/repertoire/due', headers: auth });
     expect(after.json().white).toEqual({ due: 0, new: 2, total: 3 });
+  });
+
+  it('drills without reply shares when the explorer does not answer in time', async () => {
+    const app = await setup({ hang: true });
+    await addLine(app, ['e2e4', 'c7c5', 'g1f3']);
+    await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
+    const learn = await app.inject({ url: '/repertoire/white/drill?mode=learn', headers: auth });
+    expect(learn.statusCode).toBe(200);
+    expect(learn.json().lines).toHaveLength(2);
   });
 
   it('finds where a game left the repertoire', async () => {

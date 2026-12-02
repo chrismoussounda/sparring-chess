@@ -43,6 +43,7 @@ export interface RepertoireDeps {
   players: PlayerRepo;
   explorer: LichessExplorer | null;
   positions: Pick<PositionIndex, 'openings'>;
+  drillLookupMs?: number;
 }
 
 const coverageQuerySchema = z.object({
@@ -54,7 +55,17 @@ const keyOf = (move: { position: string; uci: string }) => `${move.position}|${m
 const START = positionKey('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
 /** Explorer lookups per drill request: the queue is one request at a time, so keep it short. */
 const MAX_DRILL_LOOKUPS = 12;
+// A Lichess back-off can hold the queue for a minute: drill with even replies rather than wait.
+const DRILL_LOOKUP_MS = 3000;
 const BOOK_GAMES = 300;
+
+function within<T>(promise: Promise<T | null>, ms: number): Promise<T | null> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(resolve, Math.max(0, ms), null);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
 
 /** Opponent positions with several prepared replies, nearest to the start first. */
 function branchingPositions(moves: readonly RepertoireMove[]) {
@@ -195,11 +206,14 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     const stats = new Map<string, ExplorerPosition>();
     const { explorer } = deps;
     if (explorer) {
+      const deadline = Date.now() + (deps.drillLookupMs ?? DRILL_LOOKUP_MS);
       for (const position of branchingPositions(moves).slice(0, MAX_DRILL_LOOKUPS)) {
-        const found = await explorer
+        const lookup = explorer
           .position({ db: 'lichess', fen: `${position} 0 1`, rating: query.data.rating })
           .catch(() => null);
+        const found = await within(lookup, deadline - Date.now());
         if (found) stats.set(position, found);
+        if (Date.now() >= deadline) break;
       }
     }
     return drillSession(
