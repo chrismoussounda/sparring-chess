@@ -34,6 +34,11 @@ describe('namedMoves', () => {
     expect(moves.map((m) => m.san)).toEqual(['Bxf7+']);
   });
 
+  it('does not read a move played in the line as an alternative to another', () => {
+    const line = ['e4', 'e5', 'Nf3'];
+    expect(namedMoves(fenAfter(line), 'Why did I play Nf3?', 'en', line)).toEqual([]);
+  });
+
   it('ignores earlier positions when the line does not lead to the position', () => {
     expect(namedMoves(fenAfter(SHILLING), 'What about Bf7?', 'en', ['d4'])).toEqual([]);
   });

@@ -83,6 +83,7 @@ function tokenKeys(token: string, lang: Language) {
 /**
  * Moves the question names, in English SAN. A move that is not legal now is looked for earlier in
  * the line ("what if Bxf7 instead of Nxf7"): first where the move played reached the same square.
+ * A move already played in the line ("why did I play Nf3?") is about the game, not an alternative.
  */
 export function namedMoves(
   fen: string,
@@ -91,6 +92,7 @@ export function namedMoves(
   history: readonly string[] = [],
 ): NamedMove[] {
   const positions = linePositions(fen, history);
+  const played = new Set(positions.map(({ played }) => sanKey(played.san)));
   const tokens = question.match(/[A-Za-z0-9=+#-]+/g) ?? [];
   const now: NamedMove[] = [];
   const sameSquare: NamedMove[] = [];
@@ -103,6 +105,7 @@ export function namedMoves(
         add(now, { san: current.san, before: fen, after: current.after });
         break;
       }
+      if (played.has(key)) break;
       const found = positions
         .map(({ before, played }) => ({
           played,
