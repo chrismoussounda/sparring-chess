@@ -16,3 +16,4 @@ export * from './repertoire.js';
 export * from './drill.js';
 export * from './starters.js';
 export * from './ideas.js';
+export * from './book.js';
