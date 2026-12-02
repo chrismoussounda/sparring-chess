@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { START_FEN } from '@sparring/shared';
 import { CoachBudget } from './budget.js';
 import type { CoachModel, CoachRequest } from './client.js';
 import { Coach } from './coach.js';
@@ -120,6 +121,42 @@ describe('prompts', () => {
     );
     expect(prompt).toContain('- 5. Bxf7+ (instead of 5. Nxf7) → Ke7');
     expect(systemPrompt('en', 'neutral')).toContain('never open with praise');
+  });
+
+  it('names the side that is better in every score', () => {
+    const context = {
+      fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+      question: 'Who is better?',
+      history: ['e4'],
+      lines: [
+        { moves: ['e5'], score: { cp: -20 } },
+        { moves: ['c5'], score: { cp: 3 } },
+        { moves: ['f6'], score: { mate: -2 } },
+      ],
+      asked: [
+        { move: 'd5', reply: ['exd5'], score: { cp: 40 } },
+        {
+          move: 'd4',
+          reply: ['d5'],
+          score: { cp: -150 },
+          before: START_FEN,
+          instead: 'e4',
+        },
+      ],
+      hanging: [],
+      threats: [],
+    };
+    const en = askPrompt(context, options);
+    expect(en).toContain('1... e5 (White +0.2)');
+    expect(en).toContain('1... c5 (equal)');
+    expect(en).toContain('1... f6 (White mates in 2)');
+    expect(en).toContain('- d5 → exd5 (Black +0.4)');
+    expect(en).toContain('(instead of 1. e4) → d5 (Black +1.5)');
+    const fr = askPrompt(context, { ...options, lang: 'fr' });
+    expect(fr).toContain('1... e5 (Blancs +0,2)');
+    expect(fr).toContain('1... c5 (égalité)');
+    expect(fr).toContain('1... f6 (les Blancs matent en 2)');
+    expect(fr).toContain('- d5 → exd5 (Noirs +0,4)');
   });
 });
 

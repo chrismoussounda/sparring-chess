@@ -231,9 +231,8 @@ const ASK = {
   en: {
     history: 'Last moves',
     toMove: (side: string) => `${side} to move`,
-    lines: 'Engine lines (score for the side to move)',
-    asked:
-      'Moves the player asks about, with the best reply line (score for the side that plays the move)',
+    lines: 'Engine lines (the side that is better, and by how many pawns)',
+    asked: 'Moves the player asks about, with the best reply line and who is better after it',
     instead: (move: string) => `instead of ${move}`,
     hanging: 'Pieces in danger',
     threats: 'Moves that attack something',
@@ -243,13 +242,14 @@ const ASK = {
     player: (side: string) =>
       `The player plays ${side}: give advice for ${side}, even when the other side is to move.`,
     task: 'Answer the question in at most 4 short sentences, using only these facts and lines. If the facts do not answer it, say so honestly.',
+    equal: 'equal',
+    mate: (side: string, n: number) => `${side} mates in ${n}`,
   },
   fr: {
     history: 'Derniers coups',
     toMove: (side: string) => `Au trait : ${side}`,
-    lines: 'Variantes du moteur (évaluation pour le camp au trait)',
-    asked:
-      'Coups demandés par le joueur, avec la meilleure suite (évaluation pour le camp qui joue le coup)',
+    lines: 'Variantes du moteur (le camp qui est mieux, et de combien de pions)',
+    asked: 'Coups demandés par le joueur, avec la meilleure suite et le camp qui est mieux ensuite',
     instead: (move: string) => `au lieu de ${move}`,
     hanging: 'Pièces en danger',
     threats: 'Coups qui attaquent quelque chose',
@@ -259,14 +259,34 @@ const ASK = {
     player: (side: string) =>
       `Le joueur a les ${side} : conseille les ${side}, même quand l’autre camp est au trait.`,
     task: 'Réponds à la question en 4 phrases courtes au plus, avec seulement ces faits et ces variantes. Si les faits ne permettent pas de répondre, dis-le honnêtement.',
+    equal: 'égalité',
+    mate: (side: string, n: number) => `les ${side} matent en ${n}`,
   },
 } as const;
+
+const sideOf = (fen: string) => (fen.split(' ')[1] === 'w' ? 'white' : 'black');
+
+/**
+ * A score from `mover`'s side, named by the side that is better: the model misread bare
+ * side-to-move scores as being from the player's side.
+ */
+function sideScore(score: Score, mover: 'white' | 'black', lang: Language): string {
+  const a = ASK[lang];
+  const other = mover === 'white' ? 'black' : 'white';
+  if ('mate' in score) {
+    return a.mate(SIDES[lang][score.mate > 0 ? mover : other], Math.abs(score.mate));
+  }
+  const pawns = (Math.abs(score.cp) / 100).toFixed(1);
+  if (Number(pawns) === 0) return a.equal;
+  const ahead = SIDES[lang][score.cp > 0 ? mover : other];
+  return `${ahead} +${lang === 'fr' ? pawns.replace('.', ',') : pawns}`;
+}
 
 /** The facts of a position and the player's question, as the user message of "ask the coach". */
 export function askPrompt(context: AskContext, options: PromptOptions): string {
   const { lang } = options;
   const a = ASK[lang];
-  const side = context.fen.split(' ')[1] === 'w' ? 'white' : 'black';
+  const side = sideOf(context.fen);
   const lines = [
     LABELS[lang].player(options.rating),
     `FEN: ${context.fen}`,
@@ -276,7 +296,7 @@ export function askPrompt(context: AskContext, options: PromptOptions): string {
     `${a.lines}:`,
     ...context.lines.map(
       (line) =>
-        `- ${numberedLine(context.fen, line.moves, lang)} (${formatScore(line.score, lang)})`,
+        `- ${numberedLine(context.fen, line.moves, lang)} (${sideScore(line.score, side, lang)})`,
     ),
   ];
   if (context.asked.length > 0) {
@@ -287,7 +307,8 @@ export function askPrompt(context: AskContext, options: PromptOptions): string {
           m.before && m.instead
             ? `${numberedLine(m.before, [m.move], lang)} (${a.instead(numberedLine(m.before, [m.instead], lang))})`
             : localSan(m.move, lang);
-        return `- ${move} → ${m.reply.map((s) => localSan(s, lang)).join(' ')} (${formatScore(m.score, lang)})`;
+        const score = sideScore(m.score, sideOf(m.before ?? context.fen), lang);
+        return `- ${move} → ${m.reply.map((s) => localSan(s, lang)).join(' ')} (${score})`;
       }),
     );
   }
