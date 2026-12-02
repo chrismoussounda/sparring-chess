@@ -7,6 +7,7 @@ import {
   playerRepo,
   positionIndex,
   repertoireRepo,
+  thinkingRepo,
 } from '@sparring/db';
 import { EnginePool, Maia3Client } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
@@ -136,6 +137,7 @@ const app = await buildApp(
       lines: pool && poolLines(pool, config.COACH_ANALYSIS_DEPTH),
     },
     revenge: revengeRepo(db),
+    thinking: { repo: thinkingRepo(db), players },
   },
   {
     logger: {
