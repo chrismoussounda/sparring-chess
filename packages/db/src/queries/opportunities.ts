@@ -1,4 +1,4 @@
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { opportunities } from '../schema/games.js';
 
@@ -23,6 +23,8 @@ export interface OpportunityRepo {
   answered(sessionId: string, ply: number, taken: boolean | null): Promise<void>;
   /** Drops the chances of moves taken back. */
   truncate(sessionId: string, plies: number): Promise<void>;
+  /** The player's answered chances, newest first. */
+  history(playerId: string, limit: number): Promise<{ theme: string; taken: boolean }[]>;
 }
 
 export function opportunityRepo(db: Db): OpportunityRepo {
@@ -57,6 +59,15 @@ export function opportunityRepo(db: Db): OpportunityRepo {
       await db
         .delete(opportunities)
         .where(and(eq(opportunities.sessionId, sessionId), gt(opportunities.ply, plies)));
+    },
+    history: async (playerId, limit) => {
+      const rows = await db
+        .select({ theme: opportunities.theme, taken: opportunities.taken })
+        .from(opportunities)
+        .where(and(eq(opportunities.playerId, playerId), isNotNull(opportunities.taken)))
+        .orderBy(desc(opportunities.createdAt), desc(opportunities.ply))
+        .limit(limit);
+      return rows.map((r) => ({ theme: r.theme, taken: r.taken === true }));
     },
   };
 }
