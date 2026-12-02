@@ -82,3 +82,71 @@ describe('poolEngine', () => {
     expect(calls.analyse).not.toHaveBeenCalled();
   });
 });
+
+describe('poolEngine.offer', () => {
+  // Black to move; Ke8 walks into Nc7+, forking the king and the rook.
+  const FORK = 'r4k2/8/8/3N4/8/8/8/4K3 b - - 0 1';
+  const offerRequest = {
+    elo: 1200,
+    level: 'normal' as const,
+    timeControl: null,
+    startFen: FORK,
+    moves: [],
+  };
+
+  function forkPool() {
+    const { pool, calls } = fakePool();
+    calls.analyse.mockImplementation((async (fen: string) =>
+      fen === FORK
+        ? {
+            bestMove: 'f8f7',
+            lines: [
+              { pv: ['f8f7', 'd5c7'], score: { cp: 100 } },
+              { pv: ['f8e8', 'd5c7'], score: { cp: -200 } },
+            ],
+          }
+        : {
+            bestMove: 'd5c7',
+            lines: [{ pv: ['d5c7', 'e8d7', 'c7a8'], score: { cp: 200 } }],
+          }) as never);
+    return { pool, calls };
+  }
+
+  it('hands over a natural gift and grades it with Maia', async () => {
+    const { pool, calls } = forkPool();
+    const maia = fakeMaia(async () => [
+      { moves: { f8f7: 0.5, f8e8: 0.2 } },
+      { moves: { d5c7: 0.6 } },
+    ]);
+    const chance = await poolEngine(pool, { maia }).offer(FORK, offerRequest);
+    expect(chance).toMatchObject({
+      uci: 'f8e8',
+      reply: 'd5c7',
+      theme: 'fork',
+      naturalness: 0.2,
+      findProbability: 0.6,
+    });
+    expect(calls.analyse).toHaveBeenCalledTimes(2);
+    expect(maia.policy.mock.calls[0]![0]).toHaveLength(2);
+  });
+
+  it('still offers the chance when Maia fails', async () => {
+    const { pool } = forkPool();
+    const onMaiaError = vi.fn();
+    const maia = fakeMaia(async () => Promise.reject(new Error('down')));
+    const chance = await poolEngine(pool, { maia, onMaiaError }).offer(FORK, offerRequest);
+    expect(chance).toMatchObject({ uci: 'f8e8', theme: 'fork' });
+    expect(chance).not.toHaveProperty('naturalness');
+    expect(onMaiaError).toHaveBeenCalled();
+  });
+
+  it('offers nothing when no move gives a chance of the right size', async () => {
+    const { pool, calls } = fakePool();
+    calls.analyse.mockImplementation((async () => ({
+      bestMove: 'f8f7',
+      lines: [{ pv: ['f8f7'], score: { cp: 100 } }],
+    })) as never);
+    expect(await poolEngine(pool).offer(FORK, offerRequest)).toBeNull();
+    expect(calls.analyse).toHaveBeenCalledTimes(1);
+  });
+});
