@@ -89,3 +89,10 @@ export function routineAt(startFen: string, moves: readonly string[], count: num
   }
   return { fen: chess.fen(), last };
 }
+
+/** Whether a move needs the blunder check: one that ends the game leaves the opponent no reply. */
+export function needsBlunderCheck(fen: string, uci: string): boolean {
+  const chess = new Chess(fen);
+  chess.move(parseUci(uci));
+  return !chess.isGameOver();
+}

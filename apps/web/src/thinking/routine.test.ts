@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forcingChips, passTurn, routineAt, routineSteps } from './routine.js';
+import { forcingChips, needsBlunderCheck, passTurn, routineAt, routineSteps } from './routine.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -45,5 +45,13 @@ describe('routineAt', () => {
 
   it('has no last move at the start', () => {
     expect(routineAt(START, ['e2e4'], 0)).toEqual({ fen: START, last: null });
+  });
+});
+
+describe('needsBlunderCheck', () => {
+  it('skips a move that ends the game', () => {
+    const fen = 'rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2';
+    expect(needsBlunderCheck(fen, 'd8h4')).toBe(false);
+    expect(needsBlunderCheck(fen, 'g8f6')).toBe(true);
   });
 });

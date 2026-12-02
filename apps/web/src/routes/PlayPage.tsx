@@ -9,10 +9,12 @@ import {
 import { Chess } from 'chess.js';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { DrawShape } from 'chessground/draw';
+import type { Key } from 'chessground/types';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { Board } from '../components/board/Board.js';
+import { BlunderCheck } from '../components/BlunderCheck.js';
 import { ChanceTracker } from '../components/ChanceTracker.js';
 import { CoachPanel } from '../components/CoachPanel.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
@@ -48,7 +50,7 @@ import { setPrefs, usePrefs } from '../prefs.js';
 import { playSound } from '../sound.js';
 import { Suggestions } from '../components/Suggestions.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
-import type { RoutineStart } from '../thinking/routine.js';
+import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
@@ -70,6 +72,7 @@ export function PlayPage() {
   const [flipped, setFlipped] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
+  const [held, setHeld] = useState<{ fen: string; uci: string } | null>(null);
   const [hintCounter, setHintCounter] = useState(initialHints);
   const [routine, setRoutine] = useState<(RoutineStart & { source: ThinkingSource }) | null>(null);
   const prefs = usePrefs();
@@ -138,24 +141,38 @@ export function PlayPage() {
   const engineName = t(`engine.names.${game.personality}`, { rating: game.rating });
   const gamePlies = state.moves.length - game.setupPlies;
   const lowTimeMs = game.timeControl ? Math.min(20_000, game.timeControl.initialMs / 10) : 0;
+  const submit = (uci: string) => {
+    if (settings.blunderCheck && needsBlunderCheck(derived.fen, uci))
+      setHeld({ fen: derived.fen, uci });
+    else actions.move(uci);
+  };
   const play = (from: string, to: string) => {
     if (derived.isPromotion(from, to)) setPromotion({ from, to });
-    else actions.move(from + to);
+    else submit(from + to);
   };
+  const checking = held && canMove && held.fen === derived.fen ? held : null;
 
-  const shapes: DrawShape[] = !hint
-    ? []
-    : hints.level >= 3
-      ? [{ orig: hint.from, dest: hint.to, brush: 'paleGreen' }]
-      : hints.level >= 2
-        ? [{ orig: hint.from, brush: 'yellow' }]
-        : [];
+  const shapes: DrawShape[] = checking
+    ? [
+        {
+          orig: checking.uci.slice(0, 2) as Key,
+          dest: checking.uci.slice(2, 4) as Key,
+          brush: 'blue',
+        },
+      ]
+    : !hint
+      ? []
+      : hints.level >= 3
+        ? [{ orig: hint.from, dest: hint.to, brush: 'paleGreen' }]
+        : hints.level >= 2
+          ? [{ orig: hint.from, brush: 'yellow' }]
+          : [];
   const topScore = analysis?.lines[0]?.score;
   const evalScore = topScore ? whiteScore(topScore, derived.shownTurn) : null;
   const shownResult = resultOf(gameStatus(new Chess(derived.fen)));
 
   const pickPromotion = (piece: PromotionPiece) => {
-    if (promotion) actions.move(promotion.from + promotion.to + piece);
+    if (promotion) submit(promotion.from + promotion.to + piece);
     setPromotion(null);
   };
 
@@ -215,7 +232,7 @@ export function PlayPage() {
                 fen={derived.fen}
                 orientation={orientation}
                 turn={derived.shownTurn}
-                movable={canMove ? color : undefined}
+                movable={canMove && !checking ? color : undefined}
                 dests={derived.dests}
                 lastMove={derived.lastMove}
                 check={derived.inCheck}
@@ -253,6 +270,18 @@ export function PlayPage() {
               t('engine.thinking')
             )}
           </p>
+          {checking && (
+            <BlunderCheck
+              key={checking.fen + checking.uci}
+              fen={checking.fen}
+              uci={checking.uci}
+              onPlay={() => {
+                setHeld(null);
+                actions.move(checking.uci);
+              }}
+              onCancel={() => setHeld(null)}
+            />
+          )}
           {cue && (
             <p className="rounded-md border border-amber-400 px-3 py-2 text-sm text-amber-800 dark:border-amber-600 dark:text-amber-300">
               {t('chances.cue')}

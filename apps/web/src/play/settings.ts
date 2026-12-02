@@ -29,6 +29,7 @@ export interface NewGameSettings {
   takebacks: boolean;
   opportunity: OpportunityMode;
   opportunityLevel: OpportunityLevel;
+  blunderCheck: boolean;
 }
 
 export const DEFAULT_SETTINGS: NewGameSettings = {
@@ -42,6 +43,7 @@ export const DEFAULT_SETTINGS: NewGameSettings = {
   takebacks: true,
   opportunity: 'off',
   opportunityLevel: 'normal',
+  blunderCheck: false,
 };
 
 const STORAGE_KEY = 'sparring.newGame';

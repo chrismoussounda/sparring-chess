@@ -404,14 +404,14 @@ function verdict(c: Candidate, best: { win: number } | null | undefined) {
   return loss <= 5 ? 'good' : loss <= 15 ? 'playable' : 'bad';
 }
 
-function ChipGroup({
+export function ChipGroup({
   label,
   chips,
   picks,
   checked,
   onToggle,
 }: {
-  label: string;
+  label: string | null;
   chips: Chip[];
   picks: string[];
   checked: boolean;
@@ -420,7 +420,7 @@ function ChipGroup({
   const san = useSan();
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-stone-500">{label}</p>
+      {label && <p className="text-stone-500">{label}</p>}
       <div className="flex flex-wrap gap-1">
         {chips.map((chip) => {
           const picked = picks.includes(chip.key);
