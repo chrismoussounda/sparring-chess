@@ -98,8 +98,10 @@ export class Maia3Client {
     for (let i = 0; i < positions.length; i += MAIA3_MAX_BATCH) {
       chunks.push(positions.slice(i, i + MAIA3_MAX_BATCH));
     }
-    const results = await Promise.all(chunks.map((chunk) => this.batch(chunk)));
-    return results.flat();
+    // The service runs one batch at a time: parallel chunks only queue there, each eating into its own timeout.
+    const results: Maia3Policy[] = [];
+    for (const chunk of chunks) results.push(...(await this.batch(chunk)));
+    return results;
   }
 
   private async batch(positions: Maia3Position[]): Promise<Maia3Policy[]> {

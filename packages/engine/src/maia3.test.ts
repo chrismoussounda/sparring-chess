@@ -69,6 +69,23 @@ describe('Maia3Client', () => {
     expect(results.map((r) => r.wdl[0])).toEqual(positions.map((p) => p.eloSelf));
   });
 
+  it('sends one chunk at a time', async () => {
+    let inFlight = 0;
+    let most = 0;
+    const fetch = fakeFetch(async ({ positions }) => {
+      most = Math.max(most, ++inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight--;
+      return json({ model: 'maia3-5m', positions: positions.map(() => policy) });
+    });
+    const positions = Array.from({ length: 130 }, () => start);
+
+    await new Maia3Client({ url: 'http://maia', fetch }).policy(positions);
+
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(most).toBe(1);
+  });
+
   it('reports the service error', async () => {
     const fetch = fakeFetch(() => json({ detail: 'position 0: illegal move e2e5' }, 422));
     const error = await new Maia3Client({ url: 'http://maia', fetch })
