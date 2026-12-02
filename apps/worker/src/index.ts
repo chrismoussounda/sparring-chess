@@ -1,4 +1,4 @@
-import { analysisStore, createDb, mistakeStore, syncStore } from '@sparring/db';
+import { analysisStore, createDb, mistakeStore, positionIndex, syncStore } from '@sparring/db';
 import { EnginePool } from '@sparring/engine';
 import { QUEUES } from '@sparring/shared';
 import { Queue, Worker } from 'bullmq';
@@ -7,6 +7,7 @@ import { loadConfig } from './config.js';
 import { analyseNextGame, cachedLines, MULTI_PV } from './jobs/analyse.js';
 import { extractMistakes } from './jobs/mistakes.js';
 import { withPuzzles } from './jobs/puzzles.js';
+import { indexPositions } from './jobs/positions.js';
 import { PROFILE_EVERY_GAMES, rebuildProfile } from './jobs/profile.js';
 import { syncPlayer } from './jobs/sync.js';
 import { processSystemJob } from './jobs/system.js';
@@ -19,6 +20,7 @@ const { db, close: closeDb } = createDb(config.DATABASE_URL, { max: 5 });
 const store = syncStore(db);
 const analyses = analysisStore(db);
 const mistakes = mistakeStore(db);
+const positions = positionIndex(db);
 const pool = await EnginePool.create({
   path: config.STOCKFISH_PATH,
   size: config.ENGINE_POOL_BATCH,
@@ -41,6 +43,7 @@ const provider = cachedLines(
 const syncQueue = new Queue(QUEUES.sync, { connection });
 const analysisQueue = new Queue(QUEUES.analysis, { connection });
 const profileQueue = new Queue(QUEUES.profile, { connection });
+const systemQueue = new Queue(QUEUES.system, { connection });
 const once = { removeOnComplete: true, removeOnFail: true };
 
 async function enqueueSync(playerId: string) {
@@ -55,6 +58,12 @@ async function enqueueAnalysis(playerId: string) {
   );
 }
 
+// New games always reach the analysis queue, so its jobs also start the indexing; the fixed id
+// keeps one indexing job at a time.
+async function enqueueIndexing() {
+  await systemQueue.add('index-positions', {}, { jobId: 'index-positions', ...once });
+}
+
 async function enqueueProfile(playerId: string) {
   await profileQueue.add(
     'build-profile',
@@ -64,7 +73,12 @@ async function enqueueProfile(playerId: string) {
 }
 
 const workers = [
-  new Worker(QUEUES.system, (job) => processSystemJob(job, log), { connection }),
+  new Worker(
+    QUEUES.system,
+    (job) =>
+      job.name === 'index-positions' ? indexPositions(positions) : processSystemJob(job, log),
+    { connection },
+  ),
   new Worker(
     QUEUES.sync,
     async (job) => {
@@ -83,8 +97,9 @@ const workers = [
   ),
   new Worker(
     QUEUES.analysis,
-    (job) =>
-      analyseNextGame(
+    async (job) => {
+      await enqueueIndexing();
+      return analyseNextGame(
         {
           store: analyses,
           provider,
@@ -98,7 +113,8 @@ const workers = [
             ),
         },
         job.data.playerId,
-      ),
+      );
+    },
     // A restart during a game stalls the job; running it again only claims the next pending
     // game, so a few stalls must not fail it and stop the player's analysis.
     { connection, concurrency: config.ENGINE_POOL_BATCH, maxStalledCount: 10 },
@@ -117,12 +133,22 @@ async function afterAnalysis(playerId: string, result: { gameId: string | null; 
   }
 }
 
+// A game saved while the indexing job finished its last batch was refused by the fixed id.
+workers[0]!.on('completed', (job) => {
+  if (job.name !== 'index-positions') return;
+  positions
+    .unindexedGames(1)
+    .then((left) => (left.length > 0 ? enqueueIndexing() : undefined))
+    .catch((err: unknown) => log.error({ err }, 'could not queue the indexing again'));
+});
+
 workers[2]!.on('completed', (job, result) => {
   afterAnalysis(job.data.playerId, result).catch((err: unknown) =>
     log.error({ err, playerId: job.data.playerId }, 'could not queue the next job'),
   );
 });
 await Promise.all((await analyses.resetRunning()).map(enqueueAnalysis));
+await enqueueIndexing();
 
 await syncQueue.upsertJobScheduler(
   'daily-sync',
@@ -140,7 +166,9 @@ log.info({ queues: workers.map((w) => w.name) }, 'worker started');
 async function shutdown(signal: string) {
   log.info({ signal }, 'shutting down');
   await Promise.all(workers.map((w) => w.close()));
-  await Promise.all([syncQueue.close(), analysisQueue.close(), profileQueue.close()]);
+  await Promise.all(
+    [syncQueue, analysisQueue, profileQueue, systemQueue].map((queue) => queue.close()),
+  );
   await pool.close();
   await closeDb();
   process.exit(0);

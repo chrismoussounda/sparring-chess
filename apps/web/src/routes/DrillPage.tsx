@@ -1,0 +1,287 @@
+import {
+  legalDests,
+  sideOf,
+  type DrillMode,
+  type DrillResult,
+  type DrillSession,
+  type RepertoireColor,
+} from '@sparring/shared';
+import { Link, useSearch } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Board } from '../components/board/Board.js';
+import { PageHeader } from '../components/PageHeader.js';
+import { button, primaryButton } from '../components/ui.js';
+import { useSan } from '../i18n/useSan.js';
+import { answerDrill, fetchDrill } from '../openings/api.js';
+import { moveKey, stepAt } from '../openings/drill.js';
+import { usePlayerRating } from '../openings/rating.js';
+import { IdeaCard } from '../openings/IdeaCard.js';
+import { ideaOnLine, lineText, walkLine } from '../openings/tree.js';
+import { useDevice } from '../players/device.js';
+
+const AUTO_MS = 450;
+const NEXT_LINE_MS = 900;
+
+type Phase = 'play' | 'hint' | 'wrong';
+type Tally = Record<DrillResult, number>;
+
+export function DrillPage() {
+  const { t } = useTranslation();
+  const device = useDevice();
+  const { color, mode } = useSearch({ from: '/openings/drill' });
+  if (!device) {
+    return (
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+        <PageHeader title={t('drill.title')} />
+        <p className="text-sm">{t('repertoire.needPlayer')}</p>
+        <Link to="/" className={`${primaryButton} text-center`}>
+          {t('repertoire.home')}
+        </Link>
+      </main>
+    );
+  }
+  return (
+    <DrillLoader key={`${color}|${mode}`} color={color} mode={mode} username={device.username} />
+  );
+}
+
+function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username: string }) {
+  const { t } = useTranslation();
+  const [rating, , ratingReady] = usePlayerRating(props.username);
+  const [round, setRound] = useState(0);
+  const [loaded, setLoaded] = useState<{ round: number; session: DrillSession | null } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!ratingReady) return;
+    let live = true;
+    fetchDrill(props.color, props.mode, rating)
+      .then((session) => live && setLoaded({ round, session }))
+      .catch(() => live && setLoaded({ round, session: null }));
+    return () => {
+      live = false;
+    };
+  }, [props.color, props.mode, rating, ratingReady, round]);
+
+  const header = (
+    <PageHeader
+      title={`${t(`repertoire.colors.${props.color}`)} · ${t(`drill.modes.${props.mode}`)}`}
+    />
+  );
+  if (loaded?.round !== round) {
+    return (
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+        {header}
+        <p className="text-sm text-stone-500">{t('drill.loading')}</p>
+      </main>
+    );
+  }
+  if (!loaded.session) {
+    return (
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+        {header}
+        <p className="text-sm">{t('drill.failed')}</p>
+        <BackLink color={props.color} />
+      </main>
+    );
+  }
+  return (
+    <Drill
+      key={round}
+      color={props.color}
+      session={loaded.session}
+      header={header}
+      onAgain={() => setRound((r) => r + 1)}
+    />
+  );
+}
+
+function BackLink({ color }: { color: RepertoireColor }) {
+  const { t } = useTranslation();
+  return (
+    <Link to="/openings" search={{ color }} className={`${button} text-center`}>
+      {t('drill.back')}
+    </Link>
+  );
+}
+
+interface DrillProps {
+  color: RepertoireColor;
+  session: DrillSession;
+  header: React.ReactNode;
+  onAgain: () => void;
+}
+
+function Drill({ color, session, header, onAgain }: DrillProps) {
+  const { t } = useTranslation();
+  const san = useSan();
+  const { mode } = session;
+  const [lineIndex, setLineIndex] = useState(0);
+  const [ply, setPly] = useState(0);
+  const [done, setDone] = useState<ReadonlySet<string>>(new Set());
+  const [phase, setPhase] = useState<Phase>('play');
+  // A refused move re-renders the board so chessground puts the piece back.
+  const [, setTries] = useState(0);
+  const [tally, setTally] = useState<Tally>({ clean: 0, hinted: 0, missed: 0 });
+  const [saveFailed, setSaveFailed] = useState(false);
+  const askedAt = useRef(0);
+
+  const line = session.lines[lineIndex];
+  const step = line ? stepAt(line, ply, mode, done) : 'end';
+  const expected = line?.moves[ply];
+  const played = line ? line.moves.slice(0, ply).map((m) => m.uci) : [];
+  const { chess, steps } = walkLine(played);
+  const idea = mode === 'learn' ? ideaOnLine(played) : undefined;
+
+  useEffect(() => {
+    if (!line) return;
+    if (step === 'ask') {
+      askedAt.current = Date.now();
+      return;
+    }
+    const timer = setTimeout(
+      () => {
+        if (step === 'auto') setPly((p) => p + 1);
+        else {
+          setLineIndex((i) => i + 1);
+          setPly(0);
+        }
+      },
+      step === 'auto' ? AUTO_MS : NEXT_LINE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [line, step, ply]);
+
+  const record = (result: DrillResult) => {
+    if (!expected) return;
+    setTally((current) => ({ ...current, [result]: current[result] + 1 }));
+    answerDrill(color, {
+      position: expected.position,
+      uci: expected.uci,
+      result,
+      timeMs: Math.min(Date.now() - askedAt.current, 3_600_000),
+    }).catch(() => setSaveFailed(true));
+  };
+
+  const onMove = (from: string, to: string) => {
+    if (!expected || step !== 'ask') return;
+    if (expected.uci.startsWith(from + to)) {
+      if (phase !== 'wrong')
+        record(mode === 'learn' ? 'clean' : phase === 'hint' ? 'hinted' : 'clean');
+      setDone((current) => new Set(current).add(moveKey(expected)));
+      setPhase('play');
+      setPly((p) => p + 1);
+      return;
+    }
+    if (mode === 'review' && phase !== 'wrong') {
+      record('missed');
+      setPhase('wrong');
+    }
+    setTries((n) => n + 1);
+  };
+
+  if (session.lines.length === 0) {
+    return (
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+        {header}
+        <p className="text-sm">{t(`drill.empty.${mode}`)}</p>
+        <BackLink color={color} />
+      </main>
+    );
+  }
+
+  if (!line) {
+    return (
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+        {header}
+        <h2 className="text-lg font-semibold">{t('drill.summary.title')}</h2>
+        <ul className="text-sm">
+          <li>{t('drill.summary.clean', { count: tally.clean })}</li>
+          {mode === 'review' && <li>{t('drill.summary.hinted', { count: tally.hinted })}</li>}
+          {mode === 'review' && <li>{t('drill.summary.missed', { count: tally.missed })}</li>}
+        </ul>
+        <button type="button" className={primaryButton} onClick={onAgain}>
+          {t('drill.again')}
+        </button>
+        <BackLink color={color} />
+      </main>
+    );
+  }
+
+  const showArrow = step === 'ask' && (mode === 'learn' || phase !== 'play');
+  const last = steps.at(-1);
+  const message =
+    step !== 'ask'
+      ? t(step === 'end' ? 'drill.lineDone' : 'drill.watch')
+      : mode === 'learn'
+        ? t('drill.learn', { move: san(expected!.san) })
+        : phase === 'wrong'
+          ? t('drill.wrong', { move: san(expected!.san) })
+          : t('drill.ask');
+
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
+      <div className="flex w-full flex-col gap-3 md:max-w-[min(80vh,640px)]">
+        <div className="md:hidden">{header}</div>
+        <Board
+          fen={chess.fen()}
+          orientation={color}
+          turn={sideOf(chess.turn())}
+          movable={step === 'ask' ? color : undefined}
+          dests={legalDests(chess)}
+          lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
+          check={chess.inCheck()}
+          shapes={
+            showArrow && expected
+              ? [
+                  {
+                    orig: expected.uci.slice(0, 2) as never,
+                    dest: expected.uci.slice(2, 4) as never,
+                    brush: phase === 'wrong' ? 'red' : 'green',
+                  },
+                ]
+              : []
+          }
+          onMove={onMove}
+        />
+      </div>
+      <aside className="flex w-full flex-col gap-3 md:w-80">
+        <div className="hidden md:block">{header}</div>
+        <p className="text-xs text-stone-500">
+          {t('drill.progress', { current: lineIndex + 1, total: session.lines.length })}
+        </p>
+        <p className="min-h-[1.5rem] font-mono text-sm">
+          {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
+        </p>
+        <p
+          aria-live="polite"
+          className={`rounded-md border px-3 py-2 text-sm ${
+            phase === 'wrong' && step === 'ask'
+              ? 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950'
+              : 'border-stone-300 dark:border-stone-700'
+          }`}
+        >
+          {message}
+        </p>
+        {mode === 'review' && step === 'ask' && phase === 'play' && (
+          <button type="button" className={button} onClick={() => setPhase('hint')}>
+            {t('drill.hint')}
+          </button>
+        )}
+        {idea && (
+          <IdeaCard
+            key={idea.id}
+            idea={idea}
+            fen={chess.fen()}
+            history={steps.map((s) => s.san)}
+            color={color}
+          />
+        )}
+        {saveFailed && <p className="text-sm text-red-600">{t('drill.saveFailed')}</p>}
+        <BackLink color={color} />
+      </aside>
+    </main>
+  );
+}

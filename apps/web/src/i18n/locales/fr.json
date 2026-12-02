@@ -7,7 +7,8 @@
     "signedAs": "Sur cet appareil : {{username}}",
     "myGames": "Mes parties",
     "forget": "Utiliser un autre pseudo",
-    "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?"
+    "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?",
+    "openings": "Mes ouvertures"
   },
   "server": {
     "status": "Serveur : {{status}}",
@@ -106,7 +107,8 @@
     "london": "Système de Londres",
     "kings-indian": "Défense est-indienne",
     "dutch": "Défense hollandaise",
-    "english": "Ouverture anglaise"
+    "english": "Ouverture anglaise",
+    "open-game": "Partie ouverte (1…e5)"
   },
   "engine": {
     "name": "Stockfish {{rating}}",
@@ -666,5 +668,190 @@
     "focus": "Entraînement : {{name}}",
     "all": "Toutes tes erreurs",
     "noneFocus": "Rien à travailler là-dessus pour l’instant."
+  },
+  "repertoire": {
+    "title": "Ouvertures",
+    "home": "Aller à l’accueil",
+    "needPlayer": "Choisis ton pseudo chess.com sur la page d’accueil pour construire tes ouvertures.",
+    "color": "Répertoire",
+    "section": "Premier coup des Blancs",
+    "sections": {
+      "e4": "contre 1.e4",
+      "d4": "contre 1.d4",
+      "others": "Autres"
+    },
+    "line": "Ligne",
+    "start": "Départ",
+    "back": "Retour",
+    "add": "Ajouter cette ligne",
+    "saving": "Enregistrement…",
+    "saved": "Dans ton répertoire",
+    "replaceQuestion": "Ton répertoire joue {{moves}} ici. Le remplacer par cette ligne ?",
+    "replace": "Remplacer",
+    "cancel": "Annuler",
+    "here": "Préparé ici",
+    "none": "Rien de préparé ici pour l’instant : joue un coup sur l’échiquier ou choisis-en un dans l’explorateur.",
+    "yours": "ton coup",
+    "theirs": "son coup",
+    "remove": "Retirer {{move}} et la suite",
+    "failed": "Ton répertoire n’a pas pu être chargé ou enregistré.",
+    "explorer": {
+      "title": "Explorateur",
+      "lichess": "Lichess",
+      "masters": "Maîtres",
+      "player": "Mes parties",
+      "rating": "Classement",
+      "games_one": "{{count}} partie",
+      "games_other": "{{count}} parties",
+      "empty": "Aucune partie n’arrive à cette position.",
+      "unavailable": "L’explorateur n’est pas disponible pour le moment.",
+      "busy": "L’explorateur est occupé : réessaie dans une minute.",
+      "inRepertoire": "Dans ton répertoire"
+    },
+    "coverage": {
+      "title": "Couverture",
+      "check": "Vérifier",
+      "checking": "Vérification… la première fois, cela peut prendre une minute.",
+      "covered": "{{percent}} % des parties restent dans ton répertoire.",
+      "none": "Aucun trou ici : chaque ligne atteinte par 1 partie sur 100 est préparée.",
+      "chooseStart": "Choisis ton premier coup",
+      "choose": "Choisis ton coup après {{line}}",
+      "reply": "Prépare une réponse à {{line}}",
+      "share": "{{percent}} % des parties",
+      "prepare": "Préparer",
+      "failed": "La couverture n’a pas pu être calculée."
+    },
+    "starters": {
+      "title": "Répertoires de départ",
+      "help": "Des lignes principales pour les joueurs jusqu’à 1400 environ. Elles s’ajoutent à ce que tu as ; tes propres coups restent.",
+      "load": "Charger",
+      "against": {
+        "all": "Toutes les lignes avec les Blancs",
+        "e4": "contre 1.e4",
+        "d4": "contre 1.d4 et le reste"
+      }
+    },
+    "import": {
+      "title": "Importer un PGN",
+      "help": "Colle des lignes avec leurs variantes. Là où tu joues déjà un coup, le tien reste.",
+      "pgn": "PGN",
+      "submit": "Importer",
+      "importing": "Import…",
+      "done_one": "{{count}} coup ajouté.",
+      "done_other": "{{count}} coups ajoutés.",
+      "conflicts_one": "{{count}} coup ignoré : ton répertoire joue autre chose à cet endroit.",
+      "conflicts_other": "{{count}} coups ignorés : ton répertoire joue autre chose à ces endroits.",
+      "failed": "Le PGN n’a pas pu être importé."
+    },
+    "colors": {
+      "white": "Blancs",
+      "black": "Noirs"
+    }
+  },
+  "drill": {
+    "title": "Entraînement aux ouvertures",
+    "loading": "Préparation des lignes…",
+    "failed": "Impossible de charger l’entraînement.",
+    "back": "Retour au répertoire",
+    "train": "S’entraîner",
+    "modes": {
+      "review": "Révision",
+      "learn": "Apprentissage"
+    },
+    "reviewCount_one": "Réviser · {{count}} coup",
+    "reviewCount_other": "Réviser · {{count}} coups",
+    "learnCount_one": "Apprendre · {{count}} nouveau coup",
+    "learnCount_other": "Apprendre · {{count}} nouveaux coups",
+    "empty": {
+      "review": "Aucun coup à réviser pour l’instant. Reviens plus tard, ou apprends de nouveaux coups.",
+      "learn": "Tu connais déjà tous les coups de ce répertoire. Ajoute des lignes pour en apprendre d’autres."
+    },
+    "summary": {
+      "title": "Séance terminée",
+      "clean_one": "{{count}} coup bien joué",
+      "clean_other": "{{count}} coups bien joués",
+      "hinted_one": "{{count}} coup trouvé avec un indice",
+      "hinted_other": "{{count}} coups trouvés avec un indice",
+      "missed_one": "{{count}} coup raté",
+      "missed_other": "{{count}} coups ratés"
+    },
+    "again": "Une autre séance",
+    "lineDone": "Ligne terminée.",
+    "watch": "Regarde les coups…",
+    "learn": "Ici, ton répertoire joue {{move}} : joue-le.",
+    "wrong": "Pas celui-ci : ton répertoire joue {{move}}. Joue-le pour continuer.",
+    "ask": "À toi : que joue ton répertoire ici ?",
+    "hint": "Montrer le coup",
+    "progress": "Ligne {{current}} sur {{total}}",
+    "saveFailed": "Une réponse n’a pas pu être enregistrée."
+  },
+  "openingIdea": {
+    "title": "L’idée",
+    "plan": "Plan :",
+    "structure": "Structure :",
+    "watch": "Attention :",
+    "ask": "Pose une question au coach"
+  },
+  "traps": {
+    "title": "Pièges d’ouverture",
+    "link": "Pièges d’ouverture",
+    "intro": "De courtes lignes où un coup qui semble naturel perd tout de suite. Tends chaque piège toi-même, puis apprends à l’éviter.",
+    "repertoire": "Mon répertoire",
+    "setBy": {
+      "white": "Tendu par les Blancs",
+      "black": "Tendu par les Noirs"
+    },
+    "sides": {
+      "set": "Le tendre",
+      "avoid": "L’éviter"
+    },
+    "side": "Ton camp",
+    "play": "Joue {{move}}.",
+    "critical": "Attention : le coup naturel ici tombe dans le piège. Trouve un coup sûr.",
+    "notThis": "Pas celui-là. Trouve le coup sûr.",
+    "showSafe": "Montrer le coup sûr",
+    "avoided": "Bien joué : {{move}} évite le piège.",
+    "fell": "{{move}} tombe dans le piège. Regarde la punition.",
+    "done": "Le piège a fonctionné : c’est toute la ligne.",
+    "idea": "L’idée :",
+    "lesson": "La leçon :",
+    "again": "Recommencer",
+    "all": "Tous les pièges",
+    "askTitle": "Pose une question au coach sur ce piège",
+    "tryAnother": "Essayer un autre coup",
+    "tryPrompt": "Joue le coup de ton choix ici : le moteur répond et le coach t’explique ce que ça change.",
+    "tryNext": "À toi : le moteur répond à chaque coup.",
+    "triedQuestion": "Et si je joue {{move}} ici à la place ? Est-ce que ça tient, et que devient le piège ?",
+    "engineThinking": "Le moteur réfléchit…",
+    "engineFailed": "Le moteur n’est pas disponible dans ce navigateur.",
+    "triedOver": "La partie est terminée dans cette ligne.",
+    "backToLine": "Revenir à la ligne"
+  },
+  "book": {
+    "title": "Préparation de l’ouverture",
+    "you": "Tu as quitté ton répertoire avec {{move}} (tu avais préparé {{prepared}}).",
+    "opponent": "Ton adversaire est sorti de ton répertoire avec {{move}} (tu avais préparé {{prepared}}).",
+    "end": "Ta préparation s’arrêtait avant {{move}}.",
+    "stayed": "La partie est restée dans ton répertoire sur tous les coups vérifiés.",
+    "theory": "{{move}} se joue dans {{percent}} % des parties Lichess à ton niveau.",
+    "rare": "{{move}} est rare à ton niveau : on sort de la théorie.",
+    "drill": "Le réviser",
+    "drilled": "Ajouté à tes révisions : ce coup reviendra dans une dizaine de minutes.",
+    "drillFailed": "Impossible d’ajouter ce coup à tes révisions.",
+    "prepare": "Préparer une réponse",
+    "games": {
+      "title": "Dans tes parties",
+      "none": "Aucune de tes parties récentes avec cette couleur n’atteint encore ton répertoire.",
+      "count_one": "{{count}} partie",
+      "count_other": "{{count}} parties",
+      "average": "Tes parties en sortent vers le coup {{move}}.",
+      "allStayed": "Tes parties y restent.",
+      "split": {
+        "you": "sorties par toi : {{count}}",
+        "opponent": "par l’adversaire : {{count}}",
+        "end": "fin de préparation : {{count}}",
+        "stayed": "restées dedans : {{count}}"
+      }
+    }
   }
 }

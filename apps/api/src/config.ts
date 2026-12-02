@@ -21,6 +21,8 @@ const configSchema = z.object({
   COACH_MESSAGES_PER_PLAYER: z.coerce.number().int().nonnegative().default(20),
   COACH_DAILY_TOKEN_CAP: z.coerce.number().int().nonnegative().default(2_000_000),
   COACH_SUMMARIES_PER_DAY: z.coerce.number().int().nonnegative().default(1),
+  LICHESS_TOKEN: z.string().min(1).optional(),
+  LICHESS_EXPLORER_URL: z.string().url().default('https://explorer.lichess.org'),
 });
 
 const withCoachModels = configSchema.transform((env, ctx) => {

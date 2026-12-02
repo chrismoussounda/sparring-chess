@@ -1,12 +1,16 @@
-import type { WeaknessKind } from '@sparring/shared';
+import type { DrillMode, RepertoireColor, WeaknessKind } from '@sparring/shared';
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { BoardPage } from './routes/BoardPage.js';
+import { DrillPage } from './routes/DrillPage.js';
 import { GamePage } from './routes/GamePage.js';
 import { HomePage } from './routes/HomePage.js';
+import { OpeningsPage } from './routes/OpeningsPage.js';
 import { PlayerPage } from './routes/PlayerPage.js';
 import { isWeaknessKind } from './players/weakness.js';
+import type { TrapSide } from './openings/trap.js';
 import { PlayPage } from './routes/PlayPage.js';
 import { PuzzlesPage } from './routes/PuzzlesPage.js';
+import { TrapsPage } from './routes/TrapsPage.js';
 import { WeaknessPage } from './routes/WeaknessPage.js';
 
 const rootRoute = createRootRoute({
@@ -21,6 +25,39 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/play', component: PlayPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/board', component: BoardPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/openings',
+    component: OpeningsPage,
+    validateSearch: (
+      search: Record<string, unknown>,
+    ): { color: RepertoireColor; line?: string } => ({
+      color: search.color === 'black' ? 'black' : 'white',
+      ...(typeof search.line === 'string' && /^[a-h1-8qrbn,]+$/.test(search.line)
+        ? { line: search.line }
+        : {}),
+    }),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/openings/drill',
+    component: DrillPage,
+    validateSearch: (
+      search: Record<string, unknown>,
+    ): { color: RepertoireColor; mode: DrillMode } => ({
+      color: search.color === 'black' ? 'black' : 'white',
+      mode: search.mode === 'learn' ? 'learn' : 'review',
+    }),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/openings/traps',
+    component: TrapsPage,
+    validateSearch: (search: Record<string, unknown>): { id?: string; side: TrapSide } => ({
+      ...(typeof search.id === 'string' ? { id: search.id } : {}),
+      side: search.side === 'avoid' ? 'avoid' : 'set',
+    }),
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/u/$username', component: PlayerPage }),
   createRoute({
     getParentRoute: () => rootRoute,

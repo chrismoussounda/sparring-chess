@@ -1,0 +1,223 @@
+import { MemoryStore } from '@sparring/coach';
+import type { GameOpening, RepertoireMoveRow, RepertoireRepo } from '@sparring/db';
+import { openingPositions } from '@sparring/shared';
+import Fastify from 'fastify';
+import { describe, expect, it } from 'vitest';
+import { LichessExplorer } from '../explorer/lichess.js';
+import { hashToken, memoryPlayerRepo } from '../players/repo.js';
+import { repertoireRoutes } from './routes.js';
+
+function memoryRepertoire(): RepertoireRepo {
+  const rows = new Map<
+    string,
+    RepertoireMoveRow & { color: string; playerId: string; card: unknown }
+  >();
+  const key = (playerId: string, color: string, m: { position: string; uci: string }) =>
+    `${playerId}|${color}|${m.position}|${m.uci}`;
+  return {
+    moves: async (playerId, color) =>
+      [...rows.values()]
+        .filter((r) => r.playerId === playerId && r.color === color)
+        .map(({ position, uci, san, own, card }) => ({ position, uci, san, own, card })),
+    change: async (playerId, color, { remove, add }) => {
+      for (const move of remove) rows.delete(key(playerId, color, move));
+      let added = 0;
+      for (const move of add) {
+        const k = key(playerId, color, move);
+        if (rows.has(k)) continue;
+        rows.set(k, { ...move, playerId, color, card: null });
+        added += 1;
+      }
+      return added;
+    },
+    review: async (playerId, color, review) => {
+      const row = rows.get(key(playerId, color, review));
+      if (!row?.own) return false;
+      row.card = review.card;
+      return true;
+    },
+  };
+}
+
+const afterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
+const auth = { authorization: 'Bearer bob-token' };
+
+const GAME_ID = '00000000-0000-4000-8000-000000000001';
+
+async function setup(options: { hang?: boolean } = {}) {
+  const players = memoryPlayerRepo();
+  const bob = await players.create('bob');
+  const games: GameOpening[] = [
+    {
+      gameId: GAME_ID,
+      playerId: bob.id,
+      color: 'white',
+      openingName: 'Sicilian Defense: Alapin',
+      positions: openingPositions('1. e4 c5 2. c3 *'),
+    },
+  ];
+  await players.addToken(bob.id, hashToken('bob-token'));
+  const explorer = new LichessExplorer({
+    token: 't',
+    cache: new MemoryStore(),
+    fetch: (async (url: URL) => {
+      if (options.hang) await new Promise(() => undefined);
+      const fen = new URL(url).searchParams.get('fen');
+      const moves =
+        fen === `${afterE4} 0 1`
+          ? [
+              { uci: 'e7e5', san: 'e5', white: 60, draws: 0, black: 0 },
+              { uci: 'c7c5', san: 'c5', white: 40, draws: 0, black: 0 },
+            ]
+          : [];
+      const total = moves.reduce((sum, m) => sum + m.white, 0);
+      return new Response(JSON.stringify({ white: total, draws: 0, black: 0, moves }));
+    }) as typeof fetch,
+  });
+  const app = Fastify();
+  await app.register(repertoireRoutes, {
+    repo: memoryRepertoire(),
+    players,
+    explorer,
+    drillLookupMs: 50,
+    positions: {
+      openings: async (filter) =>
+        games.filter((g) =>
+          'gameId' in filter ? g.gameId === filter.gameId : g.playerId === filter.playerId,
+        ),
+    },
+  });
+  return app;
+}
+
+const addLine = (app: Awaited<ReturnType<typeof setup>>, moves: string[], replace = false) =>
+  app.inject({
+    method: 'POST',
+    url: '/repertoire/white/lines',
+    headers: auth,
+    payload: { moves, replace },
+  });
+
+describe('repertoire routes', () => {
+  it('needs a device player and a known color', async () => {
+    const app = await setup();
+    expect((await app.inject({ url: '/repertoire/white' })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/repertoire/green', headers: auth })).statusCode).toBe(404);
+  });
+
+  it('adds lines, refuses a second own move unless replaced, and drops what it cut off', async () => {
+    const app = await setup();
+    expect((await addLine(app, ['e2e4', 'e7e5', 'g1f3'])).json().moves).toHaveLength(3);
+    expect((await addLine(app, ['e2e5'])).statusCode).toBe(400);
+
+    const refused = await addLine(app, ['d2d4']);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().replaced).toMatchObject([{ san: 'e4' }]);
+
+    const replaced = await addLine(app, ['d2d4', 'd7d5'], true);
+    expect(replaced.json().moves.map((m: { san: string }) => m.san)).toEqual(['d4', 'd5']);
+  });
+
+  it('removes a move with the branch after it', async () => {
+    const app = await setup();
+    await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
+    await addLine(app, ['e2e4', 'c7c5', 'g1f3']);
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/repertoire/white/moves',
+      headers: auth,
+      query: { position: afterE4, uci: 'c7c5' },
+    });
+    expect(response.json().moves.map((m: { san: string }) => m.san)).toEqual(['e4', 'e5', 'Nf3']);
+  });
+
+  it('imports PGN variations and keeps existing own moves', async () => {
+    const app = await setup();
+    await addLine(app, ['e2e4', 'c7c5', 'b1c3']);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/repertoire/white/import',
+      headers: auth,
+      payload: { pgn: '1. e4 e5 (1... c5 2. Nf3 d6) 2. Nf3 *' },
+    });
+    expect(response.json()).toEqual({ added: 2, conflicts: 1 });
+  });
+
+  it('reports the coverage from the explorer', async () => {
+    const app = await setup();
+    await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
+    const response = await app.inject({ url: '/repertoire/white/coverage', headers: auth });
+    expect(response.json()).toMatchObject({
+      covered: 0.6,
+      gaps: [{ kind: 'reply', move: { san: 'c5' }, share: 0.4 }],
+    });
+  });
+
+  it('drills the most played reply first and schedules the answers', async () => {
+    const app = await setup();
+    await addLine(app, ['e2e4', 'c7c5', 'g1f3']);
+    await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
+    const due = await app.inject({ url: '/repertoire/due', headers: auth });
+    expect(due.json().white).toEqual({ due: 0, new: 3, total: 3 });
+
+    const learn = await app.inject({ url: '/repertoire/white/drill?mode=learn', headers: auth });
+    const lines = learn.json().lines as { moves: { san: string }[] }[];
+    expect(lines.map((line) => line.moves.map((m) => m.san).join(' '))).toEqual([
+      'e4 e5 Nf3',
+      'e4 c5 Nf3',
+    ]);
+
+    const answer = (payload: object) =>
+      app.inject({ method: 'POST', url: '/repertoire/white/drill', headers: auth, payload });
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
+    const saved = await answer({ position: start, uci: 'e2e4', result: 'missed', timeMs: 900 });
+    expect(saved.json().card.lapses).toBe(0);
+    expect(saved.json().card.reps).toBe(1);
+    expect(
+      (await answer({ position: afterE4, uci: 'e7e5', result: 'clean', timeMs: 1 })).statusCode,
+    ).toBe(404);
+    expect(
+      (await answer({ position: start, uci: 'e2e4', result: 'nope', timeMs: 1 })).statusCode,
+    ).toBe(400);
+    const after = await app.inject({ url: '/repertoire/due', headers: auth });
+    expect(after.json().white).toEqual({ due: 0, new: 2, total: 3 });
+  });
+
+  it('drills without reply shares when the explorer does not answer in time', async () => {
+    const app = await setup({ hang: true });
+    await addLine(app, ['e2e4', 'c7c5', 'g1f3']);
+    await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
+    const learn = await app.inject({ url: '/repertoire/white/drill?mode=learn', headers: auth });
+    expect(learn.statusCode).toBe(200);
+    expect(learn.json().lines).toHaveLength(2);
+  });
+
+  it('finds where a game left the repertoire', async () => {
+    const app = await setup();
+    expect((await app.inject({ url: '/repertoire/book' })).statusCode).toBe(401);
+    await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
+    const book = await app.inject({ url: `/repertoire/book/${GAME_ID}`, headers: auth });
+    expect(book.json()).toMatchObject({
+      color: 'white',
+      exit: { kind: 'opponent', ply: 2, played: { san: 'c5' }, prepared: [{ san: 'e5' }] },
+      theory: { games: 40, share: 0.4 },
+    });
+    const summary = await app.inject({ url: '/repertoire/book', headers: auth });
+    expect(summary.json().openings).toEqual([
+      {
+        color: 'white',
+        name: 'Sicilian Defense',
+        games: 1,
+        averageMove: 1,
+        you: 0,
+        opponent: 1,
+        end: 0,
+        stayed: 0,
+      },
+    ]);
+    const other = '00000000-0000-4000-8000-000000000002';
+    expect((await app.inject({ url: `/repertoire/book/${other}`, headers: auth })).statusCode).toBe(
+      404,
+    );
+  });
+});

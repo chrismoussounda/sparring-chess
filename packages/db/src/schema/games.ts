@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { players } from './players.js';
 
 export const imports = pgTable(
@@ -63,12 +64,58 @@ export const games = pgTable(
     whiteAccuracy: real(),
     blackAccuracy: real(),
     analysedAt: timestamp({ withTimezone: true }),
+    positionsIndexed: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex('games_player_source_external_key').on(t.playerId, t.source, t.externalId),
     index('games_player_played_at_idx').on(t.playerId, t.playedAt.desc()),
     index('games_player_status_idx').on(t.playerId, t.analysisStatus),
+  ],
+);
+
+export const gamePositions = pgTable(
+  'game_positions',
+  {
+    gameId: uuid()
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    ply: integer().notNull(),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    /** FEN without move counters, so transpositions meet. */
+    position: text().notNull(),
+    moveUci: text().notNull(),
+    moveSan: text().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gameId, t.ply] }),
+    index('game_positions_player_position_idx').on(t.playerId, t.position),
+  ],
+);
+
+export const repertoireMoves = pgTable(
+  'repertoire_moves',
+  {
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    color: text({ enum: ['white', 'black'] }).notNull(),
+    /** FEN without move counters, so transpositions share their moves. */
+    position: text().notNull(),
+    uci: text().notNull(),
+    san: text().notNull(),
+    own: boolean().notNull(),
+    /** The FSRS card of an own move; null until it is first drilled. */
+    card: jsonb(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.playerId, t.color, t.position, t.uci] }),
+    uniqueIndex('repertoire_moves_one_own_key')
+      .on(t.playerId, t.color, t.position)
+      .where(sql`${t.own}`),
   ],
 );
 
@@ -151,6 +198,8 @@ export const mistakeContexts = pgTable(
     timesSeen: integer().notNull().default(1),
     timesFixed: integer().notNull().default(0),
     nextDueAt: timestamp({ withTimezone: true }),
+    /** The FSRS card of the mistake's puzzle; null until its first attempt. */
+    card: jsonb(),
   },
   (t) => [index('mistake_contexts_family_id_idx').on(t.familyId)],
 );
@@ -162,7 +211,7 @@ export const puzzleAttempts = pgTable(
     playerId: uuid()
       .notNull()
       .references(() => players.id, { onDelete: 'cascade' }),
-    source: text({ enum: ['mistake', 'lichess'] }).notNull(),
+    source: text({ enum: ['mistake', 'lichess', 'opening'] }).notNull(),
     puzzleId: text().notNull(),
     success: boolean().notNull(),
     timeMs: integer().notNull(),

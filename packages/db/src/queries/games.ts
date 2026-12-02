@@ -61,6 +61,7 @@ export interface GameDetailRow extends Omit<GameListRow, 'mistakeCount'> {
 
 export interface PuzzleRow extends MistakeRow {
   puzzle: unknown;
+  card: unknown;
   explanation: unknown;
   playedAt: Date;
   white: string;
@@ -106,6 +107,7 @@ export interface PuzzleUpdate {
   hints: number;
   status: MistakeRow['status'];
   timesFixed: number;
+  card: unknown;
   nextDueAt: Date;
 }
 
@@ -180,6 +182,7 @@ const mistakeColumns = {
 const puzzleColumns = {
   ...mistakeColumns,
   puzzle: mistakes.puzzle,
+  card: mistakeContexts.card,
   explanation: analyses.explanation,
   playedAt: games.playedAt,
   white: games.white,
@@ -335,6 +338,7 @@ export function gameRepo(db: Db): GameRepo {
           .set({
             status: update.status,
             timesFixed: update.timesFixed,
+            card: update.card,
             nextDueAt: update.nextDueAt,
           })
           .where(eq(mistakeContexts.mistakeId, mistakeId));

@@ -4,7 +4,9 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { fetchHealth } from '../api.js';
 import { UsernameForm } from '../components/UsernameForm.js';
-import { primaryButton } from '../components/ui.js';
+import { button, primaryButton } from '../components/ui.js';
+import { DrillLinks } from '../openings/DrillLinks.js';
+import { useDue } from '../openings/useDue.js';
 import { setDevice, useDevice } from '../players/device.js';
 
 type ServerState = 'checking' | 'ok' | 'degraded' | 'offline';
@@ -52,6 +54,14 @@ export function HomePage() {
           >
             {t('home.myGames')}
           </Link>
+          <Link
+            to="/openings"
+            search={{ color: 'white' }}
+            className={`${button} w-full text-center`}
+          >
+            {t('home.openings')}
+          </Link>
+          <HomeDrills />
           <button
             type="button"
             className="text-xs text-stone-500 underline underline-offset-4"
@@ -98,4 +108,18 @@ export function HomePage() {
       </p>
     </main>
   );
+}
+
+function HomeDrills() {
+  const { t } = useTranslation();
+  const due = useDue();
+  if (!due) return null;
+  return (['white', 'black'] as const)
+    .filter((color) => due[color].total > 0)
+    .map((color) => (
+      <div key={color} className="flex w-full flex-col gap-1">
+        <p className="text-xs text-stone-500">{t(`repertoire.colors.${color}`)}</p>
+        <DrillLinks color={color} counts={due[color]} />
+      </div>
+    ));
 }

@@ -1,7 +1,7 @@
 import type { PuzzleSchedule, PuzzleSessionView, PuzzleView, WeaknessRef } from '@sparring/shared';
 import { apiFetch } from '../players/api.js';
 
-export type AttemptResult = Omit<PuzzleSchedule, 'nextDueAt'> & { nextDueAt: string };
+export type AttemptResult = Pick<PuzzleSchedule, 'status' | 'timesFixed'> & { nextDueAt: string };
 
 const focusQuery = (focus: WeaknessRef | null) =>
   focus ? { kind: focus.kind, key: focus.key } : ({} as Record<string, string>);

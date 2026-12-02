@@ -2,34 +2,54 @@ import { describe, expect, it } from 'vitest';
 import { judgeMove, schedulePuzzle, sessionTotals } from './puzzles.js';
 
 const now = new Date('2026-12-01T00:00:00Z');
-const days = (d: Date) => (d.getTime() - now.getTime()) / 86_400_000;
+const hours = (d: Date, from = now) => (d.getTime() - from.getTime()) / 3_600_000;
+const fresh = { status: 'new', timesFixed: 0, card: null } as const;
 
 describe('schedulePuzzle', () => {
-  it('spaces solved puzzles further apart until the mistake is fixed', () => {
-    const first = schedulePuzzle({ status: 'new', timesFixed: 0 }, true, now);
+  it('spaces clean solves further apart until the mistake is fixed', () => {
+    const first = schedulePuzzle(fresh, true, now);
     expect(first).toMatchObject({ status: 'improving', timesFixed: 1 });
-    expect(days(first.nextDueAt)).toBe(1);
-    const third = schedulePuzzle({ status: 'improving', timesFixed: 2 }, true, now);
+    expect(hours(first.nextDueAt)).toBe(4);
+    const second = schedulePuzzle(first, true, first.nextDueAt);
+    expect(hours(second.nextDueAt, first.nextDueAt)).toBeGreaterThanOrEqual(24);
+    const third = schedulePuzzle(second, true, second.nextDueAt);
     expect(third).toMatchObject({ status: 'fixed', timesFixed: 3 });
-    expect(days(third.nextDueAt)).toBe(7);
-    expect(days(schedulePuzzle(third, true, now).nextDueAt)).toBe(21);
-    expect(days(schedulePuzzle({ status: 'fixed', timesFixed: 9 }, true, now).nextDueAt)).toBe(21);
-  });
-
-  it('brings a puzzle solved with hints back the next day without counting it', () => {
-    const helped = schedulePuzzle({ status: 'fixed', timesFixed: 4 }, true, now, 2);
-    expect(helped).toMatchObject({ status: 'improving', timesFixed: 4 });
-    expect(days(helped.nextDueAt)).toBe(1);
-    expect(schedulePuzzle({ status: 'new', timesFixed: 0 }, true, now, 1).status).toBe('new');
-  });
-
-  it('brings a failed puzzle back soon and starts over', () => {
-    const failed = schedulePuzzle({ status: 'fixed', timesFixed: 4 }, false, now);
-    expect(failed).toMatchObject({ status: 'improving', timesFixed: 0 });
-    expect(failed.nextDueAt.getTime() - now.getTime()).toBe(10 * 60 * 1000);
-    expect(schedulePuzzle({ status: 'repeated', timesFixed: 0 }, false, now).status).toBe(
-      'repeated',
+    expect(hours(third.nextDueAt, second.nextDueAt)).toBeGreaterThan(
+      hours(second.nextDueAt, first.nextDueAt),
     );
+  });
+
+  it('brings a puzzle solved with hints back sooner without counting it', () => {
+    const helped = schedulePuzzle({ ...fresh, status: 'fixed', timesFixed: 4 }, true, now, 2);
+    expect(helped).toMatchObject({ status: 'improving', timesFixed: 4 });
+    expect(hours(helped.nextDueAt)).toBeLessThan(4);
+    expect(schedulePuzzle(fresh, true, now, 1).status).toBe('new');
+  });
+
+  it('brings a failed puzzle back in 10 minutes and starts over', () => {
+    const solved = schedulePuzzle(schedulePuzzle(fresh, true, now), true, now);
+    const failed = schedulePuzzle({ ...solved, status: 'fixed', timesFixed: 4 }, false, now);
+    expect(failed).toMatchObject({ status: 'improving', timesFixed: 0 });
+    expect(failed.card.lapses).toBe(1);
+    expect(hours(failed.nextDueAt) * 60).toBe(10);
+    expect(schedulePuzzle({ ...fresh, status: 'repeated' }, false, now).status).toBe('repeated');
+  });
+
+  it('keeps the spacing of a card carried over from the fixed schedule', () => {
+    const carried = {
+      due: now.toISOString(),
+      stability: 21,
+      difficulty: 5,
+      elapsedDays: 0,
+      scheduledDays: 21,
+      learningSteps: 0,
+      reps: 4,
+      lapses: 0,
+      state: 2,
+      lastReview: new Date(now.getTime() - 21 * 86_400_000).toISOString(),
+    };
+    const next = schedulePuzzle({ status: 'fixed', timesFixed: 4, card: carried }, true, now);
+    expect(hours(next.nextDueAt) / 24).toBeGreaterThan(21);
   });
 });
 

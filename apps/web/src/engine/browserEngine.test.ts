@@ -5,6 +5,7 @@ const FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 class FakeWorker implements EngineWorker {
   onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
+  onerror: ((event: ErrorEvent) => void) | null = null;
   sent: string[] = [];
   terminated = false;
 
@@ -74,6 +75,16 @@ describe('BrowserEngine', () => {
 
     worker.reply('info depth 6 score mate 3 pv d1h5', 'bestmove d1h5');
     expect((await third)?.bestMove).toBe('d1h5');
+  });
+
+  it('ends every search when the worker fails', async () => {
+    const worker = new FakeWorker();
+    const engine = new BrowserEngine(worker);
+    const running = engine.analyse(FEN, { limit: { depth: 20 } });
+    await flush();
+    worker.onerror?.({} as ErrorEvent);
+    expect(await running).toBeNull();
+    expect(await engine.analyse(FEN, { limit: { depth: 5 } })).toBeNull();
   });
 
   it('terminates the worker', () => {

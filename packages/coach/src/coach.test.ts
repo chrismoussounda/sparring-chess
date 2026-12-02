@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { START_FEN } from '@sparring/shared';
 import { CoachBudget } from './budget.js';
 import type { CoachModel, CoachRequest } from './client.js';
 import { Coach } from './coach.js';
@@ -71,6 +72,91 @@ describe('prompts', () => {
       options,
     );
     expect(prompt.split('\n').at(-3)).toBe('Question: What is my plan?');
+  });
+
+  it('adds the card the player is studying before the question', () => {
+    const prompt = askPrompt(
+      {
+        fen: forkContext.fen,
+        question: 'Why?',
+        history: [],
+        lines: [],
+        asked: [],
+        hanging: [],
+        threats: [],
+        study: {
+          name: 'Scholar’s Mate',
+          text: 'f7 is weak.',
+          line: ['e4', 'e5', 'Bc4'],
+          player: 'white',
+        },
+      },
+      options,
+    );
+    expect(prompt).toContain('What the player is studying: Scholar’s Mate. f7 is weak.');
+    expect(prompt).toContain('Its line: 1. e4 e5 2. Bc4');
+    expect(prompt).toContain('The player plays White: give advice for White');
+  });
+
+  it('numbers a move asked in place of an earlier one', () => {
+    const prompt = askPrompt(
+      {
+        fen: forkContext.fen,
+        question: 'And Bxf7+ instead?',
+        history: [],
+        lines: [],
+        asked: [
+          {
+            move: 'Bxf7+',
+            reply: ['Ke7'],
+            score: { cp: -300 },
+            before: 'r1b1kbnr/pppp1ppp/8/4N1q1/2BnP3/8/PPPP1PPP/RNBQK2R w KQkq - 2 5',
+            instead: 'Nxf7',
+          },
+        ],
+        hanging: [],
+        threats: [],
+      },
+      options,
+    );
+    expect(prompt).toContain('- 5. Bxf7+ (instead of 5. Nxf7) → Ke7');
+    expect(systemPrompt('en', 'neutral')).toContain('never open with praise');
+  });
+
+  it('names the side that is better in every score', () => {
+    const context = {
+      fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+      question: 'Who is better?',
+      history: ['e4'],
+      lines: [
+        { moves: ['e5'], score: { cp: -20 } },
+        { moves: ['c5'], score: { cp: 3 } },
+        { moves: ['f6'], score: { mate: -2 } },
+      ],
+      asked: [
+        { move: 'd5', reply: ['exd5'], score: { cp: 40 } },
+        {
+          move: 'd4',
+          reply: ['d5'],
+          score: { cp: -150 },
+          before: START_FEN,
+          instead: 'e4',
+        },
+      ],
+      hanging: [],
+      threats: [],
+    };
+    const en = askPrompt(context, options);
+    expect(en).toContain('1... e5 (White +0.2)');
+    expect(en).toContain('1... c5 (equal)');
+    expect(en).toContain('1... f6 (White mates in 2)');
+    expect(en).toContain('- d5 → exd5 (Black +0.4)');
+    expect(en).toContain('(instead of 1. e4) → d5 (Black +1.5)');
+    const fr = askPrompt(context, { ...options, lang: 'fr' });
+    expect(fr).toContain('1... e5 (Blancs +0,2)');
+    expect(fr).toContain('1... c5 (égalité)');
+    expect(fr).toContain('1... f6 (les Blancs matent en 2)');
+    expect(fr).toContain('- d5 → exd5 (Noirs +0,4)');
   });
 });
 
@@ -196,6 +282,28 @@ describe('Coach.ask', () => {
     expect((await coach(null).ask(context, options)).text).toBe(
       "The coach cannot answer right now. The engine's best line is 1. Nc7+ Ke7 2. Nxa8 (+9.0).",
     );
+  });
+
+  it('lets the answer use the moves of the studied line', async () => {
+    const context = {
+      fen: forkContext.fen,
+      question: 'Why not Qd2?',
+      history: [],
+      lines: [{ moves: ['Nc7+'], score: { cp: 900 } }],
+      asked: [],
+      hanging: [],
+      threats: [],
+    };
+    const answer = 'After Qd2, Qc1 is mate.';
+    const study = { name: 'Trap', text: 'Mate on c1.', line: ['Qd2', 'Qc1#'] };
+    const withStudy = fakeModel([answer]);
+    expect(await coach(withStudy.model).ask({ ...context, study }, options)).toEqual({
+      text: answer,
+      source: 'llm',
+    });
+    const without = fakeModel([answer, answer]);
+    await coach(without.model).ask(context, options);
+    expect(without.requests).toHaveLength(2);
   });
 });
 

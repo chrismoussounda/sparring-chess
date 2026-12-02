@@ -7,6 +7,13 @@ export interface AskBody {
   history: string[];
   lang: Language;
   tone: CoachTone;
+  about?: StudyRef;
+}
+
+export interface StudyRef {
+  kind: 'trap' | 'idea';
+  id: string;
+  color?: 'white' | 'black';
 }
 
 type AskEvent =

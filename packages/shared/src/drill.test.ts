@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import {
+  cardStatus,
+  drillCounts,
+  drillGrade,
+  drillSession,
+  repertoireLines,
+  replyShares,
+  type CardMove,
+} from './drill.js';
+import type { ExplorerPosition } from './explorer.js';
+import { lineMoves, type RepertoireMove } from './repertoire.js';
+import { reviewCard } from './srs.js';
+
+const now = new Date('2026-12-02T12:00:00Z');
+const later = reviewCard(null, 'good', now);
+const due = { ...later, due: '2026-12-01T00:00:00Z' };
+
+function tree(lines: string[][]): CardMove[] {
+  const found = new Map<string, CardMove>();
+  for (const line of lines) {
+    for (const move of lineMoves('white', line)!) {
+      found.set(`${move.position}|${move.uci}`, { ...move, card: null });
+    }
+  }
+  return [...found.values()];
+}
+
+const withCard = (moves: CardMove[], san: string, card: CardMove['card']) =>
+  moves.map((move) => (move.san === san ? { ...move, card } : move));
+
+const sans = (line: { san: string }[]) => line.map((move) => move.san).join(' ');
+
+describe('drill', () => {
+  it('grades and reads cards', () => {
+    expect(drillGrade('missed')).toBe('again');
+    expect(drillGrade('hinted')).toBe('hard');
+    expect(drillGrade('clean')).toBe('good');
+    expect(cardStatus(null, now)).toBe('new');
+    expect(cardStatus(due, now)).toBe('due');
+    expect(cardStatus(later, now)).toBe('later');
+  });
+
+  it('lists every line to its end', () => {
+    const moves = tree([
+      ['e2e4', 'e7e5', 'g1f3'],
+      ['e2e4', 'c7c5', 'c2c3'],
+    ]);
+    expect(repertoireLines(moves).map(sans)).toEqual(['e4 e5 Nf3', 'e4 c5 c3']);
+    expect(drillCounts(withCard(moves, 'e4', due), now)).toEqual({ due: 1, new: 2, total: 3 });
+  });
+
+  it('ends a line that comes back to a position on it', () => {
+    const moves = tree([['g1f3', 'g8f6', 'f3g1', 'f6g8']]);
+    expect(repertoireLines(moves).map(sans)).toEqual(['Nf3 Nf6 Ng1 Ng8']);
+  });
+
+  it('splits replies by explorer counts, evenly without them', () => {
+    const moves = tree([
+      ['e2e4', 'e7e5', 'g1f3'],
+      ['e2e4', 'c7c5', 'c2c3'],
+    ]);
+    const afterE4 = moves.find((m) => m.san === 'e5')!.position;
+    const stats: ExplorerPosition = {
+      white: 0,
+      draws: 0,
+      black: 0,
+      opening: null,
+      moves: [
+        {
+          uci: 'e7e5',
+          san: 'e5',
+          white: 30,
+          draws: 0,
+          black: 0,
+          averageRating: null,
+          opening: null,
+        },
+        {
+          uci: 'c7c5',
+          san: 'c5',
+          white: 10,
+          draws: 0,
+          black: 0,
+          averageRating: null,
+          opening: null,
+        },
+      ],
+    };
+    const share = replyShares(moves, (p) => (p === afterE4 ? stats : undefined));
+    const c5 = moves.find((m) => m.san === 'c5')!;
+    expect(share(c5)).toBe(0.25);
+    expect(replyShares(moves, () => undefined)(c5)).toBe(0.5);
+  });
+
+  it('drills the most played lines first, each with new cards, cut after the last one', () => {
+    let moves = tree([
+      ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'],
+      ['e2e4', 'c7c5', 'c2c3'],
+      ['e2e4', 'e7e6', 'd2d4'],
+    ]);
+    moves = withCard(withCard(withCard(moves, 'e4', due), 'Nf3', due), 'Bc4', later);
+    moves = withCard(withCard(moves, 'c3', due), 'd4', later);
+    const weights: Record<string, number> = { e5: 0.6, c5: 0.3, e6: 0.1 };
+    const share = (move: RepertoireMove) => weights[move.san] ?? 1;
+
+    const review = drillSession('review', moves, share, now);
+    expect(review.lines.map((line) => sans(line.moves))).toEqual(['e4 e5 Nf3', 'e4 c5 c3']);
+    expect(review.lines[0]!.moves.map((m) => m.status)).toEqual(['due', null, 'due']);
+
+    const learn = drillSession('learn', moves, share, now);
+    expect(learn.lines).toEqual([]);
+    const fresh = drillSession('learn', tree([['e2e4', 'e7e5', 'g1f3']]), share, now);
+    expect(fresh.lines.map((line) => sans(line.moves))).toEqual(['e4 e5 Nf3']);
+  });
+});

@@ -10,6 +10,7 @@ import {
 export interface EngineWorker {
   postMessage(command: string): void;
   onmessage: ((event: MessageEvent<unknown>) => void) | null;
+  onerror: ((event: ErrorEvent) => void) | null;
   terminate(): void;
 }
 
@@ -30,6 +31,7 @@ export class BrowserEngine {
   private queue: Search[] = [];
   private running: Search | null = null;
   private readonly ready: Promise<void>;
+  private failed = false;
 
   constructor(
     private readonly worker: EngineWorker,
@@ -37,6 +39,14 @@ export class BrowserEngine {
   ) {
     worker.onmessage = (event) => {
       if (typeof event.data === 'string') this.listener?.(event.data);
+    };
+    // A worker that fails to load or crashes never answers again, so nothing should wait for it.
+    worker.onerror = () => {
+      this.failed = true;
+      this.listener = null;
+      this.running?.resolve(null);
+      this.running = null;
+      this.cancelAll();
     };
     this.ready = this.handshake(options);
   }
@@ -47,6 +57,7 @@ export class BrowserEngine {
     onUpdate?: (lines: AnalysisLine[]) => void,
   ): Promise<Analysis | null> {
     this.cancelAll();
+    if (this.failed) return Promise.resolve(null);
     return new Promise((resolve) => {
       this.queue.push({ fen, options, onUpdate, cancelled: false, resolve });
       void this.ready.then(() => this.next());

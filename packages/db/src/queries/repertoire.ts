@@ -1,0 +1,105 @@
+import { and, asc, eq, or } from 'drizzle-orm';
+import type { Db } from '../client.js';
+import { puzzleAttempts, repertoireMoves } from '../schema/games.js';
+
+type Color = 'white' | 'black';
+
+export interface RepertoireMoveRow {
+  position: string;
+  uci: string;
+  san: string;
+  own: boolean;
+}
+
+export interface RepertoireCardRow extends RepertoireMoveRow {
+  card: unknown;
+}
+
+export interface RepertoireReview {
+  position: string;
+  uci: string;
+  card: unknown;
+  success: boolean;
+  hints: number;
+  timeMs: number;
+}
+
+export interface RepertoireChange {
+  remove: { position: string; uci: string }[];
+  add: RepertoireMoveRow[];
+}
+
+export interface RepertoireRepo {
+  moves(playerId: string, color: Color): Promise<RepertoireCardRow[]>;
+  /** Removes, then adds, in one transaction; returns how many moves were new. */
+  change(playerId: string, color: Color, change: RepertoireChange): Promise<number>;
+  /** Saves an own move's card with the attempt; false when the move is not an own move. */
+  review(playerId: string, color: Color, review: RepertoireReview): Promise<boolean>;
+}
+
+export function repertoireRepo(db: Db): RepertoireRepo {
+  return {
+    moves: (playerId, color) =>
+      db
+        .select({
+          position: repertoireMoves.position,
+          uci: repertoireMoves.uci,
+          san: repertoireMoves.san,
+          own: repertoireMoves.own,
+          card: repertoireMoves.card,
+        })
+        .from(repertoireMoves)
+        .where(and(eq(repertoireMoves.playerId, playerId), eq(repertoireMoves.color, color)))
+        .orderBy(asc(repertoireMoves.createdAt), asc(repertoireMoves.uci)),
+
+    change: (playerId, color, { remove, add }) =>
+      db.transaction(async (tx) => {
+        const mine = and(eq(repertoireMoves.playerId, playerId), eq(repertoireMoves.color, color));
+        for (let i = 0; i < remove.length; i += 500) {
+          const keys = remove
+            .slice(i, i + 500)
+            .map((key) =>
+              and(eq(repertoireMoves.position, key.position), eq(repertoireMoves.uci, key.uci)),
+            );
+          await tx.delete(repertoireMoves).where(and(mine, or(...keys)));
+        }
+        let added = 0;
+        for (let i = 0; i < add.length; i += 500) {
+          const inserted = await tx
+            .insert(repertoireMoves)
+            .values(add.slice(i, i + 500).map((move) => ({ ...move, playerId, color })))
+            .onConflictDoNothing()
+            .returning({ uci: repertoireMoves.uci });
+          added += inserted.length;
+        }
+        return added;
+      }),
+
+    review: (playerId, color, review) =>
+      db.transaction(async (tx) => {
+        const updated = await tx
+          .update(repertoireMoves)
+          .set({ card: review.card })
+          .where(
+            and(
+              eq(repertoireMoves.playerId, playerId),
+              eq(repertoireMoves.color, color),
+              eq(repertoireMoves.position, review.position),
+              eq(repertoireMoves.uci, review.uci),
+              eq(repertoireMoves.own, true),
+            ),
+          )
+          .returning({ uci: repertoireMoves.uci });
+        if (updated.length === 0) return false;
+        await tx.insert(puzzleAttempts).values({
+          playerId,
+          source: 'opening',
+          puzzleId: `${color}|${review.position}|${review.uci}`,
+          success: review.success,
+          timeMs: review.timeMs,
+          hints: review.hints,
+        });
+        return true;
+      }),
+  };
+}

@@ -7,7 +7,8 @@
     "signedAs": "On this device: {{username}}",
     "myGames": "My games",
     "forget": "Use another username",
-    "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?"
+    "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?",
+    "openings": "My openings"
   },
   "server": {
     "status": "Server: {{status}}",
@@ -106,7 +107,8 @@
     "london": "London System",
     "kings-indian": "King's Indian Defence",
     "dutch": "Dutch Defence",
-    "english": "English Opening"
+    "english": "English Opening",
+    "open-game": "Open Game (1…e5)"
   },
   "engine": {
     "name": "Stockfish {{rating}}",
@@ -666,5 +668,190 @@
     "focus": "Training: {{name}}",
     "all": "All your mistakes",
     "noneFocus": "Nothing to train on this right now."
+  },
+  "repertoire": {
+    "title": "Openings",
+    "home": "Go to the home page",
+    "needPlayer": "Pick your chess.com username on the home page to build your openings.",
+    "color": "Repertoire",
+    "section": "White first move",
+    "sections": {
+      "e4": "vs 1.e4",
+      "d4": "vs 1.d4",
+      "others": "Others"
+    },
+    "line": "Line",
+    "start": "Start",
+    "back": "Back",
+    "add": "Add this line",
+    "saving": "Saving…",
+    "saved": "In your repertoire",
+    "replaceQuestion": "Your repertoire plays {{moves}} here. Replace it with this line?",
+    "replace": "Replace",
+    "cancel": "Cancel",
+    "here": "Prepared here",
+    "none": "Nothing prepared here yet: play a move on the board or pick one in the explorer.",
+    "yours": "your move",
+    "theirs": "their move",
+    "remove": "Remove {{move}} and what follows",
+    "failed": "Your repertoire could not be loaded or saved.",
+    "explorer": {
+      "title": "Explorer",
+      "lichess": "Lichess",
+      "masters": "Masters",
+      "player": "My games",
+      "rating": "Rating",
+      "games_one": "{{count}} game",
+      "games_other": "{{count}} games",
+      "empty": "No games reach this position.",
+      "unavailable": "The explorer is not available right now.",
+      "busy": "The explorer is busy: try again in a minute.",
+      "inRepertoire": "In your repertoire"
+    },
+    "coverage": {
+      "title": "Coverage",
+      "check": "Check",
+      "checking": "Checking… this can take a minute the first time.",
+      "covered": "{{percent}} % of games stay in your repertoire.",
+      "none": "No gaps here: every line that 1 game in 100 reaches is prepared.",
+      "chooseStart": "Pick your first move",
+      "choose": "Pick your move after {{line}}",
+      "reply": "Prepare an answer to {{line}}",
+      "share": "{{percent}} % of games",
+      "prepare": "Prepare",
+      "failed": "The coverage could not be computed."
+    },
+    "starters": {
+      "title": "Starter repertoires",
+      "help": "Main lines for players up to about 1400. They join what you have; your own moves stay.",
+      "load": "Load",
+      "against": {
+        "all": "Every White line",
+        "e4": "vs 1.e4",
+        "d4": "vs 1.d4 and the others"
+      }
+    },
+    "import": {
+      "title": "Import a PGN",
+      "help": "Paste lines with their variations. Where you already play a move, yours stays.",
+      "pgn": "PGN",
+      "submit": "Import",
+      "importing": "Importing…",
+      "done_one": "{{count}} move added.",
+      "done_other": "{{count}} moves added.",
+      "conflicts_one": "{{count}} move skipped: your repertoire plays another move there.",
+      "conflicts_other": "{{count}} moves skipped: your repertoire plays other moves there.",
+      "failed": "The PGN could not be imported."
+    },
+    "colors": {
+      "white": "White",
+      "black": "Black"
+    }
+  },
+  "drill": {
+    "title": "Opening training",
+    "loading": "Preparing the lines…",
+    "failed": "The training could not be loaded.",
+    "back": "Back to the repertoire",
+    "train": "Train",
+    "modes": {
+      "review": "Review",
+      "learn": "Learn"
+    },
+    "reviewCount_one": "Review · {{count}} move",
+    "reviewCount_other": "Review · {{count}} moves",
+    "learnCount_one": "Learn · {{count}} new move",
+    "learnCount_other": "Learn · {{count}} new moves",
+    "empty": {
+      "review": "No move is due for review. Come back later, or learn new moves.",
+      "learn": "You already know every move in this repertoire. Add lines to learn more."
+    },
+    "summary": {
+      "title": "Session done",
+      "clean_one": "{{count}} move played correctly",
+      "clean_other": "{{count}} moves played correctly",
+      "hinted_one": "{{count}} move after a hint",
+      "hinted_other": "{{count}} moves after a hint",
+      "missed_one": "{{count}} move missed",
+      "missed_other": "{{count}} moves missed"
+    },
+    "again": "Another session",
+    "lineDone": "Line complete.",
+    "watch": "Watch the moves…",
+    "learn": "Your repertoire plays {{move}} here: play it.",
+    "wrong": "Not this one: your repertoire plays {{move}}. Play it to go on.",
+    "ask": "Your move: what does your repertoire play here?",
+    "hint": "Show the move",
+    "progress": "Line {{current}} of {{total}}",
+    "saveFailed": "An answer could not be saved."
+  },
+  "openingIdea": {
+    "title": "The idea",
+    "plan": "Plan:",
+    "structure": "Structure:",
+    "watch": "Watch out:",
+    "ask": "Ask the coach about this"
+  },
+  "traps": {
+    "title": "Opening traps",
+    "link": "Opening traps",
+    "intro": "Short lines where one natural-looking move loses at once. Set each trap yourself, then learn to step around it.",
+    "repertoire": "My repertoire",
+    "setBy": {
+      "white": "Set by White",
+      "black": "Set by Black"
+    },
+    "sides": {
+      "set": "Set it",
+      "avoid": "Avoid it"
+    },
+    "side": "Your side",
+    "play": "Play {{move}}.",
+    "critical": "Careful: the natural move here falls into the trap. Find a safe move.",
+    "notThis": "Not that one. Find the safe move.",
+    "showSafe": "Show the safe move",
+    "avoided": "Well done: {{move}} steps around the trap.",
+    "fell": "{{move}} falls into the trap. Watch the punishment.",
+    "done": "Trap sprung: that is the whole line.",
+    "idea": "The idea:",
+    "lesson": "The lesson:",
+    "again": "Try again",
+    "all": "All traps",
+    "askTitle": "Ask the coach about this trap",
+    "tryAnother": "Try another move",
+    "tryPrompt": "Play any move here instead: the engine answers and the coach says what it changes.",
+    "tryNext": "Your move: the engine answers each one.",
+    "triedQuestion": "What if I play {{move}} here instead? Does it hold, and what becomes of the trap?",
+    "engineThinking": "The engine is thinking…",
+    "engineFailed": "The engine is not available in this browser.",
+    "triedOver": "The game is over in this line.",
+    "backToLine": "Back to the line"
+  },
+  "book": {
+    "title": "Opening preparation",
+    "you": "You left your repertoire with {{move}} (you prepared {{prepared}}).",
+    "opponent": "Your opponent left your repertoire with {{move}} (you prepared {{prepared}}).",
+    "end": "Your preparation ended before {{move}}.",
+    "stayed": "The game stayed in your repertoire for every move checked.",
+    "theory": "{{move}} is played in {{percent}} % of Lichess games at your level.",
+    "rare": "{{move}} is rare at your level: out of theory.",
+    "drill": "Drill this",
+    "drilled": "Added to your review: this move comes back in about 10 minutes.",
+    "drillFailed": "The move could not be added to your review.",
+    "prepare": "Prepare a reply",
+    "games": {
+      "title": "In your games",
+      "none": "None of your recent games with this colour reach your repertoire yet.",
+      "count_one": "{{count}} game",
+      "count_other": "{{count}} games",
+      "average": "Your games leave it around move {{move}}.",
+      "allStayed": "Your games stay in it.",
+      "split": {
+        "you": "you left it: {{count}}",
+        "opponent": "opponent left it: {{count}}",
+        "end": "prep ended: {{count}}",
+        "stayed": "stayed in it: {{count}}"
+      }
+    }
   }
 }

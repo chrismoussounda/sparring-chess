@@ -1,4 +1,4 @@
-import { type CoachTone, type Language, localSan, type Score } from '@sparring/shared';
+import { type CoachTone, type Language, localSan, type Score, START_FEN } from '@sparring/shared';
 import type { PlacedPiece } from '@sparring/tactics';
 import type { MoveReport } from './report.js';
 import { numberedLine } from './san.js';
@@ -17,13 +17,14 @@ export interface PromptOptions {
 
 const TONES: Record<Language, Record<CoachTone, string>> = {
   en: {
-    encouraging: 'Be warm and encouraging; point out what went right before what went wrong.',
+    encouraging:
+      'Be warm and encouraging; about a played move, say what went right before what went wrong.',
     neutral: 'Be calm and factual.',
     strict: 'Be direct and demanding, like a strict club trainer, but never rude.',
   },
   fr: {
     encouraging:
-      'Sois chaleureux et encourageant ; souligne ce qui va bien avant ce qui ne va pas.',
+      'Sois chaleureux et encourageant ; sur un coup joué, souligne ce qui va bien avant ce qui ne va pas.',
     neutral: 'Reste calme et factuel.',
     strict: 'Sois direct et exigeant, comme un entraîneur de club sévère, mais jamais blessant.',
   },
@@ -43,6 +44,7 @@ const SYSTEM: Record<Language, (tone: string) => string> = {
       '- Give the idea a human can use, never just "the engine prefers".',
       '- Name squares as "the e4 square" or "on e4"; write moves in standard notation.',
       '- End with a short tip the player can reuse in future games.',
+      '- Start with the answer itself: never open with praise or filler such as "Good question", whatever the tone.',
       '- Plain text only: no markdown, no lists, no headings.',
     ].join('\n'),
   fr: (tone) =>
@@ -59,6 +61,7 @@ const SYSTEM: Record<Language, (tone: string) => string> = {
       '- Désigne les cases ainsi : « la case e4 » ou « en e4 » ; écris les coups en notation française (R, D, T, F, C).',
       '- Utilise les termes français : fourchette, clouage, enfilade, attaque à la découverte, pièce en prise…',
       '- Termine par un court conseil réutilisable dans tes prochaines parties.',
+      '- Commence directement par la réponse : jamais de compliment ni de formule creuse comme « Bonne question », quel que soit le ton.',
       '- Texte brut uniquement : pas de markdown, pas de listes, pas de titres.',
     ].join('\n'),
 };
@@ -205,39 +208,85 @@ export interface AskContext {
   /** Engine lines from `fen`, best first, in SAN with scores for the side to move. */
   lines: readonly { moves: readonly string[]; score: Score }[];
   /** Moves the player asked about, with the engine's answer to each. */
-  asked: readonly { move: string; reply: readonly string[]; score: Score }[];
+  asked: readonly {
+    move: string;
+    reply: readonly string[];
+    score: Score;
+    /** Set when the move is asked about an earlier position of the line, in place of `instead`. */
+    before?: string;
+    instead?: string;
+  }[];
   hanging: readonly PlacedPiece[];
   threats: readonly string[];
+  /** The opening card or trap the player is reading, with its line in SAN from the start. */
+  study?: { name: string; text: string; line: readonly string[]; player?: 'white' | 'black' };
 }
+
+const SIDES = {
+  en: { white: 'White', black: 'Black' },
+  fr: { white: 'Blancs', black: 'Noirs' },
+} as const;
 
 const ASK = {
   en: {
     history: 'Last moves',
     toMove: (side: string) => `${side} to move`,
-    lines: 'Engine lines (score for the side to move)',
-    asked: 'Moves the player asks about (score for the side to move)',
+    lines: 'Engine lines (the side that is better, and by how many pawns)',
+    asked: 'Moves the player asks about, with the best reply line and who is better after it',
+    instead: (move: string) => `instead of ${move}`,
     hanging: 'Pieces in danger',
     threats: 'Moves that attack something',
     question: 'Question',
+    study: 'What the player is studying',
+    studyLine: 'Its line',
+    player: (side: string) =>
+      `The player plays ${side}: give advice for ${side}, even when the other side is to move.`,
     task: 'Answer the question in at most 4 short sentences, using only these facts and lines. If the facts do not answer it, say so honestly.',
+    equal: 'equal',
+    mate: (side: string, n: number) => `${side} mates in ${n}`,
   },
   fr: {
     history: 'Derniers coups',
     toMove: (side: string) => `Au trait : ${side}`,
-    lines: 'Variantes du moteur (évaluation pour le camp au trait)',
-    asked: 'Coups demandés par le joueur (évaluation pour le camp au trait)',
+    lines: 'Variantes du moteur (le camp qui est mieux, et de combien de pions)',
+    asked: 'Coups demandés par le joueur, avec la meilleure suite et le camp qui est mieux ensuite',
+    instead: (move: string) => `au lieu de ${move}`,
     hanging: 'Pièces en danger',
     threats: 'Coups qui attaquent quelque chose',
     question: 'Question',
+    study: 'Ce que le joueur étudie',
+    studyLine: 'Sa ligne',
+    player: (side: string) =>
+      `Le joueur a les ${side} : conseille les ${side}, même quand l’autre camp est au trait.`,
     task: 'Réponds à la question en 4 phrases courtes au plus, avec seulement ces faits et ces variantes. Si les faits ne permettent pas de répondre, dis-le honnêtement.',
+    equal: 'égalité',
+    mate: (side: string, n: number) => `les ${side} matent en ${n}`,
   },
 } as const;
+
+const sideOf = (fen: string) => (fen.split(' ')[1] === 'w' ? 'white' : 'black');
+
+/**
+ * A score from `mover`'s side, named by the side that is better: the model misread bare
+ * side-to-move scores as being from the player's side.
+ */
+function sideScore(score: Score, mover: 'white' | 'black', lang: Language): string {
+  const a = ASK[lang];
+  const other = mover === 'white' ? 'black' : 'white';
+  if ('mate' in score) {
+    return a.mate(SIDES[lang][score.mate > 0 ? mover : other], Math.abs(score.mate));
+  }
+  const pawns = (Math.abs(score.cp) / 100).toFixed(1);
+  if (Number(pawns) === 0) return a.equal;
+  const ahead = SIDES[lang][score.cp > 0 ? mover : other];
+  return `${ahead} +${lang === 'fr' ? pawns.replace('.', ',') : pawns}`;
+}
 
 /** The facts of a position and the player's question, as the user message of "ask the coach". */
 export function askPrompt(context: AskContext, options: PromptOptions): string {
   const { lang } = options;
   const a = ASK[lang];
-  const side = context.fen.split(' ')[1] === 'w' ? 'white' : 'black';
+  const side = sideOf(context.fen);
   const lines = [
     LABELS[lang].player(options.rating),
     `FEN: ${context.fen}`,
@@ -247,26 +296,34 @@ export function askPrompt(context: AskContext, options: PromptOptions): string {
     `${a.lines}:`,
     ...context.lines.map(
       (line) =>
-        `- ${numberedLine(context.fen, line.moves, lang)} (${formatScore(line.score, lang)})`,
+        `- ${numberedLine(context.fen, line.moves, lang)} (${sideScore(line.score, side, lang)})`,
     ),
   ];
   if (context.asked.length > 0) {
     lines.push(
       `${a.asked}:`,
-      ...context.asked.map(
-        (m) =>
-          `- ${localSan(m.move, lang)} → ${m.reply.map((s) => localSan(s, lang)).join(' ')} (${formatScore(m.score, lang)})`,
-      ),
+      ...context.asked.map((m) => {
+        const move =
+          m.before && m.instead
+            ? `${numberedLine(m.before, [m.move], lang)} (${a.instead(numberedLine(m.before, [m.instead], lang))})`
+            : localSan(m.move, lang);
+        const score = sideScore(m.score, sideOf(m.before ?? context.fen), lang);
+        return `- ${move} → ${m.reply.map((s) => localSan(s, lang)).join(' ')} (${score})`;
+      }),
     );
   }
   lines.push(
     `${a.hanging}: ${pieces(context.hanging, lang)}`,
     `${a.threats}: ${context.threats.map((s) => localSan(s, lang)).join(', ') || LABELS[lang].none}`,
-    '',
-    `${a.question}: ${context.question}`,
-    '',
-    a.task,
   );
+  if (context.study) {
+    lines.push(
+      `${a.study}: ${context.study.name}. ${context.study.text}`,
+      `${a.studyLine}: ${numberedLine(START_FEN, context.study.line, lang)}`,
+    );
+    if (context.study.player) lines.push(a.player(SIDES[lang][context.study.player]));
+  }
+  lines.push('', `${a.question}: ${context.question}`, '', a.task);
   return lines.join('\n');
 }
 

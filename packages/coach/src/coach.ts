@@ -219,8 +219,9 @@ export class Coach {
     const allowed = [
       ...context.history,
       ...context.lines.flatMap((l) => l.moves),
-      ...context.asked.flatMap((m) => [m.move, ...m.reply]),
+      ...context.asked.flatMap((m) => [m.move, ...m.reply, ...(m.instead ? [m.instead] : [])]),
       ...context.threats,
+      ...(context.study?.line ?? []),
     ];
     const text = await this.generate(
       {
