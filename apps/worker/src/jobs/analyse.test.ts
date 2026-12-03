@@ -75,6 +75,30 @@ describe('analyseGame', () => {
     });
   });
 
+  it('keeps the explanation when the take-back position cannot be analysed', async () => {
+    const start = 'r1bqk2r/6pp/n1pb1pn1/pp2p3/4P3/P1N1BNP1/1PP2PBP/R2QR1K1 b kq - 1 12';
+    const pgn = `[FEN "${start}"]
+[SetUp "1"]
+
+12... O-O *`;
+    const byPosition: Record<string, EngineLine[]> = {
+      [start.split(' ')[0]!]: [{ moves: ['c8e6', 'd1e2'], score: { cp: -14 } }],
+      'r1bq1rk1/6pp/n1pb1pn1/pp2p3/4P3/P1N1BNP1/1PP2PBP/R2QR1K1': [
+        { moves: ['c3b5', 'd6c5', 'd1d8', 'f8d8', 'b5c7'], score: { cp: 163 } },
+      ],
+    };
+    const provider: LinesProvider = {
+      lines: async (fen) => {
+        const lines = byPosition[fen.split(' ')[0]!];
+        if (!lines) throw new EngineTimeoutError(60_000);
+        return lines;
+      },
+    };
+    const [row] = toRows('g1', await analyseGame(pgn, provider), 18);
+    expect(row?.explanation).toBeTruthy();
+    expect(row?.explanation).not.toHaveProperty('takeBack');
+  });
+
   it('asks the human model once for the whole game, a little above each mover', async () => {
     const asked: HumanPosition[][] = [];
     const analysis = await analyseGame(SCHOLAR, mateInOne, {

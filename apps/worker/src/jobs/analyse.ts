@@ -126,7 +126,10 @@ async function explanationOf(
   const start = lineStart(report, explanation);
   const take = takeBackOf(start.fen, explanation.line);
   if (!take) return explanation;
-  const takeBack = takeBackLine(take, await provider.lines(take.fen), start.score);
+  // The take-back is an extra: a failed lookup must not fail the whole game.
+  const lines = await provider.lines(take.fen).catch(() => null);
+  if (!lines) return explanation;
+  const takeBack = takeBackLine(take, lines, start.score);
   return takeBack ? { ...explanation, takeBack } : explanation;
 }
 
