@@ -88,7 +88,8 @@ export function explanationParts(
       { kind: 'takeBack', moves, from: 1, to: 2, firstPly },
       { kind: 'takeBack', moves, from: 2, to: moves.length, firstPly },
     );
-    template += ` ${t('explain.takeBack', { take: `${MARK}1${MARK}`, line: `${MARK}2${MARK}` })}`;
+    const key = line[0]!.includes('x') ? 'explain.takeBack' : 'explain.take';
+    template += ` ${t(key, { take: `${MARK}1${MARK}`, line: `${MARK}2${MARK}` })}`;
   }
   return template
     .split(MARK)

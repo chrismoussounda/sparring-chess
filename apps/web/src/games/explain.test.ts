@@ -77,6 +77,18 @@ describe('explanationText', () => {
     );
   });
 
+  it('does not call it taking back when the first move captured nothing', () => {
+    const e = {
+      kind: 'eval' as const,
+      line: ['e5', 'Nh7', 'Ne4'],
+      takeBack: ['Nxe5', 'Nxe5', 'Qc7', 'Bf4'],
+    };
+    expect(text(e, 19)).toContain('Taking with 10...Nxe5 fails to 11. Nxe5 Qc7 12. Bf4.');
+    expect(text(e, 19, 'fr')).toContain(
+      'Prendre par 10...Cxe5 ne marche pas : 11. Cxe5 Dc7 12. Ff4.',
+    );
+  });
+
   it('names the piece the reply wins', () => {
     const e = { kind: 'loses' as const, line: ['Rxd8', 'Kxd8', 'Nxa4'], pawns: 1 };
     expect(text({ ...e, piece: { type: 'p', square: 'a4' } }, 48)).toBe(
