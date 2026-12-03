@@ -94,6 +94,25 @@ describe('LichessExplorer', () => {
     expect(fake.calls).toHaveLength(3);
   });
 
+  it('runs live lookups before the scans waiting in the queue', async () => {
+    const fake = fakeLichess();
+    const { client } = explorer(fake);
+    const masters = { db: 'masters' as const, fen: afterE4 };
+    await Promise.all([
+      client.position({ db: 'lichess', fen: afterE4 }, { priority: 'low' }),
+      client.position({ db: 'lichess', fen: afterD4 }, { priority: 'low' }),
+      client.position({ db: 'masters', fen: afterD4 }, { priority: 'low' }),
+      client.position(masters),
+      client.position({ db: 'masters', fen: afterD4 }),
+    ]);
+    expect(fake.calls.map((c) => `${c.url.pathname} ${c.url.searchParams.get('fen')}`)).toEqual([
+      `/lichess ${afterE4}`,
+      `/masters ${afterE4}`,
+      `/masters ${afterD4}`,
+      `/lichess ${afterD4}`,
+    ]);
+  });
+
   it('waits a minute after a 429 before asking again', async () => {
     const fake = fakeLichess([429]);
     const { client, sleeps } = explorer(fake);

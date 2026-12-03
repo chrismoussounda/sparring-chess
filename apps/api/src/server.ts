@@ -79,7 +79,8 @@ const pitfalls: PitfallDeps = {
     repo: pitfallStore,
     explorer:
       lichessExplorer &&
-      (({ fen, rating }) => lichessExplorer.position({ db: 'lichess', fen, rating })),
+      (({ fen, rating }) =>
+        lichessExplorer.position({ db: 'lichess', fen, rating }, { priority: 'low' })),
     lines: pool && poolLines(pool, config.COACH_ANALYSIS_DEPTH, 'batch'),
     get log() {
       return app.log;
