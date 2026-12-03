@@ -29,4 +29,5 @@ export * from './scoutStyle.js';
 export * from './training.js';
 export * from './goals.js';
 export * from './progress.js';
+export * from './endgames.js';
 export * from './tablebase.js';
