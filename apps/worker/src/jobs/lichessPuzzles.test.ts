@@ -84,12 +84,13 @@ describe('importLichessPuzzles', () => {
     expect([...rows.keys()].sort()).toEqual(['p1', 'p3']);
   });
 
-  it('stops at the limit', async () => {
-    const { store, rows } = memoryStore();
+  it('stops at the limit and keeps the puzzles it did not reach', async () => {
+    const stale = parsePuzzle(line('old', 90, 900), puzzleColumns(HEADER), new Date(0))!;
+    const { store, rows } = memoryStore([stale]);
     const csv = [HEADER, line('p1', 90, 900), line('p2', 90, 900), line('p3', 90, 900)].join('\n');
     const result = await importLichessPuzzles({ store, log, fetch: serve(csv), limit: 2 });
-    expect(result.kept).toBe(2);
-    expect(rows.size).toBe(2);
+    expect(result).toMatchObject({ kept: 2, removed: 0 });
+    expect(rows.size).toBe(3);
   });
 
   it('keeps the old puzzles when the download fails', async () => {

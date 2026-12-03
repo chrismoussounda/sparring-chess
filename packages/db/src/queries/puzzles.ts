@@ -1,4 +1,16 @@
-import { and, arrayContains, asc, count, desc, eq, gte, lt, lte, sql } from 'drizzle-orm';
+import {
+  and,
+  arrayContains,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  lt,
+  lte,
+  notExists,
+  sql,
+} from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { puzzleAttempts } from '../schema/games.js';
 import { lichessPuzzleReviews, lichessPuzzles, puzzleRatings } from '../schema/puzzles.js';
@@ -7,7 +19,10 @@ export type LichessPuzzleRow = typeof lichessPuzzles.$inferInsert;
 
 export interface LichessPuzzleStore {
   save(rows: LichessPuzzleRow[]): Promise<void>;
-  /** Deletes the puzzles an import started at `importedAt` did not see; returns how many. */
+  /**
+   * Deletes the puzzles an import started at `importedAt` did not see, except those a player has
+   * tried: deleting them would cascade to their reviews and lose due puzzles. Returns how many.
+   */
   removeOlderThan(importedAt: Date): Promise<number>;
   count(): Promise<number>;
 }
@@ -37,7 +52,17 @@ export function lichessPuzzleStore(db: Db): LichessPuzzleStore {
     removeOlderThan: async (importedAt) => {
       const removed = await db
         .delete(lichessPuzzles)
-        .where(lt(lichessPuzzles.importedAt, importedAt))
+        .where(
+          and(
+            lt(lichessPuzzles.importedAt, importedAt),
+            notExists(
+              db
+                .select({ id: lichessPuzzleReviews.puzzleId })
+                .from(lichessPuzzleReviews)
+                .where(eq(lichessPuzzleReviews.puzzleId, lichessPuzzles.id)),
+            ),
+          ),
+        )
         .returning({ id: lichessPuzzles.id });
       return removed.length;
     },

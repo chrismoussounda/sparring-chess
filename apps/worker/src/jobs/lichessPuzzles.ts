@@ -125,7 +125,8 @@ export async function importLichessPuzzles({
   } finally {
     await body.cancel().catch(() => {});
   }
-  const removed = await store.removeOlderThan(importedAt);
+  // A partial import did not see every puzzle, so it must not remove the rest.
+  const removed = kept < limit ? await store.removeOlderThan(importedAt) : 0;
   log.info({ read, kept, removed }, 'Lichess puzzles imported');
   return { read, kept, removed };
 }
