@@ -162,6 +162,13 @@
       "when": 1796295100892,
       "tag": "0022_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796313821872,
+      "tag": "0023_goals_one_active_per_kind",
+      "breakpoints": true
     }
   ]
 }

@@ -39,7 +39,7 @@ export interface GoalRepo {
   create(
     playerId: string,
     goal: { kind: GoalKindValue; target: number; params: unknown },
-  ): Promise<GoalRow>;
+  ): Promise<GoalRow | null>;
   /** False when the goal is not the player's. */
   remove(playerId: string, id: string): Promise<boolean>;
   achieve(id: string, at: Date): Promise<void>;
@@ -86,8 +86,9 @@ export function goalRepo(db: Db): GoalRepo {
       const [row] = await db
         .insert(goals)
         .values({ playerId, ...goal })
+        .onConflictDoNothing()
         .returning(goalColumns);
-      return row!;
+      return row ?? null;
     },
     async remove(playerId, id) {
       const rows = await db

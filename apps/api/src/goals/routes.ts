@@ -149,9 +149,8 @@ export const goalRoutes: FastifyPluginAsync<GoalDeps> = async (app, deps) => {
     if (active.length >= MAX_ACTIVE_GOALS) {
       return reply.code(409).send({ error: 'too many goals' });
     }
-    if (active.some((g) => g.kind === body.data.kind)) {
-      return reply.code(409).send({ error: 'a goal of this kind is already set' });
-    }
+    const sameKind = () => reply.code(409).send({ error: 'a goal of this kind is already set' });
+    if (active.some((g) => g.kind === body.data.kind)) return sameKind();
     const goal = body.data;
     let params: GoalParams = {};
     if (goal.kind === 'rating') {
@@ -160,7 +159,9 @@ export const goalRoutes: FastifyPluginAsync<GoalDeps> = async (app, deps) => {
     } else if (goal.kind === 'fix-mistakes') {
       params = { start: (await repo.families(playerId)).fixed };
     }
+    // A request racing this one may have set the same kind since the check above.
     const row = await repo.create(playerId, { kind: goal.kind, target: goal.target, params });
+    if (!row) return sameKind();
     return reply.code(201).send(await viewOf(playerId, row, at));
   });
 

@@ -22,6 +22,9 @@ function memoryGoals() {
     list: async (playerId, since) =>
       rows.filter((g) => g.playerId === playerId && (!g.achievedAt || g.achievedAt >= since)),
     async create(playerId, goal) {
+      if (rows.some((g) => g.playerId === playerId && g.kind === goal.kind && !g.achievedAt)) {
+        return null;
+      }
       const id = `00000000-0000-4000-8000-${String(next++).padStart(12, '0')}`;
       const row = { id, playerId, ...goal, createdAt: clock.now, achievedAt: null };
       rows.push(row);
@@ -169,6 +172,16 @@ describe('goal routes', () => {
     expect((await create({ kind: 'puzzles-week', target: 30 })).statusCode).toBe(201);
     expect((await create({ kind: 'accuracy', target: 80 })).statusCode).toBe(201);
     expect((await create({ kind: 'fix-mistakes', target: 3 })).statusCode).toBe(409);
+  });
+
+  it('sets one goal when the same kind is sent twice at once', async () => {
+    const { create, list } = await setup();
+    const codes = await Promise.all([
+      create({ kind: 'puzzles-week', target: 30 }),
+      create({ kind: 'puzzles-week', target: 30 }),
+    ]);
+    expect(codes.map((res) => res.statusCode).sort()).toEqual([201, 409]);
+    expect((await list()).goals).toHaveLength(1);
   });
 
   it('suggests goals for the kinds left while fewer than three are set', async () => {
