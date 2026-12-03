@@ -1,4 +1,7 @@
+import { z } from 'zod';
 import type { TimeClass } from './games/record.js';
+import { chessUsernameSchema } from './players.js';
+import type { ScoutReport } from './scoutReport.js';
 
 export const SCOUT_SOURCES = ['chesscom', 'lichess'] as const;
 export type ScoutSource = (typeof SCOUT_SOURCES)[number];
@@ -41,4 +44,27 @@ export function scoutAction(
   if (current.status !== 'ready') return null;
   if (scoutIsStale(current.builtAt, now)) return 'fetch';
   return deeperScout(current.depth, depth) !== current.depth ? 'analyse' : null;
+}
+
+export const scoutRequestSchema = z.object({
+  source: z.enum(SCOUT_SOURCES),
+  username: chessUsernameSchema,
+  depth: z.enum(SCOUT_DEPTHS),
+});
+export type ScoutRequest = z.input<typeof scoutRequestSchema>;
+
+export interface ScoutView {
+  id: string;
+  source: ScoutSource;
+  username: string;
+  displayName: string | null;
+  depth: ScoutDepth;
+  status: ScoutStatus;
+  /** `not-found` when the site has no such player. */
+  error: string | null;
+  ratings: ScoutRatings;
+  games: number;
+  builtAt: string | null;
+  /** With the viewer's own record against them when they sent their device token. */
+  report: ScoutReport | null;
 }
