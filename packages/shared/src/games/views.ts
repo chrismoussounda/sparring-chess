@@ -5,6 +5,7 @@ import { coachToneSchema } from '../coach/settings.js';
 import type { Phase } from '../chess/structure.js';
 import type { MoveClass } from '../eval/classify.js';
 import { WEAKNESS_KINDS, type PlayerProfile, type Weakness } from '../profile.js';
+import { PUZZLE_THEMES, type PuzzleTheme } from '../lichessPuzzles.js';
 import type { PuzzleGoal, PuzzleMove } from '../puzzles.js';
 import { SUPPORTED_LANGUAGES, type Language } from '../i18n.js';
 import type { GameSource } from './record.js';
@@ -124,16 +125,25 @@ export interface GameDetail extends Omit<GameListItem, 'mistakes'> {
   mistakes: MistakeView[];
 }
 
-/** A mistake from the player's own games, or a chance they missed against Sparring. */
-export type PuzzleSource = 'mistake' | 'chance';
+/** A mistake from the player's own games, a chance they missed against Sparring, or a Lichess puzzle. */
+export type PuzzleSource = 'mistake' | 'chance' | 'lichess';
+
+export interface LichessPuzzleInfo {
+  rating: number;
+  plays: number;
+  /** The player's puzzle rating before this puzzle. */
+  playerRating: number;
+}
 
 export interface PuzzleView {
   id: string;
   source: PuzzleSource;
-  /** Null for a chance: sparring games are not stored. */
+  /** Null for a chance (sparring games are not stored) and a Lichess puzzle. */
   gameId: string | null;
   ply: number;
   fen: string;
+  /** The opponent's move that led to `fen`, when it is known. */
+  lastMove?: string;
   /** The engine's line from the puzzle position; the player plays the even indexes. */
   line: string[];
   /** Candidate moves at each of the player's turns, to accept moves that keep the result. */
@@ -152,6 +162,7 @@ export interface PuzzleView {
   timesFixed: number;
   opponent: string;
   playedAt: string;
+  lichess?: LichessPuzzleInfo;
 }
 
 export const puzzleAttemptSchema = z.object({
@@ -183,6 +194,8 @@ export interface PuzzleSessionView {
   attempts: PuzzleSessionItem[];
   /** Seen puzzles due now, and puzzles never tried yet. */
   waiting: { review: number; unseen: number };
+  /** Lichess puzzles can fill another session, whatever is waiting. */
+  lichess: boolean;
 }
 
 export interface ProfileResponse {
@@ -219,6 +232,8 @@ export type WeaknessRef = z.infer<typeof weaknessRefSchema>;
 export const puzzleNextQuerySchema = z.object({
   kind: z.enum(WEAKNESS_KINDS).optional(),
   key: z.string().max(300).default(''),
+  /** Only Lichess puzzles of this theme. */
+  theme: z.enum(PUZZLE_THEMES as [PuzzleTheme, ...PuzzleTheme[]]).optional(),
 });
 
 export interface WeaknessPosition {
