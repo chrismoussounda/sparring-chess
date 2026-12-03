@@ -1215,23 +1215,23 @@
     "failed": "Le programme du jour n’a pas pu être chargé.",
     "loading": "Chargement du programme du jour…",
     "items": {
-      "build": "Commencez votre répertoire d’ouvertures",
-      "drill_one": "Révisez {{count}} coup de vos ouvertures avec les {{color}}",
-      "drill_other": "Révisez {{count}} coups de vos ouvertures avec les {{color}}",
-      "puzzles_one": "Résolvez {{count}} exercice",
-      "puzzles_other": "Résolvez {{count}} exercices",
-      "revenge": "Jouez une partie qui ramène une de vos erreurs",
-      "game": "Jouez une partie contre le robot, avec des occasions à saisir",
-      "gameTheme": "Jouez une partie contre le robot et guettez les occasions ({{theme}})",
-      "review": "Revoyez votre partie contre {{opponent}} ({{date}})"
+      "build": "Commence ton répertoire d’ouvertures",
+      "drill_one": "Révise {{count}} coup de tes ouvertures avec les {{color}}",
+      "drill_other": "Révise {{count}} coups de tes ouvertures avec les {{color}}",
+      "puzzles_one": "Résous {{count}} exercice",
+      "puzzles_other": "Résous {{count}} exercices",
+      "revenge": "Joue une partie qui ramène une de tes erreurs",
+      "game": "Joue une partie contre le robot, avec des occasions à saisir",
+      "gameTheme": "Joue une partie contre le robot et guette les occasions ({{theme}})",
+      "review": "Revois ta partie contre {{opponent}} ({{date}})"
     }
   },
   "streak": {
     "days_one": "jour",
     "days_other": "jours",
     "todayDone": "Aujourd’hui compte. À demain !",
-    "keepIt": "Entraînez-vous aujourd’hui pour garder votre série.",
-    "start": "Entraînez-vous aujourd’hui pour lancer une série.",
+    "keepIt": "Entraîne-toi aujourd’hui pour garder ta série.",
+    "start": "Entraîne-toi aujourd’hui pour lancer une série.",
     "best_one": "Record : {{count}} jour",
     "best_other": "Record : {{count}} jours",
     "freezeLeft": "le joker de la semaine est encore là",
@@ -1242,15 +1242,15 @@
       "full": "Tout le programme"
     },
     "rules": {
-      "any": "Une journée compte dès que vous terminez un entraînement.",
+      "any": "Une journée compte dès que tu termines un entraînement.",
       "full": "Une journée compte quand tout le programme du jour est fait."
     }
   },
   "goals": {
     "title": "Objectifs",
     "count": "{{count}} sur {{max}}",
-    "none": "Aucun objectif pour l’instant. Choisissez-en un ci-dessous.",
-    "suggested": "Suggérés pour vous",
+    "none": "Aucun objectif pour l’instant. Choisis-en un ci-dessous.",
+    "suggested": "Suggérés pour toi",
     "failed": "Les objectifs n’ont pas pu être chargés ou enregistrés.",
     "remove": "Retirer",
     "hide": "Masquer",
@@ -1276,16 +1276,16 @@
     },
     "waiting": {
       "rating": "Pas encore de partie classée à cette cadence.",
-      "clean-games": "En attente de votre prochaine partie analysée.",
+      "clean-games": "En attente de ta prochaine partie analysée.",
       "puzzles-week": "Aucun exercice résolu cette semaine.",
-      "accuracy": "Il faut 5 parties analysées depuis que vous l’avez fixé.",
+      "accuracy": "Il faut 5 parties analysées depuis que tu l’as fixé.",
       "fix-mistakes": "Aucune erreur corrigée pour l’instant."
     },
     "now": {
       "rating": "Actuellement {{current}}, objectif {{target}}",
       "clean-games": "{{current}} sur {{target}} pour l’instant",
       "puzzles-week": "{{current}} sur {{target}} cette semaine",
-      "accuracy": "Actuellement {{current}} % sur vos dernières parties",
+      "accuracy": "Actuellement {{current}} % sur tes dernières parties",
       "fix-mistakes": "{{current}} sur {{target}} corrigées"
     }
   },
