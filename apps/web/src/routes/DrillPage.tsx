@@ -20,6 +20,7 @@ import { IdeaCard } from '../openings/IdeaCard.js';
 import { ideaOnLine, lineText, walkLine } from '../openings/tree.js';
 import { useDevice } from '../players/device.js';
 import { Say } from '../voice/Say.js';
+import { sentences } from '../voice/spoken.js';
 
 const AUTO_MS = 450;
 const NEXT_LINE_MS = 900;
@@ -198,6 +199,15 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
       <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
         {header}
         <h2 className="text-lg font-semibold">{t('drill.summary.title')}</h2>
+        <Say
+          channel="summary"
+          text={sentences([
+            t('drill.summary.title'),
+            t('drill.summary.clean', { count: tally.clean }),
+            mode === 'review' && t('drill.summary.hinted', { count: tally.hinted }),
+            mode === 'review' && t('drill.summary.missed', { count: tally.missed }),
+          ])}
+        />
         <ul className="text-sm">
           <li>{t('drill.summary.clean', { count: tally.clean })}</li>
           {mode === 'review' && <li>{t('drill.summary.hinted', { count: tally.hinted })}</li>}
