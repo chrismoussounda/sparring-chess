@@ -1112,5 +1112,86 @@
     "found_one": "Tu as trouvé {{found}} réponse forcée sur {{count}}.",
     "found_other": "Tu as trouvé {{found}} réponses forcées sur {{count}}.",
     "none": "Aucune réponse forcée : ça a l’air sûr."
+  },
+  "scout": {
+    "title": "Étudier un joueur",
+    "intro": "Lis les dernières parties d’un adversaire avant de l’affronter : ses ouvertures, ses habitudes, sa gestion du temps. Puis joue contre un bot qui joue comme lui.",
+    "site": "Site",
+    "username": "Son pseudo",
+    "usernamePlaceholder": "par ex. hikaru",
+    "depth": "Profondeur",
+    "depths": {
+      "quick": "Rapide",
+      "standard": "Standard",
+      "deep": "Approfondie"
+    },
+    "depthHints": {
+      "quick": "Ses 300 dernières parties, sans moteur. Prête en une ou deux minutes.",
+      "standard": "Le moteur passe aussi sur ses 30 dernières parties. Quelques minutes.",
+      "deep": "Analyse complète de ses 50 dernières parties : gaffes et moments où ça se gâte. Environ une heure."
+    },
+    "depthNames": {
+      "quick": "Étude rapide",
+      "standard": "Étude standard",
+      "deep": "Étude approfondie"
+    },
+    "submit": "Étudier",
+    "invalid": "Saisis un pseudo valide.",
+    "requestFailed": "Impossible de lancer l’étude. Réessaie.",
+    "needDevice": "Ajoute d’abord ton propre pseudo : les études sont liées à ton appareil.",
+    "status": {
+      "queued": "En attente…",
+      "fetching": "Téléchargement de ses parties…",
+      "analysing": "Le moteur analyse ses parties…"
+    },
+    "notFound": "Aucun joueur {{username}} sur {{source}}.",
+    "failed": "L’étude a échoué. Réessaie.",
+    "retry": "Réessayer",
+    "games_one": "{{count}} partie",
+    "games_other": "{{count}} parties",
+    "builtAt": "mise à jour le {{date}}",
+    "openings": "Ouvertures",
+    "asWhite": "Avec les Blancs",
+    "asBlack": "Avec les Noirs",
+    "openingRow": "{{share}} % des parties · {{score}} % des points",
+    "noOpenings": "Pas assez de parties avec cette couleur.",
+    "expect": "À quoi t’attendre",
+    "noItems": "Rien de marquant pour l’instant. Une étude plus poussée en trouvera peut-être plus.",
+    "deeper": "Aller plus loin",
+    "play": "Jouer contre son bot",
+    "playHint": "Un bot joue ses ouvertures, son style et sa gestion du temps, à son niveau.",
+    "another": "Étudier un autre joueur",
+    "unknown": "Cette étude n’existe pas.",
+    "loadFailed": "Impossible de charger cette étude.",
+    "with": {
+      "white": "avec les Blancs",
+      "black": "avec les Noirs"
+    },
+    "items": {
+      "firstMove": "Avec les Blancs, {{name}} ouvre par {{san}} dans {{share}} % des parties et marque {{score}} % des points.",
+      "reply": "Contre {{against}}, {{name}} répond {{san}} dans {{share}} % des parties.",
+      "replyNamed": "Contre {{against}}, {{name}} répond {{san}} dans {{share}} % des parties (surtout : {{opening}}).",
+      "weakOpening": "Point faible : {{opening}} {{with}}, seulement {{score}} % des points sur {{games}} parties.",
+      "strongOpening": "Point fort : {{opening}} {{with}}, {{score}} % des points sur {{games}} parties.",
+      "losesIn": {
+        "opening": "{{name}} fait surtout ses grosses erreurs dans l’ouverture ({{share}} %).",
+        "middlegame": "{{name}} fait surtout ses grosses erreurs au milieu de partie ({{share}} %).",
+        "endgame": "{{name}} fait surtout ses grosses erreurs en finale ({{share}} %)."
+      },
+      "blunders": "{{name}} fait en moyenne {{perGame}} gaffes par partie ({{games}} parties vérifiées par le moteur).",
+      "clock": "{{name}} passe {{opening}} % de son temps dans l’ouverture, {{middlegame}} % au milieu de partie et {{endgame}} % en finale.",
+      "timeTrouble": "{{name}} passe sous un dixième de son temps dans {{share}} % des parties : fais durer la partie.",
+      "timeouts": "{{name}} perd au temps dans {{share}} % de ses défaites ({{count}}).",
+      "capturesMore": "{{name}} prend et fait échec plus que ses adversaires : attends-toi à du jeu tranchant.",
+      "capturesLess": "{{name}} prend et fait échec moins que ses adversaires : attends-toi à une partie calme.",
+      "queensOff": "{{name}} échange les dames avant le 20e coup dans {{share}} % des parties.",
+      "tradesMore": "{{name}} échange volontiers les pièces.",
+      "tradesLess": "{{name}} évite les échanges de pièces.",
+      "castling": {
+        "queenside": "{{name}} roque côté dame dans {{share}} % des parties.",
+        "none": "{{name}} ne roque pas dans {{share}} % des parties."
+      },
+      "record": "Ton bilan contre {{name}} : victoires {{wins}}, nulles {{draws}}, défaites {{losses}}."
+    }
   }
 }

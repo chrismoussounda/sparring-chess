@@ -1,9 +1,11 @@
 import {
   isPuzzleTheme,
   isValidFen,
+  SCOUT_SOURCES,
   type DrillMode,
   type PuzzleTheme,
   type RepertoireColor,
+  type ScoutSource,
   type WeaknessKind,
 } from '@sparring/shared';
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
@@ -17,6 +19,8 @@ import { isWeaknessKind } from './players/weakness.js';
 import type { TrapSide } from './openings/trap.js';
 import { PlayPage } from './routes/PlayPage.js';
 import { PuzzlesPage } from './routes/PuzzlesPage.js';
+import { ScoutPage } from './routes/ScoutPage.js';
+import { ScoutReportPage } from './routes/ScoutReportPage.js';
 import { TrapsPage } from './routes/TrapsPage.js';
 import { WeaknessPage } from './routes/WeaknessPage.js';
 
@@ -109,6 +113,20 @@ const routeTree = rootRoute.addChildren([
           ? { kind: search.kind, key: typeof search.key === 'string' ? search.key : '' }
           : {},
   }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/scout',
+    component: ScoutPage,
+    validateSearch: (
+      search: Record<string, unknown>,
+    ): { source?: ScoutSource; username?: string } => ({
+      ...(SCOUT_SOURCES.includes(search.source as ScoutSource) && {
+        source: search.source as ScoutSource,
+      }),
+      ...(typeof search.username === 'string' && { username: search.username.slice(0, 50) }),
+    }),
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/scout/$id', component: ScoutReportPage }),
 ]);
 
 export const router = createRouter({ routeTree });

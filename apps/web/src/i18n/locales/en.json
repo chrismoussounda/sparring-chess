@@ -1112,5 +1112,86 @@
     "found_one": "You found {{found}} of {{count}} forcing replies.",
     "found_other": "You found {{found}} of {{count}} forcing replies.",
     "none": "No forcing reply: it looks safe."
+  },
+  "scout": {
+    "title": "Scout a player",
+    "intro": "Read an opponent’s recent games before you meet them: their openings, their habits, their clock. Then play a bot that plays like them.",
+    "site": "Site",
+    "username": "Their username",
+    "usernamePlaceholder": "e.g. hikaru",
+    "depth": "How deep",
+    "depths": {
+      "quick": "Quick",
+      "standard": "Standard",
+      "deep": "Deep"
+    },
+    "depthHints": {
+      "quick": "Their last 300 games, no engine. Ready in a minute or two.",
+      "standard": "Also runs the engine on their 30 latest games. A few minutes.",
+      "deep": "Full analysis of their 50 latest games: blunders and where they go wrong. About an hour."
+    },
+    "depthNames": {
+      "quick": "Quick scout",
+      "standard": "Standard scout",
+      "deep": "Deep scout"
+    },
+    "submit": "Scout",
+    "invalid": "Enter a valid username.",
+    "requestFailed": "Could not start the scout. Try again.",
+    "needDevice": "Add your own username first: scouts are tied to your device.",
+    "status": {
+      "queued": "Waiting to start…",
+      "fetching": "Downloading their games…",
+      "analysing": "Running the engine on their games…"
+    },
+    "notFound": "{{source}} has no player called {{username}}.",
+    "failed": "The scout failed. Try again.",
+    "retry": "Try again",
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "builtAt": "updated {{date}}",
+    "openings": "Openings",
+    "asWhite": "As White",
+    "asBlack": "As Black",
+    "openingRow": "{{share}}% of games · scores {{score}}%",
+    "noOpenings": "Not enough games with this colour.",
+    "expect": "What to expect",
+    "noItems": "Nothing stands out yet. A deeper scout may find more.",
+    "deeper": "Go deeper",
+    "play": "Play their bot",
+    "playHint": "A bot plays their openings, their style and their clock, at their rating.",
+    "another": "Scout another player",
+    "unknown": "This scout does not exist.",
+    "loadFailed": "Could not load this scout.",
+    "with": {
+      "white": "with White",
+      "black": "with Black"
+    },
+    "items": {
+      "firstMove": "As White, {{name}} opens {{san}} in {{share}}% of games and scores {{score}}%.",
+      "reply": "Against {{against}}, {{name}} answers {{san}} in {{share}}% of games.",
+      "replyNamed": "Against {{against}}, {{name}} answers {{san}} in {{share}}% of games (mostly: {{opening}}).",
+      "weakOpening": "Weak spot: {{opening}} {{with}}, only {{score}}% over {{games}} games.",
+      "strongOpening": "Strong spot: {{opening}} {{with}}, {{score}}% over {{games}} games.",
+      "losesIn": {
+        "opening": "Most of {{name}}’s big mistakes come in the opening ({{share}}%).",
+        "middlegame": "Most of {{name}}’s big mistakes come in the middlegame ({{share}}%).",
+        "endgame": "Most of {{name}}’s big mistakes come in the endgame ({{share}}%)."
+      },
+      "blunders": "{{name}} blunders {{perGame}} times per game on average ({{games}} games checked by the engine).",
+      "clock": "{{name}} spends {{opening}}% of their time in the opening, {{middlegame}}% in the middlegame and {{endgame}}% in the endgame.",
+      "timeTrouble": "{{name}} drops under a tenth of their clock in {{share}}% of games: keep the game going.",
+      "timeouts": "{{share}}% of {{name}}’s losses are on time ({{count}}).",
+      "capturesMore": "{{name}} captures and checks more than their opponents: expect sharp play.",
+      "capturesLess": "{{name}} captures and checks less than their opponents: expect a quiet game.",
+      "queensOff": "{{name}} trades queens before move 20 in {{share}}% of games.",
+      "tradesMore": "{{name}} trades pieces readily.",
+      "tradesLess": "{{name}} avoids trading pieces.",
+      "castling": {
+        "queenside": "{{name}} castles queenside in {{share}}% of games.",
+        "none": "{{name}} does not castle in {{share}}% of games."
+      },
+      "record": "Your record against {{name}}: wins {{wins}}, draws {{draws}}, losses {{losses}}."
+    }
   }
 }
