@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { progressTrend, ratingSeries, rollingMean, type ProgressGame } from './progress.js';
+import {
+  accuracyTrend,
+  progressTrend,
+  ratingSeries,
+  rollingMean,
+  type ProgressGame,
+} from './progress.js';
 
 let n = 0;
 const game = (over: Partial<ProgressGame> = {}): ProgressGame => ({
@@ -73,5 +79,17 @@ describe('progressTrend', () => {
     ];
     expect(progressTrend(games, now)?.accuracy).toEqual({ recent: 80, before: 70 });
     expect(progressTrend(games.slice(0, 3), now)?.accuracy).toEqual({ recent: 50, before: null });
+  });
+});
+
+describe('accuracyTrend', () => {
+  it('reads unrated games too', () => {
+    const games = [
+      game({ source: 'pgn', rating: null, accuracy: 60 }),
+      game({ source: 'app', rating: null, accuracy: null }),
+      game({ source: 'app', rating: null, accuracy: 80 }),
+    ];
+    expect(accuracyTrend(games)).toEqual({ recent: 70, before: null });
+    expect(accuracyTrend([game({ accuracy: null })])).toBeNull();
   });
 });

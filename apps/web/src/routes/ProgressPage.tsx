@@ -1,5 +1,6 @@
 import {
   ACCURACY_WINDOW,
+  accuracyTrend,
   progressTrend,
   ratingSeries,
   rollingMean,
@@ -69,6 +70,7 @@ function ProgressContent({ data }: { data: ProgressResponse }) {
   const current = series.find((s) => seriesKey(s) === picked) ?? series[0] ?? null;
   const games = current ? data.games.filter((g) => g.timeClass === current.timeClass) : data.games;
   const trend = progressTrend(games, new Date());
+  const accuracy = accuracyTrend(games);
   const short = (at: string | number) =>
     new Date(at).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' });
   const withYear = (at: number) =>
@@ -102,15 +104,17 @@ function ProgressContent({ data }: { data: ProgressResponse }) {
         <Tile
           label={current ? seriesName(current) : t('progress.rating')}
           value={trend ? String(trend.rating) : '—'}
-          detail={changeText(t, trend?.change ?? null)}
+          detail={trend ? changeText(t, trend.change) : t('progress.noRated')}
         />
         <Tile
           label={t('progress.accuracy')}
-          value={trend?.accuracy ? percent(trend.accuracy.recent, 1) : '—'}
+          value={accuracy ? percent(accuracy.recent, 1) : '—'}
           detail={
-            trend?.accuracy?.before != null
-              ? t('progress.accuracyBefore', { value: num(trend.accuracy.before, 1) })
-              : t('progress.accuracyRecent')
+            !accuracy
+              ? t('progress.noAccuracy')
+              : accuracy.before !== null
+                ? t('progress.accuracyBefore', { value: num(accuracy.before, 1) })
+                : t('progress.accuracyRecent')
           }
         />
         <Tile
@@ -125,7 +129,7 @@ function ProgressContent({ data }: { data: ProgressResponse }) {
         <Tile
           label={t('progress.timeTrouble')}
           value={data.timeTrouble ? percent(data.timeTrouble.share * 100, 0) : '—'}
-          detail={t('progress.timeTroubleShare')}
+          detail={data.timeTrouble ? t('progress.timeTroubleShare') : t('progress.noTimeTrouble')}
         />
       </div>
 

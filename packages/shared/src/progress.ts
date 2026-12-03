@@ -85,17 +85,20 @@ export function progressTrend(games: ProgressGame[], now: Date): ProgressTrend |
   const last = series.points.at(-1)!;
   const since = now.getTime() - PROGRESS_TREND_DAYS * 86_400_000;
   const before = series.points.filter((p) => Date.parse(p.at) < since).at(-1);
-  const accuracies = games.flatMap((g) =>
-    g.accuracy === null || g.timeClass !== series.timeClass ? [] : [g.accuracy],
-  );
-  const recent = accuracies.slice(-ACCURACY_WINDOW);
-  const earlier = accuracies.slice(-2 * ACCURACY_WINDOW, -ACCURACY_WINDOW);
   return {
     series,
     rating: last.rating,
     change: before ? last.rating - before.rating : null,
-    accuracy: recent.length
-      ? { recent: mean(recent), before: earlier.length ? mean(earlier) : null }
-      : null,
+    accuracy: accuracyTrend(games.filter((g) => g.timeClass === series.timeClass)),
   };
+}
+
+/** Mean accuracy of the last {@link ACCURACY_WINDOW} analysed games, and of the ones before. */
+export function accuracyTrend(games: ProgressGame[]): ProgressTrend['accuracy'] {
+  const accuracies = games.flatMap((g) => (g.accuracy === null ? [] : [g.accuracy]));
+  const recent = accuracies.slice(-ACCURACY_WINDOW);
+  const earlier = accuracies.slice(-2 * ACCURACY_WINDOW, -ACCURACY_WINDOW);
+  return recent.length
+    ? { recent: mean(recent), before: earlier.length ? mean(earlier) : null }
+    : null;
 }
