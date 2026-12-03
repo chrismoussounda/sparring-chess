@@ -1,0 +1,142 @@
+import { START_FEN } from '@sparring/shared';
+import { describe, expect, it } from 'vitest';
+import { parseVoiceCommand, parseVoiceMove } from './parse.js';
+
+const sans = (transcript: string, lang: 'en' | 'fr', fen = START_FEN) =>
+  parseVoiceMove(transcript, lang, fen).map((m) => m.san);
+
+const ITALIAN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
+const TWO_KNIGHTS = 'k7/8/8/8/8/8/8/1N1N3K w - - 0 1';
+const PROMOTE = '8/4P2k/8/8/8/8/8/K7 w - - 0 1';
+const CAPTURES = 'rnbqkbnr/ppp1pppp/8/3p4/2P1P3/8/PP1P1PPP/RNBQKBNR w KQkq - 0 3';
+const BOTH_CASTLES = 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1';
+
+describe('parseVoiceMove', () => {
+  it('reads pawn moves in the forms recognisers give', () => {
+    for (const said of [
+      'e4',
+      'E4',
+      'e 4',
+      'e four',
+      'echo four',
+      'pawn e4',
+      'pawn to e4',
+      'e2 e4',
+    ]) {
+      expect(sans(said, 'en'), said).toEqual(['e4']);
+    }
+    for (const said of ['e4', 'e quatre', 'pion e4', 'pion en e4', 'e2 e4']) {
+      expect(sans(said, 'fr'), said).toEqual(['e4']);
+    }
+  });
+
+  it('reads piece moves with their names and common mishearings', () => {
+    for (const said of ['knight f3', 'knight to f3', 'night to f3', 'Nf3', 'knight to f three']) {
+      expect(sans(said, 'en'), said).toEqual(['Nf3']);
+    }
+    for (const said of ['cavalier f3', 'cavalier en f3', 'cavalier f trois', 'cheval f3']) {
+      expect(sans(said, 'fr'), said).toEqual(['Nf3']);
+    }
+  });
+
+  it('reads "to" and "for" as ranks only right after a file', () => {
+    expect(sans('knight to c3', 'en')).toEqual(['Nc3']);
+    expect(sans('d to', 'en', '8/8/8/8/8/8/3P4/K6k b - - 0 1')).toEqual([]);
+    expect(sans('a for', 'en')).toEqual(['a4']);
+  });
+
+  it('reads captures, and pawn captures by their file', () => {
+    expect(sans('e takes d5', 'en', CAPTURES)).toEqual(['exd5']);
+    expect(sans('c takes d5', 'en', CAPTURES)).toEqual(['cxd5']);
+    expect(sans('takes d5', 'en', CAPTURES).sort()).toEqual(['cxd5', 'exd5']);
+    expect(sans('e prend d5', 'fr', CAPTURES)).toEqual(['exd5']);
+    expect(sans('exd5', 'fr', CAPTURES)).toEqual(['exd5']);
+  });
+
+  it('offers a choice when two pieces can go to the square, and reads disambiguation', () => {
+    expect(sans('knight c3', 'en', TWO_KNIGHTS)).toEqual(['Nbc3', 'Ndc3']);
+    expect(sans('knight b c3', 'en', TWO_KNIGHTS)).toEqual(['Nbc3']);
+    expect(sans('knight d to c3', 'en', TWO_KNIGHTS)).toEqual(['Ndc3']);
+    expect(sans('cavalier d c3', 'fr', TWO_KNIGHTS)).toEqual(['Ndc3']);
+    expect(sans('knight b1 c3', 'en', TWO_KNIGHTS)).toEqual(['Nbc3']);
+  });
+
+  it('reads castling', () => {
+    for (const said of [
+      'castle',
+      'castles',
+      'castle kingside',
+      'castles short',
+      'short castle',
+      'O-O',
+    ]) {
+      expect(sans(said, 'en', ITALIAN), said).toEqual(['O-O']);
+    }
+    for (const said of ['roque', 'petit roque'])
+      expect(sans(said, 'fr', ITALIAN), said).toEqual(['O-O']);
+    expect(sans('castle queenside', 'en', BOTH_CASTLES)).toEqual(['O-O-O']);
+    expect(sans('long castle', 'en', BOTH_CASTLES)).toEqual(['O-O-O']);
+    expect(sans('grand roque', 'fr', BOTH_CASTLES)).toEqual(['O-O-O']);
+    expect(sans('castle', 'en', BOTH_CASTLES)).toEqual(['O-O', 'O-O-O']);
+    expect(sans('castle', 'en', START_FEN)).toEqual([]);
+  });
+
+  it('reads the promotion piece, and offers all four when it was not said', () => {
+    expect(sans('e8 queen', 'en', PROMOTE)).toEqual(['e8=Q']);
+    expect(sans('e8 promotes to knight', 'en', PROMOTE)).toEqual(['e8=N']);
+    expect(sans('e8 dame', 'fr', PROMOTE)).toEqual(['e8=Q']);
+    expect(sans('e8 promotion tour', 'fr', PROMOTE)).toEqual(['e8=R']);
+    expect(sans('e8', 'en', PROMOTE)).toEqual(['e8=Q', 'e8=R', 'e8=B', 'e8=N']);
+  });
+
+  it('finds nothing for illegal moves and noise', () => {
+    expect(sans('e5', 'en')).toEqual([]);
+    expect(sans('queen h5', 'en')).toEqual([]);
+    expect(sans('hello there', 'en')).toEqual([]);
+    expect(sans('', 'fr')).toEqual([]);
+  });
+
+  it('lets a piece move when no pawn can reach the square', () => {
+    expect(sans('f3', 'en', '4k3/8/8/8/8/8/8/4K1N1 w - - 0 1')).toEqual(['Nf3']);
+  });
+});
+
+describe('parseVoiceCommand', () => {
+  it('reads the commands in both languages', () => {
+    expect(parseVoiceCommand('Hint', 'en')).toEqual({ command: 'hint' });
+    expect(parseVoiceCommand('take back', 'en')).toEqual({ command: 'takeback' });
+    expect(parseVoiceCommand('Flip the board.', 'en')).toEqual({ command: 'flip' });
+    expect(parseVoiceCommand('indice', 'fr')).toEqual({ command: 'hint' });
+    expect(parseVoiceCommand('Répète', 'fr')).toEqual({ command: 'repeat' });
+    expect(parseVoiceCommand("j'abandonne", 'fr')).toEqual({ command: 'resign' });
+    expect(parseVoiceCommand('tais-toi', 'fr')).toEqual({ command: 'stop' });
+  });
+
+  it('reads where-is questions with the piece and whose it is', () => {
+    expect(parseVoiceCommand('where is my queen', 'en')).toEqual({
+      command: 'where',
+      piece: 'q',
+      own: true,
+    });
+    expect(parseVoiceCommand('where are the knights?', 'en')).toEqual({
+      command: 'where',
+      piece: 'n',
+      own: false,
+    });
+    expect(parseVoiceCommand('Où est ma dame ?', 'fr')).toEqual({
+      command: 'where',
+      piece: 'q',
+      own: true,
+    });
+    expect(parseVoiceCommand('où sont les fous', 'fr')).toEqual({
+      command: 'where',
+      piece: 'b',
+      own: false,
+    });
+  });
+
+  it('leaves moves and unknown phrases alone', () => {
+    expect(parseVoiceCommand('knight f3', 'en')).toBeNull();
+    expect(parseVoiceCommand('where is the bathroom', 'en')).toBeNull();
+  });
+});

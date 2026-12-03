@@ -1,0 +1,399 @@
+import type { Language } from '@sparring/shared';
+import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js';
+
+type Token =
+  | { kind: 'piece'; piece: PieceSymbol }
+  | { kind: 'file'; file: string }
+  | { kind: 'rank'; rank: string; loose?: boolean }
+  | { kind: 'capture' }
+  | { kind: 'castle'; side?: 'short' | 'long' }
+  | { kind: 'side'; side: 'short' | 'long' }
+  | { kind: 'promote' };
+
+const PIECES: Record<Language, Record<string, PieceSymbol>> = {
+  en: {
+    king: 'k',
+    kings: 'k',
+    queen: 'q',
+    queens: 'q',
+    rook: 'r',
+    rooks: 'r',
+    rock: 'r',
+    rocks: 'r',
+    castle: 'r',
+    bishop: 'b',
+    bishops: 'b',
+    knight: 'n',
+    knights: 'n',
+    night: 'n',
+    nights: 'n',
+    horse: 'n',
+    pawn: 'p',
+    pawns: 'p',
+    pond: 'p',
+    porn: 'p',
+  },
+  fr: {
+    roi: 'k',
+    dame: 'q',
+    dames: 'q',
+    reine: 'q',
+    tour: 'r',
+    tours: 'r',
+    fou: 'b',
+    fous: 'b',
+    cavalier: 'n',
+    cavaliers: 'n',
+    cheval: 'n',
+    pion: 'p',
+    pions: 'p',
+  },
+};
+
+const FILES: Record<Language, Record<string, string>> = {
+  en: {
+    alpha: 'a',
+    bee: 'b',
+    be: 'b',
+    bravo: 'b',
+    see: 'c',
+    sea: 'c',
+    charlie: 'c',
+    dee: 'd',
+    delta: 'd',
+    echo: 'e',
+    ef: 'f',
+    eff: 'f',
+    foxtrot: 'f',
+    gee: 'g',
+    golf: 'g',
+    aitch: 'h',
+    age: 'h',
+    hotel: 'h',
+  },
+  fr: {
+    be: 'b',
+    ce: 'c',
+    ces: 'c',
+    cest: 'c',
+    de: 'd',
+    des: 'd',
+    eu: 'e',
+    euh: 'e',
+    ef: 'f',
+    effe: 'f',
+    ge: 'g',
+    jai: 'g',
+    ache: 'h',
+    hache: 'h',
+  },
+};
+
+const RANKS: Record<Language, Record<string, string>> = {
+  en: {
+    one: '1',
+    won: '1',
+    two: '2',
+    to: '2',
+    too: '2',
+    three: '3',
+    four: '4',
+    for: '4',
+    five: '5',
+    six: '6',
+    seven: '7',
+    eight: '8',
+    ate: '8',
+  },
+  fr: {
+    un: '1',
+    une: '1',
+    deux: '2',
+    trois: '3',
+    quatre: '4',
+    cinq: '5',
+    six: '6',
+    sept: '7',
+    cette: '7',
+    set: '7',
+    huit: '8',
+  },
+};
+
+/** Rank words that are also ordinary words ("to", "for"): ranks only right after a file. */
+const LOOSE_RANKS = new Set(['to', 'too', 'for', 'won', 'ate', 'un', 'une', 'cette', 'set']);
+/** File words that are also ordinary words: files only right before a rank. */
+const LOOSE_FILES = new Set([
+  'be',
+  'see',
+  'sea',
+  'age',
+  'ce',
+  'ces',
+  'cest',
+  'de',
+  'des',
+  'jai',
+  'a',
+]);
+
+const CAPTURES: Record<Language, Set<string>> = {
+  en: new Set(['takes', 'take', 'taking', 'captures', 'capture', 'x']),
+  fr: new Set(['prend', 'prends', 'mange', 'manges', 'capture', 'x', 'pran']),
+};
+
+const PROMOTES: Record<Language, Set<string>> = {
+  en: new Set(['promotes', 'promote', 'promotion', 'promoting', 'equals']),
+  fr: new Set(['promotion', 'promeut', 'promu', 'promue', 'egal', 'egale']),
+};
+
+function normalise(transcript: string): string[] {
+  return transcript
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[’']/g, '')
+    .replace(/o-o-o|0-0-0/g, ' castle long ')
+    .replace(/o-o|0-0/g, ' castle short ')
+    .replace(/([a-h])\s*x\s*([a-h])(?=\s*[1-8])/g, '$1 x $2')
+    .replace(/\b([kqrbn])x([a-h][1-8])\b/g, '$1 x $2')
+    .replace(/([a-h])([1-8])/g, ' $1 $2 ')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function tokenize(transcript: string, lang: Language): Token[] {
+  const words = normalise(transcript);
+  const tokens: Token[] = [];
+  words.forEach((word, i) => {
+    const previous = tokens.at(-1);
+    const next = words[i + 1];
+    const nextIsRank = next !== undefined && (/^[1-8]$/.test(next) || next in RANKS[lang]);
+    if (lang === 'en' && (word === 'castle' || word === 'castles' || word === 'castling')) {
+      if (next && /^(king|kings|short|queen|queens|long)/.test(next)) {
+        tokens.push({ kind: 'castle' });
+      } else if (previous?.kind === 'piece' || next === undefined || !(next in PIECES.en)) {
+        tokens.push({ kind: 'castle' });
+      } else tokens.push({ kind: 'piece', piece: 'r' });
+      return;
+    }
+    if (lang === 'fr' && (word === 'roque' || word === 'roquer')) {
+      tokens.push({ kind: 'castle' });
+      return;
+    }
+    if (previous?.kind === 'castle') {
+      const side = /^(king|kings|short|side|kingside)$/.test(word)
+        ? 'short'
+        : /^(queen|queens|long|queenside)$/.test(word)
+          ? 'long'
+          : undefined;
+      if (side) {
+        if (word !== 'side') previous.side ??= side;
+        return;
+      }
+    }
+    if (lang === 'fr' && (word === 'petit' || word === 'grand')) {
+      tokens.push({ kind: 'side', side: word === 'petit' ? 'short' : 'long' });
+      return;
+    }
+    if (lang === 'en' && /^(short|long|kingside|queenside)$/.test(word)) {
+      tokens.push({ kind: 'side', side: /^(short|kingside)$/.test(word) ? 'short' : 'long' });
+      return;
+    }
+    if (/^[a-h]$/.test(word) && (nextIsRank || !LOOSE_FILES.has(word))) {
+      tokens.push({ kind: 'file', file: word });
+      return;
+    }
+    if (word in FILES[lang] && (nextIsRank || !LOOSE_FILES.has(word))) {
+      tokens.push({ kind: 'file', file: FILES[lang][word]! });
+      return;
+    }
+    if (/^[1-8]$/.test(word)) {
+      tokens.push({ kind: 'rank', rank: word });
+      return;
+    }
+    if (word in RANKS[lang] && (previous?.kind === 'file' || !LOOSE_RANKS.has(word))) {
+      tokens.push({ kind: 'rank', rank: RANKS[lang][word]!, loose: LOOSE_RANKS.has(word) });
+      return;
+    }
+    if (word in PIECES[lang]) {
+      tokens.push({ kind: 'piece', piece: PIECES[lang][word]! });
+      return;
+    }
+    if (/^[kqrn]$/.test(word)) {
+      tokens.push({ kind: 'piece', piece: word as PieceSymbol });
+      return;
+    }
+    if (CAPTURES[lang].has(word)) tokens.push({ kind: 'capture' });
+    else if (PROMOTES[lang].has(word)) tokens.push({ kind: 'promote' });
+  });
+  return tokens;
+}
+
+interface Spoken {
+  castle?: 'short' | 'long' | 'any';
+  piece?: PieceSymbol;
+  fromFile?: string;
+  fromRank?: string;
+  /** The origin rank was a word like "to" that may only have been a connector. */
+  fromRankLoose?: boolean;
+  to?: Square;
+  capture: boolean;
+  promotion?: PieceSymbol;
+}
+
+function read(tokens: Token[]): Spoken | null {
+  const spoken: Spoken = { capture: false };
+  const castle = tokens.find((t) => t.kind === 'castle');
+  if (castle) {
+    const side = tokens.find((t) => t.kind === 'side');
+    spoken.castle = castle.side ?? (side?.kind === 'side' ? side.side : 'any');
+    return spoken;
+  }
+  const squares: { file: string; rank?: string; loose?: boolean; at: number }[] = [];
+  const ranksAlone: string[] = [];
+  tokens.forEach((token, i) => {
+    if (token.kind === 'file') {
+      const next = tokens[i + 1];
+      const rank = next?.kind === 'rank' ? next : undefined;
+      squares.push({ file: token.file, rank: rank?.rank, loose: rank?.loose, at: i });
+    } else if (token.kind === 'rank' && tokens[i - 1]?.kind !== 'file') ranksAlone.push(token.rank);
+  });
+  const full = squares.filter((s) => s.rank);
+  const target = full.at(-1);
+  if (!target) return null;
+  spoken.to = `${target.file}${target.rank}` as Square;
+  const before = tokens.slice(0, target.at);
+  const after = tokens.slice(target.at + 2);
+  const origin = squares.filter((s) => s.at < target.at).at(-1);
+  if (origin) {
+    spoken.fromFile = origin.file;
+    spoken.fromRank = origin.rank;
+    spoken.fromRankLoose = origin.loose;
+  } else if (ranksAlone.length && before.some((t) => t.kind === 'rank')) {
+    spoken.fromRank = ranksAlone[0];
+  }
+  const piece = before.find((t) => t.kind === 'piece');
+  if (piece?.kind === 'piece') spoken.piece = piece.piece;
+  spoken.capture = before.some((t) => t.kind === 'capture');
+  const promoted = after.find((t) => t.kind === 'piece');
+  if (promoted?.kind === 'piece' && promoted.piece !== 'k' && promoted.piece !== 'p') {
+    spoken.promotion = promoted.piece;
+  }
+  return spoken;
+}
+
+export interface VoiceMove {
+  from: Square;
+  to: Square;
+  promotion?: PieceSymbol;
+  san: string;
+}
+
+const toVoiceMove = (m: Move): VoiceMove => ({
+  from: m.from,
+  to: m.to,
+  promotion: m.promotion,
+  san: m.san,
+});
+
+/**
+ * The legal moves a spoken phrase can mean, best first. One move means the phrase was clear; more
+ * than one is for the player to choose (two knights, an unspoken promotion piece); none means it
+ * was not understood or names an illegal move.
+ */
+export function parseVoiceMove(transcript: string, lang: Language, fen: string): VoiceMove[] {
+  const spoken = read(tokenize(transcript, lang));
+  if (!spoken) return [];
+  const moves = new Chess(fen).moves({ verbose: true });
+
+  if (spoken.castle) {
+    const castles = moves.filter((m) => m.isKingsideCastle() || m.isQueensideCastle());
+    const side = spoken.castle;
+    const wanted =
+      side === 'any'
+        ? castles
+        : castles.filter((m) => (side === 'short' ? m.isKingsideCastle() : m.isQueensideCastle()));
+    return wanted.map(toVoiceMove);
+  }
+
+  const fromSquare = (rank: string | undefined) =>
+    moves.filter(
+      (m) =>
+        m.to === spoken.to &&
+        (!spoken.fromFile || m.from[0] === spoken.fromFile) &&
+        (!rank || m.from[1] === rank),
+    );
+  let found = fromSquare(spoken.fromRank);
+  if (!found.length && spoken.fromRankLoose) found = fromSquare(undefined);
+  if (spoken.piece) found = found.filter((m) => m.piece === spoken.piece);
+  else if (!spoken.fromFile || !spoken.fromRank) {
+    const pawns = found.filter((m) => m.piece === 'p');
+    if (pawns.length) found = pawns;
+  }
+  if (spoken.capture) {
+    const captures = found.filter((m) => m.isCapture());
+    if (captures.length) found = captures;
+  }
+  if (spoken.promotion) {
+    found = found.filter((m) => !m.promotion || m.promotion === spoken.promotion);
+  }
+  const order: PieceSymbol[] = ['q', 'r', 'b', 'n'];
+  return found
+    .sort((a, b) => order.indexOf(a.promotion ?? 'q') - order.indexOf(b.promotion ?? 'q'))
+    .map(toVoiceMove);
+}
+
+export type VoiceCommand =
+  'hint' | 'takeback' | 'repeat' | 'flip' | 'resign' | 'stop' | 'where' | 'position';
+
+const COMMANDS: Record<Language, [VoiceCommand, RegExp][]> = {
+  en: [
+    ['hint', /^(hint|give me a hint|help)$/],
+    ['takeback', /^(take ?back|undo|take it back)$/],
+    ['repeat', /^(repeat|say (it|that) again|again)$/],
+    ['flip', /^(flip|flip (the )?board|turn (the )?board)$/],
+    ['resign', /^(resign|i resign)$/],
+    ['stop', /^(stop|stop talking|quiet|be quiet|silence)$/],
+    ['position', /^(position|read (the )?position|what is the position)$/],
+  ],
+  fr: [
+    ['hint', /^(indice|un indice|aide)$/],
+    ['takeback', /^(reprendre|annuler|reprends|je reprends)$/],
+    ['repeat', /^(repete|repeter|redis|tu peux repeter)$/],
+    ['flip', /^(tourner|tourne|retourner|retourne|tourner l echiquier|retourne l echiquier)$/],
+    ['resign', /^(abandonner|j abandonne|abandon)$/],
+    ['stop', /^(stop|arrete|tais toi|silence)$/],
+    ['position', /^(position|lis la position|quelle est la position)$/],
+  ],
+};
+
+const WHERE: Record<Language, RegExp> = {
+  en: /^where (is|are) (my|the|his|her|their|your|white s|black s|whites|blacks) (\w+)$/,
+  fr: /^ou (est|sont) (mon|ma|mes|le|la|les|son|sa|ses) (\w+)$/,
+};
+
+export type ParsedCommand =
+  | { command: Exclude<VoiceCommand, 'where'> }
+  | { command: 'where'; piece: PieceSymbol; own: boolean };
+
+/** A spoken command, tried before moves so "take back" is never read as a move. */
+export function parseVoiceCommand(transcript: string, lang: Language): ParsedCommand | null {
+  const text = transcript
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  const where = WHERE[lang].exec(text);
+  if (where) {
+    const piece = PIECES[lang][where[3]!];
+    if (!piece) return null;
+    const own = /^(my|mon|ma|mes)$/.test(where[2]!);
+    return { command: 'where', piece, own };
+  }
+  for (const [command, pattern] of COMMANDS[lang]) {
+    if (pattern.test(text)) return { command } as ParsedCommand;
+  }
+  return null;
+}
