@@ -96,6 +96,19 @@ describe('PitfallFinder', () => {
     });
   });
 
+  it('aims at a pitfall by id from another rating group', async () => {
+    const { finder, rows } = setup();
+    await finder.forPlayer('p1', 1240);
+    await finder.settled('p1', 1240);
+    expect((await finder.forPlayer('p1', 1700)).aims.has(rows[0]!.id)).toBe(false);
+    expect(await finder.aimFor('p1', rows[0]!.id)).toMatchObject({
+      played: 'f7f6',
+      line: ['e2e4', 'e7e5', 'g1f3'],
+      target: { pitfallId: rows[0]!.id, rating: 1200 },
+    });
+    expect(await finder.aimFor('p1', 'missing')).toBeNull();
+  });
+
   it("leaves out a move the player made there: that one is the player's own mistake", async () => {
     const { finder } = setup(['b8c6', 'f7f6']);
     await finder.forPlayer('p1', 1240);

@@ -282,7 +282,9 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   const findAim = async (playerId: string, start: RevengeStart): Promise<RevengeAim | null> => {
     try {
       if (start.pitfallId) {
-        const aim = (await pitfallsOf(playerId))?.aims.get(start.pitfallId);
+        const aim =
+          (await pitfallsOf(playerId))?.aims.get(start.pitfallId) ??
+          (await pitfalls?.finder.aimFor(playerId, start.pitfallId));
         return aim ? { kind: 'pitfall', aim } : null;
       }
       if (start.mistakeId) {

@@ -2,12 +2,12 @@ import type { PlayerRepo, RevengeRepo } from '@sparring/db';
 import { chessUsernameSchema, type RevengeOverview } from '@sparring/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { revengeTarget } from '../play/routes.js';
-import type { PitfallDeps } from './pitfalls.js';
+import type { PitfallDeps, PitfallFinder } from './pitfalls.js';
 
 export interface RevengeDeps {
   repo: Pick<RevengeRepo, 'candidates' | 'statusCounts'>;
   players: Pick<PlayerRepo, 'findByUsername'>;
-  pitfalls?: Pick<PitfallDeps, 'finder' | 'rating'> | null;
+  pitfalls?: { finder: Pick<PitfallFinder, 'forPlayer'>; rating: PitfallDeps['rating'] } | null;
 }
 
 /** Mistakes listed for the revenge picker and the player page. */

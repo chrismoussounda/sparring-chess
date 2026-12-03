@@ -544,8 +544,13 @@ describe('WS /ws/play', () => {
         scanning: false,
         aims: new Map([[pitfallId, aim]]),
       };
+      // The same pitfall scanned at the rating group the player had when they picked it.
+      const otherBucket = '00000000-0000-4000-8000-000000000003';
       const deps = () => ({
-        finder: { forPlayer: vi.fn(async () => found) },
+        finder: {
+          forPlayer: vi.fn(async () => found),
+          aimFor: vi.fn(async (_player: string, id: string) => (id === otherBucket ? aim : null)),
+        },
         record: vi.fn(async () => true),
         rating: vi.fn(async () => 1250),
       });
@@ -618,6 +623,25 @@ describe('WS /ws/play', () => {
         expect(started).toMatchObject({
           game: { revenge: { target: { kind: 'pitfall', pitfallId } } },
         });
+        client.ws.terminate();
+      });
+
+      it("aims at a pitfall picked at another rating group from the player's own games", async () => {
+        const pitfalls = deps();
+        const { open } = await connect(
+          engine,
+          new SessionStore(),
+          await chances(),
+          repo([target]),
+          pitfalls,
+        );
+        const client = await open();
+        client.send({ ...start, revenge: { pitfallId: otherBucket, jump: true }, token: 'secret' });
+        expect(await client.next()).toMatchObject({
+          type: 'game.started',
+          game: { moves: aim.line, revenge: { target: { kind: 'pitfall', pitfallId } } },
+        });
+        expect(pitfalls.finder.aimFor).toHaveBeenCalledWith('p1', otherBucket);
         client.ws.terminate();
       });
 

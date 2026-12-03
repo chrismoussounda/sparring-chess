@@ -55,7 +55,7 @@ export interface PlayerPitfalls {
 
 /** What the routes need to list pitfalls and aim revenge games at them. */
 export interface PitfallDeps {
-  finder: Pick<PitfallFinder, 'forPlayer'>;
+  finder: Pick<PitfallFinder, 'forPlayer' | 'aimFor'>;
   record: PitfallRepo['recordEncounter'];
   /** The player's rating on the Lichess scale, whatever the time control, so ids stay stable. */
   rating: (playerId: string) => Promise<number | null>;
@@ -110,6 +110,21 @@ export class PitfallFinder {
     }
     options.sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.share - a.share);
     return { options, counts, scanning, aims };
+  }
+
+  /**
+   * A pitfall picked by id, whatever rating group it was scanned at: a link or a pick made before
+   * the player's rating moved names a row their current list no longer holds.
+   */
+  async aimFor(playerId: string, pitfallId: string): Promise<PitfallAim | null> {
+    const row = await this.deps.repo.pitfall(pitfallId);
+    if (!row) return null;
+    const positions = await this.deps.repo.openingPositions(playerId, {
+      minGames: PITFALL_MIN_GAMES,
+      maxPly: PITFALL_MAX_PLY,
+    });
+    const position = positions.find((p) => p.position === row.position);
+    return (position && aimAt(row, position)) ?? null;
   }
 
   /** Waits for the scan running for this player, if any. */
