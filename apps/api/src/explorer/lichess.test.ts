@@ -1,7 +1,8 @@
 import { MemoryStore } from '@sparring/coach';
 import { EXPLORER_SPEEDS } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { ExplorerError, LichessExplorer } from './lichess.js';
+import { LichessError } from '../lichess/queue.js';
+import { LichessExplorer } from './lichess.js';
 
 const afterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const afterD4 = 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1';
@@ -129,7 +130,7 @@ describe('LichessExplorer', () => {
     const first = client.position({ db: 'masters', fen: afterE4 });
     const second = client.position({ db: 'masters', fen: afterD4 });
     await expect(first).rejects.toEqual(
-      new ExplorerError('the Lichess explorer is rate limiting us', 503),
+      new LichessError('the Lichess explorer is rate limiting us', 503),
     );
     await expect(second).resolves.toMatchObject({ white: 6 });
     expect(sleeps).toEqual([60_000, 60_000]);
@@ -167,7 +168,7 @@ describe('LichessExplorer', () => {
     const timeout = () => Promise.reject(new DOMException('timed out', 'TimeoutError'));
     await expect(failing(timeout)).rejects.toMatchObject({ status: 503 });
     await expect(failing(() => Promise.reject(new TypeError('fetch failed')))).rejects.toThrow(
-      ExplorerError,
+      LichessError,
     );
     await expect(failing(async () => new Response('<html>'))).rejects.toMatchObject({
       status: 502,
