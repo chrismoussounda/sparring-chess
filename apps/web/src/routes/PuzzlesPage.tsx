@@ -1,19 +1,21 @@
 import {
+  isPuzzleTheme,
   legalDests,
+  PUZZLE_THEME_GROUPS,
   SESSION_SIZE,
   type PuzzleSessionItem,
+  type PuzzleTheme,
   type PuzzleView,
   type Side,
   type WeaknessRef,
 } from '@sparring/shared';
-import { isIdeaMotif } from '@sparring/tactics';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Chess } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
 import type { Square } from 'chess.js';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Board } from '../components/board/Board.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
@@ -31,6 +33,7 @@ import { useDevice } from '../players/device.js';
 import { focusIdeaText, weaknessTitle } from '../players/weakness.js';
 import { moveIdeaText } from '../puzzles/moveIdea.js';
 import { fetchNextPuzzle, fetchSession, recordAttempt } from '../puzzles/api.js';
+import { puzzleIdeas } from '../puzzles/ideas.js';
 import { sessionRounds } from '../puzzles/rounds.js';
 import {
   boardUci,
@@ -67,18 +70,19 @@ export function PuzzlesPage() {
   const { t } = useTranslation();
   const device = useDevice();
   const search = useSearch({ from: '/puzzles' });
-  const focus: WeaknessRef | null = search.kind
-    ? { kind: search.kind, key: search.key ?? '' }
-    : null;
+  const theme = search.theme ?? null;
+  const focus: WeaknessRef | null =
+    !theme && search.kind ? { kind: search.kind, key: search.key ?? '' } : null;
+  const filter = { focus, theme };
   const puzzle = useQuery({
-    queryKey: ['puzzle', 'next', device?.username, focus?.kind, focus?.key],
-    queryFn: () => fetchNextPuzzle(focus),
+    queryKey: ['puzzle', 'next', device?.username, focus?.kind, focus?.key, theme],
+    queryFn: () => fetchNextPuzzle(filter),
     enabled: device !== null,
     staleTime: 0,
   });
 
   const queryClient = useQueryClient();
-  const focusKey = focusOf(focus);
+  const focusKey = focusOf(focus, theme);
   const [ended, setEnded] = useState(false);
   const [stored, setStored] = useState(() =>
     device ? currentSession(device.username, focusKey) : null,
@@ -96,13 +100,19 @@ export function PuzzlesPage() {
     session?.startedAt,
     focus?.kind,
     focus?.key,
+    theme,
   ];
   const attempts = useQuery({
     queryKey: sessionKey,
-    queryFn: () => fetchSession(session!.startedAt, focus),
+    queryFn: () => fetchSession(session!.startedAt, filter),
     enabled: session !== null,
   });
   const done = attempts.data?.attempts ?? [];
+  const training = focus ? (
+    <FocusLine focus={focus} />
+  ) : theme || attempts.data?.lichess ? (
+    <ThemePicker theme={theme} />
+  ) : null;
 
   const unauthorized = puzzle.error instanceof ApiError && puzzle.error.status === 401;
   const nothingDue = puzzle.isSuccess && !puzzle.data;
@@ -121,10 +131,11 @@ export function PuzzlesPage() {
       {device && attempts.data && (ended || (nothingDue && done.length > 0)) ? (
         <div className="flex w-full flex-col gap-4 md:mx-auto md:max-w-md">
           <PageHeader title={t('puzzles.title')} />
-          {focus && <FocusLine focus={focus} />}
+          {training}
           <SessionSummary
             attempts={done}
             waiting={attempts.data.waiting}
+            lichess={attempts.data.lichess}
             username={device.username}
             onMore={more}
           />
@@ -135,13 +146,14 @@ export function PuzzlesPage() {
           puzzle={puzzle.data}
           attempts={done}
           focus={focus}
+          training={training}
           onAttempt={onAttempt}
           onEnd={() => setEnded(true)}
         />
       ) : (
         <div className="flex w-full flex-col gap-4">
           <PageHeader title={t('puzzles.title')} />
-          {focus && <FocusLine focus={focus} />}
+          {training}
           {!device || unauthorized ? (
             <p>
               {t('puzzles.noDevice')}{' '}
@@ -155,7 +167,7 @@ export function PuzzlesPage() {
             <p role="alert">{t('puzzles.loadFailed')}</p>
           ) : (
             <p>
-              {t(focus ? 'puzzles.noneFocus' : 'puzzles.none')}{' '}
+              {t(focus || theme ? 'puzzles.noneFocus' : 'puzzles.none')}{' '}
               <Link to="/u/$username" params={{ username: device.username }} className="underline">
                 {t('puzzles.backToGames')}
               </Link>
@@ -182,23 +194,54 @@ function FocusLine({ focus }: { focus: WeaknessRef }) {
   );
 }
 
+function ThemePicker({ theme }: { theme: PuzzleTheme | null }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate({ from: '/puzzles' });
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <span className="shrink-0 font-semibold">{t('puzzles.theme.label')}</span>
+      <select
+        value={theme ?? ''}
+        onChange={(event) => {
+          const value = event.target.value;
+          void navigate({ search: isPuzzleTheme(value) ? { theme: value } : {} });
+        }}
+        className="min-w-0 flex-1 rounded-md border border-stone-300 bg-transparent px-2 py-1.5 dark:border-stone-700"
+      >
+        <option value="">{t('puzzles.theme.all')}</option>
+        {Object.entries(PUZZLE_THEME_GROUPS).map(([group, themes]) => (
+          <optgroup key={group} label={t(`puzzles.theme.groups.${group}`)}>
+            {themes.map((name) => (
+              <option key={name} value={name}>
+                {motifName(t, name)}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function Trainer({
   puzzle,
   attempts,
   focus,
+  training,
   onAttempt,
   onEnd,
 }: {
   puzzle: PuzzleView;
   attempts: readonly PuzzleSessionItem[];
   focus: WeaknessRef | null;
+  training: ReactNode;
   onAttempt: () => void;
   onEnd: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const san = useSan();
   const queryClient = useQueryClient();
-  const [stored, setState] = useState<PuzzleState>(() => startPuzzle(puzzle.fen));
+  const [stored, setState] = useState<PuzzleState>(() => startPuzzle(puzzle.fen, puzzle.lastMove));
   const onUnchecked = useCallback(() => setState(uncheckedMove), []);
   const check = useMoveCheck(
     playerTurn(stored) ? stored.fen : (stored.before?.fen ?? null),
@@ -262,7 +305,7 @@ function Trainer({
 
   const expected = puzzle.line[state.index];
   const finished = state.outcome === 'solved' || state.outcome === 'failed';
-  const ideas = puzzle.motifs.filter(isIdeaMotif).map((m) => motifName(t, m));
+  const ideas = puzzleIdeas(puzzle.motifs, puzzle.source).map((m) => motifName(t, m));
   const why = focusIdeaText(t, focus, puzzle);
   // The ladder of Lichess and chess.com hints (piece, then move), with the idea first.
   const ladder = state.index === 0 && ideas.length > 0 ? HINT_LADDER : HINT_LADDER.slice(1);
@@ -280,7 +323,7 @@ function Trainer({
   const askHint = () =>
     setHint((h) => ({ index: state.index, level: level + 1, used: h.used + 1 }));
   const retry = () => {
-    setState(startPuzzle(puzzle.fen));
+    setState(startPuzzle(puzzle.fen, puzzle.lastMove));
     setHint({ index: 0, level: 0, used: 0 });
     setTries((n) => n + 1);
     setWalk(null);
@@ -303,7 +346,9 @@ function Trainer({
   const walkEnd = walk?.steps[walk.steps.length - 1];
   const gain = walkEnd ? materialBalance(walkEnd.fen, side) - materialBalance(walk.base, side) : 0;
   const repeated = state.index === 0 && state.wrong === puzzle.played;
-  const nextIn = attempt.data && relativeTime(attempt.data.nextDueAt, i18n.language);
+  const nextIn = attempt.data?.nextDueAt && relativeTime(attempt.data.nextDueAt, i18n.language);
+  const rating = attempt.data?.rating;
+  const toPlay = puzzle.goal ? t(`puzzles.toPlay.${color}`) : null;
   const full = sessionRounds(attempts).length >= SESSION_SIZE;
 
   return (
@@ -324,10 +369,23 @@ function Trainer({
 
       <aside className="flex w-full flex-col gap-3 md:w-80">
         <PageHeader title={t('puzzles.title')} />
-        {focus && <FocusLine focus={focus} />}
+        {training}
         <SessionStrip attempts={attempts} current={puzzle.id} onEnd={onEnd} />
         <p className="text-sm text-stone-500">
-          {puzzle.gameId === null ? (
+          {puzzle.lichess ? (
+            <>
+              <a
+                href={`https://lichess.org/training/${puzzle.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:underline"
+              >
+                {t('puzzles.lichess', { id: puzzle.id, rating: puzzle.lichess.rating })}
+              </a>
+              {' · '}
+              {t('puzzles.yourRating', { rating: puzzle.lichess.playerRating })}
+            </>
+          ) : puzzle.gameId === null ? (
             t('puzzles.fromChance', { date: shortDate(puzzle.playedAt, i18n.language) })
           ) : (
             <Link
@@ -364,11 +422,15 @@ function Trainer({
               {puzzle.lost && (
                 <p className="text-sm text-amber-700 dark:text-amber-400">{t('puzzles.lost')}</p>
               )}
-              <p className="text-sm text-stone-500">
-                {puzzle.goal && `${t(`puzzles.toPlay.${color}`)} `}
-                {t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}
-                {why && ` ${why}`}
-              </p>
+              {puzzle.source === 'lichess' ? (
+                toPlay && <p className="text-sm text-stone-500">{toPlay}</p>
+              ) : (
+                <p className="text-sm text-stone-500">
+                  {toPlay && `${toPlay} `}
+                  {t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}
+                  {why && ` ${why}`}
+                </p>
+              )}
               {playerTurn(state) &&
                 expected &&
                 shown.map((step) => (
@@ -446,7 +508,20 @@ function Trainer({
             <p className="text-sm text-stone-500">
               {attempt.data.status === 'fixed'
                 ? t('puzzles.fixed')
-                : t('puzzles.next', { when: nextIn })}
+                : nextIn
+                  ? t('puzzles.next', { when: nextIn })
+                  : t('puzzles.notBack')}
+            </p>
+          )}
+          {finished && rating && (
+            <p className="text-sm">
+              {t('puzzles.rating', {
+                before: rating.before,
+                after: rating.after,
+                change: new Intl.NumberFormat(i18n.language, { signDisplay: 'exceptZero' }).format(
+                  rating.after - rating.before,
+                ),
+              })}
             </p>
           )}
           {attempt.isError && (

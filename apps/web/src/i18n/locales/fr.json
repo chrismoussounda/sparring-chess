@@ -360,7 +360,17 @@
     "knightEndgame": "Finale de cavaliers",
     "queenRookEndgame": "Finale dame et tour",
     "kingsideAttack": "Attaque à l’aile roi",
-    "queensideAttack": "Attaque à l’aile dame"
+    "queensideAttack": "Attaque à l’aile dame",
+    "zugzwang": "Zugzwang",
+    "discoveredCheck": "Échec à la découverte",
+    "epauletteMate": "Mat de l’épaulette",
+    "operaMate": "Mat de l’Opéra",
+    "pillsburysMate": "Mat de Pillsbury",
+    "cornerMate": "Mat du coin",
+    "triangleMate": "Mat du triangle",
+    "opening": "Ouverture",
+    "middlegame": "Milieu de partie",
+    "endgame": "Finale"
   },
   "ideas": {
     "mate": "un mat",
@@ -712,12 +722,27 @@
       "more": "Encore {{count}} exercices",
       "show": "Voir le bilan",
       "empty": "Aucun exercice tenté dans cette séance.",
-      "chance": "Occasion manquée, le {{date}}"
+      "chance": "Occasion manquée, le {{date}}",
+      "lichess": "Exercice Lichess : {{themes}}"
     },
     "focus": "Entraînement : {{name}}",
     "all": "Toutes tes erreurs",
     "noneFocus": "Rien à travailler là-dessus pour l’instant.",
-    "think": "Réfléchir pas à pas"
+    "think": "Réfléchir pas à pas",
+    "theme": {
+      "label": "S’entraîner sur",
+      "all": "Tout, tes erreurs d’abord",
+      "groups": {
+        "tactics": "Tactique",
+        "mates": "Mats",
+        "endgames": "Finales",
+        "phases": "Phase de la partie"
+      }
+    },
+    "lichess": "Exercice Lichess {{id}} · niveau {{rating}}",
+    "yourRating": "Ton niveau en exercices : {{rating}}",
+    "rating": "Niveau en exercices : {{before}} → {{after}} ({{change}})",
+    "notBack": "Trouvé du premier coup : celui-ci ne reviendra pas."
   },
   "repertoire": {
     "title": "Ouvertures",

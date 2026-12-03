@@ -1,6 +1,8 @@
 import {
+  isPuzzleTheme,
   isValidFen,
   type DrillMode,
+  type PuzzleTheme,
   type RepertoireColor,
   type WeaknessKind,
 } from '@sparring/shared';
@@ -98,10 +100,14 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/puzzles',
     component: PuzzlesPage,
-    validateSearch: (search: Record<string, unknown>): { kind?: WeaknessKind; key?: string } =>
-      isWeaknessKind(search.kind)
-        ? { kind: search.kind, key: typeof search.key === 'string' ? search.key : '' }
-        : {},
+    validateSearch: (
+      search: Record<string, unknown>,
+    ): { kind?: WeaknessKind; key?: string; theme?: PuzzleTheme } =>
+      isPuzzleTheme(search.theme)
+        ? { theme: search.theme }
+        : isWeaknessKind(search.kind)
+          ? { kind: search.kind, key: typeof search.key === 'string' ? search.key : '' }
+          : {},
   }),
 ]);
 

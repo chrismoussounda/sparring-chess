@@ -360,7 +360,17 @@
     "knightEndgame": "Knight endgame",
     "queenRookEndgame": "Queen and rook endgame",
     "kingsideAttack": "Kingside attack",
-    "queensideAttack": "Queenside attack"
+    "queensideAttack": "Queenside attack",
+    "zugzwang": "Zugzwang",
+    "discoveredCheck": "Discovered check",
+    "epauletteMate": "Epaulette mate",
+    "operaMate": "Opera mate",
+    "pillsburysMate": "Pillsbury's mate",
+    "cornerMate": "Corner mate",
+    "triangleMate": "Triangle mate",
+    "opening": "Opening",
+    "middlegame": "Middlegame",
+    "endgame": "Endgame"
   },
   "ideas": {
     "mate": "a mate",
@@ -712,12 +722,27 @@
       "more": "Train {{count}} more",
       "show": "See your session",
       "empty": "No puzzle tried in this session yet.",
-      "chance": "Missed chance, {{date}}"
+      "chance": "Missed chance, {{date}}",
+      "lichess": "Lichess puzzle: {{themes}}"
     },
     "focus": "Training: {{name}}",
     "all": "All your mistakes",
     "noneFocus": "Nothing to train on this right now.",
-    "think": "Think it through"
+    "think": "Think it through",
+    "theme": {
+      "label": "Train on",
+      "all": "Everything, your mistakes first",
+      "groups": {
+        "tactics": "Tactics",
+        "mates": "Checkmates",
+        "endgames": "Endgames",
+        "phases": "Phase of the game"
+      }
+    },
+    "lichess": "Lichess puzzle {{id}} · rated {{rating}}",
+    "yourRating": "Your puzzle rating: {{rating}}",
+    "rating": "Puzzle rating: {{before}} → {{after}} ({{change}})",
+    "notBack": "Solved first try: this one will not come back."
   },
   "repertoire": {
     "title": "Openings",

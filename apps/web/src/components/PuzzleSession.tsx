@@ -1,10 +1,10 @@
 import { sessionTotals, SESSION_SIZE, type PuzzleSessionItem } from '@sparring/shared';
-import { isIdeaMotif } from '@sparring/tactics';
 import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { formatDuration } from '../games/clock.js';
 import { motifName } from '../i18n/motifs.js';
+import { lichessThemes, puzzleIdeas } from '../puzzles/ideas.js';
 import { sessionRounds, type Result, type Round } from '../puzzles/rounds.js';
 import { relativeTime } from '../puzzles/time.js';
 import { button, primaryButton } from './ui.js';
@@ -69,11 +69,14 @@ export function SessionStrip({
 export function SessionSummary({
   attempts,
   waiting,
+  lichess,
   username,
   onMore,
 }: {
   attempts: readonly PuzzleSessionItem[];
   waiting: { review: number; unseen: number };
+  /** Lichess puzzles can always fill another session. */
+  lichess: boolean;
   username: string;
   onMore: () => void;
 }) {
@@ -85,7 +88,7 @@ export function SessionSummary({
   const ideas = new Map<string, number>();
   for (const round of rounds) {
     if (round.result === 'firstTry') continue;
-    for (const motif of round.item.motifs.filter(isIdeaMotif)) {
+    for (const motif of puzzleIdeas(round.item.motifs, round.item.source)) {
       ideas.set(motif, (ideas.get(motif) ?? 0) + 1);
     }
   }
@@ -98,7 +101,8 @@ export function SessionSummary({
   const counts = (['firstTry', 'withHints', 'failed', 'solvedLater', 'fixed'] as const).filter(
     (key) => totals[key] > 0,
   );
-  const more = waiting.review + waiting.unseen > 0;
+  const waits = waiting.review + waiting.unseen > 0;
+  const more = waits || lichess;
 
   return (
     <section className="flex w-full flex-col gap-4" aria-live="polite">
@@ -137,7 +141,20 @@ export function SessionSummary({
               <span className={`mt-1.5 size-2.5 shrink-0 rounded-sm ${COLORS[round.result]}`} />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="font-medium">{resultLabel(t, round)}</span>
-                {round.item.gameId === null ? (
+                {round.item.source === 'lichess' ? (
+                  <a
+                    href={`https://lichess.org/training/${round.item.puzzleId}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="truncate text-stone-500 hover:underline"
+                  >
+                    {t('puzzles.session.lichess', {
+                      themes: lichessThemes(round.item.motifs)
+                        .map((motif) => motifName(t, motif))
+                        .join(', '),
+                    })}
+                  </a>
+                ) : round.item.gameId === null ? (
                   <span className="truncate text-stone-500">
                     {t('puzzles.session.chance', { date: shortDate(round.item.playedAt) })}
                   </span>
@@ -166,7 +183,7 @@ export function SessionSummary({
         </ol>
       )}
 
-      {more && (
+      {waits && (
         <p className="text-sm text-stone-500">
           {t('puzzles.session.waiting', { review: waiting.review, unseen: waiting.unseen })}
         </p>

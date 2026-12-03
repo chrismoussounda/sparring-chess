@@ -33,6 +33,7 @@ describe('puzzle session store', () => {
   it('starts a new session for another training set', () => {
     const clearance = focusOf({ kind: 'idea', key: 'clearance' });
     expect(clearance).toBe('idea|clearance');
+    expect(focusOf(null, 'fork')).toBe('theme|fork');
     expect(resumeSession(saved, 'bob', clearance, 6000)).toEqual({
       username: 'bob',
       focus: clearance,
