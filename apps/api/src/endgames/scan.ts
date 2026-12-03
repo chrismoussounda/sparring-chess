@@ -45,9 +45,11 @@ export async function judgeEndgameMove(
   return { ply: ply.ply, fen: ply.fen, played: ply.moveUci, best: best.uci, before, after, pieces };
 }
 
+/** On a job's last try a game that still fails counts a failed scan, which puts it last. */
 export async function scanEndgames(
   deps: EndgameScanDeps,
   playerId: string,
+  { lastTry = false }: { lastTry?: boolean } = {},
 ): Promise<EndgameScanResult> {
   const games = await deps.store.pendingGames(playerId, SCAN_GAMES_PER_JOB);
   let found = 0;
@@ -61,6 +63,7 @@ export async function scanEndgames(
       }
     } catch {
       failed += 1;
+      if (lastTry) await deps.store.failScan(game);
       continue;
     }
     await deps.store.saveScan(game, mistakes);

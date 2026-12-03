@@ -82,6 +82,7 @@ export function analysisStore(db: Db): AnalysisStore {
             blackAccuracy: accuracy.black,
             analysedAt: sql`now()`,
             endgamesScanned: false,
+            endgameScanFailures: 0,
           })
           .where(eq(games.id, gameId));
       });

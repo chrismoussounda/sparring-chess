@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, lte, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, lt, lte, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { endgameLessons, endgameMistakes } from '../schema/endgames.js';
 import { analyses, games, puzzleAttempts } from '../schema/games.js';
@@ -23,17 +23,25 @@ export interface EndgameScanPly {
   winAfter: number;
 }
 
+/** Scans of a game that gave up; past them the game is left until it is analysed again. */
+export const ENDGAME_SCAN_MAX_FAILURES = 3;
+
 export interface EndgameScanStore {
-  /** Analysed games whose endgames were not looked at yet, the latest first. */
+  /** Analysed games whose endgames were not looked at yet, the latest first, failed ones last. */
   pendingGames(playerId: string, limit: number): Promise<EndgameScanGame[]>;
   /** The player's moves in the game, in order. */
   plies(game: EndgameScanGame): Promise<EndgameScanPly[]>;
   saveScan(game: EndgameScanGame, mistakes: EndgameMistakeInsert[]): Promise<void>;
+  failScan(game: EndgameScanGame): Promise<void>;
   /** Players with analysed games left to scan. */
   playersToScan(): Promise<string[]>;
 }
 
-const scanPending = and(eq(games.analysisStatus, 'done'), eq(games.endgamesScanned, false));
+const scanPending = and(
+  eq(games.analysisStatus, 'done'),
+  eq(games.endgamesScanned, false),
+  lt(games.endgameScanFailures, ENDGAME_SCAN_MAX_FAILURES),
+);
 
 export function endgameScanStore(db: Db): EndgameScanStore {
   return {
@@ -42,7 +50,7 @@ export function endgameScanStore(db: Db): EndgameScanStore {
         .select({ id: games.id, playerId: games.playerId, myColor: games.myColor })
         .from(games)
         .where(and(eq(games.playerId, playerId), scanPending))
-        .orderBy(desc(games.playedAt))
+        .orderBy(asc(games.endgameScanFailures), desc(games.playedAt))
         .limit(limit),
     plies: (game) =>
       db
@@ -90,8 +98,17 @@ export function endgameScanStore(db: Db): EndgameScanStore {
               },
             });
         }
-        await tx.update(games).set({ endgamesScanned: true }).where(eq(games.id, game.id));
+        await tx
+          .update(games)
+          .set({ endgamesScanned: true, endgameScanFailures: 0 })
+          .where(eq(games.id, game.id));
       });
+    },
+    failScan: async (game) => {
+      await db
+        .update(games)
+        .set({ endgameScanFailures: sql`${games.endgameScanFailures} + 1` })
+        .where(eq(games.id, game.id));
     },
     playersToScan: async () => {
       const rows = await db

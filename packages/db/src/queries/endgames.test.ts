@@ -4,7 +4,11 @@ import { endgameMistakes } from '../schema/endgames.js';
 import { games } from '../schema/games.js';
 import { players } from '../schema/players.js';
 import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
-import { endgameScanStore, type EndgameMistakeInsert } from './endgames.js';
+import {
+  ENDGAME_SCAN_MAX_FAILURES,
+  endgameScanStore,
+  type EndgameMistakeInsert,
+} from './endgames.js';
 
 const mistake = (ply: number, best: string): EndgameMistakeInsert => ({
   ply,
@@ -61,5 +65,49 @@ describe.skipIf(!testDatabaseUrl)('endgameScanStore.saveScan', () => {
 
       await store.saveScan(game, []);
       expect(await saved()).toEqual([]);
+    }));
+});
+
+describe.skipIf(!testDatabaseUrl)('endgameScanStore.failScan', () => {
+  it('puts a game that failed after the others and leaves it after a few failures', () =>
+    withRollback(async (db) => {
+      const [player] = await db
+        .insert(players)
+        .values({ chesscomUsername: 'rollback-test-player' })
+        .returning({ id: players.id });
+      const playerId = player!.id;
+      const rows = await db
+        .insert(games)
+        .values(
+          ['newer', 'older'].map((externalId, i) => ({
+            playerId,
+            source: 'pgn' as const,
+            externalId,
+            pgn: '',
+            white: 'a',
+            black: 'b',
+            result: '1-0',
+            playedAt: new Date(Date.UTC(2026, 0, 2 - i)),
+            myColor: 'white' as const,
+            analysisStatus: 'done' as const,
+          })),
+        )
+        .returning({ id: games.id, externalId: games.externalId });
+      const id = (externalId: string) => rows.find((r) => r.externalId === externalId)!.id;
+      const store = endgameScanStore(db);
+      const pending = async () =>
+        (await store.pendingGames(playerId, 10)).map(
+          (g) => rows.find((r) => r.id === g.id)!.externalId,
+        );
+      const newer = { id: id('newer'), playerId, myColor: 'white' as const };
+
+      expect(await pending()).toEqual(['newer', 'older']);
+      await store.failScan(newer);
+      expect(await pending()).toEqual(['older', 'newer']);
+
+      for (let i = 1; i < ENDGAME_SCAN_MAX_FAILURES; i += 1) await store.failScan(newer);
+      expect(await pending()).toEqual(['older']);
+      await store.saveScan({ ...newer, id: id('older') }, []);
+      expect(await store.playersToScan()).not.toContain(playerId);
     }));
 });

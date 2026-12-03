@@ -68,6 +68,7 @@ export const games = pgTable(
     reviewedAt: timestamp({ withTimezone: true }),
     positionsIndexed: boolean().notNull().default(false),
     endgamesScanned: boolean().notNull().default(false),
+    endgameScanFailures: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

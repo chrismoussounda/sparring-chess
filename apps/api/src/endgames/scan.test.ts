@@ -1,17 +1,24 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type {
-  EndgameMistakeInsert,
-  EndgameScanGame,
-  EndgameScanPly,
-  EndgameScanStore,
+import {
+  ENDGAME_SCAN_MAX_FAILURES,
+  type EndgameMistakeInsert,
+  type EndgameScanGame,
+  type EndgameScanPly,
+  type EndgameScanStore,
 } from '@sparring/db';
 import { EnginePool, syzygyOptions } from '@sparring/engine';
 import type { TablebaseCategory, TablebasePosition } from '@sparring/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { localTablebase } from '../tablebase/local.js';
-import { EndgameScanIncomplete, requeueIfPending, runEndgameScan, scanEvents } from './queue.js';
+import {
+  EndgameScanIncomplete,
+  requeueIfPending,
+  RESCAN_AFTER_FAILURE_MS,
+  runEndgameScan,
+  scanEvents,
+} from './queue.js';
 import { judgeEndgameMove, scanEndgames, SCAN_GAMES_PER_JOB } from './scan.js';
 
 const PAWN_RACE = '4k3/6KP/8/8/8/8/7p/8 w - - 0 1';
@@ -141,16 +148,24 @@ describe('judgeEndgameMove', () => {
 
 function fakeStore(games: EndgameScanGame[], plies: Record<string, EndgameScanPly[]>) {
   const saved = new Map<string, EndgameMistakeInsert[]>();
-  const pending = () => games.filter((g) => !saved.has(g.id));
+  const failures = new Map<string, number>();
+  const failed = (g: EndgameScanGame) => failures.get(g.id) ?? 0;
+  const pending = () =>
+    games
+      .filter((g) => !saved.has(g.id) && failed(g) < ENDGAME_SCAN_MAX_FAILURES)
+      .sort((a, b) => failed(a) - failed(b));
   const store: EndgameScanStore = {
     pendingGames: async (_playerId, limit) => pending().slice(0, limit),
     plies: async (game) => plies[game.id] ?? [],
     saveScan: async (game, mistakes) => {
       saved.set(game.id, mistakes);
     },
+    failScan: async (game) => {
+      failures.set(game.id, failed(game) + 1);
+    },
     playersToScan: async () => (pending().length > 0 ? ['p1'] : []),
   };
-  return { store, saved };
+  return { store, saved, failures };
 }
 
 const game = (id: string): EndgameScanGame => ({ id, playerId: 'p1', myColor: 'white' });
@@ -184,7 +199,7 @@ describe('scanEndgames', () => {
     });
     expect(saved.size).toBe(SCAN_GAMES_PER_JOB);
     await requeueIfPending(store, 'p1', enqueue);
-    expect(enqueue).toHaveBeenCalledWith('p1');
+    expect(enqueue).toHaveBeenCalledWith('p1', undefined);
 
     expect(await scanEndgames({ store, probe }, 'p1')).toMatchObject({ scanned: 1 });
     enqueue.mockClear();
@@ -206,7 +221,7 @@ describe('scanEndgames', () => {
 
     expect(await scanEndgames({ store, probe }, 'p1')).toMatchObject({ scanned: 1 });
     await requeueIfPending(store, 'p1', enqueue);
-    expect(enqueue).toHaveBeenCalledWith('p1');
+    expect(enqueue).toHaveBeenCalledWith('p1', undefined);
   });
 
   it('leaves a game unscanned when the tablebase fails and goes on with older ones', async () => {
@@ -282,12 +297,52 @@ describe('scanEvents', () => {
       { playerId: 'p1', scanned: 3, found: 2, failed: 0 },
       'endgames scanned',
     );
-    await vi.waitFor(() => expect(enqueue).toHaveBeenCalledWith('p1'));
+    await vi.waitFor(() => expect(enqueue).toHaveBeenCalledWith('p1', undefined));
 
-    events.failed('p1', new Error('probe failed'));
+    enqueue.mockClear();
+    await events.failed('p1', new Error('probe failed'), false);
     expect(log.warn).toHaveBeenCalledWith(
       { err: expect.any(Error), playerId: 'p1' },
       'the endgame scan failed',
     );
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('queues the games still waiting, later, once a job gave up', async () => {
+    const { store } = fakeStore([game('g1')], {});
+    const enqueue = vi.fn(async () => undefined);
+    const events = scanEvents(store, enqueue, logger() as unknown as FastifyBaseLogger);
+
+    await events.failed('p1', new Error('probe failed'), true);
+    expect(enqueue).toHaveBeenCalledWith('p1', RESCAN_AFTER_FAILURE_MS);
+  });
+});
+
+describe('a game whose probe keeps failing', () => {
+  it('goes after the other games and is left alone after a few failed jobs', async () => {
+    const games = [
+      game('bad'),
+      ...Array.from({ length: SCAN_GAMES_PER_JOB }, (_, i) => game(`g${i}`)),
+    ];
+    const { store, saved, failures } = fakeStore(games, { bad: [ply()] });
+    const { probe } = fakeProbe({});
+
+    await expect(runEndgameScan({ store, probe }, 'p1')).rejects.toThrow(EndgameScanIncomplete);
+    expect(saved.size).toBe(SCAN_GAMES_PER_JOB - 1);
+    expect(failures.size).toBe(0);
+    await expect(runEndgameScan({ store, probe }, 'p1', true)).rejects.toThrow(
+      EndgameScanIncomplete,
+    );
+    expect(saved.size).toBe(SCAN_GAMES_PER_JOB);
+    expect(failures.get('bad')).toBe(1);
+
+    games.push(game('older'));
+    expect(await store.pendingGames('p1', 1)).toEqual([game('older')]);
+    for (let i = 1; i < ENDGAME_SCAN_MAX_FAILURES; i += 1) {
+      await runEndgameScan({ store, probe }, 'p1', true).catch(() => null);
+    }
+    expect(saved.has('older')).toBe(true);
+    expect(await store.pendingGames('p1', SCAN_GAMES_PER_JOB)).toEqual([]);
+    expect(await store.playersToScan()).toEqual([]);
   });
 });
