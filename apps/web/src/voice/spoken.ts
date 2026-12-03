@@ -87,7 +87,13 @@ export function speakableText(text: string, lang: Language): string {
       (_, space: string, number: string, offset: number, all: string) =>
         `${MOVE_BEFORE.test(all.slice(0, offset)) ? ',' : ''}${space}${number},`,
     )
-    .replace(TEXT_SAN[lang], (san) => spokenMove(san, lang))
+    .replace(TEXT_SAN[lang], (san: string, offset: number, all: string) => {
+      const words = spokenMove(san, lang);
+      // "Qd4+ only draws": without a pause, "check" runs into the next word.
+      return /[+#]$/.test(san) && /^ +[\p{L}\d]/u.test(all.slice(offset + san.length))
+        ? `${words},`
+        : words;
+    })
     .replace(/\*\*|__|`/g, '');
 }
 

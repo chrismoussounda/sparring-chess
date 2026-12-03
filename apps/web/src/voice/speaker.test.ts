@@ -65,7 +65,7 @@ describe('createSpeaker', () => {
     speaker.speak('12… Cxe5+ gagne un pion.', { lang: 'fr' });
     expect(playing).toHaveLength(1);
     expect(playing[0]).toMatchObject({
-      text: '12, cavalier prend e 5, échec gagne un pion.',
+      text: '12, cavalier prend e 5, échec, gagne un pion.',
       lang: 'fr-FR',
       rate: 1.25,
     });
