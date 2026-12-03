@@ -86,6 +86,7 @@ const profileQueue = new Queue(QUEUES.profile, { connection });
 const systemQueue = new Queue(QUEUES.system, { connection });
 const puzzleQueue = new Queue(QUEUES.puzzles, { connection });
 const scoutQueue = new Queue(QUEUES.scout, { connection });
+const endgamesQueue = new Queue(QUEUES.endgames, { connection });
 const once = { removeOnComplete: true, removeOnFail: true };
 
 async function enqueueSync(playerId: string) {
@@ -111,6 +112,16 @@ async function enqueueProfile(playerId: string) {
     'build-profile',
     { playerId },
     { jobId: `profile-${playerId}`, delay: 5000, ...once },
+  );
+}
+
+// The API runs the scan, so its one Lichess tablebase queue serves every request. The delay
+// lets the games of one import share a scan.
+async function enqueueEndgameScan(playerId: string) {
+  await endgamesQueue.add(
+    'scan-endgames',
+    { playerId },
+    { jobId: `endgames-${playerId}`, delay: 5000, ...once },
   );
 }
 
@@ -211,6 +222,7 @@ const workers = [
 async function afterAnalysis(playerId: string, result: { gameId: string | null; more: boolean }) {
   if (result.more) await enqueueAnalysis(playerId);
   if (!result.gameId) return;
+  await enqueueEndgameScan(playerId);
   if (!result.more || (await analyses.analysedCount(playerId)) % PROFILE_EVERY_GAMES === 0) {
     await enqueueProfile(playerId);
   }
@@ -269,9 +281,15 @@ async function shutdown(signal: string) {
   log.info({ signal }, 'shutting down');
   await Promise.all(workers.map((w) => w.close()));
   await Promise.all(
-    [syncQueue, analysisQueue, profileQueue, systemQueue, puzzleQueue, scoutQueue].map((queue) =>
-      queue.close(),
-    ),
+    [
+      syncQueue,
+      analysisQueue,
+      profileQueue,
+      systemQueue,
+      puzzleQueue,
+      scoutQueue,
+      endgamesQueue,
+    ].map((queue) => queue.close()),
   );
   await pool.close();
   await closeDb();
