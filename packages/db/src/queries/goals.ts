@@ -1,0 +1,179 @@
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
+import type { Db } from '../client.js';
+import { games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
+import { goals } from '../schema/goals.js';
+
+export type GoalKindValue = (typeof goals.kind.enumValues)[number];
+
+export interface GoalRow {
+  id: string;
+  kind: GoalKindValue;
+  target: number;
+  params: unknown;
+  createdAt: Date;
+  achievedAt: Date | null;
+}
+
+export interface RatingRow {
+  timeClass: string;
+  source: 'chesscom' | 'lichess';
+  rating: number;
+  playedAt: Date;
+}
+
+export interface GoalRepo {
+  /** Active goals and those reached since the given time, oldest first. */
+  list(playerId: string, achievedSince: Date): Promise<GoalRow[]>;
+  create(
+    playerId: string,
+    goal: { kind: GoalKindValue; target: number; params: unknown },
+  ): Promise<GoalRow>;
+  /** False when the goal is not the player's. */
+  remove(playerId: string, id: string): Promise<boolean>;
+  achieve(id: string, at: Date): Promise<void>;
+  /** The rating after the newest imported game of each time class and source, newest first. */
+  ratings(playerId: string): Promise<RatingRow[]>;
+  /** Analysed imported games played since, with no blunder. */
+  cleanGames(playerId: string, since: Date): Promise<number>;
+  /** The player's accuracy in games played since, newest first. */
+  accuracies(playerId: string, since: Date, limit: number): Promise<number[]>;
+  /** Solved puzzles since, opening drills left out. */
+  puzzlesSolved(playerId: string, since: Date): Promise<number>;
+  /** Mistake families, fixed when every mistake in them is. */
+  families(playerId: string): Promise<{ fixed: number; open: number }>;
+}
+
+const goalColumns = {
+  id: goals.id,
+  kind: goals.kind,
+  target: goals.target,
+  params: goals.params,
+  createdAt: goals.createdAt,
+  achievedAt: goals.achievedAt,
+};
+
+export function goalRepo(db: Db): GoalRepo {
+  const imported = (playerId: string) =>
+    and(eq(games.playerId, playerId), inArray(games.source, ['chesscom', 'lichess']));
+  const myRating = sql<number>`case when ${games.myColor} = 'white' then ${games.whiteRating} else ${games.blackRating} end`;
+  const myAccuracy = sql<number>`case when ${games.myColor} = 'white' then ${games.whiteAccuracy} else ${games.blackAccuracy} end`;
+
+  return {
+    list: (playerId, achievedSince) =>
+      db
+        .select(goalColumns)
+        .from(goals)
+        .where(
+          and(
+            eq(goals.playerId, playerId),
+            or(isNull(goals.achievedAt), gte(goals.achievedAt, achievedSince)),
+          ),
+        )
+        .orderBy(goals.createdAt),
+    async create(playerId, goal) {
+      const [row] = await db
+        .insert(goals)
+        .values({ playerId, ...goal })
+        .returning(goalColumns);
+      return row!;
+    },
+    async remove(playerId, id) {
+      const rows = await db
+        .delete(goals)
+        .where(and(eq(goals.id, id), eq(goals.playerId, playerId)))
+        .returning({ id: goals.id });
+      return rows.length > 0;
+    },
+    async achieve(id, at) {
+      await db
+        .update(goals)
+        .set({ achievedAt: at })
+        .where(and(eq(goals.id, id), isNull(goals.achievedAt)));
+    },
+    async ratings(playerId) {
+      const rows = await db
+        .selectDistinctOn([games.timeClass, games.source], {
+          timeClass: games.timeClass,
+          source: games.source,
+          rating: myRating,
+          playedAt: games.playedAt,
+        })
+        .from(games)
+        .where(and(imported(playerId), isNotNull(games.timeClass), isNotNull(myRating)))
+        .orderBy(games.timeClass, games.source, desc(games.playedAt));
+      return (rows as RatingRow[]).sort((a, b) => b.playedAt.getTime() - a.playedAt.getTime());
+    },
+    async cleanGames(playerId, since) {
+      const [row] = await db
+        .select({ n: sql<number>`count(*)`.mapWith(Number) })
+        .from(games)
+        .where(
+          and(
+            imported(playerId),
+            eq(games.analysisStatus, 'done'),
+            gte(games.playedAt, since),
+            notExists(
+              db
+                .select({ one: sql`1` })
+                .from(mistakes)
+                .where(and(eq(mistakes.gameId, games.id), eq(mistakes.classification, 'blunder'))),
+            ),
+          ),
+        );
+      return row?.n ?? 0;
+    },
+    async accuracies(playerId, since, limit) {
+      const rows = await db
+        .select({ accuracy: myAccuracy })
+        .from(games)
+        .where(and(eq(games.playerId, playerId), gte(games.playedAt, since), isNotNull(myAccuracy)))
+        .orderBy(desc(games.playedAt))
+        .limit(limit);
+      return rows.map((r) => r.accuracy);
+    },
+    async puzzlesSolved(playerId, since) {
+      const [row] = await db
+        .select({ n: sql<number>`count(*)`.mapWith(Number) })
+        .from(puzzleAttempts)
+        .where(
+          and(
+            eq(puzzleAttempts.playerId, playerId),
+            eq(puzzleAttempts.success, true),
+            ne(puzzleAttempts.source, 'opening'),
+            gte(puzzleAttempts.at, since),
+          ),
+        );
+      return row?.n ?? 0;
+    },
+    async families(playerId) {
+      const fixed = sql<boolean>`bool_and(${mistakeContexts.status} = 'fixed')`;
+      const [row] = await db
+        .select({
+          fixed: sql<number>`count(*) filter (where f.fixed)`.mapWith(Number),
+          open: sql<number>`count(*) filter (where not f.fixed)`.mapWith(Number),
+        })
+        .from(
+          db
+            .select({ fixed: fixed.as('fixed') })
+            .from(mistakeContexts)
+            .innerJoin(mistakes, eq(mistakes.id, mistakeContexts.mistakeId))
+            .where(eq(mistakes.playerId, playerId))
+            .groupBy(mistakeContexts.familyId)
+            .as('f'),
+        );
+      return { fixed: row?.fixed ?? 0, open: row?.open ?? 0 };
+    },
+  };
+}
