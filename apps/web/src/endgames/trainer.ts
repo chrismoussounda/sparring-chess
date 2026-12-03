@@ -54,6 +54,21 @@ export function playUci(fen: string, uci: string): string | null {
   }
 }
 
+/** What the Retry button repeats; it runs once, so a second press cannot replay an old step. */
+export function retrySlot() {
+  let action: (() => void) | null = null;
+  return {
+    set(next: () => void) {
+      action = next;
+    },
+    run() {
+      const current = action;
+      action = null;
+      current?.();
+    },
+  };
+}
+
 export const attemptTime = (startedAt: number, endedAt: number) =>
   Math.min(Math.max(0, Math.round(endedAt - startedAt)), 3_600_000);
 

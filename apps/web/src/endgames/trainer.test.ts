@@ -8,6 +8,7 @@ import {
   judgeMove,
   ownTask,
   playUci,
+  retrySlot,
   taskDone,
   trickiestDraw,
 } from './trainer.js';
@@ -148,5 +149,21 @@ describe('endgame trainer', () => {
       expect((await defenderMove(fen, spy))?.uci).toBe('d4d5');
       expect(spy).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('retries the last failed step once', () => {
+    const slot = retrySlot();
+    const step = vi.fn();
+    slot.run();
+    slot.set(step);
+    slot.run();
+    slot.run();
+    expect(step).toHaveBeenCalledTimes(1);
+    const later = vi.fn();
+    slot.set(step);
+    slot.set(later);
+    slot.run();
+    expect(step).toHaveBeenCalledTimes(1);
+    expect(later).toHaveBeenCalledTimes(1);
   });
 });

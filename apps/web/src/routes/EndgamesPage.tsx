@@ -32,6 +32,7 @@ import {
   MAX_HINTS,
   ownTask,
   playUci,
+  retrySlot,
   taskDone,
   type EndgameTask,
 } from '../endgames/trainer.js';
@@ -306,7 +307,7 @@ function Trainer({
   const [moved, setMoved] = useState(false);
   const [failed, setFailed] = useState(false);
   const run = useRef(newRun(0));
-  const retry = useRef<(() => void) | null>(null);
+  const [retry] = useState(retrySlot);
   const chess = new Chess(fen);
 
   useEffect(() => {
@@ -354,7 +355,7 @@ function Trainer({
       },
       () => {
         if (run.current.id !== id) return;
-        retry.current = () => reply(after);
+        retry.set(() => reply(after));
         setPhase('error');
       },
     );
@@ -401,7 +402,7 @@ function Trainer({
         if (run.current.id !== id) return;
         setFen(before);
         setLastMove(undefined);
-        retry.current = () => setPhase('player');
+        retry.set(() => setPhase('player'));
         setPhase('error');
       },
     );
@@ -442,7 +443,10 @@ function Trainer({
         setHintMove(best.uci);
         setHints((n) => n + 1);
       },
-      () => setPhase('error'),
+      () => {
+        retry.set(() => setPhase('player'));
+        setPhase('error');
+      },
     );
   };
 
@@ -563,7 +567,7 @@ function Trainer({
           </button>
         )}
         {phase === 'error' && (
-          <button type="button" className={primaryButton} onClick={() => retry.current?.()}>
+          <button type="button" className={primaryButton} onClick={() => retry.run()}>
             {t('endgames.retry')}
           </button>
         )}
