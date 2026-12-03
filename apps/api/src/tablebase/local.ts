@@ -1,6 +1,8 @@
 import type { EnginePool, Priority } from '@sparring/engine';
 import {
   isTablebaseScore,
+  LOCAL_TABLEBASE_MAX_PIECES,
+  pieceCount,
   type Score,
   type TablebaseCategory,
   type TablebaseMove,
@@ -10,10 +12,16 @@ import { Chess } from 'chess.js';
 
 const DEPTH = 6;
 
-function category(score: Score): TablebaseCategory {
+/**
+ * With the root in the tablebase, Stockfish scores a win spoiled by the 50-move rule (or a loss
+ * it saves) a few centipawns from zero.
+ */
+function category(score: Score, rootInTablebase: boolean): TablebaseCategory {
   if ('mate' in score) return score.mate > 0 ? 'win' : 'loss';
   if (isTablebaseScore(score)) return score.cp > 0 ? 'win' : 'loss';
-  return score.cp === 0 ? 'draw' : 'unknown';
+  if (score.cp === 0) return 'draw';
+  if (!rootInTablebase) return 'unknown';
+  return score.cp > 0 ? 'cursed-win' : 'blessed-loss';
 }
 
 const matePlies = (score: Score) =>
@@ -44,6 +52,7 @@ export function localTablebase(pool: EnginePool, priority: Priority = 'live') {
       { limit: { depth: DEPTH }, multiPv: legal.length },
       priority,
     );
+    const rootInTablebase = pieceCount(fen) <= LOCAL_TABLEBASE_MAX_PIECES;
     const moves: TablebaseMove[] = [];
     for (const line of analysis.lines) {
       const uci = line.pv[0];
@@ -52,7 +61,7 @@ export function localTablebase(pool: EnginePool, priority: Priority = 'live') {
       moves.push({
         uci: move.lan,
         san: move.san,
-        category: category(line.score),
+        category: category(line.score, rootInTablebase),
         dtz: null,
         dtm: matePlies(line.score),
         checkmate: move.san.endsWith('#'),

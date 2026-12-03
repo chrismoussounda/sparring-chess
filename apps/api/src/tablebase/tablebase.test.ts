@@ -120,6 +120,18 @@ describe.skipIf(!existsSync(binary) || !tablebases.SyzygyPath)('localTablebase',
     expect(position?.moves).toHaveLength(9);
   });
 
+  it('tells a win spoiled by the 50-move rule from a plain draw', async () => {
+    const position = await localTablebase(pool)('5N2/8/8/8/4p2k/2K1N3/8/8 w - - 0 1');
+    expect(position?.category).toBe('cursed-win');
+    const result = (uci: string) => position?.moves.find((m) => m.uci === uci)?.category;
+    expect(result('f8g6')).toBe('cursed-win');
+    expect(result('e3c2')).toBe('draw');
+    const defence = await localTablebase(pool)('5N2/8/8/8/4p2k/2K5/2N5/8 b - - 1 1');
+    const reply = (uci: string) => defence?.moves.find((m) => m.uci === uci)?.category;
+    expect(reply('e4e3')).toBe('draw');
+    expect(reply('h4h3')).toBe('blessed-loss');
+  });
+
   it('knows a mated king has lost', async () => {
     const mated = await localTablebase(pool)('4k2R/8/4K3/8/8/8/8/8 b - - 0 1');
     expect(mated).toMatchObject({ category: 'loss', checkmate: true, moves: [] });
