@@ -22,6 +22,11 @@ describe('parseInfo', () => {
     });
   });
 
+  it('moves tablebase wins below forced mates', () => {
+    const line = parseInfo('info depth 2 score cp 20000 tbhits 19 pv c2a2 e5e4');
+    expect(line?.score).toEqual({ cp: 9500 });
+  });
+
   it('ignores bound scores, lines without pv and other output', () => {
     expect(parseInfo('info depth 12 score cp 40 lowerbound pv e2e4')).toBeNull();
     expect(parseInfo('info depth 12 currmove e2e4 currmovenumber 1')).toBeNull();

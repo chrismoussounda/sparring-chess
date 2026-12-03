@@ -17,6 +17,13 @@ describe('evaluation', () => {
     expect(formatScore({ mate: -1 })).toBe('-#1');
   });
 
+  it('shows tablebase results as such, with a full bar', () => {
+    expect(formatScore({ cp: 9480 })).toBe('+TB');
+    expect(formatScore({ cp: -9480 })).toBe('-TB');
+    expect(whiteBarPercent({ cp: 9480 })).toBe(100);
+    expect(whiteBarPercent({ cp: -9480 })).toBe(0);
+  });
+
   it('fills the bar by win chances', () => {
     expect(whiteBarPercent({ cp: 0 })).toBe(50);
     expect(whiteBarPercent({ cp: 300 })).toBeGreaterThan(70);
