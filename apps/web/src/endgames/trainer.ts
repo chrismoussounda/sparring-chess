@@ -1,0 +1,84 @@
+import {
+  bestTablebaseMove,
+  keepsGoal,
+  lessonFinished,
+  pieceCount,
+  tablebaseOutcome,
+  type EndgameLesson,
+  type OwnEndgameView,
+  type TablebaseCategory,
+  type TablebaseMove,
+  type TablebasePosition,
+} from '@sparring/shared';
+import { Chess } from 'chess.js';
+
+export const MAX_HINTS = 3;
+
+export type EndgameTask = Pick<EndgameLesson, 'fen' | 'goal' | 'finish'>;
+
+/** An own endgame starts with a fresh 50-move count, as the scan judged it. */
+export function ownTask(own: Pick<OwnEndgameView, 'fen' | 'before'>): EndgameTask {
+  const [board, turn, castling, ep] = own.fen.split(' ');
+  return { fen: `${board} ${turn} ${castling} ${ep} 0 1`, goal: own.before, finish: 'hold' };
+}
+
+export type MoveJudgement =
+  { keeps: true } | { keeps: false; category: TablebaseCategory; best: TablebaseMove | null };
+
+/** A move missing from the probe or of unknown result cannot be judged, so it is let through. */
+export function judgeMove(
+  task: EndgameTask,
+  position: TablebasePosition,
+  uci: string,
+): MoveJudgement {
+  const move = position.moves.find((m) => m.uci === uci);
+  if (!move || move.category === 'unknown' || keepsGoal(task.goal, move.category)) {
+    return { keeps: true };
+  }
+  return { keeps: false, category: move.category, best: bestTablebaseMove(position) };
+}
+
+export function taskDone(task: EndgameTask, fen: string, playerMoves: number): boolean {
+  return lessonFinished(task, fen, playerMoves) || new Chess(fen).isGameOver();
+}
+
+export function playUci(fen: string, uci: string): string | null {
+  try {
+    return new Chess(fen).move({
+      from: uci.slice(0, 2),
+      to: uci.slice(2, 4),
+      promotion: uci[4],
+    }).after;
+  } catch {
+    return null;
+  }
+}
+
+export const attemptTime = (startedAt: number, endedAt: number) =>
+  Math.min(Math.max(0, Math.round(endedAt - startedAt)), 3_600_000);
+
+/** Draw moves the defender compares by probing the position each one leaves. */
+export function drawCandidates(position: TablebasePosition): TablebaseMove[] {
+  const best = bestTablebaseMove(position);
+  if (!best || tablebaseOutcome(best.category) !== 'draw') return [];
+  const draws = position.moves.filter((m) => tablebaseOutcome(m.category) === 'draw');
+  return draws.length > 1 ? draws : [];
+}
+
+/**
+ * When the defender can only draw, it still plays for a win: the draw that leaves the player the
+ * most losing replies, then the one that keeps the most material.
+ */
+export function trickiestDraw(
+  candidates: readonly { move: TablebaseMove; after: string; replies: TablebasePosition }[],
+): TablebaseMove | null {
+  let best: { move: TablebaseMove; traps: number; pieces: number } | null = null;
+  for (const { move, after, replies } of candidates) {
+    const traps = replies.moves.filter((m) => tablebaseOutcome(m.category) === 'loss').length;
+    const pieces = pieceCount(after);
+    if (!best || traps > best.traps || (traps === best.traps && pieces > best.pieces)) {
+      best = { move, traps, pieces };
+    }
+  }
+  return best?.move ?? null;
+}

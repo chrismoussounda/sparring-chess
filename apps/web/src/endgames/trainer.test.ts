@@ -1,0 +1,97 @@
+import { endgameLesson, type TablebaseMove, type TablebasePosition } from '@sparring/shared';
+import { describe, expect, it } from 'vitest';
+import {
+  attemptTime,
+  drawCandidates,
+  judgeMove,
+  ownTask,
+  playUci,
+  taskDone,
+  trickiestDraw,
+} from './trainer.js';
+
+const move = (uci: string, category: TablebaseMove['category'], dtm: number | null = null) => ({
+  uci,
+  san: uci,
+  category,
+  dtz: null,
+  dtm,
+  checkmate: false,
+  stalemate: false,
+});
+
+const position = (moves: TablebaseMove[]): TablebasePosition => ({
+  category: 'win',
+  dtz: null,
+  dtm: null,
+  checkmate: false,
+  stalemate: false,
+  moves,
+  source: 'lichess',
+});
+
+describe('endgame trainer', () => {
+  const lesson = endgameLesson('queen-mate')!;
+
+  it('keeps a win and catches a move that throws it away', () => {
+    const probe = position([move('d1d4', 'win', 9), move('d1e2', 'win', 15), move('d1d5', 'draw')]);
+    expect(judgeMove(lesson, probe, 'd1e2')).toEqual({ keeps: true });
+    expect(judgeMove(lesson, probe, 'd1d5')).toEqual({
+      keeps: false,
+      category: 'draw',
+      best: probe.moves[0],
+    });
+  });
+
+  it('lets unknown results and missing moves through', () => {
+    const probe = position([move('d1d4', 'win'), move('d1d5', 'unknown')]);
+    expect(judgeMove(lesson, probe, 'd1d5').keeps).toBe(true);
+    expect(judgeMove(lesson, probe, 'e1e2').keeps).toBe(true);
+  });
+
+  it('holds a draw with any drawing move', () => {
+    const hold = { ...lesson, goal: 'draw' as const };
+    const probe = position([move('a1a2', 'draw'), move('a1b1', 'loss')]);
+    expect(judgeMove(hold, probe, 'a1a2').keeps).toBe(true);
+    expect(judgeMove(hold, probe, 'a1b1').keeps).toBe(false);
+  });
+
+  it('finishes on mate, or on any game end in an own endgame', () => {
+    expect(taskDone(lesson, '3k4/3Q4/3K4/8/8/8/8/8 b - - 0 1', 5)).toBe(true);
+    expect(taskDone(lesson, '8/8/8/4k3/8/8/8/3QK3 w - - 0 1', 5)).toBe(false);
+    const own = ownTask({ fen: '7k/7P/6P1/6K1/8/8/8/8 w - - 37 61', before: 'win' });
+    expect(own).toEqual({ fen: '7k/7P/6P1/6K1/8/8/8/8 w - - 0 1', goal: 'win', finish: 'hold' });
+    expect(taskDone(own, own.fen, 11)).toBe(false);
+    expect(taskDone(own, own.fen, 12)).toBe(true);
+    expect(taskDone(own, '7k/5K1P/6P1/8/8/8/8/8 b - - 0 1', 1)).toBe(true);
+  });
+
+  it('plays moves and bounds the attempt time', () => {
+    expect(playUci('8/7P/8/8/8/8/k7/7K w - - 0 1', 'h7h8q')).toBe('7Q/8/8/8/8/8/k7/7K b - - 0 1');
+    expect(playUci('8/7P/8/8/8/8/k7/7K w - - 0 1', 'h7h6')).toBeNull();
+    expect(attemptTime(1000, 500)).toBe(0);
+    expect(attemptTime(0, 4_000_000)).toBe(3_600_000);
+  });
+
+  it('plays the draw that sets the most traps, keeping material', () => {
+    const probe = position([move('e5e6', 'draw'), move('d3e3', 'draw'), move('d3c3', 'draw')]);
+    expect(drawCandidates(probe).map((m) => m.uci)).toEqual(['e5e6', 'd3e3', 'd3c3']);
+    expect(drawCandidates(position([move('a1a2', 'win'), move('a1b1', 'draw')]))).toEqual([]);
+    expect(drawCandidates(position([move('a1b1', 'draw')]))).toEqual([]);
+    const picked = trickiestDraw([
+      { move: probe.moves[0]!, after: '8/8/4k3/8/8/3K4/8/8 w - - 0 1', replies: position([]) },
+      {
+        move: probe.moves[1]!,
+        after: '8/8/8/3kP3/8/4K3/8/8 b - - 0 1',
+        replies: position([move('d5e5', 'draw'), move('d5c4', 'loss')]),
+      },
+      {
+        move: probe.moves[2]!,
+        after: '8/8/8/3kP3/8/2K5/8/8 b - - 0 1',
+        replies: position([move('d5e5', 'draw'), move('d5e4', 'loss'), move('d5e6', 'loss')]),
+      },
+    ]);
+    expect(picked?.uci).toBe('d3c3');
+    expect(trickiestDraw([])).toBeNull();
+  });
+});

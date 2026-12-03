@@ -9,7 +9,8 @@
     "forget": "Use another username",
     "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?",
     "openings": "My openings",
-    "puzzles": "Puzzles"
+    "puzzles": "Puzzles",
+    "endgames": "Endgames"
   },
   "server": {
     "status": "Server: {{status}}",
@@ -1229,6 +1230,8 @@
       "drill_other": "Drill {{count}} moves of your {{color}} openings",
       "puzzles_one": "Solve {{count}} puzzle",
       "puzzles_other": "Solve {{count}} puzzles",
+      "endgames_one": "Train {{count}} endgame",
+      "endgames_other": "Train {{count}} endgames",
       "revenge": "Play a game that brings back one of your mistakes",
       "game": "Play a game against the bot, with chances to spot",
       "gameTheme": "Play a game against the bot and look for chances ({{theme}})",
@@ -1346,5 +1349,72 @@
       "blunders": "Blunders"
     },
     "record": "{{wins}} W · {{draws}} D · {{losses}} L"
+  },
+  "endgames": {
+    "title": "Endgames",
+    "intro": "Play the key endgames against a defender who never errs: the endgame tablebase knows the result of every move.",
+    "loading": "Loading your endgames…",
+    "failed": "Could not load your endgames.",
+    "home": "Home",
+    "own": "From your games",
+    "ownIntro": "Positions where your move threw away a win or a draw. Play them again until you keep the result.",
+    "ownItem": "Against {{opponent}}, {{date}}",
+    "ownTitle": "Your game against {{opponent}} ({{date}})",
+    "threw": {
+      "win-draw": "You had a win; your move only drew.",
+      "win-loss": "You had a win; your move lost.",
+      "draw-loss": "You could draw; your move lost."
+    },
+    "holdGoal": {
+      "win_one": "Keep the win for {{count}} move.",
+      "win_other": "Keep the win for {{count}} moves.",
+      "draw_one": "Hold the draw for {{count}} move.",
+      "draw_other": "Hold the draw for {{count}} moves."
+    },
+    "inGame": "In the game you played {{move}}.",
+    "chapters": {
+      "mates": "Basic mates",
+      "pawns": "King and pawns",
+      "queens": "Queen endgames",
+      "rooks": "Rook endgames",
+      "minors": "Minor pieces"
+    },
+    "lessonState": {
+      "done": "Done",
+      "due": "To review",
+      "tried": "Not finished"
+    },
+    "youPlay": {
+      "white": "You play White against perfect defence.",
+      "black": "You play Black against perfect defence."
+    },
+    "yourMove": "Your move.",
+    "judging": "Checking the tablebase…",
+    "defending": "The defender replies…",
+    "error": "The tablebase cannot be reached right now.",
+    "retry": "Retry",
+    "wrong": "{{move}} {{result}}.",
+    "result": {
+      "draw": "only draws",
+      "loss": "loses"
+    },
+    "best": "The best move was {{move}}.",
+    "done": {
+      "mate": "Checkmate: lesson done.",
+      "promote": "Promoted: the win is in hand.",
+      "bare-king": "Only the king is left: the win is in hand.",
+      "hold": "You kept the result to the end: well done."
+    },
+    "doneAfterWrong": "Finished, after one wrong move: this one comes back sooner.",
+    "nextReview": "Next review: {{date}}.",
+    "saveFailed": "This attempt could not be saved.",
+    "method": "The method",
+    "hint": "Show the best move",
+    "takeBack": "Take back and continue",
+    "again": "Start again",
+    "next": "Next lesson",
+    "all": "All endgames",
+    "showAll": "Show all {{count}}",
+    "nextReviewToday": "It comes back later today."
   }
 }

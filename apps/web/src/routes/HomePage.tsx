@@ -93,6 +93,9 @@ function Dashboard({ username }: { username: string }) {
         <Link to="/puzzles" className={`${button} text-center`}>
           {t('home.puzzles')}
         </Link>
+        <Link to="/endgames" className={`${button} text-center`}>
+          {t('home.endgames')}
+        </Link>
         <Link to="/board" className={`${button} text-center`}>
           {t('home.board')}
         </Link>

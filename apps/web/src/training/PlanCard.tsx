@@ -33,6 +33,8 @@ function ItemText({ item }: { item: PlanItemView }) {
       });
     case 'puzzles':
       return t('plan.items.puzzles', { count: item.target });
+    case 'endgames':
+      return t('plan.items.endgames', { count: item.target });
     case 'game':
       return item.revenge
         ? t('plan.items.revenge')
@@ -51,7 +53,9 @@ function ItemText({ item }: { item: PlanItemView }) {
 }
 
 function target(item: PlanItemView) {
-  return item.kind === 'drill' || item.kind === 'puzzles' ? item.target : 1;
+  return item.kind === 'drill' || item.kind === 'puzzles' || item.kind === 'endgames'
+    ? item.target
+    : 1;
 }
 
 function ItemLink({ item, due }: { item: PlanItemView; due: RepertoireDue | null }) {
@@ -92,6 +96,12 @@ function ItemLink({ item, due }: { item: PlanItemView; due: RepertoireDue | null
     case 'puzzles':
       return (
         <Link to="/puzzles" className={row}>
+          {body}
+        </Link>
+      );
+    case 'endgames':
+      return (
+        <Link to="/endgames" className={row}>
           {body}
         </Link>
       );

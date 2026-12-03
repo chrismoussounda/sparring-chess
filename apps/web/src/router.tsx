@@ -1,4 +1,5 @@
 import {
+  endgameLesson,
   isPuzzleTheme,
   isValidFen,
   SCOUT_SOURCES,
@@ -11,6 +12,7 @@ import {
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { BoardPage } from './routes/BoardPage.js';
 import { DrillPage } from './routes/DrillPage.js';
+import { EndgamesPage } from './routes/EndgamesPage.js';
 import { GamePage } from './routes/GamePage.js';
 import { HomePage } from './routes/HomePage.js';
 import { OpeningsPage } from './routes/OpeningsPage.js';
@@ -142,6 +144,17 @@ const routeTree = rootRoute.addChildren([
     }),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/scout/$id', component: ScoutReportPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/endgames',
+    component: EndgamesPage,
+    validateSearch: (search: Record<string, unknown>): { lesson?: string; own?: string } =>
+      typeof search.lesson === 'string' && endgameLesson(search.lesson)
+        ? { lesson: search.lesson }
+        : typeof search.own === 'string' && /^[0-9a-f-]{36}$/.test(search.own)
+          ? { own: search.own }
+          : {},
+  }),
 ]);
 
 export const router = createRouter({ routeTree });
