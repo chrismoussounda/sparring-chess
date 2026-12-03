@@ -5,7 +5,7 @@ import type {
   TrainingRepo,
   TrainingSettingsRow,
 } from '@sparring/db';
-import { localDay, type DailyPlanView } from '@sparring/shared';
+import { ENDGAME_LESSONS, localDay, type DailyPlanView } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
@@ -16,7 +16,7 @@ const GAME = '00000000-0000-4000-8000-0000000000aa';
 const OTHER = '00000000-0000-4000-8000-0000000000bb';
 
 type Event =
-  | { kind: 'puzzle' | 'drill' | 'repertoire'; at: Date }
+  | { kind: 'puzzle' | 'drill' | 'endgame' | 'repertoire'; at: Date }
   | { kind: 'game'; at: Date; plies: number }
   | { kind: 'review'; at: Date; gameId: string };
 
@@ -54,12 +54,14 @@ function memoryTraining() {
         const row = days.get(day) ?? {
           puzzles: 0,
           drills: 0,
+          endgames: 0,
           games: 0,
           reviewed: [],
           repertoireAdded: 0,
         };
         if (e.kind === 'puzzle') row.puzzles++;
         if (e.kind === 'drill') row.drills++;
+        if (e.kind === 'endgame') row.endgames++;
         if (e.kind === 'game') row.games++;
         if (e.kind === 'repertoire') row.repertoireAdded++;
         if (e.kind === 'review') row.reviewed.push(e.gameId);
@@ -81,6 +83,7 @@ async function setup(start = '2026-12-03T12:00:00Z') {
   await players.addToken(bob.id, hashToken('bob-token'));
   const training = memoryTraining();
   let mistakesDue = 0;
+  const endgames = { due: 0, unseen: 0, completed: ENDGAME_LESSONS.length };
   const moves: RepertoireCardRow[] = [];
   const clock = { now: new Date(start) };
   const deps: TrainingDeps = {
@@ -96,6 +99,19 @@ async function setup(start = '2026-12-03T12:00:00Z') {
       }),
     },
     repertoire: { moves: async (_, color) => (color === 'white' ? moves : []) },
+    endgames: {
+      waiting: async () => ({ due: endgames.due, unseen: endgames.unseen }),
+      lessons: async () =>
+        ENDGAME_LESSONS.slice(0, endgames.completed).map((l) => ({
+          lessonId: l.id,
+          completedAt: new Date(0),
+          status: 'improving' as const,
+          timesSeen: 1,
+          timesFixed: 1,
+          card: null,
+          nextDueAt: null,
+        })),
+    },
     now: () => clock.now,
   };
   const app = Fastify();
@@ -114,6 +130,7 @@ async function setup(start = '2026-12-03T12:00:00Z') {
     clock,
     training,
     moves,
+    endgames,
     due: (n: number) => void (mistakesDue = n),
   };
 }
@@ -168,6 +185,32 @@ describe('training routes', () => {
 
     clock.now = new Date('2026-12-03T23:40:00Z');
     expect((await plan('UTC')).day).toBe('2026-12-03');
+  });
+
+  it('plans the endgames waiting, else a new lesson, and counts them apart from puzzles', async () => {
+    const { plan, training, endgames, clock } = await setup();
+    endgames.due = 1;
+    endgames.unseen = 4;
+    const now = new Date('2026-12-03T12:10:00Z');
+    training.events.push(
+      { kind: 'endgame', at: now },
+      { kind: 'endgame', at: now },
+      { kind: 'puzzle', at: now },
+    );
+    const view = await plan();
+    expect(view.items.map((i) => [i.kind, i.progress, i.done])).toEqual([
+      ['build-repertoire', 0, false],
+      ['puzzles', 1, false],
+      ['endgames', 2, false],
+      ['game', 0, false],
+      ['review', 0, false],
+    ]);
+
+    endgames.due = 0;
+    endgames.unseen = 0;
+    endgames.completed = 3;
+    clock.now = new Date('2026-12-04T12:00:00Z');
+    expect((await plan()).items.find((i) => i.kind === 'endgames')).toMatchObject({ target: 1 });
   });
 
   it('marks a reviewed game and finishes the plan with it', async () => {

@@ -1,6 +1,7 @@
 import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
 import {
   createDb,
+  endgameRepo,
   endgameScanStore,
   gameRepo,
   goalRepo,
@@ -201,7 +202,13 @@ const app = await buildApp(
     training,
     revengeOverview: { repo: revenge, players, pitfalls },
     thinking: { repo: thinkingRepo(db), players },
-    plan: { repo: training, players, games, repertoire: repertoireRepo(db) },
+    plan: {
+      repo: training,
+      players,
+      games,
+      repertoire: repertoireRepo(db),
+      endgames: endgameRepo(db),
+    },
     goals: { repo: goalRepo(db), players, training, games },
     progress: { repo: progressRepo(db), players, games },
     tablebase: { tablebase },

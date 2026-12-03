@@ -24,6 +24,7 @@ export interface BotGameRecord {
 export interface ActivityRow {
   puzzles: number;
   drills: number;
+  endgames: number;
   games: number;
   reviewed: string[];
   repertoireAdded: number;
@@ -68,6 +69,7 @@ export interface TrainingRepo {
 const emptyActivity = (): ActivityRow => ({
   puzzles: 0,
   drills: 0,
+  endgames: 0,
   games: 0,
   reviewed: [],
   repertoireAdded: 0,
@@ -157,8 +159,12 @@ export function trainingRepo(db: Db): TrainingRepo {
               sql<number>`count(*) filter (where ${puzzleAttempts.source} = 'opening')`.mapWith(
                 Number,
               ),
+            endgames:
+              sql<number>`count(*) filter (where ${puzzleAttempts.source} = 'endgame')`.mapWith(
+                Number,
+              ),
             puzzles:
-              sql<number>`count(*) filter (where ${puzzleAttempts.source} <> 'opening')`.mapWith(
+              sql<number>`count(*) filter (where ${puzzleAttempts.source} not in ('opening', 'endgame'))`.mapWith(
                 Number,
               ),
           })
@@ -199,7 +205,9 @@ export function trainingRepo(db: Db): TrainingRepo {
         if (!row) days.set(day, (row = emptyActivity()));
         return row;
       };
-      for (const r of attempts) Object.assign(at(r.day), { puzzles: r.puzzles, drills: r.drills });
+      for (const { day, puzzles, drills, endgames } of attempts) {
+        Object.assign(at(day), { puzzles, drills, endgames });
+      }
       for (const r of played) at(r.day).games = r.n;
       for (const r of reviewed) at(r.day).reviewed = r.ids;
       for (const r of added) at(r.day).repertoireAdded = r.n;

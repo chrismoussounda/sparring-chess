@@ -1,9 +1,10 @@
-import type { GameRepo, PlayerRepo, RepertoireRepo, TrainingRepo } from '@sparring/db';
+import type { EndgameRepo, GameRepo, PlayerRepo, RepertoireRepo, TrainingRepo } from '@sparring/db';
 import {
   addDays,
   buildPlan,
   dayStart,
   drillCounts,
+  ENDGAME_LESSONS,
   localDay,
   NO_ACTIVITY,
   PLAN_GAME_MIN_PLIES,
@@ -30,6 +31,7 @@ export interface TrainingDeps {
   players: PlayerRepo;
   games: Pick<GameRepo, 'puzzlesWaiting' | 'profile'>;
   repertoire: Pick<RepertoireRepo, 'moves'>;
+  endgames: Pick<EndgameRepo, 'lessons' | 'waiting'>;
   now?: () => Date;
 }
 
@@ -37,7 +39,7 @@ const planSchema = planItemSchema.array();
 const idSchema = z.object({ id: z.uuid() });
 
 export const trainingRoutes: FastifyPluginAsync<TrainingDeps> = async (app, deps) => {
-  const { repo, players, games, repertoire } = deps;
+  const { repo, players, games, repertoire, endgames } = deps;
   const now = deps.now ?? (() => new Date());
 
   async function owner(request: FastifyRequest, reply: FastifyReply) {
@@ -55,17 +57,25 @@ export const trainingRoutes: FastifyPluginAsync<TrainingDeps> = async (app, deps
         })),
         at,
       );
-    const [white, black, waiting, profile, reviewGame] = await Promise.all([
-      drill('white'),
-      drill('black'),
-      games.puzzlesWaiting(playerId, at),
-      games.profile(playerId) as Promise<PlayerProfile | null>,
-      repo.newestUnreviewed(playerId),
-    ]);
+    const [white, black, waiting, profile, reviewGame, endgamesWaiting, lessons] =
+      await Promise.all([
+        drill('white'),
+        drill('black'),
+        games.puzzlesWaiting(playerId, at),
+        games.profile(playerId) as Promise<PlayerProfile | null>,
+        repo.newestUnreviewed(playerId),
+        endgames.waiting(playerId, at),
+        endgames.lessons(playerId),
+      ]);
+    const completed = new Set(lessons.filter((l) => l.completedAt).map((l) => l.lessonId));
     const weakest = themeWeights(profile?.weaknesses ?? []).sort((a, b) => b.weight - a.weight)[0];
     return buildPlan({
       drill: { white, black },
       mistakesDue: waiting.review,
+      endgames: {
+        waiting: endgamesWaiting.due + endgamesWaiting.unseen,
+        lessonsLeft: ENDGAME_LESSONS.filter((l) => !completed.has(l.id)).length,
+      },
       weakestTheme: weakest?.theme ?? null,
       reviewGame,
     });

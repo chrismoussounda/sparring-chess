@@ -6,6 +6,7 @@ export const STREAK_RULES = ['any', 'full'] as const;
 export type StreakRule = (typeof STREAK_RULES)[number];
 
 export const PLAN_PUZZLES = 5;
+export const PLAN_ENDGAMES_MAX = 3;
 /** The most opening cards one plan asks for, however many are due. */
 export const PLAN_DRILL_MAX = 10;
 /** Shorter games against the bot do not count, so a resignation at move 2 is no training. */
@@ -21,6 +22,7 @@ export const planItemSchema = z.discriminatedUnion('kind', [
     target: z.number().int().min(1),
   }),
   z.object({ kind: z.literal('puzzles'), target: z.number().int().min(1) }),
+  z.object({ kind: z.literal('endgames'), target: z.number().int().min(1) }),
   z.object({
     kind: z.literal('game'),
     revenge: z.boolean(),
@@ -39,11 +41,16 @@ export type PlanItemView = PlanItem & { done: boolean; progress: number };
 export interface PlanInputs {
   drill: { white: DrillCounts; black: DrillCounts };
   mistakesDue: number;
+  /** Endgame reviews due and own endgames never tried, and curriculum lessons never finished. */
+  endgames: { waiting: number; lessonsLeft: number };
   weakestTheme: PuzzleTheme | null;
   reviewGame: { id: string; opponent: string; playedAt: Date } | null;
 }
 
-/** The day's plan: an opening drill, puzzles, a game against the bot and a game to review. */
+/**
+ * The day's plan: an opening drill, puzzles, endgames, a game against the bot and a game to
+ * review. Endgames come from the reviews waiting, else one new lesson until the curriculum is done.
+ */
 export function buildPlan(inputs: PlanInputs): PlanItem[] {
   const items: PlanItem[] = [];
   const { white, black } = inputs.drill;
@@ -55,6 +62,10 @@ export function buildPlan(inputs: PlanInputs): PlanItem[] {
     items.push({ kind: 'drill', color, target });
   }
   items.push({ kind: 'puzzles', target: PLAN_PUZZLES });
+  const { waiting: endgames, lessonsLeft } = inputs.endgames;
+  if (endgames > 0) {
+    items.push({ kind: 'endgames', target: Math.min(endgames, PLAN_ENDGAMES_MAX) });
+  } else if (lessonsLeft > 0) items.push({ kind: 'endgames', target: 1 });
   items.push(
     inputs.mistakesDue > 0
       ? { kind: 'game', revenge: true, theme: null }
@@ -71,6 +82,7 @@ export function buildPlan(inputs: PlanInputs): PlanItem[] {
 export interface DayActivity {
   puzzles: number;
   drills: number;
+  endgames: number;
   games: number;
   reviewed: string[];
   repertoireAdded: number;
@@ -78,6 +90,7 @@ export interface DayActivity {
 
 export const NO_ACTIVITY: DayActivity = {
   puzzles: 0,
+  endgames: 0,
   drills: 0,
   games: 0,
   reviewed: [],
@@ -93,16 +106,18 @@ export function planProgress(items: readonly PlanItem[], activity: DayActivity):
           ? [Math.min(activity.drills, item.target), item.target]
           : item.kind === 'puzzles'
             ? [Math.min(activity.puzzles, item.target), item.target]
-            : item.kind === 'game'
-              ? [Math.min(activity.games, 1), 1]
-              : [activity.reviewed.includes(item.gameId) ? 1 : 0, 1];
+            : item.kind === 'endgames'
+              ? [Math.min(activity.endgames, item.target), item.target]
+              : item.kind === 'game'
+                ? [Math.min(activity.games, 1), 1]
+                : [activity.reviewed.includes(item.gameId) ? 1 : 0, 1];
     return { ...item, progress, done: progress >= target };
   });
 }
 
 /** Finished training items, whatever the plan said: one puzzle is enough for the "any" rule. */
 export const trainingItems = (a: DayActivity) =>
-  a.puzzles + a.drills + a.games + a.reviewed.length + (a.repertoireAdded > 0 ? 1 : 0);
+  a.puzzles + a.drills + a.endgames + a.games + a.reviewed.length + (a.repertoireAdded > 0 ? 1 : 0);
 
 export function isTimeZone(timeZone: string): boolean {
   try {
