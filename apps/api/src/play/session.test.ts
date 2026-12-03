@@ -665,6 +665,30 @@ describe('PlaySession revenge', () => {
     expect(session.snapshot().revenge?.left).toBeNull();
   });
 
+  it('offers no jump once the player answered at the target without a verdict', async () => {
+    const engine = fakeEngine(['e7e5']);
+    const target = afterE4E5.fen().split(' ')[0]!;
+    // 87 cp for Black after the answer costs White about 8 points: neither fixed nor repeated.
+    vi.mocked(engine.evaluate).mockImplementation(async (fen) => (fen.startsWith(target) ? 0 : 87));
+    const { session, messages } = revengeGame(engine);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    vi.mocked(engine.play).mockImplementation(async (fen) => ({
+      uci: new Chess(fen).moves({ verbose: true }).find((m) => m.piece === 'n')!.lan,
+      steer: 'off',
+    }));
+    session.handle({ type: 'move', uci: 'd2d4' });
+    await engineThinks();
+    expect(session.snapshot().moves).toHaveLength(4);
+    expect(messages.some((m) => m.type === 'revenge.result' || m.type === 'revenge.left')).toBe(
+      false,
+    );
+    session.handle({ type: 'takeback' });
+    session.handle({ type: 'move', uci: 'c2c4' });
+    await engineThinks();
+    expect(messages.filter((m) => m.type === 'revenge.left')).toEqual([]);
+  });
+
   it('plays on where the old move would no longer be a mistake', async () => {
     const { session, messages, record } = revengeGame();
     session.handle({ type: 'move', uci: 'd2d4' });

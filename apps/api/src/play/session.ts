@@ -168,6 +168,8 @@ export class PlaySession {
   private helped = false;
   /** Plies of the pauses still on the board; a takeback drops the ones it undoes. */
   private pausePlies: number[] = [];
+  /** The ply where the player answered at the target itself; there is nothing left to jump to. */
+  private targetAnswered: number | null = null;
 
   private constructor(
     private readonly options: StartOptions & { startFen: string },
@@ -379,6 +381,7 @@ export class PlaySession {
     if (!this.applyMove(uci, clockMs)) return;
     this.send({ type: 'move.ack', uci, clocks: this.clockSnapshot() });
     if (answers) this.judge(open, uci);
+    if (pause?.distance === 0) this.targetAnswered = this.moves.length;
     if (pause) this.judgeRevenge(fenBefore, uci);
     if (!this.checkStatus()) void this.think();
   }
@@ -617,7 +620,7 @@ export class PlaySession {
   /** The game can no longer reach the target, so the player may jump straight to it. */
   private leaveTarget() {
     const view = this.revengeView;
-    if (!view || view.result || view.left) return;
+    if (!view || view.result || view.left || this.targetAnswered !== null) return;
     view.left = this.moves.length;
     this.send({ type: 'revenge.left', ply: view.left });
   }
@@ -734,6 +737,8 @@ export class PlaySession {
       if ((this.revengeView.left ?? 0) > index) this.revengeView.left = null;
     }
     this.pausePlies = this.pausePlies.filter((ply) => ply <= index);
+    // Back at the target itself, the next move answers there again.
+    if (this.targetAnswered !== null && index < this.targetAnswered - 1) this.targetAnswered = null;
     this.pauseTrap = null;
     this.helped = false;
     this.moves = this.moves.slice(0, index);
