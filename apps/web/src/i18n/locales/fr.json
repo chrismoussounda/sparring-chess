@@ -320,7 +320,8 @@
     "importFailed": "Le dernier import depuis {{source}} a échoué.",
     "lastSync": "Dernière synchronisation : {{date}}",
     "sync": "Synchroniser",
-    "viewOnly": "Ajouté depuis un autre appareil : tu peux consulter ce joueur ici."
+    "viewOnly": "Ajouté depuis un autre appareil : tu peux consulter ce joueur ici.",
+    "scout": "Étudier un adversaire"
   },
   "motifs": {
     "mate": "Mat",
@@ -623,7 +624,8 @@
     "learn": "3 choses à retenir",
     "writing": "Rédaction…",
     "limited": "Tu as déjà utilisé le résumé IA du jour : ces leçons viennent seulement du moteur.",
-    "lessonsFailed": "Les leçons n’ont pas pu être rédigées."
+    "lessonsFailed": "Les leçons n’ont pas pu être rédigées.",
+    "scout": "Préparer la revanche contre {{name}}"
   },
   "puzzles": {
     "open": "S’entraîner sur tes erreurs",

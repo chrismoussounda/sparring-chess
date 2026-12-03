@@ -320,7 +320,8 @@
     "importFailed": "The last import from {{source}} failed.",
     "lastSync": "Last sync: {{date}}",
     "sync": "Sync now",
-    "viewOnly": "Added from another device: you can view this player here."
+    "viewOnly": "Added from another device: you can view this player here.",
+    "scout": "Scout an opponent"
   },
   "motifs": {
     "mate": "Checkmate",
@@ -623,7 +624,8 @@
     "learn": "3 things to learn",
     "writing": "Writing…",
     "limited": "You have used today’s AI summary: these lessons come from the engine alone.",
-    "lessonsFailed": "The lessons could not be written."
+    "lessonsFailed": "The lessons could not be written.",
+    "scout": "Prepare a rematch against {{name}}"
   },
   "puzzles": {
     "open": "Train on your mistakes",

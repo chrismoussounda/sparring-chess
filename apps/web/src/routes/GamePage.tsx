@@ -92,6 +92,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
       ? review.moves[ply - 1]
       : undefined;
   const turn: Side = fen.split(' ')[1] === 'w' ? 'white' : 'black';
+  const opponent = game[game.myColor === 'white' ? 'black' : 'white'];
   const trying = exploration?.kind === 'try';
   const chess = useMemo(() => new Chess(fen), [fen]);
   const analysis = useAnalysis(trying && exploration.index > 0 ? fen : null);
@@ -220,6 +221,15 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             {game.timeClass && ` · ${t(`timeClasses.${game.timeClass}`)}`}
             {game.openingName && ` · ${game.openingName}`}
           </p>
+          {(game.source === 'chesscom' || game.source === 'lichess') && opponent && (
+            <Link
+              to="/scout"
+              search={{ source: game.source, username: opponent }}
+              className="text-sm underline"
+            >
+              {t('review.scout', { name: opponent })}
+            </Link>
+          )}
         </section>
 
         {game.analysisStatus !== 'done' && (

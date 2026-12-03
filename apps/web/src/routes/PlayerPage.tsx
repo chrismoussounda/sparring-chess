@@ -82,6 +82,11 @@ function PlayerContent({ player }: { player: PlayerView }) {
           {t('puzzles.open')}
         </Link>
       )}
+      {player.canEdit && (
+        <Link to="/scout" className={`${button} text-center`}>
+          {t('player.scout')}
+        </Link>
+      )}
       {profile.data && <ProfileSection username={player.username} profile={profile.data.profile} />}
       {revenge.data && <RevengeSection overview={revenge.data} canEdit={player.canEdit} />}
       {chances.data && <ChanceStats themes={chances.data.themes} canEdit={player.canEdit} />}
