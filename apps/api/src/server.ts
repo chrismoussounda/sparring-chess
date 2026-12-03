@@ -19,12 +19,7 @@ import {
 } from '@sparring/db';
 import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
-import {
-  LOCAL_TABLEBASE_MAX_PIECES,
-  pieceCount,
-  QUEUES,
-  type PlayerProfile,
-} from '@sparring/shared';
+import { QUEUES, type PlayerProfile } from '@sparring/shared';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
@@ -35,7 +30,7 @@ import { LichessExplorer } from './explorer/lichess.js';
 import { poolEngine, poolLines } from './play/engine.js';
 import { lichessRating } from './players/rating.js';
 import { PitfallFinder, type PitfallDeps } from './revenge/pitfalls.js';
-import { localTablebase } from './tablebase/local.js';
+import { localTablebase, localThenLichess } from './tablebase/local.js';
 import { Tablebase } from './tablebase/tablebase.js';
 
 const config = loadConfig();
@@ -104,11 +99,7 @@ const endgameScans = startEndgameScans({
   redisUrl: config.REDIS_URL,
   store: endgameScanStore(db),
   // The local files answer up to 5 pieces without spending the Lichess rate limit.
-  probe: async (fen) =>
-    (batchTablebase &&
-      pieceCount(fen) <= LOCAL_TABLEBASE_MAX_PIECES &&
-      (await batchTablebase(fen))) ||
-    tablebase.probe(fen, { priority: 'low' }),
+  probe: localThenLichess(batchTablebase, (fen) => tablebase.probe(fen, { priority: 'low' })),
   log: () => app.log,
 });
 

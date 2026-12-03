@@ -5,7 +5,7 @@ import { EnginePool, syzygyOptions } from '@sparring/engine';
 import type { TablebasePosition } from '@sparring/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LichessError } from '../lichess/queue.js';
-import { localTablebase } from './local.js';
+import { localTablebase, localThenLichess } from './local.js';
 import { parseLichessTablebase, Tablebase } from './tablebase.js';
 
 const PAWN_RACE = '4k3/6KP/8/8/8/8/7p/8 w - - 0 1';
@@ -102,6 +102,35 @@ const binary = fileURLToPath(new URL('../../../../.engines/stockfish', import.me
 const tablebases = syzygyOptions(
   fileURLToPath(new URL('../../../../.engines/syzygy', import.meta.url)),
 );
+
+describe('localThenLichess', () => {
+  const lichessAnswer = { ...localAnswer, source: 'lichess' as const };
+  const lichess = async () => lichessAnswer;
+
+  it('answers from the local files up to five pieces', async () => {
+    const probe = localThenLichess(async () => localAnswer, lichess);
+    await expect(probe(ROOK_ENDING)).resolves.toBe(localAnswer);
+  });
+
+  it('asks Lichess when the local files have no answer or the engine fails', async () => {
+    await expect(localThenLichess(async () => null, lichess)(ROOK_ENDING)).resolves.toBe(
+      lichessAnswer,
+    );
+    const broken = localThenLichess(() => Promise.reject(new Error('engine crashed')), lichess);
+    await expect(broken(ROOK_ENDING)).resolves.toBe(lichessAnswer);
+    await expect(localThenLichess(null, lichess)(ROOK_ENDING)).resolves.toBe(lichessAnswer);
+  });
+
+  it('leaves six or seven pieces to Lichess', async () => {
+    let asked = false;
+    const probe = localThenLichess(async () => {
+      asked = true;
+      return localAnswer;
+    }, lichess);
+    await expect(probe('8/8/8/4k3/8/2p5/2RP1P2/4K3 w - - 0 1')).resolves.toBe(lichessAnswer);
+    expect(asked).toBe(false);
+  });
+});
 
 describe.skipIf(!existsSync(binary) || !tablebases.SyzygyPath)('localTablebase', () => {
   let pool: EnginePool;

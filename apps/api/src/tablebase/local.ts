@@ -81,3 +81,17 @@ export function localTablebase(pool: EnginePool, priority: Priority = 'live') {
     };
   };
 }
+
+/** The local files first, up to 5 pieces; Lichess when they have no answer or the engine fails. */
+export function localThenLichess(
+  local: ((fen: string) => Promise<TablebasePosition | null>) | null,
+  lichess: (fen: string) => Promise<TablebasePosition>,
+) {
+  return async (fen: string): Promise<TablebasePosition> => {
+    if (local && pieceCount(fen) <= LOCAL_TABLEBASE_MAX_PIECES) {
+      const answer = await local(fen).catch(() => null);
+      if (answer) return answer;
+    }
+    return lichess(fen);
+  };
+}
