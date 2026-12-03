@@ -115,29 +115,48 @@ function Explanation({
   const { t } = useTranslation();
   const san = useSan();
   const parts = explanationParts(t, san, explanation, ply);
+  // Punctuation right after a line stays on the line's last move instead of wrapping alone.
+  const glue = (p: number) => {
+    const next = parts[p + 1];
+    return typeof next === 'string' ? (/^[^\s]+/.exec(next)?.[0] ?? '') : '';
+  };
   return (
     <p>
       {parts.map((part, p) => {
-        if (typeof part === 'string') return <Fragment key={p}>{part}</Fragment>;
+        if (typeof part === 'string') {
+          return <Fragment key={p}>{p > 0 ? part.slice(glue(p - 1).length) : part}</Fragment>;
+        }
         const moves = sanLine(startFen, part.moves);
         const active = exploration?.kind === part.kind ? exploration.index : null;
+        const shown = moves.slice(part.from, part.to);
         return (
           <Fragment key={p}>
-            {moves.slice(part.from, part.to).map((move, i) => {
+            {shown.map((move, i) => {
               const index = part.from + i;
               const movePly = part.firstPly + index;
+              const button = (
+                <MoveButton
+                  id={`${part.kind}-${index}`}
+                  move={move}
+                  label={lineText([move.san], movePly, san, i === 0)}
+                  active={active === index + 1}
+                  preview={preview}
+                  describedBy={describedBy}
+                  onPlay={() => onExplore({ kind: part.kind, startFen, moves, index: index + 1 })}
+                />
+              );
+              const tail = i === shown.length - 1 ? glue(p) : '';
               return (
                 <Fragment key={index}>
                   {i > 0 && ' '}
-                  <MoveButton
-                    id={`${part.kind}-${index}`}
-                    move={move}
-                    label={lineText([move.san], movePly, san, i === 0)}
-                    active={active === index + 1}
-                    preview={preview}
-                    describedBy={describedBy}
-                    onPlay={() => onExplore({ kind: part.kind, startFen, moves, index: index + 1 })}
-                  />
+                  {tail ? (
+                    <span className="whitespace-nowrap">
+                      {button}
+                      {tail}
+                    </span>
+                  ) : (
+                    button
+                  )}
                 </Fragment>
               );
             })}
