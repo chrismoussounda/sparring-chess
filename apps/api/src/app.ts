@@ -2,6 +2,7 @@ import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { coachRoutes } from './coach/routes.js';
+import { endgamesRoutes, type EndgamesDeps } from './endgames/routes.js';
 import { explorerRoutes, type ExplorerDeps } from './explorer/routes.js';
 import { gamesRoutes, type GamesDeps } from './games/routes.js';
 import type { PlayEngine } from './play/engine.js';
@@ -42,6 +43,7 @@ export interface AppDeps {
   goals?: GoalDeps | null;
   progress?: ProgressDeps | null;
   tablebase?: TablebaseRoutesDeps | null;
+  endgames?: EndgamesDeps | null;
 }
 
 export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}) {
@@ -75,6 +77,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
   if (deps.goals) await app.register(goalRoutes, deps.goals);
   if (deps.progress) await app.register(progressRoutes, deps.progress);
   if (deps.tablebase) await app.register(tablebaseRoutes, deps.tablebase);
+  if (deps.endgames) await app.register(endgamesRoutes, deps.endgames);
 
   return app;
 }

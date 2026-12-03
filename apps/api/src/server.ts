@@ -51,6 +51,7 @@ const games = gameRepo(db);
 const opportunities = opportunityRepo(db);
 const revenge = revengeRepo(db);
 const training = trainingRepo(db);
+const endgames = endgameRepo(db);
 const scouts = scoutStore(db);
 
 const syzygy = syzygyOptions(config.SYZYGY_PATH);
@@ -207,11 +208,12 @@ const app = await buildApp(
       players,
       games,
       repertoire: repertoireRepo(db),
-      endgames: endgameRepo(db),
+      endgames,
     },
     goals: { repo: goalRepo(db), players, training, games },
     progress: { repo: progressRepo(db), players, games },
     tablebase: { tablebase },
+    endgames: { repo: endgames, players },
     scouting: {
       store: scouts,
       players,

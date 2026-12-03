@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import type { Language } from './i18n.js';
 import type { Side } from './chess/game.js';
+import type { MistakeStatus } from './games/views.js';
 import { tablebaseOutcome, type TablebaseCategory, type TablebaseOutcome } from './tablebase.js';
 
 export const ENDGAME_CHAPTERS = ['mates', 'pawns', 'queens', 'rooks', 'minors'] as const;
@@ -435,4 +436,44 @@ export function lessonFinished(
     case 'hold':
       return playerMoves >= HOLD_MOVES || chess.isDraw();
   }
+}
+
+export interface EndgameReviewView {
+  status: MistakeStatus;
+  timesSeen: number;
+  timesFixed: number;
+  nextDueAt: string | null;
+  due: boolean;
+}
+
+export interface EndgameLessonView extends EndgameReviewView {
+  id: string;
+  completed: boolean;
+}
+
+/** A position from the player's own game where their move threw the tablebase result away. */
+export interface OwnEndgameView extends EndgameReviewView {
+  id: string;
+  gameId: string;
+  ply: number;
+  fen: string;
+  played: string;
+  best: string;
+  before: 'win' | 'draw';
+  after: 'draw' | 'loss';
+  pieces: number;
+  opponent: string;
+  playedAt: string;
+}
+
+export interface EndgamesView {
+  lessons: EndgameLessonView[];
+  own: OwnEndgameView[];
+  waiting: { due: number; unseen: number };
+}
+
+export interface EndgameAttemptResult {
+  status: MistakeStatus;
+  timesFixed: number;
+  nextDueAt: string;
 }
