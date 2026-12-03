@@ -3,6 +3,7 @@ import {
   createDb,
   gameRepo,
   goalRepo,
+  progressRepo,
   lichessTrainingRepo,
   opportunityRepo,
   pitfallRepo,
@@ -173,6 +174,7 @@ const app = await buildApp(
     thinking: { repo: thinkingRepo(db), players },
     plan: { repo: training, players, games, repertoire: repertoireRepo(db) },
     goals: { repo: goalRepo(db), players, training, games },
+    progress: { repo: progressRepo(db), players, games },
     scouting: {
       store: scouts,
       players,
