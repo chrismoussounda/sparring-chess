@@ -169,6 +169,13 @@
       "when": 1796313821872,
       "tag": "0023_goals_one_active_per_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796318702908,
+      "tag": "0024_endgames",
+      "breakpoints": true
     }
   ]
 }
