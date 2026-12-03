@@ -28,3 +28,4 @@ export * from './scoutReport.js';
 export * from './scoutStyle.js';
 export * from './training.js';
 export * from './goals.js';
+export * from './progress.js';
