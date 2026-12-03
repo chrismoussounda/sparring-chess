@@ -4,7 +4,7 @@ import i18next from 'i18next';
 import { describe, expect, it } from 'vitest';
 import en from '../i18n/locales/en.json';
 import fr from '../i18n/locales/fr.json';
-import { explanationText, lineText } from './explain.js';
+import { explanationParts, explanationText, lineText } from './explain.js';
 
 const i18n = i18next.createInstance();
 await i18n.init({
@@ -22,6 +22,41 @@ const text = (e: Partial<MoveExplanation>, ply: number, lng = 'en') => {
 describe('lineText', () => {
   it('numbers a line that starts with Black', () => {
     expect(lineText(['Qd4', 'b3', 'Rxa2'], 72, (s) => s)).toBe('36...Qd4 37. b3 Rxa2');
+  });
+
+  it('leaves a Black move unnumbered inside a line', () => {
+    expect(lineText(['Kh8'], 28, (s) => s, false)).toBe('Kh8');
+    expect(lineText(['Qd5+'], 27, (s) => s, false)).toBe('14. Qd5+');
+  });
+});
+
+describe('explanationParts', () => {
+  it('keeps the quoted lines apart from the words', () => {
+    const t = i18n.getFixedT('en');
+    const explanation = {
+      kind: 'allows',
+      line: ['Nxb5', 'Bc5'],
+      motif: 'deflection',
+      pawns: 0,
+      piece: null,
+      takeBack: ['cxb5', 'Qd5+', 'Kh8'],
+    } as MoveExplanation;
+    const parts = explanationParts(t, (s) => s, explanation, 24);
+    expect(parts).toEqual([
+      'This allows a deflection (pulling a defender away): ',
+      { kind: 'explain', moves: ['Nxb5', 'Bc5'], from: 0, to: 2, firstPly: 25 },
+      '. Taking back with ',
+      { kind: 'takeBack', moves: ['Nxb5', 'cxb5', 'Qd5+', 'Kh8'], from: 1, to: 2, firstPly: 25 },
+      ' fails to ',
+      { kind: 'takeBack', moves: ['Nxb5', 'cxb5', 'Qd5+', 'Kh8'], from: 2, to: 4, firstPly: 25 },
+      '.',
+    ]);
+  });
+
+  it('has no quoted line when the engine gave none', () => {
+    const t = i18n.getFixedT('en');
+    const explanation = { kind: 'eval', line: [], motif: null, pawns: 0, piece: null };
+    expect(explanationParts(t, (s) => s, explanation as MoveExplanation, 9)).toHaveLength(1);
   });
 });
 

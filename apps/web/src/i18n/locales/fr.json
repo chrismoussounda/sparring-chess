@@ -627,7 +627,11 @@
     "writing": "Rédaction…",
     "limited": "Tu as déjà utilisé le résumé IA du jour : ces leçons viennent seulement du moteur.",
     "lessonsFailed": "Les leçons n’ont pas pu être rédigées.",
-    "scout": "Préparer la revanche contre {{name}}"
+    "scout": "Préparer la revanche contre {{name}}",
+    "preview": {
+      "hint": "Chaque coup montre sa position ; choisis-en un pour jouer la ligne sur l’échiquier.",
+      "tapAgain": "Touche encore pour la jouer sur l’échiquier"
+    }
   },
   "puzzles": {
     "open": "S’entraîner sur tes erreurs",

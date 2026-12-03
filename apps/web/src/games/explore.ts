@@ -1,7 +1,7 @@
 import { parseUci, type PlayedMove } from '@sparring/shared';
 import { Chess } from 'chess.js';
 
-export type ExploreKind = 'best' | 'after' | 'try';
+export type ExploreKind = 'best' | 'after' | 'explain' | 'takeBack' | 'try';
 
 /** A line played on the board away from the game: an engine line or the player's own moves. */
 export interface Exploration {
@@ -20,6 +20,27 @@ export function lineOf(fen: string, ucis: readonly string[]): PlayedMove[] {
     try {
       const move = chess.move(parseUci(uci));
       moves.push({ san: move.san, uci, from: move.from, to: move.to, fenAfter: move.after });
+    } catch {
+      break;
+    }
+  }
+  return moves;
+}
+
+/** Plays SAN moves from `fen` up to the first illegal move. */
+export function sanLine(fen: string, sans: readonly string[]): PlayedMove[] {
+  const chess = new Chess(fen);
+  const moves: PlayedMove[] = [];
+  for (const san of sans) {
+    try {
+      const move = chess.move(san);
+      moves.push({
+        san: move.san,
+        uci: move.lan,
+        from: move.from,
+        to: move.to,
+        fenAfter: move.after,
+      });
     } catch {
       break;
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exploredFen, lineOf, playOn, type Exploration } from './explore.js';
+import { exploredFen, lineOf, playOn, sanLine, type Exploration } from './explore.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -12,6 +12,17 @@ describe('lineOf', () => {
   it('keeps promotions', () => {
     const [move] = lineOf('8/P7/8/8/8/8/8/k6K w - - 0 1', ['a7a8n']);
     expect(move?.san).toBe('a8=N');
+  });
+});
+
+describe('sanLine', () => {
+  it('plays SAN moves and stops at an illegal one', () => {
+    const line = sanLine(START, ['e4', 'e5', 'e5', 'Nf3']);
+    expect(line.map((m) => [m.san, m.uci])).toEqual([
+      ['e4', 'e2e4'],
+      ['e5', 'e7e5'],
+    ]);
+    expect(line[1]?.fenAfter).toBe('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2');
   });
 });
 
