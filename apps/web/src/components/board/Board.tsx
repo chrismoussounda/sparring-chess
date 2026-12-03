@@ -77,7 +77,9 @@ export function Board({
       },
     });
     api.current = cg;
-    const observer = new ResizeObserver(() => cg.redrawAll());
+    // Chessground moves pieces on resize by itself but leaves arrows where they were. A full
+    // redrawAll here would rebuild the board under a frame already scheduled for the old one.
+    const observer = new ResizeObserver(() => cg.state.dom.redraw());
     observer.observe(element.current);
     return () => {
       observer.disconnect();
