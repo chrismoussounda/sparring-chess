@@ -4,6 +4,7 @@ import { factsSummary, type Coach } from '@sparring/coach';
 import {
   gameRow,
   type GameRepo,
+  type LichessTrainingRepo,
   type OpportunityRepo,
   type PlayerRepo,
   type PlayerRow,
@@ -13,6 +14,12 @@ import {
   chessUsernameSchema,
   fromPgn,
   gamesQuerySchema,
+  initialPuzzleRating,
+  isPuzzleTheme,
+  pickTheme,
+  PUZZLE_RATING_WINDOW,
+  ratePuzzle,
+  themeWeights,
   MAX_PGN_UPLOAD_BYTES,
   MAX_PGN_UPLOAD_GAMES,
   puzzleAttemptSchema,
@@ -28,13 +35,16 @@ import {
   type GameSummaryResponse,
   type PlayerProfile,
   type ProfileResponse,
+  type PuzzleRating,
   type PuzzleSessionView,
+  type PuzzleTheme,
   type SrsCard,
   type UploadGamesResponse,
   type WeaknessResponse,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { lichessRating } from '../players/rating.js';
 import { tokenPlayer } from '../players/routes.js';
 import {
   gameDetail,
@@ -42,6 +52,8 @@ import {
   moveReport,
   chancePuzzleView,
   chanceSessionItem,
+  lichessPuzzleView,
+  lichessSessionItem,
   puzzleView,
   sessionItem,
   summaryGame,
@@ -55,19 +67,24 @@ export interface GamesDeps {
     OpportunityRepo,
     'conversion' | 'nextPuzzle' | 'puzzle' | 'recordAttempt' | 'attemptsSince' | 'waiting'
   >;
+  /** Lichess puzzles mixed into the player's own; none when the table is not there. */
+  lichess?: LichessTrainingRepo | null;
   jobs: { analyse(playerId: string): Promise<void> };
   coach?: { service: Coach; summariesPerDay: number } | null;
   now?: () => Date;
 }
 
 const idSchema = z.object({ id: z.uuid() });
+const lichessIdSchema = z.object({ id: z.string().regex(/^[A-Za-z0-9]{5,8}$/) });
+// When no puzzle of the theme is near the player's rating, look this far before dropping the theme.
+const WIDE_WINDOW = 500;
 const moveSchema = z.object({ id: z.uuid(), ply: z.coerce.number().int().min(1) });
 
 const utcMidnight = (date: Date) =>
   new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 
 export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
-  const { games, players, chances, jobs, coach } = deps;
+  const { games, players, chances, lichess, jobs, coach } = deps;
   const now = deps.now ?? (() => new Date());
 
   async function byUsername(value: unknown, reply: FastifyReply): Promise<PlayerRow | null> {
@@ -281,60 +298,126 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     return response;
   });
 
-  function weaknessOf(query: unknown) {
+  function filterOf(query: unknown) {
     const parsed = puzzleNextQuerySchema.safeParse(query);
     if (!parsed.success) return null;
-    const { kind, key } = parsed.data;
-    return { weakness: kind ? { kind, key } : undefined };
+    const { kind, key, theme } = parsed.data;
+    const weakness = kind ? { kind, key } : undefined;
+    // A focus on an idea or an endgame goes on with Lichess puzzles of that theme.
+    const focusTheme =
+      weakness && (kind === 'idea' || kind === 'endgame') && isPuzzleTheme(key) ? key : undefined;
+    return { weakness, theme, lichessTheme: theme ?? focusTheme };
+  }
+
+  async function puzzleRating(playerId: string): Promise<PuzzleRating> {
+    return (
+      (await lichess?.rating(playerId)) ??
+      initialPuzzleRating(lichessRating(await games.playerRating(playerId, null)))
+    );
+  }
+
+  async function newLichessPuzzle(playerId: string, rating: number, theme?: PuzzleTheme) {
+    if (!lichess) return null;
+    const around = (window: number, theme?: string) => {
+      const min = Math.round(rating - window);
+      const max = Math.round(rating + window);
+      return lichess.pick(playerId, {
+        min,
+        max,
+        start: min + Math.floor(Math.random() * (max - min)),
+        ...(theme && { theme }),
+      });
+    };
+    return (
+      (await around(PUZZLE_RATING_WINDOW, theme)) ??
+      (theme ? await around(WIDE_WINDOW, theme) : null) ??
+      (theme ? await around(PUZZLE_RATING_WINDOW) : null)
+    );
   }
 
   app.get('/puzzles/next', async (request, reply) => {
-    const filter = weaknessOf(request.query);
+    const filter = filterOf(request.query);
     if (!filter) return reply.code(400).send({ error: 'invalid query' });
     const player = await owner(request, reply);
     if (!player) return;
+    const theme = filter.lichessTheme;
+    const newLichess = async () => {
+      const rating = (await puzzleRating(player.id)).rating;
+      const profile = theme ? null : ((await games.profile(player.id)) as PlayerProfile | null);
+      const chosen = theme ?? pickTheme(themeWeights(profile?.weaknesses ?? [])) ?? undefined;
+      const row = await newLichessPuzzle(player.id, rating, chosen);
+      return row && lichessPuzzleView(row, rating);
+    };
+    const dueLichess = async () => {
+      const row = lichess && (await lichess.due(player.id, now(), theme));
+      return row && lichessPuzzleView(row, (await puzzleRating(player.id)).rating);
+    };
+    const none = () => reply.code(204).send();
+    if (filter.theme) return (await dueLichess()) ?? (await newLichess()) ?? none();
+
     const [mistake, chance] = await Promise.all([
       games.nextPuzzle(player.id, now(), filter.weakness),
       filter.weakness ? null : chances.nextPuzzle(player.id, now()),
     ]);
     // Due reviews come before new puzzles; a missed chance, fresher, before a mistake.
-    if (chance && (chance.card !== null || !mistake || mistake.card === null)) {
-      return chancePuzzleView(chance);
+    const useChance = chance && (chance.card !== null || !mistake || mistake.card === null);
+    const own = useChance ? chancePuzzleView(chance) : mistake && puzzleView(mistake);
+    if ((useChance ? chance : mistake)?.card) return own;
+    const lichessOn = !!lichess && (!filter.weakness || !!theme);
+    if (!lichessOn) return own ?? none();
+    const due = await dueLichess();
+    if (due) return due;
+    // In a focus the player's own puzzles come first; otherwise new ones alternate with Lichess.
+    if (own && (filter.weakness || (await lichess!.lastSource(player.id)) === 'lichess')) {
+      return own;
     }
-    return mistake ? puzzleView(mistake) : reply.code(204).send();
+    return (await newLichess()) ?? own ?? none();
   });
 
   app.get('/puzzles/session', async (request, reply) => {
     const query = puzzleSessionQuerySchema.safeParse(request.query);
-    const filter = weaknessOf(request.query);
+    const filter = filterOf(request.query);
     if (!query.success || !filter) return reply.code(400).send({ error: 'invalid query' });
     const player = await owner(request, reply);
     if (!player) return;
     const noChances = { review: 0, unseen: 0 };
-    const [attempts, chanceAttempts, waiting, chancesWaiting] = await Promise.all([
-      games.attemptsSince(player.id, query.data.since),
-      chances.attemptsSince(player.id, query.data.since),
-      games.puzzlesWaiting(player.id, now(), filter.weakness),
-      filter.weakness ? noChances : chances.waiting(player.id, now()),
-    ]);
+    const own = !filter.theme;
+    const [attempts, chanceAttempts, lichessAttempts, waiting, chancesWaiting, lichessDue] =
+      await Promise.all([
+        games.attemptsSince(player.id, query.data.since),
+        chances.attemptsSince(player.id, query.data.since),
+        lichess ? lichess.attemptsSince(player.id, query.data.since) : [],
+        own ? games.puzzlesWaiting(player.id, now(), filter.weakness) : noChances,
+        own && !filter.weakness ? chances.waiting(player.id, now()) : noChances,
+        lichess && (!filter.weakness || filter.lichessTheme)
+          ? lichess.dueCount(player.id, now(), filter.lichessTheme)
+          : 0,
+      ]);
     const response: PuzzleSessionView = {
-      attempts: [...attempts.map(sessionItem), ...chanceAttempts.map(chanceSessionItem)].sort(
-        (a, b) => a.at.localeCompare(b.at),
-      ),
+      attempts: [
+        ...attempts.map(sessionItem),
+        ...chanceAttempts.map(chanceSessionItem),
+        ...lichessAttempts.map(lichessSessionItem),
+      ].sort((a, b) => a.at.localeCompare(b.at)),
       waiting: {
-        review: waiting.review + chancesWaiting.review,
+        review: waiting.review + chancesWaiting.review + lichessDue,
         unseen: waiting.unseen + chancesWaiting.unseen,
       },
+      lichess: !!lichess && (!filter.weakness || !!filter.lichessTheme),
     };
     return response;
   });
 
   app.post('/puzzles/:id/attempt', async (request, reply) => {
     const params = idSchema.safeParse(request.params);
+    const lichessId = lichessIdSchema.safeParse(request.params);
     const body = puzzleAttemptSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid attempt' });
     const player = await owner(request, reply);
     if (!player) return;
+    if (!params.success && lichessId.success && lichess) {
+      return lichessAttempt(player.id, lichessId.data.id, body.data, reply);
+    }
     const id = params.success ? params.data.id : null;
     const mistake = id ? await games.puzzle(player.id, id) : null;
     const puzzle = mistake ?? (id ? await chances.puzzle(player.id, id) : null);
@@ -352,4 +435,38 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
       nextDueAt: next.nextDueAt.toISOString(),
     };
   });
+
+  async function lichessAttempt(
+    playerId: string,
+    id: string,
+    attempt: z.output<typeof puzzleAttemptSchema>,
+    reply: FastifyReply,
+  ) {
+    const puzzle = await lichess!.puzzle(playerId, id);
+    if (!puzzle) return reply.code(404).send({ error: 'unknown puzzle' });
+    const before = await puzzleRating(playerId);
+    const first = puzzle.timesSeen === 0;
+    // Like Lichess, only the first try is rated, and a hint counts as seeing the solution.
+    const clean = attempt.success && attempt.hints === 0;
+    const rating = first
+      ? ratePuzzle(before, { rating: puzzle.rating, deviation: puzzle.ratingDeviation }, clean)
+      : before;
+    // A puzzle solved cleanly on the first try does not come back.
+    const next =
+      first && clean
+        ? { status: 'new' as const, timesFixed: 0, card: null, nextDueAt: null }
+        : schedulePuzzle(
+            { ...puzzle, card: puzzle.card as SrsCard | null },
+            attempt.success,
+            now(),
+            attempt.hints,
+          );
+    await lichess!.recordAttempt(playerId, id, { ...attempt, ...next, rating });
+    return {
+      status: next.status,
+      timesFixed: next.timesFixed,
+      nextDueAt: next.nextDueAt?.toISOString() ?? null,
+      rating: { before: Math.round(before.rating), after: Math.round(rating.rating) },
+    };
+  }
 };
