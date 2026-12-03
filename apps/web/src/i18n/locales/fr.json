@@ -425,6 +425,7 @@
   "explain": {
     "withLine": "{{text}} : {{line}}.",
     "withCutLine": "{{text}} : {{line}}…",
+    "takeBack": "Reprendre par {{take}} ne marche pas : {{line}}.",
     "end": "{{text}}.",
     "mateMissed_one": "Il y avait un mat en 1",
     "mateMissed_other": "Il y avait un mat en {{count}}",

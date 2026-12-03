@@ -425,6 +425,7 @@
   "explain": {
     "withLine": "{{text}}: {{line}}.",
     "withCutLine": "{{text}}: {{line}}…",
+    "takeBack": "Taking back with {{take}} fails to {{line}}.",
     "end": "{{text}}.",
     "mateMissed_one": "There was a mate in 1",
     "mateMissed_other": "There was a mate in {{count}}",

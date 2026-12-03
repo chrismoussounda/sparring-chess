@@ -26,6 +26,22 @@ describe('lineText', () => {
 });
 
 describe('explanationText', () => {
+  it('says why the first move of the line cannot simply be taken back', () => {
+    const e = {
+      kind: 'allows' as const,
+      line: ['Nxb5', 'Bc5', 'Qxd8', 'Rxd8', 'Nc7'],
+      motif: 'deflection',
+      takeBack: ['cxb5', 'Qd5+', 'Kh8', 'Qxa8'],
+    };
+    expect(text(e, 24)).toBe(
+      'This allows a deflection (pulling a defender away): 13. Nxb5 Bc5 14. Qxd8 Rxd8 15. Nc7. ' +
+        'Taking back with 13...cxb5 fails to 14. Qd5+ Kh8 15. Qxa8.',
+    );
+    expect(text(e, 24, 'fr')).toContain(
+      'Reprendre par 13...cxb5 ne marche pas : 14. Dd5+ Rh8 15. Dxa8.',
+    );
+  });
+
   it('names the piece the reply wins', () => {
     const e = { kind: 'loses' as const, line: ['Rxd8', 'Kxd8', 'Nxa4'], pawns: 1 };
     expect(text({ ...e, piece: { type: 'p', square: 'a4' } }, 48)).toBe(

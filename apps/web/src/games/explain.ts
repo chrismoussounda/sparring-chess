@@ -26,7 +26,8 @@ export function explanationText(
   ply: number,
 ) {
   const { kind, motif, pawns, piece } = explanation;
-  const line = lineText(explanation.line, REPLY_KINDS.has(kind) ? ply + 1 : ply, san);
+  const firstPly = REPLY_KINDS.has(kind) ? ply + 1 : ply;
+  const line = lineText(explanation.line, firstPly, san);
   const cut = kind.startsWith('mate') && explanation.line.length < pawns * 2 - 1;
   const idea = motif ? ideaName(t, motif) : null;
   const what = piece
@@ -49,5 +50,12 @@ export function explanationText(
     }
   })();
   if (!line) return t('explain.end', { text });
-  return t(cut ? 'explain.withCutLine' : 'explain.withLine', { text, line });
+  const sentence = t(cut ? 'explain.withCutLine' : 'explain.withLine', { text, line });
+  const [take, ...answer] = explanation.takeBack ?? [];
+  if (!take || answer.length === 0) return sentence;
+  const failure = t('explain.takeBack', {
+    take: lineText([take], firstPly + 1, san),
+    line: lineText(answer, firstPly + 2, san),
+  });
+  return `${sentence} ${failure}`;
 }
