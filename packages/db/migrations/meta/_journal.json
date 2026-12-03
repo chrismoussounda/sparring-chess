@@ -120,6 +120,13 @@
       "when": 1796243198762,
       "tag": "0016_thinking_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796276362862,
+      "tag": "0017_pitfalls",
+      "breakpoints": true
     }
   ]
 }

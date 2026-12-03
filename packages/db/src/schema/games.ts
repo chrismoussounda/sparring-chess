@@ -340,3 +340,51 @@ export const thinkingRuns = pgTable(
   },
   (t) => [index('thinking_runs_player_at_idx').on(t.playerId, t.at.desc())],
 );
+
+/**
+ * What Lichess players at one rating group play in an opening position, with the common moves
+ * that lose. Shared by every player who reaches the position; none of its moves need to lose.
+ */
+export const pitfalls = pgTable(
+  'pitfalls',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** FEN without move counters, so transpositions meet. */
+    position: text().notNull(),
+    /** The Lichess explorer rating group. */
+    rating: integer().notNull(),
+    /** Explorer games in the position at that rating. */
+    games: integer().notNull(),
+    best: text(),
+    /** The common moves that lose, most common first. */
+    moves: jsonb().notNull(),
+    scannedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('pitfalls_position_rating_key').on(t.position, t.rating)],
+);
+
+/** Each time a revenge game brought a pitfall up, and whether the player avoided it. */
+export const pitfallEncounters = pgTable(
+  'pitfall_encounters',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    pitfallId: uuid()
+      .notNull()
+      .references(() => pitfalls.id, { onDelete: 'cascade' }),
+    /** The live game, which is not stored. */
+    sessionId: uuid().notNull(),
+    ply: integer().notNull(),
+    fen: text().notNull(),
+    outcome: text({ enum: ['fixed', 'repeated'] }).notNull(),
+    played: text().notNull(),
+    helped: boolean().notNull().default(false),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('pitfall_encounters_session_pitfall_key').on(t.sessionId, t.pitfallId),
+    index('pitfall_encounters_player_at_idx').on(t.playerId, t.at.desc()),
+  ],
+);
