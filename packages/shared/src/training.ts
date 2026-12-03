@@ -161,7 +161,7 @@ export function dayStart(day: string, timeZone: string): Date {
 }
 
 /** Monday of the day's week: one freeze per week. */
-function weekOf(day: string) {
+export function weekOf(day: string) {
   const weekday = (new Date(dayMs(day)).getUTCDay() + 6) % 7;
   return addDays(day, -weekday);
 }
