@@ -80,9 +80,11 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   const { t, i18n } = useTranslation();
   const search = useSearch({ from: '/games/$id' });
   const device = useDevice();
+  const analysed = game.analysisStatus === 'done';
   useEffect(() => {
-    if (device) markReviewed(game.id).catch(() => undefined);
-  }, [device, game.id]);
+    // A game still being analysed is not reviewed yet: the daily plan should still offer it.
+    if (device && analysed) markReviewed(game.id).catch(() => undefined);
+  }, [device, analysed, game.id]);
   const [ply, setPly] = useState(() => Math.min(search.ply ?? 0, review.moves.length));
   const [exploration, setExploration] = useState<Exploration | null>(null);
   const [step, setStep] = useState<CoachStep | null>(null);
