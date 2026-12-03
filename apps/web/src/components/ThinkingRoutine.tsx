@@ -81,7 +81,8 @@ export function ThinkingRoutine({ source, fen, last = null, onClose }: ThinkingR
       aria-label={t('thinking.title')}
       className="fixed inset-0 z-40 overflow-y-auto bg-stone-100 dark:bg-stone-950"
     >
-      <div className="mx-auto flex max-w-md flex-col gap-3 px-4 py-3">
+      {/* Room under the last buttons for the floating microphone and stop button. */}
+      <div className="mx-auto flex max-w-md flex-col gap-3 px-4 pt-3 pb-24 md:pb-3">
         {profile.isPending ? (
           <p className="text-sm text-stone-500">{t('player.loading')}</p>
         ) : plan.kind === 'reminder' ? (

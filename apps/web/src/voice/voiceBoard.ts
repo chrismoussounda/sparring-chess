@@ -1,5 +1,5 @@
 import type { PieceSymbol } from 'chess.js';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 
 export interface VoiceBoard {
   fen: string;
@@ -9,8 +9,9 @@ export interface VoiceBoard {
   onMove: (from: string, to: string, promotion?: PieceSymbol) => void;
 }
 
-// Boards in mount order: a dialog's board mounts after the page's and takes the voice first.
-let boards: { id: number; board: VoiceBoard }[] = [];
+// Boards in mount order. A board in a modal dialog takes the voice even while it cannot move:
+// the page's board behind it must not get moves the player cannot see.
+let boards: { id: number; board: VoiceBoard; modal: boolean }[] = [];
 let nextId = 1;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
@@ -20,8 +21,10 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** The board a spoken move goes to: the newest one that can move, or else the newest one. */
+/** The board a spoken move goes to: a dialog's, else the newest one that can move, else the newest. */
 export function activeVoiceBoard(): VoiceBoard | null {
+  const modal = boards.findLast((entry) => entry.modal);
+  if (modal) return modal.board;
   const movable = boards.findLast((entry) => entry.board.movable);
   return (movable ?? boards.at(-1))?.board ?? null;
 }
@@ -39,18 +42,19 @@ export function useActiveVoiceBoard(): VoiceBoard | null {
 
 /**
  * Offers a board to voice moves, once it has let the player move: boards that only show a
- * position never get a microphone.
+ * position never get a microphone. A board in a modal dialog is offered at once.
  */
-export function useVoiceBoard(board: VoiceBoard) {
+export function useVoiceBoard(board: VoiceBoard, element: RefObject<HTMLElement | null>) {
   const id = useRef(0);
   const [wasMovable, setWasMovable] = useState(board.movable);
   if (board.movable && !wasMovable) setWasMovable(true);
   const offered = board.movable || wasMovable;
   useEffect(() => {
-    if (!offered) return;
+    const modal = !!element.current?.closest('[aria-modal="true"]');
+    if (!offered && !modal) return;
     const own = nextId++;
     id.current = own;
-    boards.push({ id: own, board });
+    boards.push({ id: own, board, modal });
     update();
     return () => {
       boards = boards.filter((entry) => entry.id !== own);

@@ -97,12 +97,15 @@ export function Board({
     api.current?.set(config);
   });
 
-  useVoiceBoard({
-    fen,
-    movable: movable === 'both' || movable === turn,
-    dests,
-    onMove: (from, to, promotion) => onMoveRef.current(from, to, promotion),
-  });
+  useVoiceBoard(
+    {
+      fen,
+      movable: movable === 'both' || movable === turn,
+      dests,
+      onMove: (from, to, promotion) => onMoveRef.current(from, to, promotion),
+    },
+    element,
+  );
 
   const prefs = usePrefs();
   const pieces = pieceSet(prefs.pieceSet);
