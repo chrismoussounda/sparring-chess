@@ -13,6 +13,9 @@ export interface Prefs {
   voiceRate: number;
   voiceEn: string;
   voiceFr: string;
+  mic: boolean;
+  /** The player agreed once to online speech recognition. */
+  micOnline: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -26,6 +29,8 @@ export const DEFAULT_PREFS: Prefs = {
   voiceRate: 1,
   voiceEn: '',
   voiceFr: '',
+  mic: true,
+  micOnline: false,
 };
 
 const STORAGE_KEY = 'sparring.prefs';

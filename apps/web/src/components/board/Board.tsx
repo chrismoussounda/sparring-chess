@@ -1,4 +1,5 @@
 import type { Side } from '@sparring/shared';
+import type { PieceSymbol } from 'chess.js';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Config } from 'chessground/config';
@@ -7,6 +8,7 @@ import type { Dests, Key } from 'chessground/types';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { usePrefs } from '../../prefs.js';
 import { boardBackground, boardTheme, pieceCss, pieceSet } from '../../themes.js';
+import { useVoiceBoard } from '../../voice/voiceBoard.js';
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
@@ -21,7 +23,8 @@ export interface BoardProps {
   lastMove?: readonly [string, string];
   check: boolean;
   shapes?: DrawShape[];
-  onMove: (from: string, to: string) => void;
+  /** `promotion` comes with a spoken move that names the piece. */
+  onMove: (from: string, to: string, promotion?: PieceSymbol) => void;
   /** Called with each tapped square, for steps that ask the player to point at squares. */
   onSelect?: (square: string) => void;
 }
@@ -92,6 +95,13 @@ export function Board({
 
   useEffect(() => {
     api.current?.set(config);
+  });
+
+  useVoiceBoard({
+    fen,
+    movable: movable === 'both' || movable === turn,
+    dests,
+    onMove: (from, to, promotion) => onMoveRef.current(from, to, promotion),
   });
 
   const prefs = usePrefs();

@@ -1,0 +1,266 @@
+import { pickLanguage, type Language } from '@sparring/shared';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Drawer } from 'vaul';
+import { button, primaryButton } from '../components/ui.js';
+import { useSan } from '../i18n/useSan.js';
+import { getPrefs, setPrefs, usePrefs } from '../prefs.js';
+import { movePhrases, readHeard } from './heard.js';
+import type { VoiceMove } from './parse.js';
+import {
+  installOnDevice,
+  listen,
+  onDeviceStatus,
+  recognitionCtor,
+  type Heard,
+  type Listening,
+  type OnDevice,
+} from './recognition.js';
+import { playTone } from './tones.js';
+import { stopSpeaking } from './useSpeech.js';
+import { activeVoiceBoard, useActiveVoiceBoard } from './voiceBoard.js';
+
+const ctor = recognitionCtor();
+
+type Setup = { download: boolean; installing?: boolean; failed?: boolean };
+
+const ERRORS: Record<string, string> = {
+  'not-allowed': 'voice.mic.blocked',
+  'service-not-allowed': 'voice.mic.blocked',
+  'audio-capture': 'voice.mic.blocked',
+  network: 'voice.mic.offline',
+};
+
+/** Floating microphone on every screen whose board takes moves; hidden where browsers cannot listen. */
+export function MicButton() {
+  const { t, i18n } = useTranslation();
+  const lang = pickLanguage([i18n.language]);
+  const prefs = usePrefs();
+  const board = useActiveVoiceBoard();
+  const san = useSan();
+  const [listening, setListening] = useState<Listening | null>(null);
+  const [setup, setSetup] = useState<Setup | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [choices, setChoices] = useState<{ fen: string; moves: VoiceMove[] } | null>(null);
+  const onDevice = useRef(new Map<Language, OnDevice>());
+  const fen = board?.fen;
+
+  // Choices for a position that has since changed are stale.
+  const shownChoices = choices?.fen === fen ? choices : null;
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(null), 6000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  useEffect(() => () => listening?.abort(), [listening]);
+
+  if (!ctor || !prefs.mic || !board) return null;
+
+  const play = (move: VoiceMove) => {
+    setChoices(null);
+    playTone('heard');
+    activeVoiceBoard()?.onMove(move.from, move.to, move.promotion);
+  };
+
+  const understand = (heard: Heard) => {
+    const current = activeVoiceBoard();
+    if (heard.kind === 'silence') {
+      playTone('missed');
+      setMessage(t('voice.mic.silence'));
+      return;
+    }
+    if (heard.kind === 'error') {
+      playTone('missed');
+      setMessage(t(ERRORS[heard.error] ?? 'voice.mic.failed'));
+      return;
+    }
+    if (!current?.movable) return;
+    const reading = readHeard(heard.alternatives, lang, current.fen, current.dests);
+    if (reading.kind === 'move') play(reading.move);
+    else if (reading.kind === 'choices') {
+      playTone('heard');
+      setChoices({ fen: current.fen, moves: reading.moves });
+    } else if (reading.kind === 'command') {
+      if (reading.command.command === 'stop') stopSpeaking();
+      else setMessage(t('voice.mic.notHere'));
+    } else {
+      playTone('missed');
+      setMessage(t('voice.mic.missed', { heard: reading.heard }));
+    }
+  };
+
+  const go = (local: boolean) => {
+    const current = activeVoiceBoard();
+    if (!current?.movable) return;
+    stopSpeaking();
+    setSetup(null);
+    setMessage(null);
+    setChoices(null);
+    playTone('listen');
+    const phrases = local ? movePhrases(current.fen, lang, current.dests) : [];
+    const session = listen(ctor, { lang, local, phrases });
+    setListening(session);
+    void session.result.then((heard) => {
+      setListening((now) => (now === session ? null : now));
+      understand(heard);
+    });
+  };
+
+  const start = async () => {
+    if (listening) {
+      listening.stop();
+      return;
+    }
+    let status = onDevice.current.get(lang);
+    if (!status) {
+      status = await onDeviceStatus(ctor, lang);
+      // A pack still downloading is asked again next time.
+      if (status !== 'downloading') onDevice.current.set(lang, status);
+    }
+    if (status === 'available') go(true);
+    else if (status !== 'unavailable') setSetup({ download: true });
+    else if (getPrefs().micOnline) go(false);
+    else setSetup({ download: false });
+  };
+
+  const download = async () => {
+    setSetup({ download: true, installing: true });
+    if (await installOnDevice(ctor, lang)) {
+      onDevice.current.set(lang, 'available');
+      go(true);
+    } else setSetup({ download: true, failed: true });
+  };
+
+  const allowOnline = () => {
+    setPrefs({ micOnline: true });
+    go(false);
+  };
+
+  return (
+    <>
+      <div aria-hidden className="h-20 md:hidden" />
+      <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-45 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2">
+        <div aria-live="polite" className="contents">
+          {shownChoices && (
+            <div
+              role="group"
+              aria-label={t('voice.mic.which')}
+              className="flex w-72 max-w-full flex-col gap-2 rounded-lg border border-stone-300 bg-stone-50 p-3 shadow-lg dark:border-stone-700 dark:bg-stone-900"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setChoices(null);
+              }}
+            >
+              <p className="text-sm font-semibold">{t('voice.mic.which')}</p>
+              <div className="flex flex-wrap gap-2">
+                {shownChoices.moves.map((move) => (
+                  <button
+                    key={move.from + move.to + (move.promotion ?? '')}
+                    type="button"
+                    className={button}
+                    onClick={() => play(move)}
+                  >
+                    {san(move.san)}
+                  </button>
+                ))}
+                <button type="button" className={button} onClick={() => setChoices(null)}>
+                  {t('voice.mic.cancel')}
+                </button>
+              </div>
+            </div>
+          )}
+          {message && !shownChoices && (
+            <p className="w-72 max-w-full rounded-lg bg-stone-900 px-3 py-2 text-sm text-stone-50 shadow-lg dark:bg-stone-100 dark:text-stone-900">
+              {message}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          aria-label={listening ? t('voice.mic.stopListening') : t('voice.mic.say')}
+          aria-pressed={!!listening}
+          disabled={!board.movable && !listening}
+          onClick={() => void start()}
+          className="relative flex size-14 items-center justify-center rounded-full bg-stone-900 text-stone-50 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:opacity-40 aria-pressed:bg-red-600 dark:bg-stone-100 dark:text-stone-900 dark:aria-pressed:bg-red-500 dark:aria-pressed:text-stone-50"
+        >
+          {listening && (
+            <span
+              aria-hidden
+              className="absolute inset-0 animate-ping rounded-full bg-red-500/40 motion-reduce:hidden"
+            />
+          )}
+          <svg
+            aria-hidden
+            viewBox="0 0 24 24"
+            className="size-6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+          </svg>
+        </button>
+        {listening && <span className="sr-only">{t('voice.mic.listening')}</span>}
+      </div>
+      {setup && (
+        <Drawer.Root
+          open
+          onOpenChange={(open) => {
+            if (!open) setSetup(null);
+          }}
+        >
+          <Drawer.Portal>
+            <Drawer.Overlay className="fixed inset-0 z-50 bg-black/50" />
+            <Drawer.Content
+              aria-describedby={undefined}
+              className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
+            >
+              <Drawer.Handle className="mt-3 mb-1 !bg-stone-300 dark:!bg-stone-700" />
+              <div className="flex flex-col gap-4 overflow-y-auto p-5 pt-2">
+                <Drawer.Title className="text-xl font-bold">
+                  {t('voice.mic.setupTitle')}
+                </Drawer.Title>
+                {setup.download && (
+                  <>
+                    <p className="text-sm">
+                      {t('voice.mic.localText', { language: t(`voice.mic.languages.${lang}`) })}
+                    </p>
+                    {setup.failed && (
+                      <p className="text-sm text-red-700 dark:text-red-400">
+                        {t('voice.mic.downloadFailed')}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className={primaryButton}
+                      disabled={setup.installing}
+                      onClick={() => void download()}
+                    >
+                      {setup.installing ? t('voice.mic.downloading') : t('voice.mic.download')}
+                    </button>
+                  </>
+                )}
+                <p className="text-sm">{t('voice.mic.onlineText')}</p>
+                <button
+                  type="button"
+                  className={setup.download ? button : primaryButton}
+                  disabled={setup.installing}
+                  onClick={allowOnline}
+                >
+                  {t('voice.mic.useOnline')}
+                </button>
+                <button type="button" className={button} onClick={() => setSetup(null)}>
+                  {t('voice.mic.cancel')}
+                </button>
+              </div>
+            </Drawer.Content>
+          </Drawer.Portal>
+        </Drawer.Root>
+      )}
+    </>
+  );
+}

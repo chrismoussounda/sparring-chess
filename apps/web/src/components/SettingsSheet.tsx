@@ -13,6 +13,7 @@ import {
   type BoardTheme,
 } from '../themes.js';
 import { setStreakRule, usePlan } from '../training/usePlan.js';
+import { recognitionCtor } from '../voice/recognition.js';
 import {
   speak,
   speechSupported,
@@ -260,6 +261,22 @@ function VoiceSection() {
         </>
       ) : (
         <p className="text-sm text-stone-500">{t('voice.unsupported')}</p>
+      )}
+      {recognitionCtor() && (
+        <>
+          <Toggle
+            label={t('voice.mic.setting')}
+            checked={prefs.mic}
+            onChange={(mic) => setPrefs({ mic })}
+          />
+          {prefs.mic && (
+            <Toggle
+              label={t('voice.mic.settingOnline')}
+              checked={prefs.micOnline}
+              onChange={(micOnline) => setPrefs({ micOnline })}
+            />
+          )}
+        </>
       )}
     </Section>
   );

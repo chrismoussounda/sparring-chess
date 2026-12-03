@@ -1,0 +1,69 @@
+import type { PieceSymbol } from 'chess.js';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+
+export interface VoiceBoard {
+  fen: string;
+  /** False while the player cannot move (the opponent's turn, a finished step). */
+  movable: boolean;
+  dests: ReadonlyMap<string, readonly string[]>;
+  onMove: (from: string, to: string, promotion?: PieceSymbol) => void;
+}
+
+// Boards in mount order: a dialog's board mounts after the page's and takes the voice first.
+let boards: { id: number; board: VoiceBoard }[] = [];
+let nextId = 1;
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((listener) => listener());
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The board a spoken move goes to: the newest one that can move, or else the newest one. */
+export function activeVoiceBoard(): VoiceBoard | null {
+  const movable = boards.findLast((entry) => entry.board.movable);
+  return (movable ?? boards.at(-1))?.board ?? null;
+}
+
+let snapshot: VoiceBoard | null = null;
+const getSnapshot = () => snapshot;
+function update() {
+  snapshot = activeVoiceBoard();
+  notify();
+}
+
+export function useActiveVoiceBoard(): VoiceBoard | null {
+  return useSyncExternalStore(subscribe, getSnapshot);
+}
+
+/**
+ * Offers a board to voice moves, once it has let the player move: boards that only show a
+ * position never get a microphone.
+ */
+export function useVoiceBoard(board: VoiceBoard) {
+  const id = useRef(0);
+  const [wasMovable, setWasMovable] = useState(board.movable);
+  if (board.movable && !wasMovable) setWasMovable(true);
+  const offered = board.movable || wasMovable;
+  useEffect(() => {
+    if (!offered) return;
+    const own = nextId++;
+    id.current = own;
+    boards.push({ id: own, board });
+    update();
+    return () => {
+      boards = boards.filter((entry) => entry.id !== own);
+      id.current = 0;
+      update();
+    };
+    // Registered once; the latest props are copied in below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offered]);
+  useEffect(() => {
+    const entry = boards.find((e) => e.id === id.current);
+    if (!entry) return;
+    entry.board = board;
+    update();
+  });
+}

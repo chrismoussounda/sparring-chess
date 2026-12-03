@@ -166,9 +166,10 @@ export function PlayPage() {
       setHeld({ fen: derived.fen, uci });
     else actions.move(uci);
   };
-  const play = (from: string, to: string) => {
-    if (derived.isPromotion(from, to)) setPromotion({ from, to });
-    else submit(from + to);
+  const play = (from: string, to: string, promotion?: string) => {
+    if (!derived.isPromotion(from, to)) submit(from + to);
+    else if (promotion) submit(from + to + promotion);
+    else setPromotion({ from, to });
   };
   const checking = held && canMove && held.fen === derived.fen ? held : null;
 
