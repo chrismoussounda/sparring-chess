@@ -10,7 +10,7 @@ const FAILS_CP = 100;
 const SHOWN_PLIES = 3;
 
 export interface TakeBack {
-  /** Position after the line's first move and the take-back, the capturer to move. */
+  /** Position after the line's first move and the take-back, that first move's side to move. */
   fen: string;
   san: string;
 }
@@ -46,7 +46,7 @@ export function takeBackOf(fen: string, line: readonly string[]): TakeBack | nul
 
 /**
  * The take-back and the engine's answer to it, when that answer punishes it: a plain trade
- * scores about as well as `line`, the line's own score for the capturer.
+ * scores about as well as `line`. Both scores are for the side that plays the line's first move.
  */
 export function takeBackLine(
   take: TakeBack,
