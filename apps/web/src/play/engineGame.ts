@@ -245,8 +245,9 @@ export function engineGameReducer(
       let nextClocks = clocks;
       if (clocks && game.timeControl) {
         const remaining = clockTime(clocks, state.clocksAt, game.color, action.at);
-        // A paused clock does not run, but the move still earns its increment.
-        const earns = clocks.running === game.color || state.revenge?.pause != null;
+        // A paused clock does not run, but the move still earns its increment once clocks started.
+        const started = state.moves.length - game.setupPlies >= 2;
+        const earns = clocks.running === game.color || (state.revenge?.pause != null && started);
         nextClocks = {
           ...clocks,
           [game.color]: earns ? remaining + game.timeControl.incrementMs : remaining,

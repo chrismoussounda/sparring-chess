@@ -248,6 +248,25 @@ describe('revenge messages', () => {
     });
   });
 
+  it('adds no increment to a move made in a pause before the clocks start', () => {
+    const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
+    let state = engineGameReducer(started, {
+      type: 'server',
+      message: {
+        type: 'game.started',
+        game: {
+          ...snapshot,
+          moves,
+          setupPlies: 4,
+          revenge: { target, pause: { ply: 4, distance: 0 }, result: null, left: null },
+        },
+      },
+      at: 0,
+    });
+    state = engineGameReducer(state, { type: 'move', uci: 'f1c4', at: 5000 });
+    expect(state.clocks).toEqual({ white: 60_000, black: 60_000, running: null });
+  });
+
   it('keeps where the game left the target until a takeback goes back before it', () => {
     const run = (state: typeof started, message: ServerMessage) =>
       engineGameReducer(state, { type: 'server', message, at: 0 });
