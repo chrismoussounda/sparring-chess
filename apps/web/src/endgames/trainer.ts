@@ -54,6 +54,16 @@ export function playUci(fen: string, uci: string): string | null {
   }
 }
 
+/** The hinted move, or null when there is none or the player has left the position meanwhile. */
+export async function hintFor(
+  fen: string,
+  probe: (fen: string) => Promise<TablebasePosition>,
+  stillHere: () => boolean,
+): Promise<string | null> {
+  const best = bestTablebaseMove(await probe(fen));
+  return best && stillHere() ? best.uci : null;
+}
+
 /** What the Retry button repeats; it runs once, so a second press cannot replay an old step. */
 export function retrySlot() {
   let action: (() => void) | null = null;

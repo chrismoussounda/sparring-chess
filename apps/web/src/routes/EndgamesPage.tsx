@@ -1,5 +1,4 @@
 import {
-  bestTablebaseMove,
   ENDGAME_CHAPTERS,
   ENDGAME_LESSONS,
   endgameLesson,
@@ -28,6 +27,7 @@ import { fetchEndgames, probeTablebase, recordEndgameAttempt } from '../endgames
 import {
   attemptTime,
   defenderMove,
+  hintFor,
   judgeMove,
   MAX_HINTS,
   ownTask,
@@ -294,7 +294,12 @@ function Trainer({
   const { t, i18n } = useTranslation();
   const san = useSan();
   const player = sideOf(new Chess(task.fen).turn());
-  const [fen, setFen] = useState(task.fen);
+  const [fen, setShownFen] = useState(task.fen);
+  const shown = useRef(task.fen);
+  const setFen = (next: string) => {
+    shown.current = next;
+    setShownFen(next);
+  };
   const [lastMove, setLastMove] = useState<[string, string] | undefined>();
   const [phase, setPhase] = useState<Phase>('player');
   const [wrong, setWrong] = useState<Wrong | null>(null);
@@ -436,14 +441,17 @@ function Trainer({
   };
 
   const hint = () => {
-    void probeTablebase(fen).then(
-      (position) => {
-        const best = bestTablebaseMove(position);
-        if (!best) return;
-        setHintMove(best.uci);
+    const id = run.current.id;
+    const asked = fen;
+    const stillHere = () => run.current.id === id && shown.current === asked;
+    hintFor(asked, probeTablebase, stillHere).then(
+      (uci) => {
+        if (!uci) return;
+        setHintMove(uci);
         setHints((n) => n + 1);
       },
       () => {
+        if (!stillHere()) return;
         retry.set(() => setPhase('player'));
         setPhase('error');
       },

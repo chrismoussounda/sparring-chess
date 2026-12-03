@@ -5,6 +5,7 @@ import {
   DRAW_TRIES,
   defenderMove,
   drawCandidates,
+  hintFor,
   judgeMove,
   ownTask,
   playUci,
@@ -165,5 +166,25 @@ describe('endgame trainer', () => {
     slot.run();
     expect(step).toHaveBeenCalledTimes(1);
     expect(later).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a hint when the player has moved or restarted since asking', async () => {
+    const probe = async () => position([move('d1d4', 'win', 9), move('d1e2', 'win', 15)]);
+    expect(await hintFor(lesson.fen, probe, () => true)).toBe('d1d4');
+    expect(await hintFor(lesson.fen, probe, () => false)).toBeNull();
+    expect(
+      await hintFor(
+        lesson.fen,
+        async () => position([]),
+        () => true,
+      ),
+    ).toBeNull();
+    await expect(
+      hintFor(
+        lesson.fen,
+        () => Promise.reject(new Error('503')),
+        () => true,
+      ),
+    ).rejects.toThrow('503');
   });
 });
