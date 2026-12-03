@@ -53,6 +53,14 @@ export interface PlayerPitfalls {
   aims: Map<string, PitfallAim>;
 }
 
+/** What the routes need to list pitfalls and aim revenge games at them. */
+export interface PitfallDeps {
+  finder: Pick<PitfallFinder, 'forPlayer'>;
+  record: PitfallRepo['recordEncounter'];
+  /** The player's rating on the Lichess scale, whatever the time control, so ids stay stable. */
+  rating: (playerId: string) => Promise<number | null>;
+}
+
 const STATUS_ORDER: Record<MistakeStatus, number> = { new: 0, repeated: 1, improving: 2, fixed: 3 };
 
 /**

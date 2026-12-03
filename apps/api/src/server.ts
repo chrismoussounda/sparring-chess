@@ -3,6 +3,7 @@ import {
   createDb,
   gameRepo,
   opportunityRepo,
+  pitfallRepo,
   revengeRepo,
   playerRepo,
   positionIndex,
@@ -19,6 +20,8 @@ import { loadConfig } from './config.js';
 import { fallbackStore } from './coach/store.js';
 import { LichessExplorer } from './explorer/lichess.js';
 import { poolEngine, poolLines } from './play/engine.js';
+import { lichessRating } from './players/rating.js';
+import { PitfallFinder, type PitfallDeps } from './revenge/pitfalls.js';
 
 const config = loadConfig();
 const { db, ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
@@ -69,6 +72,22 @@ const lichessExplorer = config.LICHESS_TOKEN
       baseUrl: config.LICHESS_EXPLORER_URL,
     })
   : null;
+
+const pitfallStore = pitfallRepo(db);
+const pitfalls: PitfallDeps = {
+  finder: new PitfallFinder({
+    repo: pitfallStore,
+    explorer:
+      lichessExplorer &&
+      (({ fen, rating }) => lichessExplorer.position({ db: 'lichess', fen, rating })),
+    lines: pool && poolLines(pool, config.COACH_ANALYSIS_DEPTH, 'batch'),
+    get log() {
+      return app.log;
+    },
+  }),
+  record: pitfallStore.recordEncounter,
+  rating: async (playerId) => lichessRating(await games.playerRating(playerId, null)),
+};
 
 const app = await buildApp(
   {
@@ -138,7 +157,8 @@ const app = await buildApp(
       lines: pool && poolLines(pool, config.COACH_ANALYSIS_DEPTH),
     },
     revenge,
-    revengeOverview: { repo: revenge, players },
+    pitfalls,
+    revengeOverview: { repo: revenge, players, pitfalls },
     thinking: { repo: thinkingRepo(db), players },
   },
   {

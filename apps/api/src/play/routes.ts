@@ -8,7 +8,9 @@ import type {
   RevengeTargetRow,
 } from '@sparring/db';
 import {
+  automaticPitfall,
   clientMessageSchema,
+  pickPitfall,
   parsePgn,
   parseTimeControl,
   pickRevengeTarget,
@@ -17,6 +19,7 @@ import {
   parseUci,
   timeClassOfControl,
   type gameStartSchema,
+  type RevengeStart,
   type PlayerProfile,
   type MistakeTarget,
   type ServerMessage,
@@ -26,6 +29,7 @@ import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
 import { lichessRating } from '../players/rating.js';
 import { hashToken } from '../players/repo.js';
 import type { LineEngine } from '../coach/gameCoach.js';
+import type { PitfallAim, PitfallDeps } from '../revenge/pitfalls.js';
 import type { PlayEngine } from './engine.js';
 import { PlaySession, type ChanceLog, type RevengeGoal, type SessionCoachDeps } from './session.js';
 import type { SessionOwner, SessionStore } from './store.js';
@@ -45,7 +49,11 @@ export interface PlayRoutesOptions {
   } | null;
   /** Past mistakes for revenge games; reached with the same device token. */
   revenge?: Pick<RevengeRepo, 'candidates' | 'target' | 'recordEncounter'> | null;
+  /** Common mistakes at the player's level, met in revenge games like their own. */
+  pitfalls?: PitfallDeps | null;
 }
+
+type RevengeAim = { kind: 'mistake'; row: RevengeTargetRow } | { kind: 'pitfall'; aim: PitfallAim };
 
 /** Mistakes read to draw an automatic revenge target from. */
 const REVENGE_CANDIDATES = 20;
@@ -129,6 +137,33 @@ function revengeGoal(
   };
 }
 
+function pitfallGoal(
+  aim: PitfallAim,
+  record: PitfallDeps['record'],
+  playerId: string,
+  sessionId: () => string,
+  log: FastifyBaseLogger,
+): RevengeGoal {
+  return {
+    target: aim.target,
+    played: aim.played,
+    drop: aim.drop,
+    line: aim.line,
+    record: ({ outcome, ply, fen, played, helped }) => {
+      record({
+        playerId,
+        pitfallId: aim.target.pitfallId,
+        sessionId: sessionId(),
+        ply,
+        fen,
+        outcome,
+        played,
+        helped,
+      }).catch((error: unknown) => log.warn({ err: error }, 'could not save a pitfall encounter'));
+    },
+  };
+}
+
 function sanOf(fen: string, uci: string): string {
   try {
     return new Chess(fen).move(parseUci(uci)).san;
@@ -199,7 +234,7 @@ function chanceLog(
 
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach, chances, revenge },
+  { engine, store, coach, chances, revenge, pitfalls },
 ) => {
   const playerOf = async (token: string | undefined) => {
     if (!token || !chances) return null;
@@ -238,12 +273,36 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     }
   };
 
-  const revengeTarget = async (playerId: string, mistakeId: string | undefined) => {
-    if (!revenge) return null;
+  const pitfallsOf = async (playerId: string) => {
+    if (!pitfalls) return null;
+    const rating = await pitfalls.rating(playerId);
+    return rating === null ? null : pitfalls.finder.forPlayer(playerId, rating);
+  };
+
+  const findAim = async (playerId: string, start: RevengeStart): Promise<RevengeAim | null> => {
     try {
-      if (mistakeId) return await revenge.target(playerId, mistakeId);
-      const rows = await revenge.candidates(playerId, REVENGE_CANDIDATES);
-      return pickRevengeTarget(rows, new Date());
+      if (start.pitfallId) {
+        const aim = (await pitfallsOf(playerId))?.aims.get(start.pitfallId);
+        return aim ? { kind: 'pitfall', aim } : null;
+      }
+      if (start.mistakeId) {
+        const row = revenge && (await revenge.target(playerId, start.mistakeId));
+        return row ? { kind: 'mistake', row } : null;
+      }
+      const [rows, found] = await Promise.all([
+        revenge ? revenge.candidates(playerId, REVENGE_CANDIDATES) : [],
+        pitfallsOf(playerId),
+      ]);
+      const now = new Date();
+      const pitfall = found && pickPitfall(found.options);
+      const aim = pitfall && found.aims.get(pitfall.pitfallId);
+      const mistakeDue = rows.some(
+        (r) => r.status !== 'fixed' && (!r.nextDueAt || r.nextDueAt <= now),
+      );
+      if (aim && automaticPitfall({ mistakeDue, pitfall: true })) return { kind: 'pitfall', aim };
+      const row = pickRevengeTarget(rows, now);
+      if (row) return { kind: 'mistake', row };
+      return aim ? { kind: 'pitfall', aim } : null;
     } catch (error) {
       app.log.warn({ err: error }, 'could not read the revenge targets');
       return null;
@@ -285,11 +344,16 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
           ? choiceFor(playerId)
           : null,
         playerId ? ratingFor(playerId, message.timeControl) : null,
-        playerId && message.revenge ? revengeTarget(playerId, message.revenge.mistakeId) : null,
+        playerId && message.revenge ? findAim(playerId, message.revenge) : null,
       ]);
       if (closed || attempt !== starts) return;
       if (message.revenge && !target) return send({ type: 'error', code: 'revenge-unavailable' });
-      const jump = target && message.revenge?.jump ? jumpStart(target) : null;
+      const jump =
+        !target || !message.revenge?.jump
+          ? null
+          : target.kind === 'mistake'
+            ? jumpStart(target.row)
+            : { startFen: undefined, moves: target.aim.line };
       if (message.revenge?.jump && !jump)
         return send({ type: 'error', code: 'revenge-unavailable' });
       if (current) {
@@ -309,9 +373,12 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
         chanceChoice: choice,
         playerRating,
         revenge:
-          target && playerId && revenge
-            ? revengeGoal(target, revenge, playerId, () => sessionId, app.log)
-            : null,
+          !target || !playerId
+            ? null
+            : target.kind === 'pitfall'
+              ? pitfalls &&
+                pitfallGoal(target.aim, pitfalls.record, playerId, () => sessionId, app.log)
+              : revenge && revengeGoal(target.row, revenge, playerId, () => sessionId, app.log),
       });
       if (typeof session === 'string') return send({ type: 'error', code: session });
       sessionId = session.id;

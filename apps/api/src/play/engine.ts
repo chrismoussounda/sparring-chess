@@ -304,11 +304,14 @@ function afterMove(fen: string, uci: string): string {
   return chess.fen();
 }
 
-/** Engine lines for the coach, searched in the live lane so they keep up with the game. */
-export function poolLines(pool: EnginePool, depth: number) {
+/**
+ * Engine lines, searched in the live lane by default so the coach keeps up with the game;
+ * background scans use the batch lane and wait behind live games.
+ */
+export function poolLines(pool: EnginePool, depth: number, lane: 'live' | 'batch' = 'live') {
   return {
     lines: async (fen: string, multiPv: number): Promise<EngineLine[]> => {
-      const analysis = await pool.analyse(fen, { limit: { depth }, multiPv }, 'live');
+      const analysis = await pool.analyse(fen, { limit: { depth }, multiPv }, lane);
       return analysis.lines.map((line) => ({ moves: line.pv, score: line.score }));
     },
   };

@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 import { memoryPlayerRepo } from '../players/repo.js';
-import { revengeRoutes } from './routes.js';
+import { revengeRoutes, type RevengeDeps } from './routes.js';
 
 const past = new Chess();
 for (const san of ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']) past.move(san);
@@ -35,7 +35,23 @@ const row: RevengeTargetRow = {
   timeControl: '600',
 };
 
-async function setup() {
+const pitfallOption = {
+  kind: 'pitfall' as const,
+  pitfallId: '00000000-0000-4000-8000-000000000002',
+  share: 0.25,
+  rating: 1200,
+  color: 'black' as const,
+  ply: 4,
+  move: 'f6',
+  fen: past.fen(),
+  best: 'Nc6',
+  allowed: [],
+  missed: [],
+  status: 'new' as const,
+  met: 0,
+};
+
+async function setup(pitfalls: RevengeDeps['pitfalls'] = null) {
   const players = memoryPlayerRepo();
   await players.create('bob');
   const repo = {
@@ -43,7 +59,7 @@ async function setup() {
     statusCounts: vi.fn(async () => ({ new: 4, repeated: 2, improving: 1, fixed: 3 })),
   };
   const app = Fastify();
-  await app.register(revengeRoutes, { repo, players });
+  await app.register(revengeRoutes, { repo, players, pitfalls });
   return { app, repo };
 }
 
@@ -64,7 +80,37 @@ describe('revenge routes', () => {
       due: false,
     });
     expect(body.options[1].due).toBe(true);
+    expect(body.pitfalls).toEqual({
+      counts: { new: 0, repeated: 0, improving: 0, fixed: 0 },
+      options: [],
+      scanning: false,
+    });
     expect(repo.candidates).toHaveBeenCalledWith(expect.any(String), 30);
+  });
+
+  it("adds the common mistakes at the player's level", async () => {
+    const forPlayer = vi.fn(async () => ({
+      options: [pitfallOption],
+      counts: { new: 1, repeated: 0, improving: 0, fixed: 0 },
+      scanning: true,
+      aims: new Map(),
+    }));
+    const { app } = await setup({ finder: { forPlayer }, rating: async () => 1250 });
+    const body = (await app.inject({ url: '/players/bob/revenge' })).json();
+    expect(body.pitfalls).toEqual({
+      counts: { new: 1, repeated: 0, improving: 0, fixed: 0 },
+      options: [pitfallOption],
+      scanning: true,
+    });
+    expect(forPlayer).toHaveBeenCalledWith(expect.any(String), 1250);
+  });
+
+  it('lists no pitfalls without a rating', async () => {
+    const forPlayer = vi.fn();
+    const { app } = await setup({ finder: { forPlayer }, rating: async () => null });
+    const body = (await app.inject({ url: '/players/bob/revenge' })).json();
+    expect(body.pitfalls.options).toEqual([]);
+    expect(forPlayer).not.toHaveBeenCalled();
   });
 
   it('answers 404 for an unknown player', async () => {
