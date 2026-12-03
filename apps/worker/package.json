@@ -9,7 +9,8 @@
     "start": "node dist/index.js",
     "typecheck": "tsc",
     "test": "vitest run",
-    "openings:rename": "tsx --env-file-if-exists=../../.env src/openings.ts"
+    "openings:rename": "tsx --env-file-if-exists=../../.env src/openings.ts",
+    "puzzles:import": "tsx --env-file-if-exists=../../.env src/puzzles.ts"
   },
   "dependencies": {
     "@sparring/coach": "workspace:*",

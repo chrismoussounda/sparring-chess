@@ -101,6 +101,15 @@ A player starts from a chess.com username: no account, the device keeps a token 
 
 A game takes about 30 to 70 seconds at depth 18 with two to four engines, so a first import of 300 games takes a few hours; the player page fills in as it goes.
 
+### Lichess puzzles
+
+The worker loads the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0) when the table is empty, then again on the 2nd of each month. It streams the 300 MB download and keeps only the well-liked puzzles (popularity ≥ 80, at least 500 plays): about 2.8 million of 6.2 million, roughly 1 GB in Postgres. Run `pnpm puzzles:import` to load them now; it takes a few minutes. Database dumps can skip the table (`pg_dump --exclude-table-data=lichess_puzzles`) and load it again with this command.
+
+| Variable        | Default                   | What it does                                    |
+| --------------- | ------------------------- | ----------------------------------------------- |
+| `PUZZLES_LIMIT` | none                      | Loads only this many puzzles, for a quick setup |
+| `PUZZLES_URL`   | the Lichess download link | Where to download `lichess_db_puzzle.csv.zst`   |
+
 ## Repository layout
 
 ```

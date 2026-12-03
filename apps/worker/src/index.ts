@@ -1,4 +1,11 @@
-import { analysisStore, createDb, mistakeStore, positionIndex, syncStore } from '@sparring/db';
+import {
+  analysisStore,
+  createDb,
+  lichessPuzzleStore,
+  mistakeStore,
+  positionIndex,
+  syncStore,
+} from '@sparring/db';
 import type { HumanModel } from '@sparring/coach';
 import { EnginePool, Maia3Client } from '@sparring/engine';
 import { QUEUES } from '@sparring/shared';
@@ -6,6 +13,7 @@ import { Queue, Worker } from 'bullmq';
 import { pino } from 'pino';
 import { loadConfig } from './config.js';
 import { analyseNextGame, cachedLines, MULTI_PV } from './jobs/analyse.js';
+import { importLichessPuzzles } from './jobs/lichessPuzzles.js';
 import { extractMistakes } from './jobs/mistakes.js';
 import { withPuzzles } from './jobs/puzzles.js';
 import { indexPositions } from './jobs/positions.js';
@@ -22,6 +30,7 @@ const store = syncStore(db);
 const analyses = analysisStore(db);
 const mistakes = mistakeStore(db);
 const positions = positionIndex(db);
+const lichessPuzzles = lichessPuzzleStore(db);
 const pool = await EnginePool.create({
   path: config.STOCKFISH_PATH,
   size: config.ENGINE_POOL_BATCH,
@@ -60,6 +69,7 @@ const syncQueue = new Queue(QUEUES.sync, { connection });
 const analysisQueue = new Queue(QUEUES.analysis, { connection });
 const profileQueue = new Queue(QUEUES.profile, { connection });
 const systemQueue = new Queue(QUEUES.system, { connection });
+const puzzleQueue = new Queue(QUEUES.puzzles, { connection });
 const once = { removeOnComplete: true, removeOnFail: true };
 
 async function enqueueSync(playerId: string) {
@@ -140,6 +150,19 @@ const workers = [
     connection,
     concurrency: 2,
   }),
+  new Worker(
+    QUEUES.puzzles,
+    () =>
+      importLichessPuzzles({
+        store: lichessPuzzles,
+        fetch,
+        log,
+        ...(config.PUZZLES_URL && { url: config.PUZZLES_URL }),
+        ...(config.PUZZLES_LIMIT && { limit: config.PUZZLES_LIMIT }),
+      }),
+    // The import holds a 300 MB download open for minutes: one at a time, never retried at once.
+    { connection, concurrency: 1, lockDuration: 120_000 },
+  ),
 ];
 
 async function afterAnalysis(playerId: string, result: { gameId: string | null; more: boolean }) {
@@ -172,6 +195,15 @@ await syncQueue.upsertJobScheduler(
   { pattern: '0 3 * * *', tz: 'UTC' },
   { name: 'sync-active' },
 );
+// Lichess publishes the puzzle database on the 1st of each month.
+await puzzleQueue.upsertJobScheduler(
+  'monthly-puzzles',
+  { pattern: '0 5 2 * *', tz: 'UTC' },
+  { name: 'import-puzzles' },
+);
+if ((await lichessPuzzles.count()) === 0) {
+  await puzzleQueue.add('import-puzzles', {}, { jobId: 'import-puzzles', ...once });
+}
 
 for (const worker of workers) {
   worker.on('failed', (job, err) =>
@@ -184,7 +216,9 @@ async function shutdown(signal: string) {
   log.info({ signal }, 'shutting down');
   await Promise.all(workers.map((w) => w.close()));
   await Promise.all(
-    [syncQueue, analysisQueue, profileQueue, systemQueue].map((queue) => queue.close()),
+    [syncQueue, analysisQueue, profileQueue, systemQueue, puzzleQueue].map((queue) =>
+      queue.close(),
+    ),
   );
   await pool.close();
   await closeDb();
