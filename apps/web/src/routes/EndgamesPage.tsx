@@ -14,7 +14,6 @@ import {
   type EndgameLessonView,
   type EndgamesView,
   type OwnEndgameView,
-  type TablebaseMove,
 } from '@sparring/shared';
 import { Link, useSearch } from '@tanstack/react-router';
 import { Chess, type Square } from 'chess.js';
@@ -28,13 +27,12 @@ import { button, primaryButton } from '../components/ui.js';
 import { fetchEndgames, probeTablebase, recordEndgameAttempt } from '../endgames/api.js';
 import {
   attemptTime,
-  drawCandidates,
+  defenderMove,
   judgeMove,
   MAX_HINTS,
   ownTask,
   playUci,
   taskDone,
-  trickiestDraw,
   type EndgameTask,
 } from '../endgames/trainer.js';
 import { useSan } from '../i18n/useSan.js';
@@ -253,19 +251,6 @@ function OwnTrainer({ own }: { own: OwnEndgameView }) {
   );
 }
 
-async function defenderMove(fen: string): Promise<TablebaseMove | null> {
-  const position = await probeTablebase(fen);
-  const draws = drawCandidates(position);
-  if (draws.length === 0) return bestTablebaseMove(position);
-  const candidates = await Promise.all(
-    draws.map(async (move) => {
-      const after = playUci(fen, move.uci)!;
-      return { move, after, replies: await probeTablebase(after) };
-    }),
-  );
-  return trickiestDraw(candidates);
-}
-
 const newRun = (id: number) => ({
   id,
   startedAt: clock(),
@@ -348,7 +333,7 @@ function Trainer({
     const id = run.current.id;
     setPhase('reply');
     const started = clock();
-    defenderMove(after).then(
+    defenderMove(after, probeTablebase).then(
       (best) => {
         const wait = Math.max(0, REPLY_MS - (clock() - started));
         setTimeout(() => {

@@ -82,3 +82,31 @@ export function trickiestDraw(
   }
   return best?.move ?? null;
 }
+
+/** Lichess answers one probe at a time for every player: a few tries are enough to set a trap. */
+export const DRAW_TRIES = 6;
+const PROBES_AT_ONCE = 2;
+
+/**
+ * The defender's reply: the tablebase's best move, or among drawing moves the trickiest one. A
+ * candidate whose probe fails is skipped; when none answers, the best move still holds the draw.
+ */
+export async function defenderMove(
+  fen: string,
+  probe: (fen: string) => Promise<TablebasePosition>,
+): Promise<TablebaseMove | null> {
+  const position = await probe(fen);
+  const draws = drawCandidates(position).slice(0, DRAW_TRIES);
+  if (draws.length === 0) return bestTablebaseMove(position);
+  const candidates: { move: TablebaseMove; after: string; replies: TablebasePosition }[] = [];
+  for (let i = 0; i < draws.length; i += PROBES_AT_ONCE) {
+    const batch = await Promise.allSettled(
+      draws.slice(i, i + PROBES_AT_ONCE).map(async (move) => {
+        const after = playUci(fen, move.uci)!;
+        return { move, after, replies: await probe(after) };
+      }),
+    );
+    for (const r of batch) if (r.status === 'fulfilled') candidates.push(r.value);
+  }
+  return trickiestDraw(candidates) ?? bestTablebaseMove(position);
+}
