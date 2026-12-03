@@ -25,8 +25,10 @@ export type CoachSettings = z.infer<typeof coachSettingsSchema>;
 export const COACH_OFF: CoachSettings = { level: 'off', tone: 'encouraging', lang: 'en' };
 
 export const revengeStartSchema = z.object({
-  /** The mistake to meet again; without it the server picks one the player is due to face. */
+  /** The mistake to meet again; without it or a pitfall the server picks a target itself. */
   mistakeId: z.uuid().optional(),
+  /** A common mistake at the player's level, in one of their openings, to meet before making it. */
+  pitfallId: z.uuid().optional(),
   /** Start on the mistake's position, with the past game's time control and clocks. */
   jump: z.boolean().optional(),
 });
@@ -143,26 +145,42 @@ export const opportunityViewSchema = z.object({
 });
 export type OpportunityView = z.infer<typeof opportunityViewSchema>;
 
-export const revengeTargetSchema = z.object({
-  mistakeId: z.string(),
-  /** When the past game was played, as an ISO date. */
-  playedAt: z.string(),
-  opponent: z.string(),
-  /** The player's colour in the past game. */
+const revengeTargetBase = {
+  /** The player's colour. */
   color: side,
-  /** 1-based ply of the mistake in the past game. */
+  /** 1-based ply of the move to find. */
   ply: z.number().int().positive(),
-  /** The move the player chose then, in SAN. */
+  /** The wrong move, in SAN: the player's own then, or the one players at their level often choose. */
   move: z.string(),
-  /** The position the player faced before the mistake. */
+  /** The position the player faces before the move. */
   fen: z.string(),
   /** The engine's move in that position, in SAN. */
   best: z.string(),
-  /** What the mistake let the opponent do, as tactics motifs. */
+  /** What the wrong move lets the opponent do, as tactics motifs. */
   allowed: z.array(z.string()),
-  /** What the best move would have won, as tactics motifs. */
+  /** What the best move would win, as tactics motifs. */
   missed: z.array(z.string()),
-});
+};
+
+export const revengeTargetSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('mistake'),
+    mistakeId: z.string(),
+    /** When the past game was played, as an ISO date. */
+    playedAt: z.string(),
+    opponent: z.string(),
+    ...revengeTargetBase,
+  }),
+  z.object({
+    kind: z.literal('pitfall'),
+    pitfallId: z.string(),
+    /** Share of Lichess players at the rating who choose the wrong move, from 0 to 1. */
+    share: z.number().min(0).max(1),
+    /** The Lichess rating group the share comes from. */
+    rating: z.number().int().nonnegative(),
+    ...revengeTargetBase,
+  }),
+]);
 export type RevengeTarget = z.infer<typeof revengeTargetSchema>;
 
 /** The game stopped, clock included, on a position close to the target; the player's move ends it. */

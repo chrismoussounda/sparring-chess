@@ -63,14 +63,30 @@ export const MISTAKE_STATUSES = [
   'fixed',
 ] as const satisfies readonly MistakeStatus[];
 
+export type MistakeTarget = Extract<RevengeTarget, { kind: 'mistake' }>;
+export type PitfallTarget = Extract<RevengeTarget, { kind: 'pitfall' }>;
+
 /** A mistake the player can choose to meet again. */
-export interface RevengeOption extends RevengeTarget {
+export interface RevengeOption extends MistakeTarget {
   status: MistakeStatus;
   timesSeen: number;
   due: boolean;
 }
 
+/** A common mistake at the player's level the player can choose to meet. */
+export interface PitfallOption extends PitfallTarget {
+  status: MistakeStatus;
+  /** Revenge games that reached it. */
+  met: number;
+}
+
 export interface RevengeOverview {
   counts: Record<MistakeStatus, number>;
   options: RevengeOption[];
+  pitfalls: {
+    counts: Record<MistakeStatus, number>;
+    options: PitfallOption[];
+    /** Some of the player's opening positions are still being checked. */
+    scanning: boolean;
+  };
 }
