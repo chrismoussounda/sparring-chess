@@ -26,11 +26,13 @@ import { ScoutPage } from './routes/ScoutPage.js';
 import { ScoutReportPage } from './routes/ScoutReportPage.js';
 import { TrapsPage } from './routes/TrapsPage.js';
 import { WeaknessPage } from './routes/WeaknessPage.js';
+import { StopVoice } from './voice/StopVoice.js';
 
 const rootRoute = createRootRoute({
   component: () => (
     <div className="min-h-dvh bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       <Outlet />
+      <StopVoice />
     </div>
   ),
 });

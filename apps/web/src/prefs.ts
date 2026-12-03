@@ -9,6 +9,10 @@ export interface Prefs {
   pieceSet: string;
   coachLevel: string;
   coachTone: string;
+  voice: boolean;
+  voiceRate: number;
+  voiceEn: string;
+  voiceFr: string;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -18,6 +22,10 @@ export const DEFAULT_PREFS: Prefs = {
   pieceSet: 'cburnett',
   coachLevel: 'mistakes',
   coachTone: 'encouraging',
+  voice: false,
+  voiceRate: 1,
+  voiceEn: '',
+  voiceFr: '',
 };
 
 const STORAGE_KEY = 'sparring.prefs';

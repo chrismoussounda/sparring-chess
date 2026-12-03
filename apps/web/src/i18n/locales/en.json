@@ -1416,5 +1416,21 @@
     "all": "All endgames",
     "showAll": "Show all {{count}}",
     "nextReviewToday": "It comes back later today."
+  },
+  "voice": {
+    "title": "Voice",
+    "read": "Read the coach aloud",
+    "voice": "Voice",
+    "automatic": "Automatic",
+    "speed": "Speed",
+    "speeds": {
+      "slow": "Slow",
+      "normal": "Normal",
+      "fast": "Fast"
+    },
+    "listen": "Listen",
+    "sample": "After 1. e4 e5 2. Nf3, the knight attacks the pawn on e5.",
+    "unsupported": "This browser cannot read text aloud.",
+    "stop": "Stop the voice"
   }
 }

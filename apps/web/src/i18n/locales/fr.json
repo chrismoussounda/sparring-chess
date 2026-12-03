@@ -1416,5 +1416,21 @@
     "all": "Toutes les finales",
     "showAll": "Les voir toutes ({{count}})",
     "nextReviewToday": "Elle reviendra plus tard dans la journée."
+  },
+  "voice": {
+    "title": "Voix",
+    "read": "Lire le coach à voix haute",
+    "voice": "Voix",
+    "automatic": "Automatique",
+    "speed": "Vitesse",
+    "speeds": {
+      "slow": "Lente",
+      "normal": "Normale",
+      "fast": "Rapide"
+    },
+    "listen": "Écouter",
+    "sample": "Après 1. e4 e5 2. Cf3, le cavalier attaque le pion e5.",
+    "unsupported": "Ce navigateur ne sait pas lire le texte à voix haute.",
+    "stop": "Arrêter la voix"
   }
 }

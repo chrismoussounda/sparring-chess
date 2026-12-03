@@ -1,4 +1,4 @@
-import { COACH_LEVELS, COACH_TONES, STREAK_RULES } from '@sparring/shared';
+import { COACH_LEVELS, COACH_TONES, pickLanguage, STREAK_RULES } from '@sparring/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
@@ -13,7 +13,8 @@ import {
   type BoardTheme,
 } from '../themes.js';
 import { setStreakRule, usePlan } from '../training/usePlan.js';
-import { choice, primaryButton } from './ui.js';
+import { speak, speechSupported, stopSpeaking, useVoices } from '../voice/useSpeech.js';
+import { button, choice, primaryButton } from './ui.js';
 
 const swatch =
   'flex flex-col items-center gap-1 rounded-md border-2 border-transparent p-1 text-xs aria-pressed:border-stone-900 dark:aria-pressed:border-stone-100';
@@ -155,6 +156,8 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
               </div>
             </Section>
 
+            <VoiceSection />
+
             <Section title={t('settings.game')}>
               <Toggle
                 label={t('settings.sound')}
@@ -177,6 +180,76 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>
+  );
+}
+
+const RATES = { slow: 0.85, normal: 1, fast: 1.25 } as const;
+
+function VoiceSection() {
+  const { t, i18n } = useTranslation();
+  const prefs = usePrefs();
+  const lang = pickLanguage([i18n.language]);
+  const voices = useVoices(lang);
+  const chosen = lang === 'fr' ? prefs.voiceFr : prefs.voiceEn;
+  const choose = (uri: string) => setPrefs(lang === 'fr' ? { voiceFr: uri } : { voiceEn: uri });
+
+  return (
+    <Section title={t('voice.title')}>
+      {speechSupported ? (
+        <>
+          <Toggle
+            label={t('voice.read')}
+            checked={prefs.voice}
+            onChange={(voice) => {
+              if (!voice) stopSpeaking();
+              setPrefs({ voice });
+            }}
+          />
+          {prefs.voice && (
+            <>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                {t('voice.voice')}
+                <select
+                  value={voices.some((v) => v.voiceURI === chosen) ? chosen : ''}
+                  onChange={(e) => choose(e.target.value)}
+                  className="max-w-[60%] min-w-0 rounded-md border border-stone-300 bg-transparent px-2 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-900"
+                >
+                  <option value="">{t('voice.automatic')}</option>
+                  {voices.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI}>
+                      {v.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="text-xs text-stone-500">{t('voice.speed')}</p>
+              <div className="grid grid-cols-3 gap-2">
+                {(Object.keys(RATES) as (keyof typeof RATES)[]).map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className={choice}
+                    aria-pressed={prefs.voiceRate === RATES[name]}
+                    onClick={() => setPrefs({ voiceRate: RATES[name] })}
+                  >
+                    {t(`voice.speeds.${name}`)}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className={button}
+                onClick={() => speak(t('voice.sample'), { lang, channel: 'sample' }, true)}
+              >
+                {t('voice.listen')}
+              </button>
+            </>
+          )}
+        </>
+      ) : (
+        <p className="text-sm text-stone-500">{t('voice.unsupported')}</p>
+      )}
+    </Section>
   );
 }
 
