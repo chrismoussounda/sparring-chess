@@ -104,7 +104,7 @@ export class Tablebase {
       });
     } catch (err) {
       if (!(err instanceof LichessError) || pieceCount(fen) > LOCAL_TABLEBASE_MAX_PIECES) throw err;
-      const local = await this.deps.local?.(position);
+      const local = await this.deps.local?.(position).catch(() => null);
       if (!local) throw err;
       return local;
     }

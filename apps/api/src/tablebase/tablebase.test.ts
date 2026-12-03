@@ -108,6 +108,19 @@ describe('Tablebase', () => {
     const tablebase = new Tablebase({ cache: new MemoryStore(), fetch: fakeLichess([502]).fetch });
     await expect(tablebase.probe(ROOK_ENDING)).rejects.toThrow(LichessError);
   });
+
+  it('reports the Lichess failure when the local engine fails too', async () => {
+    const tablebase = new Tablebase({
+      cache: new MemoryStore(),
+      fetch: fakeLichess([502]).fetch,
+      local: async () => {
+        throw new Error('the engine pool is closed');
+      },
+    });
+    const error = await tablebase.probe(ROOK_ENDING).catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(LichessError);
+    expect((error as LichessError).status).toBe(502);
+  });
 });
 
 const binary = fileURLToPath(new URL('../../../../.engines/stockfish', import.meta.url));
