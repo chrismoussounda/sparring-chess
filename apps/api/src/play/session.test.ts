@@ -474,6 +474,7 @@ describe('PlaySession revenge', () => {
     const record = vi.fn();
     const goal: RevengeGoal = {
       target: {
+        kind: 'mistake',
         mistakeId: 'm1',
         playedAt: '2026-11-20T18:00:00.000Z',
         opponent: 'rival',

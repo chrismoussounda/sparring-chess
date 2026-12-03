@@ -15,16 +15,15 @@ import {
   scheduleRevenge,
   type SrsCard,
   parseUci,
-  TIME_CLASSES,
   timeClassOfControl,
-  toLichess,
   type gameStartSchema,
   type PlayerProfile,
-  type RevengeTarget,
+  type MistakeTarget,
   type ServerMessage,
 } from '@sparring/shared';
 import type { z } from 'zod';
 import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
+import { lichessRating } from '../players/rating.js';
 import { hashToken } from '../players/repo.js';
 import type { LineEngine } from '../coach/gameCoach.js';
 import type { PlayEngine } from './engine.js';
@@ -74,8 +73,9 @@ export function jumpStart(row: RevengeTargetRow) {
 
 export function revengeTarget(
   row: Omit<RevengeTargetRow, 'pgn' | 'timeControl' | 'card'>,
-): RevengeTarget {
+): MistakeTarget {
   return {
+    kind: 'mistake',
     mistakeId: row.mistakeId,
     playedAt: row.playedAt.toISOString(),
     opponent: row.myColor === 'white' ? row.black : row.white,
@@ -231,11 +231,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   ): Promise<number | null> => {
     if (!chances?.rating) return null;
     try {
-      const row = await chances.rating(playerId, timeClassOfControl(timeControl));
-      if (!row) return null;
-      if (row.source === 'lichess') return row.rating;
-      const timeClass = TIME_CLASSES.find((c) => c === row.timeClass) ?? null;
-      return toLichess(row.rating, timeClass);
+      return lichessRating(await chances.rating(playerId, timeClassOfControl(timeControl)));
     } catch (error) {
       app.log.warn({ err: error }, "could not read the player's rating");
       return null;
