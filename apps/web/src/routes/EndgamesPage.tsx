@@ -170,11 +170,16 @@ function LessonRow({
 function OwnList({ own }: { own: OwnEndgameView[] }) {
   const { t, i18n } = useTranslation();
   const [all, setAll] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    // The button disappears once pressed: keep keyboard focus on the first endgame it revealed.
+    if (all) list.current?.querySelectorAll('a')[OWN_SHOWN]?.focus();
+  }, [all]);
   return (
     <section className="flex flex-col gap-2">
       <h2 className="font-semibold">{t('endgames.own')}</h2>
       <p className="text-sm text-stone-600 dark:text-stone-400">{t('endgames.ownIntro')}</p>
-      <ul className="flex flex-col gap-2">
+      <ul ref={list} className="flex flex-col gap-2">
         {(all ? own : own.slice(0, OWN_SHOWN)).map((item) => (
           <li key={item.id}>
             <Link to="/endgames" search={{ own: item.id }} className={rowClass}>
