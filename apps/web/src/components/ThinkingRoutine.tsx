@@ -332,7 +332,16 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
           channel="feedback"
           text={
             checked
-              ? sentences([verdictText, step === 'plan' && t('thinking.plan.next')])
+              ? sentences([
+                  ...(step === 'candidates'
+                    ? candidates.map(
+                        (c) =>
+                          `${san(sanOf(fen, c.uci))}, ${t(`thinking.candidates.${verdict(c, best)}`)}`,
+                      )
+                    : []),
+                  verdictText,
+                  step === 'plan' && t('thinking.plan.next'),
+                ])
               : sentences([t(`thinking.steps.${step!}.title`), t(`thinking.steps.${step!}.text`)])
           }
         />
@@ -484,7 +493,7 @@ function Summary({
         channel="summary"
         text={sentences([
           t('thinking.summary.title'),
-          ...steps.map((step) => `${t(`thinking.steps.${step}.title`)}: ${scoreText(step)}`),
+          ...steps.flatMap((step) => [t(`thinking.steps.${step}.title`), scoreText(step)]),
           t('thinking.summary.text'),
         ])}
       />
