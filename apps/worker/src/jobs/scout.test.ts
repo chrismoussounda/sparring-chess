@@ -30,6 +30,7 @@ function memoryStore(source: ScoutRow['source'], depth: ScoutRow['depth']) {
     request: async () => ({ scout, action: null }),
     scout: async () => ({ ...scout }),
     find: async () => scout,
+    record: async () => ({ wins: 0, draws: 0, losses: 0 }),
     setStatus: async (_id, status, error = null) => void Object.assign(scout, { status, error }),
     saveFetched: async (_id, fetched) => {
       games = fetched.games;
