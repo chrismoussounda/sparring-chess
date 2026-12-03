@@ -166,7 +166,8 @@ export class PlaySession {
   /** The paused position's scores, from the check that stopped the game. */
   private pauseTrap: RevengeTrap | null = null;
   private helped = false;
-  private lastPausePly = -Infinity;
+  /** Plies of the pauses still on the board; a takeback drops the ones it undoes. */
+  private pausePlies: number[] = [];
 
   private constructor(
     private readonly options: StartOptions & { startFen: string },
@@ -218,7 +219,7 @@ export class PlaySession {
         })
       : null;
     if (revenge && this.turn === this.color && this.atTarget(chess.fen())) {
-      this.lastPausePly = this.moves.length;
+      this.pausePlies.push(this.moves.length);
       this.revengeView!.pause = { ply: this.moves.length, distance: 0 };
       const win = this.engine.evaluate(chess.fen()).then(winPercentFromCp);
       win.catch(() => undefined);
@@ -574,7 +575,7 @@ export class PlaySession {
     const view = this.revengeView;
     if (!goal || !view || view.result) return null;
     const moves = [...this.moves, uci];
-    if (moves.length - this.lastPausePly < REVENGE_PAUSE_GAP) return null;
+    if (moves.length - (this.pausePlies.at(-1) ?? -Infinity) < REVENGE_PAUSE_GAP) return null;
     const fen = replay(this.chess.fen(), [uci]).chess.fen();
     const target = { fen: goal.target.fen, ply: goal.target.ply - 1 };
     const exact = this.atTarget(fen);
@@ -621,7 +622,7 @@ export class PlaySession {
       this.clocks[this.turn] -= Date.now() - this.turnStartedAt;
     }
     clearTimeout(this.flagTimer);
-    this.lastPausePly = this.moves.length;
+    this.pausePlies.push(this.moves.length);
     view.pause = { ply: this.moves.length, distance: trap.distance };
     this.pauseTrap = trap;
     this.send({ type: 'revenge.pause', pause: { ...view.pause }, clocks: this.clockSnapshot() });
@@ -724,6 +725,7 @@ export class PlaySession {
       this.revengeView.pause = null;
       if ((this.revengeView.left ?? 0) > index) this.revengeView.left = null;
     }
+    this.pausePlies = this.pausePlies.filter((ply) => ply <= index);
     this.pauseTrap = null;
     this.helped = false;
     this.moves = this.moves.slice(0, index);

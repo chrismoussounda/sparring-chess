@@ -522,6 +522,19 @@ describe('PlaySession revenge', () => {
     expect(session.snapshot().revenge?.pause).toEqual({ ply: 2, distance: 0 });
   });
 
+  it('pauses again when a takeback replays into the target', async () => {
+    const { session, messages } = revengeGame(fakeEngine(['e7e5', 'e7e5']));
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(session.snapshot().revenge?.pause).toEqual({ ply: 2, distance: 0 });
+    session.handle({ type: 'takeback' });
+    expect(session.snapshot().revenge?.pause).toBeNull();
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(messages.filter((m) => m.type === 'revenge.pause')).toHaveLength(2);
+    expect(session.snapshot().revenge?.pause).toEqual({ ply: 2, distance: 0 });
+  });
+
   it('counts the same move as the past mistake as repeated, once', async () => {
     const { session, messages, record } = revengeGame();
     session.handle({ type: 'move', uci: 'e2e4' });
