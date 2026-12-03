@@ -139,9 +139,8 @@ export function MicButton() {
       if (status !== 'downloading') onDevice.current.set(lang, status);
     }
     if (status === 'available') go(true);
-    else if (status !== 'unavailable') setSetup({ download: true });
     else if (getPrefs().micOnline) go(false);
-    else setSetup({ download: false });
+    else setSetup({ download: status !== 'unavailable' });
   };
 
   const download = async () => {
