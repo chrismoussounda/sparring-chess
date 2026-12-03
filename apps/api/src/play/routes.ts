@@ -20,7 +20,7 @@ import {
   type SrsCard,
   parseUci,
   timeClassOfControl,
-  toLichess,
+  scoutRating,
   type gameStartSchema,
   type ImitateStart,
   type ScoutStyle,
@@ -28,7 +28,6 @@ import {
   type PlayerProfile,
   type MistakeTarget,
   type ServerMessage,
-  type TimeClass,
   type TimeControl,
 } from '@sparring/shared';
 import type { z } from 'zod';
@@ -179,18 +178,6 @@ function pitfallGoal(
 }
 
 /** Their rating for the game's time class, on the Lichess scale Maia learned from. */
-export function scoutRating(
-  scout: Pick<ScoutRow, 'source' | 'ratings'>,
-  timeControl: TimeControl,
-): number | null {
-  const timeClass = [timeClassOfControl(timeControl) ?? 'rapid', 'rapid', 'blitz'].find(
-    (c) => scout.ratings[c] !== undefined,
-  ) as TimeClass | undefined;
-  if (!timeClass) return null;
-  const rating = scout.ratings[timeClass]!;
-  return scout.source === 'lichess' ? rating : toLichess(rating, timeClass);
-}
-
 function imitateGoal(
   scout: ScoutRow,
   scouts: Pick<ScoutStore, 'moves'>,

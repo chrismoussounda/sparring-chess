@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { TimeClass } from './games/record.js';
+import { timeClassOfControl, type TimeControl } from './play/time-control.js';
 import { chessUsernameSchema } from './players.js';
+import { toLichess } from './rating.js';
 import type { ScoutReport } from './scoutReport.js';
 
 export const SCOUT_SOURCES = ['chesscom', 'lichess'] as const;
@@ -67,4 +69,17 @@ export interface ScoutView {
   builtAt: string | null;
   /** With the viewer's own record against them when they sent their device token. */
   report: ScoutReport | null;
+}
+
+/** Their rating on the Lichess scale for a game's time class, else rapid, else blitz. */
+export function scoutRating(
+  scout: { source: ScoutSource; ratings: ScoutRatings },
+  timeControl: TimeControl,
+): number | null {
+  const timeClass = [timeClassOfControl(timeControl) ?? 'rapid', 'rapid', 'blitz'].find(
+    (c) => scout.ratings[c as TimeClass] !== undefined,
+  ) as TimeClass | undefined;
+  if (!timeClass) return null;
+  const rating = scout.ratings[timeClass]!;
+  return scout.source === 'lichess' ? rating : toLichess(rating, timeClass);
 }

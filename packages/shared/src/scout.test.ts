@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { deeperScout, scoutAction, scoutIsStale } from './scout.js';
+import { toLichess } from './rating.js';
+import { deeperScout, scoutAction, scoutIsStale, scoutRating } from './scout.js';
 
 const now = new Date('2026-12-03T12:00:00Z');
 const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
@@ -37,5 +38,14 @@ describe('scout', () => {
     expect(
       scoutAction({ status: 'analysing', depth: 'quick', builtAt: null }, 'deep', now),
     ).toBeNull();
+  });
+
+  it("reads their rating for the game's time class on the Lichess scale", () => {
+    const chesscom = { source: 'chesscom' as const, ratings: { blitz: 596, rapid: 948 } };
+    const blitz = { initialMs: 180_000, incrementMs: 2000 };
+    expect(scoutRating(chesscom, blitz)).toBe(toLichess(596, 'blitz'));
+    expect(scoutRating(chesscom, null)).toBe(toLichess(948, 'rapid'));
+    expect(scoutRating({ source: 'lichess', ratings: { blitz: 1394 } }, null)).toBe(1394);
+    expect(scoutRating({ source: 'lichess', ratings: {} }, blitz)).toBeNull();
   });
 });

@@ -8,7 +8,6 @@ import { buildApp, type AppDeps } from '../app.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import type { PitfallAim, PlayerPitfalls } from '../revenge/pitfalls.js';
 import type { PlayEngine, PlayRequest } from './engine.js';
-import { scoutRating } from './routes.js';
 import { SessionStore } from './store.js';
 
 type ChancesRepo = NonNullable<AppDeps['chances']>['repo'];
@@ -743,14 +742,6 @@ describe('WS /ws/play', () => {
         client.ws.terminate();
         await close?.();
       }
-    });
-
-    it("reads their rating for the game's time class on the Lichess scale", () => {
-      const blitz = { initialMs: 180_000, incrementMs: 2000 };
-      expect(scoutRating(scout, blitz)).toBe(toLichess(596, 'blitz'));
-      expect(scoutRating(scout, null)).toBe(toLichess(948, 'rapid'));
-      expect(scoutRating({ source: 'lichess', ratings: { blitz: 1394 } }, null)).toBe(1394);
-      expect(scoutRating({ source: 'lichess', ratings: {} }, blitz)).toBeNull();
     });
   });
 });
