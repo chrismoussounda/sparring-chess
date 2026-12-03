@@ -23,7 +23,6 @@ export interface EndgameScanResult {
   found: number;
   /** Games left unscanned because a probe failed; the next scan tries them again. */
   failed: number;
-  more: boolean;
 }
 
 export async function judgeEndgameMove(
@@ -67,6 +66,5 @@ export async function scanEndgames(
     await deps.store.saveScan(game, mistakes);
     found += mistakes.length;
   }
-  const more = (await deps.store.pendingGames(playerId, 1)).length > 0;
-  return { scanned: games.length - failed, found, failed, more };
+  return { scanned: games.length - failed, found, failed };
 }

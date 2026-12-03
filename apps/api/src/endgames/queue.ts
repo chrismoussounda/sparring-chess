@@ -16,6 +16,18 @@ export async function runEndgameScan(deps: EndgameScanDeps, playerId: string) {
   return result;
 }
 
+/**
+ * A scan queued while a job for the player is still running is refused by the job id, so once
+ * the job is gone the games still waiting are queued again.
+ */
+export async function requeueIfPending(
+  store: EndgameScanDeps['store'],
+  playerId: string,
+  enqueue: (playerId: string) => Promise<void>,
+) {
+  if ((await store.pendingGames(playerId, 1)).length > 0) await enqueue(playerId);
+}
+
 export interface EndgameScansOptions extends EndgameScanDeps {
   redisUrl: string;
   log: () => FastifyBaseLogger;
@@ -41,12 +53,9 @@ export function startEndgameScans({ redisUrl, log, ...deps }: EndgameScansOption
     if (result.found > 0) {
       log().info({ playerId: job.data.playerId, ...result }, 'endgames scanned');
     }
-    // A game analysed while this job ran was refused by the job id.
-    if (result.more) {
-      enqueue(job.data.playerId).catch((err: unknown) =>
-        log().error({ err, playerId: job.data.playerId }, 'could not queue the endgame scan'),
-      );
-    }
+    requeueIfPending(deps.store, job.data.playerId, enqueue).catch((err: unknown) =>
+      log().error({ err, playerId: job.data.playerId }, 'could not queue the endgame scan'),
+    );
   });
   worker.on('failed', (job, err) =>
     log().warn({ err, playerId: job?.data.playerId }, 'the endgame scan failed'),

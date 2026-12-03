@@ -8,9 +8,9 @@ import type {
 } from '@sparring/db';
 import { EnginePool, syzygyOptions } from '@sparring/engine';
 import type { TablebaseCategory, TablebasePosition } from '@sparring/shared';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { localTablebase } from '../tablebase/local.js';
-import { EndgameScanIncomplete, runEndgameScan } from './queue.js';
+import { EndgameScanIncomplete, requeueIfPending, runEndgameScan } from './queue.js';
 import { judgeEndgameMove, scanEndgames, SCAN_GAMES_PER_JOB } from './scan.js';
 
 const PAWN_RACE = '4k3/6KP/8/8/8/8/7p/8 w - - 0 1';
@@ -166,24 +166,46 @@ describe('scanEndgames', () => {
       scanned: 2,
       found: 1,
       failed: 0,
-      more: false,
     });
     expect(saved.get('g1')).toMatchObject([{ ply: 81, played: 'g7g8', best: 'h7h8q' }]);
     expect(saved.get('g2')).toEqual([]);
     expect(probed).toEqual([PAWN_RACE]);
   });
 
-  it('stops after a batch of games and says more are left', async () => {
+  it('stops after a batch of games and queues the rest once the job is gone', async () => {
     const games = Array.from({ length: SCAN_GAMES_PER_JOB + 1 }, (_, i) => game(`g${i}`));
     const { store, saved } = fakeStore(games, {});
     const { probe } = fakeProbe({});
+    const enqueue = vi.fn(async () => undefined);
 
     expect(await scanEndgames({ store, probe }, 'p1')).toMatchObject({
       scanned: SCAN_GAMES_PER_JOB,
-      more: true,
     });
     expect(saved.size).toBe(SCAN_GAMES_PER_JOB);
-    expect(await scanEndgames({ store, probe }, 'p1')).toMatchObject({ scanned: 1, more: false });
+    await requeueIfPending(store, 'p1', enqueue);
+    expect(enqueue).toHaveBeenCalledWith('p1');
+
+    expect(await scanEndgames({ store, probe }, 'p1')).toMatchObject({ scanned: 1 });
+    enqueue.mockClear();
+    await requeueIfPending(store, 'p1', enqueue);
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('queues a game analysed after the job read its batch', async () => {
+    const games = [game('g1')];
+    const { store } = fakeStore(games, {});
+    const { probe } = fakeProbe({});
+    const enqueue = vi.fn(async () => undefined);
+    const pendingGames = store.pendingGames;
+    store.pendingGames = async (playerId, limit) => {
+      const batch = await pendingGames(playerId, limit);
+      if (games.length === 1) games.push(game('g2'));
+      return batch;
+    };
+
+    expect(await scanEndgames({ store, probe }, 'p1')).toMatchObject({ scanned: 1 });
+    await requeueIfPending(store, 'p1', enqueue);
+    expect(enqueue).toHaveBeenCalledWith('p1');
   });
 
   it('leaves a game unscanned when the tablebase fails and goes on with older ones', async () => {
@@ -197,7 +219,6 @@ describe('scanEndgames', () => {
       scanned: 1,
       found: 0,
       failed: 1,
-      more: true,
     });
     expect([...saved.keys()]).toEqual(['g2']);
   });
@@ -218,7 +239,6 @@ describe('runEndgameScan', () => {
       scanned: 1,
       found: 1,
       failed: 0,
-      more: false,
     });
   });
 });
