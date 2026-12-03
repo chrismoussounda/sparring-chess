@@ -87,6 +87,15 @@ function PlayerContent({ player }: { player: PlayerView }) {
           {t('player.scout')}
         </Link>
       )}
+      {analysed > 0 && (
+        <Link
+          to="/u/$username/progress"
+          params={{ username: player.username }}
+          className={`${button} text-center`}
+        >
+          {t('progress.open')}
+        </Link>
+      )}
       {profile.data && <ProfileSection username={player.username} profile={profile.data.profile} />}
       {revenge.data && <RevengeSection overview={revenge.data} canEdit={player.canEdit} />}
       {chances.data && <ChanceStats themes={chances.data.themes} canEdit={player.canEdit} />}

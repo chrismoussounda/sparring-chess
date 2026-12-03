@@ -9,6 +9,7 @@ import { button, primaryButton } from '../components/ui.js';
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
 import { setDevice, useDevice } from '../players/device.js';
+import { TrendCard } from '../progress/TrendCard.js';
 import { GoalsCard } from '../training/GoalsCard.js';
 import { PlanCard } from '../training/PlanCard.js';
 import { StreakCard } from '../training/StreakCard.js';
@@ -81,6 +82,7 @@ function Dashboard({ username }: { username: string }) {
         <p className="text-sm text-stone-500">{t('plan.loading')}</p>
       )}
       <GoalsCard />
+      <TrendCard username={username} />
       <nav className="grid grid-cols-2 gap-2">
         <Link to="/u/$username" params={{ username }} className={`${button} text-center`}>
           {t('home.myGames')}

@@ -32,3 +32,26 @@ html {
   padding-right: 3px;
   text-align: right;
 }
+
+/* Chart colors, checked with the dataviz palette validator in both schemes. */
+:root {
+  --viz-line: #257de0;
+  --viz-win: #257de0;
+  --viz-draw: #a8a29e;
+  --viz-loss: #ec4647;
+  --viz-dot: #d6d3d1;
+  --viz-grid: #e7e5e4;
+  --viz-surface: #fafaf9;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --viz-line: #338ced;
+    --viz-win: #338ced;
+    --viz-draw: #b5b5b5;
+    --viz-loss: #eb6263;
+    --viz-dot: #57534e;
+    --viz-grid: #292524;
+    --viz-surface: #0c0a09;
+  }
+}

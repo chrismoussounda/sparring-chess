@@ -1288,5 +1288,51 @@
       "accuracy": "Now {{current}}% over your last games",
       "fix-mistakes": "{{current}} of {{target}} fixed"
     }
+  },
+  "progress": {
+    "title": "Progress",
+    "open": "See your progress",
+    "games": "Your games",
+    "loading": "Loading your progress…",
+    "failed": "Your progress could not be loaded.",
+    "empty": "Import or play games to follow your progress.",
+    "rating": "Rating",
+    "series": "{{timeClass}} on {{site}}",
+    "change": "{{change}} in 30 days",
+    "noChange": "No game from over 30 days ago",
+    "percent": "{{value}}%",
+    "accuracy": "Accuracy",
+    "accuracyRecent": "Your last 10 analysed games",
+    "accuracyBefore": "{{value}}% in the 10 before",
+    "puzzle": "Puzzle rating",
+    "puzzleGames_one": "After {{count}} puzzle",
+    "puzzleGames_other": "After {{count}} puzzles",
+    "noPuzzle": "Solve a puzzle to get one.",
+    "timeTrouble": "Time trouble",
+    "timeTroubleShare": "Of your mistakes, made with little time left",
+    "filter": "Time control",
+    "dashboardAccuracy": "Accuracy {{value}}% over your last 10 analysed games",
+    "charts": {
+      "rating": "Rating: {{series}}",
+      "accuracy": "Accuracy per game",
+      "accuracyNote": "Each dot is a game; the line is the average of the last {{count}}.",
+      "blunders": "Blunders per game",
+      "blundersNote": "Average over the last {{count}} analysed games.",
+      "openings": "Results per opening",
+      "openingsNote": "Openings played at least {{count}} times, most played first."
+    },
+    "tips": {
+      "rating": "{{date}} · {{value}}",
+      "accuracy": "{{date}} · average {{value}}%",
+      "blunders": "{{date}} · {{value}} per game"
+    },
+    "table": {
+      "show_one": "Show the last game as a table",
+      "show_other": "Show the last {{count}} games as a table",
+      "date": "Date",
+      "result": "Result",
+      "blunders": "Blunders"
+    },
+    "record": "{{wins}} W · {{draws}} D · {{losses}} L"
   }
 }

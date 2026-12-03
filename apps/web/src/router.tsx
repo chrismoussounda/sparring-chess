@@ -15,6 +15,7 @@ import { GamePage } from './routes/GamePage.js';
 import { HomePage } from './routes/HomePage.js';
 import { OpeningsPage } from './routes/OpeningsPage.js';
 import { PlayerPage } from './routes/PlayerPage.js';
+import { ProgressPage } from './routes/ProgressPage.js';
 import { isWeaknessKind } from './players/weakness.js';
 import type { TrapSide } from './openings/trap.js';
 import { PlayPage } from './routes/PlayPage.js';
@@ -92,6 +93,11 @@ const routeTree = rootRoute.addChildren([
     }),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/u/$username', component: PlayerPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/u/$username/progress',
+    component: ProgressPage,
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/u/$username/weaknesses/$kind',

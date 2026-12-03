@@ -1288,5 +1288,51 @@
       "accuracy": "Actuellement {{current}} % sur vos dernières parties",
       "fix-mistakes": "{{current}} sur {{target}} corrigées"
     }
+  },
+  "progress": {
+    "title": "Progression",
+    "open": "Voir ta progression",
+    "games": "Tes parties",
+    "loading": "Chargement de ta progression…",
+    "failed": "Impossible de charger ta progression.",
+    "empty": "Importe ou joue des parties pour suivre ta progression.",
+    "rating": "Classement",
+    "series": "{{timeClass}} sur {{site}}",
+    "change": "{{change}} en 30 jours",
+    "noChange": "Aucune partie de plus de 30 jours",
+    "percent": "{{value}} %",
+    "accuracy": "Précision",
+    "accuracyRecent": "Tes 10 dernières parties analysées",
+    "accuracyBefore": "{{value}} % sur les 10 d’avant",
+    "puzzle": "Classement exercices",
+    "puzzleGames_one": "Après {{count}} exercice",
+    "puzzleGames_other": "Après {{count}} exercices",
+    "noPuzzle": "Résous un exercice pour en avoir un.",
+    "timeTrouble": "Zeitnot",
+    "timeTroubleShare": "De tes erreurs, avec peu de temps à la pendule",
+    "filter": "Cadence",
+    "dashboardAccuracy": "Précision de {{value}} % sur tes 10 dernières parties analysées",
+    "charts": {
+      "rating": "Classement : {{series}}",
+      "accuracy": "Précision par partie",
+      "accuracyNote": "Chaque point est une partie ; la ligne est la moyenne des {{count}} dernières.",
+      "blunders": "Gaffes par partie",
+      "blundersNote": "Moyenne sur les {{count}} dernières parties analysées.",
+      "openings": "Résultats par ouverture",
+      "openingsNote": "Les ouvertures jouées au moins {{count}} fois, les plus jouées d’abord."
+    },
+    "tips": {
+      "rating": "{{date}} · {{value}}",
+      "accuracy": "{{date}} · moyenne {{value}} %",
+      "blunders": "{{date}} · {{value}} par partie"
+    },
+    "table": {
+      "show_one": "Voir la dernière partie en tableau",
+      "show_other": "Voir les {{count}} dernières parties en tableau",
+      "date": "Date",
+      "result": "Résultat",
+      "blunders": "Gaffes"
+    },
+    "record": "{{wins}} V · {{draws}} N · {{losses}} D"
   }
 }
