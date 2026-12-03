@@ -27,6 +27,8 @@ import { LichessExplorer } from './explorer/lichess.js';
 import { poolEngine, poolLines } from './play/engine.js';
 import { lichessRating } from './players/rating.js';
 import { PitfallFinder, type PitfallDeps } from './revenge/pitfalls.js';
+import { localTablebase } from './tablebase/local.js';
+import { Tablebase } from './tablebase/tablebase.js';
 
 const config = loadConfig();
 const { db, ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
@@ -43,13 +45,14 @@ const revenge = revengeRepo(db);
 const training = trainingRepo(db);
 const scouts = scoutStore(db);
 
+const syzygy = syzygyOptions(config.SYZYGY_PATH);
 let pool: EnginePool | null = null;
 let engineError: unknown = null;
 try {
   pool = await EnginePool.create({
     path: config.STOCKFISH_PATH,
     size: config.ENGINE_POOL_LIVE,
-    options: { Threads: 1, Hash: 64, ...syzygyOptions(config.SYZYGY_PATH) },
+    options: { Threads: 1, Hash: 64, ...syzygy },
   });
 } catch (err) {
   engineError = err;
@@ -80,6 +83,12 @@ const lichessExplorer = config.LICHESS_TOKEN
       baseUrl: config.LICHESS_EXPLORER_URL,
     })
   : null;
+
+const tablebase = new Tablebase({
+  cache: cacheStore,
+  baseUrl: config.LICHESS_TABLEBASE_URL,
+  ...(pool && syzygy.SyzygyPath && { local: localTablebase(pool) }),
+});
 
 const pitfallStore = pitfallRepo(db);
 const pitfalls: PitfallDeps = {
@@ -175,6 +184,7 @@ const app = await buildApp(
     plan: { repo: training, players, games, repertoire: repertoireRepo(db) },
     goals: { repo: goalRepo(db), players, training, games },
     progress: { repo: progressRepo(db), players, games },
+    tablebase: { tablebase },
     scouting: {
       store: scouts,
       players,
@@ -203,6 +213,11 @@ if (!lichessExplorer) {
   app.log.warn("No LICHESS_TOKEN: the opening explorer only shows the player's own games");
 }
 if (!maia) app.log.warn('No MAIA3_URL: human-like opponents play with Stockfish');
+if (!syzygy.SyzygyPath) {
+  app.log.warn(
+    `No Syzygy files in ${config.SYZYGY_PATH}: endgames need the Lichess tablebase (pnpm syzygy:download)`,
+  );
+}
 if (engineError) {
   app.log.error({ err: engineError, path: config.STOCKFISH_PATH }, 'Stockfish could not start');
 }

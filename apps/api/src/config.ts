@@ -25,6 +25,7 @@ const configSchema = z.object({
   COACH_SUMMARIES_PER_DAY: z.coerce.number().int().nonnegative().default(1),
   LICHESS_TOKEN: z.string().min(1).optional(),
   LICHESS_EXPLORER_URL: z.string().url().default('https://explorer.lichess.org'),
+  LICHESS_TABLEBASE_URL: z.string().url().default('https://tablebase.lichess.ovh'),
 });
 
 const withCoachModels = configSchema.transform((env, ctx) => {
