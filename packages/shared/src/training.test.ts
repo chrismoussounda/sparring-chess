@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addDays,
+  buildPlan,
+  dayStart,
+  isTimeZone,
+  localDay,
+  NO_ACTIVITY,
+  planItemSchema,
+  planProgress,
+  streakOf,
+  trainingItems,
+  type PlanInputs,
+  type TrainingDay,
+} from './training.js';
+
+const counts = (due: number, fresh: number, total = due + fresh) => ({ due, new: fresh, total });
+const inputs = (over: Partial<PlanInputs> = {}): PlanInputs => ({
+  drill: { white: counts(0, 0), black: counts(0, 0) },
+  mistakesDue: 0,
+  weakestTheme: 'fork',
+  reviewGame: null,
+  ...over,
+});
+const gameId = '00000000-0000-4000-8000-000000000001';
+
+describe('buildPlan', () => {
+  it('asks to build a repertoire when there is none', () => {
+    expect(buildPlan(inputs()).map((i) => i.kind)).toEqual(['build-repertoire', 'puzzles', 'game']);
+  });
+
+  it('drills the side with the most cards waiting, at most ten', () => {
+    const plan = buildPlan(inputs({ drill: { white: counts(2, 1), black: counts(9, 8) } }));
+    expect(plan[0]).toEqual({ kind: 'drill', color: 'black', target: 10 });
+  });
+
+  it('leaves the drill out when no card is waiting', () => {
+    const plan = buildPlan(inputs({ drill: { white: counts(0, 0, 12), black: counts(0, 0) } }));
+    expect(plan.map((i) => i.kind)).toEqual(['puzzles', 'game']);
+  });
+
+  it('plays a revenge game when a mistake is due, else opportunities on the weakest theme', () => {
+    expect(buildPlan(inputs({ mistakesDue: 2 })).find((i) => i.kind === 'game')).toEqual({
+      kind: 'game',
+      revenge: true,
+      theme: null,
+    });
+    expect(buildPlan(inputs()).find((i) => i.kind === 'game')).toEqual({
+      kind: 'game',
+      revenge: false,
+      theme: 'fork',
+    });
+  });
+
+  it('reviews the newest unreviewed game, and the items survive the database', () => {
+    const plan = buildPlan(
+      inputs({
+        reviewGame: { id: gameId, opponent: 'magnus', playedAt: new Date('2026-12-01T10:00:00Z') },
+      }),
+    );
+    expect(plan.at(-1)).toEqual({
+      kind: 'review',
+      gameId,
+      opponent: 'magnus',
+      playedAt: '2026-12-01T10:00:00.000Z',
+    });
+    for (const item of plan) expect(planItemSchema.parse(item)).toEqual(item);
+  });
+});
+
+describe('planProgress', () => {
+  const plan = buildPlan(
+    inputs({
+      drill: { white: counts(3, 0), black: counts(0, 0) },
+      reviewGame: { id: gameId, opponent: 'x', playedAt: new Date(0) },
+    }),
+  );
+
+  it('counts each item against its target', () => {
+    const view = planProgress(plan, {
+      puzzles: 7,
+      drills: 2,
+      games: 1,
+      reviewed: [gameId],
+      repertoireAdded: 0,
+    });
+    expect(view.map((i) => [i.kind, i.progress, i.done])).toEqual([
+      ['drill', 2, false],
+      ['puzzles', 5, true],
+      ['game', 1, true],
+      ['review', 1, true],
+    ]);
+  });
+
+  it('marks nothing done on an empty day', () => {
+    expect(planProgress(plan, NO_ACTIVITY).some((i) => i.done)).toBe(false);
+  });
+
+  it('counts a built repertoire and any other training item', () => {
+    const [built] = planProgress([{ kind: 'build-repertoire' }], {
+      ...NO_ACTIVITY,
+      repertoireAdded: 4,
+    });
+    expect(built).toMatchObject({ progress: 1, done: true });
+    expect(trainingItems({ ...NO_ACTIVITY, repertoireAdded: 4, puzzles: 1 })).toBe(2);
+  });
+});
+
+describe('local days', () => {
+  it('reads the date on the player calendar', () => {
+    const at = new Date('2026-12-03T23:30:00Z');
+    expect(localDay(at, 'UTC')).toBe('2026-12-03');
+    expect(localDay(at, 'Europe/Paris')).toBe('2026-12-04');
+    expect(localDay(at, 'America/Los_Angeles')).toBe('2026-12-03');
+  });
+
+  it('finds when a day starts, across DST changes', () => {
+    expect(dayStart('2026-12-04', 'Europe/Paris').toISOString()).toBe('2026-12-03T23:00:00.000Z');
+    expect(dayStart('2026-07-04', 'Europe/Paris').toISOString()).toBe('2026-07-03T22:00:00.000Z');
+    // Clocks go forward at 02:00 on 29 March 2026 in Paris: the day starts at the winter offset.
+    expect(dayStart('2026-03-29', 'Europe/Paris').toISOString()).toBe('2026-03-28T23:00:00.000Z');
+    expect(dayStart('2026-03-30', 'Europe/Paris').toISOString()).toBe('2026-03-29T22:00:00.000Z');
+    // Santiago moves its clocks at midnight, so the day starts at 01:00 local.
+    expect(dayStart('2026-09-06', 'America/Santiago').toISOString()).toBe(
+      '2026-09-06T04:00:00.000Z',
+    );
+    expect(dayStart('2026-12-04', 'Asia/Kolkata').toISOString()).toBe('2026-12-03T18:30:00.000Z');
+  });
+
+  it('steps through days and checks zone names', () => {
+    expect(addDays('2026-02-28', 1)).toBe('2026-03-01');
+    expect(addDays('2026-01-01', -1)).toBe('2025-12-31');
+    expect(isTimeZone('Europe/Paris')).toBe(true);
+    expect(isTimeZone('Mars/Olympus')).toBe(false);
+  });
+});
+
+describe('streakOf', () => {
+  const day = (d: string, items = 1, planDone = true): TrainingDay => ({ day: d, items, planDone });
+
+  it('counts days in a row and keeps the streak while today is open', () => {
+    const days = [day('2026-11-30'), day('2026-12-01'), day('2026-12-02')];
+    expect(streakOf(days, 'any', '2026-12-03')).toMatchObject({
+      current: 3,
+      best: 3,
+      today: false,
+    });
+    expect(streakOf([...days, day('2026-12-03')], 'any', '2026-12-03')).toMatchObject({
+      current: 4,
+      today: true,
+    });
+  });
+
+  it('follows the chosen rule', () => {
+    const days = [day('2026-12-01', 3, false), day('2026-12-02', 6, true)];
+    expect(streakOf(days, 'any', '2026-12-02').current).toBe(2);
+    expect(streakOf(days, 'full', '2026-12-02').current).toBe(1);
+  });
+
+  it('freezes one missed day per week', () => {
+    // Monday 30 Nov to Sunday 6 Dec 2026: Tuesday is missed and frozen.
+    const days = [day('2026-11-30'), day('2026-12-01', 0), day('2026-12-02')];
+    expect(streakOf(days, 'any', '2026-12-02')).toMatchObject({
+      current: 2,
+      frozen: ['2026-12-01'],
+      freezeLeft: false,
+    });
+    // A second miss the same week breaks it.
+    const twice = [...days, day('2026-12-03', 0), day('2026-12-04')];
+    expect(streakOf(twice, 'any', '2026-12-04')).toMatchObject({ current: 1, best: 2, frozen: [] });
+  });
+
+  it('gives a new freeze each Monday', () => {
+    // Sunday 6 Dec is frozen with week one's freeze, Monday 7 Dec with week two's.
+    const days = [day('2026-12-05'), day('2026-12-08')];
+    expect(streakOf(days, 'any', '2026-12-08')).toMatchObject({
+      current: 2,
+      frozen: ['2026-12-06', '2026-12-07'],
+      freezeLeft: false,
+    });
+  });
+
+  it('starts at zero with no history and never freezes before a streak', () => {
+    expect(streakOf([], 'any', '2026-12-03')).toMatchObject({
+      current: 0,
+      best: 0,
+      freezeLeft: true,
+    });
+    expect(streakOf([day('2026-12-01', 0)], 'any', '2026-12-03').frozen).toEqual([]);
+  });
+});

@@ -26,3 +26,4 @@ export * from './imitate.js';
 export * from './scout.js';
 export * from './scoutReport.js';
 export * from './scoutStyle.js';
+export * from './training.js';
