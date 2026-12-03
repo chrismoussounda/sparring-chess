@@ -13,7 +13,13 @@ import {
   type BoardTheme,
 } from '../themes.js';
 import { setStreakRule, usePlan } from '../training/usePlan.js';
-import { speak, speechSupported, stopSpeaking, useVoices } from '../voice/useSpeech.js';
+import {
+  speak,
+  speechSupported,
+  stopSpeaking,
+  useSpeaking,
+  useVoices,
+} from '../voice/useSpeech.js';
 import { button, choice, primaryButton } from './ui.js';
 
 const swatch =
@@ -64,10 +70,10 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       }}
     >
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-20 bg-black/50" />
+        <Drawer.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Drawer.Content
           aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
+          className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
         >
           <Drawer.Handle className="mt-3 mb-1 !bg-stone-300 dark:!bg-stone-700" />
           <div className="flex flex-col gap-5 overflow-y-auto p-5 pt-2">
@@ -190,6 +196,7 @@ function VoiceSection() {
   const prefs = usePrefs();
   const lang = pickLanguage([i18n.language]);
   const voices = useVoices(lang);
+  const speaking = useSpeaking();
   const chosen = lang === 'fr' ? prefs.voiceFr : prefs.voiceEn;
   const choose = (uri: string) => setPrefs(lang === 'fr' ? { voiceFr: uri } : { voiceEn: uri });
 
@@ -239,9 +246,14 @@ function VoiceSection() {
               <button
                 type="button"
                 className={button}
-                onClick={() => speak(t('voice.sample'), { lang, channel: 'sample' }, true)}
+                onClick={() =>
+                  speaking
+                    ? stopSpeaking()
+                    : speak(t('voice.sample'), { lang, channel: 'sample' }, true)
+                }
               >
-                {t('voice.listen')}
+                {/* The sheet is modal, so the floating stop button cannot be reached from here. */}
+                {speaking ? t('voice.stop') : t('voice.listen')}
               </button>
             </>
           )}

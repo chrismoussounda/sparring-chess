@@ -120,10 +120,10 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
       }}
     >
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-20 bg-black/50" />
+        <Drawer.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Drawer.Content
           aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
+          className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
         >
           <Drawer.Handle className="mt-3 mb-1 !bg-stone-300 dark:!bg-stone-700" />
           <form
