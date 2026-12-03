@@ -259,7 +259,7 @@
       "every": "Play a move and the coach will comment on it.",
       "think-aloud": "The coach will comment on every move, the engine's too."
     },
-    "askPlaceholder": "Ask the coach about this position",
+    "askPlaceholder": "Ask the coach",
     "ask": "Ask",
     "unavailable": "The coach cannot answer right now.",
     "level": "When should the coach speak?",

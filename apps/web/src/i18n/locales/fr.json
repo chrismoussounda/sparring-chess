@@ -259,7 +259,7 @@
       "every": "Joue un coup et le coach le commentera.",
       "think-aloud": "Le coach commentera chaque coup, y compris ceux du moteur."
     },
-    "askPlaceholder": "Pose ta question au coach",
+    "askPlaceholder": "Demande au coach",
     "ask": "Demander",
     "unavailable": "Le coach ne peut pas répondre pour le moment.",
     "level": "Quand le coach doit-il parler ?",
