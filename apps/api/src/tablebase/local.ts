@@ -1,4 +1,4 @@
-import type { EnginePool, Priority } from '@sparring/engine';
+import { syzygyCovers, type EnginePool, type Priority } from '@sparring/engine';
 import {
   isTablebaseScore,
   LOCAL_TABLEBASE_MAX_PIECES,
@@ -16,11 +16,10 @@ const DEPTH = 6;
  * With the root in the tablebase, Stockfish scores a win spoiled by the 50-move rule (or a loss
  * it saves) a few centipawns from zero.
  */
-function category(score: Score, rootInTablebase: boolean): TablebaseCategory {
+function category(score: Score): TablebaseCategory {
   if ('mate' in score) return score.mate > 0 ? 'win' : 'loss';
   if (isTablebaseScore(score)) return score.cp > 0 ? 'win' : 'loss';
   if (score.cp === 0) return 'draw';
-  if (!rootInTablebase) return 'unknown';
   return score.cp > 0 ? 'cursed-win' : 'blessed-loss';
 }
 
@@ -31,8 +30,9 @@ const matePlies = (score: Score) =>
  * Stockfish with the Syzygy files ranks every root move by its tablebase result, so a search
  * over all moves gives each one's result; distances are only known for mates.
  */
-export function localTablebase(pool: EnginePool, priority: Priority = 'live') {
+export function localTablebase(pool: EnginePool, syzygyPath: string, priority: Priority = 'live') {
   return async (fen: string): Promise<TablebasePosition | null> => {
+    if (pieceCount(fen) > LOCAL_TABLEBASE_MAX_PIECES || !syzygyCovers(syzygyPath, fen)) return null;
     const chess = new Chess(fen);
     const legal = chess.moves({ verbose: true });
     if (legal.length === 0) {
@@ -52,7 +52,6 @@ export function localTablebase(pool: EnginePool, priority: Priority = 'live') {
       { limit: { depth: DEPTH }, multiPv: legal.length },
       priority,
     );
-    const rootInTablebase = pieceCount(fen) <= LOCAL_TABLEBASE_MAX_PIECES;
     const moves: TablebaseMove[] = [];
     for (const line of analysis.lines) {
       const uci = line.pv[0];
@@ -61,7 +60,7 @@ export function localTablebase(pool: EnginePool, priority: Priority = 'live') {
       moves.push({
         uci: move.lan,
         san: move.san,
-        category: category(line.score, rootInTablebase),
+        category: category(line.score),
         dtz: null,
         dtm: matePlies(line.score),
         checkmate: move.san.endsWith('#'),
@@ -69,7 +68,7 @@ export function localTablebase(pool: EnginePool, priority: Priority = 'live') {
       });
     }
     const best = moves[0];
-    if (!best || best.category === 'unknown') return null;
+    if (!best) return null;
     return {
       category: best.category,
       dtz: null,

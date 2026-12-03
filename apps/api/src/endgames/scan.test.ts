@@ -257,7 +257,8 @@ describe.skipIf(!existsSync(binary) || !tablebases.SyzygyPath)('with the Syzygy 
   afterAll(() => pool.close());
 
   it('finds the king move that lets the pawn race end in a draw', async () => {
-    const probe = async (fen: string) => (await localTablebase(pool, 'batch')(fen))!;
+    const probe = async (fen: string) =>
+      (await localTablebase(pool, tablebases.SyzygyPath!, 'batch')(fen))!;
     expect(await judgeEndgameMove(probe, ply())).toMatchObject({
       before: 'win',
       after: 'draw',

@@ -1,4 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MemoryStore } from '@sparring/coach';
 import { EnginePool, syzygyOptions } from '@sparring/engine';
@@ -144,14 +146,16 @@ describe('localThenLichess', () => {
 
 describe.skipIf(!existsSync(binary) || !tablebases.SyzygyPath)('localTablebase', () => {
   let pool: EnginePool;
+  let local: ReturnType<typeof localTablebase>;
 
   beforeAll(async () => {
     pool = await EnginePool.create({ path: binary, size: 1, options: { Hash: 16, ...tablebases } });
+    local = localTablebase(pool, tablebases.SyzygyPath!);
   });
   afterAll(() => pool.close());
 
   it('gives each move its tablebase result', async () => {
-    const position = await localTablebase(pool)(PAWN_RACE);
+    const position = await local(PAWN_RACE);
     expect(position?.category).toBe('win');
     const result = (uci: string) => position?.moves.find((m) => m.uci === uci)?.category;
     expect(result('h7h8q')).toBe('win');
@@ -160,19 +164,34 @@ describe.skipIf(!existsSync(binary) || !tablebases.SyzygyPath)('localTablebase',
   });
 
   it('tells a win spoiled by the 50-move rule from a plain draw', async () => {
-    const position = await localTablebase(pool)('5N2/8/8/8/4p2k/2K1N3/8/8 w - - 0 1');
+    const position = await local('5N2/8/8/8/4p2k/2K1N3/8/8 w - - 0 1');
     expect(position?.category).toBe('cursed-win');
     const result = (uci: string) => position?.moves.find((m) => m.uci === uci)?.category;
     expect(result('f8g6')).toBe('cursed-win');
     expect(result('e3c2')).toBe('draw');
-    const defence = await localTablebase(pool)('5N2/8/8/8/4p2k/2K5/2N5/8 b - - 1 1');
+    const defence = await local('5N2/8/8/8/4p2k/2K5/2N5/8 b - - 1 1');
     const reply = (uci: string) => defence?.moves.find((m) => m.uci === uci)?.category;
     expect(reply('e4e3')).toBe('draw');
     expect(reply('h4h3')).toBe('blessed-loss');
   });
 
   it('knows a mated king has lost', async () => {
-    const mated = await localTablebase(pool)('4k2R/8/4K3/8/8/8/8/8 b - - 0 1');
+    const mated = await local('4k2R/8/4K3/8/8/8/8/8 b - - 0 1');
     expect(mated).toMatchObject({ category: 'loss', checkmate: true, moves: [] });
+  });
+
+  // Stockfish searches such roots normally, so its scores are not tablebase results.
+  it('has no answer without a table for the material or with castling rights', async () => {
+    const partial = mkdtempSync(join(tmpdir(), 'syzygy-'));
+    for (const name of readdirSync(tablebases.SyzygyPath!)) {
+      const pieces = name.split('.')[0]!.length - 1;
+      if (pieces <= 4) {
+        symlinkSync(join(tablebases.SyzygyPath!, name), join(partial, name));
+      }
+    }
+    const fiveMissing = localTablebase(pool, partial);
+    await expect(fiveMissing('3rk3/8/8/8/8/8/1Q6/4K2R w - - 0 1')).resolves.toBeNull();
+    await expect(fiveMissing('8/8/8/4k3/8/8/2R5/4K3 w - - 0 1')).resolves.not.toBeNull();
+    await expect(local('4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1')).resolves.toBeNull();
   });
 });

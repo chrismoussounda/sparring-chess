@@ -21,7 +21,7 @@ describe.skipIf(!existsSync(binary) || !tablebases.SyzygyPath)('ENDGAME_LESSONS'
   it.each(ENDGAME_LESSONS.map((lesson) => [lesson.id, lesson] as const))(
     '%s reaches its goal with perfect play',
     async (_id, lesson) => {
-      const position = await localTablebase(pool)(lesson.fen);
+      const position = await localTablebase(pool, tablebases.SyzygyPath!)(lesson.fen);
       expect(position).not.toBeNull();
       expect(tablebaseOutcome(position!.category)).toBe(lesson.goal);
       // A lesson where every move keeps the result teaches nothing about defence.

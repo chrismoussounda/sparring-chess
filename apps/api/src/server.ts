@@ -91,10 +91,11 @@ const lichessExplorer = config.LICHESS_TOKEN
 const tablebase = new Tablebase({
   cache: cacheStore,
   baseUrl: config.LICHESS_TABLEBASE_URL,
-  ...(pool && syzygy.SyzygyPath && { local: localTablebase(pool) }),
+  ...(pool && syzygy.SyzygyPath && { local: localTablebase(pool, syzygy.SyzygyPath) }),
 });
 
-const batchTablebase = pool && syzygy.SyzygyPath ? localTablebase(pool, 'batch') : null;
+const batchTablebase =
+  pool && syzygy.SyzygyPath ? localTablebase(pool, syzygy.SyzygyPath, 'batch') : null;
 const endgameScans = startEndgameScans({
   redisUrl: config.REDIS_URL,
   store: endgameScanStore(db),
