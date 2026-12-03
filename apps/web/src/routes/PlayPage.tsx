@@ -35,6 +35,7 @@ import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { clockTime, hasPlayerMove } from '../play/engineGame.js';
+import { gameOverText } from '../play/gameOver.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
 import {
   loadSettings,
@@ -342,7 +343,12 @@ export function PlayPage() {
           {!over && (
             <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
           )}
-          {over && <GameSummary reviews={Object.values(state.reviews)} />}
+          {over && (
+            <GameSummary
+              reviews={Object.values(state.reviews)}
+              result={gameOverText(t, over, color)}
+            />
+          )}
           {over && game.opportunity !== 'off' && (
             <ChanceTracker
               chances={state.opportunities}
