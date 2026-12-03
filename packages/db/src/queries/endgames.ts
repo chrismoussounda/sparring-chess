@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, lte, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { endgameLessons, endgameMistakes } from '../schema/endgames.js';
 import { analyses, games, puzzleAttempts } from '../schema/games.js';
@@ -61,13 +61,34 @@ export function endgameScanStore(db: Db): EndgameScanStore {
           ),
         )
         .orderBy(asc(analyses.ply)),
+    // A re-analysed game is scanned again: mistakes it no longer has go, the ones it keeps keep
+    // their review progress.
     saveScan: async (game, mistakes) => {
       await db.transaction(async (tx) => {
+        await tx.delete(endgameMistakes).where(
+          and(
+            eq(endgameMistakes.gameId, game.id),
+            notInArray(
+              endgameMistakes.ply,
+              mistakes.map((m) => m.ply),
+            ),
+          ),
+        );
         if (mistakes.length > 0) {
           await tx
             .insert(endgameMistakes)
             .values(mistakes.map((m) => ({ ...m, playerId: game.playerId, gameId: game.id })))
-            .onConflictDoNothing();
+            .onConflictDoUpdate({
+              target: [endgameMistakes.gameId, endgameMistakes.ply],
+              set: {
+                fen: sql`excluded.fen`,
+                played: sql`excluded.played`,
+                best: sql`excluded.best`,
+                before: sql`excluded.before`,
+                after: sql`excluded.after`,
+                pieces: sql`excluded.pieces`,
+              },
+            });
         }
         await tx.update(games).set({ endgamesScanned: true }).where(eq(games.id, game.id));
       });
