@@ -603,6 +603,27 @@ describe('PlaySession revenge', () => {
     expect(session.snapshot().revenge?.pause).toEqual({ ply: 4, distance: 0 });
   });
 
+  it("does not charge a slow trap check to the engine's clock", async () => {
+    const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
+    const engine = fakeEngine(['e7e5', 'b8c6']);
+    vi.mocked(engine.evaluate).mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(0), 20_000)),
+    );
+    const { session } = revengeGame(engine, {
+      line,
+      fen: replay(START_FEN, line).chess.fen(),
+      ply: 5,
+    });
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await vi.advanceTimersByTimeAsync(25_000);
+    const { revenge, clocks } = session.snapshot();
+    expect(revenge?.pause).toEqual({ ply: 4, distance: 0 });
+    expect(clocks).toMatchObject({ running: null });
+    expect(clocks!.black).toBeGreaterThan(600_000 - 10_000);
+  });
+
   // After 1.d4 e5 the old Nh3 is legal and the pawns differ by two pushes: distance 4.
   const nearTarget = replay(START_FEN, ['d2d4', 'e7e5', 'g1h3']).chess.fen().split(' ')[0]!;
 

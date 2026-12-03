@@ -530,11 +530,19 @@ export class PlaySession {
     }
 
     // The trap check runs while the opponent is still "thinking", so the pause costs no time.
+    // Its engine checks can outlast that time: the extra is not charged to the engine's clock.
+    const searched = Date.now();
+    if (this.revenge) clearTimeout(this.flagTimer);
+    let checked = searched;
     const [trap] = await Promise.all([
-      this.revengeTrap(uci),
-      sleep(Math.max(0, budget - (Date.now() - started))),
+      this.revengeTrap(uci).finally(() => {
+        checked = Date.now();
+      }),
+      sleep(Math.max(0, budget - (searched - started))),
     ]);
     if (generation !== this.generation || this.over) return;
+    const overrun = checked - Math.max(searched, started + budget);
+    if (overrun > 0 && this.clockRunning) this.turnStartedAt += overrun;
     if (!this.applyMove(uci)) return;
     this.standIn = standIn;
     this.send({
