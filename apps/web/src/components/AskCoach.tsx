@@ -13,11 +13,12 @@ interface Props {
   answers: Answer[];
   onAsk: (question: string) => void;
   disabled?: boolean;
+  placeholder?: string;
 }
 
 const MAX_SHOWN = 3;
 
-export function AskCoach({ answers, onAsk, disabled }: Props) {
+export function AskCoach({ answers, onAsk, disabled, placeholder }: Props) {
   const { t } = useTranslation();
   const [question, setQuestion] = useState('');
   const busy = answers.some((a) => a.pending);
@@ -39,8 +40,8 @@ export function AskCoach({ answers, onAsk, disabled }: Props) {
           value={question}
           maxLength={500}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder={t('coach.askPlaceholder')}
-          aria-label={t('coach.askPlaceholder')}
+          placeholder={placeholder ?? t('coach.askPlaceholder')}
+          aria-label={placeholder ?? t('coach.askPlaceholder')}
           className="min-w-0 flex-1 rounded-md border border-stone-300 bg-transparent px-3 py-2 text-sm dark:border-stone-700"
         />
         <button type="submit" className={button} disabled={disabled || busy || !question.trim()}>

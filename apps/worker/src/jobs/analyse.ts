@@ -3,7 +3,10 @@ import {
   explainMove,
   HUMAN_LEVEL_STEP,
   keptProbabilities,
+  lineStart,
   noteOf,
+  takeBackLine,
+  takeBackOf,
   type EngineLine,
   type HumanModel,
   type MoveReport,
@@ -21,6 +24,7 @@ import {
   timeClassOf,
   toLichess,
   type GameAccuracy,
+  type MoveExplanation,
   type Score,
   type Side,
 } from '@sparring/shared';
@@ -40,6 +44,7 @@ export interface PlyResult {
   report: MoveReport;
   clockMs: number | null;
   human: Record<string, number> | null;
+  explanation: MoveExplanation | null;
 }
 
 export interface GameAnalysis {
@@ -111,6 +116,23 @@ async function humanProbabilities(
   return human.model(positions).catch(() => null);
 }
 
+async function explanationOf(
+  report: MoveReport,
+  provider: LinesProvider,
+): Promise<MoveExplanation | null> {
+  if (!noteOf(report) && !isError(report.classification.class)) return null;
+  const explanation = explainMove(report);
+  if (!explanation) return null;
+  const start = lineStart(report, explanation);
+  const take = takeBackOf(start.fen, explanation.line);
+  if (!take) return explanation;
+  // The take-back is an extra: a failed lookup must not fail the whole game.
+  const lines = await provider.lines(take.fen).catch(() => null);
+  if (!lines) return explanation;
+  const takeBack = takeBackLine(take, lines, start.score);
+  return takeBack ? { ...explanation, takeBack } : explanation;
+}
+
 export async function analyseGame(
   pgn: string,
   provider: LinesProvider,
@@ -147,37 +169,45 @@ export async function analyseGame(
       report,
       clockMs: parsed.clocksMs[i] ?? null,
       human: moveProbabilities ? keptProbabilities(moveProbabilities, uci, lines[i]!) : null,
+      explanation: null,
     });
     whiteCps.push(scoreToCp(whiteScore(report.scoreAfter, report.color === 'white')));
   });
+  await Promise.all(
+    plies.map(async (result) => {
+      result.explanation = await explanationOf(result.report, provider);
+    }),
+  );
   const firstMover = parsed.startFen.split(' ')[1] === 'b' ? 'black' : 'white';
   return { plies, accuracy: gameAccuracy(whiteCps, firstMover) };
 }
 
 export function toRows(gameId: string, analysis: GameAnalysis, depth: number): AnalysisRow[] {
-  return analysis.plies.map(({ ply, fen, uci, linesBefore, report, clockMs, human }) => {
-    const best = whiteScore(report.scoreBefore, report.color === 'white');
-    const note = noteOf(report);
-    return {
-      gameId,
-      ply,
-      fen,
-      moveUci: uci,
-      evalCp: 'cp' in best ? best.cp || 0 : null,
-      mate: 'mate' in best ? best.mate : null,
-      bestMove: report.best?.uci ?? null,
-      pv: [...(linesBefore[0]?.moves ?? [])].slice(0, 12),
-      multipv: linesBefore.map((l) => ({ moves: l.moves.slice(0, 12), score: l.score })),
-      classification: report.classification.class,
-      winBefore: report.classification.winBefore,
-      winAfter: report.classification.winAfter,
-      depth,
-      clockMs,
-      note,
-      explanation: note || isError(report.classification.class) ? explainMove(report) : null,
-      human,
-    };
-  });
+  return analysis.plies.map(
+    ({ ply, fen, uci, linesBefore, report, clockMs, human, explanation }) => {
+      const best = whiteScore(report.scoreBefore, report.color === 'white');
+      const note = noteOf(report);
+      return {
+        gameId,
+        ply,
+        fen,
+        moveUci: uci,
+        evalCp: 'cp' in best ? best.cp || 0 : null,
+        mate: 'mate' in best ? best.mate : null,
+        bestMove: report.best?.uci ?? null,
+        pv: [...(linesBefore[0]?.moves ?? [])].slice(0, 12),
+        multipv: linesBefore.map((l) => ({ moves: l.moves.slice(0, 12), score: l.score })),
+        classification: report.classification.class,
+        winBefore: report.classification.winBefore,
+        winAfter: report.classification.winAfter,
+        depth,
+        clockMs,
+        note,
+        explanation,
+        human,
+      };
+    },
+  );
 }
 
 export interface AnalyseDeps {

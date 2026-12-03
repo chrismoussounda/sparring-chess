@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   chesscomArchive,
   chesscomPlayer,
+  chesscomRatings,
   lichessGames,
   lichessGamesUrl,
+  lichessUser,
   RateLimited,
   type Fetch,
 } from './remote.js';
@@ -45,6 +47,24 @@ describe('chess.com', () => {
     await expect(chesscomPlayer(limited, 'x')).rejects.toEqual(new RateLimited(5000));
   });
 
+  it('reads the current rating per time class', async () => {
+    const fetchFn = fakeFetch(() =>
+      json({
+        chess_blitz: { last: { rating: 1510 }, best: { rating: 1600 } },
+        chess_daily: { last: { rating: 1200 } },
+        tactics: { highest: { rating: 2000 } },
+      }),
+    );
+    expect(await chesscomRatings(fetchFn, 'bob')).toEqual({ blitz: 1510, daily: 1200 });
+    expect(fetchFn.calls[0]!.url).toBe('https://api.chess.com/pub/player/bob/stats');
+    expect(
+      await chesscomRatings(
+        fakeFetch(() => json({}, { status: 404 })),
+        'x',
+      ),
+    ).toBeNull();
+  });
+
   it('revalidates an archive with its ETag and skips games it cannot read', async () => {
     const fetchFn = fakeFetch((_url, headers) =>
       headers['If-None-Match'] === 'W/"1"'
@@ -70,6 +90,44 @@ describe('Lichess', () => {
       since: '5',
       max: '10',
     });
+  });
+
+  it('asks for the server analysis when wanted', () => {
+    const params = new URL(lichessGamesUrl('bob', { analysis: true })).searchParams;
+    expect(params.get('evals')).toBe('true');
+    expect(params.get('accuracy')).toBe('true');
+  });
+
+  it('reads the ratings of played perfs and refuses closed accounts', async () => {
+    const fetchFn = fakeFetch(() =>
+      json({
+        username: 'Bob',
+        perfs: {
+          blitz: { games: 40, rating: 1700 },
+          correspondence: { games: 2, rating: 1550 },
+          rapid: { games: 0, rating: 1500 },
+          puzzle: { games: 900, rating: 2100 },
+          storm: { runs: 3, score: 20 },
+        },
+      }),
+    );
+    expect(await lichessUser(fetchFn, 'bob')).toEqual({
+      username: 'Bob',
+      ratings: { blitz: 1700, daily: 1550 },
+    });
+    expect(fetchFn.calls[0]!.url).toBe('https://lichess.org/api/user/bob');
+    expect(
+      await lichessUser(
+        fakeFetch(() => json({ username: 'x', disabled: true })),
+        'x',
+      ),
+    ).toBe(null);
+    expect(
+      await lichessUser(
+        fakeFetch(() => json({}, { status: 404 })),
+        'x',
+      ),
+    ).toBeNull();
   });
 
   it('streams NDJSON across chunk boundaries', async () => {

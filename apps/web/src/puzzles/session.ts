@@ -20,7 +20,13 @@ export interface PuzzleLines {
   steps: readonly (readonly PuzzleMove[])[];
 }
 
-export const startPuzzle = (fen: string): PuzzleState => ({ fen, index: 0, outcome: 'playing' });
+/** The start of a puzzle, showing the opponent's move that led to it when there is one. */
+export const startPuzzle = (fen: string, lastMove?: string): PuzzleState => ({
+  fen,
+  index: 0,
+  outcome: 'playing',
+  ...(lastMove && { lastMove: [lastMove.slice(0, 2), lastMove.slice(2, 4)] as const }),
+});
 
 function play(fen: string, uci: string) {
   const chess = new Chess(fen);

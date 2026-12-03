@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.15"
   },
   "scripts": {
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
@@ -19,7 +19,9 @@
     "services:down": "docker compose -f infra/docker-compose.dev.yml down",
     "engines:download": "bash infra/scripts/download-engines.sh",
     "db:generate": "pnpm --filter @sparring/db generate",
-    "db:migrate": "pnpm --filter @sparring/db migrate"
+    "db:migrate": "pnpm --filter @sparring/db migrate",
+    "puzzles:import": "pnpm --filter @sparring/worker puzzles:import",
+    "scout": "pnpm --filter @sparring/worker scout"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

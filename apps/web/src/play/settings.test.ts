@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { START_FEN } from '@sparring/shared';
 import {
   DEFAULT_SETTINGS,
   playFrom,
@@ -48,6 +49,18 @@ describe('toGameStart', () => {
 
   it('refuses an invalid FEN', () => {
     expect(toGameStart({ ...DEFAULT_SETTINGS, start: { kind: 'fen', fen: 'nope' } })).toBeNull();
+  });
+
+  it('plays a scouted player with Maia from the chosen start, never a revenge', () => {
+    const imitate = { scoutId: '6f1c2f7e-5d0a-4c55-9a43-6a4f0f5c1d2e' };
+    const start = toGameStart({
+      ...revengeOn(DEFAULT_SETTINGS, null),
+      personality: 'full',
+      start: { kind: 'opening', id: 'london' },
+      imitate,
+    });
+    expect(start).toMatchObject({ personality: 'human', imitate, startFen: START_FEN });
+    expect(start?.revenge).toBeUndefined();
   });
 });
 
@@ -115,6 +128,15 @@ describe('playFrom', () => {
 });
 
 describe('settingsToSave', () => {
+  it('never saves a scouted opponent or their rating', () => {
+    const saved = { ...DEFAULT_SETTINGS, rating: 1500, personality: 'limited' as const };
+    const next = { ...saved, rating: 1100, personality: 'human' as const, takebacks: false };
+    expect(settingsToSave({ ...next, imitate: { scoutId: 'x' } }, saved, null)).toEqual({
+      ...saved,
+      takebacks: false,
+    });
+  });
+
   const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
   const saved = { ...DEFAULT_SETTINGS, color: 'white' as const };
 

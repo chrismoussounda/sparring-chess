@@ -26,9 +26,12 @@ export function parseSession(raw: string | null): StoredSession | null {
   }
 }
 
-/** A weakness being trained, as `kind|key`, so each training set gets its own session like Lichess's per-theme ones. */
-export function focusOf(focus: { kind: string; key: string } | null): string | null {
-  return focus ? `${focus.kind}|${focus.key}` : null;
+/** A weakness (`kind|key`) or a Lichess theme (`theme|name`) being trained, so each training set gets its own session like Lichess's per-theme ones. */
+export function focusOf(
+  focus: { kind: string; key: string } | null,
+  theme: string | null = null,
+): string | null {
+  return theme ? `theme|${theme}` : focus ? `${focus.kind}|${focus.key}` : null;
 }
 
 /** The stored session of this player and training set, or a new one when it was left idle or never started. */

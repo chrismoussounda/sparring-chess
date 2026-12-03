@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AskCoach } from '../components/AskCoach.js';
 import { button } from '../components/ui.js';
-import { useStudyAsk } from './useStudyAsk.js';
+import { useAsk } from '../coach/useAsk.js';
 
 interface Props {
   idea: OpeningIdea;
@@ -16,7 +16,7 @@ export function IdeaCard({ idea, fen, history, color }: Props) {
   const { t, i18n } = useTranslation();
   const text = idea.text[pickLanguage([i18n.language])];
   const [asking, setAsking] = useState(false);
-  const { answers, ask } = useStudyAsk({ kind: 'idea', id: idea.id, color });
+  const { answers, ask } = useAsk({ kind: 'idea', id: idea.id, color });
   return (
     <section
       aria-label={t('openingIdea.title')}

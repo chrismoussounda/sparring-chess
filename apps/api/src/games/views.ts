@@ -12,24 +12,28 @@ import type {
   ChancePuzzleRow,
   GameDetailRow,
   GameListRow,
+  LichessAttemptRow,
+  LichessTrainingRow,
   MistakeRow,
   PuzzleRow,
   SessionAttemptRow,
   WeaknessPositionRow,
 } from '@sparring/db';
-import type {
-  GameDetail,
-  GameListItem,
-  MistakeView,
-  MoveClass,
-  MoveExplanation,
-  MoveNote,
-  MoveView,
-  PuzzleData,
-  PuzzleSessionItem,
-  PuzzleView,
-  WeaknessPosition,
-  WeaknessRef,
+import {
+  lichessGoal,
+  lichessStart,
+  type GameDetail,
+  type GameListItem,
+  type MistakeView,
+  type MoveClass,
+  type MoveExplanation,
+  type MoveNote,
+  type MoveView,
+  type PuzzleData,
+  type PuzzleSessionItem,
+  type PuzzleView,
+  type WeaknessPosition,
+  type WeaknessRef,
 } from '@sparring/shared';
 
 type GameColumns = Omit<GameListRow, 'mistakeCount'>;
@@ -197,6 +201,52 @@ export function chanceSessionItem(row: ChanceAttemptRow): PuzzleSessionItem {
     opponent: '',
     playedAt: row.createdAt.toISOString(),
     motifs: [row.theme],
+    success: row.success,
+    hints: row.hints,
+    timeMs: row.timeMs,
+    at: row.at.toISOString(),
+    status: row.status,
+    nextDueAt: row.nextDueAt?.toISOString() ?? null,
+  };
+}
+
+export function lichessPuzzleView(row: LichessTrainingRow, playerRating: number): PuzzleView {
+  const start = lichessStart(row.fen, row.moves);
+  const goal = lichessGoal(row.themes);
+  return {
+    id: row.id,
+    source: 'lichess',
+    gameId: null,
+    ply: 0,
+    fen: start.fen,
+    lastMove: start.lastMove,
+    line: start.line,
+    steps: [],
+    goal: goal?.goal ?? null,
+    ...(goal && { mateIn: goal.mateIn }),
+    lost: false,
+    played: '',
+    motifs: row.themes,
+    allowed: [],
+    explanation: null,
+    status: row.status,
+    timesSeen: row.timesSeen,
+    timesFixed: row.timesFixed,
+    opponent: '',
+    playedAt: '',
+    lichess: { rating: row.rating, plays: row.plays, playerRating: Math.round(playerRating) },
+  };
+}
+
+export function lichessSessionItem(row: LichessAttemptRow): PuzzleSessionItem {
+  return {
+    puzzleId: row.puzzleId,
+    source: 'lichess',
+    gameId: null,
+    ply: 0,
+    opponent: '',
+    playedAt: row.at.toISOString(),
+    motifs: row.themes,
     success: row.success,
     hints: row.hints,
     timeMs: row.timeMs,

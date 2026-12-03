@@ -11,7 +11,11 @@ import { repertoireRoutes, type RepertoireDeps } from './repertoire/routes.js';
 import type { SessionCoachDeps } from './play/session.js';
 import { SessionStore } from './play/store.js';
 import { revengeRoutes, type RevengeDeps } from './revenge/routes.js';
+import { scoutsRoutes, type ScoutsDeps } from './scouts/routes.js';
 import { thinkingRoutes, type ThinkingDeps } from './thinking/routes.js';
+import { goalRoutes, type GoalDeps } from './goals/routes.js';
+import { progressRoutes, type ProgressDeps } from './progress/routes.js';
+import { trainingRoutes, type TrainingDeps } from './training/routes.js';
 import { healthRoutes, type HealthChecks } from './routes/health.js';
 
 export interface AppDeps {
@@ -28,8 +32,14 @@ export interface AppDeps {
   chances?: PlayRoutesOptions['chances'];
   revenge?: PlayRoutesOptions['revenge'];
   pitfalls?: PlayRoutesOptions['pitfalls'];
+  scouts?: PlayRoutesOptions['scouts'];
+  training?: PlayRoutesOptions['training'];
   thinking?: ThinkingDeps | null;
   revengeOverview?: RevengeDeps | null;
+  scouting?: ScoutsDeps | null;
+  plan?: TrainingDeps | null;
+  goals?: GoalDeps | null;
+  progress?: ProgressDeps | null;
 }
 
 export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}) {
@@ -48,6 +58,8 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     chances: deps.chances ?? null,
     revenge: deps.revenge ?? null,
     pitfalls: deps.pitfalls ?? null,
+    scouts: deps.scouts ?? null,
+    training: deps.training ?? null,
   });
   await app.register(coachRoutes, { coach: deps.coach ?? null });
   if (deps.players) await app.register(playersRoutes, deps.players);
@@ -56,6 +68,10 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
   if (deps.repertoire) await app.register(repertoireRoutes, deps.repertoire);
   if (deps.thinking) await app.register(thinkingRoutes, deps.thinking);
   if (deps.revengeOverview) await app.register(revengeRoutes, deps.revengeOverview);
+  if (deps.scouting) await app.register(scoutsRoutes, deps.scouting);
+  if (deps.plan) await app.register(trainingRoutes, deps.plan);
+  if (deps.goals) await app.register(goalRoutes, deps.goals);
+  if (deps.progress) await app.register(progressRoutes, deps.progress);
 
   return app;
 }

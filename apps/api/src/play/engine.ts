@@ -13,8 +13,10 @@ import {
   DEFAULT_SPEEDS,
   gamesIn,
   positionDistance,
+  pickTreeMove,
   positionKey,
   scoreToCp,
+  styleBias,
   timeClassOfControl,
   toLichess,
   winPercent,
@@ -22,7 +24,9 @@ import {
   type ExplorerSpeed,
   type OpportunityLevel,
   type Personality,
+  type ScoutStyle,
   type TimeControl,
+  type TreeMove,
 } from '@sparring/shared';
 
 export interface PlayRequest {
@@ -38,6 +42,15 @@ export interface PlayRequest {
   playerRating?: number | null;
   /** Steers a revenge game toward the position of a past mistake. */
   steer?: Steer;
+  imitate?: Imitation;
+}
+
+/** The opponent plays like a scouted player: their opening moves, then Maia leaning to their style. */
+export interface Imitation {
+  tree(position: string): Promise<TreeMove[]>;
+  style: Pick<ScoutStyle, 'aggression' | 'tradeTendency'>;
+  /** Their own Lichess-scale rating for the game's time class, for Maia. */
+  rating: number | null;
 }
 
 export interface Steer {
@@ -148,6 +161,8 @@ export type SteerSource = 'line' | 'book' | 'off';
 
 export interface EngineMove {
   uci: string;
+  /** The move came from the scouted player's own games. */
+  tree?: boolean;
   /** Stockfish played in place of Maia for a human-like opponent. */
   standIn?: boolean;
   steer?: SteerSource;
@@ -199,7 +214,16 @@ export function poolEngine(
 
   const play = async (
     fen: string,
-    { elo, movetimeMs, personality, timeControl, startFen, moves, playerRating }: PlayRequest,
+    {
+      elo,
+      movetimeMs,
+      personality,
+      timeControl,
+      startFen,
+      moves,
+      playerRating,
+      imitate,
+    }: PlayRequest,
   ): Promise<EngineMove | null> => {
     if (personality === 'full') {
       const best = (await pool.analyse(fen, { limit: { movetimeMs } }, 'live')).bestMove;
@@ -208,11 +232,13 @@ export function poolEngine(
     if (personality === 'human' && maia) {
       try {
         // Maia-3 learned from Lichess games, whose ratings run higher than chess.com's.
-        const rating = toLichess(elo, timeClassOfControl(timeControl));
+        const rating = imitate?.rating ?? toLichess(elo, timeClassOfControl(timeControl));
         const [policy] = await maia.policy([
           { fen: startFen, moves, eloSelf: rating, eloOppo: playerRating ?? rating },
         ]);
-        const move = policy && sampleHumanMove(policy.moves, random);
+        const human =
+          policy && (imitate ? styleBias(policy.moves, fen, imitate.style) : policy.moves);
+        const move = human && sampleHumanMove(human, random);
         if (move) return { uci: move };
       } catch (error) {
         onMaiaError?.(error);
@@ -225,6 +251,14 @@ export function poolEngine(
 
   return {
     play: async (fen, request) => {
+      if (request.imitate) {
+        const theirs = await request.imitate.tree(positionKey(fen)).catch((error: unknown) => {
+          onExplorerError?.(error);
+          return [];
+        });
+        const uci = pickTreeMove(theirs, random);
+        if (uci) return { uci, tree: true };
+      }
       if (!request.steer) return play(fen, request);
       const book = await steered(fen, request, request.steer);
       if (book && book !== 'off') return book;

@@ -1,15 +1,16 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { askCoach, type StudyRef } from '../coach/api.js';
-import { coachSettings } from '../coach/settings.js';
 import type { Answer } from '../components/AskCoach.js';
 import { usePrefs } from '../prefs.js';
+import { askCoach, type StudyRef } from './api.js';
+import { coachSettings } from './settings.js';
 
-export function useStudyAsk(about: StudyRef) {
+/** Questions to the coach about a position, each answer streamed into the list. */
+export function useAsk(about?: StudyRef) {
   const { t, i18n } = useTranslation();
   const prefs = usePrefs();
   const [answers, setAnswers] = useState<Answer[]>([]);
-  const { kind, id: aboutId, color } = about;
+  const { kind, id: aboutId, color } = about ?? {};
 
   const ask = useCallback(
     (question: string, fen: string, history: readonly string[]) => {
@@ -26,7 +27,7 @@ export function useStudyAsk(about: StudyRef) {
           history: [...history],
           lang,
           tone,
-          about: { kind, id: aboutId, ...(color && { color }) },
+          ...(kind && aboutId && { about: { kind, id: aboutId, ...(color && { color }) } }),
         },
         (delta) => {
           streamed += delta;

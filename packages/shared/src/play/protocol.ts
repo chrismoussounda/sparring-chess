@@ -4,6 +4,7 @@ import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
 import { MOVE_CLASSES } from '../eval/classify.js';
 import { SUPPORTED_LANGUAGES } from '../i18n.js';
 import { REVENGE_OUTCOMES } from '../revenge.js';
+import { SCOUT_SOURCES } from '../scout.js';
 import {
   MAX_RATING,
   MIN_RATING,
@@ -34,6 +35,11 @@ export const revengeStartSchema = z.object({
 });
 export type RevengeStart = z.infer<typeof revengeStartSchema>;
 
+export const imitateStartSchema = z.object({
+  scoutId: z.uuid(),
+});
+export type ImitateStart = z.infer<typeof imitateStartSchema>;
+
 export const gameStartSchema = z.object({
   type: z.literal('game.start'),
   mode: z.literal('normal').default('normal'),
@@ -49,6 +55,8 @@ export const gameStartSchema = z.object({
   coach: coachSettingsSchema.default(COACH_OFF),
   /** Steers the game toward one of the player's past mistakes; needs the device token. */
   revenge: revengeStartSchema.optional(),
+  /** The opponent plays like a scouted player: their openings, their style, their clock. */
+  imitate: imitateStartSchema.optional(),
   /** The player's device token: a browser socket cannot send an Authorization header. */
   token: z.string().min(1).max(128).optional(),
 });
@@ -232,6 +240,10 @@ export const gameSnapshotSchema = z.object({
   /** Stockfish played the last move because Maia did not answer. */
   standIn: z.boolean().optional(),
   revenge: revengeViewSchema.nullable(),
+  imitate: z
+    .object({ source: z.enum(SCOUT_SOURCES), username: z.string(), displayName: z.string() })
+    .nullable()
+    .optional(),
 });
 export type GameSnapshot = z.infer<typeof gameSnapshotSchema>;
 
@@ -247,6 +259,7 @@ export const errorCodeSchema = z.enum([
   'engine-unavailable',
   'busy',
   'revenge-unavailable',
+  'imitate-unavailable',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 

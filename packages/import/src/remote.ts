@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { chesscomGameSchema, type ChesscomGame } from '@sparring/shared';
+import {
+  chesscomGameSchema,
+  type ChesscomGame,
+  type ScoutRatings,
+  type TimeClass,
+} from '@sparring/shared';
 
 export const USER_AGENT = 'Sparring (+https://github.com/chrismoussounda/sparring-chess)';
 
@@ -42,6 +47,32 @@ export async function chesscomArchives(fetchFn: Fetch, username: string): Promis
   return z.object({ archives: z.array(z.string()) }).parse(await response.json()).archives;
 }
 
+const ratingSchema = z.object({ last: z.object({ rating: z.number() }) }).optional();
+
+/** The player's current rating per time class; null for an unknown player. */
+export async function chesscomRatings(
+  fetchFn: Fetch,
+  username: string,
+): Promise<ScoutRatings | null> {
+  const response = await get(fetchFn, `https://api.chess.com/pub/player/${username}/stats`);
+  if (response.status === 404 || response.status === 410) return null;
+  if (!response.ok) throw new Error(`chess.com answered ${response.status}`);
+  const body = z
+    .object({
+      chess_bullet: ratingSchema,
+      chess_blitz: ratingSchema,
+      chess_rapid: ratingSchema,
+      chess_daily: ratingSchema,
+    })
+    .parse(await response.json());
+  const ratings: ScoutRatings = {};
+  for (const timeClass of ['bullet', 'blitz', 'rapid', 'daily'] as const) {
+    const rating = body[`chess_${timeClass}`]?.last.rating;
+    if (rating !== undefined) ratings[timeClass] = rating;
+  }
+  return ratings;
+}
+
 export type ArchiveResult =
   | { changed: false }
   | { changed: true; etag: string | null; games: ChesscomGame[]; invalid: number };
@@ -68,10 +99,55 @@ export async function chesscomArchive(
   };
 }
 
-export function lichessGamesUrl(username: string, options: { since?: number; max?: number }) {
+const LICHESS_PERFS: Record<string, TimeClass> = {
+  bullet: 'bullet',
+  blitz: 'blitz',
+  rapid: 'rapid',
+  classical: 'classical',
+  correspondence: 'daily',
+};
+
+/** The player's Lichess name and rating per time class, leaving out perfs never played; null for an unknown or closed account. */
+export async function lichessUser(
+  fetchFn: Fetch,
+  username: string,
+): Promise<{ username: string; ratings: ScoutRatings } | null> {
+  const response = await get(fetchFn, `https://lichess.org/api/user/${username}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Lichess answered ${response.status}`);
+  const body = z
+    .object({
+      username: z.string(),
+      disabled: z.boolean().optional(),
+      perfs: z
+        .record(z.string(), z.object({ rating: z.number(), games: z.number() }).partial())
+        .optional(),
+    })
+    .parse(await response.json());
+  if (body.disabled) return null;
+  const ratings: ScoutRatings = {};
+  for (const [perf, timeClass] of Object.entries(LICHESS_PERFS)) {
+    const { rating, games } = body.perfs?.[perf] ?? {};
+    if (rating !== undefined && games) ratings[timeClass] = rating;
+  }
+  return { username: body.username, ratings };
+}
+
+export interface LichessGamesOptions {
+  since?: number;
+  max?: number;
+  /** Adds the server analysis (evaluations and accuracy) of games that have one. */
+  analysis?: boolean;
+}
+
+export function lichessGamesUrl(username: string, options: LichessGamesOptions) {
   const params = new URLSearchParams({ pgnInJson: 'true', clocks: 'true', opening: 'true' });
   if (options.since !== undefined) params.set('since', String(options.since));
   if (options.max !== undefined) params.set('max', String(options.max));
+  if (options.analysis) {
+    params.set('evals', 'true');
+    params.set('accuracy', 'true');
+  }
   return `https://lichess.org/api/games/user/${username}?${params}`;
 }
 
@@ -79,7 +155,7 @@ export function lichessGamesUrl(username: string, options: { since?: number; max
 export async function* lichessGames(
   fetchFn: Fetch,
   username: string,
-  options: { since?: number; max?: number } = {},
+  options: LichessGamesOptions = {},
 ): AsyncGenerator<unknown> {
   const response = await get(fetchFn, lichessGamesUrl(username, options), {
     Accept: 'application/x-ndjson',

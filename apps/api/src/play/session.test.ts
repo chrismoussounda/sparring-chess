@@ -3,7 +3,13 @@ import { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayEngine } from './engine.js';
 import type { Opportunity } from '@sparring/coach';
-import { PlaySession, type RevengeGoal, type SessionDeps, type StartOptions } from './session.js';
+import {
+  PlaySession,
+  type ImitateGoal,
+  type RevengeGoal,
+  type SessionDeps,
+  type StartOptions,
+} from './session.js';
 
 function fakeEngine(script: string[] = [], evaluation = 0): PlayEngine {
   return {
@@ -699,5 +705,65 @@ describe('PlaySession revenge', () => {
       false,
     );
     expect(record).not.toHaveBeenCalled();
+  });
+});
+
+describe('PlaySession imitate', () => {
+  const goal = (clock: ImitateGoal['style']['clock']): ImitateGoal => ({
+    view: { source: 'lichess', username: 'maia1', displayName: 'maia1' },
+    style: { aggression: 0.2, tradeTendency: 0.5, clock },
+    rating: 1650,
+    tree: vi.fn(async () => []),
+  });
+  const clock = {
+    games: 40,
+    phaseShare: { opening: 0.2, middlegame: 0.6, endgame: 0.2 },
+    moveShare: { opening: 0.002, middlegame: 0.03, endgame: 0.02 },
+    timeTrouble: 0.1,
+  };
+  const start = (imitate: ImitateGoal) => {
+    const engine = fakeEngine();
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'black',
+        rating: 1500,
+        personality: 'human',
+        timeControl: tenMinutes,
+        moves: [],
+      },
+      { engine, random: () => 0.5, imitate },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    const messages: ServerMessage[] = [];
+    session.attach((m) => messages.push(m));
+    return { session, messages, engine };
+  };
+
+  it('plays with their style and rating and shows who it imitates', async () => {
+    const imitate = goal(null);
+    const { session, engine } = start(imitate);
+    await vi.advanceTimersByTimeAsync(0);
+    const request = vi.mocked(engine.play).mock.calls[0]![1];
+    expect(request.imitate).toMatchObject({ style: imitate.style, rating: 1650 });
+    await request.imitate!.tree('key');
+    expect(imitate.tree).toHaveBeenCalledWith('white', 'key');
+    expect(session.snapshot().imitate).toEqual(imitate.view);
+  });
+
+  it('thinks as long as they usually do in the phase', async () => {
+    const { messages } = start(goal(clock));
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(messages.some((m) => m.type === 'engine.move')).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(messages.some((m) => m.type === 'engine.move')).toBe(true);
+  });
+
+  it('thinks like the engine without their clock habits', async () => {
+    const { messages } = start(goal(null));
+    await vi.advanceTimersByTimeAsync(5_900);
+    expect(messages.some((m) => m.type === 'engine.move')).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(messages.some((m) => m.type === 'engine.move')).toBe(true);
   });
 });

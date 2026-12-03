@@ -12,7 +12,7 @@ import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { Chess, type Square } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { Board } from '../components/board/Board.js';
@@ -38,7 +38,9 @@ import { fenAt, moveNumber, reviewOf, sanOf, scoreAt, type Review } from '../gam
 import { useSan } from '../i18n/useSan.js';
 import { BookExitPanel } from '../openings/BookExitPanel.js';
 import { ApiError } from '../players/api.js';
+import { useDevice } from '../players/device.js';
 import { usePrefs } from '../prefs.js';
+import { markReviewed } from '../training/api.js';
 
 const POLL_MS = 5000;
 const NO_DESTS = new Map<string, string[]>();
@@ -77,6 +79,12 @@ export function GamePage() {
 function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   const { t, i18n } = useTranslation();
   const search = useSearch({ from: '/games/$id' });
+  const device = useDevice();
+  const analysed = game.analysisStatus === 'done';
+  useEffect(() => {
+    // A game still being analysed is not reviewed yet: the daily plan should still offer it.
+    if (device && analysed) markReviewed(game.id).catch(() => undefined);
+  }, [device, analysed, game.id]);
   const [ply, setPly] = useState(() => Math.min(search.ply ?? 0, review.moves.length));
   const [exploration, setExploration] = useState<Exploration | null>(null);
   const [step, setStep] = useState<CoachStep | null>(null);
@@ -92,6 +100,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
       ? review.moves[ply - 1]
       : undefined;
   const turn: Side = fen.split(' ')[1] === 'w' ? 'white' : 'black';
+  const opponent = game[game.myColor === 'white' ? 'black' : 'white'];
   const trying = exploration?.kind === 'try';
   const chess = useMemo(() => new Chess(fen), [fen]);
   const analysis = useAnalysis(trying && exploration.index > 0 ? fen : null);
@@ -220,6 +229,15 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             {game.timeClass && ` · ${t(`timeClasses.${game.timeClass}`)}`}
             {game.openingName && ` · ${game.openingName}`}
           </p>
+          {(game.source === 'chesscom' || game.source === 'lichess') && opponent && (
+            <Link
+              to="/scout"
+              search={{ source: game.source, username: opponent }}
+              className="text-sm underline"
+            >
+              {t('review.scout', { name: opponent })}
+            </Link>
+          )}
         </section>
 
         {game.analysisStatus !== 'done' && (

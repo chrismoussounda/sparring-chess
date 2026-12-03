@@ -56,7 +56,8 @@ import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
-function opponentPgnName({ personality, rating }: GameSnapshot): string {
+function opponentPgnName({ personality, rating, imitate }: GameSnapshot): string {
+  if (imitate) return `${imitate.displayName} (Maia ${rating})`;
   if (personality === 'full') return 'Stockfish';
   return `${personality === 'human' ? 'Maia' : 'Stockfish'} ${rating}`;
 }
@@ -64,14 +65,23 @@ function opponentPgnName({ personality, rating }: GameSnapshot): string {
 export function PlayPage() {
   const { t, i18n } = useTranslation();
   const { state, derived, actions } = useEngineGame();
-  const { fen: fromFen, revenge: revengeLink, pitfall: pitfallLink } = useSearch({ from: '/play' });
-  const fromLink = !!(fromFen || revengeLink || pitfallLink);
+  const {
+    fen: fromFen,
+    revenge: revengeLink,
+    pitfall: pitfallLink,
+    imitate: imitateLink,
+    opportunity: opportunityLink,
+  } = useSearch({ from: '/play' });
+  const fromLink = !!(fromFen || revengeLink || pitfallLink || imitateLink || opportunityLink);
   const routerNavigate = useNavigate({ from: '/play' });
   const [settings, setSettings] = useState(() => {
     const saved = loadSettings();
+    if (imitateLink) return { ...saved, imitate: { scoutId: imitateLink } };
     if (pitfallLink) return revengeOn(saved, { kind: 'pitfall', id: pitfallLink });
     if (revengeLink)
       return revengeOn(saved, revengeLink === 'auto' ? null : { kind: 'mistake', id: revengeLink });
+    if (opportunityLink && saved.opportunity === 'off')
+      return { ...saved, opportunity: 'on' as const };
     return fromFen ? playFrom(saved, fromFen) : saved;
   });
   const [dialogOpen, setDialogOpen] = useState(fromLink);
@@ -145,7 +155,9 @@ export function PlayPage() {
   const orientation = flipped ? other(color) : color;
   const playerToMove = derived.turn === color;
   const canMove = !over && derived.isLive && playerToMove;
-  const engineName = t(`engine.names.${game.personality}`, { rating: game.rating });
+  const engineName = game.imitate
+    ? t('engine.imitate', { name: game.imitate.displayName })
+    : t(`engine.names.${game.personality}`, { rating: game.rating });
   const gamePlies = state.moves.length - game.setupPlies;
   const lowTimeMs = game.timeControl ? Math.min(20_000, game.timeControl.initialMs / 10) : 0;
   const submit = (uci: string) => {
@@ -385,7 +397,7 @@ export function PlayPage() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2 [&>button]:px-1">
               {settings.takebacks && (
                 <button
                   type="button"

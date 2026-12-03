@@ -45,6 +45,8 @@ export interface NewGameSettings {
   opportunityLevel: OpportunityLevel;
   blunderCheck: boolean;
   revenge: RevengeChoice;
+  /** The opponent plays like this scouted player; never saved as a default. */
+  imitate: { scoutId: string } | null;
 }
 
 export const DEFAULT_SETTINGS: NewGameSettings = {
@@ -60,6 +62,7 @@ export const DEFAULT_SETTINGS: NewGameSettings = {
   opportunityLevel: 'normal',
   blunderCheck: false,
   revenge: { kind: 'off' },
+  imitate: null,
 };
 
 const STORAGE_KEY = 'sparring.newGame';
@@ -68,7 +71,7 @@ export function loadSettings(): NewGameSettings {
   try {
     const saved = JSON.parse(readStorage(STORAGE_KEY) ?? 'null') as Partial<NewGameSettings>;
     return saved && typeof saved === 'object'
-      ? { ...DEFAULT_SETTINGS, ...saved }
+      ? { ...DEFAULT_SETTINGS, ...saved, imitate: null }
       : DEFAULT_SETTINGS;
   } catch {
     return DEFAULT_SETTINGS;
@@ -99,15 +102,18 @@ export function revengeOn(settings: NewGameSettings, pick: RevengePick | null): 
 }
 
 /**
- * What to remember of a game's settings: a position played from and a chosen mistake stay out of
- * the saved defaults.
+ * What to remember of a game's settings: a position played from, a chosen mistake and a scouted
+ * opponent with their rating stay out of the saved defaults.
  */
 export function settingsToSave(
   next: NewGameSettings,
   saved: NewGameSettings,
   playedFrom: string | null,
 ): NewGameSettings {
-  const kept = next.revenge.kind === 'pick' ? { ...next, revenge: saved.revenge } : next;
+  const own = next.imitate
+    ? { ...next, imitate: null, rating: saved.rating, personality: saved.personality }
+    : next;
+  const kept = own.revenge.kind === 'pick' ? { ...own, revenge: saved.revenge } : own;
   if (kept.start.kind !== 'fen' || kept.start.fen !== playedFrom) return kept;
   return { ...kept, start: saved.start, color: saved.color };
 }
@@ -141,7 +147,8 @@ export function toGameStart(settings: NewGameSettings, coach?: CoachSettings): G
       opportunityLevel: settings.opportunityLevel,
     }),
   };
-  const { start, revenge } = settings;
+  const { start, revenge, imitate } = settings;
+  if (imitate) return withStart({ ...base, personality: 'human', imitate }, start);
   // The server plays the past game's line and colour, so the start and colour choices do not apply.
   if (revenge.kind !== 'off') {
     return {
@@ -149,6 +156,10 @@ export function toGameStart(settings: NewGameSettings, coach?: CoachSettings): G
       revenge: revenge.kind === 'pick' && revenge.pick ? revengeStart(revenge.pick) : {},
     };
   }
+  return withStart(base, start);
+}
+
+function withStart(base: GameStart, start: StartPosition): GameStart | null {
   if (start.kind === 'standard') return base;
   if (start.kind === 'opening') {
     const opening = openingById(start.id);

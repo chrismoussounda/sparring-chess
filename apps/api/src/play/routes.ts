@@ -6,6 +6,9 @@ import type {
   PlayerRepo,
   RevengeRepo,
   RevengeTargetRow,
+  ScoutRow,
+  ScoutStore,
+  TrainingRepo,
 } from '@sparring/db';
 import {
   automaticPitfall,
@@ -18,11 +21,17 @@ import {
   type SrsCard,
   parseUci,
   timeClassOfControl,
+  scoutRating,
   type gameStartSchema,
+  type ImitateStart,
+  type ScoutStyle,
   type RevengeStart,
   type PlayerProfile,
   type MistakeTarget,
   type ServerMessage,
+  type TimeControl,
+  type GameOver,
+  type Side,
 } from '@sparring/shared';
 import type { z } from 'zod';
 import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
@@ -31,7 +40,13 @@ import { hashToken } from '../players/repo.js';
 import type { LineEngine } from '../coach/gameCoach.js';
 import type { PitfallAim, PitfallDeps } from '../revenge/pitfalls.js';
 import type { PlayEngine } from './engine.js';
-import { PlaySession, type ChanceLog, type RevengeGoal, type SessionCoachDeps } from './session.js';
+import {
+  PlaySession,
+  type ChanceLog,
+  type ImitateGoal,
+  type RevengeGoal,
+  type SessionCoachDeps,
+} from './session.js';
 import type { SessionOwner, SessionStore } from './store.js';
 
 export interface PlayRoutesOptions {
@@ -51,6 +66,9 @@ export interface PlayRoutesOptions {
   revenge?: Pick<RevengeRepo, 'candidates' | 'target' | 'recordEncounter'> | null;
   /** Common mistakes at the player's level, met in revenge games like their own. */
   pitfalls?: PitfallDeps | null;
+  scouts?: Pick<ScoutStore, 'scout' | 'moves'> | null;
+  /** Finished games of known players count toward their daily plan. */
+  training?: Pick<TrainingRepo, 'recordBotGame'> | null;
 }
 
 type RevengeAim = { kind: 'mistake'; row: RevengeTargetRow } | { kind: 'pitfall'; aim: PitfallAim };
@@ -164,6 +182,26 @@ function pitfallGoal(
   };
 }
 
+/** Their rating for the game's time class, on the Lichess scale Maia learned from. */
+function imitateGoal(
+  scout: ScoutRow,
+  scouts: Pick<ScoutStore, 'moves'>,
+  timeControl: TimeControl,
+): ImitateGoal | null {
+  const style = scout.style as ScoutStyle | null;
+  if (scout.status !== 'ready' || style?.version !== 1) return null;
+  return {
+    view: {
+      source: scout.source,
+      username: scout.username,
+      displayName: scout.displayName ?? scout.username,
+    },
+    style: { aggression: style.aggression, tradeTendency: style.tradeTendency, clock: style.clock },
+    rating: scoutRating(scout, timeControl),
+    tree: (color, position) => scouts.moves(scout.id, color, position),
+  };
+}
+
 function sanOf(fen: string, uci: string): string {
   try {
     return new Chess(fen).move(parseUci(uci)).san;
@@ -232,9 +270,16 @@ function chanceLog(
   };
 }
 
+const playerResult = (over: GameOver, color: Side) =>
+  over.result === '1/2-1/2'
+    ? 'draw'
+    : (over.result === '1-0') === (color === 'white')
+      ? 'win'
+      : 'loss';
+
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach, chances, revenge, pitfalls },
+  { engine, store, coach, chances, revenge, pitfalls, scouts, training },
 ) => {
   const playerOf = async (token: string | undefined) => {
     if (!token || !chances) return null;
@@ -311,6 +356,20 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     }
   };
 
+  const findImitation = async (
+    start: ImitateStart,
+    timeControl: TimeControl,
+  ): Promise<ImitateGoal | null> => {
+    if (!scouts) return null;
+    try {
+      const scout = await scouts.scout(start.scoutId);
+      return scout && imitateGoal(scout, scouts, timeControl);
+    } catch (error) {
+      app.log.warn({ err: error }, 'could not read the scouted player');
+      return null;
+    }
+  };
+
   app.addHook('onClose', () => store.clear());
 
   app.get('/ws/play', { websocket: true }, (socket, request) => {
@@ -341,15 +400,17 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
       const attempt = ++starts;
       const playerId = await playerOf(message.token);
-      const [choice, playerRating, target] = await Promise.all([
+      const [choice, playerRating, target, imitate] = await Promise.all([
         playerId && message.opportunity && message.opportunity !== 'off'
           ? choiceFor(playerId)
           : null,
         playerId ? ratingFor(playerId, message.timeControl) : null,
         playerId && message.revenge ? findAim(playerId, message.revenge) : null,
+        message.imitate ? findImitation(message.imitate, message.timeControl) : null,
       ]);
       if (closed || attempt !== starts) return;
       if (message.revenge && !target) return send({ type: 'error', code: 'revenge-unavailable' });
+      if (message.imitate && !imitate) return send({ type: 'error', code: 'imitate-unavailable' });
       const jump =
         !target || !message.revenge?.jump
           ? null
@@ -364,7 +425,9 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       }
       if (store.full) return send({ type: 'error', code: 'busy' });
       let sessionId = '';
-      const session = PlaySession.create(jump ? { ...message, ...jump } : message, {
+      // Maia plays the scouted player; Stockfish has no style to lean.
+      const options = imitate ? { ...message, personality: 'human' as const } : message;
+      const session = PlaySession.create(jump ? { ...options, ...jump } : options, {
         engine,
         coach: coach && { ...coach, subject: request.ip },
         chances:
@@ -381,6 +444,22 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
               ? pitfalls &&
                 pitfallGoal(target.aim, pitfalls.record, playerId, () => sessionId, app.log)
               : revenge && revengeGoal(target.row, revenge, playerId, () => sessionId, app.log),
+        imitate,
+        ended:
+          training && playerId
+            ? (game) =>
+                void training
+                  .recordBotGame(playerId, {
+                    sessionId: game.sessionId,
+                    result: playerResult(game.over, game.color),
+                    reason: game.over.reason,
+                    plies: game.plies,
+                    revenge: !!target,
+                    opportunity: !!choice,
+                    imitate: !!imitate,
+                  })
+                  .catch((err: unknown) => app.log.warn({ err }, 'bot game not recorded'))
+            : null,
       });
       if (typeof session === 'string') return send({ type: 'error', code: session });
       sessionId = session.id;

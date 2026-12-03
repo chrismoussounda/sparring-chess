@@ -127,6 +127,48 @@
       "when": 1796276362862,
       "tag": "0017_pitfalls",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796280552403,
+      "tag": "0018_lichess_puzzles",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796282635537,
+      "tag": "0019_lichess_puzzle_training",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796284068296,
+      "tag": "0020_scout",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796293069345,
+      "tag": "0021_training_plan",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796295100892,
+      "tag": "0022_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796313821872,
+      "tag": "0023_goals_one_active_per_kind",
+      "breakpoints": true
     }
   ]
 }

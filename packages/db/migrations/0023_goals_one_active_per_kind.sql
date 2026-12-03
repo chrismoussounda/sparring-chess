@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "goals_player_active_kind_key" ON "goals" USING btree ("player_id","kind") WHERE "goals"."achieved_at" is null;

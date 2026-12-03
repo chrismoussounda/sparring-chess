@@ -10,6 +10,9 @@ const configSchema = z.object({
   ENGINE_POOL_BATCH: z.coerce.number().int().positive().default(2),
   ANALYSIS_DEPTH: z.coerce.number().int().min(8).max(30).default(18),
   MAIA3_URL: z.string().url().optional(),
+  PUZZLES_URL: z.string().url().optional(),
+  /** Loads only this many Lichess puzzles: a small sample for development machines. */
+  PUZZLES_LIMIT: z.coerce.number().int().positive().optional(),
 });
 
 export type Config = z.infer<typeof configSchema>;

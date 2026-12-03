@@ -101,6 +101,19 @@ A player starts from a chess.com username: no account, the device keeps a token 
 
 A game takes about 30 to 70 seconds at depth 18 with two to four engines, so a first import of 300 games takes a few hours; the player page fills in as it goes.
 
+### Lichess puzzles
+
+The worker loads the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0) when the table is empty, then again on the 2nd of each month. It streams the 300 MB download and keeps only the well-liked puzzles (popularity ≥ 80, at least 500 plays): about 2.8 million of 6.2 million, 1 to 2 GB in Postgres. Run `pnpm puzzles:import` to load them now; it takes a few minutes. Database dumps can skip the table (`pg_dump --exclude-table-data=lichess_puzzles`) and load it again with this command.
+
+| Variable        | Default                   | What it does                                    |
+| --------------- | ------------------------- | ----------------------------------------------- |
+| `PUZZLES_LIMIT` | none                      | Loads only this many puzzles, for a quick setup |
+| `PUZZLES_URL`   | the Lichess download link | Where to download `lichess_db_puzzle.csv.zst`   |
+
+### Scouting a player
+
+The worker's `scout` queue studies a chess.com or Lichess player before a rematch: their last 12 months of games (at most 300), their opening tree, and by depth either only what the site gives (quick), a depth-10 engine pass on their last 30 games (standard), or a full analysis of their last 50 (deep, after every player's own games). Run `pnpm scout <chesscom|lichess> <username> [quick|standard|deep]` with the worker running; a scout older than 7 days is fetched again. When the games are in, the worker measures the player's style (captures and checks, trades, castling, clock use per phase, time trouble, and with the engine their blunders and where they lose) and stores a prep report: their main openings and answers, their weakest and strongest openings, and the habits worth preparing for.
+
 ## Repository layout
 
 ```

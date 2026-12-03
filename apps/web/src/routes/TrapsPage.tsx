@@ -28,7 +28,7 @@ import {
   type TrapState,
 } from '../openings/trap.js';
 import { lineText, walkLine } from '../openings/tree.js';
-import { useStudyAsk } from '../openings/useStudyAsk.js';
+import { useAsk } from '../coach/useAsk.js';
 
 const AUTO_MS = 600;
 const REPLY_DEPTH = 12;
@@ -99,7 +99,7 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
   const [tried, setTried] = useState<string[] | null>(null);
   const [engineFailed, setEngineFailed] = useState(false);
   const color = playerColor(trap, side);
-  const { answers, ask } = useStudyAsk({ kind: 'trap', id: trap.id, color });
+  const { answers, ask } = useAsk({ kind: 'trap', id: trap.id, color });
   const over =
     state.outcome !== 'playing' && !(state.outcome === 'fell' && state.ply < line.moves.length);
   const auto = !over && (state.outcome === 'fell' || !isPlayerPly(trap, side, state.ply));

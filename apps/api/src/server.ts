@@ -2,13 +2,18 @@ import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
 import {
   createDb,
   gameRepo,
+  goalRepo,
+  progressRepo,
+  lichessTrainingRepo,
   opportunityRepo,
   pitfallRepo,
   revengeRepo,
   playerRepo,
+  scoutStore,
   positionIndex,
   repertoireRepo,
   thinkingRepo,
+  trainingRepo,
 } from '@sparring/db';
 import { EnginePool, Maia3Client } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
@@ -28,12 +33,15 @@ const { db, ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
 const redis = new Redis(config.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
 const syncQueue = new Queue(QUEUES.sync, { connection: { url: config.REDIS_URL } });
 const analysisQueue = new Queue(QUEUES.analysis, { connection: { url: config.REDIS_URL } });
+const scoutQueue = new Queue(QUEUES.scout, { connection: { url: config.REDIS_URL } });
 // One queued job per player; removing finished jobs frees the id for the next one.
 const once = { removeOnComplete: true, removeOnFail: true };
 const players = playerRepo(db);
 const games = gameRepo(db);
 const opportunities = opportunityRepo(db);
 const revenge = revengeRepo(db);
+const training = trainingRepo(db);
+const scouts = scoutStore(db);
 
 let pool: EnginePool | null = null;
 let engineError: unknown = null;
@@ -131,6 +139,7 @@ const app = await buildApp(
     games: {
       games,
       chances: opportunities,
+      lichess: lichessTrainingRepo(db),
       players,
       coach: { service: coach, summariesPerDay: config.COACH_SUMMARIES_PER_DAY },
       jobs: {
@@ -159,8 +168,23 @@ const app = await buildApp(
     },
     revenge,
     pitfalls,
+    scouts,
+    training,
     revengeOverview: { repo: revenge, players, pitfalls },
     thinking: { repo: thinkingRepo(db), players },
+    plan: { repo: training, players, games, repertoire: repertoireRepo(db) },
+    goals: { repo: goalRepo(db), players, training, games },
+    progress: { repo: progressRepo(db), players, games },
+    scouting: {
+      store: scouts,
+      players,
+      jobs: {
+        scout: async (scoutId, action) => {
+          const name = action === 'fetch' ? 'scout-fetch' : 'scout-analyse';
+          await scoutQueue.add(name, { scoutId }, { jobId: `${name}-${scoutId}`, ...once });
+        },
+      },
+    },
   },
   {
     logger: {
@@ -187,7 +211,7 @@ async function shutdown(signal: string) {
   app.log.info({ signal }, 'shutting down');
   await app.close();
   await pool?.close();
-  await Promise.all([syncQueue.close(), analysisQueue.close()]);
+  await Promise.all([syncQueue.close(), analysisQueue.close(), scoutQueue.close()]);
   redis.disconnect();
   await closeDb();
   process.exit(0);

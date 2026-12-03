@@ -1,13 +1,19 @@
-import { SUPPORTED_LANGUAGES } from '@sparring/shared';
+import { SUPPORTED_LANGUAGES, type RepertoireDue } from '@sparring/shared';
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { fetchHealth } from '../api.js';
+import { PageHeader } from '../components/PageHeader.js';
 import { UsernameForm } from '../components/UsernameForm.js';
 import { button, primaryButton } from '../components/ui.js';
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
 import { setDevice, useDevice } from '../players/device.js';
+import { TrendCard } from '../progress/TrendCard.js';
+import { GoalsCard } from '../training/GoalsCard.js';
+import { PlanCard } from '../training/PlanCard.js';
+import { StreakCard } from '../training/StreakCard.js';
+import { forgetPlan, usePlan } from '../training/usePlan.js';
 
 type ServerState = 'checking' | 'ok' | 'degraded' | 'offline';
 
@@ -33,51 +39,17 @@ function useServerState(): ServerState {
 }
 
 export function HomePage() {
-  const { t, i18n } = useTranslation();
-  const server = useServerState();
   const device = useDevice();
+  return device ? <Dashboard username={device.username} /> : <Landing />;
+}
 
+function Landing() {
+  const { t } = useTranslation();
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4">
       <h1 className="text-4xl font-bold tracking-tight">Sparring</h1>
       <p className="text-center text-lg text-stone-600 dark:text-stone-400">{t('tagline')}</p>
-
-      {device ? (
-        <section className="flex w-full max-w-sm flex-col items-center gap-3 rounded-lg border border-stone-300 p-4 dark:border-stone-700">
-          <p className="text-sm text-stone-500">
-            {t('home.signedAs', { username: device.username })}
-          </p>
-          <Link
-            to="/u/$username"
-            params={{ username: device.username }}
-            className={`${primaryButton} w-full text-center`}
-          >
-            {t('home.myGames')}
-          </Link>
-          <Link
-            to="/openings"
-            search={{ color: 'white' }}
-            className={`${button} w-full text-center`}
-          >
-            {t('home.openings')}
-          </Link>
-          <HomeDrills />
-          <button
-            type="button"
-            className="text-xs text-stone-500 underline underline-offset-4"
-            onClick={() => {
-              if (window.confirm(t('home.forgetConfirm', { username: device.username }))) {
-                setDevice(null);
-              }
-            }}
-          >
-            {t('home.forget')}
-          </button>
-        </section>
-      ) : (
-        <UsernameForm />
-      )}
-
+      <UsernameForm />
       <Link
         to="/play"
         className="rounded-lg bg-stone-900 px-6 py-3 font-semibold text-stone-50 hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300"
@@ -87,7 +59,70 @@ export function HomePage() {
       <Link to="/board" className="text-sm underline underline-offset-4">
         {t('home.board')}
       </Link>
+      <HomeFooter />
+    </main>
+  );
+}
 
+function Dashboard({ username }: { username: string }) {
+  const { t } = useTranslation();
+  const { plan, failed } = usePlan(true);
+  const due = useDue();
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-4 py-4">
+      <PageHeader title={t('home.signedAs', { username })} />
+      {plan ? (
+        <>
+          <StreakCard streak={plan.streak} />
+          <PlanCard plan={plan} due={due} />
+        </>
+      ) : failed ? (
+        <p className="text-sm text-red-600">{t('plan.failed')}</p>
+      ) : (
+        <p className="text-sm text-stone-500">{t('plan.loading')}</p>
+      )}
+      <GoalsCard />
+      <TrendCard username={username} />
+      <nav className="grid grid-cols-2 gap-2">
+        <Link to="/u/$username" params={{ username }} className={`${button} text-center`}>
+          {t('home.myGames')}
+        </Link>
+        <Link to="/openings" search={{ color: 'white' }} className={`${button} text-center`}>
+          {t('home.openings')}
+        </Link>
+        <Link to="/puzzles" className={`${button} text-center`}>
+          {t('home.puzzles')}
+        </Link>
+        <Link to="/board" className={`${button} text-center`}>
+          {t('home.board')}
+        </Link>
+      </nav>
+      <HomeDrills due={due} />
+      <Link to="/play" className={`${primaryButton} text-center`}>
+        {t('home.play')}
+      </Link>
+      <button
+        type="button"
+        className="self-center text-xs text-stone-500 underline underline-offset-4"
+        onClick={() => {
+          if (window.confirm(t('home.forgetConfirm', { username }))) {
+            forgetPlan();
+            setDevice(null);
+          }
+        }}
+      >
+        {t('home.forget')}
+      </button>
+      <HomeFooter />
+    </main>
+  );
+}
+
+function HomeFooter() {
+  const { t, i18n } = useTranslation();
+  const server = useServerState();
+  return (
+    <div className="flex flex-col items-center gap-3">
       <div className="flex gap-2" role="group" aria-label={t('language')}>
         {SUPPORTED_LANGUAGES.map((lng) => (
           <button
@@ -101,18 +136,16 @@ export function HomePage() {
           </button>
         ))}
       </div>
-
       <p className="flex items-center gap-2 text-sm text-stone-500" aria-live="polite">
         <span className={`size-2 rounded-full ${dotColor[server]}`} aria-hidden="true" />
         {t('server.status', { status: t(`server.${server}`) })}
       </p>
-    </main>
+    </div>
   );
 }
 
-function HomeDrills() {
+function HomeDrills({ due }: { due: RepertoireDue | null }) {
   const { t } = useTranslation();
-  const due = useDue();
   if (!due) return null;
   return (['white', 'black'] as const)
     .filter((color) => due[color].total > 0)

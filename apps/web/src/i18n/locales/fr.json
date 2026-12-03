@@ -8,7 +8,8 @@
     "myGames": "Mes parties",
     "forget": "Utiliser un autre pseudo",
     "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?",
-    "openings": "Mes ouvertures"
+    "openings": "Mes ouvertures",
+    "puzzles": "Exercices"
   },
   "server": {
     "status": "Serveur : {{status}}",
@@ -130,7 +131,14 @@
     "revengeOwn": "Tes erreurs",
     "revengeLoading": "Chargement de tes erreurs…",
     "revengeNone": "Pas encore d’erreur à venger : importe et analyse d’abord quelques parties.",
-    "revengeFailed": "Impossible de charger tes erreurs."
+    "revengeFailed": "Impossible de charger tes erreurs.",
+    "imitating": "Le bot joue comme {{name}}",
+    "imitateHint": "Ses ouvertures, son style et sa gestion du temps, à son niveau ({{rating}} sur Lichess).",
+    "imitateNoRating": "Ses ouvertures, son style et sa gestion du temps.",
+    "imitateStop": "Jouer contre le bot habituel",
+    "imitateLoading": "Chargement de l’étude…",
+    "imitateFailed": "Impossible de charger cette étude.",
+    "imitateNotReady": "Cette étude n’est pas encore prête."
   },
   "openings": {
     "italian": "Partie italienne",
@@ -158,7 +166,8 @@
       "limited": "Stockfish {{rating}}",
       "full": "Stockfish"
     },
-    "thinking": "Le moteur réfléchit…"
+    "thinking": "Le moteur réfléchit…",
+    "imitate": "Bot {{name}}"
   },
   "game": {
     "you": "Toi",
@@ -199,7 +208,8 @@
       "game-not-found": "Cette partie a expiré.",
       "game-taken": "Cette partie est maintenant ouverte dans un autre onglet.",
       "generic": "Une erreur s’est produite.",
-      "revenge-unavailable": "Aucune erreur passée à venger : analyse d’abord tes parties, ou choisis une autre erreur."
+      "revenge-unavailable": "Aucune erreur passée à venger : analyse d’abord tes parties, ou choisis une autre erreur.",
+      "imitate-unavailable": "Cette étude n’est pas encore prête : attends qu’elle se termine, puis réessaie."
     }
   },
   "hints": {
@@ -249,7 +259,7 @@
       "every": "Joue un coup et le coach le commentera.",
       "think-aloud": "Le coach commentera chaque coup, y compris ceux du moteur."
     },
-    "askPlaceholder": "Pose ta question au coach",
+    "askPlaceholder": "Demande au coach",
     "ask": "Demander",
     "unavailable": "Le coach ne peut pas répondre pour le moment.",
     "level": "Quand le coach doit-il parler ?",
@@ -311,7 +321,8 @@
     "importFailed": "Le dernier import depuis {{source}} a échoué.",
     "lastSync": "Dernière synchronisation : {{date}}",
     "sync": "Synchroniser",
-    "viewOnly": "Ajouté depuis un autre appareil : tu peux consulter ce joueur ici."
+    "viewOnly": "Ajouté depuis un autre appareil : tu peux consulter ce joueur ici.",
+    "scout": "Étudier un adversaire"
   },
   "motifs": {
     "mate": "Mat",
@@ -360,7 +371,17 @@
     "knightEndgame": "Finale de cavaliers",
     "queenRookEndgame": "Finale dame et tour",
     "kingsideAttack": "Attaque à l’aile roi",
-    "queensideAttack": "Attaque à l’aile dame"
+    "queensideAttack": "Attaque à l’aile dame",
+    "zugzwang": "Zugzwang",
+    "discoveredCheck": "Échec à la découverte",
+    "epauletteMate": "Mat de l’épaulette",
+    "operaMate": "Mat de l’Opéra",
+    "pillsburysMate": "Mat de Pillsbury",
+    "cornerMate": "Mat du coin",
+    "triangleMate": "Mat du triangle",
+    "opening": "Ouverture",
+    "middlegame": "Milieu de partie",
+    "endgame": "Finale"
   },
   "ideas": {
     "mate": "un mat",
@@ -404,6 +425,8 @@
   "explain": {
     "withLine": "{{text}} : {{line}}.",
     "withCutLine": "{{text}} : {{line}}…",
+    "takeBack": "Reprendre par {{take}} ne marche pas : {{line}}.",
+    "take": "Prendre par {{take}} ne marche pas : {{line}}.",
     "end": "{{text}}.",
     "mateMissed_one": "Il y avait un mat en 1",
     "mateMissed_other": "Il y avait un mat en {{count}}",
@@ -604,7 +627,15 @@
     "learn": "3 choses à retenir",
     "writing": "Rédaction…",
     "limited": "Tu as déjà utilisé le résumé IA du jour : ces leçons viennent seulement du moteur.",
-    "lessonsFailed": "Les leçons n’ont pas pu être rédigées."
+    "lessonsFailed": "Les leçons n’ont pas pu être rédigées.",
+    "scout": "Préparer la revanche contre {{name}}",
+    "ask": {
+      "placeholder": "Question sur {{move}}"
+    },
+    "preview": {
+      "hint": "Chaque coup montre sa position ; choisis-en un pour jouer la ligne sur l’échiquier.",
+      "tapAgain": "Touche encore pour la jouer sur l’échiquier"
+    }
   },
   "puzzles": {
     "open": "S’entraîner sur tes erreurs",
@@ -712,12 +743,27 @@
       "more": "Encore {{count}} exercices",
       "show": "Voir le bilan",
       "empty": "Aucun exercice tenté dans cette séance.",
-      "chance": "Occasion manquée, le {{date}}"
+      "chance": "Occasion manquée, le {{date}}",
+      "lichess": "Exercice Lichess : {{themes}}"
     },
     "focus": "Entraînement : {{name}}",
     "all": "Toutes tes erreurs",
     "noneFocus": "Rien à travailler là-dessus pour l’instant.",
-    "think": "Réfléchir pas à pas"
+    "think": "Réfléchir pas à pas",
+    "theme": {
+      "label": "S’entraîner sur",
+      "all": "Tout, tes erreurs d’abord",
+      "groups": {
+        "tactics": "Tactique",
+        "mates": "Mats",
+        "endgames": "Finales",
+        "phases": "Phase de la partie"
+      }
+    },
+    "lichess": "Exercice Lichess {{id}} · niveau {{rating}}",
+    "yourRating": "Ton niveau en exercices : {{rating}}",
+    "rating": "Niveau en exercices : {{before}} → {{after}} ({{change}})",
+    "notBack": "Trouvé du premier coup : celui-ci ne reviendra pas."
   },
   "repertoire": {
     "title": "Ouvertures",
@@ -1087,5 +1133,218 @@
     "found_one": "Tu as trouvé {{found}} réponse forcée sur {{count}}.",
     "found_other": "Tu as trouvé {{found}} réponses forcées sur {{count}}.",
     "none": "Aucune réponse forcée : ça a l’air sûr."
+  },
+  "scout": {
+    "title": "Étudier un joueur",
+    "intro": "Lis les dernières parties d’un adversaire avant de l’affronter : ses ouvertures, ses habitudes, sa gestion du temps. Puis joue contre un bot qui joue comme lui.",
+    "site": "Site",
+    "username": "Son pseudo",
+    "usernamePlaceholder": "par ex. hikaru",
+    "depth": "Profondeur",
+    "depths": {
+      "quick": "Rapide",
+      "standard": "Standard",
+      "deep": "Approfondie"
+    },
+    "depthHints": {
+      "quick": "Ses 300 dernières parties, sans moteur. Prête en une ou deux minutes.",
+      "standard": "Le moteur passe aussi sur ses 30 dernières parties. Quelques minutes.",
+      "deep": "Analyse complète de ses 50 dernières parties : gaffes et moments où ça se gâte. Environ une heure."
+    },
+    "depthNames": {
+      "quick": "Étude rapide",
+      "standard": "Étude standard",
+      "deep": "Étude approfondie"
+    },
+    "submit": "Étudier",
+    "invalid": "Saisis un pseudo valide.",
+    "requestFailed": "Impossible de lancer l’étude. Réessaie.",
+    "needDevice": "Ajoute d’abord ton propre pseudo : les études sont liées à ton appareil.",
+    "status": {
+      "queued": "En attente…",
+      "fetching": "Téléchargement de ses parties…",
+      "analysing": "Le moteur analyse ses parties…"
+    },
+    "notFound": "Aucun joueur {{username}} sur {{source}}.",
+    "failed": "L’étude a échoué. Réessaie.",
+    "retry": "Réessayer",
+    "games_one": "{{count}} partie",
+    "games_other": "{{count}} parties",
+    "builtAt": "mise à jour le {{date}}",
+    "openings": "Ouvertures",
+    "asWhite": "Avec les Blancs",
+    "asBlack": "Avec les Noirs",
+    "openingRow": "{{share}} % des parties · {{score}} % des points",
+    "noOpenings": "Pas assez de parties avec cette couleur.",
+    "expect": "À quoi t’attendre",
+    "noItems": "Rien de marquant pour l’instant. Une étude plus poussée en trouvera peut-être plus.",
+    "deeper": "Aller plus loin",
+    "play": "Jouer contre son bot",
+    "playHint": "Un bot joue ses ouvertures, son style et sa gestion du temps, à son niveau.",
+    "another": "Étudier un autre joueur",
+    "unknown": "Cette étude n’existe pas.",
+    "loadFailed": "Impossible de charger cette étude.",
+    "with": {
+      "white": "avec les Blancs",
+      "black": "avec les Noirs"
+    },
+    "items": {
+      "firstMove": "Avec les Blancs, {{name}} ouvre par {{san}} dans {{share}} % des parties et marque {{score}} % des points.",
+      "reply": "Contre {{against}}, {{name}} répond {{san}} dans {{share}} % des parties.",
+      "replyNamed": "Contre {{against}}, {{name}} répond {{san}} dans {{share}} % des parties (surtout : {{opening}}).",
+      "weakOpening": "Point faible : {{opening}} {{with}}, seulement {{score}} % des points sur {{games}} parties.",
+      "strongOpening": "Point fort : {{opening}} {{with}}, {{score}} % des points sur {{games}} parties.",
+      "losesIn": {
+        "opening": "{{name}} fait surtout ses grosses erreurs dans l’ouverture ({{share}} %).",
+        "middlegame": "{{name}} fait surtout ses grosses erreurs au milieu de partie ({{share}} %).",
+        "endgame": "{{name}} fait surtout ses grosses erreurs en finale ({{share}} %)."
+      },
+      "blunders": "{{name}} fait en moyenne {{perGame}} gaffes par partie ({{games}} parties vérifiées par le moteur).",
+      "clock": "{{name}} passe {{opening}} % de son temps dans l’ouverture, {{middlegame}} % au milieu de partie et {{endgame}} % en finale.",
+      "timeTrouble": "{{name}} passe sous un dixième de son temps dans {{share}} % des parties : fais durer la partie.",
+      "timeouts": "{{name}} perd au temps dans {{share}} % de ses défaites ({{count}}).",
+      "capturesMore": "{{name}} prend et fait échec plus que ses adversaires : attends-toi à du jeu tranchant.",
+      "capturesLess": "{{name}} prend et fait échec moins que ses adversaires : attends-toi à une partie calme.",
+      "queensOff": "{{name}} échange les dames avant le 20e coup dans {{share}} % des parties.",
+      "tradesMore": "{{name}} échange volontiers les pièces.",
+      "tradesLess": "{{name}} évite les échanges de pièces.",
+      "castling": {
+        "queenside": "{{name}} roque côté dame dans {{share}} % des parties.",
+        "none": "{{name}} ne roque pas dans {{share}} % des parties."
+      },
+      "record": "Ton bilan contre {{name}} : victoires {{wins}}, nulles {{draws}}, défaites {{losses}}."
+    }
+  },
+  "plan": {
+    "title": "Le programme du jour",
+    "allDone": "Tout est fait pour aujourd’hui",
+    "left_one": "encore {{count}}",
+    "left_other": "encore {{count}}",
+    "progress": "{{done}}/{{target}}",
+    "failed": "Le programme du jour n’a pas pu être chargé.",
+    "loading": "Chargement du programme du jour…",
+    "items": {
+      "build": "Commence ton répertoire d’ouvertures",
+      "drill_one": "Révise {{count}} coup de tes ouvertures avec les {{color}}",
+      "drill_other": "Révise {{count}} coups de tes ouvertures avec les {{color}}",
+      "puzzles_one": "Résous {{count}} exercice",
+      "puzzles_other": "Résous {{count}} exercices",
+      "revenge": "Joue une partie qui ramène une de tes erreurs",
+      "game": "Joue une partie contre le robot, avec des occasions à saisir",
+      "gameTheme": "Joue une partie contre le robot et guette les occasions ({{theme}})",
+      "review": "Revois ta partie contre {{opponent}} ({{date}})"
+    }
+  },
+  "streak": {
+    "days_one": "jour",
+    "days_other": "jours",
+    "todayDone": "Aujourd’hui compte. À demain !",
+    "keepIt": "Entraîne-toi aujourd’hui pour garder ta série.",
+    "start": "Entraîne-toi aujourd’hui pour lancer une série.",
+    "best_one": "Record : {{count}} jour",
+    "best_other": "Record : {{count}} jours",
+    "freezeLeft": "le joker de la semaine est encore là",
+    "freezeUsed": "le joker de la semaine est utilisé",
+    "rule": "Série",
+    "ruleChoices": {
+      "any": "Tout entraînement",
+      "full": "Tout le programme"
+    },
+    "rules": {
+      "any": "Une journée compte dès que tu termines un entraînement.",
+      "full": "Une journée compte quand tout le programme du jour est fait."
+    }
+  },
+  "goals": {
+    "title": "Objectifs",
+    "count": "{{count}} sur {{max}}",
+    "none": "Aucun objectif pour l’instant. Choisis-en un ci-dessous.",
+    "suggested": "Suggérés pour toi",
+    "failed": "Les objectifs n’ont pas pu être chargés ou enregistrés.",
+    "remove": "Retirer",
+    "hide": "Masquer",
+    "reached": "Atteint le {{date}}",
+    "cancel": "Annuler",
+    "set": "Fixer cet objectif",
+    "kinds": {
+      "rating": "Atteindre {{count}} en {{timeClass}}",
+      "clean-games_one": "Jouer {{count}} partie sans gaffe",
+      "clean-games_other": "Jouer {{count}} parties sans gaffe",
+      "puzzles-week_one": "Résoudre {{count}} exercice cette semaine",
+      "puzzles-week_other": "Résoudre {{count}} exercices cette semaine",
+      "accuracy": "Atteindre {{count}} % de précision en moyenne",
+      "fix-mistakes_one": "Corriger {{count}} erreur récurrente",
+      "fix-mistakes_other": "Corriger {{count}} erreurs récurrentes"
+    },
+    "targets": {
+      "rating": "Classement à atteindre en {{timeClass}}",
+      "clean-games": "Parties sans gaffe",
+      "puzzles-week": "Exercices par semaine",
+      "accuracy": "Précision (%)",
+      "fix-mistakes": "Erreurs récurrentes à corriger"
+    },
+    "waiting": {
+      "rating": "Pas encore de partie classée à cette cadence.",
+      "clean-games": "En attente de ta prochaine partie analysée.",
+      "puzzles-week": "Aucun exercice résolu cette semaine.",
+      "accuracy": "Il faut 5 parties analysées depuis que tu l’as fixé.",
+      "fix-mistakes": "Aucune erreur corrigée pour l’instant."
+    },
+    "now": {
+      "rating": "Actuellement {{current}}, objectif {{target}}",
+      "clean-games": "{{current}} sur {{target}} pour l’instant",
+      "puzzles-week": "{{current}} sur {{target}} cette semaine",
+      "accuracy": "Actuellement {{current}} % sur tes dernières parties",
+      "fix-mistakes": "{{current}} sur {{target}} corrigées"
+    }
+  },
+  "progress": {
+    "title": "Progression",
+    "open": "Voir ta progression",
+    "games": "Tes parties",
+    "loading": "Chargement de ta progression…",
+    "failed": "Impossible de charger ta progression.",
+    "empty": "Importe ou joue des parties pour suivre ta progression.",
+    "rating": "Classement",
+    "series": "{{timeClass}} sur {{site}}",
+    "change": "{{change}} en 30 jours",
+    "noChange": "Aucune partie de plus de 30 jours",
+    "noRated": "Pas encore de partie chess.com ou Lichess",
+    "percent": "{{value}} %",
+    "accuracy": "Précision",
+    "accuracyRecent": "Tes 10 dernières parties analysées",
+    "noAccuracy": "Analyse une partie pour la voir",
+    "accuracyBefore": "{{value}} % sur les 10 d’avant",
+    "puzzle": "Classement exercices",
+    "puzzleGames_one": "Après {{count}} exercice",
+    "puzzleGames_other": "Après {{count}} exercices",
+    "noPuzzle": "Résous un exercice pour en avoir un.",
+    "timeTrouble": "Zeitnot",
+    "timeTroubleShare": "De tes erreurs, avec peu de temps à la pendule",
+    "noTimeTrouble": "Connu une fois tes parties analysées",
+    "filter": "Cadence",
+    "dashboardAccuracy": "Précision de {{value}} % sur tes 10 dernières parties analysées",
+    "charts": {
+      "rating": "Classement : {{series}}",
+      "accuracy": "Précision par partie",
+      "accuracyNote": "Chaque point est une partie ; la ligne est la moyenne des {{count}} dernières.",
+      "blunders": "Gaffes par partie",
+      "blundersNote": "Moyenne sur les {{count}} dernières parties analysées.",
+      "openings": "Résultats par ouverture",
+      "openingsNote": "Les ouvertures jouées au moins {{count}} fois, les plus jouées d’abord."
+    },
+    "tips": {
+      "rating": "{{date}} · {{value}}",
+      "accuracy": "{{date}} · moyenne {{value}} %",
+      "blunders": "{{date}} · {{value}} par partie"
+    },
+    "table": {
+      "show_one": "Voir la dernière partie en tableau",
+      "show_other": "Voir les {{count}} dernières parties en tableau",
+      "date": "Date",
+      "result": "Résultat",
+      "blunders": "Gaffes"
+    },
+    "record": "{{wins}} V · {{draws}} N · {{losses}} D"
   }
 }

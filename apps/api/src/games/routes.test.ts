@@ -5,6 +5,10 @@ import type {
   GameDetailRow,
   GameListRow,
   GameRepo,
+  LichessAttemptRow,
+  LichessAttemptUpdate,
+  LichessTrainingRepo,
+  LichessTrainingRow,
   MistakeRow,
   NewGame,
   PuzzleRow,
@@ -224,9 +228,94 @@ const OTB = `[Event "Club"]
 
 1. f3 e5 2. g4 Qh4# 0-1`;
 
-async function setup(coach: GamesDeps['coach'] = null) {
+interface MemoryLichessPuzzle {
+  id: string;
+  fen: string;
+  moves: string[];
+  rating: number;
+  themes: string[];
+}
+
+function memoryLichessRepo(sources: string[]) {
+  const puzzles: MemoryLichessPuzzle[] = [];
+  const reviews = new Map<string, Omit<LichessAttemptUpdate, 'success' | 'hints' | 'timeMs'>>();
+  const seen = new Map<string, number>();
+  const attempts: (LichessAttemptRow & { playerId: string })[] = [];
+  const ratings = new Map<string, LichessAttemptUpdate['rating']>();
+  const key = (playerId: string, id: string) => `${playerId}|${id}`;
+  const row = (playerId: string, p: MemoryLichessPuzzle): LichessTrainingRow => {
+    const review = reviews.get(key(playerId, p.id));
+    return {
+      ...p,
+      ratingDeviation: 80,
+      plays: 1000,
+      status: review?.status ?? 'new',
+      timesSeen: seen.get(key(playerId, p.id)) ?? 0,
+      timesFixed: review?.timesFixed ?? 0,
+      card: review?.card ?? null,
+    };
+  };
+  const dueRows = (playerId: string, now: Date, theme?: string) =>
+    puzzles
+      .filter((p) => !theme || p.themes.includes(theme))
+      .filter((p) => {
+        const due = reviews.get(key(playerId, p.id))?.nextDueAt;
+        return due && due <= now;
+      });
+  const pick = vi.fn<LichessTrainingRepo['pick']>(async (playerId, { min, max, start, theme }) => {
+    const open = puzzles
+      .filter((p) => p.rating >= min && p.rating <= max && !seen.has(key(playerId, p.id)))
+      .filter((p) => !theme || p.themes.includes(theme));
+    const found = open.find((p) => p.rating >= start) ?? open[0];
+    return found ? row(playerId, found) : null;
+  });
+  const repo: LichessTrainingRepo = {
+    rating: async (playerId) => ratings.get(playerId) ?? null,
+    due: async (playerId, now, theme) => {
+      const [first] = dueRows(playerId, now, theme);
+      return first ? row(playerId, first) : null;
+    },
+    pick,
+    puzzle: async (playerId, id) => {
+      const found = puzzles.find((p) => p.id === id);
+      return found ? row(playerId, found) : null;
+    },
+    async recordAttempt(playerId, id, update) {
+      const { success, hints, timeMs, ...review } = update;
+      reviews.set(key(playerId, id), review);
+      seen.set(key(playerId, id), (seen.get(key(playerId, id)) ?? 0) + 1);
+      ratings.set(playerId, update.rating);
+      sources.push('lichess');
+      attempts.push({
+        playerId,
+        puzzleId: id,
+        themes: puzzles.find((p) => p.id === id)!.themes,
+        success,
+        hints,
+        timeMs,
+        at: NOW,
+        status: update.status,
+        nextDueAt: update.nextDueAt,
+      });
+    },
+    attemptsSince: async (playerId, since) =>
+      attempts.filter((a) => a.playerId === playerId && a.at >= since),
+    dueCount: async (playerId, now, theme) => dueRows(playerId, now, theme).length,
+    lastSource: async () => sources.at(-1) ?? null,
+  };
+  return { repo, puzzles, reviews, ratings, pick };
+}
+
+async function setup(coach: GamesDeps['coach'] = null, withLichess = false) {
   const players = memoryPlayerRepo();
   const games = memoryGameRepo();
+  const sources: string[] = [];
+  const recordMistake = games.repo.recordAttempt;
+  games.repo.recordAttempt = async (...args) => {
+    sources.push('mistake');
+    await recordMistake(...args);
+  };
+  const lichess = memoryLichessRepo(sources);
   const analysed: string[] = [];
   const bob = await players.create('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
@@ -248,11 +337,12 @@ async function setup(coach: GamesDeps['coach'] = null) {
     games: games.repo,
     players,
     chances,
+    lichess: withLichess ? lichess.repo : null,
     jobs: { analyse: async (id) => void analysed.push(id) },
     coach,
     now: () => NOW,
   });
-  return { app, games, analysed, bob, eve, conversion, chanceRows, chanceAttempts };
+  return { app, games, analysed, bob, eve, conversion, chanceRows, chanceAttempts, lichess };
 }
 
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
@@ -644,6 +734,7 @@ describe('puzzles', () => {
     expect((await session('2026-12-01T00:00:00Z')).json()).toEqual({
       attempts: [],
       waiting: { review: 0, unseen: 1 },
+      lichess: false,
     });
     await app.inject({
       method: 'POST',
@@ -670,11 +761,198 @@ describe('puzzles', () => {
         },
       ],
       waiting: { review: 0, unseen: 0 },
+      lichess: false,
     });
     expect((await session('2026-12-02T00:00:00Z')).json().attempts).toEqual([]);
     expect((await session('2026-12-01T00:00:00Z', 'eve-token')).json().attempts).toEqual([]);
     expect((await session('soon')).statusCode).toBe(400);
     expect((await app.inject({ url: '/puzzles/session?since=2026-12-01' })).statusCode).toBe(401);
+  });
+});
+
+describe('lichess puzzles', () => {
+  const SCHOLAR_MATE = {
+    id: 'Mate1',
+    fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3',
+    moves: ['g8f6', 'h5f7'],
+    rating: 1500,
+    themes: ['mate', 'mateIn1', 'opening', 'short'],
+  };
+  const FORK = { ...SCHOLAR_MATE, id: 'Fork1', rating: 1900, themes: ['fork', 'middlegame'] };
+
+  async function withLichess(...puzzles: (typeof SCHOLAR_MATE)[]) {
+    const ctx = await setup(null, true);
+    ctx.lichess.puzzles.push(...puzzles);
+    await ctx.app.inject({
+      method: 'POST',
+      url: '/games',
+      headers: auth('bob-token'),
+      payload: { pgn: SCHOLAR, color: 'black' },
+    });
+    const game = ctx.games.rows[0]!;
+    const row = mistake(game.id, { missedMotifs: ['skewer'], allowedMotifs: [] });
+    game.mistakes = [row];
+    const next = async (query = '') => {
+      const res = await ctx.app.inject({
+        url: `/puzzles/next${query}`,
+        headers: auth('bob-token'),
+      });
+      return res.statusCode === 200 ? res.json<PuzzleView>() : res.statusCode;
+    };
+    const attempt = (id: string, payload: object) =>
+      ctx.app.inject({
+        method: 'POST',
+        url: `/puzzles/${id}/attempt`,
+        headers: auth('bob-token'),
+        payload,
+      });
+    return { ...ctx, row, next, attempt };
+  }
+
+  it('serves only lichess puzzles of a chosen theme, widening the rating window', async () => {
+    const { next, lichess, bob } = await withLichess(SCHOLAR_MATE, FORK);
+
+    expect(await next('?theme=mateIn1')).toEqual({
+      id: 'Mate1',
+      source: 'lichess',
+      gameId: null,
+      ply: 0,
+      fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
+      lastMove: 'g8f6',
+      line: ['h5f7'],
+      steps: [],
+      goal: 'mate',
+      mateIn: 1,
+      lost: false,
+      played: '',
+      motifs: SCHOLAR_MATE.themes,
+      allowed: [],
+      explanation: null,
+      status: 'new',
+      timesSeen: 0,
+      timesFixed: 0,
+      opponent: '',
+      playedAt: '',
+      lichess: { rating: 1500, plays: 1000, playerRating: 1500 },
+    });
+
+    lichess.pick.mockClear();
+    expect(await next('?theme=fork')).toMatchObject({ id: 'Fork1' });
+    expect(lichess.pick.mock.calls.map(([player, o]) => [player, o.min, o.max, o.theme])).toEqual([
+      [bob.id, 1350, 1650, 'fork'],
+      [bob.id, 1000, 2000, 'fork'],
+    ]);
+
+    lichess.pick.mockClear();
+    expect(await next('?theme=skewer')).toMatchObject({ id: 'Mate1' });
+    expect(lichess.pick.mock.calls.map(([, o]) => o.theme)).toEqual([
+      'skewer',
+      'skewer',
+      undefined,
+    ]);
+    expect(await next('?theme=nope')).toBe(400);
+  });
+
+  it('serves due reviews first, then alternates new lichess puzzles with the own', async () => {
+    const { next, attempt, row, lichess, bob } = await withLichess(SCHOLAR_MATE);
+
+    expect(await next()).toMatchObject({ id: 'Mate1' });
+    expect((await attempt('Mate1', { success: false, timeMs: 9000 })).statusCode).toBe(200);
+    expect(await next()).toMatchObject({ id: row.id, source: 'mistake' });
+    await attempt(row.id, { success: true, timeMs: 4000 });
+    // The own mistake waits for its review and the failed lichess puzzle is not due yet.
+    lichess.puzzles.push({ ...FORK, rating: 1450 });
+    expect(await next()).toMatchObject({ id: 'Fork1' });
+
+    lichess.reviews.get(`${bob.id}|Mate1`)!.nextDueAt = new Date(NOW.getTime() - 1000);
+    Object.assign(row, { nextDueAt: new Date(NOW.getTime() - 500), card: { reps: 1 } });
+    expect(await next()).toMatchObject({ id: row.id });
+    row.nextDueAt = new Date(NOW.getTime() + 60_000);
+    expect(await next()).toMatchObject({ id: 'Mate1', timesSeen: 1 });
+  });
+
+  it('keeps a focus on the own puzzles first, then lichess puzzles of its theme', async () => {
+    const { next, attempt, row } = await withLichess(SCHOLAR_MATE, { ...FORK, rating: 1500 });
+
+    expect(await next('?kind=idea&key=skewer')).toMatchObject({ id: row.id });
+    await attempt(row.id, { success: true, timeMs: 4000 });
+    expect(await next('?kind=idea&key=skewer')).toMatchObject({ id: 'Mate1' });
+    expect(await next('?kind=idea&key=fork')).toMatchObject({ id: 'Fork1' });
+    expect(await next('?kind=opening&key=Italian')).toBe(204);
+  });
+
+  it('rates only the first try and drops a puzzle solved cleanly at once', async () => {
+    const { attempt, lichess, bob } = await withLichess(SCHOLAR_MATE, { ...FORK, rating: 1500 });
+
+    const solved = await attempt('Mate1', { success: true, timeMs: 3000 });
+    const first = solved.json();
+    expect(first).toMatchObject({ status: 'new', timesFixed: 0, nextDueAt: null });
+    expect(first.rating.before).toBe(1500);
+    expect(first.rating.after).toBeGreaterThan(1500);
+    expect(lichess.ratings.get(bob.id)).toMatchObject({ games: 1 });
+
+    const again = (await attempt('Mate1', { success: false, timeMs: 3000 })).json();
+    expect(again.rating).toEqual({ before: first.rating.after, after: first.rating.after });
+    expect(again.nextDueAt).toEqual(expect.any(String));
+
+    const helped = (await attempt('Fork1', { success: true, timeMs: 3000, hints: 1 })).json();
+    expect(helped.rating.after).toBeLessThan(helped.rating.before);
+    expect(helped.nextDueAt).toEqual(expect.any(String));
+
+    expect((await attempt('Nope1', { success: true, timeMs: 1 })).statusCode).toBe(404);
+    expect((await attempt('x', { success: true, timeMs: 1 })).statusCode).toBe(404);
+    const without = await setup();
+    const res = await without.app.inject({
+      method: 'POST',
+      url: '/puzzles/Mate1/attempt',
+      headers: auth('bob-token'),
+      payload: { success: true, timeMs: 1 },
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('lists lichess attempts in the session and counts their reviews', async () => {
+    const { app, attempt, lichess, bob } = await withLichess(SCHOLAR_MATE);
+    const session = async (query = '') =>
+      (
+        await app.inject({
+          url: `/puzzles/session?since=2026-12-01T00:00:00Z${query}`,
+          headers: auth('bob-token'),
+        })
+      ).json<PuzzleSessionView>();
+
+    await attempt('Mate1', { success: false, timeMs: 3000, hints: 1 });
+    lichess.reviews.get(`${bob.id}|Mate1`)!.nextDueAt = new Date(NOW.getTime() - 1000);
+    expect(await session()).toEqual({
+      attempts: [
+        {
+          puzzleId: 'Mate1',
+          source: 'lichess',
+          gameId: null,
+          ply: 0,
+          opponent: '',
+          playedAt: NOW.toISOString(),
+          motifs: SCHOLAR_MATE.themes,
+          success: false,
+          hints: 1,
+          timeMs: 3000,
+          at: NOW.toISOString(),
+          status: 'new',
+          nextDueAt: '2026-12-01T12:10:00.000Z',
+        },
+      ],
+      waiting: { review: 1, unseen: 1 },
+      lichess: true,
+    });
+    expect(await session('&theme=fork')).toMatchObject({
+      waiting: { review: 0, unseen: 0 },
+      lichess: true,
+    });
+    expect(await session('&theme=mateIn1')).toMatchObject({ waiting: { review: 1, unseen: 0 } });
+    expect(await session('&kind=opening&key=Italian')).toMatchObject({
+      waiting: { review: 0, unseen: 0 },
+      lichess: false,
+    });
   });
 });
 

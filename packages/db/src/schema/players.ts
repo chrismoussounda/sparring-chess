@@ -9,6 +9,11 @@ export const players = pgTable(
     chesscomUsername: text().notNull(),
     lichessUsername: text(),
     language: text().notNull().default('en'),
+    /** The device's IANA zone: training days follow the player's own calendar. */
+    timeZone: text(),
+    streakRule: text({ enum: ['any', 'full'] })
+      .notNull()
+      .default('any'),
     lastSyncAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })

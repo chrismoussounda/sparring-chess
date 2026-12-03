@@ -1,7 +1,11 @@
 import {
+  isPuzzleTheme,
   isValidFen,
+  SCOUT_SOURCES,
   type DrillMode,
+  type PuzzleTheme,
   type RepertoireColor,
+  type ScoutSource,
   type WeaknessKind,
 } from '@sparring/shared';
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
@@ -11,10 +15,13 @@ import { GamePage } from './routes/GamePage.js';
 import { HomePage } from './routes/HomePage.js';
 import { OpeningsPage } from './routes/OpeningsPage.js';
 import { PlayerPage } from './routes/PlayerPage.js';
+import { ProgressPage } from './routes/ProgressPage.js';
 import { isWeaknessKind } from './players/weakness.js';
 import type { TrapSide } from './openings/trap.js';
 import { PlayPage } from './routes/PlayPage.js';
 import { PuzzlesPage } from './routes/PuzzlesPage.js';
+import { ScoutPage } from './routes/ScoutPage.js';
+import { ScoutReportPage } from './routes/ScoutReportPage.js';
 import { TrapsPage } from './routes/TrapsPage.js';
 import { WeaknessPage } from './routes/WeaknessPage.js';
 
@@ -34,12 +41,21 @@ const routeTree = rootRoute.addChildren([
     component: PlayPage,
     validateSearch: (
       search: Record<string, unknown>,
-    ): { fen?: string; revenge?: string; pitfall?: string } => ({
+    ): {
+      fen?: string;
+      revenge?: string;
+      pitfall?: string;
+      imitate?: string;
+      opportunity?: 'on';
+    } => ({
       ...(typeof search.fen === 'string' && isValidFen(search.fen) && { fen: search.fen }),
       ...(typeof search.revenge === 'string' &&
         /^(auto|[0-9a-f-]{36})$/.test(search.revenge) && { revenge: search.revenge }),
       ...(typeof search.pitfall === 'string' &&
         /^[0-9a-f-]{36}$/.test(search.pitfall) && { pitfall: search.pitfall }),
+      ...(typeof search.imitate === 'string' &&
+        /^[0-9a-f-]{36}$/.test(search.imitate) && { imitate: search.imitate }),
+      ...(search.opportunity === 'on' && { opportunity: 'on' as const }),
     }),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/board', component: BoardPage }),
@@ -79,6 +95,11 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/u/$username', component: PlayerPage }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: '/u/$username/progress',
+    component: ProgressPage,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: '/u/$username/weaknesses/$kind',
     component: WeaknessPage,
     validateSearch: (search: Record<string, unknown>): { key: string } => ({
@@ -98,11 +119,29 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/puzzles',
     component: PuzzlesPage,
-    validateSearch: (search: Record<string, unknown>): { kind?: WeaknessKind; key?: string } =>
-      isWeaknessKind(search.kind)
-        ? { kind: search.kind, key: typeof search.key === 'string' ? search.key : '' }
-        : {},
+    validateSearch: (
+      search: Record<string, unknown>,
+    ): { kind?: WeaknessKind; key?: string; theme?: PuzzleTheme } =>
+      isPuzzleTheme(search.theme)
+        ? { theme: search.theme }
+        : isWeaknessKind(search.kind)
+          ? { kind: search.kind, key: typeof search.key === 'string' ? search.key : '' }
+          : {},
   }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/scout',
+    component: ScoutPage,
+    validateSearch: (
+      search: Record<string, unknown>,
+    ): { source?: ScoutSource; username?: string } => ({
+      ...(SCOUT_SOURCES.includes(search.source as ScoutSource) && {
+        source: search.source as ScoutSource,
+      }),
+      ...(typeof search.username === 'string' && { username: search.username.slice(0, 50) }),
+    }),
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/scout/$id', component: ScoutReportPage }),
 ]);
 
 export const router = createRouter({ routeTree });

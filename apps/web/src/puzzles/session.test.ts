@@ -18,6 +18,11 @@ const FORK = '4k3/8/8/8/8/8/1r3N2/4K3 w - - 0 1';
 const only = (...line: string[]) => ({ line, steps: [] });
 
 describe('puzzle session', () => {
+  it("shows the opponent's move that led to a puzzle", () => {
+    expect(startPuzzle(FEN, 'g8f6').lastMove).toEqual(['g8', 'f6']);
+    expect(startPuzzle(FEN)).not.toHaveProperty('lastMove');
+  });
+
   it('solves on the expected move or any mate', () => {
     const solved = playerMove(startPuzzle(FEN), only('h5f7'), 'h5f7');
     expect(solved).toMatchObject({ outcome: 'solved', index: 1, lastMove: ['h5', 'f7'] });

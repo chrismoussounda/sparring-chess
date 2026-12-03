@@ -8,7 +8,8 @@
     "myGames": "My games",
     "forget": "Use another username",
     "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?",
-    "openings": "My openings"
+    "openings": "My openings",
+    "puzzles": "Puzzles"
   },
   "server": {
     "status": "Server: {{status}}",
@@ -130,7 +131,14 @@
     "revengeOwn": "Your mistakes",
     "revengeLoading": "Loading your mistakes…",
     "revengeNone": "No mistake to take revenge on yet: import and analyse some games first.",
-    "revengeFailed": "Your mistakes could not be loaded."
+    "revengeFailed": "Your mistakes could not be loaded.",
+    "imitating": "Playing like {{name}}",
+    "imitateHint": "Their openings, their style and their clock, at their level ({{rating}} on Lichess).",
+    "imitateNoRating": "Their openings, their style and their clock.",
+    "imitateStop": "Play the usual bot",
+    "imitateLoading": "Loading the scout…",
+    "imitateFailed": "Could not load this scout.",
+    "imitateNotReady": "This scout is not ready yet."
   },
   "openings": {
     "italian": "Italian Game",
@@ -158,7 +166,8 @@
       "limited": "Stockfish {{rating}}",
       "full": "Stockfish"
     },
-    "thinking": "The engine is thinking…"
+    "thinking": "The engine is thinking…",
+    "imitate": "{{name}} bot"
   },
   "game": {
     "you": "You",
@@ -199,7 +208,8 @@
       "game-not-found": "That game has expired.",
       "game-taken": "This game is now open in another tab.",
       "generic": "Something went wrong.",
-      "revenge-unavailable": "No past mistake to take revenge on: analyse your games first, or pick another mistake."
+      "revenge-unavailable": "No past mistake to take revenge on: analyse your games first, or pick another mistake.",
+      "imitate-unavailable": "This scout is not ready yet: wait for it to finish, then try again."
     }
   },
   "hints": {
@@ -249,7 +259,7 @@
       "every": "Play a move and the coach will comment on it.",
       "think-aloud": "The coach will comment on every move, the engine's too."
     },
-    "askPlaceholder": "Ask the coach about this position",
+    "askPlaceholder": "Ask the coach",
     "ask": "Ask",
     "unavailable": "The coach cannot answer right now.",
     "level": "When should the coach speak?",
@@ -311,7 +321,8 @@
     "importFailed": "The last import from {{source}} failed.",
     "lastSync": "Last sync: {{date}}",
     "sync": "Sync now",
-    "viewOnly": "Added from another device: you can view this player here."
+    "viewOnly": "Added from another device: you can view this player here.",
+    "scout": "Scout an opponent"
   },
   "motifs": {
     "mate": "Checkmate",
@@ -360,7 +371,17 @@
     "knightEndgame": "Knight endgame",
     "queenRookEndgame": "Queen and rook endgame",
     "kingsideAttack": "Kingside attack",
-    "queensideAttack": "Queenside attack"
+    "queensideAttack": "Queenside attack",
+    "zugzwang": "Zugzwang",
+    "discoveredCheck": "Discovered check",
+    "epauletteMate": "Epaulette mate",
+    "operaMate": "Opera mate",
+    "pillsburysMate": "Pillsbury's mate",
+    "cornerMate": "Corner mate",
+    "triangleMate": "Triangle mate",
+    "opening": "Opening",
+    "middlegame": "Middlegame",
+    "endgame": "Endgame"
   },
   "ideas": {
     "mate": "a mate",
@@ -404,6 +425,8 @@
   "explain": {
     "withLine": "{{text}}: {{line}}.",
     "withCutLine": "{{text}}: {{line}}…",
+    "takeBack": "Taking back with {{take}} fails to {{line}}.",
+    "take": "Taking with {{take}} fails to {{line}}.",
     "end": "{{text}}.",
     "mateMissed_one": "There was a mate in 1",
     "mateMissed_other": "There was a mate in {{count}}",
@@ -604,7 +627,15 @@
     "learn": "3 things to learn",
     "writing": "Writing…",
     "limited": "You have used today’s AI summary: these lessons come from the engine alone.",
-    "lessonsFailed": "The lessons could not be written."
+    "lessonsFailed": "The lessons could not be written.",
+    "scout": "Prepare a rematch against {{name}}",
+    "ask": {
+      "placeholder": "Ask about {{move}}"
+    },
+    "preview": {
+      "hint": "Each move shows its position; choose one to play the line on the board.",
+      "tapAgain": "Tap again to play it on the board"
+    }
   },
   "puzzles": {
     "open": "Train on your mistakes",
@@ -712,12 +743,27 @@
       "more": "Train {{count}} more",
       "show": "See your session",
       "empty": "No puzzle tried in this session yet.",
-      "chance": "Missed chance, {{date}}"
+      "chance": "Missed chance, {{date}}",
+      "lichess": "Lichess puzzle: {{themes}}"
     },
     "focus": "Training: {{name}}",
     "all": "All your mistakes",
     "noneFocus": "Nothing to train on this right now.",
-    "think": "Think it through"
+    "think": "Think it through",
+    "theme": {
+      "label": "Train on",
+      "all": "Everything, your mistakes first",
+      "groups": {
+        "tactics": "Tactics",
+        "mates": "Checkmates",
+        "endgames": "Endgames",
+        "phases": "Phase of the game"
+      }
+    },
+    "lichess": "Lichess puzzle {{id}} · rated {{rating}}",
+    "yourRating": "Your puzzle rating: {{rating}}",
+    "rating": "Puzzle rating: {{before}} → {{after}} ({{change}})",
+    "notBack": "Solved first try: this one will not come back."
   },
   "repertoire": {
     "title": "Openings",
@@ -1087,5 +1133,218 @@
     "found_one": "You found {{found}} of {{count}} forcing replies.",
     "found_other": "You found {{found}} of {{count}} forcing replies.",
     "none": "No forcing reply: it looks safe."
+  },
+  "scout": {
+    "title": "Scout a player",
+    "intro": "Read an opponent’s recent games before you meet them: their openings, their habits, their clock. Then play a bot that plays like them.",
+    "site": "Site",
+    "username": "Their username",
+    "usernamePlaceholder": "e.g. hikaru",
+    "depth": "How deep",
+    "depths": {
+      "quick": "Quick",
+      "standard": "Standard",
+      "deep": "Deep"
+    },
+    "depthHints": {
+      "quick": "Their last 300 games, no engine. Ready in a minute or two.",
+      "standard": "Also runs the engine on their 30 latest games. A few minutes.",
+      "deep": "Full analysis of their 50 latest games: blunders and where they go wrong. About an hour."
+    },
+    "depthNames": {
+      "quick": "Quick scout",
+      "standard": "Standard scout",
+      "deep": "Deep scout"
+    },
+    "submit": "Scout",
+    "invalid": "Enter a valid username.",
+    "requestFailed": "Could not start the scout. Try again.",
+    "needDevice": "Add your own username first: scouts are tied to your device.",
+    "status": {
+      "queued": "Waiting to start…",
+      "fetching": "Downloading their games…",
+      "analysing": "Running the engine on their games…"
+    },
+    "notFound": "{{source}} has no player called {{username}}.",
+    "failed": "The scout failed. Try again.",
+    "retry": "Try again",
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "builtAt": "updated {{date}}",
+    "openings": "Openings",
+    "asWhite": "As White",
+    "asBlack": "As Black",
+    "openingRow": "{{share}}% of games · scores {{score}}%",
+    "noOpenings": "Not enough games with this colour.",
+    "expect": "What to expect",
+    "noItems": "Nothing stands out yet. A deeper scout may find more.",
+    "deeper": "Go deeper",
+    "play": "Play their bot",
+    "playHint": "A bot plays their openings, their style and their clock, at their rating.",
+    "another": "Scout another player",
+    "unknown": "This scout does not exist.",
+    "loadFailed": "Could not load this scout.",
+    "with": {
+      "white": "with White",
+      "black": "with Black"
+    },
+    "items": {
+      "firstMove": "As White, {{name}} opens {{san}} in {{share}}% of games and scores {{score}}%.",
+      "reply": "Against {{against}}, {{name}} answers {{san}} in {{share}}% of games.",
+      "replyNamed": "Against {{against}}, {{name}} answers {{san}} in {{share}}% of games (mostly: {{opening}}).",
+      "weakOpening": "Weak spot: {{opening}} {{with}}, only {{score}}% over {{games}} games.",
+      "strongOpening": "Strong spot: {{opening}} {{with}}, {{score}}% over {{games}} games.",
+      "losesIn": {
+        "opening": "Most of {{name}}’s big mistakes come in the opening ({{share}}%).",
+        "middlegame": "Most of {{name}}’s big mistakes come in the middlegame ({{share}}%).",
+        "endgame": "Most of {{name}}’s big mistakes come in the endgame ({{share}}%)."
+      },
+      "blunders": "{{name}} blunders {{perGame}} times per game on average ({{games}} games checked by the engine).",
+      "clock": "{{name}} spends {{opening}}% of their time in the opening, {{middlegame}}% in the middlegame and {{endgame}}% in the endgame.",
+      "timeTrouble": "{{name}} drops under a tenth of their clock in {{share}}% of games: keep the game going.",
+      "timeouts": "{{share}}% of {{name}}’s losses are on time ({{count}}).",
+      "capturesMore": "{{name}} captures and checks more than their opponents: expect sharp play.",
+      "capturesLess": "{{name}} captures and checks less than their opponents: expect a quiet game.",
+      "queensOff": "{{name}} trades queens before move 20 in {{share}}% of games.",
+      "tradesMore": "{{name}} trades pieces readily.",
+      "tradesLess": "{{name}} avoids trading pieces.",
+      "castling": {
+        "queenside": "{{name}} castles queenside in {{share}}% of games.",
+        "none": "{{name}} does not castle in {{share}}% of games."
+      },
+      "record": "Your record against {{name}}: wins {{wins}}, draws {{draws}}, losses {{losses}}."
+    }
+  },
+  "plan": {
+    "title": "Today's plan",
+    "allDone": "All done for today",
+    "left_one": "{{count}} left",
+    "left_other": "{{count}} left",
+    "progress": "{{done}}/{{target}}",
+    "failed": "Today's plan could not be loaded.",
+    "loading": "Loading today's plan…",
+    "items": {
+      "build": "Start your opening repertoire",
+      "drill_one": "Drill {{count}} move of your {{color}} openings",
+      "drill_other": "Drill {{count}} moves of your {{color}} openings",
+      "puzzles_one": "Solve {{count}} puzzle",
+      "puzzles_other": "Solve {{count}} puzzles",
+      "revenge": "Play a game that brings back one of your mistakes",
+      "game": "Play a game against the bot, with chances to spot",
+      "gameTheme": "Play a game against the bot and look for chances ({{theme}})",
+      "review": "Review your game against {{opponent}} ({{date}})"
+    }
+  },
+  "streak": {
+    "days_one": "day",
+    "days_other": "days",
+    "todayDone": "Today counts. See you tomorrow!",
+    "keepIt": "Train today to keep your streak.",
+    "start": "Train today to start a streak.",
+    "best_one": "Best: {{count}} day",
+    "best_other": "Best: {{count}} days",
+    "freezeLeft": "this week's freeze is still there",
+    "freezeUsed": "this week's freeze is used",
+    "rule": "Streak",
+    "ruleChoices": {
+      "any": "Any training",
+      "full": "The full plan"
+    },
+    "rules": {
+      "any": "A day counts once you finish any training item.",
+      "full": "A day counts once you finish the whole day's plan."
+    }
+  },
+  "goals": {
+    "title": "Goals",
+    "count": "{{count}} of {{max}} set",
+    "none": "No goal yet. Pick one below.",
+    "suggested": "Suggested for you",
+    "failed": "Goals could not be saved or loaded.",
+    "remove": "Remove",
+    "hide": "Hide",
+    "reached": "Reached on {{date}}",
+    "cancel": "Cancel",
+    "set": "Set this goal",
+    "kinds": {
+      "rating": "Reach {{count}} in {{timeClass}}",
+      "clean-games_one": "Play {{count}} game without a blunder",
+      "clean-games_other": "Play {{count}} games without a blunder",
+      "puzzles-week_one": "Solve {{count}} puzzle this week",
+      "puzzles-week_other": "Solve {{count}} puzzles this week",
+      "accuracy": "Average {{count}}% accuracy",
+      "fix-mistakes_one": "Fix {{count}} recurring mistake",
+      "fix-mistakes_other": "Fix {{count}} recurring mistakes"
+    },
+    "targets": {
+      "rating": "Rating to reach in {{timeClass}}",
+      "clean-games": "Games without a blunder",
+      "puzzles-week": "Puzzles per week",
+      "accuracy": "Accuracy (%)",
+      "fix-mistakes": "Recurring mistakes to fix"
+    },
+    "waiting": {
+      "rating": "No rated game in this time control yet.",
+      "clean-games": "Waiting for your next analysed game.",
+      "puzzles-week": "No puzzle solved this week yet.",
+      "accuracy": "Needs 5 analysed games since you set it.",
+      "fix-mistakes": "No mistake fixed yet."
+    },
+    "now": {
+      "rating": "Now {{current}}, goal {{target}}",
+      "clean-games": "{{current}} of {{target}} so far",
+      "puzzles-week": "{{current}} of {{target}} this week",
+      "accuracy": "Now {{current}}% over your last games",
+      "fix-mistakes": "{{current}} of {{target}} fixed"
+    }
+  },
+  "progress": {
+    "title": "Progress",
+    "open": "See your progress",
+    "games": "Your games",
+    "loading": "Loading your progress…",
+    "failed": "Your progress could not be loaded.",
+    "empty": "Import or play games to follow your progress.",
+    "rating": "Rating",
+    "series": "{{timeClass}} on {{site}}",
+    "change": "{{change}} in 30 days",
+    "noChange": "No game from over 30 days ago",
+    "noRated": "No chess.com or Lichess game yet",
+    "percent": "{{value}}%",
+    "accuracy": "Accuracy",
+    "accuracyRecent": "Your last 10 analysed games",
+    "noAccuracy": "Analyse a game to see it",
+    "accuracyBefore": "{{value}}% in the 10 before",
+    "puzzle": "Puzzle rating",
+    "puzzleGames_one": "After {{count}} puzzle",
+    "puzzleGames_other": "After {{count}} puzzles",
+    "noPuzzle": "Solve a puzzle to get one.",
+    "timeTrouble": "Time trouble",
+    "timeTroubleShare": "Of your mistakes, made with little time left",
+    "noTimeTrouble": "Known once your games are analysed",
+    "filter": "Time control",
+    "dashboardAccuracy": "Accuracy {{value}}% over your last 10 analysed games",
+    "charts": {
+      "rating": "Rating: {{series}}",
+      "accuracy": "Accuracy per game",
+      "accuracyNote": "Each dot is a game; the line is the average of the last {{count}}.",
+      "blunders": "Blunders per game",
+      "blundersNote": "Average over the last {{count}} analysed games.",
+      "openings": "Results per opening",
+      "openingsNote": "Openings played at least {{count}} times, most played first."
+    },
+    "tips": {
+      "rating": "{{date}} · {{value}}",
+      "accuracy": "{{date}} · average {{value}}%",
+      "blunders": "{{date}} · {{value}} per game"
+    },
+    "table": {
+      "show_one": "Show the last game as a table",
+      "show_other": "Show the last {{count}} games as a table",
+      "date": "Date",
+      "result": "Result",
+      "blunders": "Blunders"
+    },
+    "record": "{{wins}} W · {{draws}} D · {{losses}} L"
   }
 }
