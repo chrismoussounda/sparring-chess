@@ -2,6 +2,7 @@ import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
 import {
   createDb,
   gameRepo,
+  goalRepo,
   lichessTrainingRepo,
   opportunityRepo,
   pitfallRepo,
@@ -171,6 +172,7 @@ const app = await buildApp(
     revengeOverview: { repo: revenge, players, pitfalls },
     thinking: { repo: thinkingRepo(db), players },
     plan: { repo: training, players, games, repertoire: repertoireRepo(db) },
+    goals: { repo: goalRepo(db), players, training, games },
     scouting: {
       store: scouts,
       players,
