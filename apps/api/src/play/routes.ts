@@ -6,6 +6,8 @@ import type {
   PlayerRepo,
   RevengeRepo,
   RevengeTargetRow,
+  ScoutRow,
+  ScoutStore,
 } from '@sparring/db';
 import {
   automaticPitfall,
@@ -18,11 +20,16 @@ import {
   type SrsCard,
   parseUci,
   timeClassOfControl,
+  toLichess,
   type gameStartSchema,
+  type ImitateStart,
+  type ScoutStyle,
   type RevengeStart,
   type PlayerProfile,
   type MistakeTarget,
   type ServerMessage,
+  type TimeClass,
+  type TimeControl,
 } from '@sparring/shared';
 import type { z } from 'zod';
 import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
@@ -31,7 +38,13 @@ import { hashToken } from '../players/repo.js';
 import type { LineEngine } from '../coach/gameCoach.js';
 import type { PitfallAim, PitfallDeps } from '../revenge/pitfalls.js';
 import type { PlayEngine } from './engine.js';
-import { PlaySession, type ChanceLog, type RevengeGoal, type SessionCoachDeps } from './session.js';
+import {
+  PlaySession,
+  type ChanceLog,
+  type ImitateGoal,
+  type RevengeGoal,
+  type SessionCoachDeps,
+} from './session.js';
 import type { SessionOwner, SessionStore } from './store.js';
 
 export interface PlayRoutesOptions {
@@ -51,6 +64,7 @@ export interface PlayRoutesOptions {
   revenge?: Pick<RevengeRepo, 'candidates' | 'target' | 'recordEncounter'> | null;
   /** Common mistakes at the player's level, met in revenge games like their own. */
   pitfalls?: PitfallDeps | null;
+  scouts?: Pick<ScoutStore, 'scout' | 'moves'> | null;
 }
 
 type RevengeAim = { kind: 'mistake'; row: RevengeTargetRow } | { kind: 'pitfall'; aim: PitfallAim };
@@ -164,6 +178,38 @@ function pitfallGoal(
   };
 }
 
+/** Their rating for the game's time class, on the Lichess scale Maia learned from. */
+export function scoutRating(
+  scout: Pick<ScoutRow, 'source' | 'ratings'>,
+  timeControl: TimeControl,
+): number | null {
+  const timeClass = [timeClassOfControl(timeControl) ?? 'rapid', 'rapid', 'blitz'].find(
+    (c) => scout.ratings[c] !== undefined,
+  ) as TimeClass | undefined;
+  if (!timeClass) return null;
+  const rating = scout.ratings[timeClass]!;
+  return scout.source === 'lichess' ? rating : toLichess(rating, timeClass);
+}
+
+function imitateGoal(
+  scout: ScoutRow,
+  scouts: Pick<ScoutStore, 'moves'>,
+  timeControl: TimeControl,
+): ImitateGoal | null {
+  const style = scout.style as ScoutStyle | null;
+  if (scout.status !== 'ready' || style?.version !== 1) return null;
+  return {
+    view: {
+      source: scout.source,
+      username: scout.username,
+      displayName: scout.displayName ?? scout.username,
+    },
+    style: { aggression: style.aggression, tradeTendency: style.tradeTendency, clock: style.clock },
+    rating: scoutRating(scout, timeControl),
+    tree: (color, position) => scouts.moves(scout.id, color, position),
+  };
+}
+
 function sanOf(fen: string, uci: string): string {
   try {
     return new Chess(fen).move(parseUci(uci)).san;
@@ -234,7 +280,7 @@ function chanceLog(
 
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach, chances, revenge, pitfalls },
+  { engine, store, coach, chances, revenge, pitfalls, scouts },
 ) => {
   const playerOf = async (token: string | undefined) => {
     if (!token || !chances) return null;
@@ -311,6 +357,20 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     }
   };
 
+  const findImitation = async (
+    start: ImitateStart,
+    timeControl: TimeControl,
+  ): Promise<ImitateGoal | null> => {
+    if (!scouts) return null;
+    try {
+      const scout = await scouts.scout(start.scoutId);
+      return scout && imitateGoal(scout, scouts, timeControl);
+    } catch (error) {
+      app.log.warn({ err: error }, 'could not read the scouted player');
+      return null;
+    }
+  };
+
   app.addHook('onClose', () => store.clear());
 
   app.get('/ws/play', { websocket: true }, (socket, request) => {
@@ -341,15 +401,17 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
       const attempt = ++starts;
       const playerId = await playerOf(message.token);
-      const [choice, playerRating, target] = await Promise.all([
+      const [choice, playerRating, target, imitate] = await Promise.all([
         playerId && message.opportunity && message.opportunity !== 'off'
           ? choiceFor(playerId)
           : null,
         playerId ? ratingFor(playerId, message.timeControl) : null,
         playerId && message.revenge ? findAim(playerId, message.revenge) : null,
+        message.imitate ? findImitation(message.imitate, message.timeControl) : null,
       ]);
       if (closed || attempt !== starts) return;
       if (message.revenge && !target) return send({ type: 'error', code: 'revenge-unavailable' });
+      if (message.imitate && !imitate) return send({ type: 'error', code: 'imitate-unavailable' });
       const jump =
         !target || !message.revenge?.jump
           ? null
@@ -364,7 +426,9 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       }
       if (store.full) return send({ type: 'error', code: 'busy' });
       let sessionId = '';
-      const session = PlaySession.create(jump ? { ...message, ...jump } : message, {
+      // Maia plays the scouted player; Stockfish has no style to lean.
+      const options = imitate ? { ...message, personality: 'human' as const } : message;
+      const session = PlaySession.create(jump ? { ...options, ...jump } : options, {
         engine,
         coach: coach && { ...coach, subject: request.ip },
         chances:
@@ -381,6 +445,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
               ? pitfalls &&
                 pitfallGoal(target.aim, pitfalls.record, playerId, () => sessionId, app.log)
               : revenge && revengeGoal(target.row, revenge, playerId, () => sessionId, app.log),
+        imitate,
       });
       if (typeof session === 'string') return send({ type: 'error', code: session });
       sessionId = session.id;

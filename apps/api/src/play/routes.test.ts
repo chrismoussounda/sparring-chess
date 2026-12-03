@@ -1,5 +1,5 @@
 import type { Opportunity } from '@sparring/coach';
-import type { OfferedOpportunity, RevengeTargetRow } from '@sparring/db';
+import type { OfferedOpportunity, RevengeTargetRow, ScoutRow } from '@sparring/db';
 import { toLichess, type PlayerProfile, type ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,8 @@ import WebSocket from 'ws';
 import { buildApp, type AppDeps } from '../app.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import type { PitfallAim, PlayerPitfalls } from '../revenge/pitfalls.js';
-import type { PlayEngine } from './engine.js';
+import type { PlayEngine, PlayRequest } from './engine.js';
+import { scoutRating } from './routes.js';
 import { SessionStore } from './store.js';
 
 type ChancesRepo = NonNullable<AppDeps['chances']>['repo'];
@@ -32,6 +33,7 @@ async function connect(
   chances: AppDeps['chances'] = null,
   revenge: AppDeps['revenge'] = null,
   pitfalls: AppDeps['pitfalls'] = null,
+  scouts: AppDeps['scouts'] = null,
 ) {
   const app = await buildApp({
     webOrigin: 'http://localhost:5173',
@@ -42,6 +44,7 @@ async function connect(
     chances,
     revenge,
     pitfalls,
+    scouts,
   });
   const address = await app.listen({ host: '127.0.0.1', port: 0 });
   close = () => app.close();
@@ -662,6 +665,92 @@ describe('WS /ws/play', () => {
         expect(await client.next()).toEqual({ type: 'error', code: 'revenge-unavailable' });
         client.ws.terminate();
       });
+    });
+  });
+
+  describe('imitate games', () => {
+    const scoutId = '00000000-0000-4000-8000-0000000000a1';
+    const scout = {
+      id: scoutId,
+      source: 'chesscom',
+      username: 'eurickjr',
+      displayName: 'Eurickjr',
+      depth: 'deep',
+      status: 'ready',
+      error: null,
+      ratings: { blitz: 596, rapid: 948 },
+      games: 300,
+      style: { version: 1, aggression: 0.4, tradeTendency: -0.2, clock: null },
+      report: null,
+      requestedAt: new Date(),
+      builtAt: new Date(),
+    } as ScoutRow;
+    const scoutsOf = (row: ScoutRow | null) => ({
+      scout: vi.fn(async (id: string) => (row?.id === id ? row : null)),
+      moves: vi.fn(async () => []),
+    });
+    const tenMinutes = { initialMs: 600_000, incrementMs: 0 };
+
+    it('plays like the scouted player with Maia at their rating', async () => {
+      const play = vi.fn<PlayEngine['play']>(async () => ({ uci: 'e7e5' }));
+      const scouts = scoutsOf(scout);
+      const { open } = await connect(
+        { ...engine, play },
+        new SessionStore(),
+        null,
+        null,
+        null,
+        scouts,
+      );
+      const client = await open();
+      client.send({ ...start, timeControl: tenMinutes, imitate: { scoutId } });
+      expect(await client.next()).toMatchObject({
+        type: 'game.started',
+        game: {
+          personality: 'human',
+          imitate: { source: 'chesscom', username: 'eurickjr', displayName: 'Eurickjr' },
+        },
+      });
+      client.send({ type: 'move', uci: 'e2e4' });
+      await client.next();
+      expect(await client.next()).toMatchObject({ type: 'engine.move', uci: 'e7e5' });
+      const request = play.mock.calls[0]![1] as PlayRequest;
+      expect(request.personality).toBe('human');
+      expect(request.imitate).toMatchObject({
+        style: { aggression: 0.4, tradeTendency: -0.2 },
+        rating: toLichess(948, 'rapid'),
+      });
+      await request.imitate!.tree('key');
+      expect(scouts.moves).toHaveBeenCalledWith(scoutId, 'black', 'key');
+      client.ws.terminate();
+    });
+
+    it('reports an unknown or unfinished scout as unavailable', async () => {
+      const analysing = { ...scout, status: 'analysing' } as ScoutRow;
+      for (const scouts of [null, scoutsOf(null), scoutsOf(analysing)]) {
+        const { open, sessions } = await connect(
+          engine,
+          new SessionStore(),
+          null,
+          null,
+          null,
+          scouts,
+        );
+        const client = await open();
+        client.send({ ...start, imitate: { scoutId } });
+        expect(await client.next()).toEqual({ type: 'error', code: 'imitate-unavailable' });
+        expect(sessions.size).toBe(0);
+        client.ws.terminate();
+        await close?.();
+      }
+    });
+
+    it("reads their rating for the game's time class on the Lichess scale", () => {
+      const blitz = { initialMs: 180_000, incrementMs: 2000 };
+      expect(scoutRating(scout, blitz)).toBe(toLichess(596, 'blitz'));
+      expect(scoutRating(scout, null)).toBe(toLichess(948, 'rapid'));
+      expect(scoutRating({ source: 'lichess', ratings: { blitz: 1394 } }, null)).toBe(1394);
+      expect(scoutRating({ source: 'lichess', ratings: {} }, blitz)).toBeNull();
     });
   });
 });

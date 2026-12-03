@@ -361,7 +361,7 @@ describe('poolEngine imitation', () => {
     const tree = vi.fn(async () => [{ uci: 'c7c5', white: 2, draws: 0, black: 3 }]);
     const move = await poolEngine(pool).play(FEN_AFTER_E4, {
       ...request('human'),
-      imitate: { tree, style },
+      imitate: { tree, style, rating: null },
     });
     expect(move).toEqual({ uci: 'c7c5', tree: true });
     expect(tree).toHaveBeenCalledWith('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -');
@@ -377,8 +377,18 @@ describe('poolEngine imitation', () => {
     const play = (imitate?: PlayRequest['imitate']) =>
       poolEngine(pool, { maia, random: () => 0.3 }).play(fen, { ...request('human'), imitate });
     expect(await play()).toEqual({ uci: 'd2d4' });
-    expect(await play({ tree, style: { aggression: 1, tradeTendency: 1 } })).toEqual({
+    expect(await play({ tree, style: { aggression: 1, tradeTendency: 1 }, rating: null })).toEqual({
       uci: 'f3e5',
     });
+  });
+
+  it("gives Maia the scouted player's own rating", async () => {
+    const { pool } = fakePool();
+    const maia = fakeMaia(async () => [{ moves: { e7e5: 1 }, wdl: [300, 400, 300], after: {} }]);
+    await poolEngine(pool, { maia }).play(FEN_AFTER_E4, {
+      ...request('human'),
+      imitate: { tree: async () => [], style, rating: 1650 },
+    });
+    expect(maia.policy).toHaveBeenCalledWith([expect.objectContaining({ eloSelf: 1650 })]);
   });
 });

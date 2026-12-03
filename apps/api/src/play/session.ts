@@ -3,6 +3,7 @@ import type { gameStartSchema } from '@sparring/shared';
 import {
   gameStatus,
   hasMatingMaterial,
+  imitateThinkTime,
   isValidFen,
   parseUci,
   positionDistance,
@@ -23,9 +24,11 @@ import {
   type RevengeOutcome,
   type RevengeTarget,
   type RevengeView,
+  type ScoutStyle,
   type ServerMessage,
   type Side,
   type TimeControl,
+  type TreeMove,
 } from '@sparring/shared';
 import {
   tookOpportunity,
@@ -43,7 +46,7 @@ import type { PlayEngine, SteerSource } from './engine.js';
 
 export type StartOptions = Omit<
   z.output<typeof gameStartSchema>,
-  'type' | 'coach' | 'opportunity' | 'opportunityLevel' | 'token' | 'revenge'
+  'type' | 'coach' | 'opportunity' | 'opportunityLevel' | 'token' | 'revenge' | 'imitate'
 > & {
   coach?: CoachSettings;
   opportunity?: OpportunityMode;
@@ -120,6 +123,15 @@ export const MAX_LAG_MS = 1000;
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+export interface ImitateGoal {
+  view: NonNullable<GameSnapshot['imitate']>;
+  style: Pick<ScoutStyle, 'aggression' | 'tradeTendency' | 'clock'>;
+  /** Their Lichess-scale rating for the game's time class. */
+  rating: number | null;
+  /** Their moves from a position when they had this colour. */
+  tree(color: Side, position: string): Promise<TreeMove[]>;
+}
+
 export interface SessionCoachDeps {
   service: Coach;
   engine: LineEngine;
@@ -138,6 +150,7 @@ export interface SessionDeps {
   /** A known player's own Lichess-scale rating, for Maia. */
   playerRating?: number | null;
   revenge?: RevengeGoal | null;
+  imitate?: ImitateGoal | null;
 }
 
 export class PlaySession {
@@ -181,6 +194,7 @@ export class PlaySession {
     private readonly chanceChoice: OpportunityChoice | null,
     private readonly playerRating: number | null,
     revenge: RevengeGoal | null,
+    private readonly imitate: ImitateGoal | null,
   ) {
     this.log = chances?.(this.id) ?? null;
     this.revenge = revenge;
@@ -254,6 +268,7 @@ export class PlaySession {
       deps.chanceChoice ?? null,
       deps.playerRating ?? null,
       deps.revenge ?? null,
+      deps.imitate ?? null,
     );
   }
 
@@ -325,6 +340,7 @@ export class PlaySession {
       over: this.over,
       ...(this.standIn && { standIn: true }),
       revenge: this.revengeView && { ...this.revengeView },
+      imitate: this.imitate && { ...this.imitate.view },
       ...(this.coach?.snapshot() ?? { coach: this.coachSettings, reviews: [], comments: [] }),
     };
   }
@@ -481,17 +497,42 @@ export class PlaySession {
     this.send({ type: 'game.over', over, clocks: this.clockSnapshot() });
   }
 
+  /** A scouted player takes their own usual time for the phase, held to what their clock allows. */
+  private thinkTime(side: Side, fen: string): number {
+    const remainingMs = this.clockSnapshot()?.[side] ?? null;
+    if (this.imitate && this.options.timeControl && remainingMs !== null) {
+      const usual = imitateThinkTime(
+        this.imitate.style.clock,
+        fen,
+        this.moves.length,
+        this.options.timeControl.initialMs,
+        this.random,
+      );
+      const most = remainingMs / 8;
+      if (usual !== null) return Math.round(Math.min(Math.max(usual, Math.min(250, most)), most));
+    }
+    return engineThinkTime({
+      timeControl: this.options.timeControl,
+      remainingMs,
+      ply: this.gamePlies,
+      random: this.random,
+    });
+  }
+
+  private imitation(goal: ImitateGoal, side: Side) {
+    return {
+      tree: (position: string) => goal.tree(side, position),
+      style: goal.style,
+      rating: goal.rating,
+    };
+  }
+
   private async think(attempt = 0): Promise<void> {
     const generation = ++this.generation;
     this.searchGeneration = generation;
     const side = this.turn;
     const fen = this.chess.fen();
-    const budget = engineThinkTime({
-      timeControl: this.options.timeControl,
-      remainingMs: this.clockSnapshot()?.[side] ?? null,
-      ply: this.gamePlies,
-      random: this.random,
-    });
+    const budget = this.thinkTime(side, fen);
     const started = Date.now();
 
     let uci: string | null;
@@ -517,6 +558,7 @@ export class PlaySession {
             !this.revengeView?.result && {
               steer: { line: this.revenge.line },
             }),
+          ...(this.imitate && { imitate: this.imitation(this.imitate, side) }),
         });
         uci = played?.uci ?? null;
         standIn = played?.standIn ?? false;

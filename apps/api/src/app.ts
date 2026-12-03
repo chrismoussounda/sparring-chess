@@ -28,6 +28,7 @@ export interface AppDeps {
   chances?: PlayRoutesOptions['chances'];
   revenge?: PlayRoutesOptions['revenge'];
   pitfalls?: PlayRoutesOptions['pitfalls'];
+  scouts?: PlayRoutesOptions['scouts'];
   thinking?: ThinkingDeps | null;
   revengeOverview?: RevengeDeps | null;
 }
@@ -48,6 +49,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     chances: deps.chances ?? null,
     revenge: deps.revenge ?? null,
     pitfalls: deps.pitfalls ?? null,
+    scouts: deps.scouts ?? null,
   });
   await app.register(coachRoutes, { coach: deps.coach ?? null });
   if (deps.players) await app.register(playersRoutes, deps.players);

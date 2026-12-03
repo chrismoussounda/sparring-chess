@@ -47,8 +47,10 @@ export interface PlayRequest {
 
 /** The opponent plays like a scouted player: their opening moves, then Maia leaning to their style. */
 export interface Imitation {
-  tree(fen: string): Promise<TreeMove[]>;
+  tree(position: string): Promise<TreeMove[]>;
   style: Pick<ScoutStyle, 'aggression' | 'tradeTendency'>;
+  /** Their own Lichess-scale rating for the game's time class, for Maia. */
+  rating: number | null;
 }
 
 export interface Steer {
@@ -230,7 +232,7 @@ export function poolEngine(
     if (personality === 'human' && maia) {
       try {
         // Maia-3 learned from Lichess games, whose ratings run higher than chess.com's.
-        const rating = toLichess(elo, timeClassOfControl(timeControl));
+        const rating = imitate?.rating ?? toLichess(elo, timeClassOfControl(timeControl));
         const [policy] = await maia.policy([
           { fen: startFen, moves, eloSelf: rating, eloOppo: playerRating ?? rating },
         ]);
