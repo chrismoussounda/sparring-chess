@@ -30,7 +30,24 @@ export async function requeueIfPending(
 
 export interface EndgameScansOptions extends EndgameScanDeps {
   redisUrl: string;
-  log: () => FastifyBaseLogger;
+  log: FastifyBaseLogger;
+}
+
+export function scanEvents(
+  store: EndgameScanDeps['store'],
+  enqueue: (playerId: string) => Promise<void>,
+  log: FastifyBaseLogger,
+) {
+  return {
+    completed: (playerId: string, result: EndgameScanResult) => {
+      if (result.found > 0) log.info({ playerId, ...result }, 'endgames scanned');
+      requeueIfPending(store, playerId, enqueue).catch((err: unknown) =>
+        log.error({ err, playerId }, 'could not queue the endgame scan'),
+      );
+    },
+    failed: (playerId: string | undefined, err: Error) =>
+      log.warn({ err, playerId }, 'the endgame scan failed'),
+  };
 }
 
 /**
@@ -49,17 +66,9 @@ export function startEndgameScans({ redisUrl, log, ...deps }: EndgameScansOption
     (job) => runEndgameScan(deps, job.data.playerId),
     { connection, concurrency: 1, maxStalledCount: 10 },
   );
-  worker.on('completed', (job, result) => {
-    if (result.found > 0) {
-      log().info({ playerId: job.data.playerId, ...result }, 'endgames scanned');
-    }
-    requeueIfPending(deps.store, job.data.playerId, enqueue).catch((err: unknown) =>
-      log().error({ err, playerId: job.data.playerId }, 'could not queue the endgame scan'),
-    );
-  });
-  worker.on('failed', (job, err) =>
-    log().warn({ err, playerId: job?.data.playerId }, 'the endgame scan failed'),
-  );
+  const events = scanEvents(deps.store, enqueue, log);
+  worker.on('completed', (job, result) => events.completed(job.data.playerId, result));
+  worker.on('failed', (job, err) => events.failed(job?.data.playerId, err));
 
   return {
     enqueue,

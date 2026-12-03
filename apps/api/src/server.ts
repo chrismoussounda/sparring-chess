@@ -96,13 +96,6 @@ const tablebase = new Tablebase({
 
 const batchTablebase =
   pool && syzygy.SyzygyPath ? localTablebase(pool, syzygy.SyzygyPath, 'batch') : null;
-const endgameScans = startEndgameScans({
-  redisUrl: config.REDIS_URL,
-  store: endgameScanStore(db),
-  // The local files answer up to 5 pieces without spending the Lichess rate limit.
-  probe: localThenLichess(batchTablebase, (fen) => tablebase.probe(fen, { priority: 'low' })),
-  log: () => app.log,
-});
 
 const pitfallStore = pitfallRepo(db);
 const pitfalls: PitfallDeps = {
@@ -224,6 +217,15 @@ const app = await buildApp(
     },
   },
 );
+
+// Started once the app exists: its jobs log through it.
+const endgameScans = startEndgameScans({
+  redisUrl: config.REDIS_URL,
+  store: endgameScanStore(db),
+  // The local files answer up to 5 pieces without spending the Lichess rate limit.
+  probe: localThenLichess(batchTablebase, (fen) => tablebase.probe(fen, { priority: 'low' })),
+  log: app.log,
+});
 
 if (!coachModel) {
   app.log.warn(

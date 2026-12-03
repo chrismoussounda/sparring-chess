@@ -8,9 +8,10 @@ import type {
 } from '@sparring/db';
 import { EnginePool, syzygyOptions } from '@sparring/engine';
 import type { TablebaseCategory, TablebasePosition } from '@sparring/shared';
+import type { FastifyBaseLogger } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { localTablebase } from '../tablebase/local.js';
-import { EndgameScanIncomplete, requeueIfPending, runEndgameScan } from './queue.js';
+import { EndgameScanIncomplete, requeueIfPending, runEndgameScan, scanEvents } from './queue.js';
 import { judgeEndgameMove, scanEndgames, SCAN_GAMES_PER_JOB } from './scan.js';
 
 const PAWN_RACE = '4k3/6KP/8/8/8/8/7p/8 w - - 0 1';
@@ -264,5 +265,29 @@ describe.skipIf(!existsSync(binary) || !tablebases.SyzygyPath)('with the Syzygy 
       after: 'draw',
       best: 'h7h8q',
     });
+  });
+});
+
+describe('scanEvents', () => {
+  const logger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() });
+
+  it('logs through the logger it is given and queues the games still waiting', async () => {
+    const { store } = fakeStore([game('g1')], {});
+    const enqueue = vi.fn(async () => undefined);
+    const log = logger();
+    const events = scanEvents(store, enqueue, log as unknown as FastifyBaseLogger);
+
+    events.completed('p1', { scanned: 3, found: 2, failed: 0 });
+    expect(log.info).toHaveBeenCalledWith(
+      { playerId: 'p1', scanned: 3, found: 2, failed: 0 },
+      'endgames scanned',
+    );
+    await vi.waitFor(() => expect(enqueue).toHaveBeenCalledWith('p1'));
+
+    events.failed('p1', new Error('probe failed'));
+    expect(log.warn).toHaveBeenCalledWith(
+      { err: expect.any(Error), playerId: 'p1' },
+      'the endgame scan failed',
+    );
   });
 });
