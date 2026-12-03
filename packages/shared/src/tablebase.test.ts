@@ -98,6 +98,23 @@ describe('bestTablebaseMove', () => {
     expect(bestTablebaseMove(position(moves))?.uci).toBe('c');
   });
 
+  it('promotes to a queen when an underpromotion wins as fast', () => {
+    const moves = [
+      move('h7h8r', { category: 'win' }),
+      move('h7h8q', { category: 'win' }),
+      move('g7g8', { category: 'draw' }),
+    ];
+    expect(bestTablebaseMove(position(moves))?.uci).toBe('h7h8q');
+    expect(
+      bestTablebaseMove(
+        position([
+          move('h7h8n', { category: 'win', dtm: 5 }),
+          move('h7h8q', { category: 'win', dtm: 9 }),
+        ]),
+      )?.uci,
+    ).toBe('h7h8n');
+  });
+
   it('keeps the tablebase order between draws and finds nothing without moves', () => {
     expect(
       bestTablebaseMove(position([move('a', {}), move('b', {}), move('c', { category: 'loss' })]))

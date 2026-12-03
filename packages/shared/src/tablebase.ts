@@ -88,7 +88,8 @@ export function pieceCount(fen: string): number {
 
 /**
  * The reply a perfect defender or attacker plays: the best result first, then the fastest mate
- * when winning and the longest resistance when losing. Draws keep the tablebase's own order.
+ * when winning and the longest resistance when losing, a queen before an equal underpromotion.
+ * Draws otherwise keep the tablebase's own order.
  */
 export function bestTablebaseMove(position: TablebasePosition): TablebaseMove | null {
   let best: TablebaseMove | null = null;
@@ -98,14 +99,22 @@ export function bestTablebaseMove(position: TablebasePosition): TablebaseMove | 
   return best;
 }
 
+const underpromotes = (move: TablebaseMove) => move.uci.length === 5 && !move.uci.endsWith('q');
+
 function compareMoves(a: TablebaseMove, b: TablebaseMove): number {
   if (a.checkmate !== b.checkmate) return a.checkmate ? -1 : 1;
   const rank = RANK[b.category] - RANK[a.category];
   if (rank !== 0) return rank;
   const outcome = tablebaseOutcome(a.category);
-  if (outcome === 'draw') return 0;
   const distance = (m: TablebaseMove) => Math.abs(m.dtm ?? m.dtz ?? 0);
-  return outcome === 'win' ? distance(a) - distance(b) : distance(b) - distance(a);
+  const closer =
+    outcome === 'draw'
+      ? 0
+      : outcome === 'win'
+        ? distance(a) - distance(b)
+        : distance(b) - distance(a);
+  // The local files give no distance outside mates, so a rook promotion can tie with the queen.
+  return closer || Number(underpromotes(a)) - Number(underpromotes(b));
 }
 
 export const tablebaseQuerySchema = z.object({
