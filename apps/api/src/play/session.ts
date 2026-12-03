@@ -140,8 +140,17 @@ export interface SessionCoachDeps {
   human?: HumanModel | null;
 }
 
+export interface EndedGame {
+  sessionId: string;
+  over: GameOver;
+  color: Side;
+  /** Moves played in this game, without the ones it started from. */
+  plies: number;
+}
+
 export interface SessionDeps {
   engine: PlayEngine;
+  ended?: ((game: EndedGame) => void) | null;
   random?: () => number;
   coach?: SessionCoachDeps | null;
   chances?: ((sessionId: string) => ChanceLog) | null;
@@ -195,6 +204,7 @@ export class PlaySession {
     private readonly playerRating: number | null,
     revenge: RevengeGoal | null,
     private readonly imitate: ImitateGoal | null,
+    private readonly ended: ((game: EndedGame) => void) | null,
   ) {
     this.log = chances?.(this.id) ?? null;
     this.revenge = revenge;
@@ -269,6 +279,7 @@ export class PlaySession {
       deps.playerRating ?? null,
       deps.revenge ?? null,
       deps.imitate ?? null,
+      deps.ended ?? null,
     );
   }
 
@@ -495,6 +506,7 @@ export class PlaySession {
     this.generation++;
     clearTimeout(this.flagTimer);
     this.send({ type: 'game.over', over, clocks: this.clockSnapshot() });
+    this.ended?.({ sessionId: this.id, over, color: this.color, plies: this.gamePlies });
   }
 
   /** A scouted player takes their own usual time for the phase, held to what their clock allows. */

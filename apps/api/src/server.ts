@@ -11,6 +11,7 @@ import {
   positionIndex,
   repertoireRepo,
   thinkingRepo,
+  trainingRepo,
 } from '@sparring/db';
 import { EnginePool, Maia3Client } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
@@ -37,6 +38,7 @@ const players = playerRepo(db);
 const games = gameRepo(db);
 const opportunities = opportunityRepo(db);
 const revenge = revengeRepo(db);
+const training = trainingRepo(db);
 const scouts = scoutStore(db);
 
 let pool: EnginePool | null = null;
@@ -165,6 +167,7 @@ const app = await buildApp(
     revenge,
     pitfalls,
     scouts,
+    training,
     revengeOverview: { repo: revenge, players, pitfalls },
     thinking: { repo: thinkingRepo(db), players },
     scouting: {

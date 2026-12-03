@@ -8,6 +8,7 @@ import type {
   RevengeTargetRow,
   ScoutRow,
   ScoutStore,
+  TrainingRepo,
 } from '@sparring/db';
 import {
   automaticPitfall,
@@ -29,6 +30,8 @@ import {
   type MistakeTarget,
   type ServerMessage,
   type TimeControl,
+  type GameOver,
+  type Side,
 } from '@sparring/shared';
 import type { z } from 'zod';
 import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
@@ -64,6 +67,8 @@ export interface PlayRoutesOptions {
   /** Common mistakes at the player's level, met in revenge games like their own. */
   pitfalls?: PitfallDeps | null;
   scouts?: Pick<ScoutStore, 'scout' | 'moves'> | null;
+  /** Finished games of known players count toward their daily plan. */
+  training?: Pick<TrainingRepo, 'recordBotGame'> | null;
 }
 
 type RevengeAim = { kind: 'mistake'; row: RevengeTargetRow } | { kind: 'pitfall'; aim: PitfallAim };
@@ -265,9 +270,16 @@ function chanceLog(
   };
 }
 
+const playerResult = (over: GameOver, color: Side) =>
+  over.result === '1/2-1/2'
+    ? 'draw'
+    : (over.result === '1-0') === (color === 'white')
+      ? 'win'
+      : 'loss';
+
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach, chances, revenge, pitfalls, scouts },
+  { engine, store, coach, chances, revenge, pitfalls, scouts, training },
 ) => {
   const playerOf = async (token: string | undefined) => {
     if (!token || !chances) return null;
@@ -433,6 +445,21 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
                 pitfallGoal(target.aim, pitfalls.record, playerId, () => sessionId, app.log)
               : revenge && revengeGoal(target.row, revenge, playerId, () => sessionId, app.log),
         imitate,
+        ended:
+          training && playerId
+            ? (game) =>
+                void training
+                  .recordBotGame(playerId, {
+                    sessionId: game.sessionId,
+                    result: playerResult(game.over, game.color),
+                    reason: game.over.reason,
+                    plies: game.plies,
+                    revenge: !!target,
+                    opportunity: !!choice,
+                    imitate: !!imitate,
+                  })
+                  .catch((err: unknown) => app.log.warn({ err }, 'bot game not recorded'))
+            : null,
       });
       if (typeof session === 'string') return send({ type: 'error', code: session });
       sessionId = session.id;

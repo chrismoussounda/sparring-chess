@@ -33,6 +33,7 @@ async function connect(
   revenge: AppDeps['revenge'] = null,
   pitfalls: AppDeps['pitfalls'] = null,
   scouts: AppDeps['scouts'] = null,
+  training: AppDeps['training'] = null,
 ) {
   const app = await buildApp({
     webOrigin: 'http://localhost:5173',
@@ -44,6 +45,7 @@ async function connect(
     revenge,
     pitfalls,
     scouts,
+    training,
   });
   const address = await app.listen({ host: '127.0.0.1', port: 0 });
   close = () => app.close();
@@ -251,6 +253,54 @@ describe('WS /ws/play', () => {
     expect(rating).toHaveBeenCalledWith('p1', null);
     expect(play.mock.calls[0]?.[1].playerRating).toBe(toLichess(900, 'blitz'));
     client.ws.terminate();
+  });
+
+  it("records a known player's finished game for their daily plan", async () => {
+    const players = memoryPlayerRepo();
+    await players.addToken('p1', hashToken('secret'));
+    const recordBotGame = vi.fn(async () => {});
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history: async () => [],
+    };
+    const { open } = await connect(
+      engine,
+      new SessionStore(),
+      { players, repo, profile: async () => null },
+      null,
+      null,
+      null,
+      { recordBotGame },
+    );
+    const client = await open();
+    client.send({ ...start, moves: ['d2d4', 'd7d5'], token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    while ((await client.next()).type !== 'engine.move');
+    client.send({ type: 'resign' });
+    while ((await client.next()).type !== 'game.over');
+    await vi.waitFor(() => expect(recordBotGame).toHaveBeenCalledOnce());
+    expect(recordBotGame).toHaveBeenCalledWith('p1', {
+      sessionId: expect.any(String),
+      result: 'loss',
+      reason: 'resign',
+      plies: 2,
+      revenge: false,
+      opportunity: false,
+      imitate: false,
+    });
+
+    const guest = await open();
+    guest.send(start);
+    await guest.next();
+    guest.send({ type: 'resign' });
+    while ((await guest.next()).type !== 'game.over');
+    expect(recordBotGame).toHaveBeenCalledOnce();
+    client.ws.terminate();
+    guest.ws.terminate();
   });
 
   it('keeps only the latest game when starts overlap or the socket closes first', async () => {
