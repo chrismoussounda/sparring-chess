@@ -30,12 +30,14 @@ const { db, ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
 const redis = new Redis(config.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
 const syncQueue = new Queue(QUEUES.sync, { connection: { url: config.REDIS_URL } });
 const analysisQueue = new Queue(QUEUES.analysis, { connection: { url: config.REDIS_URL } });
+const scoutQueue = new Queue(QUEUES.scout, { connection: { url: config.REDIS_URL } });
 // One queued job per player; removing finished jobs frees the id for the next one.
 const once = { removeOnComplete: true, removeOnFail: true };
 const players = playerRepo(db);
 const games = gameRepo(db);
 const opportunities = opportunityRepo(db);
 const revenge = revengeRepo(db);
+const scouts = scoutStore(db);
 
 let pool: EnginePool | null = null;
 let engineError: unknown = null;
@@ -162,9 +164,19 @@ const app = await buildApp(
     },
     revenge,
     pitfalls,
-    scouts: scoutStore(db),
+    scouts,
     revengeOverview: { repo: revenge, players, pitfalls },
     thinking: { repo: thinkingRepo(db), players },
+    scouting: {
+      store: scouts,
+      players,
+      jobs: {
+        scout: async (scoutId, action) => {
+          const name = action === 'fetch' ? 'scout-fetch' : 'scout-analyse';
+          await scoutQueue.add(name, { scoutId }, { jobId: `${name}-${scoutId}`, ...once });
+        },
+      },
+    },
   },
   {
     logger: {
@@ -191,7 +203,7 @@ async function shutdown(signal: string) {
   app.log.info({ signal }, 'shutting down');
   await app.close();
   await pool?.close();
-  await Promise.all([syncQueue.close(), analysisQueue.close()]);
+  await Promise.all([syncQueue.close(), analysisQueue.close(), scoutQueue.close()]);
   redis.disconnect();
   await closeDb();
   process.exit(0);
