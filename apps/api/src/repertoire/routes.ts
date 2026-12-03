@@ -35,7 +35,8 @@ import {
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { ExplorerError, type LichessExplorer } from '../explorer/lichess.js';
+import type { LichessExplorer } from '../explorer/lichess.js';
+import { LichessError } from '../lichess/queue.js';
 import { tokenPlayer } from '../players/routes.js';
 
 export interface RepertoireDeps {
@@ -331,7 +332,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
         explorer.position({ db: 'lichess', fen: `${position} 0 1`, rating: query.data.rating }),
       );
     } catch (err) {
-      if (!(err instanceof ExplorerError)) throw err;
+      if (!(err instanceof LichessError)) throw err;
       return reply.code(err.status).send({ error: err.message });
     }
   });

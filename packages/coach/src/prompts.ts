@@ -1,4 +1,11 @@
-import { type CoachTone, type Language, localSan, type Score, START_FEN } from '@sparring/shared';
+import {
+  type CoachTone,
+  isTablebaseScore,
+  type Language,
+  localSan,
+  type Score,
+  START_FEN,
+} from '@sparring/shared';
 import type { PlacedPiece } from '@sparring/tactics';
 import type { HumanSuggestion } from './human.js';
 import type { MoveReport } from './report.js';
@@ -110,6 +117,7 @@ const LABELS = {
     opening: 'Opening',
     none: 'none',
     mate: (n: number) => (n > 0 ? `forced mate in ${n}` : `gets mated in ${-n}`),
+    tablebase: (win: boolean) => (win ? 'won (endgame tablebase)' : 'lost (endgame tablebase)'),
     grades: {
       brilliant: 'brilliant',
       best: 'best',
@@ -162,6 +170,8 @@ const LABELS = {
     opening: 'Ouverture',
     none: 'aucune',
     mate: (n: number) => (n > 0 ? `mat forcé en ${n}` : `se fait mater en ${-n}`),
+    tablebase: (win: boolean) =>
+      win ? 'gagnant (tables de finales)' : 'perdant (tables de finales)',
     grades: {
       brilliant: 'brillant',
       best: 'meilleur coup',
@@ -176,6 +186,7 @@ const LABELS = {
 
 export function formatScore(score: Score, lang: Language): string {
   if ('mate' in score) return LABELS[lang].mate(score.mate);
+  if (isTablebaseScore(score)) return LABELS[lang].tablebase(score.cp > 0);
   const pawns = (score.cp / 100).toFixed(1);
   return score.cp > 0 ? `+${pawns}` : pawns;
 }
@@ -292,6 +303,7 @@ const ASK = {
     task: 'Answer the question in at most 4 short sentences, using only these facts and lines. If the facts do not answer it, say so honestly.',
     equal: 'equal',
     mate: (side: string, n: number) => `${side} mates in ${n}`,
+    tablebase: (side: string) => `${side} wins (endgame tablebase)`,
   },
   fr: {
     history: 'Derniers coups',
@@ -309,6 +321,7 @@ const ASK = {
     task: 'Réponds à la question en 4 phrases courtes au plus, avec seulement ces faits et ces variantes. Si les faits ne permettent pas de répondre, dis-le honnêtement.',
     equal: 'égalité',
     mate: (side: string, n: number) => `les ${side} matent en ${n}`,
+    tablebase: (side: string) => `les ${side} gagnent (tables de finales)`,
   },
 } as const;
 
@@ -324,6 +337,7 @@ function sideScore(score: Score, mover: 'white' | 'black', lang: Language): stri
   if ('mate' in score) {
     return a.mate(SIDES[lang][score.mate > 0 ? mover : other], Math.abs(score.mate));
   }
+  if (isTablebaseScore(score)) return a.tablebase(SIDES[lang][score.cp > 0 ? mover : other]);
   const pawns = (Math.abs(score.cp) / 100).toFixed(1);
   if (Number(pawns) === 0) return a.equal;
   const ahead = SIDES[lang][score.cp > 0 ? mover : other];

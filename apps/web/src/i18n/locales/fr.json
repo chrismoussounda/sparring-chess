@@ -9,7 +9,8 @@
     "forget": "Utiliser un autre pseudo",
     "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?",
     "openings": "Mes ouvertures",
-    "puzzles": "Exercices"
+    "puzzles": "Exercices",
+    "endgames": "Finales"
   },
   "server": {
     "status": "Serveur : {{status}}",
@@ -1229,6 +1230,8 @@
       "drill_other": "Révise {{count}} coups de tes ouvertures avec les {{color}}",
       "puzzles_one": "Résous {{count}} exercice",
       "puzzles_other": "Résous {{count}} exercices",
+      "endgames_one": "Travaille {{count}} finale",
+      "endgames_other": "Travaille {{count}} finales",
       "revenge": "Joue une partie qui ramène une de tes erreurs",
       "game": "Joue une partie contre le robot, avec des occasions à saisir",
       "gameTheme": "Joue une partie contre le robot et guette les occasions ({{theme}})",
@@ -1346,5 +1349,72 @@
       "blunders": "Gaffes"
     },
     "record": "{{wins}} V · {{draws}} N · {{losses}} D"
+  },
+  "endgames": {
+    "title": "Finales",
+    "intro": "Joue les finales essentielles contre une défense qui ne se trompe jamais : les tables de finales connaissent le résultat de chaque coup.",
+    "loading": "Chargement de tes finales…",
+    "failed": "Impossible de charger tes finales.",
+    "home": "Accueil",
+    "own": "Tirées de tes parties",
+    "ownIntro": "Des positions où ton coup a laissé filer un gain ou une nulle. Rejoue-les jusqu’à garder le résultat.",
+    "ownItem": "Contre {{opponent}}, {{date}}",
+    "ownTitle": "Ta partie contre {{opponent}} ({{date}})",
+    "threw": {
+      "win-draw": "Tu étais gagnant ; ton coup n’a donné que la nulle.",
+      "win-loss": "Tu étais gagnant ; ton coup a perdu.",
+      "draw-loss": "Tu pouvais faire nulle ; ton coup a perdu."
+    },
+    "holdGoal": {
+      "win_one": "Garde le gain pendant {{count}} coup.",
+      "win_other": "Garde le gain pendant {{count}} coups.",
+      "draw_one": "Tiens la nulle pendant {{count}} coup.",
+      "draw_other": "Tiens la nulle pendant {{count}} coups."
+    },
+    "inGame": "Dans la partie, tu avais joué {{move}}.",
+    "chapters": {
+      "mates": "Mats élémentaires",
+      "pawns": "Roi et pions",
+      "queens": "Finales de dame",
+      "rooks": "Finales de tour",
+      "minors": "Pièces mineures"
+    },
+    "lessonState": {
+      "done": "Réussie",
+      "due": "À revoir",
+      "tried": "Pas finie"
+    },
+    "youPlay": {
+      "white": "Tu joues les Blancs contre une défense parfaite.",
+      "black": "Tu joues les Noirs contre une défense parfaite."
+    },
+    "yourMove": "À toi de jouer.",
+    "judging": "Vérification dans les tables…",
+    "defending": "La défense répond…",
+    "error": "Les tables de finales sont injoignables pour le moment.",
+    "retry": "Réessayer",
+    "wrong": "{{move}} {{result}}.",
+    "result": {
+      "draw": "ne mène qu’à la nulle",
+      "loss": "perd"
+    },
+    "best": "Le meilleur coup était {{move}}.",
+    "done": {
+      "mate": "Échec et mat : leçon réussie.",
+      "promote": "Promotion : le gain est acquis.",
+      "bare-king": "Il ne reste que le roi : le gain est acquis.",
+      "hold": "Tu as gardé le résultat jusqu’au bout : bravo."
+    },
+    "doneAfterWrong": "Terminé, après un mauvais coup : cette position reviendra plus tôt.",
+    "nextReview": "Prochaine révision : {{date}}.",
+    "saveFailed": "Cet essai n’a pas pu être enregistré.",
+    "method": "La méthode",
+    "hint": "Montrer le meilleur coup",
+    "takeBack": "Reprendre le coup et continuer",
+    "again": "Recommencer",
+    "next": "Leçon suivante",
+    "all": "Toutes les finales",
+    "showAll": "Les voir toutes ({{count}})",
+    "nextReviewToday": "Elle reviendra plus tard dans la journée."
   }
 }

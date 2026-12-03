@@ -67,6 +67,8 @@ export const games = pgTable(
     /** When the player first opened the game's review. */
     reviewedAt: timestamp({ withTimezone: true }),
     positionsIndexed: boolean().notNull().default(false),
+    endgamesScanned: boolean().notNull().default(false),
+    endgameScanFailures: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -215,7 +217,7 @@ export const puzzleAttempts = pgTable(
     playerId: uuid()
       .notNull()
       .references(() => players.id, { onDelete: 'cascade' }),
-    source: text({ enum: ['mistake', 'lichess', 'opening', 'chance'] }).notNull(),
+    source: text({ enum: ['mistake', 'lichess', 'opening', 'chance', 'endgame'] }).notNull(),
     puzzleId: text().notNull(),
     success: boolean().notNull(),
     timeMs: integer().notNull(),

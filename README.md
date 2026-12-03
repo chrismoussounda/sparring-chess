@@ -28,6 +28,7 @@ cp .env.example .env
 pnpm services:up      # Postgres, Redis and the Maia-3 service in Docker
 pnpm db:migrate
 pnpm engines:download # Stockfish 18 for the server, into .engines/
+pnpm syzygy:download  # optional: Syzygy 3-4-5 endgame tablebases (~940 MB)
 pnpm dev              # web on http://localhost:5173, API on :3000, worker
 ```
 
@@ -40,10 +41,11 @@ pnpm dev              # web on http://localhost:5173, API on :3000, worker
 | `pnpm db:generate`             | Creates a migration from schema changes in `packages/db` |
 | `pnpm db:migrate`              | Applies migrations                                       |
 | `pnpm engines:download`        | Downloads the Stockfish binary used by the API           |
+| `pnpm syzygy:download`         | Downloads the Syzygy 3-4-5 tablebases into `.engines/`   |
 
 ### Engines
 
-Sparring runs Stockfish in two places. The API plays its moves and the worker analyses imported games with native Stockfish 18 (`STOCKFISH_PATH` in `.env`). The browser runs Stockfish 19 compiled to WebAssembly (`stockfish` npm package) for the evaluation bar and hints; Vite serves its files under `/stockfish/` in development and copies them into the build.
+Sparring runs Stockfish in two places. The API plays its moves and the worker analyses imported games with native Stockfish 18 (`STOCKFISH_PATH` in `.env`). Both use the Syzygy 3-4-5 tablebases when `SYZYGY_PATH` holds them, except for the opponent's own moves: a weak opponent should still be able to spoil a won endgame. The browser runs Stockfish 19 compiled to WebAssembly (`stockfish` npm package) for the evaluation bar and hints; Vite serves its files under `/stockfish/` in development and copies them into the build.
 
 The multi-threaded engine needs `SharedArrayBuffer`, which browsers only allow on cross-origin isolated pages. The dev and preview servers already send the two headers below; **any production server must send them too** on every page and asset, or the app falls back to the slower single-threaded engine:
 

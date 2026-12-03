@@ -18,6 +18,7 @@ const counts = (due: number, fresh: number, total = due + fresh) => ({ due, new:
 const inputs = (over: Partial<PlanInputs> = {}): PlanInputs => ({
   drill: { white: counts(0, 0), black: counts(0, 0) },
   mistakesDue: 0,
+  endgames: { waiting: 0, lessonsLeft: 0 },
   weakestTheme: 'fork',
   reviewGame: null,
   ...over,
@@ -52,6 +53,18 @@ describe('buildPlan', () => {
     });
   });
 
+  it('trains the endgames waiting, else one new lesson until the curriculum is done', () => {
+    const endgames = (waiting: number, lessonsLeft: number) =>
+      buildPlan(inputs({ endgames: { waiting, lessonsLeft } })).find((i) => i.kind === 'endgames');
+    expect(endgames(7, 4)).toEqual({ kind: 'endgames', target: 3 });
+    expect(endgames(2, 0)).toEqual({ kind: 'endgames', target: 2 });
+    expect(endgames(0, 4)).toEqual({ kind: 'endgames', target: 1 });
+    expect(endgames(0, 0)).toBeUndefined();
+    expect(
+      buildPlan(inputs({ endgames: { waiting: 1, lessonsLeft: 0 } })).map((i) => i.kind),
+    ).toEqual(['build-repertoire', 'puzzles', 'endgames', 'game']);
+  });
+
   it('reviews the newest unreviewed game, and the items survive the database', () => {
     const plan = buildPlan(
       inputs({
@@ -77,9 +90,10 @@ describe('planProgress', () => {
   );
 
   it('counts each item against its target', () => {
-    const view = planProgress(plan, {
+    const view = planProgress([...plan, { kind: 'endgames', target: 2 }], {
       puzzles: 7,
       drills: 2,
+      endgames: 1,
       games: 1,
       reviewed: [gameId],
       repertoireAdded: 0,
@@ -89,6 +103,7 @@ describe('planProgress', () => {
       ['puzzles', 5, true],
       ['game', 1, true],
       ['review', 1, true],
+      ['endgames', 1, false],
     ]);
   });
 
@@ -102,7 +117,7 @@ describe('planProgress', () => {
       repertoireAdded: 4,
     });
     expect(built).toMatchObject({ progress: 1, done: true });
-    expect(trainingItems({ ...NO_ACTIVITY, repertoireAdded: 4, puzzles: 1 })).toBe(2);
+    expect(trainingItems({ ...NO_ACTIVITY, repertoireAdded: 4, puzzles: 1, endgames: 2 })).toBe(4);
   });
 });
 

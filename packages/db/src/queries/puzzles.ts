@@ -6,6 +6,7 @@ import {
   desc,
   eq,
   gte,
+  inArray,
   lt,
   lte,
   notExists,
@@ -136,7 +137,7 @@ export interface LichessTrainingRepo {
   /** Oldest first. */
   attemptsSince(playerId: string, since: Date): Promise<LichessAttemptRow[]>;
   dueCount(playerId: string, now: Date, theme?: string): Promise<number>;
-  /** The source of the player's latest puzzle attempt. */
+  /** The source of the player's latest attempt at a puzzle of the training mix. */
   lastSource(playerId: string): Promise<string | null>;
 }
 
@@ -313,7 +314,12 @@ export function lichessTrainingRepo(db: Db): LichessTrainingRepo {
       const [row] = await db
         .select({ source: puzzleAttempts.source })
         .from(puzzleAttempts)
-        .where(eq(puzzleAttempts.playerId, playerId))
+        .where(
+          and(
+            eq(puzzleAttempts.playerId, playerId),
+            inArray(puzzleAttempts.source, ['mistake', 'chance', 'lichess']),
+          ),
+        )
         .orderBy(desc(puzzleAttempts.at))
         .limit(1);
       return row?.source ?? null;

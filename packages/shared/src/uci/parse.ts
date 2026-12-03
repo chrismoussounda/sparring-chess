@@ -1,3 +1,4 @@
+import { fromEngineCp } from './score.js';
 import type { AnalysisLine, Score, SearchLimit } from './types.js';
 
 export function parseInfo(line: string): AnalysisLine | null {
@@ -20,7 +21,7 @@ export function parseInfo(line: string): AnalysisLine | null {
       case 'score': {
         const kind = tokens[++i];
         const value = Number(tokens[++i]);
-        if (kind === 'cp') score = { cp: value };
+        if (kind === 'cp') score = { cp: fromEngineCp(value) };
         else if (kind === 'mate') score = { mate: value };
         if (tokens[i + 1] === 'lowerbound' || tokens[i + 1] === 'upperbound') return null;
         break;

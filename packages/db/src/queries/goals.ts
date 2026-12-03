@@ -6,7 +6,7 @@ import {
   inArray,
   isNotNull,
   isNull,
-  ne,
+  notInArray,
   notExists,
   or,
   sql,
@@ -152,7 +152,7 @@ export function goalRepo(db: Db): GoalRepo {
           and(
             eq(puzzleAttempts.playerId, playerId),
             eq(puzzleAttempts.success, true),
-            ne(puzzleAttempts.source, 'opening'),
+            notInArray(puzzleAttempts.source, ['opening', 'endgame']),
             gte(puzzleAttempts.at, since),
           ),
         );

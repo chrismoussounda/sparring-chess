@@ -1,0 +1,1 @@
+ALTER TABLE "games" ADD COLUMN "endgame_scan_failures" integer DEFAULT 0 NOT NULL;

@@ -36,6 +36,10 @@ export class UciEngine {
 
   constructor(private readonly config: UciEngineOptions) {}
 
+  get usesTablebases() {
+    return Boolean(this.config.options?.SyzygyPath);
+  }
+
   get alive() {
     return this.process !== null && this.exitError === null;
   }

@@ -10,6 +10,7 @@ const configSchema = z.object({
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url(),
   STOCKFISH_PATH: z.string().default('../../.engines/stockfish'),
+  SYZYGY_PATH: z.string().default('../../.engines/syzygy'),
   ENGINE_POOL_LIVE: z.coerce.number().int().positive().default(2),
   MAIA3_URL: z.string().url().optional(),
   COACH_ANALYSIS_DEPTH: z.coerce.number().int().min(6).max(30).default(14),
@@ -24,6 +25,7 @@ const configSchema = z.object({
   COACH_SUMMARIES_PER_DAY: z.coerce.number().int().nonnegative().default(1),
   LICHESS_TOKEN: z.string().min(1).optional(),
   LICHESS_EXPLORER_URL: z.string().url().default('https://explorer.lichess.org'),
+  LICHESS_TABLEBASE_URL: z.string().url().default('https://tablebase.lichess.ovh'),
 });
 
 const withCoachModels = configSchema.transform((env, ctx) => {

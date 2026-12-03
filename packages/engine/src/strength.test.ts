@@ -64,10 +64,11 @@ describe('pickWeakMove', () => {
 });
 
 describe('playMove', () => {
-  function fakePool(analyse: () => Promise<unknown>) {
+  function fakePool(analyse: () => Promise<unknown>, usesTablebases = false) {
     const options: Record<string, unknown>[] = [];
     const engine = {
       alive: true,
+      usesTablebases,
       setOptions: async (o: Record<string, unknown>) => void options.push(o),
       analyse,
     };
@@ -102,5 +103,18 @@ describe('playMove', () => {
     const { pool, options } = fakePool(async () => ({ bestMove: 'e2e4', lines }));
     await expect(playMove(pool, 'fen', { elo: 800, random: () => 0.99 })).resolves.toMatch(/\w/);
     expect(options).toEqual([]);
+  });
+
+  it('plays without tablebases, then probes them again', async () => {
+    const weak = fakePool(async () => ({ bestMove: 'e2e4', lines }), true);
+    await playMove(weak.pool, 'fen', { elo: 800, random: () => 0.99 });
+    expect(weak.options).toEqual([{ SyzygyProbeLimit: 0 }, { SyzygyProbeLimit: 7 }]);
+
+    const failing = fakePool(async () => {
+      throw new Error('boom');
+    }, true);
+    await expect(playMove(failing.pool, 'fen', { elo: 1500 })).rejects.toThrow('boom');
+    expect(failing.options.at(0)).toEqual({ SyzygyProbeLimit: 0 });
+    expect(failing.options.at(-1)).toEqual({ SyzygyProbeLimit: 7 });
   });
 });

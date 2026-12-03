@@ -1,6 +1,8 @@
 import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
 import {
   createDb,
+  endgameRepo,
+  endgameScanStore,
   gameRepo,
   goalRepo,
   progressRepo,
@@ -15,7 +17,7 @@ import {
   thinkingRepo,
   trainingRepo,
 } from '@sparring/db';
-import { EnginePool, Maia3Client } from '@sparring/engine';
+import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
 import { QUEUES, type PlayerProfile } from '@sparring/shared';
 import { Queue } from 'bullmq';
@@ -23,10 +25,13 @@ import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { fallbackStore } from './coach/store.js';
+import { startEndgameScans } from './endgames/queue.js';
 import { LichessExplorer } from './explorer/lichess.js';
 import { poolEngine, poolLines } from './play/engine.js';
 import { lichessRating } from './players/rating.js';
 import { PitfallFinder, type PitfallDeps } from './revenge/pitfalls.js';
+import { localTablebase, localThenLichess } from './tablebase/local.js';
+import { Tablebase } from './tablebase/tablebase.js';
 
 const config = loadConfig();
 const { db, ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
@@ -41,15 +46,17 @@ const games = gameRepo(db);
 const opportunities = opportunityRepo(db);
 const revenge = revengeRepo(db);
 const training = trainingRepo(db);
+const endgames = endgameRepo(db);
 const scouts = scoutStore(db);
 
+const syzygy = syzygyOptions(config.SYZYGY_PATH);
 let pool: EnginePool | null = null;
 let engineError: unknown = null;
 try {
   pool = await EnginePool.create({
     path: config.STOCKFISH_PATH,
     size: config.ENGINE_POOL_LIVE,
-    options: { Threads: 1, Hash: 64 },
+    options: { Threads: 1, Hash: 64, ...syzygy },
   });
 } catch (err) {
   engineError = err;
@@ -80,6 +87,15 @@ const lichessExplorer = config.LICHESS_TOKEN
       baseUrl: config.LICHESS_EXPLORER_URL,
     })
   : null;
+
+const tablebase = new Tablebase({
+  cache: cacheStore,
+  baseUrl: config.LICHESS_TABLEBASE_URL,
+  ...(pool && syzygy.SyzygyPath && { local: localTablebase(pool, syzygy.SyzygyPath) }),
+});
+
+const batchTablebase =
+  pool && syzygy.SyzygyPath ? localTablebase(pool, syzygy.SyzygyPath, 'batch') : null;
 
 const pitfallStore = pitfallRepo(db);
 const pitfalls: PitfallDeps = {
@@ -172,9 +188,17 @@ const app = await buildApp(
     training,
     revengeOverview: { repo: revenge, players, pitfalls },
     thinking: { repo: thinkingRepo(db), players },
-    plan: { repo: training, players, games, repertoire: repertoireRepo(db) },
+    plan: {
+      repo: training,
+      players,
+      games,
+      repertoire: repertoireRepo(db),
+      endgames,
+    },
     goals: { repo: goalRepo(db), players, training, games },
     progress: { repo: progressRepo(db), players, games },
+    tablebase: { tablebase },
+    endgames: { repo: endgames, players },
     scouting: {
       store: scouts,
       players,
@@ -194,6 +218,15 @@ const app = await buildApp(
   },
 );
 
+// Started once the app exists: its jobs log through it.
+const endgameScans = startEndgameScans({
+  redisUrl: config.REDIS_URL,
+  store: endgameScanStore(db),
+  // The local files answer up to 5 pieces without spending the Lichess rate limit.
+  probe: localThenLichess(batchTablebase, (fen) => tablebase.probe(fen, { priority: 'low' })),
+  log: app.log,
+});
+
 if (!coachModel) {
   app.log.warn(
     `No key or base URL for COACH_PROVIDER=${config.COACH_PROVIDER}: the coach uses templates and engine facts only`,
@@ -203,6 +236,11 @@ if (!lichessExplorer) {
   app.log.warn("No LICHESS_TOKEN: the opening explorer only shows the player's own games");
 }
 if (!maia) app.log.warn('No MAIA3_URL: human-like opponents play with Stockfish');
+if (!syzygy.SyzygyPath) {
+  app.log.warn(
+    `No Syzygy files in ${config.SYZYGY_PATH}: endgames need the Lichess tablebase (pnpm syzygy:download)`,
+  );
+}
 if (engineError) {
   app.log.error({ err: engineError, path: config.STOCKFISH_PATH }, 'Stockfish could not start');
 }
@@ -210,6 +248,7 @@ if (engineError) {
 async function shutdown(signal: string) {
   app.log.info({ signal }, 'shutting down');
   await app.close();
+  await endgameScans.close();
   await pool?.close();
   await Promise.all([syncQueue.close(), analysisQueue.close(), scoutQueue.close()]);
   redis.disconnect();
@@ -220,3 +259,10 @@ process.once('SIGINT', () => void shutdown('SIGINT'));
 process.once('SIGTERM', () => void shutdown('SIGTERM'));
 
 await app.listen({ host: config.API_HOST, port: config.API_PORT });
+
+endgameScans
+  .backfill()
+  .then((players) => {
+    if (players > 0) app.log.info({ players }, 'queued endgame scans');
+  })
+  .catch((err: unknown) => app.log.error({ err }, 'could not queue the endgame scans'));

@@ -3,7 +3,7 @@ import { START_FEN } from '@sparring/shared';
 import { CoachBudget } from './budget.js';
 import type { CoachModel, CoachRequest } from './client.js';
 import { Coach } from './coach.js';
-import { askPrompt, movePrompt, systemPrompt } from './prompts.js';
+import { askPrompt, formatScore, movePrompt, systemPrompt } from './prompts.js';
 import { buildMoveReport, type MoveContext } from './report.js';
 import { MemoryStore } from './store.js';
 
@@ -322,5 +322,13 @@ describe('CoachBudget', () => {
     expect(await budget.check('c')).toBe('global-limit');
     now = new Date('2026-12-02T10:00:00Z');
     expect(await budget.check('a')).toBe('ok');
+  });
+});
+
+describe('formatScore', () => {
+  it('names tablebase results instead of a pawn count', () => {
+    expect(formatScore({ cp: 9480 }, 'en')).toBe('won (endgame tablebase)');
+    expect(formatScore({ cp: -9480 }, 'fr')).toBe('perdant (tables de finales)');
+    expect(formatScore({ cp: 120 }, 'en')).toBe('+1.2');
   });
 });
