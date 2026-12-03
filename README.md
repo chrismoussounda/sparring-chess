@@ -112,7 +112,7 @@ The worker loads the [Lichess puzzle database](https://database.lichess.org/#puz
 
 ### Scouting a player
 
-The worker's `scout` queue studies a chess.com or Lichess player before a rematch: their last 12 months of games (at most 300), their opening tree, and by depth either only what the site gives (quick), a depth-10 engine pass on their last 30 games (standard), or a full analysis of their last 50 (deep, after every player's own games). Run `pnpm scout <chesscom|lichess> <username> [quick|standard|deep]` with the worker running; a scout older than 7 days is fetched again.
+The worker's `scout` queue studies a chess.com or Lichess player before a rematch: their last 12 months of games (at most 300), their opening tree, and by depth either only what the site gives (quick), a depth-10 engine pass on their last 30 games (standard), or a full analysis of their last 50 (deep, after every player's own games). Run `pnpm scout <chesscom|lichess> <username> [quick|standard|deep]` with the worker running; a scout older than 7 days is fetched again. When the games are in, the worker measures the player's style (captures and checks, trades, castling, clock use per phase, time trouble, and with the engine their blunders and where they lose) and stores a prep report: their main openings and answers, their weakest and strongest openings, and the habits worth preparing for.
 
 ## Repository layout
 

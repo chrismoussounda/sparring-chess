@@ -68,9 +68,25 @@ function memoryStore(source: ScoutRow['source'], depth: ScoutRow['depth']) {
         evalDepth: e.depth,
       });
     },
-    markReady: async (_id, builtAt) => void Object.assign(scout, { status: 'ready', builtAt }),
+    markReady: async (_id, builtAt, built) =>
+      void Object.assign(scout, { status: 'ready', builtAt, ...built }),
     unfinished: async () => [],
-    games: async () => [],
+    games: async () =>
+      games.map((g) => ({
+        timeClass: null,
+        timeControl: null,
+        rating: null,
+        opponentRating: null,
+        openingEco: null,
+        openingName: null,
+        accuracy: null,
+        evals: null,
+        classes: null,
+        evalSource: null,
+        evalDepth: null,
+        ...g,
+        scoutId: 's1',
+      })),
     moves: async () => [],
   };
   return { store, scout, games: () => games, positions: () => positions };
@@ -158,6 +174,8 @@ describe('scout fetch', () => {
       ratings: { blitz: 1500 },
       games: 3,
       builtAt: NOW,
+      style: expect.objectContaining({ version: 1, games: 3, engine: null }),
+      report: expect.objectContaining({ version: 1 }),
     });
     expect(memory.games().map((g) => [g.externalId.slice(-1), g.color, g.opponent])).toEqual([
       ['1', 'white', 'eve'],
@@ -247,6 +265,7 @@ describe('scout engine pass', () => {
       expect(game.evals).toHaveLength(7);
     }
     expect(memory.games()[0]!.accuracy).toBeGreaterThan(0);
+    expect(memory.scout.style).toMatchObject({ engine: { games: 3 } });
   });
 
   it('waits behind the players’ own analysis on a deep pass', async () => {

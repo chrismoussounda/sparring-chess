@@ -10,6 +10,7 @@ import {
   type Fetch,
 } from '@sparring/import';
 import {
+  buildScout,
   fromChesscom,
   fromLichess,
   lichessGameSchema,
@@ -174,6 +175,11 @@ export function scoutTree(games: Fetched['games']): ScoutPositionRow[] {
   return [...tree.values()];
 }
 
+async function finishScout(deps: ScoutDeps, scoutId: string) {
+  const built = buildScout(await deps.store.games(scoutId));
+  await deps.store.markReady(scoutId, deps.now?.() ?? new Date(), built);
+}
+
 export type ScoutStep = { next: 'analyse'; delayMs?: number } | { next: null };
 
 /** Downloads the last year of games (at most 300), builds the opening tree, then hands over to the engine pass. */
@@ -199,7 +205,7 @@ export async function fetchScout(deps: ScoutDeps, scoutId: string): Promise<Scou
   // The depth may have gone up while the games downloaded.
   const depth = (await deps.store.scout(scoutId))?.depth ?? scout.depth;
   if (SCOUT_ENGINE[depth].games === 0) {
-    await deps.store.markReady(scoutId, deps.now?.() ?? new Date());
+    await finishScout(deps, scoutId);
     return { next: null };
   }
   await deps.store.setStatus(scoutId, 'analysing');
@@ -230,7 +236,7 @@ export async function analyseScoutGame(deps: ScoutDeps, scoutId: string): Promis
   const depth = SCOUT_ENGINE[scout.depth].depth ?? deps.engines.deepDepth;
   const game = await deps.store.nextToAnalyse(scoutId, games, depth);
   if (!game) {
-    await deps.store.markReady(scoutId, deps.now?.() ?? new Date());
+    await finishScout(deps, scoutId);
     return { next: null };
   }
   if (deep && (await deps.ownAnalysisBusy?.())) {

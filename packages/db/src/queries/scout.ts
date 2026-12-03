@@ -52,7 +52,8 @@ export interface ScoutStore {
   /** The next of the latest `latest` games without evaluations at `depth`; site evaluations count as enough. */
   nextToAnalyse(id: string, latest: number, depth: number): Promise<ScoutGameToAnalyse | null>;
   saveEvals(id: string, externalId: string, evals: ScoutEvals): Promise<void>;
-  markReady(id: string, builtAt: Date): Promise<void>;
+  /** Stores the style and the prep report built from the games, and opens the scout to readers. */
+  markReady(id: string, builtAt: Date, built: { style: unknown; report: unknown }): Promise<void>;
   /** Scouts a worker restart left half done. */
   unfinished(): Promise<Pick<ScoutRow, 'id' | 'status'>[]>;
   games(id: string): Promise<(typeof scoutGames.$inferSelect)[]>;
@@ -178,10 +179,10 @@ export function scoutStore(db: Db): ScoutStore {
         .where(and(eq(scoutGames.scoutId, id), eq(scoutGames.externalId, externalId)));
     },
 
-    markReady: async (id, builtAt) => {
+    markReady: async (id, builtAt, { style, report }) => {
       await db
         .update(scoutedPlayers)
-        .set({ status: 'ready', error: null, builtAt })
+        .set({ status: 'ready', error: null, builtAt, style, report })
         .where(eq(scoutedPlayers.id, id));
     },
 
