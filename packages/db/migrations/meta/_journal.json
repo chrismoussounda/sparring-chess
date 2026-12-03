@@ -148,6 +148,13 @@
       "when": 1796284068296,
       "tag": "0020_scout",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796293069345,
+      "tag": "0021_training_plan",
+      "breakpoints": true
     }
   ]
 }

@@ -64,6 +64,8 @@ export const games = pgTable(
     whiteAccuracy: real(),
     blackAccuracy: real(),
     analysedAt: timestamp({ withTimezone: true }),
+    /** When the player first opened the game's review. */
+    reviewedAt: timestamp({ withTimezone: true }),
     positionsIndexed: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -220,7 +222,10 @@ export const puzzleAttempts = pgTable(
     hints: integer().notNull().default(0),
     at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('puzzle_attempts_player_puzzle_idx').on(t.playerId, t.puzzleId)],
+  (t) => [
+    index('puzzle_attempts_player_puzzle_idx').on(t.playerId, t.puzzleId),
+    index('puzzle_attempts_player_at_idx').on(t.playerId, t.at),
+  ],
 );
 
 export const coachMessages = pgTable(
