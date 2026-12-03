@@ -141,6 +141,13 @@
       "when": 1796282635537,
       "tag": "0019_lichess_puzzle_training",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796284068296,
+      "tag": "0020_scout",
+      "breakpoints": true
     }
   ]
 }
