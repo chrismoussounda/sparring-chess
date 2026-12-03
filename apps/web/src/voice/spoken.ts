@@ -86,9 +86,9 @@ export function speakableText(text: string, lang: Language): string {
   return (
     text
       .replace(
-        /(\s*)\b(\d+)\s*(?:\.{3}|…|\.)(?=\s*(?:[KQRBNDTFC]x?[a-h]|[a-h][1-8x]|[O0]-[O0]))/g,
+        /(\s*)\b(\d+)\s*(?:\.{3}|…|\.)\s*(?=[KQRBNDTFC]x?[a-h]|[a-h][1-8x]|[O0]-[O0])/g,
         (_, space: string, number: string, offset: number, all: string) =>
-          `${MOVE_BEFORE.test(all.slice(0, offset)) ? ',' : ''}${space}${number},`,
+          `${MOVE_BEFORE.test(all.slice(0, offset)) ? ',' : ''}${space}${number}, `,
       )
       // "3... a6? left the pawn": the annotation would be read as a question.
       .replace(/([a-h][1-8](?:=[A-Z])?[+#]?)[?!]{1,2}(?= +[\p{Ll}\d])/gu, '$1')

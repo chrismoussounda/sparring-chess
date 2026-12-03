@@ -37,6 +37,9 @@ describe('speakableText', () => {
     expect(speakableText("Your opponent's 3... a6? left the e5 pawn. Why e4?", 'en')).toBe(
       "Your opponent's 3, a 6 left the e 5 pawn. Why e 4?",
     );
+    expect(speakableText('You played 9...g6 in the game.', 'en')).toBe(
+      'You played 9, g 6 in the game.',
+    );
     expect(speakableText('Ce coup permet : 10. Ff4 Fe6 11. Cd5 cxd5.', 'fr')).toBe(
       'Ce coup permet : 10, fou f 4, fou e 6, 11, cavalier d 5, c prend d 5.',
     );
