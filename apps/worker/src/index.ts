@@ -8,7 +8,7 @@ import {
   syncStore,
 } from '@sparring/db';
 import type { HumanModel } from '@sparring/coach';
-import { EnginePool, Maia3Client } from '@sparring/engine';
+import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
 import { QUEUES, SCOUT_ENGINE } from '@sparring/shared';
 import { Queue, Worker } from 'bullmq';
 import { pino } from 'pino';
@@ -37,7 +37,7 @@ const scouts = scoutStore(db);
 const pool = await EnginePool.create({
   path: config.STOCKFISH_PATH,
   size: config.ENGINE_POOL_BATCH,
-  options: { Threads: 1, Hash: 64 },
+  options: { Threads: 1, Hash: 64, ...syzygyOptions(config.SYZYGY_PATH) },
 });
 const provider = cachedLines(
   {

@@ -18,6 +18,7 @@
     "services:up": "docker compose -f infra/docker-compose.dev.yml up -d --wait",
     "services:down": "docker compose -f infra/docker-compose.dev.yml down",
     "engines:download": "bash infra/scripts/download-engines.sh",
+    "syzygy:download": "bash infra/scripts/download-syzygy.sh",
     "db:generate": "pnpm --filter @sparring/db generate",
     "db:migrate": "pnpm --filter @sparring/db migrate",
     "puzzles:import": "pnpm --filter @sparring/worker puzzles:import",

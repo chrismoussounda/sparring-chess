@@ -15,7 +15,7 @@ import {
   thinkingRepo,
   trainingRepo,
 } from '@sparring/db';
-import { EnginePool, Maia3Client } from '@sparring/engine';
+import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
 import { QUEUES, type PlayerProfile } from '@sparring/shared';
 import { Queue } from 'bullmq';
@@ -49,7 +49,7 @@ try {
   pool = await EnginePool.create({
     path: config.STOCKFISH_PATH,
     size: config.ENGINE_POOL_LIVE,
-    options: { Threads: 1, Hash: 64 },
+    options: { Threads: 1, Hash: 64, ...syzygyOptions(config.SYZYGY_PATH) },
   });
 } catch (err) {
   engineError = err;

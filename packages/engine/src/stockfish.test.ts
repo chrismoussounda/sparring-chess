@@ -1,13 +1,19 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { isTablebaseScore } from '@sparring/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EnginePool } from './pool.js';
 import { playMove } from './strength.js';
+import { syzygyOptions } from './syzygy.js';
 import { EngineTimeoutError, UciEngine } from './uci-engine.js';
 
 const binary =
   process.env.STOCKFISH_PATH ??
   fileURLToPath(new URL('../../../.engines/stockfish', import.meta.url));
+const tablebases = syzygyOptions(
+  fileURLToPath(new URL('../../../.engines/syzygy', import.meta.url)),
+);
+const ROOK_ENDING = '8/8/8/4k3/8/8/2R5/4K3 w - - 0 1';
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const MATE_IN_ONE = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1';
 const CHECKMATED = 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3';
@@ -94,4 +100,21 @@ describe.skipIf(!existsSync(binary) && !process.env.CI)('Stockfish', () => {
     );
     expect(engine.alive).toBe(false);
   }, 40_000);
+});
+
+describe.skipIf(!existsSync(binary) || !tablebases.SyzygyPath)('Stockfish with Syzygy', () => {
+  let pool: EnginePool;
+
+  beforeAll(async () => {
+    pool = await EnginePool.create({ path: binary, size: 1, options: { Hash: 16, ...tablebases } });
+  });
+  afterAll(() => pool.close());
+
+  it('knows a rook ending is won, before and after playing an opponent move', async () => {
+    const before = await pool.analyse(ROOK_ENDING, { limit: { depth: 2 } });
+    expect(isTablebaseScore(before.lines[0]!.score)).toBe(true);
+    expect(await playMove(pool, ROOK_ENDING, { elo: 1500, movetimeMs: 50 })).toMatch(/^[a-h]/);
+    const after = await pool.analyse(ROOK_ENDING, { limit: { depth: 2 } });
+    expect(isTablebaseScore(after.lines[0]!.score)).toBe(true);
+  });
 });
