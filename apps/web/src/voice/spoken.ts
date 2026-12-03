@@ -82,3 +82,12 @@ export function speakableText(text: string, lang: Language): string {
     .replace(TEXT_SAN[lang], (san) => spokenMove(san, lang))
     .replace(/\*\*|__|`/g, '');
 }
+
+/** Lines shown apart on screen joined into one text to read, each ending as a sentence. */
+export function sentences(parts: readonly (string | null | undefined | false)[]): string {
+  return parts
+    .map((part) => (part || '').trim())
+    .filter(Boolean)
+    .map((part) => (/[.!?…:]$/.test(part) ? part : `${part}.`))
+    .join(' ');
+}

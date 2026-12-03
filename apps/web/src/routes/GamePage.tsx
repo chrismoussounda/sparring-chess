@@ -41,6 +41,8 @@ import { ApiError } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { usePrefs } from '../prefs.js';
 import { markReviewed } from '../training/api.js';
+import { sentences } from '../voice/spoken.js';
+import { useSpeak } from '../voice/useSpeech.js';
 
 const POLL_MS = 5000;
 const NO_DESTS = new Map<string, string[]>();
@@ -424,6 +426,7 @@ function Lessons({ gameId }: { gameId: string }) {
         coachSettings(prefs, i18n.language).tone,
       ),
   });
+  useSpeak(summary.data && sentences(summary.data.summary.lessons), { channel: 'summary' });
 
   return (
     <section

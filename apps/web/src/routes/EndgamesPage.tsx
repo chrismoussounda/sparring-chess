@@ -38,6 +38,8 @@ import {
 } from '../endgames/trainer.js';
 import { useSan } from '../i18n/useSan.js';
 import { useDevice } from '../players/device.js';
+import { sentences } from '../voice/spoken.js';
+import { useSpeak } from '../voice/useSpeech.js';
 
 const REPLY_MS = 400;
 const OWN_SHOWN = 5;
@@ -480,6 +482,18 @@ function Trainer({
         return failed ? t('endgames.doneAfterWrong') : t(`endgames.done.${task.finish}`);
     }
   })();
+
+  const spoken =
+    phase === 'player'
+      ? moved
+        ? null
+        : goal
+      : phase === 'done'
+        ? sentences([message, inGame])
+        : phase === 'wrong' || phase === 'error'
+          ? message
+          : null;
+  useSpeak(spoken, { channel: 'feedback' });
 
   const tone =
     phase === 'wrong' || phase === 'error'

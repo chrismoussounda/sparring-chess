@@ -9,7 +9,7 @@ export function StopVoice() {
   return (
     <button
       type="button"
-      onClick={stopSpeaking}
+      onClick={() => stopSpeaking()}
       className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-2 rounded-full bg-stone-900 px-4 py-2.5 text-sm font-semibold text-stone-50 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:bg-stone-100 dark:text-stone-900"
     >
       <span aria-hidden className="size-2.5 rounded-[2px] bg-current" />

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSpeak } from '../voice/useSpeech.js';
 import { button } from './ui.js';
 
 export interface Answer {
@@ -22,6 +23,11 @@ export function AskCoach({ answers, onAsk, disabled, placeholder }: Props) {
   const { t } = useTranslation();
   const [question, setQuestion] = useState('');
   const busy = answers.some((a) => a.pending);
+  const latest = answers.at(-1);
+  useSpeak(latest && !latest.pending ? latest.text : null, {
+    channel: 'answer',
+    skipInitial: true,
+  });
 
   return (
     <div className="flex flex-col gap-2">

@@ -106,6 +106,16 @@ describe('createSpeaker', () => {
     expect(playing.map((u) => u.text)).toEqual(['An answer.', 'Move two.']);
   });
 
+  it('stops one channel and goes on with the others', () => {
+    const { speaker, playing } = setup();
+    speaker.speak('Stale review.', { lang: 'en', channel: 'review' });
+    speaker.speak('An answer.', { lang: 'en', channel: 'answer' });
+    speaker.stop('review');
+    expect(playing.map((u) => u.text)).toEqual(['Stale review.', 'An answer.']);
+    speaker.stop('review');
+    expect(speaker.speaking()).toBe(true);
+  });
+
   it('stops everything and tells listeners', async () => {
     const { speaker, playing } = setup();
     let calls = 0;

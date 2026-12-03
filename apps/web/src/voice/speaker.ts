@@ -112,9 +112,9 @@ export function createSpeaker(
       }
       next();
     },
-    stop() {
-      cancel();
-      notify();
+    stop(channel?: string) {
+      cancel(channel);
+      next();
     },
     speaking: () => current !== null,
     subscribe(listener: () => void) {

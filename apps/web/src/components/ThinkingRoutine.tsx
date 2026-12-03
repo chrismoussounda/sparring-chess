@@ -23,6 +23,8 @@ import { useSan } from '../i18n/useSan.js';
 import { fetchThinkingProfile, saveThinkingRun } from '../thinking/api.js';
 import { forcingChips, passTurn, routineSteps, type Chip } from '../thinking/routine.js';
 import { Board } from './board/Board.js';
+import { Say } from '../voice/Say.js';
+import { sentences } from '../voice/spoken.js';
 import { button, choice, primaryButton } from './ui.js';
 
 const DEPTH = 14;
@@ -290,6 +292,18 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
       : [];
 
   const pickedRight = picks.filter((p) => expected.includes(p)).length;
+  const verdictText =
+    step === 'plan'
+      ? t(
+          picks.some((p) => answers.worst.includes(p))
+            ? 'thinking.plan.right'
+            : 'thinking.plan.wrong',
+        )
+      : step === 'candidates'
+        ? best && t('thinking.candidates.best', { move: san(sanOf(fen, best.uci)) })
+        : expected.length === 0
+          ? t(picks.length === 0 ? 'thinking.none' : 'thinking.noneHere')
+          : t('thinking.found', { count: expected.length, found: pickedRight });
   return (
     <>
       <Header
@@ -314,6 +328,14 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
         aria-live="polite"
         className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 text-sm dark:border-stone-700"
       >
+        <Say
+          channel="feedback"
+          text={
+            checked
+              ? sentences([verdictText, step === 'plan' && t('thinking.plan.next')])
+              : sentences([t(`thinking.steps.${step!}.title`), t(`thinking.steps.${step!}.text`)])
+          }
+        />
         <p className="font-semibold">{t(`thinking.steps.${step!}.title`)}</p>
         <p>{t(`thinking.steps.${step!}.text`)}</p>
         {step === 'forcing' && (
@@ -353,21 +375,7 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
             ))}
           </ul>
         )}
-        {checked && (
-          <p className="font-semibold">
-            {step === 'plan'
-              ? t(
-                  picks.some((p) => answers.worst.includes(p))
-                    ? 'thinking.plan.right'
-                    : 'thinking.plan.wrong',
-                )
-              : step === 'candidates'
-                ? best && t('thinking.candidates.best', { move: san(sanOf(fen, best.uci)) })
-                : expected.length === 0
-                  ? t(picks.length === 0 ? 'thinking.none' : 'thinking.noneHere')
-                  : t('thinking.found', { count: expected.length, found: pickedRight })}
-          </p>
-        )}
+        {checked && <p className="font-semibold">{verdictText}</p>}
         {checked && step === 'plan' && <p className="text-stone-500">{t('thinking.plan.next')}</p>}
       </section>
       {checked ? (
@@ -463,25 +471,32 @@ function Summary({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const scoreText = (step: ThinkingStep) => {
+    const score = scores[step];
+    return score == null
+      ? t('thinking.summary.skipped')
+      : t('thinking.summary.score', { percent: Math.round(score * 100) });
+  };
   return (
     <>
       <Header step={null} onClose={onClose} />
+      <Say
+        channel="summary"
+        text={sentences([
+          t('thinking.summary.title'),
+          ...steps.map((step) => `${t(`thinking.steps.${step}.title`)}: ${scoreText(step)}`),
+          t('thinking.summary.text'),
+        ])}
+      />
       <section className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 text-sm dark:border-stone-700">
         <p className="font-semibold">{t('thinking.summary.title')}</p>
         <ul className="flex flex-col gap-1">
-          {steps.map((step) => {
-            const score = scores[step];
-            return (
-              <li key={step} className="flex justify-between gap-2">
-                <span>{t(`thinking.steps.${step}.title`)}</span>
-                <span className="text-stone-500">
-                  {score == null
-                    ? t('thinking.summary.skipped')
-                    : t('thinking.summary.score', { percent: Math.round(score * 100) })}
-                </span>
-              </li>
-            );
-          })}
+          {steps.map((step) => (
+            <li key={step} className="flex justify-between gap-2">
+              <span>{t(`thinking.steps.${step}.title`)}</span>
+              <span className="text-stone-500">{scoreText(step)}</span>
+            </li>
+          ))}
         </ul>
         <p className="text-stone-500">{t('thinking.summary.text')}</p>
       </section>

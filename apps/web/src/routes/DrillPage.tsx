@@ -19,6 +19,7 @@ import { usePlayerRating } from '../openings/rating.js';
 import { IdeaCard } from '../openings/IdeaCard.js';
 import { ideaOnLine, lineText, walkLine } from '../openings/tree.js';
 import { useDevice } from '../players/device.js';
+import { Say } from '../voice/Say.js';
 
 const AUTO_MS = 450;
 const NEXT_LINE_MS = 900;
@@ -255,6 +256,10 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
         <p className="min-h-[1.5rem] font-mono text-sm">
           {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
         </p>
+        <Say
+          channel="feedback"
+          text={step === 'end' || (step === 'ask' && phase === 'wrong') ? message : null}
+        />
         <p
           aria-live="polite"
           className={`rounded-md border px-3 py-2 text-sm ${

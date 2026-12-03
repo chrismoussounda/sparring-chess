@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useSan } from '../i18n/useSan.js';
 import { useShare } from '../i18n/useShare.js';
 import { routineAt, routineAtPosition, type RoutineStart } from '../thinking/routine.js';
+import { Say } from '../voice/Say.js';
+import { sentences } from '../voice/spoken.js';
 import { Board } from './board/Board.js';
 import { primaryButton } from './ui.js';
 
@@ -46,28 +48,34 @@ export function RevengePanel({
         }
       : { move: san(target.move), share: share(target.share), rating: target.rating };
 
-  if (result?.outcome === 'fixed')
+  if (result?.outcome === 'fixed') {
+    const title = t(`${own}.fixed.title`);
+    const text = t(`${own}.fixed.text`, { ...past, played: san(result.played) });
     return (
       <div className={`${card} border-emerald-500 dark:border-emerald-700`} aria-live="polite">
-        <p className="font-semibold">{t(`${own}.fixed.title`)}</p>
-        <p>{t(`${own}.fixed.text`, { ...past, played: san(result.played) })}</p>
+        <Say channel="feedback" text={sentences([title, text])} />
+        <p className="font-semibold">{title}</p>
+        <p>{text}</p>
         {result.helped && <p className="text-stone-500">{t('revenge.helped')}</p>}
       </div>
     );
+  }
 
   if (result) {
     const now = result.fen;
     const idea = ideaOf(t, target);
+    const title =
+      result.played === target.move
+        ? t(`${own}.repeated.same`, past)
+        : t('revenge.repeated.other', { played: san(result.played) });
+    const ideaText = idea && t(`${own}.repeated.${idea.kind}`, { ...past, idea: idea.name });
+    const best = t('revenge.repeated.best', { best: san(target.best) });
     return (
       <div className={`${card} border-red-400 dark:border-red-700`} aria-live="polite">
-        <p className="font-semibold">
-          {result.played === target.move
-            ? t(`${own}.repeated.same`, past)
-            : t('revenge.repeated.other', { played: san(result.played) })}
-        </p>
+        <Say channel="feedback" text={sentences([title, ideaText, best])} />
+        <p className="font-semibold">{title}</p>
         <p>
-          {idea && t(`${own}.repeated.${idea.kind}`, { ...past, idea: idea.name })}{' '}
-          {t('revenge.repeated.best', { best: san(target.best) })}
+          {ideaText} {best}
         </p>
         {positionKey(now) !== positionKey(target.fen) && (
           <div className="grid grid-cols-2 gap-2">
@@ -99,6 +107,10 @@ export function RevengePanel({
   if (pause && !over)
     return (
       <div className={`${card} border-amber-400 dark:border-amber-600`} aria-live="polite">
+        <Say
+          channel="feedback"
+          text={sentences([t(`${own}.pause.title`), t(`${own}.pause.text`, past)])}
+        />
         <p className="font-semibold">{t(`${own}.pause.title`)}</p>
         <p>{t(`${own}.pause.text`, past)}</p>
         <p className="text-stone-500">{t('revenge.pause.clock')}</p>

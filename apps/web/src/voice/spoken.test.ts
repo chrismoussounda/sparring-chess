@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { speakableText, spokenMove } from './spoken.js';
+import { sentences, speakableText, spokenMove } from './spoken.js';
 
 describe('spokenMove', () => {
   it('says moves as words in English', () => {
@@ -43,5 +43,14 @@ describe('speakableText', () => {
     expect(speakableText('Move 3. A calm game.', 'en')).toBe('Move 3. A calm game.');
     expect(speakableText('Cela défend bien.', 'fr')).toBe('Cela défend bien.');
     expect(speakableText('**Fork** on c7', 'en')).toBe('Fork on c 7');
+  });
+});
+
+describe('sentences', () => {
+  it('ends each line as a sentence and skips empty ones', () => {
+    expect(sentences(['Solved!', '3 first try', null, '', false, 'Work on forks.'])).toBe(
+      'Solved! 3 first try. Work on forks.',
+    );
+    expect(sentences([])).toBe('');
   });
 });

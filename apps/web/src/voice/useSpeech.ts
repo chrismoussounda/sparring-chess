@@ -34,8 +34,8 @@ export function speak(text: string, options: { lang: Language; channel?: string 
   getSpeaker()?.speak(text, options);
 }
 
-export function stopSpeaking() {
-  speaker?.stop();
+export function stopSpeaking(channel?: string) {
+  speaker?.stop(channel);
 }
 
 const noSubscription = () => () => undefined;
@@ -69,8 +69,8 @@ export function useVoices(lang: Language): SpeechSynthesisVoice[] {
 
 /**
  * Speaks each new value of `text` once. Pass the text only when it is complete (not while it
- * streams). With `skipInitial`, the value present on mount (e.g. restored after a reload) stays
- * silent.
+ * streams). When it turns empty, what it said is stale and stops. With `skipInitial`, the value
+ * present on mount (e.g. restored after a reload) stays silent.
  */
 export function useSpeak(
   text: string | null | undefined,
@@ -80,7 +80,12 @@ export function useSpeak(
   const { voice } = usePrefs();
   const spoken = useRef(skipInitial ? text : null);
   useEffect(() => {
-    if (!text || text === spoken.current) return;
+    if (text === spoken.current) return;
+    if (!text) {
+      if (spoken.current) stopSpeaking(channel);
+      spoken.current = null;
+      return;
+    }
     spoken.current = text;
     if (voice) speak(text, { lang: pickLanguage([i18n.language]), channel });
   }, [text, voice, channel, i18n.language]);

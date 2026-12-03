@@ -9,6 +9,8 @@ import { useSan } from '../i18n/useSan.js';
 import { saveThinkingRun } from '../thinking/api.js';
 import { forcingChips } from '../thinking/routine.js';
 import { ChipGroup } from './ThinkingRoutine.js';
+import { sentences } from '../voice/spoken.js';
+import { useSpeak } from '../voice/useSpeech.js';
 import { button, primaryButton } from './ui.js';
 
 export interface BlunderCheckProps {
@@ -45,6 +47,14 @@ export function BlunderCheck({ fen, uci, onPlay, onCancel }: BlunderCheckProps) 
       .catch(() => {});
   };
   const found = picks.filter((p) => expected.includes(p)).length;
+  const result =
+    expected.length === 0
+      ? t('blunderCheck.none')
+      : t('blunderCheck.found', { count: expected.length, found });
+  useSpeak(
+    checked ? result : sentences([t('blunderCheck.title', { move }), t('blunderCheck.text')]),
+    { channel: 'feedback' },
+  );
 
   return (
     <section
@@ -62,13 +72,7 @@ export function BlunderCheck({ fen, uci, onPlay, onCancel }: BlunderCheckProps) 
           !checked && setPicks((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]))
         }
       />
-      {checked && (
-        <p className="font-semibold">
-          {expected.length === 0
-            ? t('blunderCheck.none')
-            : t('blunderCheck.found', { count: expected.length, found })}
-        </p>
-      )}
+      {checked && <p className="font-semibold">{result}</p>}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className={button} onClick={onCancel}>
           {t('blunderCheck.other')}
