@@ -10,10 +10,16 @@ import {
 import { Chess } from 'chess.js';
 import { playMove, sampleHumanMove, type EnginePool, type Maia3Client } from '@sparring/engine';
 import {
+  DEFAULT_SPEEDS,
+  gamesIn,
+  positionDistance,
+  positionKey,
   scoreToCp,
   timeClassOfControl,
   toLichess,
   winPercent,
+  type ExplorerPosition,
+  type ExplorerSpeed,
   type OpportunityLevel,
   type Personality,
   type TimeControl,
@@ -30,17 +36,121 @@ export interface PlayRequest {
   moves: string[];
   /** The player's own Lichess-scale rating, when their games tell it; else the opponent's is used. */
   playerRating?: number | null;
+  /** Steers a revenge game toward the position of a past mistake. */
+  steer?: Steer;
 }
 
-export interface OfferRequest extends Omit<PlayRequest, 'movetimeMs' | 'personality'> {
+export interface Steer {
+  /** The past game's moves before the mistake, from the standard start. */
+  line: string[];
+}
+
+/** Looks up what Lichess players at a rating play in a position. */
+export type ExplorerLookup = (request: {
+  fen: string;
+  rating: number;
+  speeds: readonly ExplorerSpeed[];
+}) => Promise<ExplorerPosition>;
+
+/** Below this many games the explorer's choices are noise: the opening is over. */
+export const BOOK_MIN_GAMES = 50;
+/** A move this rare at the rating is not one the opponent would find. */
+export const BOOK_MIN_SHARE = 0.02;
+/** Plies past the mistake the explorer still steers, as move orders differ. */
+export const BOOK_SLACK = 4;
+/** The opponent's thinking is short; a slow explorer must not hold the game up. */
+const BOOK_WAIT_MS = 1500;
+const NEAR_PLIES = 2;
+
+/** The next move of the past game when this position is on its line, transpositions included. */
+export function lineMove(line: readonly string[], fen: string): string | null {
+  const i = linePositions(line).findIndex((key) => key === positionKey(fen));
+  return i >= 0 && i < line.length ? line[i]! : null;
+}
+
+function linePositions(line: readonly string[]): string[] {
+  const chess = new Chess();
+  const keys = [positionKey(chess.fen())];
+  for (const uci of line) {
+    chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    keys.push(positionKey(chess.fen()));
+  }
+  return keys;
+}
+
+/**
+ * Among the moves players at the opponent's rating make here, the one that brings the game back
+ * onto the past line, or nearest to it; null once the position is out of the explorer's book.
+ */
+export function bookMove(
+  position: ExplorerPosition,
+  fen: string,
+  ply: number,
+  line: readonly string[],
+): string | null {
+  const total = gamesIn(position);
+  if (total < BOOK_MIN_GAMES) return null;
+  const keys = linePositions(line);
+  const fens = lineFens(line);
+  let choice: { uci: string; distance: number; games: number } | null = null;
+  for (const move of position.moves) {
+    const games = gamesIn(move);
+    if (games / total < BOOK_MIN_SHARE) continue;
+    let after: string;
+    try {
+      after = afterMove(fen, move.uci);
+    } catch {
+      continue;
+    }
+    const key = positionKey(after);
+    let distance = keys.includes(key) ? 0 : Infinity;
+    for (let j = Math.max(0, ply + 1 - NEAR_PLIES); distance > 0 && j < fens.length; j++) {
+      if (j > ply + 1 + NEAR_PLIES) break;
+      distance = Math.min(
+        distance,
+        positionDistance({ fen: after, ply: ply + 1 }, { fen: fens[j]!, ply: j }),
+      );
+    }
+    if (
+      !choice ||
+      distance < choice.distance ||
+      (distance === choice.distance && games > choice.games)
+    ) {
+      choice = { uci: move.uci, distance, games };
+    }
+  }
+  return choice?.uci ?? null;
+}
+
+function lineFens(line: readonly string[]): string[] {
+  const chess = new Chess();
+  const fens = [chess.fen()];
+  for (const uci of line) {
+    chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    fens.push(chess.fen());
+  }
+  return fens;
+}
+
+function explorerSpeeds(timeControl: TimeControl): readonly ExplorerSpeed[] {
+  const timeClass = timeClassOfControl(timeControl);
+  if (!timeClass) return DEFAULT_SPEEDS;
+  return [timeClass === 'daily' ? 'correspondence' : timeClass];
+}
+
+export interface OfferRequest extends Omit<PlayRequest, 'movetimeMs' | 'personality' | 'steer'> {
   level: OpportunityLevel;
   choice?: OpportunityChoice;
 }
+
+/** How a steered move was chosen: the past line, the explorer, or neither since the game left both. */
+export type SteerSource = 'line' | 'book' | 'off';
 
 export interface EngineMove {
   uci: string;
   /** Stockfish played in place of Maia for a human-like opponent. */
   standIn?: boolean;
+  steer?: SteerSource;
 }
 
 export interface PlayEngine {
@@ -53,39 +163,73 @@ export interface PlayEngine {
 
 export interface PoolEngineDeps {
   maia?: Maia3Client | null;
+  explorer?: ExplorerLookup | null;
   random?: () => number;
   onMaiaError?: (error: unknown) => void;
+  onExplorerError?: (error: unknown) => void;
 }
 
 export function poolEngine(
   pool: EnginePool,
-  { maia, random = Math.random, onMaiaError }: PoolEngineDeps = {},
+  { maia, explorer, random = Math.random, onMaiaError, onExplorerError }: PoolEngineDeps = {},
 ): PlayEngine {
+  const steered = async (fen: string, request: PlayRequest, steer: Steer) => {
+    const next = lineMove(steer.line, fen);
+    if (next) return { uci: next, steer: 'line' } as const;
+    if (!explorer || request.moves.length >= steer.line.length + BOOK_SLACK) return 'off';
+    const rating = toLichess(request.elo, timeClassOfControl(request.timeControl));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const position = await Promise.race([
+        explorer({ fen, rating, speeds: explorerSpeeds(request.timeControl) }),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), BOOK_WAIT_MS);
+        }),
+      ]);
+      if (!position) return null;
+      const uci = bookMove(position, fen, request.moves.length, steer.line);
+      return uci ? ({ uci, steer: 'book' } as const) : 'off';
+    } catch (error) {
+      onExplorerError?.(error);
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const play = async (
+    fen: string,
+    { elo, movetimeMs, personality, timeControl, startFen, moves, playerRating }: PlayRequest,
+  ): Promise<EngineMove | null> => {
+    if (personality === 'full') {
+      const best = (await pool.analyse(fen, { limit: { movetimeMs } }, 'live')).bestMove;
+      return best ? { uci: best } : null;
+    }
+    if (personality === 'human' && maia) {
+      try {
+        // Maia-3 learned from Lichess games, whose ratings run higher than chess.com's.
+        const rating = toLichess(elo, timeClassOfControl(timeControl));
+        const [policy] = await maia.policy([
+          { fen: startFen, moves, eloSelf: rating, eloOppo: playerRating ?? rating },
+        ]);
+        const move = policy && sampleHumanMove(policy.moves, random);
+        if (move) return { uci: move };
+      } catch (error) {
+        onMaiaError?.(error);
+      }
+    }
+    const move = await playMove(pool, fen, { elo, movetimeMs, priority: 'live', random });
+    if (!move) return null;
+    return personality === 'human' ? { uci: move, standIn: true } : { uci: move };
+  };
+
   return {
-    play: async (
-      fen,
-      { elo, movetimeMs, personality, timeControl, startFen, moves, playerRating },
-    ) => {
-      if (personality === 'full') {
-        const best = (await pool.analyse(fen, { limit: { movetimeMs } }, 'live')).bestMove;
-        return best ? { uci: best } : null;
-      }
-      if (personality === 'human' && maia) {
-        try {
-          // Maia-3 learned from Lichess games, whose ratings run higher than chess.com's.
-          const rating = toLichess(elo, timeClassOfControl(timeControl));
-          const [policy] = await maia.policy([
-            { fen: startFen, moves, eloSelf: rating, eloOppo: playerRating ?? rating },
-          ]);
-          const move = policy && sampleHumanMove(policy.moves, random);
-          if (move) return { uci: move };
-        } catch (error) {
-          onMaiaError?.(error);
-        }
-      }
-      const move = await playMove(pool, fen, { elo, movetimeMs, priority: 'live', random });
-      if (!move) return null;
-      return personality === 'human' ? { uci: move, standIn: true } : { uci: move };
+    play: async (fen, request) => {
+      if (!request.steer) return play(fen, request);
+      const book = await steered(fen, request, request.steer);
+      if (book && book !== 'off') return book;
+      const move = await play(fen, request);
+      return move && book === 'off' ? { ...move, steer: 'off' } : move;
     },
     offer: async (fen, { elo, level, choice, timeControl, startFen, moves, playerRating }) => {
       const top = await pool.analyse(
@@ -160,11 +304,14 @@ function afterMove(fen: string, uci: string): string {
   return chess.fen();
 }
 
-/** Engine lines for the coach, searched in the live lane so they keep up with the game. */
-export function poolLines(pool: EnginePool, depth: number) {
+/**
+ * Engine lines, searched in the live lane by default so the coach keeps up with the game;
+ * background scans use the batch lane and wait behind live games.
+ */
+export function poolLines(pool: EnginePool, depth: number, lane: 'live' | 'batch' = 'live') {
   return {
     lines: async (fen: string, multiPv: number): Promise<EngineLine[]> => {
-      const analysis = await pool.analyse(fen, { limit: { depth }, multiPv }, 'live');
+      const analysis = await pool.analyse(fen, { limit: { depth }, multiPv }, lane);
       return analysis.lines.map((line) => ({ moves: line.pv, score: line.score }));
     },
   };

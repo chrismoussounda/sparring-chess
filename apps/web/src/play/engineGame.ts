@@ -7,6 +7,7 @@ import {
   type GameOver,
   type GameSnapshot,
   type OpportunityView,
+  type RevengeView,
   type ServerMessage,
   type Side,
 } from '@sparring/shared';
@@ -36,6 +37,7 @@ export interface EngineGameState {
   drafts: Record<string, Omit<CoachMessage, 'source'>>;
   /** Stockfish is playing in place of Maia. */
   standIn: boolean;
+  revenge: RevengeView | null;
 }
 
 export type EngineGameAction =
@@ -67,7 +69,21 @@ export const initialEngineGame: EngineGameState = {
   comments: [],
   drafts: {},
   standIn: false,
+  revenge: null,
 };
+
+const noRevenge: RevengeView = { target: null, pause: null, result: null, left: null };
+
+/** A move or a takeback ends the pause; the result stays, since the game already counted it. */
+const unpause = (revenge: RevengeView | null) => revenge && { ...revenge, pause: null };
+
+/** A takeback before the ply that left the target puts the game back in reach of it. */
+const takenBack = (revenge: RevengeView | null, plies: number) =>
+  revenge && {
+    ...revenge,
+    pause: null,
+    left: revenge.left !== null && revenge.left > plies ? null : revenge.left,
+  };
 
 /** Keeps the coach's work on the moves still on the board. */
 function pruneCoach(state: EngineGameState, plies: number) {
@@ -122,6 +138,7 @@ function serverReducer(
         comments: game.comments,
         drafts: {},
         standIn: game.standIn ?? false,
+        revenge: game.revenge,
       };
     }
     case 'move.ack':
@@ -144,6 +161,7 @@ function serverReducer(
         clocksAt: at,
         takebackPending: false,
         viewPly: null,
+        revenge: takenBack(state.revenge, message.moves.length),
         ...pruneCoach(state, message.moves.length),
         opportunities: state.opportunities
           .filter((o) => o.ply <= message.moves.length)
@@ -193,6 +211,19 @@ function serverReducer(
         comments: [...state.comments.filter((c) => c.id !== message.message.id), message.message],
       };
     }
+    case 'revenge.target':
+      return { ...state, revenge: { ...(state.revenge ?? noRevenge), target: message.target } };
+    case 'revenge.pause':
+      return {
+        ...state,
+        revenge: { ...(state.revenge ?? noRevenge), pause: message.pause },
+        clocks: message.clocks,
+        clocksAt: at,
+      };
+    case 'revenge.result':
+      return { ...state, revenge: { ...(state.revenge ?? noRevenge), result: message.result } };
+    case 'revenge.left':
+      return { ...state, revenge: { ...(state.revenge ?? noRevenge), left: message.ply } };
   }
 }
 
@@ -214,10 +245,12 @@ export function engineGameReducer(
       let nextClocks = clocks;
       if (clocks && game.timeControl) {
         const remaining = clockTime(clocks, state.clocksAt, game.color, action.at);
-        const running = clocks.running === game.color;
+        // A paused clock does not run, but the move still earns its increment once clocks started.
+        const started = state.moves.length - game.setupPlies >= 2;
+        const earns = clocks.running === game.color || (state.revenge?.pause != null && started);
         nextClocks = {
           ...clocks,
-          [game.color]: running ? remaining + game.timeControl.incrementMs : remaining,
+          [game.color]: earns ? remaining + game.timeControl.incrementMs : remaining,
           running: moves.length - game.setupPlies >= 2 ? other(game.color) : null,
         };
       }
@@ -229,6 +262,7 @@ export function engineGameReducer(
         drawDeclined: false,
         error: null,
         viewPly: null,
+        revenge: unpause(state.revenge),
       };
     }
     case 'takeback':

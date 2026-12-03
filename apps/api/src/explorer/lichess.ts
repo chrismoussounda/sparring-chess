@@ -38,6 +38,15 @@ export type ExplorerRequest =
   | { db: 'lichess'; fen: string; rating?: number; speeds?: readonly ExplorerSpeed[] }
   | { db: 'masters'; fen: string };
 
+/** Background scans ask with `low` priority so that a live game's lookup never waits behind them. */
+export type ExplorerPriority = 'high' | 'low';
+
+interface QueuedLookup {
+  key: string;
+  priority: ExplorerPriority;
+  run: () => void;
+}
+
 export class ExplorerError extends Error {
   constructor(
     message: string,
@@ -67,13 +76,15 @@ const CASTLING: Record<string, string> = {
 /**
  * Lichess asks API clients for one request at a time and a full minute of silence after a 429,
  * so every lookup goes through one queue, and answers are cached since they barely move.
+ * Live lookups go ahead of background scans in that queue.
  */
 export class LichessExplorer {
   private readonly baseUrl: string;
   private readonly fetch: typeof fetch;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
-  private queue: Promise<unknown> = Promise.resolve();
+  private readonly queued: QueuedLookup[] = [];
+  private busy = false;
   private waiting = 0;
   private pausedUntil = 0;
   private readonly pending = new Map<string, Promise<ExplorerPosition>>();
@@ -85,18 +96,26 @@ export class LichessExplorer {
     this.sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
-  async position(request: ExplorerRequest): Promise<ExplorerPosition> {
+  async position(
+    request: ExplorerRequest,
+    { priority = 'high' }: { priority?: ExplorerPriority } = {},
+  ): Promise<ExplorerPosition> {
     const url = this.url(request);
     const key = `explorer:v2:${url.search}`;
     const cached = await this.deps.cache.get(key);
     if (cached) return JSON.parse(cached) as ExplorerPosition;
 
     const running = this.pending.get(key);
-    if (running) return running;
-    const lookup = this.enqueue(() => this.fetchPosition(url)).then(async (position) => {
-      await this.deps.cache.set(key, JSON.stringify(position), 'EX', TTL_SECONDS[request.db]);
-      return position;
-    });
+    if (running) {
+      if (priority === 'high') this.promote(key);
+      return running;
+    }
+    const lookup = this.enqueue(key, priority, () => this.fetchPosition(url)).then(
+      async (position) => {
+        await this.deps.cache.set(key, JSON.stringify(position), 'EX', TTL_SECONDS[request.db]);
+        return position;
+      },
+    );
     this.pending.set(key, lookup);
     try {
       return await lookup;
@@ -122,16 +141,50 @@ export class LichessExplorer {
     return url;
   }
 
-  private enqueue<T>(run: () => Promise<T>): Promise<T> {
+  private enqueue<T>(key: string, priority: ExplorerPriority, run: () => Promise<T>): Promise<T> {
     if (this.waiting >= MAX_WAITING) {
       return Promise.reject(new ExplorerError('the Lichess explorer is busy', 503));
     }
     this.waiting += 1;
-    const next = this.queue.then(run, run).finally(() => {
-      this.waiting -= 1;
+    return new Promise<T>((resolve, reject) => {
+      const lookup: QueuedLookup = {
+        key,
+        priority,
+        run: () => {
+          run()
+            .then(resolve, reject)
+            .finally(() => {
+              this.waiting -= 1;
+              this.busy = false;
+              this.next();
+            });
+        },
+      };
+      this.insert(lookup);
+      this.next();
     });
-    this.queue = next.catch(() => undefined);
-    return next;
+  }
+
+  private insert(lookup: QueuedLookup) {
+    const firstLow = this.queued.findIndex((q) => q.priority === 'low');
+    if (lookup.priority === 'low' || firstLow < 0) this.queued.push(lookup);
+    else this.queued.splice(firstLow, 0, lookup);
+  }
+
+  /** A live lookup that finds a scan already asking for the same position moves it up. */
+  private promote(key: string) {
+    const index = this.queued.findIndex((q) => q.key === key && q.priority === 'low');
+    if (index < 0) return;
+    const [lookup] = this.queued.splice(index, 1);
+    this.insert({ ...lookup!, priority: 'high' });
+  }
+
+  private next() {
+    if (this.busy) return;
+    const lookup = this.queued.shift();
+    if (!lookup) return;
+    this.busy = true;
+    lookup.run();
   }
 
   private async fetchPosition(url: URL, retried = false): Promise<ExplorerPosition> {

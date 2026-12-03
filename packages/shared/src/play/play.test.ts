@@ -6,6 +6,7 @@ import { clampRating } from './strength.js';
 import {
   formatClock,
   formatTimeControl,
+  parseTimeControl,
   TIME_CONTROL_PRESETS,
   timeClassOfControl,
 } from './time-control.js';
@@ -38,6 +39,14 @@ describe('time controls', () => {
     expect(timeClassOfControl(null)).toBeNull();
   });
 
+  it('reads PGN time controls the board can play', () => {
+    expect(parseTimeControl('600')).toEqual({ initialMs: 600_000, incrementMs: 0 });
+    expect(parseTimeControl('900+10')).toEqual({ initialMs: 900_000, incrementMs: 10_000 });
+    expect(parseTimeControl('1/86400')).toBeNull();
+    expect(parseTimeControl('30')).toBeNull();
+    expect(parseTimeControl(null)).toBeNull();
+  });
+
   it('formats clocks with tenths under ten seconds', () => {
     expect(formatClock(600_000)).toBe('10:00');
     expect(formatClock(3_725_000)).toBe('1:02:05');
@@ -66,6 +75,31 @@ describe('protocol', () => {
         rating: 3000,
         timeControl: null,
       }).success,
+    ).toBe(false);
+  });
+
+  it('takes an optional mistake for a revenge game', () => {
+    const start = { type: 'game.start', color: 'white', rating: 1100, timeControl: null };
+    const auto = clientMessageSchema.parse({ ...start, revenge: {} });
+    expect(auto).toMatchObject({ revenge: {} });
+    const id = '6f1c0d52-8d3e-4c1e-9a77-2b8f6f3f5a10';
+    expect(clientMessageSchema.parse({ ...start, revenge: { mistakeId: id } })).toMatchObject({
+      revenge: { mistakeId: id },
+    });
+    expect(
+      clientMessageSchema.safeParse({ ...start, revenge: { mistakeId: 'nope' } }).success,
+    ).toBe(false);
+  });
+
+  it('parses revenge results', () => {
+    const message = {
+      type: 'revenge.result',
+      result: { ply: 21, outcome: 'repeated', played: 'Nxe5', fen: START_FEN },
+    };
+    expect(serverMessageSchema.parse(message)).toEqual(message);
+    expect(
+      serverMessageSchema.safeParse({ ...message, result: { ...message.result, outcome: 'meh' } })
+        .success,
     ).toBe(false);
   });
 

@@ -10,6 +10,8 @@ import { playersRoutes, type PlayersDeps } from './players/routes.js';
 import { repertoireRoutes, type RepertoireDeps } from './repertoire/routes.js';
 import type { SessionCoachDeps } from './play/session.js';
 import { SessionStore } from './play/store.js';
+import { revengeRoutes, type RevengeDeps } from './revenge/routes.js';
+import { thinkingRoutes, type ThinkingDeps } from './thinking/routes.js';
 import { healthRoutes, type HealthChecks } from './routes/health.js';
 
 export interface AppDeps {
@@ -24,6 +26,10 @@ export interface AppDeps {
   explorer?: ExplorerDeps | null;
   repertoire?: RepertoireDeps | null;
   chances?: PlayRoutesOptions['chances'];
+  revenge?: PlayRoutesOptions['revenge'];
+  pitfalls?: PlayRoutesOptions['pitfalls'];
+  thinking?: ThinkingDeps | null;
+  revengeOverview?: RevengeDeps | null;
 }
 
 export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}) {
@@ -40,12 +46,16 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     store: deps.sessions ?? new SessionStore(),
     coach: deps.coach ?? null,
     chances: deps.chances ?? null,
+    revenge: deps.revenge ?? null,
+    pitfalls: deps.pitfalls ?? null,
   });
   await app.register(coachRoutes, { coach: deps.coach ?? null });
   if (deps.players) await app.register(playersRoutes, deps.players);
   if (deps.games) await app.register(gamesRoutes, deps.games);
   if (deps.explorer) await app.register(explorerRoutes, deps.explorer);
   if (deps.repertoire) await app.register(repertoireRoutes, deps.repertoire);
+  if (deps.thinking) await app.register(thinkingRoutes, deps.thinking);
+  if (deps.revengeOverview) await app.register(revengeRoutes, deps.revengeOverview);
 
   return app;
 }

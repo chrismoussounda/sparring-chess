@@ -1,0 +1,88 @@
+import { parseUci, scorePicks, type ThinkingProfile } from '@sparring/shared';
+import { routineAnswers } from '@sparring/tactics';
+import { useQueryClient } from '@tanstack/react-query';
+import { Chess } from 'chess.js';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { sanOf } from '../games/review.js';
+import { useSan } from '../i18n/useSan.js';
+import { saveThinkingRun } from '../thinking/api.js';
+import { forcingChips } from '../thinking/routine.js';
+import { ChipGroup } from './ThinkingRoutine.js';
+import { button, primaryButton } from './ui.js';
+
+export interface BlunderCheckProps {
+  fen: string;
+  uci: string;
+  onPlay: () => void;
+  onCancel: () => void;
+}
+
+/** Holds the player's move until they name the opponent's checks, captures and threats after it. */
+export function BlunderCheck({ fen, uci, onPlay, onCancel }: BlunderCheckProps) {
+  const { t } = useTranslation();
+  const san = useSan();
+  const queryClient = useQueryClient();
+  const [after] = useState(() => {
+    const chess = new Chess(fen);
+    chess.move(parseUci(uci));
+    return chess.fen();
+  });
+  const [forcing] = useState(() => routineAnswers(after).forcing.mine);
+  const [chips] = useState(() => forcingChips(after, forcing, 'b:'));
+  const [picks, setPicks] = useState<string[]>([]);
+  const [checked, setChecked] = useState(false);
+  const move = san(sanOf(fen, uci));
+  const expected = chips.filter((c) => c.answer).map((c) => c.key);
+
+  const check = () => {
+    setChecked(true);
+    const score = scorePicks(picks, expected);
+    saveThinkingRun({ source: 'blunder', fen: after, scores: { forcing: score }, guided: false })
+      .then(
+        (next) => next && queryClient.setQueryData<ThinkingProfile>(['thinking', 'profile'], next),
+      )
+      .catch(() => {});
+  };
+  const found = picks.filter((p) => expected.includes(p)).length;
+
+  return (
+    <section
+      aria-live="polite"
+      className="flex flex-col gap-2 rounded-md border border-sky-400 px-3 py-2 text-sm dark:border-sky-700"
+    >
+      <p className="font-semibold">{t('blunderCheck.title', { move })}</p>
+      <p>{t('blunderCheck.text')}</p>
+      <ChipGroup
+        label={null}
+        chips={chips}
+        picks={picks}
+        checked={checked}
+        onToggle={(key) =>
+          !checked && setPicks((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]))
+        }
+      />
+      {checked && (
+        <p className="font-semibold">
+          {expected.length === 0
+            ? t('blunderCheck.none')
+            : t('blunderCheck.found', { count: expected.length, found })}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" className={button} onClick={onCancel}>
+          {t('blunderCheck.other')}
+        </button>
+        {checked ? (
+          <button type="button" className={primaryButton} onClick={onPlay}>
+            {t('blunderCheck.play', { move })}
+          </button>
+        ) : (
+          <button type="button" className={primaryButton} onClick={check}>
+            {t('thinking.check')}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}

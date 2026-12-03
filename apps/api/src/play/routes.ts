@@ -1,20 +1,37 @@
+import { Chess } from 'chess.js';
 import { buildPuzzle, chanceChoice, type OpportunityChoice } from '@sparring/coach';
-import type { OpportunityRepo, PlayerRatingRow, PlayerRepo } from '@sparring/db';
+import type {
+  OpportunityRepo,
+  PlayerRatingRow,
+  PlayerRepo,
+  RevengeRepo,
+  RevengeTargetRow,
+} from '@sparring/db';
 import {
+  automaticPitfall,
   clientMessageSchema,
-  TIME_CLASSES,
+  pickPitfall,
+  parsePgn,
+  parseTimeControl,
+  pickRevengeTarget,
+  scheduleRevenge,
+  type SrsCard,
+  parseUci,
   timeClassOfControl,
-  toLichess,
   type gameStartSchema,
+  type RevengeStart,
   type PlayerProfile,
+  type MistakeTarget,
   type ServerMessage,
 } from '@sparring/shared';
 import type { z } from 'zod';
 import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
+import { lichessRating } from '../players/rating.js';
 import { hashToken } from '../players/repo.js';
 import type { LineEngine } from '../coach/gameCoach.js';
+import type { PitfallAim, PitfallDeps } from '../revenge/pitfalls.js';
 import type { PlayEngine } from './engine.js';
-import { PlaySession, type ChanceLog, type SessionCoachDeps } from './session.js';
+import { PlaySession, type ChanceLog, type RevengeGoal, type SessionCoachDeps } from './session.js';
 import type { SessionOwner, SessionStore } from './store.js';
 
 export interface PlayRoutesOptions {
@@ -30,6 +47,129 @@ export interface PlayRoutesOptions {
     /** Builds the puzzles of missed chances; without it they are only counted. */
     lines?: LineEngine | null;
   } | null;
+  /** Past mistakes for revenge games; reached with the same device token. */
+  revenge?: Pick<RevengeRepo, 'candidates' | 'target' | 'recordEncounter'> | null;
+  /** Common mistakes at the player's level, met in revenge games like their own. */
+  pitfalls?: PitfallDeps | null;
+}
+
+type RevengeAim = { kind: 'mistake'; row: RevengeTargetRow } | { kind: 'pitfall'; aim: PitfallAim };
+
+/** Mistakes read to draw an automatic revenge target from. */
+const REVENGE_CANDIDATES = 20;
+
+/** The past game up to the mistake, with the time each side had left there. */
+export function jumpStart(row: RevengeTargetRow) {
+  const past = parsePgn(row.pgn);
+  if (!past) return null;
+  const moves = past.moves.slice(0, row.ply - 1);
+  const timeControl = parseTimeControl(row.timeControl);
+  const firstMover = new Chess(past.startFen).turn() === 'w' ? 'white' : 'black';
+  const clockOf = (side: 'white' | 'black') => {
+    const first = side === firstMover ? 0 : 1;
+    let last: number | null = null;
+    for (let i = first; i < moves.length; i += 2) last = past.clocksMs[i] ?? null;
+    return last ?? timeControl!.initialMs;
+  };
+  return {
+    startFen: past.startFen,
+    moves,
+    timeControl,
+    clocks: timeControl && { white: clockOf('white'), black: clockOf('black') },
+  };
+}
+
+export function revengeTarget(
+  row: Omit<RevengeTargetRow, 'pgn' | 'timeControl' | 'card'>,
+): MistakeTarget {
+  return {
+    kind: 'mistake',
+    mistakeId: row.mistakeId,
+    playedAt: row.playedAt.toISOString(),
+    opponent: row.myColor === 'white' ? row.black : row.white,
+    color: row.myColor,
+    ply: row.ply,
+    move: sanOf(row.fen, row.played),
+    fen: row.fen,
+    best: sanOf(row.fen, row.best),
+    allowed: row.allowedMotifs,
+    missed: row.missedMotifs,
+  };
+}
+
+function revengeGoal(
+  row: RevengeTargetRow,
+  repo: Pick<RevengeRepo, 'recordEncounter'>,
+  playerId: string,
+  sessionId: () => string,
+  log: FastifyBaseLogger,
+): RevengeGoal {
+  const past = parsePgn(row.pgn);
+  const state = {
+    status: row.status,
+    timesFixed: row.timesFixed,
+    card: row.card as SrsCard | null,
+  };
+  return {
+    target: revengeTarget(row),
+    played: row.played,
+    drop: row.drop,
+    line: past?.headers.FEN ? [] : (past?.moves.slice(0, row.ply - 1) ?? []),
+    record: ({ outcome, ply, fen, played, helped }) => {
+      const update = scheduleRevenge(state, outcome, new Date(), helped);
+      Object.assign(state, update);
+      repo
+        .recordEncounter(
+          {
+            playerId,
+            mistakeId: row.mistakeId,
+            sessionId: sessionId(),
+            ply,
+            fen,
+            outcome,
+            played,
+            helped,
+          },
+          update,
+        )
+        .catch((error: unknown) => log.warn({ err: error }, 'could not save a revenge encounter'));
+    },
+  };
+}
+
+function pitfallGoal(
+  aim: PitfallAim,
+  record: PitfallDeps['record'],
+  playerId: string,
+  sessionId: () => string,
+  log: FastifyBaseLogger,
+): RevengeGoal {
+  return {
+    target: aim.target,
+    played: aim.played,
+    drop: aim.drop,
+    line: aim.line,
+    record: ({ outcome, ply, fen, played, helped }) => {
+      record({
+        playerId,
+        pitfallId: aim.target.pitfallId,
+        sessionId: sessionId(),
+        ply,
+        fen,
+        outcome,
+        played,
+        helped,
+      }).catch((error: unknown) => log.warn({ err: error }, 'could not save a pitfall encounter'));
+    },
+  };
+}
+
+function sanOf(fen: string, uci: string): string {
+  try {
+    return new Chess(fen).move(parseUci(uci)).san;
+  } catch {
+    return uci;
+  }
 }
 
 /** Answered chances read to fit the next ones. */
@@ -94,7 +234,7 @@ function chanceLog(
 
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach, chances },
+  { engine, store, coach, chances, revenge, pitfalls },
 ) => {
   const playerOf = async (token: string | undefined) => {
     if (!token || !chances) return null;
@@ -126,13 +266,47 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   ): Promise<number | null> => {
     if (!chances?.rating) return null;
     try {
-      const row = await chances.rating(playerId, timeClassOfControl(timeControl));
-      if (!row) return null;
-      if (row.source === 'lichess') return row.rating;
-      const timeClass = TIME_CLASSES.find((c) => c === row.timeClass) ?? null;
-      return toLichess(row.rating, timeClass);
+      return lichessRating(await chances.rating(playerId, timeClassOfControl(timeControl)));
     } catch (error) {
       app.log.warn({ err: error }, "could not read the player's rating");
+      return null;
+    }
+  };
+
+  const pitfallsOf = async (playerId: string) => {
+    if (!pitfalls) return null;
+    const rating = await pitfalls.rating(playerId);
+    return rating === null ? null : pitfalls.finder.forPlayer(playerId, rating);
+  };
+
+  const findAim = async (playerId: string, start: RevengeStart): Promise<RevengeAim | null> => {
+    try {
+      if (start.pitfallId) {
+        const aim =
+          (await pitfallsOf(playerId))?.aims.get(start.pitfallId) ??
+          (await pitfalls?.finder.aimFor(playerId, start.pitfallId));
+        return aim ? { kind: 'pitfall', aim } : null;
+      }
+      if (start.mistakeId) {
+        const row = revenge && (await revenge.target(playerId, start.mistakeId));
+        return row ? { kind: 'mistake', row } : null;
+      }
+      const [rows, found] = await Promise.all([
+        revenge ? revenge.candidates(playerId, REVENGE_CANDIDATES) : [],
+        pitfallsOf(playerId),
+      ]);
+      const now = new Date();
+      const pitfall = found && pickPitfall(found.options);
+      const aim = pitfall && found.aims.get(pitfall.pitfallId);
+      const mistakeDue = rows.some(
+        (r) => r.status !== 'fixed' && (!r.nextDueAt || r.nextDueAt <= now),
+      );
+      if (aim && automaticPitfall({ mistakeDue, pitfall: true })) return { kind: 'pitfall', aim };
+      const row = pickRevengeTarget(rows, now);
+      if (row) return { kind: 'mistake', row };
+      return aim ? { kind: 'pitfall', aim } : null;
+    } catch (error) {
+      app.log.warn({ err: error }, 'could not read the revenge targets');
       return null;
     }
   };
@@ -167,19 +341,30 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
       const attempt = ++starts;
       const playerId = await playerOf(message.token);
-      const [choice, playerRating] = await Promise.all([
+      const [choice, playerRating, target] = await Promise.all([
         playerId && message.opportunity && message.opportunity !== 'off'
           ? choiceFor(playerId)
           : null,
         playerId ? ratingFor(playerId, message.timeControl) : null,
+        playerId && message.revenge ? findAim(playerId, message.revenge) : null,
       ]);
       if (closed || attempt !== starts) return;
+      if (message.revenge && !target) return send({ type: 'error', code: 'revenge-unavailable' });
+      const jump =
+        !target || !message.revenge?.jump
+          ? null
+          : target.kind === 'mistake'
+            ? jumpStart(target.row)
+            : { startFen: undefined, moves: target.aim.line };
+      if (message.revenge?.jump && !jump)
+        return send({ type: 'error', code: 'revenge-unavailable' });
       if (current) {
         store.remove(current);
         current = null;
       }
       if (store.full) return send({ type: 'error', code: 'busy' });
-      const session = PlaySession.create(message, {
+      let sessionId = '';
+      const session = PlaySession.create(jump ? { ...message, ...jump } : message, {
         engine,
         coach: coach && { ...coach, subject: request.ip },
         chances:
@@ -189,8 +374,16 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
             : null,
         chanceChoice: choice,
         playerRating,
+        revenge:
+          !target || !playerId
+            ? null
+            : target.kind === 'pitfall'
+              ? pitfalls &&
+                pitfallGoal(target.aim, pitfalls.record, playerId, () => sessionId, app.log)
+              : revenge && revengeGoal(target.row, revenge, playerId, () => sessionId, app.log),
       });
       if (typeof session === 'string') return send({ type: 'error', code: session });
+      sessionId = session.id;
       store.add(session, owner);
       join(session);
     };

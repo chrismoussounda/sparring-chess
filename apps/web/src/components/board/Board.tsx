@@ -22,6 +22,8 @@ export interface BoardProps {
   check: boolean;
   shapes?: DrawShape[];
   onMove: (from: string, to: string) => void;
+  /** Called with each tapped square, for steps that ask the player to point at squares. */
+  onSelect?: (square: string) => void;
 }
 
 export function Board({
@@ -34,13 +36,16 @@ export function Board({
   check,
   shapes = [],
   onMove,
+  onSelect,
 }: BoardProps) {
   const element = useRef<HTMLDivElement>(null);
   const api = useRef<Api>(null);
   const onMoveRef = useRef(onMove);
+  const onSelectRef = useRef(onSelect);
 
   useEffect(() => {
     onMoveRef.current = onMove;
+    onSelectRef.current = onSelect;
   });
 
   const config: Config = {
@@ -65,6 +70,7 @@ export function Board({
       animation: { duration: 200 },
       highlight: { lastMove: true, check: true },
       premovable: { enabled: false },
+      events: { select: (square) => onSelectRef.current?.(square) },
       movable: {
         ...config.movable,
         events: { after: (from, to) => onMoveRef.current(from, to) },

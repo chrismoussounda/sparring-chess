@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/PageHeader.js';
+import { StatusChip } from '../components/StatusChip.js';
 import { button, primaryButton } from '../components/ui.js';
 import { sanOf } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
@@ -17,13 +18,6 @@ import {
   weaknessGloss,
   weaknessTitle,
 } from '../players/weakness.js';
-
-const STATUS_STYLE: Record<WeaknessPosition['status'], string> = {
-  new: 'bg-stone-200 dark:bg-stone-800',
-  repeated: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
-  improving: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-  fixed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-};
 
 const PAGE_SIZE = 20;
 
@@ -181,11 +175,7 @@ function PositionRow({ position }: { position: WeaknessPosition }) {
           {position.idea && ` · ${t(`weakness.idea.${position.idea}`)}`}
         </p>
       </div>
-      <span
-        className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${STATUS_STYLE[position.status]}`}
-      >
-        {t(`weakness.status.${position.status}`)}
-      </span>
+      <StatusChip status={position.status} />
     </Link>
   );
 }

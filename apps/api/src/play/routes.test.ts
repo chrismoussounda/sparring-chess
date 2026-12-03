@@ -1,15 +1,17 @@
 import type { Opportunity } from '@sparring/coach';
-import type { OfferedOpportunity } from '@sparring/db';
+import type { OfferedOpportunity, RevengeTargetRow } from '@sparring/db';
 import { toLichess, type PlayerProfile, type ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { buildApp, type AppDeps } from '../app.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
+import type { PitfallAim, PlayerPitfalls } from '../revenge/pitfalls.js';
 import type { PlayEngine } from './engine.js';
 import { SessionStore } from './store.js';
 
 type ChancesRepo = NonNullable<AppDeps['chances']>['repo'];
+type RevengeDeps = NonNullable<AppDeps['revenge']>;
 
 const up = () => Promise.resolve();
 const engine: PlayEngine = {
@@ -28,6 +30,8 @@ async function connect(
   playEngine: PlayEngine | null = engine,
   sessions = new SessionStore(),
   chances: AppDeps['chances'] = null,
+  revenge: AppDeps['revenge'] = null,
+  pitfalls: AppDeps['pitfalls'] = null,
 ) {
   const app = await buildApp({
     webOrigin: 'http://localhost:5173',
@@ -36,6 +40,8 @@ async function connect(
     engine: playEngine,
     sessions,
     chances,
+    revenge,
+    pitfalls,
   });
   const address = await app.listen({ host: '127.0.0.1', port: 0 });
   close = () => app.close();
@@ -365,5 +371,297 @@ describe('WS /ws/play', () => {
     expect(setPuzzle.mock.calls[0]?.[1]).toBe(2);
     expect(setPuzzle.mock.calls[0]?.[2]).toMatchObject({ line: ['e4d5'] });
     client.ws.terminate();
+  });
+
+  describe('revenge games', () => {
+    const mistakeId = '00000000-0000-4000-8000-000000000001';
+    const past = new Chess();
+    for (const san of ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']) past.move(san);
+    const target: RevengeTargetRow = {
+      mistakeId,
+      gameId: 'g1',
+      ply: 6,
+      fen: past.fen(),
+      played: 'c6d4',
+      best: 'g8f6',
+      bestLine: ['g8f6'],
+      drop: 12,
+      missedMotifs: [],
+      allowedMotifs: ['fork'],
+      phase: 'opening',
+      openingMoves: [],
+      motifTags: [],
+      familyId: 'f1',
+      status: 'new',
+      timesSeen: 1,
+      timesFixed: 0,
+      card: null,
+      nextDueAt: null,
+      myColor: 'black',
+      white: 'rival',
+      black: 'me',
+      playedAt: new Date('2026-11-01T10:00:00Z'),
+      pgn: '[White "rival"]\n[Black "me"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 *',
+      timeControl: '600',
+    };
+    const repo = (rows: RevengeTargetRow[]): RevengeDeps => ({
+      candidates: vi.fn(async () => rows),
+      target: vi.fn(async (_player, id) => rows.find((r) => r.mistakeId === id) ?? null),
+      recordEncounter: vi.fn(async () => true),
+    });
+    const chances = async () => {
+      const players = memoryPlayerRepo();
+      await players.addToken('p1', hashToken('secret'));
+      const repo: ChancesRepo = {
+        offered: async () => {},
+        answered: async () => {},
+        truncate: async () => {},
+        history: async () => [],
+        setPuzzle: async () => {},
+      };
+      return { players, repo, profile: async () => null };
+    };
+
+    it('reports revenge as unavailable without a device token', async () => {
+      const revenge = repo([target]);
+      const { open, sessions } = await connect(
+        engine,
+        new SessionStore(),
+        await chances(),
+        revenge,
+      );
+      const client = await open();
+      client.send({ ...start, revenge: {} });
+      expect(await client.next()).toEqual({ type: 'error', code: 'revenge-unavailable' });
+      expect(revenge.candidates).not.toHaveBeenCalled();
+      expect(sessions.size).toBe(0);
+      client.ws.terminate();
+    });
+
+    it('reports revenge as unavailable when the player has no mistake to meet', async () => {
+      const { open } = await connect(engine, new SessionStore(), await chances(), repo([]));
+      const client = await open();
+      client.send({ ...start, revenge: {}, token: 'secret' });
+      expect(await client.next()).toEqual({ type: 'error', code: 'revenge-unavailable' });
+      client.send({ ...start, revenge: { mistakeId }, token: 'secret' });
+      expect(await client.next()).toEqual({ type: 'error', code: 'revenge-unavailable' });
+      client.ws.terminate();
+    });
+
+    it('starts a game in the past colour with the revenge target', async () => {
+      const revenge = repo([target]);
+      const { open } = await connect(engine, new SessionStore(), await chances(), revenge);
+      const client = await open();
+      client.send({ ...start, revenge: { mistakeId }, token: 'secret' });
+      const started = await client.next();
+      expect(started).toMatchObject({
+        type: 'game.started',
+        game: {
+          color: 'black',
+          revenge: {
+            target: {
+              mistakeId,
+              playedAt: '2026-11-01T10:00:00.000Z',
+              opponent: 'rival',
+              color: 'black',
+              ply: 6,
+              move: 'Nd4',
+              fen: target.fen,
+              best: 'Nf6',
+              allowed: ['fork'],
+              missed: [],
+            },
+            pause: null,
+            result: null,
+          },
+        },
+      });
+      expect(revenge.target).toHaveBeenCalledWith('p1', mistakeId);
+      client.ws.terminate();
+    });
+
+    it("jumps straight to the mistake with the past game's clocks, paused", async () => {
+      const revenge = repo([
+        {
+          ...target,
+          pgn: '1. e4 {[%clk 0:09:58]} e5 {[%clk 0:09:55]} 2. Nf3 {[%clk 0:09:50]} Nc6 {[%clk 0:09:40]} 3. Bc4 {[%clk 0:09:30]} Nd4 {[%clk 0:09:20]} *',
+        },
+      ]);
+      const { open } = await connect(engine, new SessionStore(), await chances(), revenge);
+      const client = await open();
+      client.send({ ...start, revenge: { mistakeId, jump: true }, token: 'secret' });
+      expect(await client.next()).toMatchObject({
+        type: 'game.started',
+        game: {
+          color: 'black',
+          moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'],
+          timeControl: { initialMs: 600_000, incrementMs: 0 },
+          clocks: { white: 570_000, black: 580_000, running: null },
+          revenge: { pause: { ply: 5, distance: 0 } },
+        },
+      });
+      client.ws.terminate();
+    });
+
+    it('picks a target itself when the player names none', async () => {
+      const revenge = repo([target]);
+      const { open } = await connect(engine, new SessionStore(), await chances(), revenge);
+      const client = await open();
+      client.send({ ...start, revenge: {}, token: 'secret' });
+      expect(await client.next()).toMatchObject({
+        type: 'game.started',
+        game: { revenge: { target: { mistakeId } } },
+      });
+      expect(revenge.candidates).toHaveBeenCalledWith('p1', 20);
+      client.ws.terminate();
+    });
+
+    describe('pitfalls', () => {
+      const pitfallId = '00000000-0000-4000-8000-000000000002';
+      const before = new Chess();
+      for (const san of ['e4', 'e5', 'Nf3']) before.move(san);
+      const aim: PitfallAim = {
+        target: {
+          kind: 'pitfall',
+          pitfallId,
+          share: 0.2,
+          rating: 1200,
+          color: 'black',
+          ply: 4,
+          move: 'f6',
+          fen: before.fen(),
+          best: 'Nc6',
+          allowed: [],
+          missed: [],
+        },
+        played: 'f7f6',
+        drop: 20,
+        line: ['e2e4', 'e7e5', 'g1f3'],
+      };
+      const found: PlayerPitfalls = {
+        options: [{ ...aim.target, status: 'new', met: 0 }],
+        counts: { new: 1, repeated: 0, improving: 0, fixed: 0 },
+        scanning: false,
+        aims: new Map([[pitfallId, aim]]),
+      };
+      // The same pitfall scanned at the rating group the player had when they picked it.
+      const otherBucket = '00000000-0000-4000-8000-000000000003';
+      const deps = () => ({
+        finder: {
+          forPlayer: vi.fn(async () => found),
+          aimFor: vi.fn(async (_player: string, id: string) => (id === otherBucket ? aim : null)),
+        },
+        record: vi.fn(async () => true),
+        rating: vi.fn(async () => 1250),
+      });
+
+      it('jumps to a pitfall named by the player and saves the encounter', async () => {
+        const pitfalls = deps();
+        const { open } = await connect(
+          engine,
+          new SessionStore(),
+          await chances(),
+          repo([target]),
+          pitfalls,
+        );
+        const client = await open();
+        client.send({ ...start, revenge: { pitfallId, jump: true }, token: 'secret' });
+        expect(await client.next()).toMatchObject({
+          type: 'game.started',
+          game: {
+            color: 'black',
+            moves: aim.line,
+            revenge: { target: { kind: 'pitfall', pitfallId }, pause: { ply: 3, distance: 0 } },
+          },
+        });
+        expect(pitfalls.finder.forPlayer).toHaveBeenCalledWith('p1', 1250);
+        client.send({ type: 'move', uci: 'f7f6' });
+        let message = await client.next();
+        while (message.type !== 'revenge.result') message = await client.next();
+        expect(message.result).toMatchObject({ outcome: 'repeated', played: 'f6' });
+        expect(pitfalls.record).toHaveBeenCalledWith(
+          expect.objectContaining({ playerId: 'p1', pitfallId, outcome: 'repeated' }),
+        );
+        client.ws.terminate();
+      });
+
+      it('aims an automatic game at a pitfall when no own mistake is due', async () => {
+        const { open } = await connect(
+          engine,
+          new SessionStore(),
+          await chances(),
+          repo([{ ...target, nextDueAt: new Date(Date.now() + 86_400_000) }]),
+          deps(),
+        );
+        const client = await open();
+        client.send({ ...start, revenge: {}, token: 'secret' });
+        expect(await client.next()).toMatchObject({
+          game: { revenge: { target: { kind: 'pitfall', pitfallId } } },
+        });
+        client.ws.terminate();
+      });
+
+      it('mixes pitfalls into automatic games when mistakes are due', async () => {
+        const { open } = await connect(
+          engine,
+          new SessionStore(),
+          await chances(),
+          repo([target]),
+          deps(),
+        );
+        const client = await open();
+        const random = vi.spyOn(Math, 'random').mockReturnValue(0.9);
+        client.send({ ...start, revenge: {}, token: 'secret' });
+        expect(await client.next()).toMatchObject({
+          game: { revenge: { target: { kind: 'mistake', mistakeId } } },
+        });
+        random.mockReturnValue(0.1);
+        client.send({ ...start, revenge: {}, token: 'secret' });
+        let started = await client.next();
+        // The first game's engine, playing White, may still answer before the new game starts.
+        while (started.type !== 'game.started') started = await client.next();
+        expect(started).toMatchObject({
+          game: { revenge: { target: { kind: 'pitfall', pitfallId } } },
+        });
+        client.ws.terminate();
+      });
+
+      it("aims at a pitfall picked at another rating group from the player's own games", async () => {
+        const pitfalls = deps();
+        const { open } = await connect(
+          engine,
+          new SessionStore(),
+          await chances(),
+          repo([target]),
+          pitfalls,
+        );
+        const client = await open();
+        client.send({ ...start, revenge: { pitfallId: otherBucket, jump: true }, token: 'secret' });
+        expect(await client.next()).toMatchObject({
+          type: 'game.started',
+          game: { moves: aim.line, revenge: { target: { kind: 'pitfall', pitfallId } } },
+        });
+        expect(pitfalls.finder.aimFor).toHaveBeenCalledWith('p1', otherBucket);
+        client.ws.terminate();
+      });
+
+      it('reports an unknown pitfall as unavailable', async () => {
+        const { open } = await connect(
+          engine,
+          new SessionStore(),
+          await chances(),
+          repo([target]),
+          deps(),
+        );
+        const client = await open();
+        client.send({
+          ...start,
+          revenge: { pitfallId: '00000000-0000-4000-8000-000000000009' },
+          token: 'secret',
+        });
+        expect(await client.next()).toEqual({ type: 'error', code: 'revenge-unavailable' });
+        client.ws.terminate();
+      });
+    });
   });
 });

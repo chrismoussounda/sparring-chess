@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { deriveGame } from '../game/derive.js';
 import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
+import { routineAt, type RoutineStart } from '../thinking/routine.js';
 import { button } from './ui.js';
 
 interface Props {
@@ -10,10 +11,11 @@ interface Props {
   startFen: string;
   moves: readonly string[];
   onPlayFrom: (fen: string) => void;
+  onThink: (start: RoutineStart) => void;
 }
 
 /** How many of the opponent's gifts the player took, by theme, and the ones they let go. */
-export function ChanceTracker({ chances, startFen, moves, onPlayFrom }: Props) {
+export function ChanceTracker({ chances, startFen, moves, onPlayFrom, onThink }: Props) {
   const { t } = useTranslation();
   const san = useSan();
   if (chances.length === 0) {
@@ -37,17 +39,26 @@ export function ChanceTracker({ chances, startFen, moves, onPlayFrom }: Props) {
           .join(' · ')}
       </p>
       {missed.map((c) => (
-        <div key={c.ply} className="flex items-center justify-between gap-2">
+        <div key={c.ply} className="flex flex-col gap-1">
           <p className="text-stone-600 dark:text-stone-400">
             {t('chances.missed', { move: san(c.move), reply: san(c.reply) })}
           </p>
-          <button
-            type="button"
-            className={`${button} shrink-0`}
-            onClick={() => onPlayFrom(deriveGame(startFen, moves.slice(0, c.ply), null).fen)}
-          >
-            {t('play.fromHere')}
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              className={button}
+              onClick={() => onThink(routineAt(startFen, moves, c.ply))}
+            >
+              {t('chances.think')}
+            </button>
+            <button
+              type="button"
+              className={button}
+              onClick={() => onPlayFrom(deriveGame(startFen, moves.slice(0, c.ply), null).fen)}
+            >
+              {t('play.fromHere')}
+            </button>
+          </div>
         </div>
       ))}
     </div>

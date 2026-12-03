@@ -1,9 +1,9 @@
-import type { ServerMessage } from '@sparring/shared';
+import { replay, START_FEN, type ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayEngine } from './engine.js';
 import type { Opportunity } from '@sparring/coach';
-import { PlaySession, type SessionDeps, type StartOptions } from './session.js';
+import { PlaySession, type RevengeGoal, type SessionDeps, type StartOptions } from './session.js';
 
 function fakeEngine(script: string[] = [], evaluation = 0): PlayEngine {
   return {
@@ -455,5 +455,249 @@ describe('PlaySession', () => {
     stalled.session.attach(() => undefined);
     await engineThinks();
     expect(stalled.session.snapshot().moves).toEqual(['e2e4']);
+  });
+});
+
+describe('PlaySession revenge', () => {
+  const afterE4E5 = new Chess();
+  afterE4E5.move('e4');
+  afterE4E5.move('e5');
+
+  function revengeGame(
+    engine = fakeEngine(['e7e5']),
+    past: Pick<RevengeGoal, 'line'> & { fen: string; ply: number } = {
+      line: ['e2e4', 'e7e5'],
+      fen: afterE4E5.fen(),
+      ply: 3,
+    },
+  ) {
+    const record = vi.fn();
+    const goal: RevengeGoal = {
+      target: {
+        kind: 'mistake',
+        mistakeId: 'm1',
+        playedAt: '2026-11-20T18:00:00.000Z',
+        opponent: 'rival',
+        color: 'white',
+        ply: past.ply,
+        move: 'Nh3',
+        fen: past.fen,
+        best: 'Nf3',
+        allowed: [],
+        missed: [],
+      },
+      played: 'g1h3',
+      drop: 12,
+      line: past.line,
+      record,
+    };
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'black',
+        rating: 1500,
+        personality: 'human',
+        timeControl: tenMinutes,
+        moves: [],
+      },
+      { engine, random: () => 0.5, revenge: goal },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    const messages: ServerMessage[] = [];
+    session.attach((m) => messages.push(m));
+    return { session, messages, record, engine };
+  }
+
+  it("plays the past game's colour and pauses with the clock stopped", async () => {
+    const { session, messages, engine } = revengeGame();
+    expect(session.color).toBe('white');
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(vi.mocked(engine.play).mock.calls[0]![1].steer?.line).toEqual(['e2e4', 'e7e5']);
+    const pause = messages.find((m) => m.type === 'revenge.pause');
+    expect(pause).toMatchObject({ pause: { ply: 2, distance: 0 }, clocks: { running: null } });
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(session.snapshot().clocks).toMatchObject({ white: 600_000, running: null });
+    expect(session.snapshot().revenge?.pause).toEqual({ ply: 2, distance: 0 });
+  });
+
+  it('pauses again when a takeback replays into the target', async () => {
+    const { session, messages } = revengeGame(fakeEngine(['e7e5', 'e7e5']));
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(session.snapshot().revenge?.pause).toEqual({ ply: 2, distance: 0 });
+    session.handle({ type: 'takeback' });
+    expect(session.snapshot().revenge?.pause).toBeNull();
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(messages.filter((m) => m.type === 'revenge.pause')).toHaveLength(2);
+    expect(session.snapshot().revenge?.pause).toEqual({ ply: 2, distance: 0 });
+  });
+
+  it('counts the same move as the past mistake as repeated, once', async () => {
+    const { session, messages, record } = revengeGame();
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'g1h3' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages).toContainEqual({
+      type: 'revenge.result',
+      result: { ply: 3, outcome: 'repeated', played: 'Nh3', fen: afterE4E5.fen() },
+    });
+    expect(record).toHaveBeenCalledOnce();
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: 'repeated', ply: 3, played: 'g1h3' }),
+    );
+    expect(session.snapshot().clocks).toMatchObject({ running: 'black' });
+  });
+
+  it('counts a move that keeps the balance as fixed', async () => {
+    const { session, messages, record } = revengeGame();
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.find((m) => m.type === 'revenge.result')).toMatchObject({
+      result: { outcome: 'fixed', played: 'Nf3' },
+    });
+    expect(record).toHaveBeenCalledOnce();
+  });
+
+  it('marks a fix found with the thinking routine as helped', async () => {
+    const { session, messages, record } = revengeGame();
+    session.handle({ type: 'revenge.help' });
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'revenge.help' });
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.find((m) => m.type === 'revenge.result')).toMatchObject({
+      result: { outcome: 'fixed', helped: true },
+    });
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ helped: true }));
+  });
+
+  it('ignores help asked outside a pause', async () => {
+    const { session, record } = revengeGame();
+    session.handle({ type: 'revenge.help' });
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ helped: false }));
+  });
+
+  it("waits for the mistake's own position while the game follows the past line", async () => {
+    const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
+    const { session, messages } = revengeGame(fakeEngine(['e7e5', 'b8c6']), {
+      line,
+      fen: replay(START_FEN, line).chess.fen(),
+      ply: 5,
+    });
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    expect(messages.some((m) => m.type === 'revenge.pause')).toBe(false);
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await engineThinks();
+    expect(session.snapshot().revenge?.pause).toEqual({ ply: 4, distance: 0 });
+  });
+
+  it("does not charge a slow trap check to the engine's clock", async () => {
+    const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
+    const engine = fakeEngine(['e7e5', 'b8c6']);
+    vi.mocked(engine.evaluate).mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(0), 20_000)),
+    );
+    const { session } = revengeGame(engine, {
+      line,
+      fen: replay(START_FEN, line).chess.fen(),
+      ply: 5,
+    });
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await vi.advanceTimersByTimeAsync(25_000);
+    const { revenge, clocks } = session.snapshot();
+    expect(revenge?.pause).toEqual({ ply: 4, distance: 0 });
+    expect(clocks).toMatchObject({ running: null });
+    expect(clocks!.black).toBeGreaterThan(600_000 - 10_000);
+  });
+
+  // After 1.d4 e5 the old Nh3 is legal and the pawns differ by two pushes: distance 4.
+  const nearTarget = replay(START_FEN, ['d2d4', 'e7e5', 'g1h3']).chess.fen().split(' ')[0]!;
+
+  it('pauses off the line where the old move still costs about as much', async () => {
+    const engine = fakeEngine(['e7e5']);
+    vi.mocked(engine.evaluate).mockImplementation(async (fen) =>
+      fen.startsWith(nearTarget) ? 300 : 0,
+    );
+    const { session, messages, record } = revengeGame(engine);
+    session.handle({ type: 'move', uci: 'd2d4' });
+    await engineThinks();
+    expect(session.snapshot().revenge?.pause).toEqual({ ply: 2, distance: 4 });
+    session.handle({ type: 'move', uci: 'g1h3' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.find((m) => m.type === 'revenge.result')).toMatchObject({
+      result: { outcome: 'repeated', played: 'Nh3' },
+    });
+    expect(record).toHaveBeenCalledOnce();
+  });
+
+  it('says once when the game has left the target, until a takeback brings it back', async () => {
+    const engine = fakeEngine();
+    vi.mocked(engine.play).mockImplementation(async (fen) => ({
+      uci: new Chess(fen).moves({ verbose: true }).find((m) => m.piece === 'n')!.lan,
+      steer: 'off',
+    }));
+    const { session, messages } = revengeGame(engine);
+    session.handle({ type: 'move', uci: 'd2d4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'c2c4' });
+    await engineThinks();
+    expect(messages.filter((m) => m.type === 'revenge.left')).toEqual([
+      { type: 'revenge.left', ply: 2 },
+    ]);
+    expect(session.snapshot().revenge?.left).toBe(2);
+    session.handle({ type: 'takeback' });
+    expect(session.snapshot().revenge?.left).toBe(2);
+    session.handle({ type: 'takeback' });
+    expect(session.snapshot().revenge?.left).toBeNull();
+  });
+
+  it('offers no jump once the player answered at the target without a verdict', async () => {
+    const engine = fakeEngine(['e7e5']);
+    const target = afterE4E5.fen().split(' ')[0]!;
+    // 87 cp for Black after the answer costs White about 8 points: neither fixed nor repeated.
+    vi.mocked(engine.evaluate).mockImplementation(async (fen) => (fen.startsWith(target) ? 0 : 87));
+    const { session, messages } = revengeGame(engine);
+    session.handle({ type: 'move', uci: 'e2e4' });
+    await engineThinks();
+    vi.mocked(engine.play).mockImplementation(async (fen) => ({
+      uci: new Chess(fen).moves({ verbose: true }).find((m) => m.piece === 'n')!.lan,
+      steer: 'off',
+    }));
+    session.handle({ type: 'move', uci: 'd2d4' });
+    await engineThinks();
+    expect(session.snapshot().moves).toHaveLength(4);
+    expect(messages.some((m) => m.type === 'revenge.result' || m.type === 'revenge.left')).toBe(
+      false,
+    );
+    session.handle({ type: 'takeback' });
+    session.handle({ type: 'move', uci: 'c2c4' });
+    await engineThinks();
+    expect(messages.filter((m) => m.type === 'revenge.left')).toEqual([]);
+  });
+
+  it('plays on where the old move would no longer be a mistake', async () => {
+    const { session, messages, record } = revengeGame();
+    session.handle({ type: 'move', uci: 'd2d4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'g1h3' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.some((m) => m.type === 'revenge.pause' || m.type === 'revenge.result')).toBe(
+      false,
+    );
+    expect(record).not.toHaveBeenCalled();
   });
 });

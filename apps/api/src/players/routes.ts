@@ -24,12 +24,16 @@ function bearer(request: FastifyRequest): string | null {
   return match?.[1] ?? null;
 }
 
-export async function tokenPlayer(repo: PlayerRepo, request: FastifyRequest) {
+export async function tokenPlayer(repo: Pick<PlayerRepo, 'tokenOwner'>, request: FastifyRequest) {
   const token = bearer(request);
   return token ? repo.tokenOwner(hashToken(token)) : null;
 }
 
-export async function canEdit(repo: PlayerRepo, request: FastifyRequest, playerId: string) {
+export async function canEdit(
+  repo: Pick<PlayerRepo, 'tokenOwner'>,
+  request: FastifyRequest,
+  playerId: string,
+) {
   return (await tokenPlayer(repo, request)) === playerId;
 }
 

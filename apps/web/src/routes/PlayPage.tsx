@@ -4,14 +4,17 @@ import {
   resultOf,
   type GameSnapshot,
   type Side,
+  type ThinkingSource,
 } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { DrawShape } from 'chessground/draw';
+import type { Key } from 'chessground/types';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { Board } from '../components/board/Board.js';
+import { BlunderCheck } from '../components/BlunderCheck.js';
 import { ChanceTracker } from '../components/ChanceTracker.js';
 import { CoachPanel } from '../components/CoachPanel.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
@@ -25,6 +28,7 @@ import { NewGameDialog } from '../components/NewGameDialog.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { PlayerBar } from '../components/PlayerBar.js';
+import { RevengePanel } from '../components/RevengePanel.js';
 import { button, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { buildHint } from '../engine/hints.js';
@@ -35,8 +39,11 @@ import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
 import {
   loadSettings,
   playFrom,
+  revengeOn,
+  revengePickOf,
   saveSettings,
   settingsToSave,
+  toRevengeJump,
   type NewGameSettings,
 } from '../play/settings.js';
 import { useEngineGame } from '../play/useEngineGame.js';
@@ -44,6 +51,8 @@ import { useGameSounds } from '../play/useGameSounds.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import { playSound } from '../sound.js';
 import { Suggestions } from '../components/Suggestions.js';
+import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
+import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
@@ -55,17 +64,24 @@ function opponentPgnName({ personality, rating }: GameSnapshot): string {
 export function PlayPage() {
   const { t, i18n } = useTranslation();
   const { state, derived, actions } = useEngineGame();
-  const { fen: fromFen } = useSearch({ from: '/play' });
+  const { fen: fromFen, revenge: revengeLink, pitfall: pitfallLink } = useSearch({ from: '/play' });
+  const fromLink = !!(fromFen || revengeLink || pitfallLink);
   const routerNavigate = useNavigate({ from: '/play' });
-  const [settings, setSettings] = useState(() =>
-    fromFen ? playFrom(loadSettings(), fromFen) : loadSettings(),
-  );
-  const [dialogOpen, setDialogOpen] = useState(!!fromFen);
+  const [settings, setSettings] = useState(() => {
+    const saved = loadSettings();
+    if (pitfallLink) return revengeOn(saved, { kind: 'pitfall', id: pitfallLink });
+    if (revengeLink)
+      return revengeOn(saved, revengeLink === 'auto' ? null : { kind: 'mistake', id: revengeLink });
+    return fromFen ? playFrom(saved, fromFen) : saved;
+  });
+  const [dialogOpen, setDialogOpen] = useState(fromLink);
   const [playedFrom, setPlayedFrom] = useState<string | null>(fromFen ?? null);
   const [flipped, setFlipped] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
+  const [held, setHeld] = useState<{ fen: string; uci: string } | null>(null);
   const [hintCounter, setHintCounter] = useState(initialHints);
+  const [routine, setRoutine] = useState<(RoutineStart & { source: ThinkingSource }) | null>(null);
   const prefs = usePrefs();
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
   const coach = useMemo(() => coachSettings(prefs, i18n.language), [prefs, i18n.language]);
@@ -93,12 +109,12 @@ export function PlayPage() {
     setSettings(next);
     if (actions.start(next, coach)) {
       setDialogOpen(false);
-      if (fromFen) void routerNavigate({ search: {}, replace: true });
+      if (fromLink) void routerNavigate({ search: {}, replace: true });
     }
   };
   const cancelDialog = () => {
     setDialogOpen(false);
-    if (fromFen) void routerNavigate({ search: {}, replace: true });
+    if (fromLink) void routerNavigate({ search: {}, replace: true });
   };
 
   const errorText =
@@ -132,24 +148,38 @@ export function PlayPage() {
   const engineName = t(`engine.names.${game.personality}`, { rating: game.rating });
   const gamePlies = state.moves.length - game.setupPlies;
   const lowTimeMs = game.timeControl ? Math.min(20_000, game.timeControl.initialMs / 10) : 0;
+  const submit = (uci: string) => {
+    if (settings.blunderCheck && needsBlunderCheck(derived.fen, uci))
+      setHeld({ fen: derived.fen, uci });
+    else actions.move(uci);
+  };
   const play = (from: string, to: string) => {
     if (derived.isPromotion(from, to)) setPromotion({ from, to });
-    else actions.move(from + to);
+    else submit(from + to);
   };
+  const checking = held && canMove && held.fen === derived.fen ? held : null;
 
-  const shapes: DrawShape[] = !hint
-    ? []
-    : hints.level >= 3
-      ? [{ orig: hint.from, dest: hint.to, brush: 'paleGreen' }]
-      : hints.level >= 2
-        ? [{ orig: hint.from, brush: 'yellow' }]
-        : [];
+  const shapes: DrawShape[] = checking
+    ? [
+        {
+          orig: checking.uci.slice(0, 2) as Key,
+          dest: checking.uci.slice(2, 4) as Key,
+          brush: 'blue',
+        },
+      ]
+    : !hint
+      ? []
+      : hints.level >= 3
+        ? [{ orig: hint.from, dest: hint.to, brush: 'paleGreen' }]
+        : hints.level >= 2
+          ? [{ orig: hint.from, brush: 'yellow' }]
+          : [];
   const topScore = analysis?.lines[0]?.score;
   const evalScore = topScore ? whiteScore(topScore, derived.shownTurn) : null;
   const shownResult = resultOf(gameStatus(new Chess(derived.fen)));
 
   const pickPromotion = (piece: PromotionPiece) => {
-    if (promotion) actions.move(promotion.from + promotion.to + piece);
+    if (promotion) submit(promotion.from + promotion.to + piece);
     setPromotion(null);
   };
 
@@ -209,7 +239,7 @@ export function PlayPage() {
                 fen={derived.fen}
                 orientation={orientation}
                 turn={derived.shownTurn}
-                movable={canMove ? color : undefined}
+                movable={canMove && !checking ? color : undefined}
                 dests={derived.dests}
                 lastMove={derived.lastMove}
                 check={derived.inCheck}
@@ -247,10 +277,44 @@ export function PlayPage() {
               t('engine.thinking')
             )}
           </p>
+          {checking && (
+            <BlunderCheck
+              key={checking.fen + checking.uci}
+              fen={checking.fen}
+              uci={checking.uci}
+              onPlay={() => {
+                setHeld(null);
+                actions.move(checking.uci);
+              }}
+              onCancel={() => setHeld(null)}
+            />
+          )}
           {cue && (
             <p className="rounded-md border border-amber-400 px-3 py-2 text-sm text-amber-800 dark:border-amber-600 dark:text-amber-300">
               {t('chances.cue')}
             </p>
+          )}
+          {state.revenge?.target && (
+            <RevengePanel
+              revenge={state.revenge}
+              over={!!over}
+              startFen={game.startFen}
+              moves={state.moves}
+              onJump={() =>
+                actions.start(
+                  toRevengeJump(
+                    game,
+                    revengePickOf(state.revenge!.target!),
+                    settings.opportunityLevel,
+                    coach,
+                  ),
+                )
+              }
+              onThink={(start, help) => {
+                if (help) actions.revengeHelp();
+                setRoutine({ ...start, source: help ? 'revenge' : 'repeat' });
+              }}
+            />
           )}
           {state.standIn && !over && (
             <p className="rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-600 dark:border-stone-700 dark:text-stone-300">
@@ -277,6 +341,7 @@ export function PlayPage() {
                 setPlayedFrom(fen);
                 setDialogOpen(true);
               }}
+              onThink={(start) => setRoutine({ ...start, source: 'chance' })}
             />
           )}
           {over && hints.used > 0 && (
@@ -398,6 +463,14 @@ export function PlayPage() {
           onCancel={cancelDialog}
           busy={state.starting}
           error={errorText}
+        />
+      )}
+      {routine && (
+        <ThinkingRoutine
+          source={routine.source}
+          fen={routine.fen}
+          last={routine.last}
+          onClose={() => setRoutine(null)}
         />
       )}
     </main>

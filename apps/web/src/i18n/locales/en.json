@@ -113,7 +113,24 @@
       "on": "Now and then the opponent slips and hands you a chance. At the end you see how many you took.",
       "hint": "The same, and a cue tells you when a chance is on the board."
     },
-    "beginnerGifts": "Bigger gifts, for beginners"
+    "beginnerGifts": "Bigger gifts, for beginners",
+    "blunderCheck": "Blunder check",
+    "blunderCheckHint": "Before each of your moves, name the opponent’s checks, captures and threats.",
+    "revenge": "Revenge",
+    "revenges": {
+      "off": "Off",
+      "auto": "Automatic",
+      "pick": "Pick a mistake"
+    },
+    "revengeHints": {
+      "off": "A normal game.",
+      "auto": "Your opponent steers the game toward a mistake you made before, among those due for review, and now and then toward a common mistake at your level. You play the colour you had then.",
+      "pick": "Choose the mistake to meet again: one of yours, or a common one at your level."
+    },
+    "revengeOwn": "Your mistakes",
+    "revengeLoading": "Loading your mistakes…",
+    "revengeNone": "No mistake to take revenge on yet: import and analyse some games first.",
+    "revengeFailed": "Your mistakes could not be loaded."
   },
   "openings": {
     "italian": "Italian Game",
@@ -181,7 +198,8 @@
       "busy": "The server is busy. Try again in a moment.",
       "game-not-found": "That game has expired.",
       "game-taken": "This game is now open in another tab.",
-      "generic": "Something went wrong."
+      "generic": "Something went wrong.",
+      "revenge-unavailable": "No past mistake to take revenge on: analyse your games first, or pick another mistake."
     }
   },
   "hints": {
@@ -698,7 +716,8 @@
     },
     "focus": "Training: {{name}}",
     "all": "All your mistakes",
-    "noneFocus": "Nothing to train on this right now."
+    "noneFocus": "Nothing to train on this right now.",
+    "think": "Think it through"
   },
   "repertoire": {
     "title": "Openings",
@@ -916,7 +935,8 @@
     "none": "No chance came up this game.",
     "total_one": "I gave you 1 chance: you took {{taken}}.",
     "total_other": "I gave you {{count}} chances: you took {{taken}}.",
-    "missed": "After {{move}}, {{reply}} won."
+    "missed": "After {{move}}, {{reply}} won.",
+    "think": "Think it through"
   },
   "chanceStats": {
     "title": "Chances taken",
@@ -927,5 +947,145 @@
     "allRecent": "All in the last 4 weeks",
     "puzzles": "The chances you missed come back as puzzles, with your mistakes.",
     "openPuzzles": "Open your puzzles"
+  },
+  "revenge": {
+    "left": "The game has moved away from your mistake against {{opponent}}.",
+    "jumpHint": "Start again from that position, with the colour and clocks you had then.",
+    "jump": "Jump straight there",
+    "pause": {
+      "title": "You have been here before",
+      "text": "On {{date}} against {{opponent}}, you played {{move}} in this position, and it cost you.",
+      "clock": "The clock is stopped: take your time."
+    },
+    "fixed": {
+      "title": "Revenge taken",
+      "text": "This time you played {{played}} instead of {{move}}."
+    },
+    "repeated": {
+      "same": "{{move}} again: the same mistake.",
+      "other": "{{played}} also costs too much here.",
+      "allowed": "Against {{opponent}}, {{move}} allowed {{idea}}.",
+      "missed": "Against {{opponent}}, {{move}} missed {{idea}}.",
+      "best": "The better move was {{best}}."
+    },
+    "then": "Then ({{date}})",
+    "now": "Now",
+    "help": "Think it through first",
+    "walk": "Walk through it",
+    "helped": "Found with the thinking routine, so it comes back a little sooner.",
+    "option": "{{move}} against {{opponent}}",
+    "times_one": "First of its kind",
+    "times_other": "Same kind: {{count}} times",
+    "due": "Due",
+    "section": {
+      "title": "Revenge on your mistakes",
+      "text": "In a revenge game, your opponent steers toward a position where you went wrong before. Each mistake goes from new to fixed as you find the right move.",
+      "next": "Next up",
+      "play": "Play a revenge game",
+      "rematch": "Rematch"
+    },
+    "steering": "Revenge game: your opponent steers toward your game against {{opponent}} on {{date}}.",
+    "notReached": "This time the game did not reach your mistake against {{opponent}}.",
+    "pitfall": {
+      "group": "Common mistakes at your level",
+      "groupText": "Positions from your openings where many players at your rating go wrong. Meet them before you make the mistake yourself.",
+      "scanning": "Still checking your openings: more may show up in a few minutes.",
+      "none": "None found in your openings yet.",
+      "share": "{{share}} of players rated {{rating}} play it",
+      "met_one": "Met once",
+      "met_other": "Met {{count}} times",
+      "practise": "Practise",
+      "then": "The common move",
+      "left": "The game has moved away from that position.",
+      "jumpHint": "Start again from that position in your opening, with fresh clocks.",
+      "pause": {
+        "title": "Many players go wrong here",
+        "text": "{{share}} of players rated {{rating}} play {{move}} in this position, and it costs them."
+      },
+      "fixed": {
+        "title": "Mistake avoided",
+        "text": "You played {{played}}, not {{move}}, the move {{share}} of players at your level choose."
+      },
+      "repeated": {
+        "same": "{{move}}: the common mistake.",
+        "allowed": "{{move}} allows {{idea}}.",
+        "missed": "{{move}} misses {{idea}}."
+      },
+      "steering": "Revenge game: your opponent steers toward a position from your openings where many players at your level go wrong.",
+      "notReached": "This time the game did not reach that position."
+    }
+  },
+  "thinking": {
+    "title": "Think it through",
+    "stepOf": "Step {{n}} of {{total}}",
+    "close": "Close",
+    "skip": "Skip",
+    "check": "Check",
+    "next": "Next step",
+    "finish": "Finish",
+    "back": "Back",
+    "full": "Do the whole routine",
+    "found_one": "You found {{found}} of {{count}}.",
+    "found_other": "You found {{found}} of {{count}}.",
+    "none": "Right: nothing to find here.",
+    "noneHere": "There was nothing to find here.",
+    "steps": {
+      "change": {
+        "title": "What did their last move change?",
+        "text": "Tap your pieces that their last move attacks or leaves weaker."
+      },
+      "forcing": {
+        "title": "Checks, captures, threats",
+        "text": "Pick the checks, captures and threats, for you and for them.",
+        "mine": "You",
+        "theirs": "Them, if it were their move"
+      },
+      "loose": {
+        "title": "Which of your pieces are loose?",
+        "text": "Tap your undefended pieces, and any piece or pawn attacked more times than it is defended."
+      },
+      "plan": {
+        "title": "Which piece is your worst?",
+        "text": "Tap the piece that does the least. Improving it is often a good plan."
+      },
+      "candidates": {
+        "title": "Two or three candidate moves",
+        "text": "Play up to 3 moves on the board. I check the best reply to each."
+      }
+    },
+    "plan": {
+      "right": "Yes, that piece has the fewest moves.",
+      "wrong": "Another piece has fewer moves: it is the one in green.",
+      "next": "Look for a move that brings it into play."
+    },
+    "candidates": {
+      "checking": "checking…",
+      "ready": "checked",
+      "good": "good",
+      "playable": "playable",
+      "bad": "loses too much",
+      "unknown": "could not check",
+      "best": "The best move was {{move}}."
+    },
+    "reminder": {
+      "title": "You know the routine. Before you move:",
+      "text": "Your last runs went well, so this is just a reminder.",
+      "ok": "Got it"
+    },
+    "summary": {
+      "title": "How it went",
+      "skipped": "skipped",
+      "score": "{{percent}}%",
+      "text": "Steps you skip or miss come back first next time."
+    }
+  },
+  "blunderCheck": {
+    "title": "Before you play {{move}}",
+    "text": "Which of their replies are checks, captures or threats?",
+    "play": "Play {{move}}",
+    "other": "Choose another move",
+    "found_one": "You found {{found}} of {{count}} forcing replies.",
+    "found_other": "You found {{found}} of {{count}} forcing replies.",
+    "none": "No forcing reply: it looks safe."
   }
 }

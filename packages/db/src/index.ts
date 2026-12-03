@@ -8,3 +8,6 @@ export * from './queries/games.js';
 export * from './queries/positions.js';
 export * from './queries/repertoire.js';
 export * from './queries/opportunities.js';
+export * from './queries/pitfalls.js';
+export * from './queries/revenge.js';
+export * from './queries/thinking.js';

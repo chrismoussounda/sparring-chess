@@ -113,7 +113,24 @@
       "on": "De temps en temps, l’adversaire se trompe et t’offre une occasion. À la fin, tu vois combien tu en as saisi.",
       "hint": "Pareil, et un signal te prévient quand une occasion est sur l’échiquier."
     },
-    "beginnerGifts": "Des cadeaux plus gros, pour débuter"
+    "beginnerGifts": "Des cadeaux plus gros, pour débuter",
+    "blunderCheck": "Vérification anti-gaffe",
+    "blunderCheckHint": "Avant chacun de tes coups, repère les échecs, prises et menaces de l’adversaire.",
+    "revenge": "Revanche",
+    "revenges": {
+      "off": "Non",
+      "auto": "Automatique",
+      "pick": "Choisir une erreur"
+    },
+    "revengeHints": {
+      "off": "Une partie normale.",
+      "auto": "Ton adversaire mène la partie vers une erreur que tu as déjà faite, parmi celles à revoir, et de temps en temps vers une erreur fréquente à ton niveau. Tu joues la couleur que tu avais alors.",
+      "pick": "Choisis l’erreur à affronter : une des tiennes, ou une erreur fréquente à ton niveau."
+    },
+    "revengeOwn": "Tes erreurs",
+    "revengeLoading": "Chargement de tes erreurs…",
+    "revengeNone": "Pas encore d’erreur à venger : importe et analyse d’abord quelques parties.",
+    "revengeFailed": "Impossible de charger tes erreurs."
   },
   "openings": {
     "italian": "Partie italienne",
@@ -181,7 +198,8 @@
       "busy": "Le serveur est occupé. Réessaie dans un instant.",
       "game-not-found": "Cette partie a expiré.",
       "game-taken": "Cette partie est maintenant ouverte dans un autre onglet.",
-      "generic": "Une erreur s’est produite."
+      "generic": "Une erreur s’est produite.",
+      "revenge-unavailable": "Aucune erreur passée à venger : analyse d’abord tes parties, ou choisis une autre erreur."
     }
   },
   "hints": {
@@ -698,7 +716,8 @@
     },
     "focus": "Entraînement : {{name}}",
     "all": "Toutes tes erreurs",
-    "noneFocus": "Rien à travailler là-dessus pour l’instant."
+    "noneFocus": "Rien à travailler là-dessus pour l’instant.",
+    "think": "Réfléchir pas à pas"
   },
   "repertoire": {
     "title": "Ouvertures",
@@ -916,7 +935,8 @@
     "none": "Aucune occasion dans cette partie.",
     "total_one": "Je t’ai offert 1 occasion : tu en as saisi {{taken}}.",
     "total_other": "Je t’ai offert {{count}} occasions : tu en as saisi {{taken}}.",
-    "missed": "Après {{move}}, {{reply}} gagnait."
+    "missed": "Après {{move}}, {{reply}} gagnait.",
+    "think": "Réfléchir pas à pas"
   },
   "chanceStats": {
     "title": "Occasions saisies",
@@ -927,5 +947,145 @@
     "allRecent": "Toutes ces 4 dernières semaines",
     "puzzles": "Les occasions que tu as manquées reviennent en exercices, avec tes erreurs.",
     "openPuzzles": "Ouvrir tes exercices"
+  },
+  "revenge": {
+    "left": "La partie s’est éloignée de ton erreur contre {{opponent}}.",
+    "jumpHint": "Reprends directement depuis cette position, avec ta couleur et tes pendules de l’époque.",
+    "jump": "Y aller directement",
+    "pause": {
+      "title": "Tu as déjà vu cette position",
+      "text": "Le {{date}} contre {{opponent}}, tu as joué {{move}} ici, et ça t’a coûté cher.",
+      "clock": "La pendule est arrêtée : prends ton temps."
+    },
+    "fixed": {
+      "title": "Revanche prise",
+      "text": "Cette fois, tu as joué {{played}} au lieu de {{move}}."
+    },
+    "repeated": {
+      "same": "Encore {{move}} : la même erreur.",
+      "other": "{{played}} coûte trop cher ici aussi.",
+      "allowed": "Contre {{opponent}}, {{move}} permettait {{idea}}.",
+      "missed": "Contre {{opponent}}, {{move}} laissait passer {{idea}}.",
+      "best": "Le meilleur coup était {{best}}."
+    },
+    "then": "Avant ({{date}})",
+    "now": "Maintenant",
+    "help": "Réfléchir pas à pas d’abord",
+    "walk": "Revoir pas à pas",
+    "helped": "Trouvé avec la routine de réflexion : ça reviendra un peu plus tôt.",
+    "option": "{{move}} contre {{opponent}}",
+    "times_one": "Première de ce genre",
+    "times_other": "Même genre : {{count}} fois",
+    "due": "À revoir",
+    "section": {
+      "title": "Revanche sur tes erreurs",
+      "text": "Dans une partie revanche, ton adversaire te ramène vers une position où tu as déjà fait une erreur. Chaque erreur passe de nouvelle à corrigée à mesure que tu trouves le bon coup.",
+      "next": "À venir",
+      "play": "Jouer une partie revanche",
+      "rematch": "Revanche"
+    },
+    "steering": "Partie revanche : ton adversaire te ramène vers ta partie du {{date}} contre {{opponent}}.",
+    "notReached": "Cette fois, la partie n’est pas arrivée jusqu’à ton erreur contre {{opponent}}.",
+    "pitfall": {
+      "group": "Erreurs fréquentes à ton niveau",
+      "groupText": "Des positions de tes ouvertures où beaucoup de joueurs de ton classement se trompent. Affronte-les avant de faire l’erreur toi-même.",
+      "scanning": "Tes ouvertures sont encore en cours de vérification : d’autres peuvent apparaître d’ici quelques minutes.",
+      "none": "Aucune trouvée dans tes ouvertures pour l’instant.",
+      "share": "{{share}} des joueurs classés {{rating}} le jouent",
+      "met_one": "Rencontrée une fois",
+      "met_other": "Rencontrée {{count}} fois",
+      "practise": "S’entraîner",
+      "then": "Le coup fréquent",
+      "left": "La partie s’est éloignée de cette position.",
+      "jumpHint": "Reprends directement depuis cette position de ton ouverture, avec des pendules neuves.",
+      "pause": {
+        "title": "Beaucoup de joueurs se trompent ici",
+        "text": "{{share}} des joueurs classés {{rating}} jouent {{move}} dans cette position, et ça leur coûte cher."
+      },
+      "fixed": {
+        "title": "Erreur évitée",
+        "text": "Tu as joué {{played}} et pas {{move}}, le coup que choisissent {{share}} des joueurs de ton niveau."
+      },
+      "repeated": {
+        "same": "{{move}} : l’erreur fréquente.",
+        "allowed": "{{move}} permet {{idea}}.",
+        "missed": "{{move}} laisse passer {{idea}}."
+      },
+      "steering": "Partie revanche : ton adversaire te mène vers une position de tes ouvertures où beaucoup de joueurs de ton niveau se trompent.",
+      "notReached": "Cette fois, la partie n’est pas arrivée jusqu’à cette position."
+    }
+  },
+  "thinking": {
+    "title": "Réfléchir pas à pas",
+    "stepOf": "Étape {{n}} sur {{total}}",
+    "close": "Fermer",
+    "skip": "Passer",
+    "check": "Vérifier",
+    "next": "Étape suivante",
+    "finish": "Terminer",
+    "back": "Retour",
+    "full": "Faire toute la routine",
+    "found_one": "Tu en as trouvé {{found}} sur {{count}}.",
+    "found_other": "Tu en as trouvé {{found}} sur {{count}}.",
+    "none": "Exact : il n’y avait rien à trouver.",
+    "noneHere": "Il n’y avait rien à trouver ici.",
+    "steps": {
+      "change": {
+        "title": "Qu’a changé son dernier coup ?",
+        "text": "Touche tes pièces que son dernier coup attaque ou affaiblit."
+      },
+      "forcing": {
+        "title": "Échecs, prises, menaces",
+        "text": "Choisis les échecs, les prises et les menaces, les tiens et les siens.",
+        "mine": "Toi",
+        "theirs": "Lui, si c’était à son tour"
+      },
+      "loose": {
+        "title": "Quelles pièces sont en prise ?",
+        "text": "Touche tes pièces non défendues, et toute pièce ou tout pion plus attaqué que défendu."
+      },
+      "plan": {
+        "title": "Quelle est ta plus mauvaise pièce ?",
+        "text": "Touche la pièce qui sert le moins. L’améliorer est souvent un bon plan."
+      },
+      "candidates": {
+        "title": "Deux ou trois coups candidats",
+        "text": "Joue jusqu’à 3 coups sur l’échiquier. Je cherche la meilleure réponse à chacun."
+      }
+    },
+    "plan": {
+      "right": "Oui, c’est la pièce qui a le moins de coups.",
+      "wrong": "Une autre pièce a moins de coups : celle en vert.",
+      "next": "Cherche un coup qui la remet dans le jeu."
+    },
+    "candidates": {
+      "checking": "vérification…",
+      "ready": "vérifié",
+      "good": "bon",
+      "playable": "jouable",
+      "bad": "perd trop",
+      "unknown": "impossible à vérifier",
+      "best": "Le meilleur coup était {{move}}."
+    },
+    "reminder": {
+      "title": "Tu connais la routine. Avant de jouer :",
+      "text": "Tes dernières séances se sont bien passées, alors voici juste un rappel.",
+      "ok": "C’est noté"
+    },
+    "summary": {
+      "title": "Ton bilan",
+      "skipped": "passée",
+      "score": "{{percent}} %",
+      "text": "Les étapes que tu passes ou rates reviendront en premier la prochaine fois."
+    }
+  },
+  "blunderCheck": {
+    "title": "Avant de jouer {{move}}",
+    "text": "Parmi ses réponses, lesquelles sont des échecs, des prises ou des menaces ?",
+    "play": "Jouer {{move}}",
+    "other": "Choisir un autre coup",
+    "found_one": "Tu as trouvé {{found}} réponse forcée sur {{count}}.",
+    "found_other": "Tu as trouvé {{found}} réponses forcées sur {{count}}.",
+    "none": "Aucune réponse forcée : ça a l’air sûr."
   }
 }

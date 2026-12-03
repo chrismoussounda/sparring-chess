@@ -3,9 +3,12 @@ import {
   createDb,
   gameRepo,
   opportunityRepo,
+  pitfallRepo,
+  revengeRepo,
   playerRepo,
   positionIndex,
   repertoireRepo,
+  thinkingRepo,
 } from '@sparring/db';
 import { EnginePool, Maia3Client } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
@@ -17,6 +20,8 @@ import { loadConfig } from './config.js';
 import { fallbackStore } from './coach/store.js';
 import { LichessExplorer } from './explorer/lichess.js';
 import { poolEngine, poolLines } from './play/engine.js';
+import { lichessRating } from './players/rating.js';
+import { PitfallFinder, type PitfallDeps } from './revenge/pitfalls.js';
 
 const config = loadConfig();
 const { db, ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
@@ -28,6 +33,7 @@ const once = { removeOnComplete: true, removeOnFail: true };
 const players = playerRepo(db);
 const games = gameRepo(db);
 const opportunities = opportunityRepo(db);
+const revenge = revengeRepo(db);
 
 let pool: EnginePool | null = null;
 let engineError: unknown = null;
@@ -67,6 +73,23 @@ const lichessExplorer = config.LICHESS_TOKEN
     })
   : null;
 
+const pitfallStore = pitfallRepo(db);
+const pitfalls: PitfallDeps = {
+  finder: new PitfallFinder({
+    repo: pitfallStore,
+    explorer:
+      lichessExplorer &&
+      (({ fen, rating }) =>
+        lichessExplorer.position({ db: 'lichess', fen, rating }, { priority: 'low' })),
+    lines: pool && poolLines(pool, config.COACH_ANALYSIS_DEPTH, 'batch'),
+    get log() {
+      return app.log;
+    },
+  }),
+  record: pitfallStore.recordEncounter,
+  rating: async (playerId) => lichessRating(await games.playerRating(playerId, null)),
+};
+
 const app = await buildApp(
   {
     webOrigin: config.WEB_ORIGIN,
@@ -84,8 +107,12 @@ const app = await buildApp(
       pool &&
       poolEngine(pool, {
         maia,
+        explorer:
+          lichessExplorer && ((request) => lichessExplorer.position({ db: 'lichess', ...request })),
         // The game goes on with Stockfish held to the rating.
         onMaiaError: (err) => app.log.warn({ err }, 'Maia-3 failed, Stockfish plays instead'),
+        onExplorerError: (err) =>
+          app.log.warn({ err }, 'the explorer failed, a revenge opponent plays its own move'),
       }),
     coach: pool && {
       service: coach,
@@ -130,6 +157,10 @@ const app = await buildApp(
       rating: games.playerRating,
       lines: pool && poolLines(pool, config.COACH_ANALYSIS_DEPTH),
     },
+    revenge,
+    pitfalls,
+    revengeOverview: { repo: revenge, players, pitfalls },
+    thinking: { repo: thinkingRepo(db), players },
   },
   {
     logger: {
