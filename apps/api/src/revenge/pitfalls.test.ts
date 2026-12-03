@@ -116,6 +116,19 @@ describe('PitfallFinder', () => {
     expect((await finder.forPlayer('p1', 1240)).options).toEqual([]);
   });
 
+  it('lists without scanning when asked not to, and says when a scan already runs', async () => {
+    const { finder, explorer } = setup();
+    expect(await finder.forPlayer('p1', 1240, { scan: false })).toMatchObject({
+      scanning: false,
+      options: [],
+    });
+    expect(explorer).not.toHaveBeenCalled();
+    await finder.forPlayer('p1', 1240);
+    expect((await finder.forPlayer('p1', 1240, { scan: false })).scanning).toBe(true);
+    await finder.settled('p1', 1240);
+    expect(explorer).toHaveBeenCalledOnce();
+  });
+
   it('does not scan without the explorer', async () => {
     const { lines } = setup();
     const finder = new PitfallFinder({

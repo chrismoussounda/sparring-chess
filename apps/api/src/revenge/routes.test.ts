@@ -2,7 +2,7 @@ import type { RevengeTargetRow } from '@sparring/db';
 import { Chess } from 'chess.js';
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
-import { memoryPlayerRepo } from '../players/repo.js';
+import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { revengeRoutes, type RevengeDeps } from './routes.js';
 
 const past = new Chess();
@@ -53,7 +53,8 @@ const pitfallOption = {
 
 async function setup(pitfalls: RevengeDeps['pitfalls'] = null) {
   const players = memoryPlayerRepo();
-  await players.create('bob');
+  const bob = await players.create('bob');
+  await players.addToken(bob.id, hashToken('bob-device'));
   const repo = {
     candidates: vi.fn(async () => [row, { ...row, mistakeId: 'm2', nextDueAt: null }]),
     statusCounts: vi.fn(async () => ({ new: 4, repeated: 2, improving: 1, fixed: 3 })),
@@ -102,7 +103,27 @@ describe('revenge routes', () => {
       options: [pitfallOption],
       scanning: true,
     });
-    expect(forPlayer).toHaveBeenCalledWith(expect.any(String), 1250);
+    expect(forPlayer).toHaveBeenCalledWith(expect.any(String), 1250, { scan: false });
+  });
+
+  it("starts a scan only for the player's own device", async () => {
+    const forPlayer = vi.fn(async () => ({
+      options: [],
+      counts: { new: 0, repeated: 0, improving: 0, fixed: 0 },
+      scanning: true,
+      aims: new Map(),
+    }));
+    const { app } = await setup({ finder: { forPlayer }, rating: async () => 1250 });
+    await app.inject({
+      url: '/players/bob/revenge',
+      headers: { authorization: 'Bearer someone-else' },
+    });
+    expect(forPlayer).toHaveBeenLastCalledWith(expect.any(String), 1250, { scan: false });
+    await app.inject({
+      url: '/players/bob/revenge',
+      headers: { authorization: 'Bearer bob-device' },
+    });
+    expect(forPlayer).toHaveBeenLastCalledWith(expect.any(String), 1250, { scan: true });
   });
 
   it('lists no pitfalls without a rating', async () => {

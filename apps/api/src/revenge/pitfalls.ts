@@ -77,8 +77,15 @@ export class PitfallFinder {
     return !!this.deps.explorer && !!this.deps.lines;
   }
 
-  /** The player's pitfalls at their Lichess rating; starts a scan of what is not known yet. */
-  async forPlayer(playerId: string, lichessRating: number): Promise<PlayerPitfalls> {
+  /**
+   * The player's pitfalls at their Lichess rating; unless `scan` is false, starts a scan of what is
+   * not known yet.
+   */
+  async forPlayer(
+    playerId: string,
+    lichessRating: number,
+    { scan = true }: { scan?: boolean } = {},
+  ): Promise<PlayerPitfalls> {
     const rating = ratingBucket(lichessRating);
     const positions = await this.deps.repo.openingPositions(playerId, {
       minGames: PITFALL_MIN_GAMES,
@@ -92,8 +99,9 @@ export class PitfallFinder {
       this.deps.repo.encounters(playerId),
     ]);
     const missing = positions.filter((p) => !rows.some((r) => r.position === p.position));
-    const scanning = this.available && missing.length > 0;
-    if (scanning) this.scan(playerId, rating, missing);
+    const wanted = scan && this.available && missing.length > 0;
+    if (wanted) this.scan(playerId, rating, missing);
+    const scanning = wanted || this.scans.has(`${playerId}|${rating}`);
 
     const options: PitfallOption[] = [];
     const aims = new Map<string, PitfallAim>();

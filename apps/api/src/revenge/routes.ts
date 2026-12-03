@@ -2,11 +2,12 @@ import type { PlayerRepo, RevengeRepo } from '@sparring/db';
 import { chessUsernameSchema, type RevengeOverview } from '@sparring/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { revengeTarget } from '../play/routes.js';
+import { canEdit } from '../players/routes.js';
 import type { PitfallDeps, PitfallFinder } from './pitfalls.js';
 
 export interface RevengeDeps {
   repo: Pick<RevengeRepo, 'candidates' | 'statusCounts'>;
-  players: Pick<PlayerRepo, 'findByUsername'>;
+  players: Pick<PlayerRepo, 'findByUsername' | 'tokenOwner'>;
   pitfalls?: { finder: Pick<PitfallFinder, 'forPlayer'>; rating: PitfallDeps['rating'] } | null;
 }
 
@@ -23,12 +24,18 @@ export const revengeRoutes: FastifyPluginAsync<RevengeDeps> = async (
   app,
   { repo, players, pitfalls },
 ) => {
-  const pitfallsOf = async (playerId: string): Promise<RevengeOverview['pitfalls']> => {
+  // A scan spends the server's explorer quota and engine time: only the player's own device starts one.
+  const pitfallsOf = async (
+    playerId: string,
+    scan: boolean,
+  ): Promise<RevengeOverview['pitfalls']> => {
     if (!pitfalls) return noPitfalls();
     try {
       const rating = await pitfalls.rating(playerId);
       if (rating === null) return noPitfalls();
-      const { counts, options, scanning } = await pitfalls.finder.forPlayer(playerId, rating);
+      const { counts, options, scanning } = await pitfalls.finder.forPlayer(playerId, rating, {
+        scan,
+      });
       return { counts, options, scanning };
     } catch (error) {
       app.log.warn({ err: error }, "could not read the player's pitfalls");
@@ -45,7 +52,7 @@ export const revengeRoutes: FastifyPluginAsync<RevengeDeps> = async (
     const [counts, rows, pitfallList] = await Promise.all([
       repo.statusCounts(player.id),
       repo.candidates(player.id, REVENGE_OPTIONS),
-      pitfallsOf(player.id),
+      canEdit(players, request, player.id).then((own) => pitfallsOf(player.id, own)),
     ]);
     const now = Date.now();
     const overview: RevengeOverview = {
