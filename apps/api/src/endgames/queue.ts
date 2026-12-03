@@ -1,7 +1,20 @@
-import { QUEUES } from '@sparring/shared';
+import { endgameScanJob, QUEUES } from '@sparring/shared';
 import { Queue, Worker } from 'bullmq';
 import type { FastifyBaseLogger } from 'fastify';
 import { scanEndgames, type EndgameScanDeps, type EndgameScanResult } from './scan.js';
+
+export class EndgameScanIncomplete extends Error {
+  constructor(readonly result: EndgameScanResult) {
+    super(`${result.failed} games could not be scanned`);
+  }
+}
+
+/** A failed probe fails the job after the other games are saved, so BullMQ retries it later. */
+export async function runEndgameScan(deps: EndgameScanDeps, playerId: string) {
+  const result = await scanEndgames(deps, playerId);
+  if (result.failed > 0) throw new EndgameScanIncomplete(result);
+  return result;
+}
 
 export interface EndgameScansOptions extends EndgameScanDeps {
   redisUrl: string;
@@ -16,16 +29,12 @@ export function startEndgameScans({ redisUrl, log, ...deps }: EndgameScansOption
   const connection = { url: redisUrl };
   const queue = new Queue(QUEUES.endgames, { connection });
   const enqueue = async (playerId: string) => {
-    await queue.add(
-      'scan-endgames',
-      { playerId },
-      { jobId: `endgames-${playerId}`, removeOnComplete: true, removeOnFail: true },
-    );
+    await queue.add('scan-endgames', { playerId }, endgameScanJob(playerId));
   };
 
   const worker = new Worker<{ playerId: string }, EndgameScanResult>(
     QUEUES.endgames,
-    (job) => scanEndgames(deps, job.data.playerId),
+    (job) => runEndgameScan(deps, job.data.playerId),
     { connection, concurrency: 1, maxStalledCount: 10 },
   );
   worker.on('completed', (job, result) => {

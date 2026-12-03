@@ -9,7 +9,7 @@ import {
 } from '@sparring/db';
 import type { HumanModel } from '@sparring/coach';
 import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
-import { QUEUES, SCOUT_ENGINE } from '@sparring/shared';
+import { endgameScanJob, QUEUES, SCOUT_ENGINE } from '@sparring/shared';
 import { Queue, Worker } from 'bullmq';
 import { pino } from 'pino';
 import { loadConfig } from './config.js';
@@ -121,7 +121,7 @@ async function enqueueEndgameScan(playerId: string) {
   await endgamesQueue.add(
     'scan-endgames',
     { playerId },
-    { jobId: `endgames-${playerId}`, delay: 5000, ...once },
+    { ...endgameScanJob(playerId), delay: 5000 },
   );
 }
 

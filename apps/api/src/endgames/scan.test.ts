@@ -10,6 +10,7 @@ import { EnginePool, syzygyOptions } from '@sparring/engine';
 import type { TablebaseCategory, TablebasePosition } from '@sparring/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { localTablebase } from '../tablebase/local.js';
+import { EndgameScanIncomplete, runEndgameScan } from './queue.js';
 import { judgeEndgameMove, scanEndgames, SCAN_GAMES_PER_JOB } from './scan.js';
 
 const PAWN_RACE = '4k3/6KP/8/8/8/8/7p/8 w - - 0 1';
@@ -164,6 +165,7 @@ describe('scanEndgames', () => {
     expect(await scanEndgames({ store, probe }, 'p1')).toEqual({
       scanned: 2,
       found: 1,
+      failed: 0,
       more: false,
     });
     expect(saved.get('g1')).toMatchObject([{ ply: 81, played: 'g7g8', best: 'h7h8q' }]);
@@ -184,12 +186,40 @@ describe('scanEndgames', () => {
     expect(await scanEndgames({ store, probe }, 'p1')).toMatchObject({ scanned: 1, more: false });
   });
 
-  it('leaves the game unscanned when the tablebase fails', async () => {
-    const { store, saved } = fakeStore([game('g1')], { g1: [ply()] });
+  it('leaves a game unscanned when the tablebase fails and goes on with older ones', async () => {
+    const { store, saved } = fakeStore([game('g1'), game('g2')], {
+      g1: [ply()],
+      g2: [ply({ moveUci: 'h7h8q', winBefore: 98, winAfter: 98 })],
+    });
     const { probe } = fakeProbe({});
 
-    await expect(scanEndgames({ store, probe }, 'p1')).rejects.toThrow('no answer');
-    expect(saved.size).toBe(0);
+    expect(await scanEndgames({ store, probe }, 'p1')).toEqual({
+      scanned: 1,
+      found: 0,
+      failed: 1,
+      more: true,
+    });
+    expect([...saved.keys()]).toEqual(['g2']);
+  });
+});
+
+describe('runEndgameScan', () => {
+  it('fails the job after saving the games that could be scanned, so it is retried', async () => {
+    const { store, saved } = fakeStore([game('g1'), game('g2')], { g1: [ply()], g2: [] });
+    const { probe } = fakeProbe({});
+
+    const error = await runEndgameScan({ store, probe }, 'p1').catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(EndgameScanIncomplete);
+    expect((error as EndgameScanIncomplete).result).toMatchObject({ scanned: 1, failed: 1 });
+    expect([...saved.keys()]).toEqual(['g2']);
+
+    const answered = fakeProbe({ [PAWN_RACE]: raceWon });
+    expect(await runEndgameScan({ store, probe: answered.probe }, 'p1')).toMatchObject({
+      scanned: 1,
+      found: 1,
+      failed: 0,
+      more: false,
+    });
   });
 });
 

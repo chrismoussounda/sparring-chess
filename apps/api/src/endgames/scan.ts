@@ -21,6 +21,8 @@ export interface EndgameScanDeps {
 export interface EndgameScanResult {
   scanned: number;
   found: number;
+  /** Games left unscanned because a probe failed; the next scan tries them again. */
+  failed: number;
   more: boolean;
 }
 
@@ -50,15 +52,21 @@ export async function scanEndgames(
 ): Promise<EndgameScanResult> {
   const games = await deps.store.pendingGames(playerId, SCAN_GAMES_PER_JOB);
   let found = 0;
+  let failed = 0;
   for (const game of games) {
     const mistakes: EndgameMistakeInsert[] = [];
-    for (const ply of await deps.store.plies(game)) {
-      const mistake = await judgeEndgameMove(deps.probe, ply);
-      if (mistake) mistakes.push(mistake);
+    try {
+      for (const ply of await deps.store.plies(game)) {
+        const mistake = await judgeEndgameMove(deps.probe, ply);
+        if (mistake) mistakes.push(mistake);
+      }
+    } catch {
+      failed += 1;
+      continue;
     }
     await deps.store.saveScan(game, mistakes);
     found += mistakes.length;
   }
   const more = (await deps.store.pendingGames(playerId, 1)).length > 0;
-  return { scanned: games.length, found, more };
+  return { scanned: games.length - failed, found, failed, more };
 }
