@@ -31,6 +31,9 @@ describe('speakableText', () => {
     expect(speakableText('After 12… Nf6, Bxf7+ wins a pawn.', 'en')).toBe(
       'After 12, knight f 6, bishop takes f 7, check wins a pawn.',
     );
+    expect(speakableText('After 1. e4 e5 2. Nf3, the knight attacks.', 'en')).toBe(
+      'After 1, e 4 e 5, 2, knight f 3, the knight attacks.',
+    );
     expect(speakableText('Ce coup, Cf3, défend e5.', 'fr')).toBe(
       'Ce coup, cavalier f 3, défend e 5.',
     );

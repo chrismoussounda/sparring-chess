@@ -72,13 +72,21 @@ const TEXT_SAN = {
   fr: /(?<![\p{L}\d-])(?:[O0]-[O0](?:-[O0])?|[RDTFCKQBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[DTFCQRBN])?)[+#]?(?![\p{L}\d-])/gu,
 };
 
+const MOVE_BEFORE =
+  /(?:^|\s)(?:[O0]-[O0](?:-[O0])?|[KQRBNDTFC]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBNDTFC])?)[+#!?]*$/;
+
 /**
  * Coach text ready for speech: moves become words and move numbers lose their dots ("12… Nf6"
- * would otherwise be read as "twelve dot dot dot").
+ * would otherwise be read as "twelve dot dot dot"), with a pause before them so "e5 2. Nf3" is
+ * not read as "e five two".
  */
 export function speakableText(text: string, lang: Language): string {
   return text
-    .replace(/\b(\d+)\s*(?:\.{3}|…|\.)(?=\s*(?:[KQRBNDTFC]x?[a-h]|[a-h][1-8x]|[O0]-[O0]))/g, '$1,')
+    .replace(
+      /(\s*)\b(\d+)\s*(?:\.{3}|…|\.)(?=\s*(?:[KQRBNDTFC]x?[a-h]|[a-h][1-8x]|[O0]-[O0]))/g,
+      (_, space: string, number: string, offset: number, all: string) =>
+        `${MOVE_BEFORE.test(all.slice(0, offset)) ? ',' : ''}${space}${number},`,
+    )
     .replace(TEXT_SAN[lang], (san) => spokenMove(san, lang))
     .replace(/\*\*|__|`/g, '');
 }
