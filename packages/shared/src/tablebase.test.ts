@@ -56,6 +56,9 @@ describe('tablebase results', () => {
     const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     expect(tablebaseQuerySchema.safeParse({ fen: start }).success).toBe(false);
     expect(tablebaseQuerySchema.safeParse({ fen: 'nonsense' }).success).toBe(false);
+    // Black to move while the c5 pawn attacks the white king: Stockfish crashes on these.
+    const kingTaken = '8/2k5/8/2p5/3K4/8/1P6/6r1 b - - 0 1';
+    expect(tablebaseQuerySchema.safeParse({ fen: kingTaken }).success).toBe(false);
   });
 });
 

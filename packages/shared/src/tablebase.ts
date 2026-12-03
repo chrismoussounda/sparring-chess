@@ -1,5 +1,5 @@
-import { validateFen } from 'chess.js';
 import { z } from 'zod';
+import { isValidFen } from './chess/game.js';
 
 /** Lichess's tablebase serves up to 7 pieces; the local Syzygy files stop at 5. */
 export const TABLEBASE_MAX_PIECES = 7;
@@ -111,6 +111,6 @@ function compareMoves(a: TablebaseMove, b: TablebaseMove): number {
 export const tablebaseQuerySchema = z.object({
   fen: z
     .string()
-    .refine((fen) => validateFen(fen).ok, 'invalid FEN')
+    .refine(isValidFen, 'invalid FEN')
     .refine((fen) => pieceCount(fen) <= TABLEBASE_MAX_PIECES, 'too many pieces'),
 });
