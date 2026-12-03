@@ -51,6 +51,30 @@ describe('analyseGame', () => {
     expect(rows[4]?.explanation).toBeNull();
   });
 
+  it('says why the threat cannot simply be taken back', async () => {
+    const start = 'r1bqk2r/6pp/n1pb1pn1/pp2p3/4P3/P1N1BNP1/1PP2PBP/R2QR1K1 b kq - 1 12';
+    const pgn = `[FEN "${start}"]
+[SetUp "1"]
+
+12... O-O *`;
+    const byPosition: Record<string, EngineLine[]> = {
+      [start.split(' ')[0]!]: [{ moves: ['c8e6', 'd1e2'], score: { cp: -14 } }],
+      'r1bq1rk1/6pp/n1pb1pn1/pp2p3/4P3/P1N1BNP1/1PP2PBP/R2QR1K1': [
+        { moves: ['c3b5', 'd6c5', 'd1d8', 'f8d8', 'b5c7'], score: { cp: 163 } },
+      ],
+      'r1bq1rk1/6pp/n2b1pn1/pp2p3/4P3/P3BNP1/1PP2PBP/R2QR1K1': [
+        { moves: ['d1d5', 'g8h8', 'd5a8'], score: { cp: 362 } },
+      ],
+    };
+    const provider: LinesProvider = {
+      lines: async (fen) => byPosition[fen.split(' ')[0]!] ?? [],
+    };
+    const [row] = toRows('g1', await analyseGame(pgn, provider), 18);
+    expect(row?.explanation).toMatchObject({
+      takeBack: ['cxb5', 'Qd5+', 'Kh8', 'Qxa8'],
+    });
+  });
+
   it('asks the human model once for the whole game, a little above each mover', async () => {
     const asked: HumanPosition[][] = [];
     const analysis = await analyseGame(SCHOLAR, mateInOne, {

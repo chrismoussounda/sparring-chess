@@ -76,6 +76,8 @@ export interface MoveExplanation {
   motif: string | null;
   pawns: number;
   piece: { type: string; square: string } | null;
+  /** Taking the line's first move back, then the answer that punishes it. */
+  takeBack?: string[];
 }
 
 export interface MoveView {
