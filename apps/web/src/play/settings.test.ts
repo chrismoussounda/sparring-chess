@@ -40,7 +40,10 @@ describe('toGameStart', () => {
     expect(auto?.revenge).toEqual({});
     expect(auto?.moves).toBeUndefined();
     const id = '00000000-0000-4000-8000-000000000001';
-    expect(toGameStart(revengeOn(DEFAULT_SETTINGS, id))?.revenge).toEqual({ mistakeId: id });
+    const pick = (kind: 'mistake' | 'pitfall') =>
+      toGameStart(revengeOn(DEFAULT_SETTINGS, { kind, id }))?.revenge;
+    expect(pick('mistake')).toEqual({ mistakeId: id });
+    expect(pick('pitfall')).toEqual({ pitfallId: id });
   });
 
   it('refuses an invalid FEN', () => {
@@ -59,7 +62,7 @@ describe('toRevengeJump', () => {
   const id = '0c800c03-5b6e-4d1f-9a2b-3c4d5e6f7a8b';
 
   it('asks the server for the target position with the same opponent', () => {
-    expect(toRevengeJump(game, id, 'normal')).toEqual({
+    expect(toRevengeJump(game, { kind: 'mistake', id }, 'normal')).toEqual({
       type: 'game.start',
       color: 'black',
       rating: 1500,
@@ -69,8 +72,17 @@ describe('toRevengeJump', () => {
     });
   });
 
+  it('jumps to a common mistake at the player level by its id', () => {
+    expect(toRevengeJump(game, { kind: 'pitfall', id }, 'normal').revenge).toEqual({
+      pitfallId: id,
+      jump: true,
+    });
+  });
+
   it('keeps chances on when the game had them', () => {
-    expect(toRevengeJump({ ...game, opportunity: 'on' }, id, 'beginner')).toMatchObject({
+    expect(
+      toRevengeJump({ ...game, opportunity: 'on' }, { kind: 'mistake', id }, 'beginner'),
+    ).toMatchObject({
       opportunity: 'on',
       opportunityLevel: 'beginner',
     });
@@ -112,7 +124,7 @@ describe('settingsToSave', () => {
   });
 
   it('does not keep a chosen mistake as the default', () => {
-    const next = revengeOn(saved, '00000000-0000-4000-8000-000000000001');
+    const next = revengeOn(saved, { kind: 'pitfall', id: '00000000-0000-4000-8000-000000000001' });
     expect(settingsToSave(next, saved, null).revenge).toEqual({ kind: 'off' });
     expect(settingsToSave(revengeOn(saved, null), saved, null).revenge).toEqual({ kind: 'auto' });
   });

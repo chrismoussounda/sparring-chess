@@ -124,9 +124,10 @@
     },
     "revengeHints": {
       "off": "A normal game.",
-      "auto": "Your opponent steers the game toward a mistake you made before, among those due for review. You play the colour you had then.",
-      "pick": "Choose the mistake to meet again. You play the colour you had in that game."
+      "auto": "Your opponent steers the game toward a mistake you made before, among those due for review, and now and then toward a common mistake at your level. You play the colour you had then.",
+      "pick": "Choose the mistake to meet again: one of yours, or a common one at your level."
     },
+    "revengeOwn": "Your mistakes",
     "revengeLoading": "Loading your mistakes…",
     "revengeNone": "No mistake to take revenge on yet: import and analyse some games first.",
     "revengeFailed": "Your mistakes could not be loaded."
@@ -984,7 +985,35 @@
       "rematch": "Rematch"
     },
     "steering": "Revenge game: your opponent steers toward your game against {{opponent}} on {{date}}.",
-    "notReached": "This time the game did not reach your mistake against {{opponent}}."
+    "notReached": "This time the game did not reach your mistake against {{opponent}}.",
+    "pitfall": {
+      "group": "Common mistakes at your level",
+      "groupText": "Positions from your openings where many players at your rating go wrong. Meet them before you make the mistake yourself.",
+      "scanning": "Still checking your openings: more may show up in a few minutes.",
+      "none": "None found in your openings yet.",
+      "share": "{{share}} of players rated {{rating}} play it",
+      "met_one": "Met once",
+      "met_other": "Met {{count}} times",
+      "practise": "Practise",
+      "then": "The common move",
+      "left": "The game has moved away from that position.",
+      "jumpHint": "Start again from that position in your opening, with fresh clocks.",
+      "pause": {
+        "title": "Many players go wrong here",
+        "text": "{{share}} of players rated {{rating}} play {{move}} in this position, and it costs them."
+      },
+      "fixed": {
+        "title": "Mistake avoided",
+        "text": "You played {{played}}, not {{move}}, the move {{share}} of players at your level choose."
+      },
+      "repeated": {
+        "same": "{{move}}: the common mistake.",
+        "allowed": "{{move}} allows {{idea}}.",
+        "missed": "{{move}} misses {{idea}}."
+      },
+      "steering": "Revenge game: your opponent steers toward a position from your openings where many players at your level go wrong.",
+      "notReached": "This time the game did not reach that position."
+    }
   },
   "thinking": {
     "title": "Think it through",

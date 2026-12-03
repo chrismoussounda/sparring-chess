@@ -10,6 +10,7 @@ import {
   type OpportunityLevel,
   type OpportunityMode,
   type Personality,
+  type RevengeTarget,
   type TimeControl,
   type TimeControlPreset,
 } from '@sparring/shared';
@@ -18,9 +19,18 @@ import { readStorage, writeStorage } from '../storage.js';
 export type StartPosition =
   { kind: 'standard' } | { kind: 'opening'; id: string } | { kind: 'fen'; fen: string };
 
-/** Off, a target drawn by the server, or a mistake the player chose. */
+/** One of the player's own mistakes, or a common mistake at their level. */
+export interface RevengePick {
+  kind: 'mistake' | 'pitfall';
+  id: string;
+}
+
+/** Off, a target drawn by the server, or one the player chose (the first listed until then). */
 export type RevengeChoice =
-  { kind: 'off' } | { kind: 'auto' } | { kind: 'pick'; mistakeId: string };
+  { kind: 'off' } | { kind: 'auto' } | { kind: 'pick'; pick: RevengePick | null };
+
+const revengeStart = (pick: RevengePick) =>
+  pick.kind === 'mistake' ? { mistakeId: pick.id } : { pitfallId: pick.id };
 
 export interface NewGameSettings {
   rating: number;
@@ -78,9 +88,14 @@ export function playFrom(settings: NewGameSettings, fen: string): NewGameSetting
   };
 }
 
-/** A revenge game on one chosen mistake, or on one the server picks. */
-export function revengeOn(settings: NewGameSettings, mistakeId: string | null): NewGameSettings {
-  return { ...settings, revenge: mistakeId ? { kind: 'pick', mistakeId } : { kind: 'auto' } };
+export const revengePickOf = (target: RevengeTarget): RevengePick =>
+  target.kind === 'mistake'
+    ? { kind: 'mistake', id: target.mistakeId }
+    : { kind: 'pitfall', id: target.pitfallId };
+
+/** A revenge game on one chosen target, or on one the server picks. */
+export function revengeOn(settings: NewGameSettings, pick: RevengePick | null): NewGameSettings {
+  return { ...settings, revenge: pick ? { kind: 'pick', pick } : { kind: 'auto' } };
 }
 
 /**
@@ -129,7 +144,10 @@ export function toGameStart(settings: NewGameSettings, coach?: CoachSettings): G
   const { start, revenge } = settings;
   // The server plays the past game's line and colour, so the start and colour choices do not apply.
   if (revenge.kind !== 'off') {
-    return { ...base, revenge: revenge.kind === 'pick' ? { mistakeId: revenge.mistakeId } : {} };
+    return {
+      ...base,
+      revenge: revenge.kind === 'pick' && revenge.pick ? revengeStart(revenge.pick) : {},
+    };
   }
   if (start.kind === 'standard') return base;
   if (start.kind === 'opening') {
@@ -143,7 +161,7 @@ export function toGameStart(settings: NewGameSettings, coach?: CoachSettings): G
 /** Restarts on the revenge target itself; the server sets the position, colour and clocks. */
 export function toRevengeJump(
   game: Pick<GameSnapshot, 'color' | 'rating' | 'personality' | 'opportunity' | 'timeControl'>,
-  mistakeId: string,
+  target: RevengePick,
   opportunityLevel: OpportunityLevel,
   coach?: CoachSettings,
 ): GameStart {
@@ -155,6 +173,6 @@ export function toRevengeJump(
     personality: game.personality,
     timeControl: game.timeControl,
     ...(game.opportunity !== 'off' && { opportunity: game.opportunity, opportunityLevel }),
-    revenge: { mistakeId, jump: true },
+    revenge: { ...revengeStart(target), jump: true },
   };
 }

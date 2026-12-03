@@ -124,9 +124,10 @@
     },
     "revengeHints": {
       "off": "Une partie normale.",
-      "auto": "Ton adversaire mène la partie vers une erreur que tu as déjà faite, parmi celles à revoir. Tu joues la couleur que tu avais alors.",
-      "pick": "Choisis l’erreur à affronter de nouveau. Tu joues la couleur que tu avais dans cette partie."
+      "auto": "Ton adversaire mène la partie vers une erreur que tu as déjà faite, parmi celles à revoir, et de temps en temps vers une erreur fréquente à ton niveau. Tu joues la couleur que tu avais alors.",
+      "pick": "Choisis l’erreur à affronter : une des tiennes, ou une erreur fréquente à ton niveau."
     },
+    "revengeOwn": "Tes erreurs",
     "revengeLoading": "Chargement de tes erreurs…",
     "revengeNone": "Pas encore d’erreur à venger : importe et analyse d’abord quelques parties.",
     "revengeFailed": "Impossible de charger tes erreurs."
@@ -984,7 +985,35 @@
       "rematch": "Revanche"
     },
     "steering": "Partie revanche : ton adversaire te ramène vers ta partie du {{date}} contre {{opponent}}.",
-    "notReached": "Cette fois, la partie n’est pas arrivée jusqu’à ton erreur contre {{opponent}}."
+    "notReached": "Cette fois, la partie n’est pas arrivée jusqu’à ton erreur contre {{opponent}}.",
+    "pitfall": {
+      "group": "Erreurs fréquentes à ton niveau",
+      "groupText": "Des positions de tes ouvertures où beaucoup de joueurs de ton classement se trompent. Affronte-les avant de faire l’erreur toi-même.",
+      "scanning": "Tes ouvertures sont encore en cours de vérification : d’autres peuvent apparaître d’ici quelques minutes.",
+      "none": "Aucune trouvée dans tes ouvertures pour l’instant.",
+      "share": "{{share}} des joueurs classés {{rating}} le jouent",
+      "met_one": "Rencontrée une fois",
+      "met_other": "Rencontrée {{count}} fois",
+      "practise": "S’entraîner",
+      "then": "Le coup fréquent",
+      "left": "La partie s’est éloignée de cette position.",
+      "jumpHint": "Reprends directement depuis cette position de ton ouverture, avec des pendules neuves.",
+      "pause": {
+        "title": "Beaucoup de joueurs se trompent ici",
+        "text": "{{share}} des joueurs classés {{rating}} jouent {{move}} dans cette position, et ça leur coûte cher."
+      },
+      "fixed": {
+        "title": "Erreur évitée",
+        "text": "Tu as joué {{played}} et pas {{move}}, le coup que choisissent {{share}} des joueurs de ton niveau."
+      },
+      "repeated": {
+        "same": "{{move}} : l’erreur fréquente.",
+        "allowed": "{{move}} permet {{idea}}.",
+        "missed": "{{move}} laisse passer {{idea}}."
+      },
+      "steering": "Partie revanche : ton adversaire te mène vers une position de tes ouvertures où beaucoup de joueurs de ton niveau se trompent.",
+      "notReached": "Cette fois, la partie n’est pas arrivée jusqu’à cette position."
+    }
   },
   "thinking": {
     "title": "Réfléchir pas à pas",

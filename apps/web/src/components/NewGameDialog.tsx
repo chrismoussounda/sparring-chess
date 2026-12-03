@@ -18,11 +18,12 @@ import {
   CUSTOM_LIMITS,
   type NewGameSettings,
   type RevengeChoice,
+  type RevengePick,
   type StartPosition,
 } from '../play/settings.js';
-import { fetchRevenge } from '../players/api.js';
+import { fetchRevenge, PITFALL_SCAN_REFRESH_MS } from '../players/api.js';
 import { useDevice } from '../players/device.js';
-import { RevengeOptionText } from './RevengeOptionText.js';
+import { PitfallOptionText, RevengeOptionText } from './RevengeOptionText.js';
 import { button, choice, primaryButton } from './ui.js';
 
 interface Props {
@@ -67,15 +68,35 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
     queryKey: ['revenge', device?.username],
     queryFn: () => fetchRevenge(device!.username),
     enabled: !!device && revengeGame,
+    refetchInterval: (query) =>
+      query.state.data?.pitfalls.scanning ? PITFALL_SCAN_REFRESH_MS : false,
   });
-  const picked =
-    revenge.kind === 'pick'
-      ? revenge.mistakeId || (options.data?.options[0]?.mistakeId ?? '')
+  const mistakes = options.data?.options ?? [];
+  const pitfalls = options.data?.pitfalls;
+  const firstPick: RevengePick | null = mistakes[0]
+    ? { kind: 'mistake', id: mistakes[0].mistakeId }
+    : pitfalls?.options[0]
+      ? { kind: 'pitfall', id: pitfalls.options[0].pitfallId }
       : null;
+  const picked = revenge.kind === 'pick' ? (revenge.pick ?? firstPick) : undefined;
+  const isPicked = (kind: RevengePick['kind'], id: string) =>
+    picked?.kind === kind && picked.id === id;
+  const pickButton = (pick: RevengePick, text: ReactNode) => (
+    <li key={pick.id}>
+      <button
+        type="button"
+        className={pickRow}
+        aria-pressed={isPicked(pick.kind, pick.id)}
+        onClick={() => set({ revenge: { kind: 'pick', pick } })}
+      >
+        {text}
+      </button>
+    </li>
+  );
 
   const fenInvalid =
     !revengeGame && settings.start.kind === 'fen' && !isValidFen(settings.start.fen.trim());
-  const blocked = fenInvalid || picked === '';
+  const blocked = fenInvalid || picked === null;
 
   return (
     <Drawer.Root
@@ -99,7 +120,7 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
               if (blocked) return;
               onStart({
                 ...settings,
-                revenge: picked ? { kind: 'pick', mistakeId: picked } : revenge,
+                revenge: picked ? { kind: 'pick', pick: picked } : revenge,
               });
             }}
           >
@@ -173,7 +194,7 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
                       className={`${choice} px-1`}
                       aria-pressed={revenge.kind === kind}
                       onClick={() =>
-                        set({ revenge: kind === 'pick' ? { kind, mistakeId: '' } : { kind } })
+                        set({ revenge: kind === 'pick' ? { kind, pick: null } : { kind } })
                       }
                     >
                       {t(`newGame.revenges.${kind}`)}
@@ -190,26 +211,51 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
                     <p role="alert" className="text-sm text-red-600 dark:text-red-400">
                       {t('newGame.revengeFailed')}
                     </p>
-                  ) : options.data.options.length === 0 ? (
+                  ) : mistakes.length === 0 &&
+                    options.data.pitfalls.options.length === 0 &&
+                    !options.data.pitfalls.scanning ? (
                     <p className="text-sm text-stone-500">{t('newGame.revengeNone')}</p>
                   ) : (
                     revenge.kind === 'pick' && (
-                      <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto p-px">
-                        {options.data.options.map((option) => (
-                          <li key={option.mistakeId}>
-                            <button
-                              type="button"
-                              className={pickRow}
-                              aria-pressed={picked === option.mistakeId}
-                              onClick={() =>
-                                set({ revenge: { kind: 'pick', mistakeId: option.mistakeId } })
-                              }
-                            >
-                              <RevengeOptionText option={option} />
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="flex max-h-80 flex-col gap-2 overflow-y-auto p-px">
+                        {mistakes.length > 0 && (
+                          <>
+                            <h3 className="text-sm font-semibold">{t('newGame.revengeOwn')}</h3>
+                            <ul className="flex flex-col gap-2">
+                              {mistakes.map((option) =>
+                                pickButton(
+                                  { kind: 'mistake', id: option.mistakeId },
+                                  <RevengeOptionText option={option} />,
+                                ),
+                              )}
+                            </ul>
+                          </>
+                        )}
+                        <h3 className="mt-1 text-sm font-semibold">{t('revenge.pitfall.group')}</h3>
+                        <p className="text-sm text-stone-500">
+                          {options.data.pitfalls.options.length > 0
+                            ? t('revenge.pitfall.groupText')
+                            : options.data.pitfalls.scanning
+                              ? t('revenge.pitfall.scanning')
+                              : t('revenge.pitfall.none')}
+                        </p>
+                        {options.data.pitfalls.options.length > 0 && (
+                          <ul className="flex flex-col gap-2">
+                            {options.data.pitfalls.options.map((option) =>
+                              pickButton(
+                                { kind: 'pitfall', id: option.pitfallId },
+                                <PitfallOptionText option={option} />,
+                              ),
+                            )}
+                          </ul>
+                        )}
+                        {options.data.pitfalls.options.length > 0 &&
+                          options.data.pitfalls.scanning && (
+                            <p className="text-sm text-stone-500">
+                              {t('revenge.pitfall.scanning')}
+                            </p>
+                          )}
+                      </div>
                     )
                   ))}
               </Field>

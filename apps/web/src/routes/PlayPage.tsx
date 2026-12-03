@@ -40,6 +40,7 @@ import {
   loadSettings,
   playFrom,
   revengeOn,
+  revengePickOf,
   saveSettings,
   settingsToSave,
   toRevengeJump,
@@ -63,12 +64,14 @@ function opponentPgnName({ personality, rating }: GameSnapshot): string {
 export function PlayPage() {
   const { t, i18n } = useTranslation();
   const { state, derived, actions } = useEngineGame();
-  const { fen: fromFen, revenge: revengeLink } = useSearch({ from: '/play' });
-  const fromLink = !!(fromFen || revengeLink);
+  const { fen: fromFen, revenge: revengeLink, pitfall: pitfallLink } = useSearch({ from: '/play' });
+  const fromLink = !!(fromFen || revengeLink || pitfallLink);
   const routerNavigate = useNavigate({ from: '/play' });
   const [settings, setSettings] = useState(() => {
     const saved = loadSettings();
-    if (revengeLink) return revengeOn(saved, revengeLink === 'auto' ? null : revengeLink);
+    if (pitfallLink) return revengeOn(saved, { kind: 'pitfall', id: pitfallLink });
+    if (revengeLink)
+      return revengeOn(saved, revengeLink === 'auto' ? null : { kind: 'mistake', id: revengeLink });
     return fromFen ? playFrom(saved, fromFen) : saved;
   });
   const [dialogOpen, setDialogOpen] = useState(fromLink);
@@ -301,7 +304,7 @@ export function PlayPage() {
                 actions.start(
                   toRevengeJump(
                     game,
-                    state.revenge!.target!.mistakeId,
+                    revengePickOf(state.revenge!.target!),
                     settings.opportunityLevel,
                     coach,
                   ),

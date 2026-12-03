@@ -1,7 +1,7 @@
 import { MISTAKE_STATUSES, type RevengeOverview } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { RevengeOptionText } from './RevengeOptionText.js';
+import { PitfallOptionText, RevengeOptionText } from './RevengeOptionText.js';
 import { StatusChip } from './StatusChip.js';
 import { button, primaryButton } from './ui.js';
 
@@ -16,8 +16,10 @@ export function RevengeSection({
 }) {
   const { t } = useTranslation();
   const total = MISTAKE_STATUSES.reduce((sum, status) => sum + overview.counts[status], 0);
-  if (total === 0) return null;
+  const { pitfalls } = overview;
+  if (total === 0 && pitfalls.options.length === 0 && !pitfalls.scanning) return null;
   const next = overview.options.slice(0, NEXT);
+  const nextPitfalls = pitfalls.options.filter((p) => p.status !== 'fixed').slice(0, NEXT);
 
   return (
     <section
@@ -28,11 +30,13 @@ export function RevengeSection({
         {t('revenge.section.title')}
       </h2>
       <p className="text-sm text-stone-500">{t('revenge.section.text')}</p>
-      <div className="flex flex-wrap gap-2">
-        {MISTAKE_STATUSES.map((status) => (
-          <StatusChip key={status} status={status} count={overview.counts[status]} />
-        ))}
-      </div>
+      {total > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {MISTAKE_STATUSES.map((status) => (
+            <StatusChip key={status} status={status} count={overview.counts[status]} />
+          ))}
+        </div>
+      )}
       {next.length > 0 && (
         <>
           <h3 className="text-sm font-semibold">{t('revenge.section.next')}</h3>
@@ -54,7 +58,43 @@ export function RevengeSection({
           </ul>
         </>
       )}
-      {canEdit && next.length > 0 && (
+      <h3 className="mt-1 text-sm font-semibold">{t('revenge.pitfall.group')}</h3>
+      <p className="text-sm text-stone-500">
+        {pitfalls.options.length > 0
+          ? t('revenge.pitfall.groupText')
+          : pitfalls.scanning
+            ? t('revenge.pitfall.scanning')
+            : t('revenge.pitfall.none')}
+      </p>
+      {pitfalls.options.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {MISTAKE_STATUSES.map((status) => (
+            <StatusChip key={status} status={status} count={pitfalls.counts[status]} />
+          ))}
+        </div>
+      )}
+      {nextPitfalls.length > 0 && (
+        <ul className="flex flex-col divide-y divide-stone-200 dark:divide-stone-800">
+          {nextPitfalls.map((option) => (
+            <li key={option.pitfallId} className="flex items-center gap-3 py-2">
+              <PitfallOptionText option={option} />
+              {canEdit && (
+                <Link
+                  to="/play"
+                  search={{ pitfall: option.pitfallId }}
+                  className={`${button} shrink-0`}
+                >
+                  {t('revenge.pitfall.practise')}
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {pitfalls.options.length > 0 && pitfalls.scanning && (
+        <p className="text-sm text-stone-500">{t('revenge.pitfall.scanning')}</p>
+      )}
+      {canEdit && (next.length > 0 || nextPitfalls.length > 0) && (
         <Link to="/play" search={{ revenge: 'auto' }} className={`${primaryButton} text-center`}>
           {t('revenge.section.play')}
         </Link>

@@ -195,6 +195,7 @@ describe('coach messages', () => {
 
 describe('revenge messages', () => {
   const target = {
+    kind: 'mistake' as const,
     mistakeId: '6f1c0d52-8d3e-4c1e-9a77-2b8f6f3f5a10',
     playedAt: '2026-11-20T18:00:00.000Z',
     opponent: 'rival',

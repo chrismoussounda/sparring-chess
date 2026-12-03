@@ -50,6 +50,9 @@ export const fetchProfile = async (username: string) =>
 export const fetchChances = async (username: string) =>
   (await apiFetch<ChancesResponse>(`/players/${encodeURIComponent(username)}/chances`))!;
 
+/** Pitfalls are found in the background the first time; lists showing them refresh meanwhile. */
+export const PITFALL_SCAN_REFRESH_MS = 10_000;
+
 export const fetchRevenge = async (username: string) =>
   (await apiFetch<RevengeOverview>(`/players/${encodeURIComponent(username)}/revenge`))!;
 

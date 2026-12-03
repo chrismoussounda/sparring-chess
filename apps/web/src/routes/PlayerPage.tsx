@@ -17,6 +17,7 @@ import {
   fetchPlayer,
   fetchProfile,
   fetchRevenge,
+  PITFALL_SCAN_REFRESH_MS,
   syncPlayer,
 } from '../players/api.js';
 
@@ -65,6 +66,8 @@ function PlayerContent({ player }: { player: PlayerView }) {
     queryKey: ['revenge', player.username, analysed],
     queryFn: () => fetchRevenge(player.username),
     placeholderData: (previous) => previous,
+    refetchInterval: (query) =>
+      query.state.data?.pitfalls.scanning ? PITFALL_SCAN_REFRESH_MS : false,
   });
   const chances = useQuery({
     queryKey: ['chances', player.username],
