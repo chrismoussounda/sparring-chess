@@ -12,7 +12,7 @@ import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { Chess, type Square } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { Board } from '../components/board/Board.js';
@@ -38,7 +38,9 @@ import { fenAt, moveNumber, reviewOf, sanOf, scoreAt, type Review } from '../gam
 import { useSan } from '../i18n/useSan.js';
 import { BookExitPanel } from '../openings/BookExitPanel.js';
 import { ApiError } from '../players/api.js';
+import { useDevice } from '../players/device.js';
 import { usePrefs } from '../prefs.js';
+import { markReviewed } from '../training/api.js';
 
 const POLL_MS = 5000;
 const NO_DESTS = new Map<string, string[]>();
@@ -77,6 +79,10 @@ export function GamePage() {
 function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   const { t, i18n } = useTranslation();
   const search = useSearch({ from: '/games/$id' });
+  const device = useDevice();
+  useEffect(() => {
+    if (device) markReviewed(game.id).catch(() => undefined);
+  }, [device, game.id]);
   const [ply, setPly] = useState(() => Math.min(search.ply ?? 0, review.moves.length));
   const [exploration, setExploration] = useState<Exploration | null>(null);
   const [step, setStep] = useState<CoachStep | null>(null);

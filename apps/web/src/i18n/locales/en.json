@@ -8,7 +8,8 @@
     "myGames": "My games",
     "forget": "Use another username",
     "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?",
-    "openings": "My openings"
+    "openings": "My openings",
+    "puzzles": "Puzzles"
   },
   "server": {
     "status": "Server: {{status}}",
@@ -1203,6 +1204,89 @@
         "none": "{{name}} does not castle in {{share}}% of games."
       },
       "record": "Your record against {{name}}: wins {{wins}}, draws {{draws}}, losses {{losses}}."
+    }
+  },
+  "plan": {
+    "title": "Today's plan",
+    "allDone": "All done for today",
+    "left_one": "{{count}} left",
+    "left_other": "{{count}} left",
+    "progress": "{{done}}/{{target}}",
+    "failed": "Today's plan could not be loaded.",
+    "loading": "Loading today's plan…",
+    "items": {
+      "build": "Start your opening repertoire",
+      "drill_one": "Drill {{count}} move of your {{color}} openings",
+      "drill_other": "Drill {{count}} moves of your {{color}} openings",
+      "puzzles_one": "Solve {{count}} puzzle",
+      "puzzles_other": "Solve {{count}} puzzles",
+      "revenge": "Play a game that brings back one of your mistakes",
+      "game": "Play a game against the bot, with chances to spot",
+      "gameTheme": "Play a game against the bot and look for chances ({{theme}})",
+      "review": "Review your game against {{opponent}} ({{date}})"
+    }
+  },
+  "streak": {
+    "days_one": "day",
+    "days_other": "days",
+    "todayDone": "Today counts. See you tomorrow!",
+    "keepIt": "Train today to keep your streak.",
+    "start": "Train today to start a streak.",
+    "best_one": "Best: {{count}} day",
+    "best_other": "Best: {{count}} days",
+    "freezeLeft": "this week's freeze is still there",
+    "freezeUsed": "this week's freeze is used",
+    "rule": "Streak",
+    "ruleChoices": {
+      "any": "Any training",
+      "full": "The full plan"
+    },
+    "rules": {
+      "any": "A day counts once you finish any training item.",
+      "full": "A day counts once you finish the whole day's plan."
+    }
+  },
+  "goals": {
+    "title": "Goals",
+    "count": "{{count}} of {{max}} set",
+    "none": "No goal yet. Pick one below.",
+    "suggested": "Suggested for you",
+    "failed": "Goals could not be saved or loaded.",
+    "remove": "Remove",
+    "hide": "Hide",
+    "reached": "Reached on {{date}}",
+    "cancel": "Cancel",
+    "set": "Set this goal",
+    "kinds": {
+      "rating": "Reach {{count}} in {{timeClass}}",
+      "clean-games_one": "Play {{count}} game without a blunder",
+      "clean-games_other": "Play {{count}} games without a blunder",
+      "puzzles-week_one": "Solve {{count}} puzzle this week",
+      "puzzles-week_other": "Solve {{count}} puzzles this week",
+      "accuracy": "Average {{count}}% accuracy",
+      "fix-mistakes_one": "Fix {{count}} recurring mistake",
+      "fix-mistakes_other": "Fix {{count}} recurring mistakes"
+    },
+    "targets": {
+      "rating": "Rating to reach in {{timeClass}}",
+      "clean-games": "Games without a blunder",
+      "puzzles-week": "Puzzles per week",
+      "accuracy": "Accuracy (%)",
+      "fix-mistakes": "Recurring mistakes to fix"
+    },
+    "waiting": {
+      "rating": "No rated game in this time control yet.",
+      "clean-games": "Waiting for your next analysed game.",
+      "puzzles-week": "No puzzle solved this week yet.",
+      "accuracy": "Needs 5 analysed games since you set it.",
+      "fix-mistakes": "No mistake fixed yet."
+    },
+    "now": {
+      "rating": "Now {{current}}, goal {{target}}",
+      "clean-games": "{{current}} of {{target}} so far",
+      "puzzles-week": "{{current}} of {{target}} this week",
+      "accuracy": "Now {{current}}% over your last games",
+      "fix-mistakes": "{{current}} of {{target}} fixed"
     }
   }
 }

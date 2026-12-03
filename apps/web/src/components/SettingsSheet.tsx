@@ -1,7 +1,8 @@
-import { COACH_LEVELS, COACH_TONES } from '@sparring/shared';
+import { COACH_LEVELS, COACH_TONES, STREAK_RULES } from '@sparring/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
+import { useDevice } from '../players/device.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import {
   BOARD_THEMES,
@@ -11,6 +12,7 @@ import {
   pieceUrl,
   type BoardTheme,
 } from '../themes.js';
+import { setStreakRule, usePlan } from '../training/usePlan.js';
 import { choice, primaryButton } from './ui.js';
 
 const swatch =
@@ -166,6 +168,8 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
               />
             </Section>
 
+            <StreakRuleSection />
+
             <button type="button" className={primaryButton} onClick={onClose}>
               {t('settings.close')}
             </button>
@@ -173,5 +177,30 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>
+  );
+}
+
+function StreakRuleSection() {
+  const { t } = useTranslation();
+  const device = useDevice();
+  const { plan } = usePlan(!!device);
+  if (!plan) return null;
+  return (
+    <Section title={t('streak.rule')}>
+      <div className="grid grid-cols-2 gap-2">
+        {STREAK_RULES.map((rule) => (
+          <button
+            key={rule}
+            type="button"
+            className={choice}
+            aria-pressed={plan.streak.rule === rule}
+            onClick={() => void setStreakRule(rule).catch(() => undefined)}
+          >
+            {t(`streak.ruleChoices.${rule}`)}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-stone-500">{t(`streak.rules.${plan.streak.rule}`)}</p>
+    </Section>
   );
 }

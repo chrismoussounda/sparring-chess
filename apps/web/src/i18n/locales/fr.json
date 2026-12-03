@@ -8,7 +8,8 @@
     "myGames": "Mes parties",
     "forget": "Utiliser un autre pseudo",
     "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?",
-    "openings": "Mes ouvertures"
+    "openings": "Mes ouvertures",
+    "puzzles": "Exercices"
   },
   "server": {
     "status": "Serveur : {{status}}",
@@ -1203,6 +1204,89 @@
         "none": "{{name}} ne roque pas dans {{share}} % des parties."
       },
       "record": "Ton bilan contre {{name}} : victoires {{wins}}, nulles {{draws}}, défaites {{losses}}."
+    }
+  },
+  "plan": {
+    "title": "Le programme du jour",
+    "allDone": "Tout est fait pour aujourd’hui",
+    "left_one": "encore {{count}}",
+    "left_other": "encore {{count}}",
+    "progress": "{{done}}/{{target}}",
+    "failed": "Le programme du jour n’a pas pu être chargé.",
+    "loading": "Chargement du programme du jour…",
+    "items": {
+      "build": "Commencez votre répertoire d’ouvertures",
+      "drill_one": "Révisez {{count}} coup de vos ouvertures avec les {{color}}",
+      "drill_other": "Révisez {{count}} coups de vos ouvertures avec les {{color}}",
+      "puzzles_one": "Résolvez {{count}} exercice",
+      "puzzles_other": "Résolvez {{count}} exercices",
+      "revenge": "Jouez une partie qui ramène une de vos erreurs",
+      "game": "Jouez une partie contre le robot, avec des occasions à saisir",
+      "gameTheme": "Jouez une partie contre le robot et guettez les occasions ({{theme}})",
+      "review": "Revoyez votre partie contre {{opponent}} ({{date}})"
+    }
+  },
+  "streak": {
+    "days_one": "jour",
+    "days_other": "jours",
+    "todayDone": "Aujourd’hui compte. À demain !",
+    "keepIt": "Entraînez-vous aujourd’hui pour garder votre série.",
+    "start": "Entraînez-vous aujourd’hui pour lancer une série.",
+    "best_one": "Record : {{count}} jour",
+    "best_other": "Record : {{count}} jours",
+    "freezeLeft": "le joker de la semaine est encore là",
+    "freezeUsed": "le joker de la semaine est utilisé",
+    "rule": "Série",
+    "ruleChoices": {
+      "any": "Tout entraînement",
+      "full": "Tout le programme"
+    },
+    "rules": {
+      "any": "Une journée compte dès que vous terminez un entraînement.",
+      "full": "Une journée compte quand tout le programme du jour est fait."
+    }
+  },
+  "goals": {
+    "title": "Objectifs",
+    "count": "{{count}} sur {{max}}",
+    "none": "Aucun objectif pour l’instant. Choisissez-en un ci-dessous.",
+    "suggested": "Suggérés pour vous",
+    "failed": "Les objectifs n’ont pas pu être chargés ou enregistrés.",
+    "remove": "Retirer",
+    "hide": "Masquer",
+    "reached": "Atteint le {{date}}",
+    "cancel": "Annuler",
+    "set": "Fixer cet objectif",
+    "kinds": {
+      "rating": "Atteindre {{count}} en {{timeClass}}",
+      "clean-games_one": "Jouer {{count}} partie sans gaffe",
+      "clean-games_other": "Jouer {{count}} parties sans gaffe",
+      "puzzles-week_one": "Résoudre {{count}} exercice cette semaine",
+      "puzzles-week_other": "Résoudre {{count}} exercices cette semaine",
+      "accuracy": "Atteindre {{count}} % de précision en moyenne",
+      "fix-mistakes_one": "Corriger {{count}} erreur récurrente",
+      "fix-mistakes_other": "Corriger {{count}} erreurs récurrentes"
+    },
+    "targets": {
+      "rating": "Classement à atteindre en {{timeClass}}",
+      "clean-games": "Parties sans gaffe",
+      "puzzles-week": "Exercices par semaine",
+      "accuracy": "Précision (%)",
+      "fix-mistakes": "Erreurs récurrentes à corriger"
+    },
+    "waiting": {
+      "rating": "Pas encore de partie classée à cette cadence.",
+      "clean-games": "En attente de votre prochaine partie analysée.",
+      "puzzles-week": "Aucun exercice résolu cette semaine.",
+      "accuracy": "Il faut 5 parties analysées depuis que vous l’avez fixé.",
+      "fix-mistakes": "Aucune erreur corrigée pour l’instant."
+    },
+    "now": {
+      "rating": "Actuellement {{current}}, objectif {{target}}",
+      "clean-games": "{{current}} sur {{target}} pour l’instant",
+      "puzzles-week": "{{current}} sur {{target}} cette semaine",
+      "accuracy": "Actuellement {{current}} % sur vos dernières parties",
+      "fix-mistakes": "{{current}} sur {{target}} corrigées"
     }
   }
 }

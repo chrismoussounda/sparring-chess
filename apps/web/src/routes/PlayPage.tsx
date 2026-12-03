@@ -70,8 +70,9 @@ export function PlayPage() {
     revenge: revengeLink,
     pitfall: pitfallLink,
     imitate: imitateLink,
+    opportunity: opportunityLink,
   } = useSearch({ from: '/play' });
-  const fromLink = !!(fromFen || revengeLink || pitfallLink || imitateLink);
+  const fromLink = !!(fromFen || revengeLink || pitfallLink || imitateLink || opportunityLink);
   const routerNavigate = useNavigate({ from: '/play' });
   const [settings, setSettings] = useState(() => {
     const saved = loadSettings();
@@ -79,6 +80,8 @@ export function PlayPage() {
     if (pitfallLink) return revengeOn(saved, { kind: 'pitfall', id: pitfallLink });
     if (revengeLink)
       return revengeOn(saved, revengeLink === 'auto' ? null : { kind: 'mistake', id: revengeLink });
+    if (opportunityLink && saved.opportunity === 'off')
+      return { ...saved, opportunity: 'on' as const };
     return fromFen ? playFrom(saved, fromFen) : saved;
   });
   const [dialogOpen, setDialogOpen] = useState(fromLink);

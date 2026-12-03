@@ -40,7 +40,13 @@ const routeTree = rootRoute.addChildren([
     component: PlayPage,
     validateSearch: (
       search: Record<string, unknown>,
-    ): { fen?: string; revenge?: string; pitfall?: string; imitate?: string } => ({
+    ): {
+      fen?: string;
+      revenge?: string;
+      pitfall?: string;
+      imitate?: string;
+      opportunity?: 'on';
+    } => ({
       ...(typeof search.fen === 'string' && isValidFen(search.fen) && { fen: search.fen }),
       ...(typeof search.revenge === 'string' &&
         /^(auto|[0-9a-f-]{36})$/.test(search.revenge) && { revenge: search.revenge }),
@@ -48,6 +54,7 @@ const routeTree = rootRoute.addChildren([
         /^[0-9a-f-]{36}$/.test(search.pitfall) && { pitfall: search.pitfall }),
       ...(typeof search.imitate === 'string' &&
         /^[0-9a-f-]{36}$/.test(search.imitate) && { imitate: search.imitate }),
+      ...(search.opportunity === 'on' && { opportunity: 'on' as const }),
     }),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/board', component: BoardPage }),
