@@ -14,6 +14,8 @@ import { coachSettings } from '../coach/settings.js';
 import { MoveButton } from './MoveButton.js';
 import { useMovePreview, type MovePreview } from './useMovePreview.js';
 import { Suggestions } from './Suggestions.js';
+import { AskCoach } from './AskCoach.js';
+import { useAsk } from '../coach/useAsk.js';
 import { formatScore, whiteScore } from '../engine/evaluation.js';
 import type { PositionAnalysis } from '../engine/useAnalysis.js';
 import { MARKS } from '../games/marks.js';
@@ -79,6 +81,20 @@ function Line({
     </ol>
   );
 }
+
+/** Free questions about the move, asked from the position it leads to. */
+function AskAboutMove({ fen, history, move }: { fen: string; history: string[]; move: string }) {
+  const { t } = useTranslation();
+  const { answers, ask } = useAsk();
+  return (
+    <AskCoach
+      answers={answers}
+      onAsk={(question) => ask(question, fen, history)}
+      placeholder={t('review.ask.placeholder', { move })}
+    />
+  );
+}
+
 function Explanation({
   explanation,
   ply,
@@ -363,6 +379,12 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       {game.canEdit && (
         <MoveComment key={`comment-${ply}`} gameId={game.id} ply={ply} onStep={onStep} />
       )}
+      <AskAboutMove
+        key={`ask-${ply}`}
+        fen={move.fenAfter}
+        history={review.moves.slice(0, ply).map((m) => m.san)}
+        move={`${moveNumber(ply)} ${san(move.san)}`}
+      />
 
       <Suggestions key={`suggestions-${ply}`} suggestions={view.suggestions} played={move.uci} />
       {best.length > 0 && (

@@ -628,6 +628,9 @@
     "limited": "You have used today’s AI summary: these lessons come from the engine alone.",
     "lessonsFailed": "The lessons could not be written.",
     "scout": "Prepare a rematch against {{name}}",
+    "ask": {
+      "placeholder": "Ask about {{move}}"
+    },
     "preview": {
       "hint": "Each move shows its position; choose one to play the line on the board.",
       "tapAgain": "Tap again to play it on the board"
