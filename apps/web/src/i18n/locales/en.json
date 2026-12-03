@@ -130,7 +130,14 @@
     "revengeOwn": "Your mistakes",
     "revengeLoading": "Loading your mistakes…",
     "revengeNone": "No mistake to take revenge on yet: import and analyse some games first.",
-    "revengeFailed": "Your mistakes could not be loaded."
+    "revengeFailed": "Your mistakes could not be loaded.",
+    "imitating": "Playing like {{name}}",
+    "imitateHint": "Their openings, their style and their clock, at their level ({{rating}} on Lichess).",
+    "imitateNoRating": "Their openings, their style and their clock.",
+    "imitateStop": "Play the usual bot",
+    "imitateLoading": "Loading the scout…",
+    "imitateFailed": "Could not load this scout.",
+    "imitateNotReady": "This scout is not ready yet."
   },
   "openings": {
     "italian": "Italian Game",
@@ -158,7 +165,8 @@
       "limited": "Stockfish {{rating}}",
       "full": "Stockfish"
     },
-    "thinking": "The engine is thinking…"
+    "thinking": "The engine is thinking…",
+    "imitate": "{{name}} bot"
   },
   "game": {
     "you": "You",
@@ -199,7 +207,8 @@
       "game-not-found": "That game has expired.",
       "game-taken": "This game is now open in another tab.",
       "generic": "Something went wrong.",
-      "revenge-unavailable": "No past mistake to take revenge on: analyse your games first, or pick another mistake."
+      "revenge-unavailable": "No past mistake to take revenge on: analyse your games first, or pick another mistake.",
+      "imitate-unavailable": "This scout is not ready yet: wait for it to finish, then try again."
     }
   },
   "hints": {

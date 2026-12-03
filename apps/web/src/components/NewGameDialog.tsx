@@ -1,10 +1,12 @@
 import {
+  clampRating,
   isValidFen,
   MAX_RATING,
   MIN_RATING,
   OPENINGS,
   OPPORTUNITY_MODES,
   PERSONALITIES,
+  scoutRating,
   STRENGTH_PRESETS,
   TIME_CONTROL_PRESETS,
   type StrengthPreset,
@@ -16,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
 import {
   CUSTOM_LIMITS,
+  timeControlOf,
   type NewGameSettings,
   type RevengeChoice,
   type RevengePick,
@@ -23,6 +26,7 @@ import {
 } from '../play/settings.js';
 import { fetchRevenge, PITFALL_SCAN_REFRESH_MS } from '../players/api.js';
 import { useDevice } from '../players/device.js';
+import { fetchScout, scoutName } from '../scouts/api.js';
 import { PitfallOptionText, RevengeOptionText } from './RevengeOptionText.js';
 import { button, choice, primaryButton } from './ui.js';
 
@@ -62,7 +66,16 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
   const setStart = (start: StartPosition) => set({ start });
 
   const device = useDevice();
-  const revenge: RevengeChoice = device ? settings.revenge : { kind: 'off' };
+  const imitate = settings.imitate;
+  const scout = useQuery({
+    queryKey: ['scout', imitate?.scoutId],
+    queryFn: () => fetchScout(imitate!.scoutId),
+    enabled: !!imitate,
+  });
+  const scoutReady = scout.data?.status === 'ready' && !!scout.data.report;
+  const imitateRating =
+    imitate && scout.data ? scoutRating(scout.data, timeControlOf(settings)) : null;
+  const revenge: RevengeChoice = device && !imitate ? settings.revenge : { kind: 'off' };
   const revengeGame = revenge.kind !== 'off';
   const options = useQuery({
     queryKey: ['revenge', device?.username],
@@ -96,7 +109,7 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
 
   const fenInvalid =
     !revengeGame && settings.start.kind === 'fen' && !isValidFen(settings.start.fen.trim());
-  const blocked = fenInvalid || picked === null;
+  const blocked = fenInvalid || picked === null || (!!imitate && !scoutReady);
 
   return (
     <Drawer.Root
@@ -118,34 +131,73 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
             onSubmit={(e) => {
               e.preventDefault();
               if (blocked) return;
-              onStart({
-                ...settings,
-                revenge: picked ? { kind: 'pick', pick: picked } : revenge,
-              });
+              onStart(
+                imitate
+                  ? {
+                      ...settings,
+                      personality: 'human',
+                      rating: clampRating(imitateRating ?? settings.rating),
+                    }
+                  : { ...settings, revenge: picked ? { kind: 'pick', pick: picked } : revenge },
+              );
             }}
           >
             <Drawer.Title className="text-xl font-bold">{t('newGame.title')}</Drawer.Title>
 
-            <Field label={t('newGame.personality')}>
-              <div className="grid grid-cols-3 gap-2">
-                {PERSONALITIES.map((personality) => (
-                  <button
-                    key={personality}
-                    type="button"
-                    className={`${choice} px-1`}
-                    aria-pressed={settings.personality === personality}
-                    onClick={() => set({ personality })}
-                  >
-                    {t(`newGame.personalities.${personality}`)}
-                  </button>
-                ))}
-              </div>
-              <p className="text-sm text-stone-600 dark:text-stone-400">
-                {t(`newGame.personalityHints.${settings.personality}`)}
-              </p>
-            </Field>
+            {imitate && (
+              <section className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700">
+                {scout.isPending ? (
+                  <p className="text-sm text-stone-500">{t('newGame.imitateLoading')}</p>
+                ) : scout.isError ? (
+                  <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                    {t('newGame.imitateFailed')}
+                  </p>
+                ) : (
+                  <>
+                    <p className="font-semibold break-words">
+                      {t('newGame.imitating', { name: scoutName(scout.data) })}
+                    </p>
+                    <p className="text-sm text-stone-600 dark:text-stone-400">
+                      {scoutReady
+                        ? imitateRating !== null
+                          ? t('newGame.imitateHint', { rating: clampRating(imitateRating) })
+                          : t('newGame.imitateNoRating')
+                        : t('newGame.imitateNotReady')}
+                    </p>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className={`${button} self-start`}
+                  onClick={() => set({ imitate: null })}
+                >
+                  {t('newGame.imitateStop')}
+                </button>
+              </section>
+            )}
 
-            {settings.personality !== 'full' && (
+            {!imitate && (
+              <Field label={t('newGame.personality')}>
+                <div className="grid grid-cols-3 gap-2">
+                  {PERSONALITIES.map((personality) => (
+                    <button
+                      key={personality}
+                      type="button"
+                      className={`${choice} px-1`}
+                      aria-pressed={settings.personality === personality}
+                      onClick={() => set({ personality })}
+                    >
+                      {t(`newGame.personalities.${personality}`)}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-sm text-stone-600 dark:text-stone-400">
+                  {t(`newGame.personalityHints.${settings.personality}`)}
+                </p>
+              </Field>
+            )}
+
+            {!imitate && settings.personality !== 'full' && (
               <Field label={t('newGame.strength')}>
                 <div className="flex items-center gap-3">
                   <input
@@ -184,7 +236,7 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
               </Field>
             )}
 
-            {device && (
+            {device && !imitate && (
               <Field label={t('newGame.revenge')}>
                 <div className="grid grid-cols-3 gap-2">
                   {REVENGE_KINDS.map((kind) => (

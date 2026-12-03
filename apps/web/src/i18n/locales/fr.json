@@ -130,7 +130,14 @@
     "revengeOwn": "Tes erreurs",
     "revengeLoading": "Chargement de tes erreurs…",
     "revengeNone": "Pas encore d’erreur à venger : importe et analyse d’abord quelques parties.",
-    "revengeFailed": "Impossible de charger tes erreurs."
+    "revengeFailed": "Impossible de charger tes erreurs.",
+    "imitating": "Le bot joue comme {{name}}",
+    "imitateHint": "Ses ouvertures, son style et sa gestion du temps, à son niveau ({{rating}} sur Lichess).",
+    "imitateNoRating": "Ses ouvertures, son style et sa gestion du temps.",
+    "imitateStop": "Jouer contre le bot habituel",
+    "imitateLoading": "Chargement de l’étude…",
+    "imitateFailed": "Impossible de charger cette étude.",
+    "imitateNotReady": "Cette étude n’est pas encore prête."
   },
   "openings": {
     "italian": "Partie italienne",
@@ -158,7 +165,8 @@
       "limited": "Stockfish {{rating}}",
       "full": "Stockfish"
     },
-    "thinking": "Le moteur réfléchit…"
+    "thinking": "Le moteur réfléchit…",
+    "imitate": "Bot {{name}}"
   },
   "game": {
     "you": "Toi",
@@ -199,7 +207,8 @@
       "game-not-found": "Cette partie a expiré.",
       "game-taken": "Cette partie est maintenant ouverte dans un autre onglet.",
       "generic": "Une erreur s’est produite.",
-      "revenge-unavailable": "Aucune erreur passée à venger : analyse d’abord tes parties, ou choisis une autre erreur."
+      "revenge-unavailable": "Aucune erreur passée à venger : analyse d’abord tes parties, ou choisis une autre erreur.",
+      "imitate-unavailable": "Cette étude n’est pas encore prête : attends qu’elle se termine, puis réessaie."
     }
   },
   "hints": {
