@@ -57,6 +57,16 @@ describe('parseLichessTablebase', () => {
     ]);
   });
 
+  it('reads a result the rounded distances leave in doubt as a maybe', () => {
+    const position = parseLichessTablebase({
+      ...answer,
+      category: 'syzygy-win',
+      moves: [{ ...answer.moves[0], category: 'syzygy-loss' }],
+    });
+    expect(position.category).toBe('maybe-win');
+    expect(position.moves[0]?.category).toBe('maybe-win');
+  });
+
   it('rejects an answer of another shape', () => {
     expect(() => parseLichessTablebase({ category: 'nonsense' })).toThrow(LichessError);
   });

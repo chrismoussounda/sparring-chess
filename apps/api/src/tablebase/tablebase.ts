@@ -12,7 +12,12 @@ import { LichessError, LichessQueue, type LichessPriority } from '../lichess/que
 
 const TTL_SECONDS = 30 * 86_400;
 
-const categorySchema = z.enum(TABLEBASE_CATEGORIES);
+// Lichess says syzygy-win when rounded DTZ values leave the 50-move rule in doubt.
+const categorySchema = z
+  .enum([...TABLEBASE_CATEGORIES, 'syzygy-win', 'syzygy-loss'])
+  .transform((category) =>
+    category === 'syzygy-win' ? 'maybe-win' : category === 'syzygy-loss' ? 'maybe-loss' : category,
+  );
 const flags = {
   checkmate: z.boolean().default(false),
   stalemate: z.boolean().default(false),
