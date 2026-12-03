@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
+import { games as playerGames } from '../schema/games.js';
 import { scoutedPlayers, scoutGames, scoutPositions } from '../schema/scout.js';
 
 export type ScoutRow = typeof scoutedPlayers.$inferSelect;
@@ -59,6 +60,12 @@ export interface ScoutStore {
   games(id: string): Promise<(typeof scoutGames.$inferSelect)[]>;
   /** The scouted player's moves from a position, most played first. */
   moves(id: string, color: 'white' | 'black', position: string): Promise<ScoutPositionRow[]>;
+  /** A player's own results against the scouted player, from their imported games. */
+  record(
+    playerId: string,
+    source: Source,
+    username: string,
+  ): Promise<{ wins: number; draws: number; losses: number }>;
 }
 
 const DEPTHS: Depth[] = ['quick', 'standard', 'deep'];
@@ -221,5 +228,25 @@ export function scoutStore(db: Db): ScoutStore {
         .orderBy(
           desc(sql`${scoutPositions.white} + ${scoutPositions.draws} + ${scoutPositions.black}`),
         ),
+
+    record: async (playerId, source, username) => {
+      const g = playerGames;
+      const won = sql`(${g.result} = '1-0' and ${g.myColor} = 'white') or (${g.result} = '0-1' and ${g.myColor} = 'black')`;
+      const [row] = await db
+        .select({
+          wins: sql<number>`count(*) filter (where ${won})::int`,
+          draws: sql<number>`count(*) filter (where ${g.result} = '1/2-1/2')::int`,
+          losses: sql<number>`count(*) filter (where ${g.result} in ('1-0', '0-1') and not (${won}))::int`,
+        })
+        .from(g)
+        .where(
+          and(
+            eq(g.playerId, playerId),
+            eq(g.source, source),
+            sql`lower(case when ${g.myColor} = 'white' then ${g.black} else ${g.white} end) = ${username.toLowerCase()}`,
+          ),
+        );
+      return row ?? { wins: 0, draws: 0, losses: 0 };
+    },
   };
 }
