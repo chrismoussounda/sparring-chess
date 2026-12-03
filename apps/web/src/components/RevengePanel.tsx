@@ -53,7 +53,10 @@ export function RevengePanel({
     const text = t(`${own}.fixed.text`, { ...past, played: san(result.played) });
     return (
       <div className={`${card} border-emerald-500 dark:border-emerald-700`} aria-live="polite">
-        <Say channel="feedback" text={sentences([title, text])} />
+        <Say
+          channel="feedback"
+          text={sentences([title, text, result.helped && t('revenge.helped')])}
+        />
         <p className="font-semibold">{title}</p>
         <p>{text}</p>
         {result.helped && <p className="text-stone-500">{t('revenge.helped')}</p>}
