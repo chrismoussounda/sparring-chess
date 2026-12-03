@@ -20,7 +20,10 @@ export interface SyncDeps {
 }
 
 /** Both sites ask clients to wait out a 429 before the next request, so the job waits in place. */
-async function patiently<T>(deps: SyncDeps, run: () => Promise<T>): Promise<T> {
+export async function patiently<T>(
+  deps: Pick<SyncDeps, 'log' | 'sleep'>,
+  run: () => Promise<T>,
+): Promise<T> {
   const sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   for (let attempt = 0; ; attempt++) {
     try {

@@ -4,11 +4,12 @@ import {
   lichessPuzzleStore,
   mistakeStore,
   positionIndex,
+  scoutStore,
   syncStore,
 } from '@sparring/db';
 import type { HumanModel } from '@sparring/coach';
 import { EnginePool, Maia3Client } from '@sparring/engine';
-import { QUEUES } from '@sparring/shared';
+import { QUEUES, SCOUT_ENGINE } from '@sparring/shared';
 import { Queue, Worker } from 'bullmq';
 import { pino } from 'pino';
 import { loadConfig } from './config.js';
@@ -18,6 +19,7 @@ import { extractMistakes } from './jobs/mistakes.js';
 import { withPuzzles } from './jobs/puzzles.js';
 import { indexPositions } from './jobs/positions.js';
 import { PROFILE_EVERY_GAMES, rebuildProfile } from './jobs/profile.js';
+import { analyseScoutGame, fetchScout, type ScoutStep } from './jobs/scout.js';
 import { syncPlayer } from './jobs/sync.js';
 import { processSystemJob } from './jobs/system.js';
 
@@ -31,6 +33,7 @@ const analyses = analysisStore(db);
 const mistakes = mistakeStore(db);
 const positions = positionIndex(db);
 const lichessPuzzles = lichessPuzzleStore(db);
+const scouts = scoutStore(db);
 const pool = await EnginePool.create({
   path: config.STOCKFISH_PATH,
   size: config.ENGINE_POOL_BATCH,
@@ -48,6 +51,18 @@ const provider = cachedLines(
   },
   analyses,
   config.ANALYSIS_DEPTH,
+);
+
+const scoutDepth = SCOUT_ENGINE.standard.depth!;
+const standardProvider = cachedLines(
+  {
+    lines: async (fen) => {
+      const result = await pool.analyse(fen, { limit: { depth: scoutDepth }, multiPv: MULTI_PV });
+      return result.lines.map((line) => ({ moves: line.pv, score: line.score }));
+    },
+  },
+  analyses,
+  scoutDepth,
 );
 
 const maia = config.MAIA3_URL
@@ -70,6 +85,7 @@ const analysisQueue = new Queue(QUEUES.analysis, { connection });
 const profileQueue = new Queue(QUEUES.profile, { connection });
 const systemQueue = new Queue(QUEUES.system, { connection });
 const puzzleQueue = new Queue(QUEUES.puzzles, { connection });
+const scoutQueue = new Queue(QUEUES.scout, { connection });
 const once = { removeOnComplete: true, removeOnFail: true };
 
 async function enqueueSync(playerId: string) {
@@ -97,6 +113,32 @@ async function enqueueProfile(playerId: string) {
     { jobId: `profile-${playerId}`, delay: 5000, ...once },
   );
 }
+
+async function enqueueScout(scoutId: string, name: 'scout-fetch' | 'scout-analyse', delay = 0) {
+  await scoutQueue.add(name, { scoutId }, { jobId: `${name}-${scoutId}`, delay, ...once });
+}
+
+const scoutWorker = new Worker<{ scoutId: string }, ScoutStep>(
+  QUEUES.scout,
+  (job) => {
+    const deps = {
+      store: scouts,
+      fetch,
+      log,
+      engines: { standard: standardProvider, deep: provider, deepDepth: config.ANALYSIS_DEPTH },
+      ...(human && { human }),
+      ownAnalysisBusy: async () => {
+        const counts = await analysisQueue.getJobCounts('waiting', 'active', 'delayed');
+        return Object.values(counts).some((n) => n > 0);
+      },
+    };
+    return job.name === 'scout-fetch'
+      ? fetchScout(deps, job.data.scoutId)
+      : analyseScoutGame(deps, job.data.scoutId);
+  },
+  // One scout at a time: its downloads share the sites' rate limits with the players' syncs.
+  { connection, concurrency: 1, maxStalledCount: 10 },
+);
 
 const workers = [
   new Worker(
@@ -163,6 +205,7 @@ const workers = [
     // The import holds a 300 MB download open for minutes: one at a time, never retried at once.
     { connection, concurrency: 1, lockDuration: 120_000 },
   ),
+  scoutWorker,
 ];
 
 async function afterAnalysis(playerId: string, result: { gameId: string | null; more: boolean }) {
@@ -187,7 +230,17 @@ workers[2]!.on('completed', (job, result) => {
     log.error({ err, playerId: job.data.playerId }, 'could not queue the next job'),
   );
 });
+// The job is still active while this runs, so the next step is queued once it has left.
+scoutWorker.on('completed', (job, result) => {
+  if (!result.next) return;
+  enqueueScout(job.data.scoutId, 'scout-analyse', result.delayMs).catch((err: unknown) =>
+    log.error({ err, scoutId: job.data.scoutId }, 'could not queue the scout analysis'),
+  );
+});
 await Promise.all((await analyses.resetRunning()).map(enqueueAnalysis));
+for (const scout of await scouts.unfinished()) {
+  await enqueueScout(scout.id, scout.status === 'analysing' ? 'scout-analyse' : 'scout-fetch');
+}
 await enqueueIndexing();
 
 await syncQueue.upsertJobScheduler(
@@ -216,7 +269,7 @@ async function shutdown(signal: string) {
   log.info({ signal }, 'shutting down');
   await Promise.all(workers.map((w) => w.close()));
   await Promise.all(
-    [syncQueue, analysisQueue, profileQueue, systemQueue, puzzleQueue].map((queue) =>
+    [syncQueue, analysisQueue, profileQueue, systemQueue, puzzleQueue, scoutQueue].map((queue) =>
       queue.close(),
     ),
   );

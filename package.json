@@ -20,7 +20,8 @@
     "engines:download": "bash infra/scripts/download-engines.sh",
     "db:generate": "pnpm --filter @sparring/db generate",
     "db:migrate": "pnpm --filter @sparring/db migrate",
-    "puzzles:import": "pnpm --filter @sparring/worker puzzles:import"
+    "puzzles:import": "pnpm --filter @sparring/worker puzzles:import",
+    "scout": "pnpm --filter @sparring/worker scout"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
