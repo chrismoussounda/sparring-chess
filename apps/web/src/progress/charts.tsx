@@ -143,14 +143,7 @@ export function LineChart({ label, line, dots = [], yFloor, format, formatX }: L
           />
           {last && (
             <>
-              <circle
-                cx={x(last.x)}
-                cy={y(last.y)}
-                r={4}
-                fill="var(--viz-line)"
-                stroke="var(--viz-surface)"
-                strokeWidth={2}
-              />
+              <circle cx={x(last.x)} cy={y(last.y)} r={4} fill="var(--viz-line)" />
               <text
                 x={x(last.x) + 8}
                 y={y(last.y)}

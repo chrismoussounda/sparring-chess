@@ -95,7 +95,7 @@ function ProgressContent({ data }: { data: ProgressResponse }) {
   ).map((v, i): ChartPoint => ({
     x: Date.parse(withBlunders[i]!.playedAt),
     y: v,
-    tip: t('progress.tips.blunders', { date: short(withBlunders[i]!.playedAt), value: num(v, 2) }),
+    tip: t('progress.tips.blunders', { date: short(withBlunders[i]!.playedAt), value: num(v, 1) }),
   }));
 
   return (
