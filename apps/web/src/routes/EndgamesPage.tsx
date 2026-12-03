@@ -43,7 +43,8 @@ const REPLY_MS = 400;
 const OWN_SHOWN = 5;
 const clock = () => performance.now();
 
-function useEndgames() {
+/** The trainers keep this page mounted, so the list fetches again whenever it comes back. */
+function useEndgames(listShown: boolean) {
   const device = useDevice();
   const [view, setView] = useState<EndgamesView | null>(null);
   const [failed, setFailed] = useState(false);
@@ -57,13 +58,13 @@ function useEndgames() {
     return () => {
       active = false;
     };
-  }, [device]);
+  }, [device, listShown]);
   return { view, failed, signedIn: !!device };
 }
 
 export function EndgamesPage() {
   const { lesson, own } = useSearch({ from: '/endgames' });
-  const data = useEndgames();
+  const data = useEndgames(!lesson && !own);
   const found = lesson ? endgameLesson(lesson) : undefined;
   if (found) return <LessonTrainer key={found.id} lesson={found} signedIn={data.signedIn} />;
   if (own) {
