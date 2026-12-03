@@ -120,6 +120,7 @@ describe('local days', () => {
     // Clocks go forward at 02:00 on 29 March 2026 in Paris: the day starts at the winter offset.
     expect(dayStart('2026-03-29', 'Europe/Paris').toISOString()).toBe('2026-03-28T23:00:00.000Z');
     expect(dayStart('2026-03-30', 'Europe/Paris').toISOString()).toBe('2026-03-29T22:00:00.000Z');
+    expect(dayStart('2011-12-30', 'Pacific/Apia').toISOString()).toBe('2011-12-30T10:00:00.000Z');
     // Santiago moves its clocks at midnight, so the day starts at 01:00 local.
     expect(dayStart('2026-09-06', 'America/Santiago').toISOString()).toBe(
       '2026-09-06T04:00:00.000Z',

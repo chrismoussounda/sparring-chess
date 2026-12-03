@@ -157,6 +157,8 @@ export function dayStart(day: string, timeZone: string): Date {
   const starts = [offsetAt(midnight - halfDay, timeZone), offsetAt(midnight + halfDay, timeZone)]
     .map((offset) => midnight - offset)
     .filter((at) => localDay(new Date(at), timeZone) === day);
+  // A day the zone skipped (Samoa, 2011-12-30) is empty: it starts when the next one does.
+  if (starts.length === 0) return dayStart(addDays(day, 1), timeZone);
   return new Date(Math.min(...starts));
 }
 
