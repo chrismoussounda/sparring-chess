@@ -1,7 +1,9 @@
 import { endgameLesson, type TablebaseMove, type TablebasePosition } from '@sparring/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   attemptTime,
+  DRAW_TRIES,
+  defenderMove,
   drawCandidates,
   judgeMove,
   ownTask,
@@ -93,5 +95,58 @@ describe('endgame trainer', () => {
     ]);
     expect(picked?.uci).toBe('d3c3');
     expect(trickiestDraw([])).toBeNull();
+  });
+
+  describe('defenderMove', () => {
+    const fen = '7k/8/8/8/3K4/8/8/8 w - - 0 1';
+    const kingMoves = ['d4c3', 'd4c4', 'd4c5', 'd4d3', 'd4d5', 'd4e3', 'd4e4', 'd4e5'];
+    const after = (uci: string) => playUci(fen, uci)!;
+
+    function fakeProbe(replies: (fen: string) => TablebasePosition | Error) {
+      const probed: string[] = [];
+      let inFlight = 0;
+      let maxInFlight = 0;
+      const probe = async (f: string) => {
+        probed.push(f);
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((r) => setTimeout(r, 1));
+        inFlight -= 1;
+        if (f === fen) return position(kingMoves.map((m) => move(m, 'draw')));
+        const reply = replies(f);
+        if (reply instanceof Error) throw reply;
+        return reply;
+      };
+      return { probe, probed, maxInFlight: () => maxInFlight };
+    }
+
+    it('probes at most a few drawing moves, two at a time', async () => {
+      const fake = fakeProbe(() => position([]));
+      await defenderMove(fen, fake.probe);
+      expect(fake.probed).toHaveLength(1 + DRAW_TRIES);
+      expect(fake.probed.slice(1)).toEqual(kingMoves.slice(0, DRAW_TRIES).map(after));
+      expect(fake.maxInFlight()).toBe(2);
+    });
+
+    it('skips a failing probe and keeps the trickiest draw that answered', async () => {
+      const fake = fakeProbe((f) => {
+        if (f === after('d4c3')) return new Error('503');
+        if (f === after('d4c5')) return position([move('h8g7', 'loss')]);
+        return position([]);
+      });
+      expect((await defenderMove(fen, fake.probe))?.uci).toBe('d4c5');
+    });
+
+    it('falls back to the best move when no probe answers', async () => {
+      const fake = fakeProbe(() => new Error('503'));
+      expect((await defenderMove(fen, fake.probe))?.uci).toBe('d4c3');
+    });
+
+    it('plays the best move without probing when it does not have to draw', async () => {
+      const probe = async () => position([move('d4d5', 'win', 3), move('d4e5', 'draw')]);
+      const spy = vi.fn(probe);
+      expect((await defenderMove(fen, spy))?.uci).toBe('d4d5');
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
   });
 });
