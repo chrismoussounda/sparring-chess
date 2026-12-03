@@ -22,6 +22,7 @@ export * from './starters.js';
 export * from './ideas.js';
 export * from './book.js';
 export * from './thinking.js';
+export * from './imitate.js';
 export * from './scout.js';
 export * from './scoutReport.js';
 export * from './scoutStyle.js';
