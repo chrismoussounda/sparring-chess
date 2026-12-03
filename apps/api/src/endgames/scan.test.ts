@@ -1,0 +1,217 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type {
+  EndgameMistakeInsert,
+  EndgameScanGame,
+  EndgameScanPly,
+  EndgameScanStore,
+} from '@sparring/db';
+import { EnginePool, syzygyOptions } from '@sparring/engine';
+import type { TablebaseCategory, TablebasePosition } from '@sparring/shared';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { localTablebase } from '../tablebase/local.js';
+import { judgeEndgameMove, scanEndgames, SCAN_GAMES_PER_JOB } from './scan.js';
+
+const PAWN_RACE = '4k3/6KP/8/8/8/8/7p/8 w - - 0 1';
+const OPENING = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+function position(
+  category: TablebaseCategory,
+  moves: [string, TablebaseCategory, number?][],
+): TablebasePosition {
+  return {
+    category,
+    dtz: null,
+    dtm: null,
+    checkmate: false,
+    stalemate: false,
+    moves: moves.map(([uci, moveCategory, dtm]) => ({
+      uci,
+      san: uci,
+      category: moveCategory,
+      dtz: null,
+      dtm: dtm ?? null,
+      checkmate: false,
+      stalemate: false,
+    })),
+    source: 'lichess',
+  };
+}
+
+const ply = (overrides: Partial<EndgameScanPly> = {}): EndgameScanPly => ({
+  ply: 81,
+  fen: PAWN_RACE,
+  moveUci: 'g7g8',
+  winBefore: 98,
+  winAfter: 50,
+  ...overrides,
+});
+
+function fakeProbe(answers: Record<string, TablebasePosition>) {
+  const probed: string[] = [];
+  const probe = async (fen: string) => {
+    probed.push(fen);
+    const answer = answers[fen];
+    if (!answer) throw new Error(`no answer for ${fen}`);
+    return answer;
+  };
+  return { probe, probed };
+}
+
+const raceWon = position('win', [
+  ['h7h8q', 'win', 17],
+  ['g7g8', 'draw'],
+  ['g7h6', 'loss'],
+]);
+
+describe('judgeEndgameMove', () => {
+  it('keeps a move that throws a win away, with the fastest win as the answer', async () => {
+    const { probe } = fakeProbe({ [PAWN_RACE]: raceWon });
+    expect(await judgeEndgameMove(probe, ply())).toEqual({
+      ply: 81,
+      fen: PAWN_RACE,
+      played: 'g7g8',
+      best: 'h7h8q',
+      before: 'win',
+      after: 'draw',
+      pieces: 4,
+    });
+    expect(await judgeEndgameMove(probe, ply({ moveUci: 'g7h6' }))).toMatchObject({
+      after: 'loss',
+    });
+  });
+
+  it('keeps a drawn position lost by the move', async () => {
+    const { probe } = fakeProbe({
+      [PAWN_RACE]: position('draw', [
+        ['g7g8', 'draw'],
+        ['g7h6', 'loss'],
+      ]),
+    });
+    expect(await judgeEndgameMove(probe, ply({ moveUci: 'g7h6' }))).toMatchObject({
+      before: 'draw',
+      after: 'loss',
+      best: 'g7g8',
+    });
+  });
+
+  it('ignores moves that keep the result, lost positions and unknown results', async () => {
+    const lost = position('loss', [['g7g8', 'loss']]);
+    const unknown = position('win', [['g7g8', 'unknown']]);
+    for (const [answer, moveUci] of [
+      [raceWon, 'h7h8q'],
+      [lost, 'g7g8'],
+      [unknown, 'g7g8'],
+      [raceWon, 'a1a2'],
+    ] as const) {
+      const { probe } = fakeProbe({ [PAWN_RACE]: answer });
+      expect(await judgeEndgameMove(probe, ply({ moveUci }))).toBeNull();
+    }
+  });
+
+  it('treats a win the 50-move rule spoils as a draw', async () => {
+    const { probe } = fakeProbe({
+      [PAWN_RACE]: position('cursed-win', [
+        ['h7h8q', 'cursed-win'],
+        ['g7h6', 'loss'],
+      ]),
+    });
+    expect(await judgeEndgameMove(probe, ply({ moveUci: 'g7h6' }))).toMatchObject({
+      before: 'draw',
+      after: 'loss',
+    });
+  });
+
+  it('judges the position with a fresh 50-move count', async () => {
+    const { probe, probed } = fakeProbe({ [PAWN_RACE]: raceWon });
+    const late = PAWN_RACE.replace(' 0 1', ' 97 120');
+    expect(await judgeEndgameMove(probe, ply({ fen: late }))).toMatchObject({ fen: late });
+    expect(probed).toEqual([PAWN_RACE]);
+  });
+
+  it('does not probe positions with too many pieces or moves the engine did not mind', async () => {
+    const { probe, probed } = fakeProbe({});
+    expect(await judgeEndgameMove(probe, ply({ fen: OPENING }))).toBeNull();
+    expect(await judgeEndgameMove(probe, ply({ winBefore: 60, winAfter: 56 }))).toBeNull();
+    expect(probed).toEqual([]);
+  });
+});
+
+function fakeStore(games: EndgameScanGame[], plies: Record<string, EndgameScanPly[]>) {
+  const saved = new Map<string, EndgameMistakeInsert[]>();
+  const pending = () => games.filter((g) => !saved.has(g.id));
+  const store: EndgameScanStore = {
+    pendingGames: async (_playerId, limit) => pending().slice(0, limit),
+    plies: async (game) => plies[game.id] ?? [],
+    saveScan: async (game, mistakes) => {
+      saved.set(game.id, mistakes);
+    },
+    playersToScan: async () => (pending().length > 0 ? ['p1'] : []),
+  };
+  return { store, saved };
+}
+
+const game = (id: string): EndgameScanGame => ({ id, playerId: 'p1', myColor: 'white' });
+
+describe('scanEndgames', () => {
+  it("saves each game's mistakes and marks games without any as scanned", async () => {
+    const { store, saved } = fakeStore([game('g1'), game('g2')], {
+      g1: [ply({ ply: 1, fen: OPENING, moveUci: 'e2e4' }), ply()],
+      g2: [ply({ moveUci: 'h7h8q', winBefore: 98, winAfter: 98 })],
+    });
+    const { probe, probed } = fakeProbe({ [PAWN_RACE]: raceWon });
+
+    expect(await scanEndgames({ store, probe }, 'p1')).toEqual({
+      scanned: 2,
+      found: 1,
+      more: false,
+    });
+    expect(saved.get('g1')).toMatchObject([{ ply: 81, played: 'g7g8', best: 'h7h8q' }]);
+    expect(saved.get('g2')).toEqual([]);
+    expect(probed).toEqual([PAWN_RACE]);
+  });
+
+  it('stops after a batch of games and says more are left', async () => {
+    const games = Array.from({ length: SCAN_GAMES_PER_JOB + 1 }, (_, i) => game(`g${i}`));
+    const { store, saved } = fakeStore(games, {});
+    const { probe } = fakeProbe({});
+
+    expect(await scanEndgames({ store, probe }, 'p1')).toMatchObject({
+      scanned: SCAN_GAMES_PER_JOB,
+      more: true,
+    });
+    expect(saved.size).toBe(SCAN_GAMES_PER_JOB);
+    expect(await scanEndgames({ store, probe }, 'p1')).toMatchObject({ scanned: 1, more: false });
+  });
+
+  it('leaves the game unscanned when the tablebase fails', async () => {
+    const { store, saved } = fakeStore([game('g1')], { g1: [ply()] });
+    const { probe } = fakeProbe({});
+
+    await expect(scanEndgames({ store, probe }, 'p1')).rejects.toThrow('no answer');
+    expect(saved.size).toBe(0);
+  });
+});
+
+const binary = fileURLToPath(new URL('../../../../.engines/stockfish', import.meta.url));
+const tablebases = syzygyOptions(
+  fileURLToPath(new URL('../../../../.engines/syzygy', import.meta.url)),
+);
+
+describe.skipIf(!existsSync(binary) || !tablebases.SyzygyPath)('with the Syzygy files', () => {
+  let pool: EnginePool;
+
+  beforeAll(async () => {
+    pool = await EnginePool.create({ path: binary, size: 1, options: { Hash: 16, ...tablebases } });
+  });
+  afterAll(() => pool.close());
+
+  it('finds the king move that lets the pawn race end in a draw', async () => {
+    const probe = async (fen: string) => (await localTablebase(pool, 'batch')(fen))!;
+    expect(await judgeEndgameMove(probe, ply())).toMatchObject({
+      before: 'win',
+      after: 'draw',
+      best: 'h7h8q',
+    });
+  });
+});

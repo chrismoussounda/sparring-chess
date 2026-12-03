@@ -1,4 +1,4 @@
-import type { EnginePool } from '@sparring/engine';
+import type { EnginePool, Priority } from '@sparring/engine';
 import {
   isTablebaseScore,
   type Score,
@@ -23,7 +23,7 @@ const matePlies = (score: Score) =>
  * Stockfish with the Syzygy files ranks every root move by its tablebase result, so a search
  * over all moves gives each one's result; distances are only known for mates.
  */
-export function localTablebase(pool: EnginePool) {
+export function localTablebase(pool: EnginePool, priority: Priority = 'live') {
   return async (fen: string): Promise<TablebasePosition | null> => {
     const chess = new Chess(fen);
     const legal = chess.moves({ verbose: true });
@@ -42,7 +42,7 @@ export function localTablebase(pool: EnginePool) {
     const analysis = await pool.analyse(
       fen,
       { limit: { depth: DEPTH }, multiPv: legal.length },
-      'live',
+      priority,
     );
     const moves: TablebaseMove[] = [];
     for (const line of analysis.lines) {

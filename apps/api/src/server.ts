@@ -1,6 +1,7 @@
 import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
 import {
   createDb,
+  endgameScanStore,
   gameRepo,
   goalRepo,
   progressRepo,
@@ -17,12 +18,18 @@ import {
 } from '@sparring/db';
 import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
-import { QUEUES, type PlayerProfile } from '@sparring/shared';
+import {
+  LOCAL_TABLEBASE_MAX_PIECES,
+  pieceCount,
+  QUEUES,
+  type PlayerProfile,
+} from '@sparring/shared';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { fallbackStore } from './coach/store.js';
+import { startEndgameScans } from './endgames/queue.js';
 import { LichessExplorer } from './explorer/lichess.js';
 import { poolEngine, poolLines } from './play/engine.js';
 import { lichessRating } from './players/rating.js';
@@ -88,6 +95,19 @@ const tablebase = new Tablebase({
   cache: cacheStore,
   baseUrl: config.LICHESS_TABLEBASE_URL,
   ...(pool && syzygy.SyzygyPath && { local: localTablebase(pool) }),
+});
+
+const batchTablebase = pool && syzygy.SyzygyPath ? localTablebase(pool, 'batch') : null;
+const endgameScans = startEndgameScans({
+  redisUrl: config.REDIS_URL,
+  store: endgameScanStore(db),
+  // The local files answer up to 5 pieces without spending the Lichess rate limit.
+  probe: async (fen) =>
+    (batchTablebase &&
+      pieceCount(fen) <= LOCAL_TABLEBASE_MAX_PIECES &&
+      (await batchTablebase(fen))) ||
+    tablebase.probe(fen, { priority: 'low' }),
+  log: () => app.log,
 });
 
 const pitfallStore = pitfallRepo(db);
@@ -225,6 +245,7 @@ if (engineError) {
 async function shutdown(signal: string) {
   app.log.info({ signal }, 'shutting down');
   await app.close();
+  await endgameScans.close();
   await pool?.close();
   await Promise.all([syncQueue.close(), analysisQueue.close(), scoutQueue.close()]);
   redis.disconnect();
@@ -235,3 +256,10 @@ process.once('SIGINT', () => void shutdown('SIGINT'));
 process.once('SIGTERM', () => void shutdown('SIGTERM'));
 
 await app.listen({ host: config.API_HOST, port: config.API_PORT });
+
+endgameScans
+  .backfill()
+  .then((players) => {
+    if (players > 0) app.log.info({ players }, 'queued endgame scans');
+  })
+  .catch((err: unknown) => app.log.error({ err }, 'could not queue the endgame scans'));
