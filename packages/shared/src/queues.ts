@@ -5,5 +5,6 @@ export const QUEUES = {
   profile: 'profile',
   review: 'review',
   puzzles: 'puzzles',
+  scout: 'scout',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

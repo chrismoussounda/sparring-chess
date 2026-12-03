@@ -27,8 +27,16 @@ export const chesscomGameSchema = z.object({
   white: chesscomSide,
   black: chesscomSide,
   eco: z.string().optional(),
+  /** Only on games someone reviewed on chess.com. */
+  accuracies: z.object({ white: z.number(), black: z.number() }).optional(),
 });
 export type ChesscomGame = z.infer<typeof chesscomGameSchema>;
+
+const lichessSide = z.object({
+  user: z.object({ name: z.string() }).optional(),
+  rating: z.number().optional(),
+  analysis: z.object({ accuracy: z.number().optional() }).optional(),
+});
 
 export const lichessGameSchema = z.object({
   id: z.string(),
@@ -36,16 +44,11 @@ export const lichessGameSchema = z.object({
   speed: z.string().optional(),
   lastMoveAt: z.number(),
   pgn: z.string().optional(),
-  players: z.object({
-    white: z.object({
-      user: z.object({ name: z.string() }).optional(),
-      rating: z.number().optional(),
-    }),
-    black: z.object({
-      user: z.object({ name: z.string() }).optional(),
-      rating: z.number().optional(),
-    }),
-  }),
+  players: z.object({ white: lichessSide, black: lichessSide }),
+  /** White's evaluation after each move, on games Lichess analysed and exported with `evals`. */
+  analysis: z
+    .array(z.object({ eval: z.number().optional(), mate: z.number().optional() }))
+    .optional(),
   opening: z.object({ eco: z.string(), name: z.string() }).optional(),
 });
 export type LichessGame = z.infer<typeof lichessGameSchema>;
