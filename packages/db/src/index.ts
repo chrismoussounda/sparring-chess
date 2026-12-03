@@ -11,3 +11,4 @@ export * from './queries/opportunities.js';
 export * from './queries/pitfalls.js';
 export * from './queries/revenge.js';
 export * from './queries/thinking.js';
+export * from './queries/puzzles.js';

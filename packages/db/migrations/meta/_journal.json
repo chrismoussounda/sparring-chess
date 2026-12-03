@@ -127,6 +127,13 @@
       "when": 1796276362862,
       "tag": "0017_pitfalls",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796280552403,
+      "tag": "0018_lichess_puzzles",
+      "breakpoints": true
     }
   ]
 }
