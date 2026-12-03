@@ -196,6 +196,8 @@ export const revengeResultSchema = z.object({
   outcome: z.enum(REVENGE_OUTCOMES),
   /** The player's answer, in SAN. */
   played: z.string(),
+  /** The position the player answered in, which a takeback may since have undone. */
+  fen: z.string(),
   /** The player walked through the thinking routine during the pause. */
   helped: z.boolean().optional(),
 });

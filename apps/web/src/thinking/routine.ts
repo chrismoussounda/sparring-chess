@@ -1,4 +1,10 @@
-import { THINKING_STEPS, parseUci, type RoutinePlan, type ThinkingStep } from '@sparring/shared';
+import {
+  THINKING_STEPS,
+  parseUci,
+  positionKey,
+  type RoutinePlan,
+  type ThinkingStep,
+} from '@sparring/shared';
 import type { RoutineAnswers } from '@sparring/tactics';
 import { Chess } from 'chess.js';
 
@@ -88,6 +94,23 @@ export function routineAt(startFen: string, moves: readonly string[], count: num
     last = { fen: before, uci };
   }
   return { fen: chess.fen(), last };
+}
+
+/**
+ * The routine at `fen`, reached after the first `count` moves; once a takeback has undone those
+ * moves, at `fen` alone.
+ */
+export function routineAtPosition(
+  startFen: string,
+  moves: readonly string[],
+  count: number,
+  fen: string,
+): RoutineStart {
+  if (moves.length >= count) {
+    const start = routineAt(startFen, moves, count);
+    if (positionKey(start.fen) === positionKey(fen)) return start;
+  }
+  return { fen, last: null };
 }
 
 /** Whether a move needs the blunder check: one that ends the game leaves the opponent no reply. */

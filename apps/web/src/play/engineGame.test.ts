@@ -237,13 +237,13 @@ describe('revenge messages', () => {
 
     state = run(state, {
       type: 'revenge.result',
-      result: { ply: 3, outcome: 'fixed', played: 'Nf3' },
+      result: { ply: 3, outcome: 'fixed', played: 'Nf3', fen: START_FEN },
     });
     state = run(state, { type: 'takeback.done', moves: ['e2e4', 'e7e5'], clocks: null });
     expect(state.revenge).toEqual({
       target,
       pause: null,
-      result: { ply: 3, outcome: 'fixed', played: 'Nf3' },
+      result: { ply: 3, outcome: 'fixed', played: 'Nf3', fen: START_FEN },
       left: null,
     });
   });

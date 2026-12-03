@@ -94,7 +94,7 @@ describe('protocol', () => {
   it('parses revenge results', () => {
     const message = {
       type: 'revenge.result',
-      result: { ply: 21, outcome: 'repeated', played: 'Nxe5' },
+      result: { ply: 21, outcome: 'repeated', played: 'Nxe5', fen: START_FEN },
     };
     expect(serverMessageSchema.parse(message)).toEqual(message);
     expect(

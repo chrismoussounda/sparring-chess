@@ -543,7 +543,7 @@ describe('PlaySession revenge', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(messages).toContainEqual({
       type: 'revenge.result',
-      result: { ply: 3, outcome: 'repeated', played: 'Nh3' },
+      result: { ply: 3, outcome: 'repeated', played: 'Nh3', fen: afterE4E5.fen() },
     });
     expect(record).toHaveBeenCalledOnce();
     expect(record).toHaveBeenCalledWith(

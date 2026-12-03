@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { forcingChips, needsBlunderCheck, passTurn, routineAt, routineSteps } from './routine.js';
+import {
+  forcingChips,
+  needsBlunderCheck,
+  passTurn,
+  routineAt,
+  routineAtPosition,
+  routineSteps,
+} from './routine.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -45,6 +52,24 @@ describe('routineAt', () => {
 
   it('has no last move at the start', () => {
     expect(routineAt(START, ['e2e4'], 0)).toEqual({ fen: START, last: null });
+  });
+});
+
+describe('routineAtPosition', () => {
+  const afterE5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+
+  it('keeps the last move while the moves still reach the position', () => {
+    expect(routineAtPosition(START, ['e2e4', 'e7e5', 'g1f3'], 2, afterE5)).toEqual(
+      routineAt(START, ['e2e4', 'e7e5'], 2),
+    );
+  });
+
+  it('falls back to the position alone once a takeback undid or changed the moves', () => {
+    expect(routineAtPosition(START, ['e2e4'], 2, afterE5)).toEqual({ fen: afterE5, last: null });
+    expect(routineAtPosition(START, ['d2d4', 'd7d5'], 2, afterE5)).toEqual({
+      fen: afterE5,
+      last: null,
+    });
   });
 });
 

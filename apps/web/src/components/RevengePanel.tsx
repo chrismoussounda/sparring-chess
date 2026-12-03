@@ -1,16 +1,10 @@
-import {
-  parseUci,
-  positionKey,
-  type RevengeTarget,
-  type RevengeView,
-  type Side,
-} from '@sparring/shared';
+import { positionKey, type RevengeTarget, type RevengeView, type Side } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useSan } from '../i18n/useSan.js';
 import { useShare } from '../i18n/useShare.js';
-import { routineAt, type RoutineStart } from '../thinking/routine.js';
+import { routineAt, routineAtPosition, type RoutineStart } from '../thinking/routine.js';
 import { Board } from './board/Board.js';
 import { primaryButton } from './ui.js';
 
@@ -62,7 +56,7 @@ export function RevengePanel({
     );
 
   if (result) {
-    const now = positionBefore(startFen, moves, result.ply);
+    const now = result.fen;
     const idea = ideaOf(t, target);
     return (
       <div className={`${card} border-red-400 dark:border-red-700`} aria-live="polite">
@@ -75,7 +69,7 @@ export function RevengePanel({
           {idea && t(`${own}.repeated.${idea.kind}`, { ...past, idea: idea.name })}{' '}
           {t('revenge.repeated.best', { best: san(target.best) })}
         </p>
-        {now && positionKey(now) !== positionKey(target.fen) && (
+        {positionKey(now) !== positionKey(target.fen) && (
           <div className="grid grid-cols-2 gap-2">
             <MiniBoard
               label={t(`${own}.then`, past)}
@@ -94,7 +88,7 @@ export function RevengePanel({
         <button
           type="button"
           className={primaryButton}
-          onClick={() => onThink(routineAt(startFen, moves, result.ply - 1), false)}
+          onClick={() => onThink(routineAtPosition(startFen, moves, result.ply - 1, now), false)}
         >
           {t('revenge.walk')}
         </button>
@@ -169,17 +163,6 @@ function MiniBoard({
       />
     </figure>
   );
-}
-
-/** The position before the player's move at `ply` (1-based). */
-function positionBefore(startFen: string, moves: readonly string[], ply: number): string | null {
-  try {
-    const chess = new Chess(startFen);
-    for (const uci of moves.slice(0, ply - 1)) chess.move(parseUci(uci));
-    return chess.fen();
-  } catch {
-    return null;
-  }
 }
 
 /** The first motif with a plain-words name: what the old move allowed, else what it missed. */

@@ -653,7 +653,7 @@ export class PlaySession {
     const settle = (outcome: RevengeOutcome | null) => {
       if (!outcome || view.result || this.moves[ply - 1] !== played) return;
       const san = replay(fenBefore, [played]).moves[0]!.san;
-      view.result = { ply, outcome, played: san, ...(helped && { helped }) };
+      view.result = { ply, outcome, played: san, fen: fenBefore, ...(helped && { helped }) };
       goal.record({ outcome, ply, fen: fenBefore, played, helped });
       this.send({ type: 'revenge.result', result: { ...view.result } });
     };
