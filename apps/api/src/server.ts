@@ -170,6 +170,7 @@ const app = await buildApp(
     training,
     revengeOverview: { repo: revenge, players, pitfalls },
     thinking: { repo: thinkingRepo(db), players },
+    plan: { repo: training, players, games, repertoire: repertoireRepo(db) },
     scouting: {
       store: scouts,
       players,

@@ -13,6 +13,7 @@ import { SessionStore } from './play/store.js';
 import { revengeRoutes, type RevengeDeps } from './revenge/routes.js';
 import { scoutsRoutes, type ScoutsDeps } from './scouts/routes.js';
 import { thinkingRoutes, type ThinkingDeps } from './thinking/routes.js';
+import { trainingRoutes, type TrainingDeps } from './training/routes.js';
 import { healthRoutes, type HealthChecks } from './routes/health.js';
 
 export interface AppDeps {
@@ -34,6 +35,7 @@ export interface AppDeps {
   thinking?: ThinkingDeps | null;
   revengeOverview?: RevengeDeps | null;
   scouting?: ScoutsDeps | null;
+  plan?: TrainingDeps | null;
 }
 
 export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}) {
@@ -63,6 +65,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
   if (deps.thinking) await app.register(thinkingRoutes, deps.thinking);
   if (deps.revengeOverview) await app.register(revengeRoutes, deps.revengeOverview);
   if (deps.scouting) await app.register(scoutsRoutes, deps.scouting);
+  if (deps.plan) await app.register(trainingRoutes, deps.plan);
 
   return app;
 }
