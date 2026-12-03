@@ -56,7 +56,9 @@ export interface PitfallRepo {
 export function pitfallRepo(db: Db): PitfallRepo {
   return {
     openingPositions: async (playerId, { minGames, maxPly }) => {
-      const latest = sql<string>`(array_agg(${games.id} order by ${games.playedAt} desc))[1]`;
+      // Both picks need the same order, ties included, so the ply belongs to the picked game.
+      const newest = sql`order by ${games.playedAt} desc, ${games.id} desc, ${gamePositions.ply} desc`;
+      const latest = sql<string>`(array_agg(${games.id} ${newest}))[1]`;
       const rows = await db
         .select({
           position: gamePositions.position,
@@ -64,7 +66,7 @@ export function pitfallRepo(db: Db): PitfallRepo {
           games: sql<number>`count(distinct ${games.id})::int`,
           played: sql<string[]>`array_agg(distinct ${gamePositions.moveUci})`,
           gameId: latest,
-          ply: sql<number>`(array_agg(${gamePositions.ply} order by ${games.playedAt} desc))[1]`,
+          ply: sql<number>`(array_agg(${gamePositions.ply} ${newest}))[1]`,
         })
         .from(gamePositions)
         .innerJoin(games, eq(games.id, gamePositions.gameId))
