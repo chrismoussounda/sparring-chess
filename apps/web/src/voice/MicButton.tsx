@@ -43,6 +43,8 @@ export function MicButton() {
   const [message, setMessage] = useState<string | null>(null);
   const [choices, setChoices] = useState<{ fen: string; moves: VoiceMove[] } | null>(null);
   const onDevice = useRef(new Map<Language, OnDevice>());
+  const micRef = useRef<HTMLButtonElement>(null);
+  const firstChoice = useRef<HTMLButtonElement>(null);
   const fen = board?.fen;
 
   // Choices for a position that has since changed are stale.
@@ -56,10 +58,27 @@ export function MicButton() {
 
   useEffect(() => () => listening?.abort(), [listening]);
 
+  // Keyboard players land on the choices, and back on the microphone once they are gone.
+  const hasChoices = !!shownChoices;
+  useEffect(() => {
+    if (hasChoices) firstChoice.current?.focus();
+  }, [hasChoices]);
+
   if (!ctor || !prefs.mic || !board) return null;
 
-  const play = (move: VoiceMove) => {
+  const closeSetup = () => {
+    setSetup(null);
+    // After the sheet has given focus back to wherever it goes on unmount.
+    setTimeout(() => micRef.current?.focus(), 0);
+  };
+
+  const closeChoices = () => {
     setChoices(null);
+    micRef.current?.focus();
+  };
+
+  const play = (move: VoiceMove) => {
+    closeChoices();
     playTone('heard');
     activeVoiceBoard()?.onMove(move.from, move.to, move.promotion);
   };
@@ -95,7 +114,7 @@ export function MicButton() {
     const current = activeVoiceBoard();
     if (!current?.movable) return;
     stopSpeaking();
-    setSetup(null);
+    if (setup) closeSetup();
     setMessage(null);
     setChoices(null);
     playTone('listen');
@@ -149,13 +168,14 @@ export function MicButton() {
               aria-label={t('voice.mic.which')}
               className="flex w-72 max-w-full flex-col gap-2 rounded-lg border border-stone-300 bg-stone-50 p-3 shadow-lg dark:border-stone-700 dark:bg-stone-900"
               onKeyDown={(e) => {
-                if (e.key === 'Escape') setChoices(null);
+                if (e.key === 'Escape') closeChoices();
               }}
             >
               <p className="text-sm font-semibold">{t('voice.mic.which')}</p>
               <div className="flex flex-wrap gap-2">
-                {shownChoices.moves.map((move) => (
+                {shownChoices.moves.map((move, i) => (
                   <button
+                    ref={i === 0 ? firstChoice : undefined}
                     key={move.from + move.to + (move.promotion ?? '')}
                     type="button"
                     className={button}
@@ -164,7 +184,7 @@ export function MicButton() {
                     {san(move.san)}
                   </button>
                 ))}
-                <button type="button" className={button} onClick={() => setChoices(null)}>
+                <button type="button" className={button} onClick={closeChoices}>
                   {t('voice.mic.cancel')}
                 </button>
               </div>
@@ -177,12 +197,16 @@ export function MicButton() {
           )}
         </div>
         <button
+          ref={micRef}
           type="button"
           aria-label={listening ? t('voice.mic.stopListening') : t('voice.mic.say')}
           aria-pressed={!!listening}
-          disabled={!board.movable && !listening}
-          onClick={() => void start()}
-          className="relative flex size-14 items-center justify-center rounded-full bg-stone-900 text-stone-50 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:opacity-40 aria-pressed:bg-red-600 dark:bg-stone-100 dark:text-stone-900 dark:aria-pressed:bg-red-500 dark:aria-pressed:text-stone-50"
+          // Not `disabled`: that would drop a keyboard player's focus after each move.
+          aria-disabled={!board.movable && !listening}
+          onClick={() => {
+            if (board.movable || listening) void start();
+          }}
+          className="relative flex size-14 items-center justify-center rounded-full bg-stone-900 text-stone-50 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-disabled:opacity-40 aria-pressed:bg-red-600 dark:bg-stone-100 dark:text-stone-900 dark:aria-pressed:bg-red-500 dark:aria-pressed:text-stone-50"
         >
           {listening && (
             <span
@@ -210,7 +234,7 @@ export function MicButton() {
         <Drawer.Root
           open
           onOpenChange={(open) => {
-            if (!open) setSetup(null);
+            if (!open) closeSetup();
           }}
         >
           <Drawer.Portal>
@@ -253,7 +277,7 @@ export function MicButton() {
                 >
                   {t('voice.mic.useOnline')}
                 </button>
-                <button type="button" className={button} onClick={() => setSetup(null)}>
+                <button type="button" className={button} onClick={closeSetup}>
                   {t('voice.mic.cancel')}
                 </button>
               </div>
