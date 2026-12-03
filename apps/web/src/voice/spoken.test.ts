@@ -32,7 +32,13 @@ describe('speakableText', () => {
       'After 12, knight f 6, bishop takes f 7, check, wins a pawn.',
     );
     expect(speakableText('After 1. e4 e5 2. Nf3, the knight attacks.', 'en')).toBe(
-      'After 1, e 4 e 5, 2, knight f 3, the knight attacks.',
+      'After 1, e 4, e 5, 2, knight f 3, the knight attacks.',
+    );
+    expect(speakableText("Your opponent's 3... a6? left the e5 pawn. Why e4?", 'en')).toBe(
+      "Your opponent's 3, a 6 left the e 5 pawn. Why e 4?",
+    );
+    expect(speakableText('Ce coup permet : 10. Ff4 Fe6 11. Cd5 cxd5.', 'fr')).toBe(
+      'Ce coup permet : 10, fou f 4, fou e 6, 11, cavalier d 5, c prend d 5.',
     );
     expect(speakableText('Dd4+ ne fait que nulle. Fou f7#.', 'fr')).toBe(
       'dame d 4, échec, ne fait que nulle. Fou f 7, échec et mat.',

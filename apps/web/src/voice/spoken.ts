@@ -72,6 +72,8 @@ const TEXT_SAN = {
   fr: /(?<![\p{L}\d-])(?:[O0]-[O0](?:-[O0])?|[RDTFCKQBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[DTFCQRBN])?)[+#]?(?![\p{L}\d-])/gu,
 };
 
+const NEXT_MOVE = /^ +(?:[O0]-[O0]|[KQRBNDTFC]?[a-h]?[1-8]?x?[a-h][1-8])(?![\p{L}\d-])/u;
+
 const MOVE_BEFORE =
   /(?:^|\s)(?:[O0]-[O0](?:-[O0])?|[KQRBNDTFC]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBNDTFC])?)[+#!?]*$/;
 
@@ -81,20 +83,26 @@ const MOVE_BEFORE =
  * not read as "e five two".
  */
 export function speakableText(text: string, lang: Language): string {
-  return text
-    .replace(
-      /(\s*)\b(\d+)\s*(?:\.{3}|…|\.)(?=\s*(?:[KQRBNDTFC]x?[a-h]|[a-h][1-8x]|[O0]-[O0]))/g,
-      (_, space: string, number: string, offset: number, all: string) =>
-        `${MOVE_BEFORE.test(all.slice(0, offset)) ? ',' : ''}${space}${number},`,
-    )
-    .replace(TEXT_SAN[lang], (san: string, offset: number, all: string) => {
-      const words = spokenMove(san, lang);
-      // "Qd4+ only draws": without a pause, "check" runs into the next word.
-      return /[+#]$/.test(san) && /^ +[\p{L}\d]/u.test(all.slice(offset + san.length))
-        ? `${words},`
-        : words;
-    })
-    .replace(/\*\*|__|`/g, '');
+  return (
+    text
+      .replace(
+        /(\s*)\b(\d+)\s*(?:\.{3}|…|\.)(?=\s*(?:[KQRBNDTFC]x?[a-h]|[a-h][1-8x]|[O0]-[O0]))/g,
+        (_, space: string, number: string, offset: number, all: string) =>
+          `${MOVE_BEFORE.test(all.slice(0, offset)) ? ',' : ''}${space}${number},`,
+      )
+      // "3... a6? left the pawn": the annotation would be read as a question.
+      .replace(/([a-h][1-8](?:=[A-Z])?[+#]?)[?!]{1,2}(?= +[\p{Ll}\d])/gu, '$1')
+      .replace(TEXT_SAN[lang], (san: string, offset: number, all: string) => {
+        const words = spokenMove(san, lang);
+        const rest = all.slice(offset + san.length);
+        // Without a pause, "Qd4+ only draws" runs "check" into the next word and "Bf4 d5" sounds
+        // like one move.
+        return (/[+#]$/.test(san) && /^ +[\p{L}\d]/u.test(rest)) || NEXT_MOVE.test(rest)
+          ? `${words},`
+          : words;
+      })
+      .replace(/\*\*|__|`/g, '')
+  );
 }
 
 /** Lines shown apart on screen joined into one text to read, each ending as a sentence. */
