@@ -16,6 +16,8 @@ export interface Prefs {
   mic: boolean;
   /** The player agreed once to online speech recognition. */
   micOnline: boolean;
+  /** In games, the microphone listens on the player's turn without a tap. */
+  handsFree: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -31,6 +33,7 @@ export const DEFAULT_PREFS: Prefs = {
   voiceFr: '',
   mic: true,
   micOnline: false,
+  handsFree: false,
 };
 
 const STORAGE_KEY = 'sparring.prefs';

@@ -270,11 +270,18 @@ function VoiceSection() {
             onChange={(mic) => setPrefs({ mic })}
           />
           {prefs.mic && (
-            <Toggle
-              label={t('voice.mic.settingOnline')}
-              checked={prefs.micOnline}
-              onChange={(micOnline) => setPrefs({ micOnline })}
-            />
+            <>
+              <Toggle
+                label={t('voice.mic.settingOnline')}
+                checked={prefs.micOnline}
+                onChange={(micOnline) => setPrefs({ micOnline })}
+              />
+              <Toggle
+                label={t('voice.mic.settingHandsFree')}
+                checked={prefs.handsFree}
+                onChange={(handsFree) => setPrefs({ handsFree })}
+              />
+            </>
           )}
         </>
       )}

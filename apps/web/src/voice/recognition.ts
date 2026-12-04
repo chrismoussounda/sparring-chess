@@ -74,7 +74,8 @@ export async function installOnDevice(ctor: RecognitionCtor, lang: Language): Pr
 
 export type Heard =
   | { kind: 'heard'; alternatives: string[] }
-  | { kind: 'silence' }
+  /** `ms`: how long the microphone listened before giving up. */
+  | { kind: 'silence'; ms: number }
   | { kind: 'error'; error: string };
 
 export interface Listening {
@@ -106,7 +107,8 @@ export function listen(
   }
 
   const result = new Promise<Heard>((resolve) => {
-    let heard: Heard = { kind: 'silence' };
+    const started = Date.now();
+    let heard: Heard | null = null;
     recognition.onresult = (event) => {
       const first = event.results[0];
       const alternatives = first
@@ -120,7 +122,7 @@ export function listen(
         heard = { kind: 'error', error: event.error };
       }
     };
-    recognition.onend = () => resolve(heard);
+    recognition.onend = () => resolve(heard ?? { kind: 'silence', ms: Date.now() - started });
   });
 
   try {

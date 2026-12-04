@@ -277,7 +277,7 @@ export function PlayPage() {
                 shapes={shapes}
                 onMove={play}
                 voiceCommands={voiceCommands}
-                handsFree
+                handsFree={!over}
               />
               {promotion && (
                 <PromotionDialog

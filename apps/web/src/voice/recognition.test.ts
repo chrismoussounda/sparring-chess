@@ -120,6 +120,7 @@ describe('listen', () => {
     });
     expect(await listen(silent.ctor, { lang: 'en', local: false }).result).toEqual({
       kind: 'silence',
+      ms: expect.any(Number),
     });
     const blocked = fakeRecognizer((r) => {
       r.onerror?.({ error: 'not-allowed' });
