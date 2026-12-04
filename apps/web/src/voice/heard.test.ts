@@ -73,6 +73,8 @@ describe('movePhrases', () => {
   it('leaves out checks and moves the board does not allow', () => {
     const fen = 'k7/8/8/8/8/8/8/K6R w - - 0 1';
     expect(movePhrases(fen, 'en', new Map([['h1', ['h8']]]))).toEqual(['rook h8']);
+    expect(movePhrases(fen, 'fr', new Map([['h1', ['h8']]]))).toEqual(['tour h8']);
+    expect(movePhrases(fen, 'fr', new Map([['a1', ['b1']]]))).toEqual(['roi b1']);
     expect(movePhrases('not a fen', 'en', new Map())).toEqual([]);
   });
 });

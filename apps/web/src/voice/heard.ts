@@ -1,4 +1,4 @@
-import type { Language } from '@sparring/shared';
+import { localSan, type Language } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { parseVoiceCommand, parseVoiceMove, type ParsedCommand, type VoiceMove } from './parse.js';
 import { spokenMove } from './spoken.js';
@@ -47,8 +47,12 @@ export function movePhrases(
   }
   const said = moves
     .filter((m) => dests.get(m.from)?.includes(m.to))
+    // chess.js writes English letters, and a French "R" is the king, not the rook.
     .map((m) =>
-      spokenMove(m.san.replace(/[+#]/g, ''), lang).replace(/\b([a-h]) ([1-8])\b/g, '$1$2'),
+      spokenMove(localSan(m.san.replace(/[+#]/g, ''), lang), lang).replace(
+        /\b([a-h]) ([1-8])\b/g,
+        '$1$2',
+      ),
     );
   return [...new Set(said)];
 }
