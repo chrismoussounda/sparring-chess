@@ -4,7 +4,6 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { startAppearance } from './appearance.js';
 import { startI18n } from './i18n/index.js';
-import { startOutbox } from './play/outbox.js';
 import { router } from './router.js';
 import './styles.css';
 
@@ -15,7 +14,9 @@ const queryClient = new QueryClient({
 });
 
 // Games finished offline change the game list, the streak and the dashboard.
-startOutbox(() => void queryClient.invalidateQueries());
+void import('./play/outbox.js').then(({ startOutbox }) =>
+  startOutbox(() => void queryClient.invalidateQueries()),
+);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
