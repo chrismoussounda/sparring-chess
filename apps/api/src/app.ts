@@ -1,6 +1,8 @@
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyServerOptions } from 'fastify';
+import { accountRoutes, type AccountDeps } from './auth/routes.js';
+import { sessionsPlugin, type SessionsOptions } from './auth/sessions.js';
 import { coachRoutes } from './coach/routes.js';
 import { endgamesRoutes, type EndgamesDeps } from './endgames/routes.js';
 import { explorerRoutes, type ExplorerDeps } from './explorer/routes.js';
@@ -44,6 +46,8 @@ export interface AppDeps {
   progress?: ProgressDeps | null;
   tablebase?: TablebaseRoutesDeps | null;
   endgames?: EndgamesDeps | null;
+  /** Without it requests carry no account: device tokens only. */
+  auth?: { sessions: SessionsOptions; account: AccountDeps } | null;
 }
 
 const SLOW_REQUEST_MS = 1000;
@@ -68,7 +72,14 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
   await app.register(cors, {
     origin: deps.webOrigin,
     methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'],
+    credentials: true,
   });
+  if (deps.auth) {
+    await app.register(sessionsPlugin, deps.auth.sessions);
+    await app.register(accountRoutes, deps.auth.account);
+  } else {
+    app.decorateRequest('account', null);
+  }
   await app.register(websocket, { options: { maxPayload: 16 * 1024 } });
   await app.register(healthRoutes, { checks: deps.checks, version: deps.version });
   await app.register(playRoutes, {

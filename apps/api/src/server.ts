@@ -1,5 +1,6 @@
 import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
 import {
+  accountRepo,
   createDb,
   endgameRepo,
   endgameScanStore,
@@ -23,6 +24,10 @@ import { QUEUES, type PlayerProfile } from '@sparring/shared';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
+import { logMailer, smtpMailer } from './auth/mailer.js';
+import { argon2Passwords } from './auth/passwords.js';
+import { SESSION_TTL_MS } from './auth/sessions.js';
+import { redisSessionStore } from './auth/store.js';
 import { loadConfig } from './config.js';
 import { fallbackStore } from './coach/store.js';
 import { startEndgameScans } from './endgames/queue.js';
@@ -48,6 +53,7 @@ const revenge = revengeRepo(db);
 const training = trainingRepo(db);
 const endgames = endgameRepo(db);
 const scouts = scoutStore(db);
+const accounts = accountRepo(db);
 
 const syzygy = syzygyOptions(config.SYZYGY_PATH);
 let pool: EnginePool | null = null;
@@ -200,6 +206,23 @@ const app = await buildApp(
     progress: { repo: progressRepo(db), players, games },
     tablebase: { tablebase },
     endgames: { repo: endgames, players },
+    auth: {
+      sessions: {
+        secret: config.SESSION_SECRET,
+        secure: config.NODE_ENV === 'production',
+        webOrigin: config.WEB_ORIGIN,
+        store: redisSessionStore(redis, SESSION_TTL_MS),
+        accounts,
+      },
+      account: {
+        accounts,
+        passwords: argon2Passwords(),
+        mail: config.SMTP_URL
+          ? smtpMailer(config.SMTP_URL, config.MAIL_FROM)
+          : (mail) => logMailer(app.log)(mail),
+        webOrigin: config.WEB_ORIGIN,
+      },
+    },
     scouting: {
       store: scouts,
       players,
@@ -236,6 +259,7 @@ if (!coachModel) {
 if (!lichessExplorer) {
   app.log.warn("No LICHESS_TOKEN: the opening explorer only shows the player's own games");
 }
+if (!config.SMTP_URL) app.log.warn('No SMTP_URL: account mails are written to this log');
 if (!maia) app.log.warn('No MAIA3_URL: human-like opponents play with Stockfish');
 if (!syzygy.SyzygyPath) {
   app.log.warn(

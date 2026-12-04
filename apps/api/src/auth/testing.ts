@@ -1,0 +1,68 @@
+import type { ThinkingRepo } from '@sparring/db';
+import Fastify, { type LightMyRequestResponse } from 'fastify';
+import { memoryPlayerRepo } from '../players/repo.js';
+import { playersRoutes } from '../players/routes.js';
+import { thinkingRoutes } from '../thinking/routes.js';
+import type { Mail } from './mailer.js';
+import { memoryAccountRepo, ownedTokens } from './memory.js';
+import { accountRoutes } from './routes.js';
+import { SESSION_COOKIE, sessionsPlugin } from './sessions.js';
+
+export const WEB = 'http://localhost:5173';
+
+/** An app with accounts, players and one route that acts for the player (thinking). */
+export async function setup() {
+  const players = memoryPlayerRepo();
+  const accounts = memoryAccountRepo(players);
+  const tokens = ownedTokens(players, accounts.owners);
+  const mails: Mail[] = [];
+  const app = Fastify();
+  await app.register(sessionsPlugin, {
+    secret: 'a-test-secret-that-is-long-enough-to-sign',
+    secure: false,
+    webOrigin: WEB,
+    accounts,
+  });
+  await app.register(accountRoutes, {
+    accounts,
+    passwords: {
+      hash: async (password) => `hash:${password}`,
+      verify: async (hash, password) => hash === `hash:${password}`,
+    },
+    mail: async (mail) => void mails.push(mail),
+    webOrigin: WEB,
+  });
+  await app.register(playersRoutes, {
+    repo: { ...players, tokenOwner: tokens.tokenOwner },
+    jobs: { sync: async () => {} },
+    chesscomExists: async () => true,
+  });
+  const scores: string[] = [];
+  const thinking = {
+    recentScores: async (playerId: string) => (scores.push(playerId), []),
+  } as unknown as ThinkingRepo;
+  await app.register(thinkingRoutes, { repo: thinking, players: { ...players, ...tokens } });
+  return { app, players, accounts, mails, scores };
+}
+
+export type App = Awaited<ReturnType<typeof setup>>['app'];
+
+export const cookieOf = (response: LightMyRequestResponse) =>
+  response.cookies.find((c) => c.name === SESSION_COOKIE)?.value;
+
+export const post = (app: App, url: string, payload: object, cookie?: string, headers = {}) =>
+  app.inject({
+    method: 'POST',
+    url,
+    payload,
+    headers,
+    ...(cookie && { cookies: { [SESSION_COOKIE]: cookie } }),
+  });
+
+export const tokenIn = (mail: Mail) =>
+  new URL(mail.text.match(/https?:\/\/\S+/)![0]).searchParams.get('token')!;
+
+export async function signUp(app: App, email = 'Ann@Example.com', password = 'correct horse') {
+  const response = await post(app, '/account/signup', { email, password, language: 'fr' });
+  return { response, cookie: cookieOf(response)! };
+}

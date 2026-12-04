@@ -27,6 +27,8 @@ const configSchema = z.object({
   LICHESS_EXPLORER_URL: z.string().url().default('https://explorer.lichess.org'),
   LICHESS_TABLEBASE_URL: z.string().url().default('https://tablebase.lichess.ovh'),
   SESSION_SECRET: z.string().min(32).optional(),
+  SMTP_URL: z.string().url().optional(),
+  MAIL_FROM: z.string().min(3).default('Sparring <no-reply@localhost>'),
 });
 
 // Development only: anyone can read it here, so it signs nothing worth stealing.
