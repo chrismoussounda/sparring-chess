@@ -106,6 +106,8 @@ export function PlayPage() {
   useGameSounds(game?.gameId, derived?.moves ?? [], over);
   const livePly = state.moves.length;
   const hints = game ? hintsAt(hintCounter, game.gameId, livePly) : initialHints;
+  // Saved at once so a takeback to this ply does not bring back (and say again) an old hint.
+  if (game && hints !== hintCounter) setHintCounter(hints);
   const showEval = !!over || prefs.evalBar;
   const hinting = !over && hints.level > 0 && !!derived?.isLive && derived.turn === game?.color;
   const analysis = useAnalysis(derived && (showEval || hinting) ? derived.fen : null);
