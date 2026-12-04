@@ -6,6 +6,7 @@ export interface Prefs {
   /** Show the evaluation bar while a game is in progress. */
   evalBar: boolean;
   sound: boolean;
+  appTheme: string;
   boardTheme: string;
   pieceSet: string;
   coachLevel: string;
@@ -26,6 +27,7 @@ export interface Prefs {
 export const DEFAULT_PREFS: Prefs = {
   evalBar: false,
   sound: true,
+  appTheme: 'system',
   boardTheme: 'brown',
   pieceSet: 'cburnett',
   coachLevel: 'mistakes',
@@ -71,11 +73,11 @@ export function setPrefs(patch: Partial<Prefs>) {
   for (const listener of listeners) listener();
 }
 
-function subscribe(listener: () => void) {
+export function subscribePrefs(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 export function usePrefs(): Prefs {
-  return useSyncExternalStore(subscribe, getPrefs);
+  return useSyncExternalStore(subscribePrefs, getPrefs);
 }

@@ -236,6 +236,12 @@
     "mute": "Mute sounds",
     "open": "Settings",
     "title": "Settings",
+    "appearance": "Appearance",
+    "appThemes": {
+      "system": "Like my device",
+      "light": "Light",
+      "dark": "Dark"
+    },
     "board": "Board",
     "pieces": "Pieces",
     "game": "During a game",

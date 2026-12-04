@@ -236,6 +236,12 @@
     "mute": "Couper le son",
     "open": "Réglages",
     "title": "Réglages",
+    "appearance": "Apparence",
+    "appThemes": {
+      "system": "Comme mon appareil",
+      "light": "Clair",
+      "dark": "Sombre"
+    },
     "board": "Échiquier",
     "pieces": "Pièces",
     "game": "Pendant la partie",

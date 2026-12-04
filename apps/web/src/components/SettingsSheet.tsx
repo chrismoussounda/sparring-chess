@@ -2,6 +2,7 @@ import { COACH_LEVELS, COACH_TONES, pickLanguage, STREAK_RULES } from '@sparring
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
+import { APP_THEMES, appTheme } from '../appearance.js';
 import { useDevice } from '../players/device.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import {
@@ -80,6 +81,22 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           <Drawer.Handle className="mt-3 mb-1 !bg-stone-300 dark:!bg-stone-700" />
           <div className="flex flex-col gap-5 overflow-y-auto p-5 pt-2">
             <Drawer.Title className="text-xl font-bold">{t('settings.title')}</Drawer.Title>
+
+            <Section title={t('settings.appearance')}>
+              <div className="grid grid-cols-3 gap-2">
+                {APP_THEMES.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className={choice}
+                    aria-pressed={appTheme(prefs.appTheme) === name}
+                    onClick={() => setPrefs({ appTheme: name })}
+                  >
+                    {t(`settings.appThemes.${name}`)}
+                  </button>
+                ))}
+              </div>
+            </Section>
 
             <Section title={t('settings.board')}>
               <div className="grid grid-cols-5 gap-2">
