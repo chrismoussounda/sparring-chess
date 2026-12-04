@@ -39,5 +39,3 @@ export function splitPgn(text: string): string[] {
     .map((g) => g.trim())
     .filter((g) => /\d\.\s*\S/.test(g));
 }
-
-/** Lichess's speed buckets, by base time + 40 × increment. */

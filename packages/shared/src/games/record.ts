@@ -27,6 +27,7 @@ export interface GameRecord {
   clocksMs: (number | null)[];
 }
 
+/** Lichess's speed buckets, by base time + 40 × increment. */
 export function timeClassOf(timeControl: string | null | undefined): TimeClass | null {
   if (!timeControl || timeControl === '-') return null;
   if (timeControl.includes('/')) return 'daily';
