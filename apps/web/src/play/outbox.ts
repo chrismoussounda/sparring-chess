@@ -1,6 +1,6 @@
 import { offlineGameSchema, type OfflineGame, type OfflineGameResponse } from '@sparring/shared';
 import { API_BASE } from '../api.js';
-import { getDevice } from '../players/device.js';
+import { authHeaders, getDevice } from '../players/device.js';
 import { readStorage, writeStorage } from '../storage.js';
 
 export const OUTBOX_KEY = 'sparring.offlineGames';
@@ -63,15 +63,15 @@ export function flushOutbox(fetcher: typeof fetch = fetch): Promise<number> {
 }
 
 async function send(fetcher: typeof fetch): Promise<number> {
-  const token = getDevice()?.token;
-  if (!token) return 0;
+  if (!getDevice()) return 0;
   let sent = 0;
   for (const game of readOutbox()) {
     let response: Response;
     try {
       response = await fetcher(`${API_BASE}/games/offline`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        headers: { 'content-type': 'application/json', ...authHeaders() },
+        credentials: 'include',
         body: JSON.stringify(game),
       });
     } catch {

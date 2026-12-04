@@ -15,7 +15,7 @@ import type {
 } from '@sparring/shared';
 import { apiFetch, ApiError } from '../players/api.js';
 import { API_BASE } from '../api.js';
-import { getDevice } from '../players/device.js';
+import { authHeaders } from '../players/device.js';
 
 export type ExplorerSource = 'lichess' | 'masters' | 'player';
 
@@ -35,8 +35,9 @@ export async function addLine(
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      authorization: `Bearer ${getDevice()?.token ?? ''}`,
+      ...authHeaders(),
     },
+    credentials: 'include',
     body: JSON.stringify({ moves, replace }),
   });
   if (response.status === 409) {

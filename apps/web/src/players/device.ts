@@ -1,10 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { readStorage, removeStorage, writeStorage } from '../storage.js';
 
-/** The player this device created; only the token lets it change that player's data. */
+/**
+ * The player this device acts for. The token is the one it got when it created the player; a
+ * device that only signed in to the account owning the player has none.
+ */
 export interface Device {
   username: string;
-  token: string;
+  token: string | null;
 }
 
 const STORAGE_KEY = 'sparring.device';
@@ -15,7 +18,8 @@ export function parseDevice(raw: string | null): Device | null {
     const saved: unknown = JSON.parse(raw ?? 'null');
     if (!saved || typeof saved !== 'object') return null;
     const { username, token } = saved as Record<string, unknown>;
-    return typeof username === 'string' && typeof token === 'string' ? { username, token } : null;
+    if (typeof username !== 'string') return null;
+    return typeof token === 'string' || token === null ? { username, token } : null;
   } catch {
     return null;
   }
@@ -41,4 +45,13 @@ function subscribe(listener: () => void) {
 
 export function useDevice(): Device | null {
   return useSyncExternalStore(subscribe, getDevice);
+}
+
+/** Names the player for an account that owns several, and proves the device's own claim. */
+export function authHeaders(device = current): Record<string, string> {
+  if (!device) return {};
+  return {
+    'x-sparring-player': device.username,
+    ...(device.token && { authorization: `Bearer ${device.token}` }),
+  };
 }

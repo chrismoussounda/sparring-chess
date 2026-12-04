@@ -11,7 +11,7 @@ import type {
   WeaknessResponse,
 } from '@sparring/shared';
 import { API_BASE } from '../api.js';
-import { getDevice } from './device.js';
+import { authHeaders } from './device.js';
 
 export const GAMES_PAGE = 30;
 
@@ -22,11 +22,10 @@ export class ApiError extends Error {
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T | null> {
-  const token = getDevice()?.token;
   const headers = new Headers(init.headers);
-  if (token) headers.set('authorization', `Bearer ${token}`);
+  for (const [name, value] of Object.entries(authHeaders())) headers.set(name, value);
   if (init.body) headers.set('content-type', 'application/json');
-  const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  const response = await fetch(`${API_BASE}${path}`, { credentials: 'include', ...init, headers });
   if (!response.ok) throw new ApiError(response.status);
   if (response.status === 204) return null;
   return (await response.json()) as T;

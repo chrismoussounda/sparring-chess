@@ -8,7 +8,7 @@ import type {
 import { API_BASE } from '../api.js';
 import { readCoachStream } from '../coach/api.js';
 import { apiFetch, ApiError } from '../players/api.js';
-import { getDevice } from '../players/device.js';
+import { authHeaders } from '../players/device.js';
 
 export const fetchGame = async (id: string) => (await apiFetch<GameDetail>(`/games/${id}`))!;
 
@@ -30,8 +30,9 @@ export async function commentMove(
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      authorization: `Bearer ${getDevice()?.token ?? ''}`,
+      ...authHeaders(),
     },
+    credentials: 'include',
     body: JSON.stringify(body),
     signal,
   });
