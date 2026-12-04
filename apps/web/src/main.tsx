@@ -21,7 +21,8 @@ void import('./play/outbox.js').then(({ startOutbox }) =>
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
-void Promise.all([startI18n(), router.load()]).then(() =>
+// Render even when a chunk failed to load: the router shows its error page instead of a blank one.
+void Promise.allSettled([startI18n(), router.load()]).then(() =>
   createRoot(root).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
