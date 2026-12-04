@@ -75,6 +75,8 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
   const [message, setMessage] = useState<string | null>(null);
   const [choices, setChoices] = useState<{ fen: string; moves: VoiceMove[] } | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const canResign = !!board?.commands.resign;
+  const [couldResign, setCouldResign] = useState(canResign);
   const onDevice = useRef(new Map<Language, OnDevice>());
   const micRef = useRef<HTMLButtonElement>(null);
   const firstChoice = useRef<HTMLButtonElement>(null);
@@ -82,12 +84,19 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
   const starting = useRef(false);
   const toneFor = useRef<string | null>(null);
   const quickSilences = useRef(0);
+  const setupRun = useRef(0);
   const fen = board?.fen;
+
+  // A "resign?" left open when the game ends must not come back in the next game.
+  if (canResign !== couldResign) {
+    setCouldResign(canResign);
+    if (!canResign) setConfirming(false);
+  }
 
   // Choices for a position that has since changed are stale, and so is a resignation once the
   // game is over.
   const shownChoices = choices?.fen === fen ? choices : null;
-  const shownConfirm = confirming && !!board?.commands.resign && !shownChoices;
+  const shownConfirm = confirming && canResign && !shownChoices;
   const hasCommands = !!board && Object.keys(board.commands).length > 0;
   const handsFree = prefs.mic && prefs.handsFree && !!board?.handsFree;
   // Hands-free listens on the player's turn, and for the answer to "resign?".
@@ -106,6 +115,7 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
   };
 
   const closeSetup = () => {
+    setupRun.current++;
     setSetup(null);
     // After the sheet has given focus back to wherever it goes on unmount; a field's mic keeps it.
     if (!setup?.question) setTimeout(() => micRef.current?.focus(), 0);
@@ -326,11 +336,14 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
 
   const download = async () => {
     if (!setup) return;
+    const run = setupRun.current;
     setSetup({ ...setup, installing: true });
-    if (await installOnDevice(ctor, lang)) {
-      onDevice.current.set(lang, 'available');
-      go(true, setup.auto, setup.question);
-    } else setSetup({ ...setup, installing: false, failed: true });
+    const installed = await installOnDevice(ctor, lang);
+    if (installed) onDevice.current.set(lang, 'available');
+    // The player closed the sheet while the pack downloaded: they no longer want to listen.
+    if (setupRun.current !== run) return;
+    if (installed) go(true, setup.auto, setup.question);
+    else setSetup({ ...setup, installing: false, failed: true });
   };
 
   const allowOnline = () => {
