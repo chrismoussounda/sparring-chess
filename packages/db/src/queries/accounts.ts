@@ -1,0 +1,177 @@
+import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import type { Db } from '../client.js';
+import { accounts, emailTokens, type Account } from '../schema/accounts.js';
+import { players, verificationCodes } from '../schema/players.js';
+import type { PlayerRow } from './players.js';
+
+export type AccountProvider = 'google' | 'lichess';
+export type EmailTokenKind = 'verify' | 'reset';
+
+export interface AccountRepo {
+  /** Null when the email already has an account. */
+  createWithPassword(email: string, passwordHash: string): Promise<Account | null>;
+  byEmail(email: string): Promise<Account | null>;
+  byId(accountId: string): Promise<Account | null>;
+  setPassword(accountId: string, passwordHash: string): Promise<void>;
+  markEmailVerified(accountId: string): Promise<void>;
+  addEmailToken(
+    accountId: string,
+    kind: EmailTokenKind,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void>;
+  /** Uses the token up; null when it is unknown, of another kind or expired. */
+  takeEmailToken(tokenHash: string, kind: EmailTokenKind): Promise<string | null>;
+  /**
+   * The account signed in with this provider; else the one whose email was verified and matches
+   * the provider's, which gets the provider linked; else a new one. `email` must be one the
+   * provider verified.
+   */
+  signInWith(provider: AccountProvider, subject: string, email: string | null): Promise<Account>;
+  /** Links the provider to the account; false when another account already has it. */
+  link(accountId: string, provider: AccountProvider, subject: string): Promise<boolean>;
+  setVerificationCode(
+    playerId: string,
+    accountId: string,
+    code: string,
+    expiresAt: Date,
+  ): Promise<void>;
+  /** The live code this account asked for on this player. */
+  verificationCode(playerId: string, accountId: string): Promise<string | null>;
+  /** The player now belongs to the account: devices without it can only view. */
+  claimPlayer(accountId: string, playerId: string): Promise<void>;
+  players(accountId: string): Promise<PlayerRow[]>;
+  owns(accountId: string, playerId: string): Promise<boolean>;
+  remove(accountId: string): Promise<void>;
+}
+
+const column = { google: accounts.googleSub, lichess: accounts.lichessId } as const;
+const field = { google: 'googleSub', lichess: 'lichessId' } as const;
+
+export function accountRepo(db: Db): AccountRepo {
+  const one = async (where: ReturnType<typeof eq>) =>
+    (await db.select().from(accounts).where(where))[0] ?? null;
+
+  return {
+    async createWithPassword(email, passwordHash) {
+      const [row] = await db
+        .insert(accounts)
+        .values({ email: email.toLowerCase(), passwordHash })
+        .onConflictDoNothing()
+        .returning();
+      return row ?? null;
+    },
+    byEmail: (email) => one(eq(accounts.email, email.toLowerCase())),
+    byId: (accountId) => one(eq(accounts.id, accountId)),
+    async setPassword(accountId, passwordHash) {
+      await db.update(accounts).set({ passwordHash }).where(eq(accounts.id, accountId));
+    },
+    async markEmailVerified(accountId) {
+      await db
+        .update(accounts)
+        .set({ emailVerifiedAt: sql`now()` })
+        .where(and(eq(accounts.id, accountId), isNull(accounts.emailVerifiedAt)));
+    },
+    async addEmailToken(accountId, kind, tokenHash, expiresAt) {
+      await db.insert(emailTokens).values({ tokenHash, accountId, kind, expiresAt });
+    },
+    async takeEmailToken(tokenHash, kind) {
+      const [row] = await db
+        .delete(emailTokens)
+        .where(eq(emailTokens.tokenHash, tokenHash))
+        .returning();
+      return row && row.kind === kind && row.expiresAt > new Date() ? row.accountId : null;
+    },
+    async signInWith(provider, subject, email) {
+      const known = await one(eq(column[provider], subject));
+      if (known) return known;
+      const address = email?.toLowerCase() ?? null;
+      if (address) {
+        const [linked] = await db
+          .update(accounts)
+          .set({ [field[provider]]: subject })
+          .where(
+            and(
+              eq(accounts.email, address),
+              isNotNull(accounts.emailVerifiedAt),
+              isNull(column[provider]),
+            ),
+          )
+          .returning();
+        if (linked) return linked;
+      }
+      const free = !!address && !(await one(eq(accounts.email, address)));
+      const [created] = await db
+        .insert(accounts)
+        .values({
+          email: free ? address : null,
+          emailVerifiedAt: free ? new Date() : null,
+          [field[provider]]: subject,
+        })
+        .returning();
+      return created!;
+    },
+    async link(accountId, provider, subject) {
+      const owner = await one(eq(column[provider], subject));
+      if (owner) return owner.id === accountId;
+      await db
+        .update(accounts)
+        .set({ [field[provider]]: subject })
+        .where(eq(accounts.id, accountId));
+      return true;
+    },
+    async setVerificationCode(playerId, accountId, code, expiresAt) {
+      await db
+        .insert(verificationCodes)
+        .values({ playerId, accountId, code, expiresAt })
+        .onConflictDoUpdate({
+          target: verificationCodes.playerId,
+          set: { accountId, code, expiresAt },
+        });
+    },
+    async verificationCode(playerId, accountId) {
+      const [row] = await db
+        .select({ code: verificationCodes.code })
+        .from(verificationCodes)
+        .where(
+          and(
+            eq(verificationCodes.playerId, playerId),
+            eq(verificationCodes.accountId, accountId),
+            gt(verificationCodes.expiresAt, sql`now()`),
+          ),
+        );
+      return row?.code ?? null;
+    },
+    async claimPlayer(accountId, playerId) {
+      await db.transaction(async (tx) => {
+        await tx
+          .update(players)
+          .set({ accountId, verifiedAt: sql`now()` })
+          .where(eq(players.id, playerId));
+        await tx.delete(verificationCodes).where(eq(verificationCodes.playerId, playerId));
+      });
+    },
+    players: (accountId) =>
+      db
+        .select({
+          id: players.id,
+          chesscomUsername: players.chesscomUsername,
+          lichessUsername: players.lichessUsername,
+          createdAt: players.createdAt,
+          lastSyncAt: players.lastSyncAt,
+        })
+        .from(players)
+        .where(eq(players.accountId, accountId))
+        .orderBy(players.createdAt),
+    async owns(accountId, playerId) {
+      const [row] = await db
+        .select({ id: players.id })
+        .from(players)
+        .where(and(eq(players.id, playerId), eq(players.accountId, accountId)));
+      return !!row;
+    },
+    async remove(accountId) {
+      await db.delete(accounts).where(eq(accounts.id, accountId));
+    },
+  };
+}

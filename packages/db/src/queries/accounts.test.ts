@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { deviceTokens, players } from '../schema/players.js';
+import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
+import { accountRepo } from './accounts.js';
+import { playerRepo } from './players.js';
+
+describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
+  it('creates one password account per email, whatever its case', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const ann = await repo.createWithPassword('Ann@Example.com', 'hash');
+      expect(ann).toMatchObject({ email: 'ann@example.com', emailVerifiedAt: null });
+      expect(await repo.createWithPassword('ann@example.com', 'other')).toBeNull();
+      expect((await repo.byEmail('ANN@example.com'))?.id).toBe(ann!.id);
+    }));
+
+  it('uses an email token once, for its kind only, before it expires', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      const later = new Date(Date.now() + 60_000);
+      await repo.addEmailToken(ann.id, 'verify', 'v', later);
+      await repo.addEmailToken(ann.id, 'reset', 'old', new Date(Date.now() - 1000));
+      expect(await repo.takeEmailToken('v', 'reset')).toBeNull();
+      await repo.addEmailToken(ann.id, 'verify', 'v2', later);
+      expect(await repo.takeEmailToken('v2', 'verify')).toBe(ann.id);
+      expect(await repo.takeEmailToken('v2', 'verify')).toBeNull();
+      expect(await repo.takeEmailToken('old', 'reset')).toBeNull();
+    }));
+
+  it('joins a provider to an account only through a verified email', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const unverified = (await repo.createWithPassword('eve@example.com', 'hash'))!;
+      const google = await repo.signInWith('google', 'g-1', 'eve@example.com');
+      expect(google.id).not.toBe(unverified.id);
+      expect(google.email).toBeNull();
+      expect((await repo.signInWith('google', 'g-1', null)).id).toBe(google.id);
+
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      await repo.markEmailVerified(ann.id);
+      expect((await repo.signInWith('google', 'g-2', 'Ann@example.com')).id).toBe(ann.id);
+
+      const fresh = await repo.signInWith('lichess', 'bob', null);
+      expect(fresh).toMatchObject({ email: null, lichessId: 'bob' });
+      expect(await repo.link(ann.id, 'lichess', 'bob')).toBe(false);
+      expect(await repo.link(ann.id, 'lichess', 'ann')).toBe(true);
+      expect((await repo.byId(ann.id))?.lichessId).toBe('ann');
+    }));
+
+  it('hands a verified player to the account and stops its device tokens from editing', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const playersRepo = playerRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      const [player] = await db
+        .insert(players)
+        .values({ chesscomUsername: 'rollback-ann' })
+        .returning();
+      await db.insert(deviceTokens).values({ tokenHash: 'device', playerId: player!.id });
+      expect(await playersRepo.tokenOwner('device')).toBe(player!.id);
+
+      await repo.setVerificationCode(
+        player!.id,
+        ann.id,
+        'sparring-AB12',
+        new Date(Date.now() + 60_000),
+      );
+      expect(await repo.verificationCode(player!.id, ann.id)).toBe('sparring-AB12');
+      await repo.claimPlayer(ann.id, player!.id);
+      expect(await repo.verificationCode(player!.id, ann.id)).toBeNull();
+      expect(await repo.owns(ann.id, player!.id)).toBe(true);
+      expect((await repo.players(ann.id)).map((p) => p.chesscomUsername)).toEqual(['rollback-ann']);
+      expect(await playersRepo.tokenOwner('device')).toBeNull();
+
+      await repo.remove(ann.id);
+      expect(await playersRepo.tokenOwner('device')).toBe(player!.id);
+    }));
+});

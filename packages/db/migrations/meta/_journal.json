@@ -183,6 +183,13 @@
       "when": 1796331955312,
       "tag": "0025_endgame_scan_failures",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796424670805,
+      "tag": "0026_accounts",
+      "breakpoints": true
     }
   ]
 }
