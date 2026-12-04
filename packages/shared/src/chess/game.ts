@@ -54,6 +54,16 @@ export function isPromotionMove(chess: Chess, from: Square, to: Square): boolean
   return chess.moves({ square: from, verbose: true }).some((m) => m.to === to && !!m.promotion);
 }
 
+/**
+ * Whether a move made on the board is `expected` (UCI). A tap on the board names no promotion
+ * piece and matches any; a spoken one ("e8 knight") must be the expected piece.
+ */
+export function sameMove(expected: string, from: string, to: string, promotion?: string): boolean {
+  return (
+    expected.slice(0, 4) === from + to && (!promotion || !expected[4] || expected[4] === promotion)
+  );
+}
+
 export function gameStatus(chess: Chess): GameStatus {
   if (chess.isCheckmate())
     return { kind: 'checkmate', winner: sideOf(chess.turn() === 'w' ? 'b' : 'w') };

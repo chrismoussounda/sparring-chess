@@ -1,5 +1,6 @@
 import {
   legalDests,
+  sameMove,
   sideOf,
   type DrillMode,
   type DrillResult,
@@ -168,9 +169,9 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
     }).catch(() => setSaveFailed(true));
   };
 
-  const onMove = (from: string, to: string) => {
+  const onMove = (from: string, to: string, promotion?: string) => {
     if (!expected || step !== 'ask') return;
-    if (expected.uci.startsWith(from + to)) {
+    if (sameMove(expected.uci, from, to, promotion)) {
       if (phase !== 'wrong')
         record(mode === 'learn' ? 'clean' : phase === 'hint' ? 'hinted' : 'clean');
       setDone((current) => new Set(current).add(moveKey(expected)));

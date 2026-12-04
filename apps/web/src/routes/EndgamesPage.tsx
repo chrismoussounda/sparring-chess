@@ -416,10 +416,11 @@ function Trainer({
     );
   };
 
-  const onMove = (from: string, to: string) => {
+  const onMove = (from: string, to: string, promotion?: string) => {
     if (phase !== 'player') return;
-    if (isPromotionMove(chess, from as Square, to as Square)) setPromotion({ from, to });
-    else play(from + to);
+    if (isPromotionMove(chess, from as Square, to as Square) && !promotion)
+      setPromotion({ from, to });
+    else play(from + to + (promotion ?? ''));
   };
 
   const takeBack = () => {

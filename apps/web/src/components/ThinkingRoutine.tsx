@@ -257,11 +257,11 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
     if (step === 'change' || step === 'loose') toggle(square);
     else if (step === 'plan' && answers.pieces.includes(square)) toggle(square);
   };
-  const tryCandidate = (from: string, to: string) => {
+  const tryCandidate = (from: string, to: string, promotion?: string) => {
     if (checked) return;
     const move = chess.moves({ verbose: true }).find((m) => m.from === from && m.to === to);
     if (!move) return;
-    const uci = from + to + (move.promotion ? 'q' : '');
+    const uci = from + to + (move.promotion ? (promotion ?? 'q') : '');
     if (candidates.some((c) => c.uci === uci) || candidates.length >= MAX_CANDIDATES) return;
     setCandidates((c) => [...c, { uci }]);
     const after = new Chess(fen);

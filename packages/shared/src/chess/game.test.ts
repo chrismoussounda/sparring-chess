@@ -7,6 +7,7 @@ import {
   isPromotionMove,
   legalDests,
   parseUci,
+  sameMove,
   replay,
   resultOf,
   START_FEN,
@@ -50,6 +51,16 @@ describe('isPromotionMove', () => {
   it('detects pawn promotions only', () => {
     expect(isPromotionMove(chess, 'e7', 'e8')).toBe(true);
     expect(isPromotionMove(chess, 'e1', 'e2')).toBe(false);
+  });
+});
+
+describe('sameMove', () => {
+  it('matches a tap on any promotion and a spoken piece only when it is the expected one', () => {
+    expect(sameMove('e7e8q', 'e7', 'e8')).toBe(true);
+    expect(sameMove('e7e8q', 'e7', 'e8', 'q')).toBe(true);
+    expect(sameMove('e7e8q', 'e7', 'e8', 'n')).toBe(false);
+    expect(sameMove('e2e4', 'e2', 'e4')).toBe(true);
+    expect(sameMove('e2e4', 'e2', 'e3')).toBe(false);
   });
 });
 

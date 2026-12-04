@@ -22,9 +22,9 @@ export function BoardPage() {
   const [orientation, setOrientation] = useState<Side>('white');
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
 
-  const play = (from: string, to: string) => {
-    if (game.isPromotion(from, to)) setPromotion({ from, to });
-    else dispatch({ type: 'move', uci: from + to });
+  const play = (from: string, to: string, promotion?: string) => {
+    if (game.isPromotion(from, to) && !promotion) setPromotion({ from, to });
+    else dispatch({ type: 'move', uci: from + to + (promotion ?? '') });
   };
 
   const pickPromotion = (piece: PromotionPiece) => {

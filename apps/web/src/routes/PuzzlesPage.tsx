@@ -300,8 +300,8 @@ function Trainer({
     return () => clearTimeout(timer);
   }, [state, puzzle.line, mutate, tries, hint.used]);
 
-  const onMove = (from: string, to: string) => {
-    const uci = boardUci(state.fen, from, to, puzzle.line[state.index]);
+  const onMove = (from: string, to: string, promotion?: string) => {
+    const uci = boardUci(state.fen, from, to, puzzle.line[state.index], promotion);
     setState((s) => playerMove(s, puzzle, uci));
   };
 

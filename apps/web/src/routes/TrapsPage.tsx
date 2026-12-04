@@ -141,19 +141,19 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
 
   const history = steps.map((s) => s.san);
 
-  const tryMove = (from: string, to: string) => {
+  const tryMove = (from: string, to: string, promotion = 'q') => {
     if (!tried || engineTurn) return;
-    const move = new Chess(fen).move({ from, to, promotion: 'q' });
+    const move = new Chess(fen).move({ from, to, promotion });
     if (tried.length === 0) {
       ask(t('traps.triedQuestion', { move: san(move.san) }), fen, history);
     }
     setTried([...tried, move.from + move.to + (move.promotion ?? '')]);
   };
 
-  const onMove = (from: string, to: string) => {
-    if (tried) return tryMove(from, to);
+  const onMove = (from: string, to: string, promotion?: string) => {
+    if (tried) return tryMove(from, to, promotion);
     if (over || auto) return;
-    const next = playerMove(trap, side, line, state, from + to);
+    const next = playerMove(trap, side, line, state, from + to + (promotion ?? ''));
     if (next) {
       setState(next);
       setShowSafe(false);

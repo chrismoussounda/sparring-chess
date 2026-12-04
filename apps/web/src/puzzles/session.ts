@@ -35,12 +35,20 @@ function play(fen: string, uci: string) {
 }
 
 /** The UCI of a board move, taking the expected promotion piece, or a queen. */
-export function boardUci(fen: string, from: string, to: string, expected: string | undefined) {
-  if (expected?.startsWith(from + to)) return expected;
+/** A tap on a promotion square plays the expected piece (else a queen); a spoken one is kept. */
+export function boardUci(
+  fen: string,
+  from: string,
+  to: string,
+  expected: string | undefined,
+  promotion?: string,
+) {
   const promotes = new Chess(fen)
     .moves({ verbose: true })
     .some((m) => m.from === from && m.to === to && m.promotion);
-  return from + to + (promotes ? 'q' : '');
+  if (!promotes) return from + to;
+  if (promotion) return from + to + promotion;
+  return expected?.startsWith(from + to) ? expected : `${from + to}q`;
 }
 
 export const playerTurn = (state: PuzzleState) =>
