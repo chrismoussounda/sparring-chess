@@ -385,14 +385,16 @@ export class LocalGame {
   }
 
   private async answerDraw() {
+    const fen = this.chess.fen();
     const engineToMove = this.turn === this.engineSide;
     const analysis = await this.deps.engine.analyse(
-      this.chess.fen(),
+      fen,
       { limit: { depth: DRAW_DEPTH } },
       undefined,
       { UCI_LimitStrength: false },
     );
-    if (this.over || !this.drawPending) return;
+    // A move cancelled this search: the offer is answered after the engine's reply instead.
+    if (this.over || !this.drawPending || this.chess.fen() !== fen) return;
     this.drawPending = false;
     const score = analysis?.lines[0]?.score;
     const cp = score ? scoreToCp(score) : null;
@@ -424,6 +426,7 @@ export class LocalGame {
       }
     }
     this.generation++;
+    this.drawPending = false;
     this.deps.engine.stop();
     this.moves = this.moves.slice(0, index);
     this.chess = replay(this.game.startFen, this.moves).chess;

@@ -204,6 +204,41 @@ describe('LocalGame', () => {
     expect(fine.types().slice(-2)).toEqual(['engine.move', 'draw.declined']);
   });
 
+  it('answers a draw offer after a move or drops it after a takeback that cancelled its search', async () => {
+    const engine = fakeEngine([], 50);
+    const search = engine.analyse;
+    let cancel: (() => void) | null = null;
+    let hold = false;
+    engine.analyse = vi.fn((...args: Parameters<typeof search>) => {
+      cancel?.();
+      cancel = null;
+      if (!hold) return search(...args);
+      hold = false;
+      return new Promise<Analysis | null>((resolve) => (cancel = () => resolve(null)));
+    });
+    engine.stop = vi.fn(() => cancel?.());
+    const h = harness(engine);
+    const game = LocalGame.start(start, h.deps) as LocalGame;
+    game.attach();
+    game.handle({ type: 'move', uci: 'e2e4' });
+    await vi.advanceTimersByTimeAsync(3000);
+
+    hold = true;
+    game.handle({ type: 'draw.offer' });
+    game.handle({ type: 'move', uci: 'g1f3' });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(h.types().slice(-2)).toEqual(['engine.move', 'draw.declined']);
+
+    hold = true;
+    game.handle({ type: 'draw.offer' });
+    game.handle({ type: 'takeback' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.types().at(-1)).toBe('takeback.done');
+    game.handle({ type: 'draw.offer' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.types().at(-1)).toBe('draw.declined');
+  });
+
   it('carries on from its save, with the time spent away on the clock', async () => {
     const h = harness();
     const game = LocalGame.start(
