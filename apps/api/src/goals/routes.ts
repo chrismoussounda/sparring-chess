@@ -18,7 +18,7 @@ import {
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { tokenPlayer } from '../players/routes.js';
+import { editorOf } from '../auth/editor.js';
 
 export interface GoalDeps {
   repo: GoalRepo;
@@ -36,7 +36,7 @@ export const goalRoutes: FastifyPluginAsync<GoalDeps> = async (app, deps) => {
   const now = deps.now ?? (() => new Date());
 
   async function owner(request: FastifyRequest, reply: FastifyReply) {
-    const playerId = await tokenPlayer(players, request);
+    const playerId = await editorOf(players, request);
     if (!playerId) await reply.code(401).send({ error: 'this device has no player' });
     return playerId;
   }

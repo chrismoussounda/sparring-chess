@@ -8,7 +8,7 @@ import {
 } from '@sparring/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { tokenPlayer } from '../players/routes.js';
+import { editorOf } from '../auth/editor.js';
 
 export interface ScoutsDeps {
   store: Pick<ScoutStore, 'request' | 'scout' | 'record'>;
@@ -45,7 +45,7 @@ export const scoutsRoutes: FastifyPluginAsync<ScoutsDeps> = async (
 
   // A scout fetches a year of games and can run the engine for an hour: only known players start one.
   app.post('/scouts', async (request, reply) => {
-    const playerId = await tokenPlayer(players, request);
+    const playerId = await editorOf(players, request);
     if (!playerId) return reply.code(401).send({ error: 'device token required' });
     const body = scoutRequestSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid scout request' });
@@ -61,6 +61,6 @@ export const scoutsRoutes: FastifyPluginAsync<ScoutsDeps> = async (
     const id = z.uuid().safeParse((request.params as { id: string }).id);
     const row = id.success ? await store.scout(id.data) : null;
     if (!row) return reply.code(404).send({ error: 'unknown scout' });
-    return viewOf(row, await tokenPlayer(players, request));
+    return viewOf(row, await editorOf(players, request));
   });
 };

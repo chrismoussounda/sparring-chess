@@ -51,7 +51,7 @@ import {
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { lichessRating } from '../players/rating.js';
-import { tokenPlayer } from '../players/routes.js';
+import { editorOf } from '../auth/editor.js';
 import {
   gameDetail,
   listItem,
@@ -103,7 +103,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
   }
 
   async function owner(request: FastifyRequest, reply: FastifyReply): Promise<PlayerRow | null> {
-    const playerId = await tokenPlayer(players, request);
+    const playerId = await editorOf(players, request);
     const player = playerId ? await players.findById(playerId) : null;
     if (!player) await reply.code(401).send({ error: 'this device has no player' });
     return player;
@@ -129,7 +129,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     if (!game || !player) return reply.code(404).send({ error: 'unknown game' });
     return gameDetail(game, {
       player: player.chesscomUsername,
-      canEdit: (await tokenPlayer(players, request)) === player.id,
+      canEdit: !!(await editorOf(players, request, player.id)),
     });
   });
 
