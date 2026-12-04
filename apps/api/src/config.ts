@@ -26,9 +26,13 @@ const configSchema = z.object({
   LICHESS_TOKEN: z.string().min(1).optional(),
   LICHESS_EXPLORER_URL: z.string().url().default('https://explorer.lichess.org'),
   LICHESS_TABLEBASE_URL: z.string().url().default('https://tablebase.lichess.ovh'),
+  SESSION_SECRET: z.string().min(32).optional(),
 });
 
-const withCoachModels = configSchema.transform((env, ctx) => {
+// Development only: anyone can read it here, so it signs nothing worth stealing.
+const DEV_SESSION_SECRET = 'sparring-development-session-secret';
+
+const withDefaults = configSchema.transform((env, ctx) => {
   const defaults = DEFAULT_COACH_MODELS[env.COACH_PROVIDER];
   const fast = env.COACH_MODEL_FAST ?? defaults?.fast;
   const deep = env.COACH_MODEL_DEEP ?? defaults?.deep;
@@ -39,8 +43,13 @@ const withCoachModels = configSchema.transform((env, ctx) => {
     });
     return z.NEVER;
   }
+  if (!env.SESSION_SECRET && env.NODE_ENV === 'production') {
+    ctx.addIssue({ code: 'custom', message: 'SESSION_SECRET is required in production' });
+    return z.NEVER;
+  }
   return {
     ...env,
+    SESSION_SECRET: env.SESSION_SECRET ?? DEV_SESSION_SECRET,
     COACH_API_KEY:
       env.COACH_API_KEY ?? (env.COACH_PROVIDER === 'anthropic' ? env.ANTHROPIC_API_KEY : undefined),
     COACH_MODEL_FAST: fast,
@@ -48,10 +57,10 @@ const withCoachModels = configSchema.transform((env, ctx) => {
   };
 });
 
-export type Config = z.output<typeof withCoachModels>;
+export type Config = z.output<typeof withDefaults>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const result = withCoachModels.safeParse(env);
+  const result = withDefaults.safeParse(env);
   if (!result.success) {
     throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`);
   }
