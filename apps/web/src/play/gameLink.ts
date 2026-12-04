@@ -14,6 +14,7 @@ import type { ConnectionStatus, PlaySocket } from './socket.js';
 
 export const GAME_KEY = 'sparring.currentGame';
 /** How long a game waits for the server to come back before the browser takes it over. */
+const TABS_CHANNEL = 'sparring.localGame';
 export const HANDOVER_MS = 3000;
 
 type SocketLike = Pick<PlaySocket, 'connect' | 'send' | 'clearQueue' | 'close'>;
@@ -54,6 +55,7 @@ export class GameLink {
   private failedSinceOpen = false;
   private lastStart: GameStart | null = null;
   private handoverTimer: ReturnType<typeof setTimeout> | undefined;
+  private tabs: BroadcastChannel | null = null;
 
   constructor(private readonly deps: GameLinkDeps) {
     this.ws = deps.socket({
@@ -67,11 +69,17 @@ export class GameLink {
   }
 
   connect() {
+    if (typeof BroadcastChannel !== 'undefined') {
+      this.tabs = new BroadcastChannel(TABS_CHANNEL);
+      this.tabs.onmessage = (event: MessageEvent<unknown>) => this.takenElsewhere(event.data);
+    }
     if (readStorage(LOCAL_GAME_KEY)) this.resumeLocal();
     this.ws.connect();
   }
 
   close() {
+    this.tabs?.close();
+    this.tabs = null;
     this.ws.close();
     this.disarmHandover();
     this.local?.dispose();
@@ -179,6 +187,15 @@ export class GameLink {
     this.local = game;
     this.deps.dispatch({ type: 'local', local: true });
     game.attach();
+    this.tabs?.postMessage({ taken: game.id });
+  }
+
+  /** Like the server, the tab that opened a browser game last is the one that plays it. */
+  private takenElsewhere(data: unknown) {
+    if (!this.local || (data as { taken?: unknown } | null)?.taken !== this.local.id) return;
+    this.stopLocal();
+    this.deps.dispatch({ type: 'forget' });
+    this.receive({ type: 'error', code: 'game-taken' });
   }
 
   private startLocal(start: GameStart) {

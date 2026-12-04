@@ -19,6 +19,8 @@ const engine = (): LocalEngine => {
   return created;
 };
 
+let links: GameLink[] = [];
+
 function setup() {
   let state: EngineGameState = initialEngineGame;
   const sent: ClientMessage[] = [];
@@ -44,6 +46,7 @@ function setup() {
     engine,
   });
   link.connect();
+  links.push(link);
   return { link, sent, socket, handlers, state: () => state };
 }
 
@@ -88,6 +91,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
 });
 afterEach(() => {
+  for (const link of links) link.close();
+  links = [];
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -158,6 +163,18 @@ describe('GameLink', () => {
     expect(sent).toEqual([start]);
     vi.advanceTimersByTime(HANDOVER_MS);
     expect(state()).toMatchObject({ local: true, starting: false });
+  });
+
+  it('lets the tab that opened a browser game last play it', async () => {
+    const first = setup();
+    first.handlers.onStatus('closed');
+    first.link.start(start);
+    const second = setup();
+    expect(second.state()).toMatchObject({ local: true });
+    await vi.waitFor(() => expect(first.state()).toMatchObject({ local: false, game: null }));
+    expect(first.state().error).toBe('game-taken');
+    expect(second.state()).toMatchObject({ local: true });
+    expect(localStorage.getItem(LOCAL_GAME_KEY)).not.toBeNull();
   });
 
   it('carries on a browser game after a reload', () => {
