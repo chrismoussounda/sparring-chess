@@ -131,4 +131,34 @@ describe('account routes', () => {
     const sameSite = await post(app, '/account/signout', {}, cookie, { origin: WEB });
     expect(sameSite.statusCode).toBe(204);
   });
+
+  it('deletes the account and hands its players back to their device tokens', async () => {
+    const { app, players, accounts } = await setup();
+    const created = await post(app, '/players', { username: 'bob' });
+    const token = created.json<{ token: string }>().token;
+    const { cookie } = await signUp(app);
+    accounts.owners.set(players.rows[0]!.id, accounts.accounts[0]!.id);
+    const canEdit = async () =>
+      (
+        await app.inject({ url: '/players/bob', headers: { authorization: `Bearer ${token}` } })
+      ).json<{ canEdit: boolean }>().canEdit;
+    expect(await canEdit()).toBe(false);
+
+    expect((await app.inject({ method: 'DELETE', url: '/account' })).statusCode).toBe(401);
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: '/account',
+      cookies: { [SESSION_COOKIE]: cookie },
+    });
+    expect(deleted.statusCode).toBe(204);
+    expect(accounts.accounts).toHaveLength(0);
+    expect(
+      (await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } })).statusCode,
+    ).toBe(401);
+    expect(await canEdit()).toBe(true);
+    expect(
+      (await post(app, '/account/signin', { email: 'ann@example.com', password: 'correct horse' }))
+        .statusCode,
+    ).toBe(401);
+  });
 });

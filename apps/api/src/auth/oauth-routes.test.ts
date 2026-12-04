@@ -104,4 +104,9 @@ describe('sign in with a provider', () => {
     );
     expect((await me(app, cookie)).lichess).toBe('annlichess');
   });
+
+  it('lists the providers it can sign in with', async () => {
+    const { app } = await setup();
+    expect((await app.inject({ url: '/account/providers' })).json()).toEqual(['lichess']);
+  });
 });

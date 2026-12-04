@@ -84,6 +84,13 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       if (account) account[field[provider]] = subject;
       return true;
     },
+    async remove(accountId: string) {
+      accounts.splice(
+        accounts.findIndex((a) => a.id === accountId),
+        1,
+      );
+      for (const [playerId, owner] of owners) if (owner === accountId) owners.delete(playerId);
+    },
     players: async (accountId) => players.rows.filter((p) => owners.get(p.id) === accountId),
     owns: async (accountId, playerId) => owners.get(playerId) === accountId,
   } satisfies Partial<AccountRepo> & Record<string, unknown>;

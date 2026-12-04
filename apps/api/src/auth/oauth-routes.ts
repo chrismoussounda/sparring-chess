@@ -22,6 +22,9 @@ export const oauthRoutes: FastifyPluginAsync<OAuthDeps> = async (app, deps) => {
   const back = (reply: FastifyReply, query: Record<string, string>) =>
     reply.redirect(`${deps.webOrigin}/account?${new URLSearchParams(query)}`);
 
+  // Google is offered only where it is configured; the web shows the buttons this lists.
+  app.get('/account/providers', async () => deps.providers.map((p) => p.name));
+
   for (const provider of deps.providers) {
     const redirectUri = `${deps.apiUrl}/account/${provider.name}/callback`;
 

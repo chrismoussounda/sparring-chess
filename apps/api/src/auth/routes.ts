@@ -26,6 +26,7 @@ export interface AccountDeps {
     | 'addEmailToken'
     | 'takeEmailToken'
     | 'players'
+    | 'remove'
   >;
   passwords: Passwords;
   mail: Mailer;
@@ -96,6 +97,15 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     const account = await current(request);
     if (!account) return reply.code(401).send({ error: 'not signed in' });
     return view(account);
+  });
+
+  // The chess.com players stay; they go back to their device tokens.
+  app.delete('/account', async (request, reply) => {
+    const account = await current(request);
+    if (!account) return reply.code(401).send({ error: 'not signed in' });
+    await accounts.remove(account.id);
+    await request.session.destroy();
+    return reply.code(204).send();
   });
 
   app.post('/account/verify', async (request, reply) => {
