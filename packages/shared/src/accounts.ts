@@ -3,7 +3,8 @@ export interface AccountView {
   emailVerified: boolean;
   hasPassword: boolean;
   google: boolean;
-  lichess: boolean;
+  /** The linked Lichess username, lowercase. */
+  lichess: string | null;
   /** The chess.com usernames this account owns. */
   players: string[];
 }

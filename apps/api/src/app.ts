@@ -2,6 +2,7 @@ import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { chesscomClaimRoutes, type ChesscomClaimDeps } from './auth/chesscom.js';
+import { oauthRoutes, type OAuthDeps } from './auth/oauth-routes.js';
 import { accountRoutes, type AccountDeps } from './auth/routes.js';
 import { sessionsPlugin, type SessionsOptions } from './auth/sessions.js';
 import { coachRoutes } from './coach/routes.js';
@@ -48,7 +49,12 @@ export interface AppDeps {
   tablebase?: TablebaseRoutesDeps | null;
   endgames?: EndgamesDeps | null;
   /** Without it requests carry no account: device tokens only. */
-  auth?: { sessions: SessionsOptions; account: AccountDeps; chesscom: ChesscomClaimDeps } | null;
+  auth?: {
+    sessions: SessionsOptions;
+    account: AccountDeps;
+    chesscom: ChesscomClaimDeps;
+    oauth: OAuthDeps;
+  } | null;
 }
 
 const SLOW_REQUEST_MS = 1000;
@@ -79,6 +85,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     await app.register(sessionsPlugin, deps.auth.sessions);
     await app.register(accountRoutes, deps.auth.account);
     await app.register(chesscomClaimRoutes, deps.auth.chesscom);
+    await app.register(oauthRoutes, deps.auth.oauth);
   } else {
     app.decorateRequest('account', null);
   }

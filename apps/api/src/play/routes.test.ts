@@ -294,6 +294,7 @@ describe('WS /ws/play', () => {
           webOrigin: WEB,
         },
         chesscom: { accounts, players, location: async () => undefined },
+        oauth: { accounts, providers: [], apiUrl: WEB, webOrigin: WEB },
       },
     );
     const signedUp = await app.inject({

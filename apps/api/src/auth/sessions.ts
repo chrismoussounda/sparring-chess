@@ -16,7 +16,24 @@ declare module 'fastify' {
   }
   interface Session {
     accountId?: string;
+    oauth?: PendingOAuth;
   }
+}
+
+export interface PendingOAuth {
+  provider: string;
+  state: string;
+  verifier: string;
+  nonce: string;
+  /** Set when a signed-in account links the provider instead of signing in. */
+  accountId: string | null;
+  expiresAt: number;
+}
+
+// A new session id on every sign-in, so an id planted before it is worth nothing.
+export async function startSession(request: FastifyRequest, accountId: string) {
+  await request.session.regenerate();
+  request.session.accountId = accountId;
 }
 
 export const SESSION_COOKIE = 'sparring.sid';

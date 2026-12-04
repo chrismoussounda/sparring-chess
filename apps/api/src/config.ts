@@ -29,6 +29,10 @@ const configSchema = z.object({
   SESSION_SECRET: z.string().min(32).optional(),
   SMTP_URL: z.string().url().optional(),
   MAIL_FROM: z.string().min(3).default('Sparring <no-reply@localhost>'),
+  API_PUBLIC_URL: z.string().url().optional(),
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  LICHESS_CLIENT_ID: z.string().min(1).default('sparring'),
 });
 
 // Development only: anyone can read it here, so it signs nothing worth stealing.
@@ -49,8 +53,17 @@ const withDefaults = configSchema.transform((env, ctx) => {
     ctx.addIssue({ code: 'custom', message: 'SESSION_SECRET is required in production' });
     return z.NEVER;
   }
+  if (!env.GOOGLE_CLIENT_ID !== !env.GOOGLE_CLIENT_SECRET) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together',
+    });
+    return z.NEVER;
+  }
   return {
     ...env,
+    // The web proxies the API under /api, so the browser reaches it there by default.
+    API_PUBLIC_URL: env.API_PUBLIC_URL ?? `${env.WEB_ORIGIN}/api`,
     SESSION_SECRET: env.SESSION_SECRET ?? DEV_SESSION_SECRET,
     COACH_API_KEY:
       env.COACH_API_KEY ?? (env.COACH_PROVIDER === 'anthropic' ? env.ANTHROPIC_API_KEY : undefined),

@@ -6,6 +6,8 @@ import { thinkingRoutes } from '../thinking/routes.js';
 import { chesscomClaimRoutes } from './chesscom.js';
 import type { Mail } from './mailer.js';
 import { memoryAccountRepo, ownedTokens } from './memory.js';
+import type { OAuthIdentity, OAuthProvider } from './oauth.js';
+import { oauthRoutes } from './oauth-routes.js';
 import { accountRoutes } from './routes.js';
 import { SESSION_COOKIE, sessionsPlugin } from './sessions.js';
 
@@ -43,6 +45,24 @@ export async function setup() {
       return location;
     },
   });
+  // The fake provider knows the identity behind each code; an unknown code fails the exchange.
+  const identities = new Map<string, OAuthIdentity>();
+  const provider: OAuthProvider = {
+    name: 'lichess',
+    authorizeUrl: ({ state, redirectUri }) =>
+      `https://provider.test/auth?${new URLSearchParams({ state, redirect_uri: redirectUri })}`,
+    async identity({ code }) {
+      const identity = identities.get(code);
+      if (!identity) throw new Error('bad code');
+      return identity;
+    },
+  };
+  await app.register(oauthRoutes, {
+    accounts,
+    providers: [provider],
+    apiUrl: `${WEB}/api`,
+    webOrigin: WEB,
+  });
   await app.register(playersRoutes, {
     repo: { ...players, tokenOwner: tokens.tokenOwner },
     jobs: { sync: async () => {} },
@@ -53,7 +73,7 @@ export async function setup() {
     recentScores: async (playerId: string) => (scores.push(playerId), []),
   } as unknown as ThinkingRepo;
   await app.register(thinkingRoutes, { repo: thinking, players: { ...players, ...tokens } });
-  return { app, players, accounts, mails, scores, locations };
+  return { app, players, accounts, mails, scores, locations, identities };
 }
 
 export type App = Awaited<ReturnType<typeof setup>>['app'];

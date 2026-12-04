@@ -13,7 +13,7 @@ describe('account routes', () => {
       emailVerified: false,
       hasPassword: true,
       google: false,
-      lichess: false,
+      lichess: null,
       players: [],
     });
     const set = response.cookies.find((c) => c.name === SESSION_COOKIE)!;

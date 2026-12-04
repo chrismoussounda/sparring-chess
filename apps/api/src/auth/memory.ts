@@ -1,4 +1,4 @@
-import type { Account, AccountRepo, PlayerRepo, PlayerRow } from '@sparring/db';
+import type { Account, AccountProvider, AccountRepo, PlayerRepo, PlayerRow } from '@sparring/db';
 
 /** Accounts in memory, for route tests; `owners` maps a claimed player to its account. */
 export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
@@ -7,6 +7,22 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
   const owners = new Map<string, string>();
   const codes = new Map<string, { code: string; expiresAt: Date }>();
   const byId = (id: string) => accounts.find((a) => a.id === id) ?? null;
+  const field = { google: 'googleSub', lichess: 'lichessId' } as const;
+  const create = (fields: Partial<Account>) => {
+    const account: Account = {
+      id: `a${accounts.length + 1}`,
+      email: null,
+      passwordHash: null,
+      emailVerifiedAt: null,
+      googleSub: null,
+      lichessId: null,
+      createdAt: new Date(0),
+      updatedAt: new Date(0),
+      ...fields,
+    };
+    accounts.push(account);
+    return account;
+  };
 
   const repo = {
     accounts,
@@ -15,18 +31,7 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
     async createWithPassword(email, passwordHash) {
       const address = email.toLowerCase();
       if (accounts.some((a) => a.email === address)) return null;
-      const account: Account = {
-        id: `a${accounts.length + 1}`,
-        email: address,
-        passwordHash,
-        emailVerifiedAt: null,
-        googleSub: null,
-        lichessId: null,
-        createdAt: new Date(0),
-        updatedAt: new Date(0),
-      };
-      accounts.push(account);
-      return account;
+      return create({ email: address, passwordHash });
     },
     byEmail: async (email) => accounts.find((a) => a.email === email.toLowerCase()) ?? null,
     byId: async (accountId) => byId(accountId),
@@ -56,6 +61,28 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
     async claimPlayer(accountId, playerId) {
       owners.set(playerId, accountId);
       for (const key of codes.keys()) if (key.startsWith(`${playerId}:`)) codes.delete(key);
+    },
+    async signInWith(provider: AccountProvider, subject: string, email: string | null) {
+      const known = accounts.find((a) => a[field[provider]] === subject);
+      if (known) return known;
+      const match = accounts.find((a) => email && a.email === email && a.emailVerifiedAt);
+      if (match && !match[field[provider]]) {
+        match[field[provider]] = subject;
+        return match;
+      }
+      const free = !!email && !accounts.some((a) => a.email === email);
+      return create({
+        email: free ? email : null,
+        emailVerifiedAt: free ? new Date(0) : null,
+        [field[provider]]: subject,
+      });
+    },
+    async link(accountId: string, provider: AccountProvider, subject: string) {
+      const owner = accounts.find((a) => a[field[provider]] === subject);
+      if (owner) return owner.id === accountId;
+      const account = byId(accountId);
+      if (account) account[field[provider]] = subject;
+      return true;
     },
     players: async (accountId) => players.rows.filter((p) => owners.get(p.id) === accountId),
     owns: async (accountId, playerId) => owners.get(playerId) === accountId,

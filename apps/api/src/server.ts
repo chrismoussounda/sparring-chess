@@ -25,6 +25,7 @@ import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { logMailer, smtpMailer } from './auth/mailer.js';
+import { googleProvider, lichessProvider } from './auth/oauth.js';
 import { argon2Passwords } from './auth/passwords.js';
 import { SESSION_TTL_MS } from './auth/sessions.js';
 import { redisSessionStore } from './auth/store.js';
@@ -226,6 +227,23 @@ const app = await buildApp(
         accounts,
         players,
         location: async (username) => (await chesscomPlayer(fetch, username))?.location,
+      },
+      oauth: {
+        accounts,
+        providers: [
+          ...(config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET
+            ? [
+                googleProvider({
+                  clientId: config.GOOGLE_CLIENT_ID,
+                  clientSecret: config.GOOGLE_CLIENT_SECRET,
+                  fetch,
+                }),
+              ]
+            : []),
+          lichessProvider({ clientId: config.LICHESS_CLIENT_ID, fetch }),
+        ],
+        apiUrl: config.API_PUBLIC_URL,
+        webOrigin: config.WEB_ORIGIN,
       },
     },
     scouting: {

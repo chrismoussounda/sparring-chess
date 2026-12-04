@@ -41,4 +41,18 @@ describe('loadConfig', () => {
       SESSION_SECRET: secret,
     });
   });
+
+  it('reaches the API through the web proxy unless told otherwise', () => {
+    expect(loadConfig(base).API_PUBLIC_URL).toBe('http://localhost:5173/api');
+    expect(loadConfig({ ...base, API_PUBLIC_URL: 'https://api.example.com' }).API_PUBLIC_URL).toBe(
+      'https://api.example.com',
+    );
+  });
+
+  it('takes the Google client id and secret together or not at all', () => {
+    expect(() => loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id' })).toThrow(/go together/);
+    expect(
+      loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' }),
+    ).toMatchObject({ GOOGLE_CLIENT_ID: 'id', LICHESS_CLIENT_ID: 'sparring' });
+  });
 });

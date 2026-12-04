@@ -13,6 +13,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { hashToken, newToken } from '../players/repo.js';
 import { accountMail, type Mailer, type MailKind } from './mailer.js';
 import type { Passwords } from './passwords.js';
+import { startSession } from './sessions.js';
 
 export interface AccountDeps {
   accounts: Pick<
@@ -43,15 +44,9 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     emailVerified: account.emailVerifiedAt !== null,
     hasPassword: account.passwordHash !== null,
     google: account.googleSub !== null,
-    lichess: account.lichessId !== null,
+    lichess: account.lichessId,
     players: (await accounts.players(account.id)).map((p) => p.chesscomUsername),
   });
-
-  // A new session id on every sign-in, so an id planted before it is worth nothing.
-  async function signIn(request: FastifyRequest, accountId: string) {
-    await request.session.regenerate();
-    request.session.accountId = accountId;
-  }
 
   async function sendMail(account: Account, kind: MailKind, language: Language) {
     if (!account.email) return;
@@ -76,7 +71,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     const { email, password, language } = body.data;
     const account = await accounts.createWithPassword(email, await passwords.hash(password));
     if (!account) return reply.code(409).send({ error: 'this email already has an account' });
-    await signIn(request, account.id);
+    await startSession(request, account.id);
     await sendMail(account, 'verify', language);
     return reply.code(201).send(await view(account));
   });
@@ -88,7 +83,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     if (!(await passwords.verify(account?.passwordHash ?? null, body.data.password))) {
       return reply.code(401).send({ error: 'wrong email or password' });
     }
-    await signIn(request, account!.id);
+    await startSession(request, account!.id);
     return view(account!);
   });
 
@@ -140,7 +135,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     await accounts.setPassword(accountId, await passwords.hash(body.data.password));
     // The link reached the inbox, which proves the address too.
     await accounts.markEmailVerified(accountId);
-    await signIn(request, accountId);
+    await startSession(request, accountId);
     return reply.code(204).send();
   });
 };
