@@ -17,6 +17,7 @@ import {
   parsePgn,
   parseTimeControl,
   pickRevengeTarget,
+  playerResult,
   scheduleRevenge,
   type SrsCard,
   parseUci,
@@ -30,8 +31,6 @@ import {
   type MistakeTarget,
   type ServerMessage,
   type TimeControl,
-  type GameOver,
-  type Side,
 } from '@sparring/shared';
 import type { z } from 'zod';
 import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
@@ -269,13 +268,6 @@ function chanceLog(
     truncate: (plies) => run(() => repo.truncate(sessionId, plies)),
   };
 }
-
-const playerResult = (over: GameOver, color: Side) =>
-  over.result === '1/2-1/2'
-    ? 'draw'
-    : (over.result === '1-0') === (color === 'white')
-      ? 'win'
-      : 'loss';
 
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
