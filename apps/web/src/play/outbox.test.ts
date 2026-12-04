@@ -1,7 +1,14 @@
 import type { OfflineGame } from '@sparring/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setDevice } from '../players/device.js';
-import { OUTBOX_KEY, flushOutbox, pendingOfflineGames, queueOfflineGame } from './outbox.js';
+import {
+  OUTBOX_KEY,
+  flushOutbox,
+  isQueued,
+  pendingOfflineGames,
+  queueOfflineGame,
+  subscribeOutbox,
+} from './outbox.js';
 
 const game = (id: string): OfflineGame => ({
   id,
@@ -60,5 +67,19 @@ describe('offline game outbox', () => {
     expect(pendingOfflineGames()).toBe(1);
     expect(await flushOutbox(vi.fn(async () => new Response('{}')))).toBe(1);
     expect(pendingOfflineGames()).toBe(0);
+  });
+
+  it('tells listeners when a game is queued and when it is sent', async () => {
+    setDevice({ username: 'bob', token: 'bob-token' });
+    const listener = vi.fn();
+    const stop = subscribeOutbox(listener);
+    queueOfflineGame(game(ids[0]!));
+    expect(isQueued(ids[0]!)).toBe(true);
+    await flushOutbox(vi.fn(async () => new Response('{}')));
+    expect(isQueued(ids[0]!)).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(2);
+    stop();
+    queueOfflineGame(game(ids[1]!));
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 });

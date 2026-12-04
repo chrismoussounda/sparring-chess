@@ -10,7 +10,7 @@ import { Chess } from 'chess.js';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { Board } from '../components/board/Board.js';
@@ -35,6 +35,7 @@ import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { clockTime, hasPlayerMove } from '../play/engineGame.js';
+import { isQueued, subscribeOutbox } from '../play/outbox.js';
 import { gameOverText } from '../play/gameOver.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
 import {
@@ -104,6 +105,7 @@ export function PlayPage() {
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
   const coach = useMemo(() => coachSettings(prefs, i18n.language), [prefs, i18n.language]);
   const gameId = state.game?.gameId;
+  const queued = useSyncExternalStore(subscribeOutbox, () => !!gameId && isQueued(gameId));
   useEffect(() => {
     if (gameId) actions.setCoach(coach);
   }, [gameId, coach, actions]);
@@ -329,7 +331,13 @@ export function PlayPage() {
             )}
           </p>
           {state.local && (!over || device) && (
-            <p className={localNote}>{over ? t('game.local.sendLater') : t('game.local.banner')}</p>
+            <p className={localNote}>
+              {!over
+                ? t('game.local.banner')
+                : queued
+                  ? t('game.local.sendLater')
+                  : t('game.local.sent')}
+            </p>
           )}
           {checking && (
             <BlunderCheck

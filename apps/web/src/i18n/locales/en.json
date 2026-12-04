@@ -185,6 +185,7 @@
       "dialog": "No connection to Sparring. The game will be played against Stockfish in your browser: no coach, no human-like opponent, no revenge and no scouted opponents. It is sent for review once you are back online.",
       "banner": "Offline game: Stockfish plays in your browser. The coach comes back once you are online.",
       "sendLater": "This game is kept on this device and sent to Sparring for review as soon as the server can be reached.",
+      "sent": "This game reached Sparring: its review is in your games list.",
       "needsServer": "This game needs the server. Start a normal game, or try again once you are back online."
     },
     "over": {

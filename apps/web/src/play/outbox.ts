@@ -15,12 +15,24 @@ function readOutbox(): OfflineGame[] {
   }
 }
 
+const listeners = new Set<() => void>();
+
 function writeOutbox(games: OfflineGame[]) {
   writeStorage(OUTBOX_KEY, JSON.stringify(games));
+  for (const listener of listeners) listener();
 }
 
 export function pendingOfflineGames(): number {
   return readOutbox().length;
+}
+
+export function isQueued(id: string): boolean {
+  return readOutbox().some((g) => g.id === id);
+}
+
+export function subscribeOutbox(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
 /** Keeps a finished offline game to send later; only a known player has somewhere to send it. */
