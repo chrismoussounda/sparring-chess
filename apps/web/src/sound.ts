@@ -122,12 +122,23 @@ function playFile(set: SoundSet, name: keyof typeof FILES, volume: number, delay
   });
 }
 
-/** Fetches the chosen set ahead of the first move, so that one is not silent or late. */
+const FIRST = new Set<string>([FILES.move, FILES.capture]);
+
+/**
+ * Fetches the chosen set ahead of the first move, so that one is not silent or late.
+ * Only the move sounds load at once: the rest would compete with the page's code on a slow line.
+ */
 export function preloadSounds() {
+  const prefs = getPrefs();
   const context = audioContext();
-  if (!context) return;
-  const set = soundSet(getPrefs().soundSet);
-  for (const file of new Set(Object.values(FILES))) void buffer(context, url(set, file));
+  if (!context || !prefs.sound) return;
+  const set = soundSet(prefs.soundSet);
+  const files = [...new Set<string>(Object.values(FILES))];
+  const load = (list: string[]) => list.forEach((file) => void buffer(context, url(set, file)));
+  load(files.filter((file) => FIRST.has(file)));
+  const rest = () => load(files.filter((file) => !FIRST.has(file)));
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(rest, { timeout: 5000 });
+  else setTimeout(rest, 2000);
 }
 
 /** `vibrate` is off for the settings samples: a slider would buzz at every step. */
