@@ -7,12 +7,14 @@ import { ANIMATION_SPEEDS, animationSpeed, COORDINATES, coordinates } from '../b
 import { useDevice } from '../players/device.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import {
-  BOARD_THEMES,
+  BOARD_THEME_NAMES,
+  boardBackground,
   boardTheme,
   PIECE_SETS,
   pieceSet,
   pieceUrl,
   type BoardTheme,
+  type PieceSet,
 } from '../themes.js';
 import { setStreakRule, usePlan } from '../training/usePlan.js';
 import { BLINDFOLDS, effectiveBlindfold } from '../voice/blindfold.js';
@@ -35,6 +37,35 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h3 className="text-sm font-semibold">{title}</h3>
       {children}
     </section>
+  );
+}
+
+const BACK_RANK = [
+  'rook',
+  'knight',
+  'bishop',
+  'queen',
+  'king',
+  'bishop',
+  'knight',
+  'rook',
+] as const;
+
+/** Two back ranks on the chosen squares, so a board and a piece set can be judged together. */
+function BoardPreview({ theme, pieces }: { theme: BoardTheme; pieces: PieceSet }) {
+  return (
+    <div
+      className="grid grid-cols-8 overflow-hidden rounded-sm"
+      style={{ background: boardBackground(theme, 8, 2) }}
+      aria-hidden
+      data-testid="board-preview"
+    >
+      {(['black', 'white'] as const).flatMap((color) =>
+        BACK_RANK.map((role, i) => (
+          <img key={`${color}${i}`} src={pieceUrl(pieces, color, role)} alt="" className="w-full" />
+        )),
+      )}
+    </div>
   );
 }
 
@@ -100,8 +131,9 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
             </Section>
 
             <Section title={t('settings.board')}>
-              <div className="grid grid-cols-5 gap-2">
-                {(Object.keys(BOARD_THEMES) as BoardTheme[]).map((name) => (
+              <BoardPreview theme={theme} pieces={pieces} />
+              <div className="grid grid-cols-6 gap-1">
+                {BOARD_THEME_NAMES.map((name) => (
                   <button
                     key={name}
                     type="button"
@@ -110,21 +142,10 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
                     onClick={() => setPrefs({ boardTheme: name })}
                   >
                     <span
-                      className="grid size-10 grid-cols-2 overflow-hidden rounded-sm"
+                      className="size-10 rounded-sm"
+                      style={{ background: boardBackground(name, 2, 2) }}
                       aria-hidden
-                    >
-                      {[0, 1, 2, 3].map((i) => (
-                        <span
-                          key={i}
-                          style={{
-                            background:
-                              i === 0 || i === 3
-                                ? BOARD_THEMES[name].light
-                                : BOARD_THEMES[name].dark,
-                          }}
-                        />
-                      ))}
-                    </span>
+                    />
                     {t(`settings.boardThemes.${name}`)}
                   </button>
                 ))}
@@ -176,7 +197,11 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
                     aria-pressed={pieces === name}
                     onClick={() => setPrefs({ pieceSet: name })}
                   >
-                    <span className="flex" aria-hidden>
+                    <span
+                      className="flex overflow-hidden rounded-sm"
+                      style={{ background: boardBackground(theme, 2, 1) }}
+                      aria-hidden
+                    >
                       <img src={pieceUrl(name, 'white', 'knight')} alt="" className="size-9" />
                       <img src={pieceUrl(name, 'black', 'queen')} alt="" className="size-9" />
                     </span>

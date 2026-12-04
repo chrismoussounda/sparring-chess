@@ -43,6 +43,14 @@ export default defineConfig({
         // The lite engine's WASM files are about 1.8 MB each.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api\//],
+        // Board images are only fetched once picked, then kept for offline use.
+        runtimeCaching: [
+          {
+            urlPattern: /\/board\/[\w-]+\.jpg$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'boards', expiration: { maxEntries: 8 } },
+          },
+        ],
       },
     }),
   ],

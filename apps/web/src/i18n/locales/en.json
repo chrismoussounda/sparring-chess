@@ -253,7 +253,13 @@
       "blue": "Blue",
       "green": "Green",
       "grey": "Grey",
-      "purple": "Purple"
+      "purple": "Purple",
+      "wood": "Wood",
+      "walnut": "Walnut",
+      "maple": "Maple",
+      "marble": "Marble",
+      "blueMarble": "Blue marble",
+      "metal": "Metal"
     },
     "coordinates": "Coordinates",
     "coordinateModes": {

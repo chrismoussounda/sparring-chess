@@ -6,7 +6,21 @@ export const BOARD_THEMES = {
   purple: { light: '#e3dcef', dark: '#9b88b8' },
 } as const;
 
-export type BoardTheme = keyof typeof BOARD_THEMES;
+export const BOARD_TEXTURES = {
+  wood: 'wood.jpg',
+  walnut: 'walnut.jpg',
+  maple: 'maple.jpg',
+  marble: 'marble.jpg',
+  blueMarble: 'blue-marble.jpg',
+  metal: 'metal.jpg',
+} as const;
+
+export type BoardTheme = keyof typeof BOARD_THEMES | keyof typeof BOARD_TEXTURES;
+
+export const BOARD_THEME_NAMES = [
+  ...Object.keys(BOARD_THEMES),
+  ...Object.keys(BOARD_TEXTURES),
+] as BoardTheme[];
 
 export const PIECE_SETS = [
   'cburnett',
@@ -25,7 +39,9 @@ export const DEFAULT_PIECE_SET: PieceSet = 'cburnett';
 const ROLES = { king: 'K', queen: 'Q', rook: 'R', bishop: 'B', knight: 'N', pawn: 'P' } as const;
 
 export function boardTheme(name: string): BoardTheme {
-  return name in BOARD_THEMES ? (name as BoardTheme) : 'brown';
+  return Object.hasOwn(BOARD_THEMES, name) || Object.hasOwn(BOARD_TEXTURES, name)
+    ? (name as BoardTheme)
+    : 'brown';
 }
 
 export function pieceSet(name: string): PieceSet {
@@ -49,8 +65,16 @@ export function pieceCss(set: PieceSet): string {
     .join('\n');
 }
 
-/** Board squares drawn by CSS: one conic tile covers a 2×2 block starting with a light top-left square. */
-export function boardBackground(theme: BoardTheme): string {
-  const { light, dark } = BOARD_THEMES[theme];
-  return `repeating-conic-gradient(${dark} 0 25%, ${light} 0 50%) 0 0 / 25% 25%`;
+/**
+ * The board's squares as a CSS background, showing only the top-left `files` × `ranks` squares
+ * (the whole board by default). Flat boards repeat one conic tile per 2×2 block, light square
+ * first; textures are 8×8 images that also start with a light square.
+ */
+export function boardBackground(theme: BoardTheme, files = 8, ranks = 8): string {
+  if (Object.hasOwn(BOARD_TEXTURES, theme)) {
+    const file = BOARD_TEXTURES[theme as keyof typeof BOARD_TEXTURES];
+    return `url(${import.meta.env.BASE_URL}board/${file}) 0 0 / ${800 / files}% ${800 / ranks}%`;
+  }
+  const { light, dark } = BOARD_THEMES[theme as keyof typeof BOARD_THEMES];
+  return `repeating-conic-gradient(${dark} 0 25%, ${light} 0 50%) 0 0 / ${200 / files}% ${200 / ranks}%`;
 }

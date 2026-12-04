@@ -139,6 +139,7 @@ infra/          Docker Compose and deployment files
 | Stockfish 19 WASM (`stockfish` npm package) | The Stockfish developers, Nathan Rugg                             | GPL-3.0           |
 | Maia-3 models                               | [CSSLab](https://github.com/CSSLab/maia3)                         | AGPL-3.0          |
 | Sounds (`apps/web/public/sound`)            | [Lichess](https://github.com/lichess-org/lila)                    | AGPL-3.0-or-later |
+| Board images (`apps/web/public/board`)      | The lila authors and [pirouetti](https://lichess.org/@/pirouetti) | AGPL-3.0-or-later |
 | cburnett pieces                             | [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) | GPL-2.0-or-later  |
 | merida pieces                               | Armando Hernandez Marroquin                                       | GPL-2.0-or-later  |
 | chessnut pieces                             | [Alexis Luengas](https://github.com/LexLuengas/chessnut-pieces)   | Apache-2.0        |
@@ -146,7 +147,7 @@ infra/          Docker Compose and deployment files
 | pixel pieces                                | therealqtpi                                                       | AGPL-3.0-or-later |
 | mpchess pieces                              | [Maxime Chupin](https://github.com/chupinmaxime)                  | GPL-3.0-or-later  |
 
-Piece sets and sounds come from the [Lichess repository](https://github.com/lichess-org/lila/blob/master/COPYING.md).
+Piece sets, board images and sounds come from the [Lichess repository](https://github.com/lichess-org/lila/blob/master/COPYING.md).
 
 ## License
 
