@@ -54,6 +54,7 @@ import { playSound } from '../sound.js';
 import { Suggestions } from '../components/Suggestions.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
+import { useBlindfold } from '../voice/blindfold.js';
 import type { VoiceCommands } from '../voice/voiceBoard.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
@@ -95,6 +96,7 @@ export function PlayPage() {
   const [hintCounter, setHintCounter] = useState(initialHints);
   const [routine, setRoutine] = useState<(RoutineStart & { source: ThinkingSource }) | null>(null);
   const prefs = usePrefs();
+  const blindfold = useBlindfold();
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
   const coach = useMemo(() => coachSettings(prefs, i18n.language), [prefs, i18n.language]);
   const gameId = state.game?.gameId;
@@ -278,6 +280,8 @@ export function PlayPage() {
                 onMove={play}
                 voiceCommands={voiceCommands}
                 handsFree={!over}
+                player={color}
+                blindfold={over ? 'off' : blindfold}
               />
               {promotion && (
                 <PromotionDialog

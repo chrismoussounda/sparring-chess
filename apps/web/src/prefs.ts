@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { readStorage, writeStorage } from './storage.js';
+import type { Blindfold } from './voice/blindfold.js';
 
 export interface Prefs {
   /** Show the evaluation bar while a game is in progress. */
@@ -18,6 +19,8 @@ export interface Prefs {
   micOnline: boolean;
   /** In games, the microphone listens on the player's turn without a tap. */
   handsFree: boolean;
+  /** In games, the pieces or the whole board are hidden until the game ends. */
+  blindfold: Blindfold;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -34,6 +37,7 @@ export const DEFAULT_PREFS: Prefs = {
   mic: true,
   micOnline: false,
   handsFree: false,
+  blindfold: 'off',
 };
 
 const STORAGE_KEY = 'sparring.prefs';

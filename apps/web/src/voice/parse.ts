@@ -369,13 +369,74 @@ const COMMANDS: Record<Language, [VoiceCommand, RegExp][]> = {
 };
 
 const WHERE: Record<Language, RegExp> = {
-  en: /^where (is|are) (my|the|his|her|their|your|white s|black s|whites|blacks) (\w+)$/,
-  fr: /^ou (est|sont) (mon|ma|mes|le|la|les|son|sa|ses) (\w+)$/,
+  en: /^where (?:is|are|s) (?:the )?(.+)$/,
+  fr: /^ou (?:est|sont|se trouve(?:nt)?) (.+)$/,
+};
+
+/** Whose pieces a "where" question asks about; `any` is both sides. */
+export type Whose = 'mine' | 'theirs' | 'white' | 'black' | 'any';
+
+// Words around the piece that say whose it is; "your" is the opponent the player speaks to.
+const OWNERS: Record<Language, Record<string, Whose | null>> = {
+  en: {
+    my: 'mine',
+    your: 'theirs',
+    his: 'theirs',
+    her: 'theirs',
+    their: 'theirs',
+    opponent: 'theirs',
+    opponents: 'theirs',
+    white: 'white',
+    whites: 'white',
+    black: 'black',
+    blacks: 'black',
+    s: null,
+  },
+  fr: {
+    mon: 'mine',
+    ma: 'mine',
+    mes: 'mine',
+    ton: 'theirs',
+    ta: 'theirs',
+    tes: 'theirs',
+    son: 'theirs',
+    sa: 'theirs',
+    ses: 'theirs',
+    adverse: 'theirs',
+    adverses: 'theirs',
+    adversaire: 'theirs',
+    blanc: 'white',
+    blanche: 'white',
+    blancs: 'white',
+    blanches: 'white',
+    noir: 'black',
+    noire: 'black',
+    noirs: 'black',
+    noires: 'black',
+    le: null,
+    la: null,
+    les: null,
+    de: null,
+    l: null,
+  },
 };
 
 export type ParsedCommand =
   | { command: Exclude<VoiceCommand, 'where'> }
-  | { command: 'where'; piece: PieceSymbol; own: boolean };
+  | { command: 'where'; piece: PieceSymbol; whose: Whose };
+
+function parseWhere(text: string, lang: Language): ParsedCommand | null {
+  const match = WHERE[lang].exec(text);
+  if (!match) return null;
+  let piece: PieceSymbol | undefined;
+  let whose: Whose = 'any';
+  for (const word of match[1]!.split(' ')) {
+    if (word in PIECES[lang] && !piece) piece = PIECES[lang][word];
+    else if (word in OWNERS[lang]) whose = OWNERS[lang][word] ?? whose;
+    else return null;
+  }
+  return piece ? { command: 'where', piece, whose } : null;
+}
 
 const plain = (transcript: string) =>
   transcript
@@ -388,13 +449,8 @@ const plain = (transcript: string) =>
 /** A spoken command, tried before moves so "take back" is never read as a move. */
 export function parseVoiceCommand(transcript: string, lang: Language): ParsedCommand | null {
   const text = plain(transcript);
-  const where = WHERE[lang].exec(text);
-  if (where) {
-    const piece = PIECES[lang][where[3]!];
-    if (!piece) return null;
-    const own = /^(my|mon|ma|mes)$/.test(where[2]!);
-    return { command: 'where', piece, own };
-  }
+  const where = parseWhere(text, lang);
+  if (where) return where;
   for (const [command, pattern] of COMMANDS[lang]) {
     if (pattern.test(text)) return { command } as ParsedCommand;
   }

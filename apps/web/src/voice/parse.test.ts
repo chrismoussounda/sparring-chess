@@ -119,31 +119,38 @@ describe('parseVoiceCommand', () => {
   });
 
   it('reads where-is questions with the piece and whose it is', () => {
-    expect(parseVoiceCommand('where is my queen', 'en')).toEqual({
-      command: 'where',
-      piece: 'q',
-      own: true,
-    });
-    expect(parseVoiceCommand('where are the knights?', 'en')).toEqual({
-      command: 'where',
-      piece: 'n',
-      own: false,
-    });
-    expect(parseVoiceCommand('Où est ma dame ?', 'fr')).toEqual({
-      command: 'where',
-      piece: 'q',
-      own: true,
-    });
-    expect(parseVoiceCommand('où sont les fous', 'fr')).toEqual({
-      command: 'where',
-      piece: 'b',
-      own: false,
-    });
+    const where = (text: string, lang: 'en' | 'fr') => {
+      const parsed = parseVoiceCommand(text, lang);
+      return parsed?.command === 'where' ? [parsed.piece, parsed.whose] : parsed;
+    };
+    expect(where('where is my queen', 'en')).toEqual(['q', 'mine']);
+    expect(where("Where's my king?", 'en')).toEqual(['k', 'mine']);
+    expect(where('where are the knights?', 'en')).toEqual(['n', 'any']);
+    expect(where("where are my opponent's rooks", 'en')).toEqual(['r', 'theirs']);
+    expect(where('where is your bishop', 'en')).toEqual(['b', 'theirs']);
+    expect(where('Where is the white queen?', 'en')).toEqual(['q', 'white']);
+    expect(where("where are black's pawns", 'en')).toEqual(['p', 'black']);
+    expect(where('Où est ma dame ?', 'fr')).toEqual(['q', 'mine']);
+    expect(where('où sont mes tours', 'fr')).toEqual(['r', 'mine']);
+    expect(where('où sont les fous', 'fr')).toEqual(['b', 'any']);
+    expect(where('où est la dame adverse', 'fr')).toEqual(['q', 'theirs']);
+    expect(where('Où est la dame de l’adversaire ?', 'fr')).toEqual(['q', 'theirs']);
+    expect(where('où est ton cavalier', 'fr')).toEqual(['n', 'theirs']);
+    expect(where('où sont les pions noirs', 'fr')).toEqual(['p', 'black']);
+    expect(where('où se trouve le roi blanc', 'fr')).toEqual(['k', 'white']);
+  });
+
+  it('reads position requests', () => {
+    expect(parseVoiceCommand('Position', 'en')).toEqual({ command: 'position' });
+    expect(parseVoiceCommand('read the position', 'en')).toEqual({ command: 'position' });
+    expect(parseVoiceCommand('Quelle est la position ?', 'fr')).toEqual({ command: 'position' });
   });
 
   it('leaves moves and unknown phrases alone', () => {
     expect(parseVoiceCommand('knight f3', 'en')).toBeNull();
     expect(parseVoiceCommand('where is the bathroom', 'en')).toBeNull();
+    expect(parseVoiceCommand('where is my queen going', 'en')).toBeNull();
+    expect(parseVoiceCommand('où est le problème', 'fr')).toBeNull();
   });
 });
 

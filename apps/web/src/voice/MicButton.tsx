@@ -6,6 +6,7 @@ import { button, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { getPrefs, setPrefs, usePrefs } from '../prefs.js';
 import { activeAsker, setListeningForQuestion, setQuestionListener, type Ask } from './asker.js';
+import { positionAnswer, whereAnswer } from './blindfold.js';
 import { afterHandsFree } from './handsFree.js';
 import { movePhrases, readHeard } from './heard.js';
 import {
@@ -26,7 +27,7 @@ import {
   type RecognitionCtor,
 } from './recognition.js';
 import { playTone } from './tones.js';
-import { repeatSpeech, stopSpeaking, useSpeaking } from './useSpeech.js';
+import { repeatSpeech, speak, stopSpeaking, useSpeaking } from './useSpeech.js';
 import { activeVoiceBoard, useActiveVoiceBoard } from './voiceBoard.js';
 
 const recognizer = recognitionCtor();
@@ -128,7 +129,15 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
     } else if (command.command === 'repeat') {
       if (!repeatSpeech()) setMessage(t('voice.mic.nothingToRepeat'));
     } else if (command.command === 'where' || command.command === 'position') {
-      setMessage(t('voice.mic.notYet'));
+      if (!current) return;
+      playTone('heard');
+      const answer =
+        command.command === 'where'
+          ? whereAnswer(t, lang, current.fen, command.piece, command.whose, current.color)
+          : positionAnswer(t, lang, current.fen);
+      setMessage(answer);
+      // The player asked, so it is read even with the coach voice off.
+      speak(answer, { lang, channel: 'blindfold' }, true);
     } else {
       const action = current?.commands[command.command];
       if (!action) {
@@ -331,7 +340,8 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
 
   useEffect(() => {
     if (!message) return;
-    const timer = setTimeout(() => setMessage(null), 6000);
+    // Long enough to read the whole position.
+    const timer = setTimeout(() => setMessage(null), Math.max(6000, message.length * 70));
     return () => clearTimeout(timer);
   }, [message]);
 

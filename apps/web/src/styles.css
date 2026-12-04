@@ -28,6 +28,11 @@ html {
   padding-top: 1px;
 }
 
+/* Blindfold: the squares still take taps and drags, only the pieces are invisible. */
+.blindfold-pieces piece {
+  visibility: hidden;
+}
+
 .board-skin coords.files coord {
   padding-right: 3px;
   text-align: right;

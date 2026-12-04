@@ -13,6 +13,7 @@ import {
   type BoardTheme,
 } from '../themes.js';
 import { setStreakRule, usePlan } from '../training/usePlan.js';
+import { BLINDFOLDS, effectiveBlindfold } from '../voice/blindfold.js';
 import { recognitionCtor } from '../voice/recognition.js';
 import {
   speak,
@@ -285,7 +286,41 @@ function VoiceSection() {
           )}
         </>
       )}
+      <BlindfoldChoice />
     </Section>
+  );
+}
+
+function BlindfoldChoice() {
+  const { t } = useTranslation();
+  const prefs = usePrefs();
+  // Covering the board leaves only the voice to play with.
+  const options = BLINDFOLDS.filter(
+    (option) => option !== 'board' || effectiveBlindfold('board', prefs.mic) === 'board',
+  );
+  const chosen = effectiveBlindfold(prefs.blindfold, prefs.mic);
+  return (
+    <div role="group" aria-labelledby="blindfold-label" className="flex flex-col gap-2">
+      <p id="blindfold-label" className="text-sm">
+        {t('voice.blind.setting')}
+      </p>
+      <div className={`grid gap-2 ${options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={choice}
+            aria-pressed={chosen === option}
+            onClick={() => setPrefs({ blindfold: option })}
+          >
+            {t(`voice.blind.choices.${option}`)}
+          </button>
+        ))}
+      </div>
+      {prefs.mic && recognitionCtor() && (
+        <p className="text-xs text-stone-500">{t('voice.blind.help')}</p>
+      )}
+    </div>
   );
 }
 

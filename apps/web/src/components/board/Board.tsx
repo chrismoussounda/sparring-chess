@@ -6,8 +6,10 @@ import type { Config } from 'chessground/config';
 import type { DrawShape } from 'chessground/draw';
 import type { Dests, Key } from 'chessground/types';
 import { useEffect, useRef, type CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
 import { usePrefs } from '../../prefs.js';
 import { boardBackground, boardTheme, pieceCss, pieceSet } from '../../themes.js';
+import type { Blindfold } from '../../voice/blindfold.js';
 import { useVoiceBoard, type VoiceCommands } from '../../voice/voiceBoard.js';
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
@@ -29,6 +31,9 @@ export interface BoardProps {
   onSelect?: (square: string) => void;
   voiceCommands?: VoiceCommands;
   handsFree?: boolean;
+  /** The player's side when it is not the one at the bottom (a flipped game board). */
+  player?: Side;
+  blindfold?: Blindfold;
 }
 
 const NO_COMMANDS: VoiceCommands = {};
@@ -46,7 +51,10 @@ export function Board({
   onSelect,
   voiceCommands = NO_COMMANDS,
   handsFree = false,
+  player,
+  blindfold = 'off',
 }: BoardProps) {
+  const { t } = useTranslation();
   const element = useRef<HTMLDivElement>(null);
   const api = useRef<Api>(null);
   const onMoveRef = useRef(onMove);
@@ -106,6 +114,7 @@ export function Board({
   useVoiceBoard(
     {
       fen,
+      color: player ?? (movable === 'both' ? turn : orientation),
       movable: movable === 'both' || movable === turn,
       dests,
       onMove: (from, to, promotion) => onMoveRef.current(from, to, promotion),
@@ -123,7 +132,28 @@ export function Board({
       style={{ '--board-bg': boardBackground(boardTheme(prefs.boardTheme)) } as CSSProperties}
     >
       <style>{pieceCss(pieces)}</style>
-      <div ref={element} className="aspect-square w-full" />
+      {/* Not on the board element: chessground keeps its own classes there. */}
+      <div className={`relative ${blindfold === 'pieces' ? 'blindfold-pieces' : ''}`}>
+        <div ref={element} inert={blindfold === 'board'} className="aspect-square w-full" />
+        {blindfold === 'board' && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-stone-800 p-6 text-center text-stone-50">
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              className="size-10 text-stone-400"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M2 12s4-7 10-7c2 0 3.8.8 5.3 1.8M22 12s-4 7-10 7c-2 0-3.8-.8-5.3-1.8M3 3l18 18" />
+            </svg>
+            <p className="text-lg font-semibold">{t('voice.blind.cover')}</p>
+            <p className="max-w-xs text-sm text-stone-300">{t('voice.blind.coverText')}</p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

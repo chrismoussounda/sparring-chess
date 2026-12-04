@@ -1,3 +1,4 @@
+import type { Side } from '@sparring/shared';
 import type { PieceSymbol } from 'chess.js';
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 
@@ -6,6 +7,8 @@ export type VoiceCommands = Partial<Record<'hint' | 'takeback' | 'flip' | 'resig
 
 export interface VoiceBoard {
   fen: string;
+  /** The player's side, for "my" in spoken questions. */
+  color: Side;
   /** False while the player cannot move (the opponent's turn, a finished step). */
   movable: boolean;
   dests: ReadonlyMap<string, readonly string[]>;
