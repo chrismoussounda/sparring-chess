@@ -87,8 +87,10 @@ export class GameLink {
     this.deps.dispatch({ type: 'starting' });
     this.lastStart = start;
     const online = this.deps.online?.() ?? true;
-    if (this.connection !== 'open' && (this.failedSinceOpen || !online)) this.startLocal(start);
-    else this.ws.send(start);
+    if (this.connection !== 'open' && (this.failedSinceOpen || !online))
+      return this.startLocal(start);
+    this.ws.send(start);
+    if (this.connection !== 'open') this.armHandover();
   }
 
   send(message: ClientMessage) {

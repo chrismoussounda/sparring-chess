@@ -150,6 +150,16 @@ describe('GameLink', () => {
     expect(state()).toMatchObject({ local: true, starting: false });
   });
 
+  it('starts in the browser when the socket is still connecting after the handover delay', () => {
+    const { link, handlers, sent, state } = setup();
+    handlers.onStatus('connecting');
+    vi.advanceTimersByTime(HANDOVER_MS);
+    link.start(start);
+    expect(sent).toEqual([start]);
+    vi.advanceTimersByTime(HANDOVER_MS);
+    expect(state()).toMatchObject({ local: true, starting: false });
+  });
+
   it('carries on a browser game after a reload', () => {
     const first = setup();
     first.handlers.onStatus('closed');
