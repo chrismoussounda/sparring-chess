@@ -2,6 +2,7 @@ import { SUPPORTED_LANGUAGES, type RepertoireDue } from '@sparring/shared';
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { useAccount } from '../account/useAccount.js';
 import { fetchHealth } from '../api.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { UsernameForm } from '../components/UsernameForm.js';
@@ -41,6 +42,7 @@ function useServerState(): ServerState {
 
 export function HomePage() {
   const device = useDevice();
+  useAccount();
   return device ? <Dashboard username={device.username} /> : <Landing />;
 }
 
@@ -60,6 +62,9 @@ function Landing() {
       <Link to="/board" className="text-sm underline underline-offset-4">
         {t('home.board')}
       </Link>
+      <Link to="/account" className="text-sm underline underline-offset-4">
+        {t('home.signIn')}
+      </Link>
       <HomeFooter />
     </main>
   );
@@ -67,6 +72,7 @@ function Landing() {
 
 function Dashboard({ username }: { username: string }) {
   const { t } = useTranslation();
+  const { account } = useAccount();
   const { plan, failed } = usePlan(true);
   const due = useDue();
   return (
@@ -102,6 +108,11 @@ function Dashboard({ username }: { username: string }) {
         </Link>
       </nav>
       <HomeDrills due={due} />
+      {account !== undefined && (
+        <Link to="/account" className={`${button} text-center`}>
+          {account ? t('home.account') : t('home.saveData')}
+        </Link>
+      )}
       <Link to="/play" className={`${primaryButton} text-center`}>
         {t('home.play')}
       </Link>

@@ -40,7 +40,8 @@ export function errorKey(error: unknown, keys: ErrorKeys): string {
 }
 
 const OAUTH_ERRORS = ['expired', 'cancelled', 'failed', 'taken'] as const;
-const PROVIDERS: readonly string[] = ['google', 'lichess'] satisfies Provider[];
+export const PROVIDER_NAMES: Record<Provider, string> = { google: 'Google', lichess: 'Lichess' };
+const PROVIDERS: readonly string[] = Object.keys(PROVIDER_NAMES);
 
 export interface AccountSearch {
   signedIn?: Provider;
