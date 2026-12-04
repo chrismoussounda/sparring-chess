@@ -1,0 +1,62 @@
+import {
+  pickLanguage,
+  type AccountView,
+  type ChesscomCode,
+  type PlayerView,
+} from '@sparring/shared';
+import { API_BASE } from '../api.js';
+import { ApiError, apiFetch } from '../players/api.js';
+
+export type Provider = 'google' | 'lichess';
+
+const language = (lng: string) => pickLanguage([lng]);
+const post = <T>(path: string, body?: object) =>
+  apiFetch<T>(path, { method: 'POST', ...(body && { body: JSON.stringify(body) }) });
+const playerPath = (username: string) => `/account/players/${encodeURIComponent(username)}`;
+
+/** The signed-in account, or null when this browser has no session. */
+export async function fetchAccount(): Promise<AccountView | null> {
+  try {
+    return await apiFetch<AccountView>('/account');
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
+export const signUp = async (email: string, password: string, lng: string) =>
+  (await post<AccountView>('/account/signup', { email, password, language: language(lng) }))!;
+
+export const signIn = async (email: string, password: string) =>
+  (await post<AccountView>('/account/signin', { email, password }))!;
+
+export const signOut = () => post('/account/signout');
+
+export const deleteAccount = () => apiFetch('/account', { method: 'DELETE' });
+
+export const verifyEmail = (token: string) => post('/account/verify', { token });
+
+export const resendVerification = (lng: string) =>
+  post('/account/verify/resend', { language: language(lng) });
+
+export const requestReset = (email: string, lng: string) =>
+  post('/account/reset/request', { email, language: language(lng) });
+
+export const resetPassword = (token: string, password: string) =>
+  post('/account/reset', { token, password });
+
+export const fetchProviders = async () => (await apiFetch<Provider[]>('/account/providers'))!;
+
+/** A full page load: the provider sends the browser back to `/account`. */
+export const providerStartUrl = (provider: Provider) => `${API_BASE}/account/${provider}/start`;
+
+export const requestChesscomCode = async (username: string) =>
+  (await post<ChesscomCode>(`${playerPath(username)}/code`))!;
+
+export const verifyChesscom = (username: string) => post(`${playerPath(username)}/verify`);
+
+export const setLichessUsername = async (username: string, lichessUsername: string) =>
+  (await apiFetch<PlayerView>(`/players/${encodeURIComponent(username)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ lichessUsername }),
+  }))!;

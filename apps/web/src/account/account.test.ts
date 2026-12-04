@@ -1,0 +1,87 @@
+import type { AccountView } from '@sparring/shared';
+import { describe, expect, it } from 'vitest';
+import { ApiError } from '../players/api.js';
+import {
+  CLAIM_ERRORS,
+  deviceAfterSignOut,
+  deviceForAccount,
+  errorKey,
+  oauthNotice,
+  parseAccountSearch,
+  SIGN_IN_ERRORS,
+} from './account.js';
+
+const account = (players: string[]): AccountView => ({
+  email: 'chris@example.com',
+  emailVerified: true,
+  hasPassword: true,
+  google: false,
+  lichess: null,
+  players,
+});
+
+describe('deviceForAccount', () => {
+  it("gives a browser without a player the account's first one, without a token", () => {
+    expect(deviceForAccount(account(['mchris105', 'other']), null)).toEqual({
+      username: 'mchris105',
+      token: null,
+    });
+  });
+
+  it('keeps the device it has, and has nothing to give without an account or players', () => {
+    const device = { username: 'other', token: 'abc' };
+    expect(deviceForAccount(account(['mchris105']), device)).toBe(device);
+    expect(deviceForAccount(account([]), null)).toBeNull();
+    expect(deviceForAccount(null, null)).toBeNull();
+  });
+});
+
+describe('deviceAfterSignOut', () => {
+  it('forgets a device that only had the session', () => {
+    const own = { username: 'mchris105', token: 'abc' };
+    expect(deviceAfterSignOut(own)).toBe(own);
+    expect(deviceAfterSignOut({ username: 'mchris105', token: null })).toBeNull();
+    expect(deviceAfterSignOut(null)).toBeNull();
+  });
+});
+
+describe('errorKey', () => {
+  it('maps the status to its message, with rate limits and the rest as fallbacks', () => {
+    expect(errorKey(new ApiError(401), SIGN_IN_ERRORS)).toBe('account.errors.wrongCredentials');
+    expect(errorKey(new ApiError(409), CLAIM_ERRORS)).toBe('account.errors.notYet');
+    expect(errorKey(new ApiError(410), CLAIM_ERRORS)).toBe('account.errors.codeExpired');
+    expect(errorKey(new ApiError(502), CLAIM_ERRORS)).toBe('account.errors.chesscomBusy');
+    expect(errorKey(new ApiError(429), SIGN_IN_ERRORS)).toBe('account.errors.busy');
+    expect(errorKey(new TypeError('Failed to fetch'), SIGN_IN_ERRORS)).toBe(
+      'account.errors.failed',
+    );
+  });
+});
+
+describe('provider callback', () => {
+  it('keeps only what the callback sends', () => {
+    expect(parseAccountSearch({ signedIn: 'google', linked: 'chess.com' })).toEqual({
+      signedIn: 'google',
+    });
+    expect(parseAccountSearch({ provider: 'lichess', error: 'cancelled' })).toEqual({
+      provider: 'lichess',
+      error: 'cancelled',
+    });
+    expect(parseAccountSearch({ provider: 'lichess', error: 'boom' })).toEqual({});
+    expect(parseAccountSearch({ error: 'taken' })).toEqual({});
+  });
+
+  it('turns it into a notice, the error first', () => {
+    expect(oauthNotice({ provider: 'lichess', error: 'taken', signedIn: 'google' })).toEqual({
+      key: 'account.oauth.taken',
+      provider: 'lichess',
+      ok: false,
+    });
+    expect(oauthNotice({ linked: 'google' })).toEqual({
+      key: 'account.oauth.linked',
+      provider: 'google',
+      ok: true,
+    });
+    expect(oauthNotice({})).toBeNull();
+  });
+});
