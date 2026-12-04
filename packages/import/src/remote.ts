@@ -30,12 +30,14 @@ async function get(fetchFn: Fetch, url: string, headers: Record<string, string> 
 export async function chesscomPlayer(
   fetchFn: Fetch,
   username: string,
-): Promise<{ username: string } | null> {
+): Promise<{ username: string; location: string | null } | null> {
   const response = await get(fetchFn, `https://api.chess.com/pub/player/${username}`);
   if (response.status === 404 || response.status === 410) return null;
   if (!response.ok) throw new Error(`chess.com answered ${response.status}`);
-  const body = z.object({ username: z.string() }).parse(await response.json());
-  return { username: body.username.toLowerCase() };
+  const body = z
+    .object({ username: z.string(), location: z.string().nullish() })
+    .parse(await response.json());
+  return { username: body.username.toLowerCase(), location: body.location ?? null };
 }
 
 export async function chesscomArchives(fetchFn: Fetch, username: string): Promise<string[]> {
