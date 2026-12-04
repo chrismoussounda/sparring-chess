@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { gameEndSound, moveBetween, playSound, soundForSan, soundSet } from './sound.js';
+import { gameEndSound, playSound, soundForSan, soundSet } from './sound.js';
+import { moveBetween } from './useMoveSound.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';

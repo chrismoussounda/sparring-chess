@@ -1,7 +1,7 @@
 import type { MoveExplanation } from '@sparring/shared';
 import type { TFunction } from 'i18next';
 import { motifName } from '../i18n/motifs.js';
-import { moveNumber } from './review.js';
+import { moveNumber } from './moveNumber.js';
 
 const REPLY_KINDS = new Set<MoveExplanation['kind']>(['mateAllowed', 'loses', 'allows']);
 

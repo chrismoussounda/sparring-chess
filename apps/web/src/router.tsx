@@ -1,7 +1,5 @@
 import {
-  endgameLesson,
   isPuzzleTheme,
-  isValidFen,
   SCOUT_SOURCES,
   type DrillMode,
   type PuzzleTheme,
@@ -47,7 +45,7 @@ const routeTree = rootRoute.addChildren([
       imitate?: string;
       opportunity?: 'on';
     } => ({
-      ...(typeof search.fen === 'string' && isValidFen(search.fen) && { fen: search.fen }),
+      ...(typeof search.fen === 'string' && { fen: search.fen }),
       ...(typeof search.revenge === 'string' &&
         /^(auto|[0-9a-f-]{36})$/.test(search.revenge) && { revenge: search.revenge }),
       ...(typeof search.pitfall === 'string' &&
@@ -157,12 +155,12 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/endgames',
     component: lazyRouteComponent(() => import('./routes/EndgamesPage.js'), 'EndgamesPage'),
-    validateSearch: (search: Record<string, unknown>): { lesson?: string; own?: string } =>
-      typeof search.lesson === 'string' && endgameLesson(search.lesson)
-        ? { lesson: search.lesson }
-        : typeof search.own === 'string' && /^[0-9a-f-]{36}$/.test(search.own)
-          ? { own: search.own }
-          : {},
+    validateSearch: (search: Record<string, unknown>): { lesson?: string; own?: string } => ({
+      ...(typeof search.lesson === 'string' &&
+        /^[a-z-]+$/.test(search.lesson) && { lesson: search.lesson }),
+      ...(typeof search.own === 'string' &&
+        /^[0-9a-f-]{36}$/.test(search.own) && { own: search.own }),
+    }),
   }),
 ]);
 

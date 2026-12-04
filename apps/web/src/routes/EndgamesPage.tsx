@@ -68,8 +68,8 @@ function useEndgames(listShown: boolean) {
 
 export function EndgamesPage() {
   const { lesson, own } = useSearch({ from: '/endgames' });
-  const data = useEndgames(!lesson && !own);
   const found = lesson ? endgameLesson(lesson) : undefined;
+  const data = useEndgames(!found && !own);
   if (found) return <LessonTrainer key={found.id} lesson={found} signedIn={data.signedIn} />;
   if (own) {
     const item = data.view?.own.find((o) => o.id === own);

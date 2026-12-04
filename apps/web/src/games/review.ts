@@ -39,6 +39,6 @@ export function scoreAt(game: GameDetail, ply: number): Score | null {
   return move.evalCp === null ? null : { cp: move.evalCp };
 }
 
-export const moveNumber = (ply: number) => `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '...'}`;
+export { moveNumber } from './moveNumber.js';
 
 export const sanOf = (fen: string, uci: string) => replay(fen, [uci]).moves[0]!.san;

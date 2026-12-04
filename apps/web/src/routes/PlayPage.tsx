@@ -1,6 +1,7 @@
 import {
   formatTimeControl,
   gameStatus,
+  isValidFen,
   resultOf,
   type GameSnapshot,
   type Side,
@@ -73,12 +74,13 @@ export function PlayPage() {
   const { t, i18n } = useTranslation();
   const { state, derived, actions } = useEngineGame();
   const {
-    fen: fromFen,
+    fen: linkFen,
     revenge: revengeLink,
     pitfall: pitfallLink,
     imitate: imitateLink,
     opportunity: opportunityLink,
   } = useSearch({ from: '/play' });
+  const fromFen = linkFen && isValidFen(linkFen) ? linkFen : undefined;
   const fromLink = !!(fromFen || revengeLink || pitfallLink || imitateLink || opportunityLink);
   const routerNavigate = useNavigate({ from: '/play' });
   const [settings, setSettings] = useState(() => {

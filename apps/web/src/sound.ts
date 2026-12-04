@@ -1,5 +1,4 @@
 import type { GameResult, RepertoireColor } from '@sparring/shared';
-import { Chess } from 'chess.js';
 import { audioContext } from './audio.js';
 import { getPrefs } from './prefs.js';
 
@@ -51,19 +50,6 @@ export function soundForSan(san: string): SoundName {
   if (san.includes('=')) return 'promotion';
   if (san.startsWith('O-O')) return 'castle';
   return san.includes('x') ? 'capture' : 'move';
-}
-
-/** The one legal move from `before` to `after`, or null (a jump, a takeback, a new position). */
-export function moveBetween(before: string, after: string): string | null {
-  const target = after.split(' ')[0];
-  try {
-    const chess = new Chess(before);
-    for (const move of chess.moves({ verbose: true }))
-      if (move.after.split(' ')[0] === target) return move.san;
-  } catch {
-    // Not a position chess.js accepts: no sound.
-  }
-  return null;
 }
 
 export function gameEndSound(result: GameResult, color: RepertoireColor): SoundName {
