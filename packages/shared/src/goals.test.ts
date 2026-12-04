@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  goalInputSchema,
-  goalProgress,
-  suggestGoals,
-  type GoalMetrics,
-  type SuggestionContext,
-} from './goals.js';
+import { goalInputSchema } from './goals.schema.js';
+import { goalProgress, suggestGoals, type GoalMetrics, type SuggestionContext } from './goals.js';
 import type { PlayerProfile } from './profile.js';
 
 const metrics = (over: Partial<GoalMetrics> = {}): GoalMetrics => ({

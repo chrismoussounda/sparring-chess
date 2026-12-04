@@ -4,10 +4,10 @@ import {
   invertCategory,
   pieceCount,
   tablebaseOutcome,
-  tablebaseQuerySchema,
   type TablebaseMove,
   type TablebasePosition,
 } from './tablebase.js';
+import { tablebaseQuerySchema } from './tablebase.schema.js';
 
 const move = (uci: string, over: Partial<TablebaseMove>): TablebaseMove => ({
   uci,

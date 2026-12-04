@@ -5,7 +5,8 @@ import type { GameRecord } from '../games/record.js';
 import { namedOpening } from '../games/sources.js';
 import { gameOverSchema, gameSnapshotSchema, type GameOver } from './protocol.js';
 import { MAX_RATING, MIN_RATING } from './strength.js';
-import { timeClassOfControl, timeControlSchema } from './time-control.js';
+import { timeClassOfControl } from './time-control.js';
+import { timeControlSchema } from './time-control.schema.js';
 
 const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
 

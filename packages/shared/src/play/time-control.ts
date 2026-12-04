@@ -1,14 +1,7 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 import { timeClassOf, type TimeClass } from '../games/record.js';
+import { timeControlSchema } from './time-control.schema.js';
 
-export const timeControlSchema = z.object({
-  initialMs: z
-    .number()
-    .int()
-    .min(60_000)
-    .max(180 * 60_000),
-  incrementMs: z.number().int().min(0).max(60_000),
-});
 /** null means untimed. */
 export type TimeControl = z.infer<typeof timeControlSchema> | null;
 

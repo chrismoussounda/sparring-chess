@@ -1,6 +1,3 @@
-import { z } from 'zod';
-import { isValidFen } from './chess/game.js';
-
 /** Lichess's tablebase serves up to 7 pieces; the local Syzygy files stop at 5. */
 export const TABLEBASE_MAX_PIECES = 7;
 export const LOCAL_TABLEBASE_MAX_PIECES = 5;
@@ -116,10 +113,3 @@ function compareMoves(a: TablebaseMove, b: TablebaseMove): number {
   // The local files give no distance outside mates, so a rook promotion can tie with the queen.
   return closer || Number(underpromotes(a)) - Number(underpromotes(b));
 }
-
-export const tablebaseQuerySchema = z.object({
-  fen: z
-    .string()
-    .refine(isValidFen, 'invalid FEN')
-    .refine((fen) => pieceCount(fen) <= TABLEBASE_MAX_PIECES, 'too many pieces'),
-});
