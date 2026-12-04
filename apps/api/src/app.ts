@@ -46,8 +46,24 @@ export interface AppDeps {
   endgames?: EndgamesDeps | null;
 }
 
+const SLOW_REQUEST_MS = 1000;
+
 export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}) {
   const app = Fastify(options);
+
+  app.addHook('onSend', async (_request, reply, payload) => {
+    reply.header('server-timing', `app;dur=${reply.elapsedTime.toFixed(1)}`);
+    reply.header('timing-allow-origin', deps.webOrigin);
+    return payload;
+  });
+  // Stands out among the per-request info lines, and still shows with LOG_LEVEL=warn.
+  app.addHook('onResponse', async (request, reply) => {
+    if (reply.elapsedTime < SLOW_REQUEST_MS) return;
+    request.log.warn(
+      { route: request.routeOptions.url, ms: Math.round(reply.elapsedTime) },
+      'slow request',
+    );
+  });
 
   await app.register(cors, {
     origin: deps.webOrigin,

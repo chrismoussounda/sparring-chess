@@ -29,6 +29,12 @@ describe('GET /health', () => {
     });
   });
 
+  it('says how long the server took', async () => {
+    const response = await getHealth({ database: up, redis: up, engine: up });
+    expect(response.headers['server-timing']).toMatch(/^app;dur=\d+\.\d$/);
+    expect(response.headers['timing-allow-origin']).toBe('http://localhost:5173');
+  });
+
   it('returns 503 and names the failing service', async () => {
     const response = await getHealth({ database: up, redis: down, engine: up });
     expect(response.statusCode).toBe(503);
