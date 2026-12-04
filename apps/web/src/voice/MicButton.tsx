@@ -209,7 +209,7 @@ export function MicButton() {
             <div
               role="group"
               aria-label={t('voice.mic.which')}
-              className="flex w-72 max-w-full flex-col gap-2 rounded-lg border border-stone-300 bg-stone-50 p-3 shadow-lg dark:border-stone-700 dark:bg-stone-900"
+              className="flex w-80 max-w-full flex-col gap-2 rounded-lg border border-stone-300 bg-stone-50 p-3 shadow-lg dark:border-stone-700 dark:bg-stone-900"
               onKeyDown={(e) => {
                 if (e.key === 'Escape') closeChoices();
               }}
@@ -237,7 +237,7 @@ export function MicButton() {
             <div
               role="group"
               aria-label={t('voice.mic.confirmResign')}
-              className="flex w-72 max-w-full flex-col gap-2 rounded-lg border border-red-300 bg-stone-50 p-3 shadow-lg dark:border-red-800 dark:bg-stone-900"
+              className="flex w-80 max-w-full flex-col gap-2 rounded-lg border border-red-300 bg-stone-50 p-3 shadow-lg dark:border-red-800 dark:bg-stone-900"
               onKeyDown={(e) => {
                 if (e.key === 'Escape') closeChoices();
               }}
@@ -259,7 +259,7 @@ export function MicButton() {
             </div>
           )}
           {message && !shownChoices && (
-            <p className="w-72 max-w-full rounded-lg bg-stone-900 px-3 py-2 text-sm text-stone-50 shadow-lg dark:bg-stone-100 dark:text-stone-900">
+            <p className="w-80 max-w-full rounded-lg bg-stone-900 px-3 py-2 text-sm text-stone-50 shadow-lg dark:bg-stone-100 dark:text-stone-900">
               {message}
             </p>
           )}
