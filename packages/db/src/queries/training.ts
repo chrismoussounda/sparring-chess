@@ -19,6 +19,8 @@ export interface BotGameRecord {
   revenge: boolean;
   opportunity: boolean;
   imitate: boolean;
+  /** Now when left out; a game played offline ended earlier. */
+  endedAt?: Date;
 }
 
 export interface ActivityRow {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Coach, CoachBudget, MemoryStore, type CoachModel } from '@sparring/coach';
 import type {
+  BotGameRecord,
   ChancePuzzleRow,
   GameDetailRow,
   GameListRow,
@@ -332,17 +333,30 @@ async function setup(coach: GamesDeps['coach'] = null, withLichess = false) {
     attemptsSince: async () => [],
     waiting: async () => ({ review: 0, unseen: chanceRows.length }),
   };
+  const botGames: { playerId: string; game: BotGameRecord }[] = [];
   const app = Fastify();
   await app.register(gamesRoutes, {
     games: games.repo,
     players,
     chances,
+    training: { recordBotGame: async (playerId, game) => void botGames.push({ playerId, game }) },
     lichess: withLichess ? lichess.repo : null,
     jobs: { analyse: async (id) => void analysed.push(id) },
     coach,
     now: () => NOW,
   });
-  return { app, games, analysed, bob, eve, conversion, chanceRows, chanceAttempts, lichess };
+  return {
+    app,
+    games,
+    analysed,
+    bob,
+    eve,
+    conversion,
+    chanceRows,
+    chanceAttempts,
+    lichess,
+    botGames,
+  };
 }
 
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
@@ -369,6 +383,77 @@ describe('POST /games', () => {
 
     const many = Array.from({ length: 501 }, () => OTB).join('\n\n');
     expect((await upload(auth('bob-token'), { pgn: many })).statusCode).toBe(413);
+  });
+});
+
+describe('POST /games/offline', () => {
+  const offline = {
+    id: '0b6c2f0e-4f7d-4f0e-9d0c-3f0f3b1f2a10',
+    color: 'white',
+    rating: 1200,
+    timeControl: { initialMs: 300_000, incrementMs: 0 },
+    startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    setupPlies: 0,
+    moves: ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'],
+    over: { result: '1-0', reason: 'checkmate' },
+    startedAt: '2026-12-01T09:00:00.000Z',
+    endedAt: '2026-12-01T09:04:00.000Z',
+  };
+  const send = (
+    app: Awaited<ReturnType<typeof setup>>['app'],
+    payload: object,
+    token = 'bob-token',
+  ) => app.inject({ method: 'POST', url: '/games/offline', headers: auth(token), payload });
+
+  it('records the bot game when it ended and stores the game for review, once', async () => {
+    const { app, games, analysed, botGames, bob } = await setup();
+    const first = await send(app, offline);
+    expect(first.json()).toEqual({ added: true });
+    expect(botGames).toEqual([
+      {
+        playerId: bob.id,
+        game: {
+          sessionId: offline.id,
+          result: 'win',
+          reason: 'checkmate',
+          plies: 7,
+          revenge: false,
+          opportunity: false,
+          imitate: false,
+          endedAt: new Date(offline.endedAt),
+        },
+      },
+    ]);
+    expect(analysed).toEqual([bob.id]);
+    const stored = await games.repo.list(bob.id, { limit: 10 });
+    expect(stored[0]).toMatchObject({ white: 'bob', black: 'Sparring', result: '1-0' });
+
+    expect((await send(app, offline)).json()).toEqual({ added: false });
+    expect(analysed).toHaveLength(1);
+  });
+
+  it('counts a game resigned at once without storing it', async () => {
+    const { app, botGames, analysed } = await setup();
+    const resigned = { ...offline, moves: ['e2e4'], over: { result: '0-1', reason: 'resign' } };
+    expect((await send(app, resigned)).json()).toEqual({ added: false });
+    expect(botGames).toHaveLength(1);
+    expect(analysed).toEqual([]);
+  });
+
+  it('refuses unknown devices, impossible games and games out of the time window', async () => {
+    const { app, botGames } = await setup();
+    expect((await send(app, offline, 'nobody')).statusCode).toBe(401);
+    expect((await send(app, { ...offline, moves: ['e2e5'] })).statusCode).toBe(400);
+    expect(
+      (await send(app, { ...offline, over: { result: '0-1', reason: 'checkmate' } })).statusCode,
+    ).toBe(400);
+    expect((await send(app, { ...offline, endedAt: '2026-12-02T12:00:00.000Z' })).statusCode).toBe(
+      400,
+    );
+    expect((await send(app, { ...offline, endedAt: '2026-10-01T12:00:00.000Z' })).statusCode).toBe(
+      400,
+    );
+    expect(botGames).toEqual([]);
   });
 });
 

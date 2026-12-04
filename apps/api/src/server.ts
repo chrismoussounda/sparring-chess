@@ -157,6 +157,7 @@ const app = await buildApp(
       chances: opportunities,
       lichess: lichessTrainingRepo(db),
       players,
+      training,
       coach: { service: coach, summariesPerDay: config.COACH_SUMMARIES_PER_DAY },
       jobs: {
         analyse: async (playerId) => {
