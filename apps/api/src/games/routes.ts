@@ -188,16 +188,20 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     if (!record) return reply.code(400).send({ error: 'invalid game' });
 
     const plies = game.moves.length - game.setupPlies;
-    await deps.training?.recordBotGame(player.id, {
-      sessionId: game.id,
-      result: playerResult(game.over, game.color),
-      reason: game.over.reason,
-      plies,
-      revenge: false,
-      opportunity: false,
-      imitate: false,
-      endedAt,
-    });
+    await deps.training?.recordBotGame(
+      player.id,
+      {
+        sessionId: game.id,
+        result: playerResult(game.over, game.color),
+        reason: game.over.reason,
+        plies,
+        revenge: false,
+        opportunity: false,
+        imitate: false,
+        endedAt,
+      },
+      { replace: true },
+    );
     // A game resigned before the player moved has nothing to review.
     const added = plies >= 2 ? (await games.insertGames([gameRow(player.id, record)])) > 0 : false;
     if (added) await jobs.analyse(player.id);

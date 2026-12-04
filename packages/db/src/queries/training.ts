@@ -59,7 +59,15 @@ export interface TrainingRepo {
   ): Promise<{ id: string; opponent: string; playedAt: Date } | null>;
   /** False when the game is not the player's. */
   markReviewed(playerId: string, gameId: string): Promise<boolean>;
-  recordBotGame(playerId: string, game: BotGameRecord): Promise<void>;
+  /**
+   * With `replace`, the game takes the place of one already recorded under its session: a game
+   * finished offline wins over the timeout the server recorded once the player was cut off.
+   */
+  recordBotGame(
+    playerId: string,
+    game: BotGameRecord,
+    options?: { replace?: boolean },
+  ): Promise<void>;
   /** The player's activity per local day, keyed YYYY-MM-DD. */
   activity(playerId: string, range: ActivityRange): Promise<Map<string, ActivityRow>>;
   /** When the player first did anything that counts as training. */
@@ -140,11 +148,15 @@ export function trainingRepo(db: Db): TrainingRepo {
         .returning({ id: games.id });
       return rows.length > 0;
     },
-    async recordBotGame(playerId, game) {
-      await db
-        .insert(botGames)
-        .values({ playerId, ...game })
-        .onConflictDoNothing();
+    async recordBotGame(playerId, game, options) {
+      const insert = db.insert(botGames).values({ playerId, ...game });
+      await (options?.replace
+        ? insert.onConflictDoUpdate({
+            target: botGames.sessionId,
+            set: { ...game, endedAt: game.endedAt ?? new Date() },
+            setWhere: eq(botGames.playerId, playerId),
+          })
+        : insert.onConflictDoNothing());
     },
     async activity(playerId, { from, to, timeZone, minPlies }) {
       const within = (column: Parameters<typeof gte>[0]) =>

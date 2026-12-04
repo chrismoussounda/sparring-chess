@@ -333,13 +333,16 @@ async function setup(coach: GamesDeps['coach'] = null, withLichess = false) {
     attemptsSince: async () => [],
     waiting: async () => ({ review: 0, unseen: chanceRows.length }),
   };
-  const botGames: { playerId: string; game: BotGameRecord }[] = [];
+  const botGames: { playerId: string; game: BotGameRecord; options?: { replace?: boolean } }[] = [];
   const app = Fastify();
   await app.register(gamesRoutes, {
     games: games.repo,
     players,
     chances,
-    training: { recordBotGame: async (playerId, game) => void botGames.push({ playerId, game }) },
+    training: {
+      recordBotGame: async (playerId, game, options) =>
+        void botGames.push({ playerId, game, ...(options && { options }) }),
+    },
     lichess: withLichess ? lichess.repo : null,
     jobs: { analyse: async (id) => void analysed.push(id) },
     coach,
@@ -422,6 +425,7 @@ describe('POST /games/offline', () => {
           imitate: false,
           endedAt: new Date(offline.endedAt),
         },
+        options: { replace: true },
       },
     ]);
     expect(analysed).toEqual([bob.id]);
