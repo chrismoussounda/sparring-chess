@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parsePgn, splitPgn, timeClassOf } from './record.js';
+import { parsePgn, splitPgn } from './pgn.js';
+import { timeClassOf } from './record.js';
 import { fromChesscom, fromLichess, fromPgn } from './sources.js';
 
 const CHESSCOM_PGN = `[Event "Live Chess"]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { START_FEN } from '../chess/index.js';
-import { parsePgn } from '../games/record.js';
+import { parsePgn } from '../games/pgn.js';
 import {
   offlineGameEnd,
   offlineGameRecord,

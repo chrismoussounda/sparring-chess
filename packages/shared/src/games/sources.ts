@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   colorOf,
-  parsePgn,
   ratingOf,
   pgnResult,
   timeClassOf,
@@ -9,6 +8,7 @@ import {
   type GameRecord,
   type TimeClass,
 } from './record.js';
+import { parsePgn } from './pgn.js';
 import { openingOf } from './openings.js';
 
 const chesscomSide = z.object({
