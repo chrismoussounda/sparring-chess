@@ -8,11 +8,23 @@ const TONES = {
 
 let context: AudioContext | null = null;
 
+const resume = () => void context?.resume().catch(() => {});
+
+// Created outside a tap (hands-free starts on a timer), the context starts suspended and stays
+// silent: the next tap or key wakes it.
+function wake(audio: AudioContext) {
+  if (audio.state !== 'suspended') return;
+  resume();
+  for (const type of ['pointerdown', 'keydown'])
+    globalThis.window?.addEventListener(type, resume, { once: true, capture: true });
+}
+
 /** Short beeps for the microphone: listening, a move understood, nothing understood. */
 export function playTone(name: keyof typeof TONES) {
   if (!getPrefs().sound || typeof AudioContext === 'undefined') return;
   try {
     context ??= new AudioContext();
+    wake(context);
     const start = context.currentTime;
     TONES[name].forEach((frequency, i) => {
       const at = start + i * 0.12;
