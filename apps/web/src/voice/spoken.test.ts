@@ -40,6 +40,9 @@ describe('speakableText', () => {
     expect(speakableText('You played 9...g6 in the game.', 'en')).toBe(
       'You played 9, g 6 in the game.',
     );
+    expect(speakableText('Better was Nf3 (+0.4), not 12. e4 (-1.25).', 'en')).toBe(
+      'Better was knight f 3 (+0.4), not 12, e 4 (-1.25).',
+    );
     expect(speakableText('Ce coup permet : 10. Ff4 Fe6 11. Cd5 cxd5.', 'fr')).toBe(
       'Ce coup permet : 10, fou f 4, fou e 6, 11, cavalier d 5, c prend d 5.',
     );

@@ -22,10 +22,11 @@ const LOCALES: Record<Language, string> = { en: 'en-US', fr: 'fr-FR' };
 
 /**
  * Chrome stops reading a long utterance after about 15 seconds, so text is cut at sentence
- * ends into pieces short enough to finish.
+ * ends into pieces short enough to finish. A dot between digits ("+0.4") is not a sentence end:
+ * cut there, the pieces are rejoined as "+0. 4".
  */
 export function chunks(text: string, max = 180): string[] {
-  const sentences = text.match(/[^.!?…\n]+(?:[.!?…]+|\n|$)/g) ?? [text];
+  const sentences = text.match(/(?:[^.!?…\n]|(?<=\d)\.(?=\d))+(?:[.!?…]+|\n|$)/g) ?? [text];
   const out: string[] = [];
   let piece = '';
   for (const raw of sentences) {

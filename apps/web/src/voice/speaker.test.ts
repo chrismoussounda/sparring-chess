@@ -48,6 +48,13 @@ describe('chunks', () => {
     expect(chunks('Good move.\n\nNow defend.')).toEqual(['Good move. Now defend.']);
     expect(chunks('')).toEqual([]);
   });
+
+  it('does not cut decimal numbers', () => {
+    expect(chunks('Better was Nf3 (+0.4). Then e4 (-1.25) loses.', 30)).toEqual([
+      'Better was Nf3 (+0.4).',
+      'Then e4 (-1.25) loses.',
+    ]);
+  });
 });
 
 describe('pickVoice', () => {
