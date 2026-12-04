@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  index,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { accounts } from './accounts.js';
 
 export const players = pgTable(
@@ -55,16 +64,21 @@ export const playerProfiles = pgTable('player_profiles', {
 });
 
 /** The code an account asks the player to put in their chess.com Location field. */
-export const verificationCodes = pgTable('verification_codes', {
-  playerId: uuid()
-    .primaryKey()
-    .references(() => players.id, { onDelete: 'cascade' }),
-  accountId: uuid()
-    .notNull()
-    .references(() => accounts.id, { onDelete: 'cascade' }),
-  code: text().notNull(),
-  expiresAt: timestamp({ withTimezone: true }).notNull(),
-});
+// One code per account and player, so a second account asking cannot wipe the first one's code.
+export const verificationCodes = pgTable(
+  'verification_codes',
+  {
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    accountId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    code: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.accountId] })],
+);
 
 export type Player = typeof players.$inferSelect;
 export type NewPlayer = typeof players.$inferInsert;

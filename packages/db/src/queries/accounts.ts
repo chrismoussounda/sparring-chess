@@ -125,8 +125,8 @@ export function accountRepo(db: Db): AccountRepo {
         .insert(verificationCodes)
         .values({ playerId, accountId, code, expiresAt })
         .onConflictDoUpdate({
-          target: verificationCodes.playerId,
-          set: { accountId, code, expiresAt },
+          target: [verificationCodes.playerId, verificationCodes.accountId],
+          set: { code, expiresAt },
         });
     },
     async verificationCode(playerId, accountId) {

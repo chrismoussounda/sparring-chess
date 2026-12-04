@@ -66,9 +66,15 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
         'sparring-AB12',
         new Date(Date.now() + 60_000),
       );
+      const bob = (await repo.createWithPassword('bob@example.com', 'hash'))!;
+      const soon = new Date(Date.now() + 60_000);
+      await repo.setVerificationCode(player!.id, bob.id, 'sparring-CD34', soon);
+      await repo.setVerificationCode(player!.id, bob.id, 'sparring-EF56', soon);
       expect(await repo.verificationCode(player!.id, ann.id)).toBe('sparring-AB12');
+      expect(await repo.verificationCode(player!.id, bob.id)).toBe('sparring-EF56');
       await repo.claimPlayer(ann.id, player!.id);
       expect(await repo.verificationCode(player!.id, ann.id)).toBeNull();
+      expect(await repo.verificationCode(player!.id, bob.id)).toBeNull();
       expect(await repo.owns(ann.id, player!.id)).toBe(true);
       expect((await repo.players(ann.id)).map((p) => p.chesscomUsername)).toEqual(['rollback-ann']);
       expect(await playersRepo.tokenOwner('device')).toBeNull();

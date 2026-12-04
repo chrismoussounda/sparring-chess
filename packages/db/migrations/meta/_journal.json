@@ -190,6 +190,13 @@
       "when": 1796424670805,
       "tag": "0026_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796427080160,
+      "tag": "0027_verification_codes_per_account",
+      "breakpoints": true
     }
   ]
 }
