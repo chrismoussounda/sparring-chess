@@ -34,7 +34,7 @@ describe.skipIf(!testDatabaseUrl)('trainingRepo.recordBotGame', () => {
       const row = async () =>
         (await db.select().from(botGames).where(eq(botGames.sessionId, sessionId)))[0];
 
-      await repo.recordBotGame(bob!.id, timeout);
+      await repo.recordBotGame(bob!.id, { ...timeout, revenge: true });
       await repo.recordBotGame(bob!.id, offline);
       expect(await row()).toMatchObject({ result: 'loss', reason: 'timeout' });
 
@@ -48,6 +48,14 @@ describe.skipIf(!testDatabaseUrl)('trainingRepo.recordBotGame', () => {
         reason: 'checkmate',
         plies: 41,
         endedAt: offline.endedAt,
+        revenge: true,
       });
+
+      await repo.recordBotGame(
+        bob!.id,
+        { ...offline, result: 'loss', reason: 'resign' },
+        { replace: true },
+      );
+      expect(await row()).toMatchObject({ result: 'win', reason: 'checkmate' });
     }));
 });

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, puzzleAttempts, repertoireMoves } from '../schema/games.js';
 import { players } from '../schema/players.js';
@@ -60,8 +60,8 @@ export interface TrainingRepo {
   /** False when the game is not the player's. */
   markReviewed(playerId: string, gameId: string): Promise<boolean>;
   /**
-   * With `replace`, the game takes the place of one already recorded under its session: a game
-   * finished offline wins over the timeout the server recorded once the player was cut off.
+   * With `replace`, the game takes the place of a timeout already recorded under its session: a
+   * game finished offline wins over the flag the server saw once the player was cut off.
    */
   recordBotGame(
     playerId: string,
@@ -153,8 +153,16 @@ export function trainingRepo(db: Db): TrainingRepo {
       await (options?.replace
         ? insert.onConflictDoUpdate({
             target: botGames.sessionId,
-            set: { ...game, endedAt: game.endedAt ?? new Date() },
-            setWhere: eq(botGames.playerId, playerId),
+            set: {
+              result: game.result,
+              reason: game.reason,
+              plies: game.plies,
+              endedAt: game.endedAt ?? new Date(),
+            },
+            setWhere: and(
+              eq(botGames.playerId, playerId),
+              inArray(botGames.reason, ['timeout', 'timeout-vs-insufficient']),
+            ),
           })
         : insert.onConflictDoNothing());
     },
