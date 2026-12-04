@@ -1399,6 +1399,7 @@
       "loss": "perd"
     },
     "best": "Le meilleur coup était {{move}}.",
+    "hinted": "Ici, le meilleur coup est {{move}}.",
     "done": {
       "mate": "Échec et mat : leçon réussie.",
       "promote": "Promotion : le gain est acquis.",

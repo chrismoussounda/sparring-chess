@@ -227,7 +227,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
   const message =
     step !== 'ask'
       ? t(step === 'end' ? 'drill.lineDone' : 'drill.watch')
-      : mode === 'learn'
+      : mode === 'learn' || phase === 'hint'
         ? t('drill.learn', { move: san(expected!.san) })
         : phase === 'wrong'
           ? t('drill.wrong', { move: san(expected!.san) })
@@ -270,7 +270,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
         </p>
         <Say
           channel="feedback"
-          text={step === 'end' || (step === 'ask' && phase === 'wrong') ? message : null}
+          text={step === 'end' || (step === 'ask' && phase !== 'play') ? message : null}
         />
         <p
           aria-live="polite"

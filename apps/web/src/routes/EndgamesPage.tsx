@@ -464,6 +464,7 @@ function Trainer({
   const message = (() => {
     switch (phase) {
       case 'player':
+        if (hintMove) return t('endgames.hinted', { move: san(hintSan(fen, hintMove)) });
         return !moved ? goal : t('endgames.yourMove');
       case 'judging':
         return t('endgames.judging');
@@ -485,9 +486,11 @@ function Trainer({
 
   const spoken =
     phase === 'player'
-      ? moved
-        ? null
-        : goal
+      ? hintMove
+        ? message
+        : moved
+          ? null
+          : goal
       : phase === 'done'
         ? sentences([message, inGame])
         : phase === 'wrong' || phase === 'error'
@@ -623,4 +626,8 @@ function Trainer({
       </aside>
     </main>
   );
+}
+
+function hintSan(fen: string, uci: string): string {
+  return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
 }
