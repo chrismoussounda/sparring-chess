@@ -46,6 +46,7 @@ jobs:
       - run: pnpm test
       - run: pnpm db:migrate
       - run: pnpm build
+      - run: pnpm --filter @sparring/web size
 
   maia3:
     strategy:
