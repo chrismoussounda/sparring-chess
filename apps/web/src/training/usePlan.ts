@@ -6,11 +6,20 @@ import { fetchPlan, saveStreakRule } from './api.js';
 
 const CELEBRATED_KEY = 'sparring.planDone';
 
-/** Once per day and device, the first time a finished plan is shown. */
+/**
+ * Once per day and device, the first time a finished plan is shown. Before the first tap the
+ * browser blocks sound and vibration, so the fanfare waits for one.
+ */
 function celebrate(view: DailyPlanView) {
+  const play = () => {
+    if (readStorage(CELEBRATED_KEY) === view.day) return;
+    writeStorage(CELEBRATED_KEY, view.day);
+    playSound('planDone');
+  };
   if (!view.done || readStorage(CELEBRATED_KEY) === view.day) return;
-  writeStorage(CELEBRATED_KEY, view.day);
-  playSound('planDone');
+  if (navigator.userActivation?.hasBeenActive ?? true) return play();
+  for (const type of ['pointerup', 'keydown'])
+    window.addEventListener(type, play, { once: true, capture: true });
 }
 
 /** Shared by the home page and the settings sheet, so a rule change shows on both. */
