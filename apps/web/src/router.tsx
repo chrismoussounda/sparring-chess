@@ -19,14 +19,14 @@ import {
 import { HomePage } from './routes/HomePage.js';
 import { isWeaknessKind } from './players/weakness.js';
 import type { TrapSide } from './openings/trap.js';
-import { MicButton } from './voice/MicButton.js';
 import { StopVoice } from './voice/StopVoice.js';
+import { LazyMicButton } from './voice/LazyMicButton.js';
 
 const rootRoute = createRootRoute({
   component: () => (
     <div className="min-h-dvh bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       <Outlet />
-      <MicButton />
+      <LazyMicButton />
       <StopVoice />
     </div>
   ),
