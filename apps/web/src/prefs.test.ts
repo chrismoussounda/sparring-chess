@@ -12,4 +12,11 @@ describe('parsePrefs', () => {
     expect(parsePrefs('{"evalBar":true,"unknown":1}')).toEqual({ ...DEFAULT_PREFS, evalBar: true });
     expect(parsePrefs('{"evalBar":"yes"}')).toEqual(DEFAULT_PREFS);
   });
+
+  it('keeps volumes between 0 and 1', () => {
+    expect(parsePrefs('{"soundVolume":3,"voiceVolume":-1}')).toMatchObject({
+      soundVolume: 1,
+      voiceVolume: 0,
+    });
+  });
 });

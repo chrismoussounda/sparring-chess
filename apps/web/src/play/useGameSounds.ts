@@ -1,14 +1,20 @@
-import type { GameOver, PlayedMove } from '@sparring/shared';
+import type { GameOver, PlayedMove, RepertoireColor } from '@sparring/shared';
 import { useEffect, useRef } from 'react';
-import { playSound } from '../sound.js';
+import { gameEndSound, playSound, preloadSounds, soundForSan } from '../sound.js';
+
+/** Lets the last move's sound be heard before the result's. */
+const END_DELAY_MS = 350;
 
 /** Plays a sound for each new move and at the start and end of a game, not for a restored game. */
 export function useGameSounds(
   gameId: string | undefined,
   moves: readonly PlayedMove[],
   over: GameOver | null,
+  color: RepertoireColor | undefined,
 ) {
   const seen = useRef<{ gameId?: string; plies: number; over: boolean }>({ plies: 0, over: false });
+
+  useEffect(preloadSounds, []);
 
   useEffect(() => {
     const previous = seen.current;
@@ -18,9 +24,11 @@ export function useGameSounds(
       if (moves.length === 0 || previous.gameId) playSound('notify');
       return;
     }
-    if (moves.length > previous.plies) {
-      playSound(moves.at(-1)?.san.includes('x') ? 'capture' : 'move');
+    const last = moves.at(-1);
+    if (moves.length > previous.plies && last) playSound(soundForSan(last.san));
+    if (over && !previous.over && color) {
+      const end = gameEndSound(over.result, color);
+      setTimeout(() => playSound(end), END_DELAY_MS);
     }
-    if (over && !previous.over) playSound('notify');
-  }, [gameId, moves, over]);
+  }, [gameId, moves, over, color]);
 }

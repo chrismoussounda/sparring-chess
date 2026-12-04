@@ -40,6 +40,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,mp3,wasm}'],
+        // Only the default sound set is installed up front; the others are cached once picked.
+        globIgnores: ['sound/{piano,nes,futuristic}/**'],
         // The lite engine's WASM files are about 1.8 MB each.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api\//],
@@ -49,6 +51,11 @@ export default defineConfig({
             urlPattern: /\/board\/[\w-]+\.jpg$/,
             handler: 'CacheFirst',
             options: { cacheName: 'boards', expiration: { maxEntries: 8 } },
+          },
+          {
+            urlPattern: /\/sound\/\w+\/\w+\.mp3$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'sounds', expiration: { maxEntries: 40 } },
           },
         ],
       },

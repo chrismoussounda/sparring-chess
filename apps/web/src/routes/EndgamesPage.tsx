@@ -38,6 +38,8 @@ import {
 } from '../endgames/trainer.js';
 import { useSan } from '../i18n/useSan.js';
 import { useDevice } from '../players/device.js';
+import { playSound } from '../sound.js';
+import { useMoveSound } from '../useMoveSound.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
 
@@ -317,6 +319,12 @@ function Trainer({
   const run = useRef(newRun(0));
   const [retry] = useState(retrySlot);
   const chess = new Chess(fen);
+  useMoveSound(fen);
+
+  useEffect(() => {
+    if (phase === 'wrong') playSound('wrong');
+    if (phase === 'done') playSound(failed ? 'notify' : 'right');
+  }, [phase, failed]);
 
   useEffect(() => {
     if (phase === 'player') void probeTablebase(fen).catch(() => undefined);

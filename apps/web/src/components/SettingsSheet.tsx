@@ -16,6 +16,7 @@ import {
   type BoardTheme,
   type PieceSet,
 } from '../themes.js';
+import { hapticsSupported, playSound, SOUND_SETS, soundSet } from '../sound.js';
 import { setStreakRule, usePlan } from '../training/usePlan.js';
 import { BLINDFOLDS, effectiveBlindfold } from '../voice/blindfold.js';
 import { recognitionCtor } from '../voice/recognition.js';
@@ -88,6 +89,92 @@ function Toggle({
         onChange={(e) => onChange(e.target.checked)}
       />
     </label>
+  );
+}
+
+function Volume({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const percent = Math.round(value * 100);
+  return (
+    <label className="flex items-center justify-between gap-3 text-sm">
+      {label}
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={percent}
+        aria-valuetext={`${percent} %`}
+        className="w-1/2 accent-stone-900 dark:accent-stone-100"
+        onChange={(e) => onChange(Number(e.target.value) / 100)}
+      />
+    </label>
+  );
+}
+
+/** A slider sends a change per step: one sample per pause, not a burst of them. */
+let lastSample = 0;
+function sample() {
+  const now = Date.now();
+  if (now - lastSample < 150) return;
+  lastSample = now;
+  playSound('move');
+}
+
+function SoundSection() {
+  const { t } = useTranslation();
+  const prefs = usePrefs();
+  const chosen = soundSet(prefs.soundSet);
+  return (
+    <Section title={t('settings.sound')}>
+      <Toggle
+        label={t('settings.soundOn')}
+        checked={prefs.sound}
+        onChange={(sound) => setPrefs({ sound })}
+      />
+      {prefs.sound && (
+        <>
+          <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-4">
+            {SOUND_SETS.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className={choice}
+                aria-pressed={chosen === name}
+                onClick={() => {
+                  setPrefs({ soundSet: name });
+                  playSound('move');
+                }}
+              >
+                {t(`settings.soundSets.${name}`)}
+              </button>
+            ))}
+          </div>
+          <Volume
+            label={t('settings.volume')}
+            value={prefs.soundVolume}
+            onChange={(soundVolume) => {
+              setPrefs({ soundVolume });
+              sample();
+            }}
+          />
+        </>
+      )}
+      {hapticsSupported && (
+        <Toggle
+          label={t('settings.haptics')}
+          checked={prefs.haptics}
+          onChange={(haptics) => setPrefs({ haptics })}
+        />
+      )}
+    </Section>
   );
 }
 
@@ -244,12 +331,9 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 
             <VoiceSection />
 
+            <SoundSection />
+
             <Section title={t('settings.game')}>
-              <Toggle
-                label={t('settings.sound')}
-                checked={prefs.sound}
-                onChange={(sound) => setPrefs({ sound })}
-              />
               <Toggle
                 label={t('settings.evalBar')}
                 checked={prefs.evalBar}
@@ -323,6 +407,11 @@ function VoiceSection() {
                   </button>
                 ))}
               </div>
+              <Volume
+                label={t('voice.volume')}
+                value={prefs.voiceVolume}
+                onChange={(voiceVolume) => setPrefs({ voiceVolume })}
+              />
               <button
                 type="button"
                 className={button}

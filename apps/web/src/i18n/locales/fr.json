@@ -274,7 +274,16 @@
       "normal": "Normal",
       "slow": "Lent"
     },
-    "moveDots": "Montrer où une pièce peut aller"
+    "moveDots": "Montrer où une pièce peut aller",
+    "soundOn": "Jouer les sons",
+    "soundSets": {
+      "sfx": "Effets",
+      "piano": "Piano",
+      "nes": "8 bits",
+      "futuristic": "Futuriste"
+    },
+    "volume": "Volume",
+    "haptics": "Vibrer aux coups et aux résultats"
   },
   "coach": {
     "title": "Coach",
@@ -1559,6 +1568,7 @@
       "whiteToMove": "Aux blancs de jouer.",
       "blackToMove": "Aux noirs de jouer.",
       "separator": " ; "
-    }
+    },
+    "volume": "Volume"
   }
 }

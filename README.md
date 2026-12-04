@@ -14,7 +14,7 @@ Sparring is a free, open-source, bilingual (English / French) chess trainer. Typ
 - **Your games, analysed**: type a chess.com username and its last 300 games are imported (Lichess games and PGN files too), then analysed one by one by Stockfish on the server. The player page shows the analysis progress, what to work on (the weaknesses that cost the most winning chances per game, mistakes by phase, your openings) and the list of games (see [Import and analysis](#import-and-analysis)).
 - **Game review**: each analysed game opens on a board with graded moves, both accuracies, the evaluation bar and the key mistakes with the better move drawn as an arrow. The owner can ask the coach for three lessons from the game.
 - **Puzzles from your mistakes**: each mistake comes back as a puzzle from the position before it, scheduled again sooner after a failure and later after each success, until it is fixed.
-- **Sounds** for moves, captures, the start and end of a game and low time, with a mute switch.
+- **Sounds** for moves, captures, checks, castling, promotions, low time, wins, losses and draws, right and wrong answers and a finished daily plan, in four sets with a volume slider, plus vibrations with their own switch.
 - **Board themes and piece sets**: five board colours and six piece sets, remembered on the device.
 - **Installable app (PWA)**: add Sparring to your home screen; the board and the browser engine keep working offline.
 
@@ -138,7 +138,7 @@ infra/          Docker Compose and deployment files
 | ------------------------------------------- | ----------------------------------------------------------------- | ----------------- |
 | Stockfish 19 WASM (`stockfish` npm package) | The Stockfish developers, Nathan Rugg                             | GPL-3.0           |
 | Maia-3 models                               | [CSSLab](https://github.com/CSSLab/maia3)                         | AGPL-3.0          |
-| Sounds (`apps/web/public/sound`)            | [Lichess](https://github.com/lichess-org/lila)                    | AGPL-3.0-or-later |
+| Sounds (`apps/web/public/sound`)            | [Enigmahack](https://github.com/Enigmahack), via Lichess          | AGPL-3.0-or-later |
 | Board images (`apps/web/public/board`)      | The lila authors and [pirouetti](https://lichess.org/@/pirouetti) | AGPL-3.0-or-later |
 | cburnett pieces                             | [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) | GPL-2.0-or-later  |
 | merida pieces                               | Armando Hernandez Marroquin                                       | GPL-2.0-or-later  |

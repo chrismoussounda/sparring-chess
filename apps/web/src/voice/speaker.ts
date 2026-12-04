@@ -3,6 +3,7 @@ import { speakableText } from './spoken.js';
 
 export interface SpeakerSettings {
   rate: number;
+  volume: number;
   voiceUri: (lang: Language) => string;
 }
 
@@ -79,12 +80,13 @@ export function createSpeaker(
   function next() {
     const item = current ? undefined : queue.shift();
     if (item) {
-      const { rate, voiceUri } = settings();
+      const { rate, volume, voiceUri } = settings();
       const utterance = new Utterance(item.text);
       utterance.lang = LOCALES[item.lang];
       const voice = pickVoice(synth.getVoices(), item.lang, voiceUri(item.lang));
       if (voice) utterance.voice = voice;
       utterance.rate = rate;
+      utterance.volume = volume;
       const done = () => {
         if (current?.utterance !== utterance) return;
         current = null;

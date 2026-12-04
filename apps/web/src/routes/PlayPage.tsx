@@ -105,7 +105,7 @@ export function PlayPage() {
   }, [gameId, coach, actions]);
 
   const { game, over } = state;
-  useGameSounds(game?.gameId, derived?.moves ?? [], over);
+  useGameSounds(game?.gameId, derived?.moves ?? [], over, game?.color);
   const livePly = state.moves.length;
   const hints = game ? hintsAt(hintCounter, game.gameId, livePly) : initialHints;
   // Saved at once so a takeback to this ply does not bring back (and say again) an old hint.

@@ -274,7 +274,16 @@
       "normal": "Normal",
       "slow": "Slow"
     },
-    "moveDots": "Show where a piece can go"
+    "moveDots": "Show where a piece can go",
+    "soundOn": "Play sounds",
+    "soundSets": {
+      "sfx": "Effects",
+      "piano": "Piano",
+      "nes": "8-bit",
+      "futuristic": "Futuristic"
+    },
+    "volume": "Volume",
+    "haptics": "Vibrate on moves and results"
   },
   "coach": {
     "title": "Coach",
@@ -1559,6 +1568,7 @@
       "whiteToMove": "White to move.",
       "blackToMove": "Black to move.",
       "separator": "; "
-    }
+    },
+    "volume": "Volume"
   }
 }

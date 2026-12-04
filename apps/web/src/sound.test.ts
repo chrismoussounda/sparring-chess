@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { gameEndSound, moveBetween, soundForSan, soundSet } from './sound.js';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+
+describe('soundForSan', () => {
+  it('names the sound of each kind of move, check first', () => {
+    expect(soundForSan('e4')).toBe('move');
+    expect(soundForSan('Nxe5')).toBe('capture');
+    expect(soundForSan('O-O')).toBe('castle');
+    expect(soundForSan('O-O-O')).toBe('castle');
+    expect(soundForSan('e8=Q')).toBe('promotion');
+    expect(soundForSan('dxe8=Q')).toBe('promotion');
+    expect(soundForSan('Qh5+')).toBe('check');
+    expect(soundForSan('O-O+')).toBe('check');
+    expect(soundForSan('Qxf7#')).toBe('check');
+  });
+});
+
+describe('moveBetween', () => {
+  it('finds the one move between two positions', () => {
+    expect(moveBetween(START, AFTER_E4)).toBe('e4');
+  });
+
+  it('is null for a takeback, a jump, the same position or a broken one', () => {
+    expect(moveBetween(AFTER_E4, START)).toBeNull();
+    expect(
+      moveBetween(START, 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'),
+    ).toBeNull();
+    expect(moveBetween(START, START)).toBeNull();
+    expect(moveBetween('oops', START)).toBeNull();
+  });
+});
+
+describe('gameEndSound', () => {
+  it('is a win, a loss or a draw for the player', () => {
+    expect(gameEndSound('1-0', 'white')).toBe('win');
+    expect(gameEndSound('1-0', 'black')).toBe('loss');
+    expect(gameEndSound('0-1', 'black')).toBe('win');
+    expect(gameEndSound('1/2-1/2', 'white')).toBe('draw');
+  });
+});
+
+describe('soundSet', () => {
+  it('falls back to the first set for an unknown name', () => {
+    expect(soundSet('piano')).toBe('piano');
+    expect(soundSet('standard')).toBe('sfx');
+    expect(soundSet('toString')).toBe('sfx');
+  });
+});
