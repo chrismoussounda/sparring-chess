@@ -115,6 +115,8 @@ export function collinear(a: Square, b: Square, c: Square): boolean {
 export class Board {
   private chessCache: Chess | null = null;
   private movesCache: Move[] | null = null;
+  private pieceMapCache: [Square, Piece][] | null = null;
+  private readonly attacksCache = new Map<Square, Square[]>();
 
   private constructor(
     private readonly squares: (Piece | null)[],
@@ -176,9 +178,12 @@ export class Board {
   }
 
   pieceMap(): [Square, Piece][] {
-    const map: [Square, Piece][] = [];
-    this.squares.forEach((piece, square) => piece && map.push([square, piece]));
-    return map;
+    if (!this.pieceMapCache) {
+      const map: [Square, Piece][] = [];
+      this.squares.forEach((piece, square) => piece && map.push([square, piece]));
+      this.pieceMapCache = map;
+    }
+    return this.pieceMapCache;
   }
 
   pieces(type: PieceType, color: Color): Square[] {
@@ -193,6 +198,15 @@ export class Board {
 
   /** Squares the piece on `square` attacks (for a pawn, its capture squares). */
   attacks(square: Square): Square[] {
+    let squares = this.attacksCache.get(square);
+    if (!squares) {
+      squares = this.computeAttacks(square);
+      this.attacksCache.set(square, squares);
+    }
+    return squares;
+  }
+
+  private computeAttacks(square: Square): Square[] {
     const piece = this.pieceAt(square);
     if (!piece) return [];
     const jumps = (steps: number[][]) =>

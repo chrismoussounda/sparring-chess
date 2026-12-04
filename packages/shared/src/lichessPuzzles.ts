@@ -1,5 +1,3 @@
-import { Chess } from 'chess.js';
-import { parseUci } from './chess/game.js';
 import type { PuzzleGoal } from './puzzles.js';
 import type { Weakness } from './profile.js';
 
@@ -163,12 +161,4 @@ export function lichessGoal(
     if (mateIn) return { goal: 'mate', mateIn: Number(mateIn[1]) };
   }
   return null;
-}
-
-/** A Lichess puzzle starts before the opponent's move: play it, so the player starts on their turn. */
-export function lichessStart(fen: string, moves: readonly string[]) {
-  const [first, ...line] = moves;
-  const chess = new Chess(fen);
-  chess.move(parseUci(first!));
-  return { fen: chess.fen(), lastMove: first!, line };
 }

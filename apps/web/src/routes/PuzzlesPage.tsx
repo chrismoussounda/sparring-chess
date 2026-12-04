@@ -52,6 +52,7 @@ import {
 import { currentSession, focusOf, startSession, touchSession } from '../puzzles/sessionStore.js';
 import { relativeTime } from '../puzzles/time.js';
 import { playSound } from '../sound.js';
+import { useMoveSound } from '../useMoveSound.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
 
@@ -284,14 +285,12 @@ function Trainer({
   });
   const { mutate } = attempt;
 
-  useEffect(() => {
-    if (state.lastMove) playSound('move');
-  }, [state.lastMove]);
+  useMoveSound(boardFen);
 
   useEffect(() => {
     if (state.outcome === 'checking') return;
     if (state.outcome !== 'playing') {
-      playSound('notify');
+      playSound(state.outcome === 'solved' ? 'right' : 'wrong');
       if (tries === 0) mutate({ success: state.outcome === 'solved', hints: hint.used });
       return;
     }

@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { gameStartSchema } from '@sparring/shared';
 import {
+  engineAcceptsDraw,
+  engineThinkTime,
   gameStatus,
   hasMatingMaterial,
   imitateThinkTime,
   isValidFen,
+  MAX_SEARCH_MS,
+  MIN_SEARCH_MS,
   parseUci,
   positionDistance,
   positionKey,
@@ -41,7 +45,6 @@ import { COACH_OFF, WIN_DROP, type CoachSettings } from '@sparring/shared';
 import type { Chess } from 'chess.js';
 import type { z } from 'zod';
 import { GameCoach, type LineEngine } from '../coach/gameCoach.js';
-import { engineAcceptsDraw, engineThinkTime, MAX_SEARCH_MS, MIN_SEARCH_MS } from './decisions.js';
 import type { PlayEngine, SteerSource } from './engine.js';
 
 export type StartOptions = Omit<

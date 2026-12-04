@@ -181,6 +181,15 @@
     "rematch": "Revanche",
     "connecting": "Connexion au serveur…",
     "offline": "Connexion perdue. Reconnexion en cours…",
+    "local": {
+      "dialog": "Pas de connexion à Sparring. La partie se jouera contre Stockfish dans ton navigateur : sans coach, sans adversaire au jeu humain, sans revanche ni étude d’adversaire. Elle sera envoyée pour l’analyse dès ton retour en ligne.",
+      "banner": "Partie hors ligne : Stockfish joue dans ton navigateur. Le coach revient dès que tu es de nouveau en ligne.",
+      "sendLater": "Cette partie est gardée sur cet appareil et sera envoyée à Sparring pour l’analyse dès que le serveur sera joignable.",
+      "sent": "Cette partie est bien arrivée sur Sparring : son analyse t’attend dans la liste de tes parties.",
+      "recorded": "Cette partie est bien arrivée sur Sparring, sans rien de nouveau à analyser.",
+      "refused": "Sparring n’a pas pu accepter cette partie : elle ne sera pas analysée.",
+      "needsServer": "Cette partie a besoin du serveur. Lance une partie normale, ou réessaie une fois de retour en ligne."
+    },
     "over": {
       "checkmate": {
         "win": "Échec et mat. Tu as gagné !",
@@ -236,6 +245,12 @@
     "mute": "Couper le son",
     "open": "Réglages",
     "title": "Réglages",
+    "appearance": "Apparence",
+    "appThemes": {
+      "system": "Comme mon appareil",
+      "light": "Clair",
+      "dark": "Sombre"
+    },
     "board": "Échiquier",
     "pieces": "Pièces",
     "game": "Pendant la partie",
@@ -247,8 +262,37 @@
       "blue": "Bleu",
       "green": "Vert",
       "grey": "Gris",
-      "purple": "Violet"
-    }
+      "purple": "Violet",
+      "wood": "Bois",
+      "walnut": "Noyer",
+      "maple": "Érable",
+      "marble": "Marbre",
+      "blueMarble": "Marbre bleu",
+      "metal": "Métal"
+    },
+    "coordinates": "Coordonnées",
+    "coordinateModes": {
+      "off": "Masquées",
+      "inside": "Sur l’échiquier",
+      "outside": "Autour"
+    },
+    "animation": "Déplacement des pièces",
+    "animationSpeeds": {
+      "off": "Instantané",
+      "fast": "Rapide",
+      "normal": "Normal",
+      "slow": "Lent"
+    },
+    "moveDots": "Montrer où une pièce peut aller",
+    "soundOn": "Jouer les sons",
+    "soundSets": {
+      "sfx": "Effets",
+      "piano": "Piano",
+      "nes": "8 bits",
+      "futuristic": "Futuriste"
+    },
+    "volume": "Volume",
+    "haptics": "Vibrer aux coups et aux résultats"
   },
   "coach": {
     "title": "Coach",
@@ -1533,6 +1577,7 @@
       "whiteToMove": "Aux blancs de jouer.",
       "blackToMove": "Aux noirs de jouer.",
       "separator": " ; "
-    }
+    },
+    "volume": "Volume"
   }
 }

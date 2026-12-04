@@ -3,12 +3,12 @@ import {
   initialPuzzleRating,
   isPuzzleTheme,
   lichessGoal,
-  lichessStart,
   pickTheme,
   PUZZLE_THEMES,
   ratePuzzle,
   themeWeights,
 } from './lichessPuzzles.js';
+import { lichessStart } from './chess/game.js';
 import type { Weakness } from './profile.js';
 
 const weakness = (kind: Weakness['kind'], key: string, cost: number): Weakness => ({

@@ -4,7 +4,8 @@ import { PHASES, phaseOf, type Phase } from './chess/structure.js';
 import { WIN_DROP } from './eval/classify.js';
 import { winPercentFromCp } from './eval/win.js';
 import { baseTimeMs, incrementMs, inTimeTrouble } from './games/clock.js';
-import { parsePgn, type GameRecord } from './games/record.js';
+import { parsePgn } from './games/pgn.js';
+import type { GameRecord } from './games/record.js';
 
 export interface ScoutGame {
   color: Side;

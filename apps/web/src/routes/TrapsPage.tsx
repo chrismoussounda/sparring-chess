@@ -29,6 +29,8 @@ import {
 } from '../openings/trap.js';
 import { lineText, walkLine } from '../openings/tree.js';
 import { useAsk } from '../coach/useAsk.js';
+import { playSound } from '../sound.js';
+import { useMoveSound } from '../useMoveSound.js';
 import { useSpeak } from '../voice/useSpeech.js';
 
 const AUTO_MS = 600;
@@ -117,6 +119,12 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
     line.safe,
   ).san;
   const expected = line.moves[state.ply];
+  useMoveSound(fen);
+
+  useEffect(() => {
+    if (state.outcome === 'fell' && side === 'avoid') playSound('wrong');
+    else if (state.outcome === 'avoided' || state.outcome === 'done') playSound('right');
+  }, [state.outcome, side]);
 
   useEffect(() => {
     if (!auto) return;
@@ -157,7 +165,10 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
     if (next) {
       setState(next);
       setShowSafe(false);
-    } else setRefused((n) => n + 1);
+    } else {
+      playSound('wrong');
+      setRefused((n) => n + 1);
+    }
   };
 
   const arrow = over || auto ? undefined : critical ? (showSafe ? line.safe : undefined) : expected;

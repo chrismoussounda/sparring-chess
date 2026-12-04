@@ -181,6 +181,15 @@
     "rematch": "Rematch",
     "connecting": "Connecting to the server…",
     "offline": "Connection lost. Reconnecting…",
+    "local": {
+      "dialog": "No connection to Sparring. The game will be played against Stockfish in your browser: no coach, no human-like opponent, no revenge and no scouted opponents. It is sent for review once you are back online.",
+      "banner": "Offline game: Stockfish plays in your browser. The coach comes back once you are online.",
+      "sendLater": "This game is kept on this device and sent to Sparring for review as soon as the server can be reached.",
+      "sent": "This game reached Sparring: its review is in your games list.",
+      "recorded": "This game reached Sparring, with nothing new to review.",
+      "refused": "Sparring could not accept this game, so it will not be reviewed.",
+      "needsServer": "This game needs the server. Start a normal game, or try again once you are back online."
+    },
     "over": {
       "checkmate": {
         "win": "Checkmate. You win!",
@@ -236,6 +245,12 @@
     "mute": "Mute sounds",
     "open": "Settings",
     "title": "Settings",
+    "appearance": "Appearance",
+    "appThemes": {
+      "system": "Like my device",
+      "light": "Light",
+      "dark": "Dark"
+    },
     "board": "Board",
     "pieces": "Pieces",
     "game": "During a game",
@@ -247,8 +262,37 @@
       "blue": "Blue",
       "green": "Green",
       "grey": "Grey",
-      "purple": "Purple"
-    }
+      "purple": "Purple",
+      "wood": "Wood",
+      "walnut": "Walnut",
+      "maple": "Maple",
+      "marble": "Marble",
+      "blueMarble": "Blue marble",
+      "metal": "Metal"
+    },
+    "coordinates": "Coordinates",
+    "coordinateModes": {
+      "off": "Hidden",
+      "inside": "On the board",
+      "outside": "Around it"
+    },
+    "animation": "Piece movement",
+    "animationSpeeds": {
+      "off": "Instant",
+      "fast": "Fast",
+      "normal": "Normal",
+      "slow": "Slow"
+    },
+    "moveDots": "Show where a piece can go",
+    "soundOn": "Play sounds",
+    "soundSets": {
+      "sfx": "Effects",
+      "piano": "Piano",
+      "nes": "8-bit",
+      "futuristic": "Futuristic"
+    },
+    "volume": "Volume",
+    "haptics": "Vibrate on moves and results"
   },
   "coach": {
     "title": "Coach",
@@ -1533,6 +1577,7 @@
       "whiteToMove": "White to move.",
       "blackToMove": "Black to move.",
       "separator": "; "
-    }
+    },
+    "volume": "Volume"
   }
 }

@@ -77,6 +77,23 @@ describe('BrowserEngine', () => {
     expect((await third)?.bestMove).toBe('d1h5');
   });
 
+  it('sets a search’s own options before the position', async () => {
+    const worker = new FakeWorker();
+    const engine = new BrowserEngine(worker);
+    void engine.analyse(FEN, { limit: { movetimeMs: 300 } }, undefined, {
+      UCI_LimitStrength: true,
+      UCI_Elo: 1500,
+    });
+    await flush();
+    expect(worker.sent.slice(2)).toEqual([
+      'setoption name UCI_LimitStrength value true',
+      'setoption name UCI_Elo value 1500',
+      'setoption name MultiPV value 1',
+      `position fen ${FEN}`,
+      'go movetime 300',
+    ]);
+  });
+
   it('ends every search when the worker fails', async () => {
     const worker = new FakeWorker();
     const engine = new BrowserEngine(worker);

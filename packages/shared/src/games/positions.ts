@@ -1,6 +1,6 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { parseUci, positionKey } from '../chess/game.js';
-import { parsePgn } from './record.js';
+import { parsePgn } from './pgn.js';
 
 /** Deep enough for any repertoire line; later moves are no longer opening theory. */
 export const INDEXED_PLIES = 40;

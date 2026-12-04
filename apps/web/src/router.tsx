@@ -1,7 +1,5 @@
 import {
-  endgameLesson,
   isPuzzleTheme,
-  isValidFen,
   SCOUT_SOURCES,
   type DrillMode,
   type PuzzleTheme,
@@ -9,31 +7,24 @@ import {
   type ScoutSource,
   type WeaknessKind,
 } from '@sparring/shared';
-import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
-import { BoardPage } from './routes/BoardPage.js';
-import { DrillPage } from './routes/DrillPage.js';
-import { EndgamesPage } from './routes/EndgamesPage.js';
-import { GamePage } from './routes/GamePage.js';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+  Outlet,
+} from '@tanstack/react-router';
 import { HomePage } from './routes/HomePage.js';
-import { OpeningsPage } from './routes/OpeningsPage.js';
-import { PlayerPage } from './routes/PlayerPage.js';
-import { ProgressPage } from './routes/ProgressPage.js';
 import { isWeaknessKind } from './players/weakness.js';
 import type { TrapSide } from './openings/trap.js';
-import { PlayPage } from './routes/PlayPage.js';
-import { PuzzlesPage } from './routes/PuzzlesPage.js';
-import { ScoutPage } from './routes/ScoutPage.js';
-import { ScoutReportPage } from './routes/ScoutReportPage.js';
-import { TrapsPage } from './routes/TrapsPage.js';
-import { WeaknessPage } from './routes/WeaknessPage.js';
-import { MicButton } from './voice/MicButton.js';
 import { StopVoice } from './voice/StopVoice.js';
+import { LazyMicButton } from './voice/LazyMicButton.js';
 
 const rootRoute = createRootRoute({
   component: () => (
     <div className="min-h-dvh bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       <Outlet />
-      <MicButton />
+      <LazyMicButton />
       <StopVoice />
     </div>
   ),
@@ -44,7 +35,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/play',
-    component: PlayPage,
+    component: lazyRouteComponent(() => import('./routes/PlayPage.js'), 'PlayPage'),
     validateSearch: (
       search: Record<string, unknown>,
     ): {
@@ -54,7 +45,7 @@ const routeTree = rootRoute.addChildren([
       imitate?: string;
       opportunity?: 'on';
     } => ({
-      ...(typeof search.fen === 'string' && isValidFen(search.fen) && { fen: search.fen }),
+      ...(typeof search.fen === 'string' && { fen: search.fen }),
       ...(typeof search.revenge === 'string' &&
         /^(auto|[0-9a-f-]{36})$/.test(search.revenge) && { revenge: search.revenge }),
       ...(typeof search.pitfall === 'string' &&
@@ -64,11 +55,15 @@ const routeTree = rootRoute.addChildren([
       ...(search.opportunity === 'on' && { opportunity: 'on' as const }),
     }),
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/board', component: BoardPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/board',
+    component: lazyRouteComponent(() => import('./routes/BoardPage.js'), 'BoardPage'),
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/openings',
-    component: OpeningsPage,
+    component: lazyRouteComponent(() => import('./routes/OpeningsPage.js'), 'OpeningsPage'),
     validateSearch: (
       search: Record<string, unknown>,
     ): { color: RepertoireColor; line?: string } => ({
@@ -81,7 +76,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/openings/drill',
-    component: DrillPage,
+    component: lazyRouteComponent(() => import('./routes/DrillPage.js'), 'DrillPage'),
     validateSearch: (
       search: Record<string, unknown>,
     ): { color: RepertoireColor; mode: DrillMode } => ({
@@ -92,22 +87,26 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/openings/traps',
-    component: TrapsPage,
+    component: lazyRouteComponent(() => import('./routes/TrapsPage.js'), 'TrapsPage'),
     validateSearch: (search: Record<string, unknown>): { id?: string; side: TrapSide } => ({
       ...(typeof search.id === 'string' ? { id: search.id } : {}),
       side: search.side === 'avoid' ? 'avoid' : 'set',
     }),
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/u/$username', component: PlayerPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/u/$username',
+    component: lazyRouteComponent(() => import('./routes/PlayerPage.js'), 'PlayerPage'),
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/u/$username/progress',
-    component: ProgressPage,
+    component: lazyRouteComponent(() => import('./routes/ProgressPage.js'), 'ProgressPage'),
   }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/u/$username/weaknesses/$kind',
-    component: WeaknessPage,
+    component: lazyRouteComponent(() => import('./routes/WeaknessPage.js'), 'WeaknessPage'),
     validateSearch: (search: Record<string, unknown>): { key: string } => ({
       key: typeof search.key === 'string' ? search.key : '',
     }),
@@ -115,7 +114,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/games/$id',
-    component: GamePage,
+    component: lazyRouteComponent(() => import('./routes/GamePage.js'), 'GamePage'),
     validateSearch: (search: Record<string, unknown>): { ply?: number } => {
       const ply = Number(search.ply);
       return Number.isInteger(ply) && ply > 0 ? { ply } : {};
@@ -124,7 +123,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/puzzles',
-    component: PuzzlesPage,
+    component: lazyRouteComponent(() => import('./routes/PuzzlesPage.js'), 'PuzzlesPage'),
     validateSearch: (
       search: Record<string, unknown>,
     ): { kind?: WeaknessKind; key?: string; theme?: PuzzleTheme } =>
@@ -137,7 +136,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/scout',
-    component: ScoutPage,
+    component: lazyRouteComponent(() => import('./routes/ScoutPage.js'), 'ScoutPage'),
     validateSearch: (
       search: Record<string, unknown>,
     ): { source?: ScoutSource; username?: string } => ({
@@ -147,21 +146,25 @@ const routeTree = rootRoute.addChildren([
       ...(typeof search.username === 'string' && { username: search.username.slice(0, 50) }),
     }),
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/scout/$id', component: ScoutReportPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/scout/$id',
+    component: lazyRouteComponent(() => import('./routes/ScoutReportPage.js'), 'ScoutReportPage'),
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/endgames',
-    component: EndgamesPage,
-    validateSearch: (search: Record<string, unknown>): { lesson?: string; own?: string } =>
-      typeof search.lesson === 'string' && endgameLesson(search.lesson)
-        ? { lesson: search.lesson }
-        : typeof search.own === 'string' && /^[0-9a-f-]{36}$/.test(search.own)
-          ? { own: search.own }
-          : {},
+    component: lazyRouteComponent(() => import('./routes/EndgamesPage.js'), 'EndgamesPage'),
+    validateSearch: (search: Record<string, unknown>): { lesson?: string; own?: string } => ({
+      ...(typeof search.lesson === 'string' &&
+        /^[a-z-]+$/.test(search.lesson) && { lesson: search.lesson }),
+      ...(typeof search.own === 'string' &&
+        /^[0-9a-f-]{36}$/.test(search.own) && { own: search.own }),
+    }),
   }),
 ]);
 
-export const router = createRouter({ routeTree });
+export const router = createRouter({ routeTree, defaultPreload: 'intent' });
 
 declare module '@tanstack/react-router' {
   interface Register {

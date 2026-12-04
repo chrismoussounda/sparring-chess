@@ -2,16 +2,21 @@ import { COACH_LEVELS, COACH_TONES, pickLanguage, STREAK_RULES } from '@sparring
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
+import { APP_THEMES, appTheme } from '../appearance.js';
+import { ANIMATION_SPEEDS, animationSpeed, COORDINATES, coordinates } from '../boardOptions.js';
 import { useDevice } from '../players/device.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import {
-  BOARD_THEMES,
+  BOARD_THEME_NAMES,
+  boardBackground,
   boardTheme,
   PIECE_SETS,
   pieceSet,
   pieceUrl,
   type BoardTheme,
+  type PieceSet,
 } from '../themes.js';
+import { hapticsSupported, playSound, SOUND_SETS, soundSet } from '../sound.js';
 import { setStreakRule, usePlan } from '../training/usePlan.js';
 import { BLINDFOLDS, effectiveBlindfold } from '../voice/blindfold.js';
 import { recognitionCtor } from '../voice/recognition.js';
@@ -36,6 +41,35 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+const BACK_RANK = [
+  'rook',
+  'knight',
+  'bishop',
+  'queen',
+  'king',
+  'bishop',
+  'knight',
+  'rook',
+] as const;
+
+/** Two back ranks on the chosen squares, so a board and a piece set can be judged together. */
+function BoardPreview({ theme, pieces }: { theme: BoardTheme; pieces: PieceSet }) {
+  return (
+    <div
+      className="grid grid-cols-8 overflow-hidden rounded-sm"
+      style={{ background: boardBackground(theme, 8, 2) }}
+      aria-hidden
+      data-testid="board-preview"
+    >
+      {(['black', 'white'] as const).flatMap((color) =>
+        BACK_RANK.map((role, i) => (
+          <img key={`${color}${i}`} src={pieceUrl(pieces, color, role)} alt="" className="w-full" />
+        )),
+      )}
+    </div>
+  );
+}
+
 function Toggle({
   label,
   checked,
@@ -55,6 +89,92 @@ function Toggle({
         onChange={(e) => onChange(e.target.checked)}
       />
     </label>
+  );
+}
+
+function Volume({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const percent = Math.round(value * 100);
+  return (
+    <label className="flex items-center justify-between gap-3 text-sm">
+      {label}
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={percent}
+        aria-valuetext={`${percent} %`}
+        className="w-1/2 accent-stone-900 dark:accent-stone-100"
+        onChange={(e) => onChange(Number(e.target.value) / 100)}
+      />
+    </label>
+  );
+}
+
+/** A slider sends a change per step: one sample per pause, not a burst of them. */
+let lastSample = 0;
+function sample() {
+  const now = Date.now();
+  if (now - lastSample < 150) return;
+  lastSample = now;
+  playSound('move', false);
+}
+
+function SoundSection() {
+  const { t } = useTranslation();
+  const prefs = usePrefs();
+  const chosen = soundSet(prefs.soundSet);
+  return (
+    <Section title={t('settings.sound')}>
+      <Toggle
+        label={t('settings.soundOn')}
+        checked={prefs.sound}
+        onChange={(sound) => setPrefs({ sound })}
+      />
+      {prefs.sound && (
+        <>
+          <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-4">
+            {SOUND_SETS.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className={choice}
+                aria-pressed={chosen === name}
+                onClick={() => {
+                  setPrefs({ soundSet: name });
+                  playSound('move', false);
+                }}
+              >
+                {t(`settings.soundSets.${name}`)}
+              </button>
+            ))}
+          </div>
+          <Volume
+            label={t('settings.volume')}
+            value={prefs.soundVolume}
+            onChange={(soundVolume) => {
+              setPrefs({ soundVolume });
+              sample();
+            }}
+          />
+        </>
+      )}
+      {hapticsSupported && (
+        <Toggle
+          label={t('settings.haptics')}
+          checked={prefs.haptics}
+          onChange={(haptics) => setPrefs({ haptics })}
+        />
+      )}
+    </Section>
   );
 }
 
@@ -81,9 +201,26 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           <div className="flex flex-col gap-5 overflow-y-auto p-5 pt-2">
             <Drawer.Title className="text-xl font-bold">{t('settings.title')}</Drawer.Title>
 
+            <Section title={t('settings.appearance')}>
+              <div className="grid grid-cols-3 gap-2">
+                {APP_THEMES.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className={choice}
+                    aria-pressed={appTheme(prefs.appTheme) === name}
+                    onClick={() => setPrefs({ appTheme: name })}
+                  >
+                    {t(`settings.appThemes.${name}`)}
+                  </button>
+                ))}
+              </div>
+            </Section>
+
             <Section title={t('settings.board')}>
-              <div className="grid grid-cols-5 gap-2">
-                {(Object.keys(BOARD_THEMES) as BoardTheme[]).map((name) => (
+              <BoardPreview theme={theme} pieces={pieces} />
+              <div className="grid grid-cols-6 gap-1">
+                {BOARD_THEME_NAMES.map((name) => (
                   <button
                     key={name}
                     type="button"
@@ -92,25 +229,49 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
                     onClick={() => setPrefs({ boardTheme: name })}
                   >
                     <span
-                      className="grid size-10 grid-cols-2 overflow-hidden rounded-sm"
+                      className="size-10 rounded-sm"
+                      style={{ background: boardBackground(name, 2, 2) }}
                       aria-hidden
-                    >
-                      {[0, 1, 2, 3].map((i) => (
-                        <span
-                          key={i}
-                          style={{
-                            background:
-                              i === 0 || i === 3
-                                ? BOARD_THEMES[name].light
-                                : BOARD_THEMES[name].dark,
-                          }}
-                        />
-                      ))}
-                    </span>
+                    />
                     {t(`settings.boardThemes.${name}`)}
                   </button>
                 ))}
               </div>
+              <p className="text-xs text-stone-500">{t('settings.coordinates')}</p>
+              <div className="grid grid-cols-3 gap-2">
+                {COORDINATES.map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={choice}
+                    aria-pressed={coordinates(prefs.coordinates) === mode}
+                    onClick={() => setPrefs({ coordinates: mode })}
+                  >
+                    {t(`settings.coordinateModes.${mode}`)}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-stone-500">{t('settings.animation')}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(ANIMATION_SPEEDS) as (keyof typeof ANIMATION_SPEEDS)[]).map(
+                  (speed) => (
+                    <button
+                      key={speed}
+                      type="button"
+                      className={choice}
+                      aria-pressed={animationSpeed(prefs.animation) === speed}
+                      onClick={() => setPrefs({ animation: speed })}
+                    >
+                      {t(`settings.animationSpeeds.${speed}`)}
+                    </button>
+                  ),
+                )}
+              </div>
+              <Toggle
+                label={t('settings.moveDots')}
+                checked={prefs.moveDots}
+                onChange={(moveDots) => setPrefs({ moveDots })}
+              />
             </Section>
 
             <Section title={t('settings.pieces')}>
@@ -123,7 +284,11 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
                     aria-pressed={pieces === name}
                     onClick={() => setPrefs({ pieceSet: name })}
                   >
-                    <span className="flex" aria-hidden>
+                    <span
+                      className="flex overflow-hidden rounded-sm"
+                      style={{ background: boardBackground(theme, 2, 1) }}
+                      aria-hidden
+                    >
                       <img src={pieceUrl(name, 'white', 'knight')} alt="" className="size-9" />
                       <img src={pieceUrl(name, 'black', 'queen')} alt="" className="size-9" />
                     </span>
@@ -166,12 +331,9 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 
             <VoiceSection />
 
+            <SoundSection />
+
             <Section title={t('settings.game')}>
-              <Toggle
-                label={t('settings.sound')}
-                checked={prefs.sound}
-                onChange={(sound) => setPrefs({ sound })}
-              />
               <Toggle
                 label={t('settings.evalBar')}
                 checked={prefs.evalBar}
@@ -245,6 +407,11 @@ function VoiceSection() {
                   </button>
                 ))}
               </div>
+              <Volume
+                label={t('voice.volume')}
+                value={prefs.voiceVolume}
+                onChange={(voiceVolume) => setPrefs({ voiceVolume })}
+              />
               <button
                 type="button"
                 className={button}

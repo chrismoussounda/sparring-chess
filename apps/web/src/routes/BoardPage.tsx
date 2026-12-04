@@ -13,6 +13,7 @@ import { PgnButtons } from '../components/PgnButtons.js';
 import { button } from '../components/ui.js';
 import { pgnDate } from '../game/derive.js';
 import { useGame } from '../game/useGame.js';
+import { useMoveSound } from '../useMoveSound.js';
 
 export function BoardPage() {
   const { t } = useTranslation();
@@ -38,6 +39,7 @@ export function BoardPage() {
   );
 
   const playing = game.isLive && game.status.kind === 'playing';
+  useMoveSound(game.fen);
   const takeback = () => dispatch({ type: 'takeback' });
   const flip = () => setOrientation((o) => (o === 'white' ? 'black' : 'white'));
 

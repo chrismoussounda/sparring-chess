@@ -18,6 +18,8 @@ interface Search {
   fen: string;
   options: SearchOptions;
   onUpdate?: (lines: AnalysisLine[]) => void;
+  /** UCI options for this search, e.g. a strength limit. */
+  setup: Record<string, string | number | boolean>;
   cancelled: boolean;
   resolve: (analysis: Analysis | null) => void;
 }
@@ -55,11 +57,12 @@ export class BrowserEngine {
     fen: string,
     options: SearchOptions,
     onUpdate?: (lines: AnalysisLine[]) => void,
+    setup: Search['setup'] = {},
   ): Promise<Analysis | null> {
     this.cancelAll();
     if (this.failed) return Promise.resolve(null);
     return new Promise((resolve) => {
-      this.queue.push({ fen, options, onUpdate, cancelled: false, resolve });
+      this.queue.push({ fen, options, onUpdate, setup, cancelled: false, resolve });
       void this.ready.then(() => this.next());
     });
   }
@@ -126,6 +129,9 @@ export class BrowserEngine {
       this.next();
     };
 
+    for (const [name, value] of Object.entries(search.setup)) {
+      this.worker.postMessage(`setoption name ${name} value ${value}`);
+    }
     this.worker.postMessage(`setoption name MultiPV value ${multiPv}`);
     this.worker.postMessage(`position fen ${search.fen}`);
     this.worker.postMessage(goCommand(search.options.limit));

@@ -110,3 +110,11 @@ export function hasMatingMaterial(chess: Chess, side: Side): boolean {
   // A lone knight can only mate when the opponent has material to block its own king.
   return own.length >= 2 || theirs.length > 0;
 }
+
+/** A Lichess puzzle starts before the opponent's move: play it, so the player starts on their turn. */
+export function lichessStart(fen: string, moves: readonly string[]) {
+  const [first, ...line] = moves;
+  const chess = new Chess(fen);
+  chess.move(parseUci(first!));
+  return { fen: chess.fen(), lastMove: first!, line };
+}

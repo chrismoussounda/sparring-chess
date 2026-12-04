@@ -1,6 +1,7 @@
 import {
   formatTimeControl,
   gameStatus,
+  isValidFen,
   resultOf,
   type GameSnapshot,
   type Side,
@@ -10,7 +11,7 @@ import { Chess } from 'chess.js';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { Board } from '../components/board/Board.js';
@@ -35,6 +36,7 @@ import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { clockTime, hasPlayerMove } from '../play/engineGame.js';
+import { offlineGameStatus, subscribeOutbox } from '../play/outbox.js';
 import { gameOverText } from '../play/gameOver.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
 import {
@@ -54,10 +56,13 @@ import { playSound } from '../sound.js';
 import { Suggestions } from '../components/Suggestions.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
+import { useDevice } from '../players/device.js';
 import { useBlindfold } from '../voice/blindfold.js';
 import type { VoiceCommands } from '../voice/voiceBoard.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
+const localNote =
+  'rounded-md border border-sky-400 px-3 py-2 text-sm text-sky-900 dark:border-sky-700 dark:text-sky-200';
 
 function opponentPgnName({ personality, rating, imitate }: GameSnapshot): string {
   if (imitate) return `${imitate.displayName} (Maia ${rating})`;
@@ -69,12 +74,13 @@ export function PlayPage() {
   const { t, i18n } = useTranslation();
   const { state, derived, actions } = useEngineGame();
   const {
-    fen: fromFen,
+    fen: linkFen,
     revenge: revengeLink,
     pitfall: pitfallLink,
     imitate: imitateLink,
     opportunity: opportunityLink,
   } = useSearch({ from: '/play' });
+  const fromFen = linkFen && isValidFen(linkFen) ? linkFen : undefined;
   const fromLink = !!(fromFen || revengeLink || pitfallLink || imitateLink || opportunityLink);
   const routerNavigate = useNavigate({ from: '/play' });
   const [settings, setSettings] = useState(() => {
@@ -96,16 +102,18 @@ export function PlayPage() {
   const [hintCounter, setHintCounter] = useState(initialHints);
   const [routine, setRoutine] = useState<(RoutineStart & { source: ThinkingSource }) | null>(null);
   const prefs = usePrefs();
+  const device = useDevice();
   const blindfold = useBlindfold();
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
   const coach = useMemo(() => coachSettings(prefs, i18n.language), [prefs, i18n.language]);
   const gameId = state.game?.gameId;
+  const sending = useSyncExternalStore(subscribeOutbox, () => gameId && offlineGameStatus(gameId));
   useEffect(() => {
     if (gameId) actions.setCoach(coach);
   }, [gameId, coach, actions]);
 
   const { game, over } = state;
-  useGameSounds(game?.gameId, derived?.moves ?? [], over);
+  useGameSounds(game?.gameId, derived?.moves ?? [], over, game?.color);
   const livePly = state.moves.length;
   const hints = game ? hintsAt(hintCounter, game.gameId, livePly) : initialHints;
   // Saved at once so a takeback to this ply does not bring back (and say again) an old hint.
@@ -133,25 +141,35 @@ export function PlayPage() {
     if (fromLink) void routerNavigate({ search: {}, replace: true });
   };
 
-  const errorText =
-    state.error && !['invalid-move', 'not-your-turn', 'game-over'].includes(state.error)
+  const needsServer =
+    state.unreachable &&
+    (state.error === 'revenge-unavailable' || state.error === 'imitate-unavailable');
+  const errorText = needsServer
+    ? t('game.local.needsServer')
+    : state.error && !['invalid-move', 'not-your-turn', 'game-over'].includes(state.error)
       ? t(`game.errors.${state.error}`, { defaultValue: t('game.errors.generic') })
       : null;
 
   if (!game || !derived) {
-    const restoring = state.connection !== 'open' && !state.error && !state.starting;
+    const restoring =
+      state.connection !== 'open' && !state.unreachable && !state.error && !state.starting;
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 py-4">
         <PageHeader title={t('play.title')} />
         {restoring ? (
           <p className="text-sm text-stone-500">{t('game.connecting')}</p>
         ) : (
-          <NewGameDialog
-            initial={settings}
-            onStart={start}
-            busy={state.starting}
-            error={errorText}
-          />
+          <>
+            {state.connection !== 'open' && state.unreachable && (
+              <p className={localNote}>{t('game.local.dialog')}</p>
+            )}
+            <NewGameDialog
+              initial={settings}
+              onStart={start}
+              busy={state.starting}
+              error={errorText}
+            />
+          </>
         )}
       </main>
     );
@@ -300,7 +318,7 @@ export function PlayPage() {
             className="rounded-md bg-stone-200 px-3 py-2 text-sm dark:bg-stone-800"
             aria-live="polite"
           >
-            {state.connection !== 'open' ? (
+            {!state.local && state.connection !== 'open' ? (
               t('game.offline')
             ) : over ? (
               <GameOverLine over={over} color={color} />
@@ -314,6 +332,19 @@ export function PlayPage() {
               t('engine.thinking')
             )}
           </p>
+          {state.local && (!over || device) && (
+            <p className={localNote}>
+              {!over
+                ? t('game.local.banner')
+                : sending === 'queued'
+                  ? t('game.local.sendLater')
+                  : sending === 'refused'
+                    ? t('game.local.refused')
+                    : sending === 'recorded'
+                      ? t('game.local.recorded')
+                      : t('game.local.sent')}
+            </p>
+          )}
           {checking && (
             <BlunderCheck
               key={checking.fen + checking.uci}
@@ -406,7 +437,7 @@ export function PlayPage() {
             startFen={game.startFen}
             ply={derived.ply}
             onAsk={actions.ask}
-            askDisabled={state.connection !== 'open'}
+            askDisabled={state.local || state.connection !== 'open'}
           />
 
           <MoveList

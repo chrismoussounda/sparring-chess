@@ -8,6 +8,7 @@ import type { Dests, Key } from 'chessground/types';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePrefs } from '../../prefs.js';
+import { ANIMATION_SPEEDS, animationSpeed, coordinates } from '../../boardOptions.js';
 import { boardBackground, boardTheme, pieceCss, pieceSet } from '../../themes.js';
 import type { Blindfold } from '../../voice/blindfold.js';
 import { useVoiceBoard, type VoiceCommands } from '../../voice/voiceBoard.js';
@@ -65,8 +66,13 @@ export function Board({
     onSelectRef.current = onSelect;
   });
 
+  const prefs = usePrefs();
+  const coords = coordinates(prefs.coordinates);
+  const duration = ANIMATION_SPEEDS[animationSpeed(prefs.animation)];
   const config: Config = {
     fen,
+    coordinates: coords !== 'off',
+    animation: { enabled: duration > 0, duration },
     orientation,
     turnColor: turn,
     check: check ? turn : false,
@@ -75,7 +81,7 @@ export function Board({
       free: false,
       color: movable,
       dests: (movable ? dests : new Map()) as Dests,
-      showDests: true,
+      showDests: prefs.moveDots,
     },
     drawable: { autoShapes: shapes },
   };
@@ -84,7 +90,6 @@ export function Board({
     if (!element.current) return;
     const cg = Chessground(element.current, {
       ...config,
-      animation: { duration: 200 },
       highlight: { lastMove: true, check: true },
       premovable: { enabled: false },
       events: { select: (square) => onSelectRef.current?.(square) },
@@ -111,6 +116,14 @@ export function Board({
     api.current?.set(config);
   });
 
+  const drawnCoords = useRef(coords);
+  useEffect(() => {
+    if (drawnCoords.current === coords) return;
+    drawnCoords.current = coords;
+    // Chessground draws the coordinates only when it builds the board.
+    api.current?.redrawAll();
+  }, [coords]);
+
   useVoiceBoard(
     {
       fen,
@@ -124,11 +137,10 @@ export function Board({
     element,
   );
 
-  const prefs = usePrefs();
   const pieces = pieceSet(prefs.pieceSet);
   return (
     <div
-      className="board-skin w-full"
+      className={`board-skin w-full ${coords === 'outside' ? 'coords-outside' : ''}`}
       style={{ '--board-bg': boardBackground(boardTheme(prefs.boardTheme)) } as CSSProperties}
     >
       <style>{pieceCss(pieces)}</style>

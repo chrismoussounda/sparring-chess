@@ -1,6 +1,6 @@
 import {
-  goalInputSchema,
   MAX_ACTIVE_GOALS,
+  type goalInputSchema,
   type GoalInput,
   type GoalsResponse,
   type GoalView,
@@ -62,7 +62,8 @@ function Suggestion({ goal, onAdd }: { goal: GoalInput; onAdd: (goal: GoalInput)
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(String(goal.target));
-  const edited = goalInputSchema.safeParse({ ...goal, target: Number(value) });
+  const [schema, setSchema] = useState<typeof goalInputSchema | null>(null);
+  const edited = schema?.safeParse({ ...goal, target: Number(value) });
   const timeClass = goal.kind === 'rating' ? goal.timeClass : null;
   if (!editing) {
     return (
@@ -70,7 +71,12 @@ function Suggestion({ goal, onAdd }: { goal: GoalInput; onAdd: (goal: GoalInput)
         <button
           type="button"
           className={`${button} w-full text-left text-sm`}
-          onClick={() => setEditing(true)}
+          onClick={() => {
+            setEditing(true);
+            void import('../schemas.js').then((schemas) =>
+              setSchema(() => schemas.goalInputSchema),
+            );
+          }}
         >
           <span aria-hidden>＋ </span>
           {goalText(t, { ...goal, timeClass })}
@@ -99,8 +105,8 @@ function Suggestion({ goal, onAdd }: { goal: GoalInput; onAdd: (goal: GoalInput)
         <button
           type="button"
           className={primaryButton}
-          disabled={!edited.success}
-          onClick={() => edited.success && onAdd(edited.data)}
+          disabled={!edited?.success}
+          onClick={() => edited?.success && onAdd(edited.data)}
         >
           {t('goals.set')}
         </button>

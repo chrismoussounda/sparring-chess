@@ -2,21 +2,32 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import './i18n/index.js';
+import { startAppearance } from './appearance.js';
+import { startI18n } from './i18n/index.js';
 import { router } from './router.js';
 import './styles.css';
+
+startAppearance();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
 });
 
+// Games finished offline change the game list, the streak and the dashboard.
+void import('./play/outbox.js').then(({ startOutbox }) =>
+  startOutbox(() => void queryClient.invalidateQueries()),
+);
+
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
-createRoot(root).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  </StrictMode>,
+// Render even when a chunk failed to load: the router shows its error page instead of a blank one.
+void Promise.allSettled([startI18n(), router.load()]).then(() =>
+  createRoot(root).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </StrictMode>,
+  ),
 );

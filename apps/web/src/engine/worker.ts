@@ -15,6 +15,12 @@ export function createBrowserEngine(): BrowserEngine {
   return new BrowserEngine(worker, { Threads: threads, Hash: 32 });
 }
 
+/** A one-thread engine of its own, so the shared one stays free for hints and the eval bar. */
+export function createLocalEngine(): BrowserEngine {
+  const worker = new Worker(`${import.meta.env.BASE_URL}stockfish/${engineFile()}`);
+  return new BrowserEngine(worker, { Threads: 1, Hash: 16 });
+}
+
 let shared: BrowserEngine | null = null;
 
 export function browserEngine(): BrowserEngine {

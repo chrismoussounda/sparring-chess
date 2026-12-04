@@ -12,7 +12,7 @@ import {
   OPPORTUNITY_MODES,
   PERSONALITIES,
 } from './strength.js';
-import { timeControlSchema } from './time-control.js';
+import { timeControlSchema } from './time-control.schema.js';
 
 const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
 const side = z.enum(['white', 'black']);

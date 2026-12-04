@@ -4,6 +4,7 @@ import { chunks, createSpeaker, pickVoice } from './speaker.js';
 class FakeUtterance {
   lang = '';
   rate = 1;
+  volume = 1;
   voice: SpeechSynthesisVoice | null = null;
   onend: (() => void) | null = null;
   onerror: (() => void) | null = null;
@@ -15,7 +16,7 @@ const voice = (name: string, lang: string, isDefault = false) =>
 
 const VOICES = [voice('Alex', 'en-US', true), voice('Daniel', 'en-GB'), voice('Thomas', 'fr-FR')];
 
-function setup(rate = 1, uri = '') {
+function setup(rate = 1, uri = '', volume = 1) {
   const playing: FakeUtterance[] = [];
   const synth = {
     getVoices: () => VOICES,
@@ -29,7 +30,7 @@ function setup(rate = 1, uri = '') {
   const speaker = createSpeaker(
     synth as unknown as SpeechSynthesis,
     FakeUtterance as unknown as typeof SpeechSynthesisUtterance,
-    () => ({ rate, voiceUri: () => uri }),
+    () => ({ rate, volume, voiceUri: () => uri }),
   );
   const finish = () => playing.at(-1)!.onend!();
   return { speaker, playing, finish };
@@ -67,14 +68,15 @@ describe('pickVoice', () => {
 });
 
 describe('createSpeaker', () => {
-  it('reads moves as words with the language, voice and rate', () => {
-    const { speaker, playing } = setup(1.25, 'Thomas');
+  it('reads moves as words with the language, voice, rate and volume', () => {
+    const { speaker, playing } = setup(1.25, 'Thomas', 0.5);
     speaker.speak('12… Cxe5+ gagne un pion.', { lang: 'fr' });
     expect(playing).toHaveLength(1);
     expect(playing[0]).toMatchObject({
       text: '12, cavalier prend e 5, échec, gagne un pion.',
       lang: 'fr-FR',
       rate: 1.25,
+      volume: 0.5,
     });
     expect(playing[0]!.voice?.name).toBe('Thomas');
     expect(speaker.speaking()).toBe(true);

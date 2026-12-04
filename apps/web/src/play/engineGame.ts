@@ -38,11 +38,16 @@ export interface EngineGameState {
   /** Stockfish is playing in place of Maia. */
   standIn: boolean;
   revenge: RevengeView | null;
+  /** The game runs in the browser because the server is out of reach. */
+  local: boolean;
+  /** The socket failed to open since it was last open. */
+  unreachable: boolean;
 }
 
 export type EngineGameAction =
   | { type: 'server'; message: ServerMessage; at: number }
   | { type: 'connection'; status: ConnectionStatus }
+  | { type: 'local'; local: boolean }
   | { type: 'starting' }
   | { type: 'move'; uci: string; at: number }
   | { type: 'takeback' }
@@ -70,6 +75,8 @@ export const initialEngineGame: EngineGameState = {
   drafts: {},
   standIn: false,
   revenge: null,
+  local: false,
+  unreachable: false,
 };
 
 const noRevenge: RevengeView = { target: null, pause: null, result: null, left: null };
@@ -235,7 +242,14 @@ export function engineGameReducer(
     case 'server':
       return serverReducer(state, action.message, action.at);
     case 'connection':
-      return { ...state, connection: action.status };
+      return {
+        ...state,
+        connection: action.status,
+        unreachable:
+          action.status === 'open' ? false : action.status === 'closed' || state.unreachable,
+      };
+    case 'local':
+      return { ...state, local: action.local };
     case 'starting':
       return { ...state, starting: true, error: null };
     case 'move': {
@@ -283,6 +297,10 @@ export function engineGameReducer(
         },
       };
     case 'forget':
-      return { ...initialEngineGame, connection: state.connection };
+      return {
+        ...initialEngineGame,
+        connection: state.connection,
+        unreachable: state.unreachable,
+      };
   }
 }

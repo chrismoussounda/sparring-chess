@@ -1,0 +1,61 @@
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { players } from '../schema/players.js';
+import { botGames } from '../schema/training.js';
+import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
+import { trainingRepo } from './training.js';
+
+describe.skipIf(!testDatabaseUrl)('trainingRepo.recordBotGame', () => {
+  const sessionId = '6d1f4b8e-2a3c-4e5f-8a9b-0c1d2e3f4a5b';
+  const timeout = {
+    sessionId,
+    result: 'loss' as const,
+    reason: 'timeout',
+    plies: 20,
+    revenge: false,
+    opportunity: false,
+    imitate: false,
+  };
+  const offline = {
+    ...timeout,
+    result: 'win' as const,
+    reason: 'checkmate',
+    plies: 41,
+    endedAt: new Date(Date.UTC(2026, 11, 1, 9, 30)),
+  };
+
+  it('keeps the first record unless the new one replaces it, for the same player only', () =>
+    withRollback(async (db) => {
+      const [bob, eve] = await db
+        .insert(players)
+        .values([{ chesscomUsername: 'rollback-bob' }, { chesscomUsername: 'rollback-eve' }])
+        .returning({ id: players.id });
+      const repo = trainingRepo(db);
+      const row = async () =>
+        (await db.select().from(botGames).where(eq(botGames.sessionId, sessionId)))[0];
+
+      await repo.recordBotGame(bob!.id, { ...timeout, revenge: true });
+      await repo.recordBotGame(bob!.id, offline);
+      expect(await row()).toMatchObject({ result: 'loss', reason: 'timeout' });
+
+      await repo.recordBotGame(eve!.id, offline, { replace: true });
+      expect(await row()).toMatchObject({ playerId: bob!.id, result: 'loss' });
+
+      await repo.recordBotGame(bob!.id, offline, { replace: true });
+      expect(await row()).toMatchObject({
+        playerId: bob!.id,
+        result: 'win',
+        reason: 'checkmate',
+        plies: 41,
+        endedAt: offline.endedAt,
+        revenge: true,
+      });
+
+      await repo.recordBotGame(
+        bob!.id,
+        { ...offline, result: 'loss', reason: 'resign' },
+        { replace: true },
+      );
+      expect(await row()).toMatchObject({ result: 'win', reason: 'checkmate' });
+    }));
+});

@@ -8,6 +8,7 @@ import {
   type OpportunityRepo,
   type PlayerRepo,
   type PlayerRow,
+  type TrainingRepo,
 } from '@sparring/db';
 import {
   CHANCE_RECENT_DAYS,
@@ -16,6 +17,10 @@ import {
   gamesQuerySchema,
   initialPuzzleRating,
   isPuzzleTheme,
+  offlineGameRecord,
+  offlineGameSchema,
+  OFFLINE_GAME_MAX_AGE_DAYS,
+  playerResult,
   pickTheme,
   PUZZLE_RATING_WINDOW,
   ratePuzzle,
@@ -33,6 +38,7 @@ import {
   type ChancesResponse,
   type GameRecord,
   type GameSummaryResponse,
+  type OfflineGameResponse,
   type PlayerProfile,
   type ProfileResponse,
   type PuzzleRating,
@@ -70,6 +76,8 @@ export interface GamesDeps {
   /** Lichess puzzles mixed into the player's own; none when the table is not there. */
   lichess?: LichessTrainingRepo | null;
   jobs: { analyse(playerId: string): Promise<void> };
+  /** Where games played offline count toward the streak. */
+  training?: Pick<TrainingRepo, 'recordBotGame'> | null;
   coach?: { service: Coach; summariesPerDay: number } | null;
   now?: () => Date;
 }
@@ -158,6 +166,48 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
       return response;
     },
   );
+
+  app.post('/games/offline', async (request, reply) => {
+    const body = offlineGameSchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid game' });
+    const player = await owner(request, reply);
+    if (!player) return;
+    const game = body.data;
+    const startedAt = new Date(game.startedAt);
+    const endedAt = new Date(game.endedAt);
+    const oldest = now().getTime() - OFFLINE_GAME_MAX_AGE_DAYS * 86_400_000;
+    // A device clock a little ahead is fine; a game from the future or long ago is not.
+    if (
+      endedAt.getTime() > now().getTime() + 10 * 60_000 ||
+      endedAt.getTime() < oldest ||
+      startedAt > endedAt
+    ) {
+      return reply.code(400).send({ error: 'invalid game' });
+    }
+    const record = offlineGameRecord(game, player.chesscomUsername);
+    if (!record) return reply.code(400).send({ error: 'invalid game' });
+
+    const plies = game.moves.length - game.setupPlies;
+    await deps.training?.recordBotGame(
+      player.id,
+      {
+        sessionId: game.id,
+        result: playerResult(game.over, game.color),
+        reason: game.over.reason,
+        plies,
+        revenge: false,
+        opportunity: false,
+        imitate: false,
+        endedAt,
+      },
+      { replace: true },
+    );
+    // A game resigned before the player moved has nothing to review.
+    const added = plies >= 2 ? (await games.insertGames([gameRow(player.id, record)])) > 0 : false;
+    if (added) await jobs.analyse(player.id);
+    const response: OfflineGameResponse = { added };
+    return response;
+  });
 
   app.post('/games/:id/summary', async (request, reply) => {
     const params = idSchema.safeParse(request.params);

@@ -1,26 +1,42 @@
-import { pickLanguage, SUPPORTED_LANGUAGES } from '@sparring/shared';
+import { pickLanguage, SUPPORTED_LANGUAGES, type Language } from '@sparring/shared';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { readStorage, writeStorage } from '../storage.js';
-import en from './locales/en.json';
-import fr from './locales/fr.json';
 
 const STORAGE_KEY = 'sparring.language';
 
-const saved = readStorage(STORAGE_KEY);
+const LOCALES: Record<Language, () => Promise<{ default: object }>> = {
+  en: () => import('./locales/en.json'),
+  fr: () => import('./locales/fr.json'),
+};
 
-void i18n.use(initReactI18next).init({
-  resources: { en: { translation: en }, fr: { translation: fr } },
-  lng: pickLanguage(saved ? [saved] : navigator.languages),
-  fallbackLng: 'en',
-  supportedLngs: SUPPORTED_LANGUAGES,
-  interpolation: { escapeValue: false },
-});
+async function loadLanguage(lng: Language): Promise<void> {
+  if (i18n.hasResourceBundle(lng, 'translation')) return;
+  i18n.addResourceBundle(lng, 'translation', (await LOCALES[lng]()).default);
+}
 
-i18n.on('languageChanged', (lng) => {
-  document.documentElement.lang = lng;
-  writeStorage(STORAGE_KEY, lng);
-});
-document.documentElement.lang = i18n.language;
+export async function changeLanguage(lng: Language): Promise<void> {
+  await loadLanguage(lng);
+  await i18n.changeLanguage(lng);
+}
+
+// Only the language in use is downloaded, before the first render.
+export async function startI18n(): Promise<void> {
+  const saved = readStorage(STORAGE_KEY);
+  const lng = pickLanguage(saved ? [saved] : navigator.languages);
+  await i18n.use(initReactI18next).init({
+    lng,
+    fallbackLng: 'en',
+    supportedLngs: SUPPORTED_LANGUAGES,
+    partialBundledLanguages: true,
+    interpolation: { escapeValue: false },
+  });
+  await loadLanguage(lng);
+  i18n.on('languageChanged', (next) => {
+    document.documentElement.lang = next;
+    writeStorage(STORAGE_KEY, next);
+  });
+  document.documentElement.lang = i18n.language;
+}
 
 export default i18n;

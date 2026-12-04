@@ -20,6 +20,8 @@ import { usePlayerRating } from '../openings/rating.js';
 import { IdeaCard } from '../openings/IdeaCard.js';
 import { ideaOnLine, lineText, walkLine } from '../openings/tree.js';
 import { useDevice } from '../players/device.js';
+import { playSound } from '../sound.js';
+import { useMoveSound } from '../useMoveSound.js';
 import { Say } from '../voice/Say.js';
 import { sentences } from '../voice/spoken.js';
 
@@ -138,6 +140,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
   const played = line ? line.moves.slice(0, ply).map((m) => m.uci) : [];
   const { chess, steps } = walkLine(played);
   const idea = mode === 'learn' ? ideaOnLine(played) : undefined;
+  useMoveSound(chess.fen());
 
   useEffect(() => {
     if (!line) return;
@@ -183,6 +186,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
       record('missed');
       setPhase('wrong');
     }
+    playSound('wrong');
     setTries((n) => n + 1);
   };
 

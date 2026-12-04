@@ -10,6 +10,14 @@ const isolation = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
+const proxy = {
+  '/api': {
+    target: 'http://localhost:3000',
+    ws: true,
+    rewrite: (path: string) => path.replace(/^\/api/, ''),
+  },
+};
+
 export default defineConfig({
   plugins: [
     react(),
@@ -40,22 +48,31 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,mp3,wasm}'],
+        // Only the default sound set is installed up front; the others are cached once picked.
+        globIgnores: ['sound/{piano,nes,futuristic}/**'],
         // The lite engine's WASM files are about 1.8 MB each.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api\//],
+        // Board images are only fetched once picked, then kept for offline use.
+        runtimeCaching: [
+          {
+            urlPattern: /\/board\/[\w-]+\.jpg$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'boards', expiration: { maxEntries: 8 } },
+          },
+          {
+            urlPattern: /\/sound\/\w+\/\w+\.mp3$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'sounds', expiration: { maxEntries: 40 } },
+          },
+        ],
       },
     }),
   ],
   server: {
     port: 5173,
     headers: isolation,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
-        ws: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
-      },
-    },
+    proxy,
   },
-  preview: { headers: isolation },
+  preview: { headers: isolation, proxy },
 });

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   colorOf,
-  parsePgn,
   ratingOf,
   pgnResult,
   timeClassOf,
@@ -9,6 +8,7 @@ import {
   type GameRecord,
   type TimeClass,
 } from './record.js';
+import { parsePgn } from './pgn.js';
 import { openingOf } from './openings.js';
 
 const chesscomSide = z.object({
@@ -64,7 +64,7 @@ const TIME_CLASS_NAMES: Record<string, TimeClass> = {
 };
 
 /** Named from the moves, as Lichess does: chess.com only gives a URL slug without punctuation. */
-function namedOpening(startFen: string, moves: readonly string[], eco?: string) {
+export function namedOpening(startFen: string, moves: readonly string[], eco?: string) {
   const opening = openingOf(startFen, moves);
   return { openingEco: opening?.eco ?? eco ?? null, openingName: opening?.name ?? null };
 }

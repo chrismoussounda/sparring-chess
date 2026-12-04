@@ -1,7 +1,7 @@
-import { z } from 'zod';
 import type { TimeClass } from './games/record.js';
 import { timeClassOfControl, type TimeControl } from './play/time-control.js';
-import { chessUsernameSchema } from './players.js';
+import type { z } from 'zod';
+import type { scoutRequestSchema } from './scout.schema.js';
 import { toLichess } from './rating.js';
 import type { ScoutReport } from './scoutReport.js';
 
@@ -48,11 +48,6 @@ export function scoutAction(
   return deeperScout(current.depth, depth) !== current.depth ? 'analyse' : null;
 }
 
-export const scoutRequestSchema = z.object({
-  source: z.enum(SCOUT_SOURCES),
-  username: chessUsernameSchema,
-  depth: z.enum(SCOUT_DEPTHS),
-});
 export type ScoutRequest = z.input<typeof scoutRequestSchema>;
 
 export interface ScoutView {

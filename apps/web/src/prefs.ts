@@ -6,12 +6,22 @@ export interface Prefs {
   /** Show the evaluation bar while a game is in progress. */
   evalBar: boolean;
   sound: boolean;
+  soundSet: string;
+  /** 0–1, for the game sounds and the microphone beeps. */
+  soundVolume: number;
+  haptics: boolean;
+  appTheme: string;
   boardTheme: string;
   pieceSet: string;
+  coordinates: string;
+  animation: string;
+  /** Dots on the squares the picked piece can go to. */
+  moveDots: boolean;
   coachLevel: string;
   coachTone: string;
   voice: boolean;
   voiceRate: number;
+  voiceVolume: number;
   voiceEn: string;
   voiceFr: string;
   mic: boolean;
@@ -26,12 +36,20 @@ export interface Prefs {
 export const DEFAULT_PREFS: Prefs = {
   evalBar: false,
   sound: true,
+  soundSet: 'sfx',
+  soundVolume: 0.8,
+  haptics: true,
+  appTheme: 'system',
   boardTheme: 'brown',
   pieceSet: 'cburnett',
+  coordinates: 'inside',
+  animation: 'normal',
+  moveDots: true,
   coachLevel: 'mistakes',
   coachTone: 'encouraging',
   voice: false,
   voiceRate: 1,
+  voiceVolume: 1,
   voiceEn: '',
   voiceFr: '',
   mic: true,
@@ -53,7 +71,10 @@ export function parsePrefs(raw: string | null): Prefs {
           key in DEFAULT_PREFS && typeof value === typeof DEFAULT_PREFS[key as keyof Prefs],
       ),
     );
-    return { ...DEFAULT_PREFS, ...known };
+    const prefs = { ...DEFAULT_PREFS, ...known };
+    for (const key of ['soundVolume', 'voiceVolume'] as const)
+      prefs[key] = Math.min(1, Math.max(0, prefs[key]));
+    return prefs;
   } catch {
     return DEFAULT_PREFS;
   }
@@ -71,11 +92,11 @@ export function setPrefs(patch: Partial<Prefs>) {
   for (const listener of listeners) listener();
 }
 
-function subscribe(listener: () => void) {
+export function subscribePrefs(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 export function usePrefs(): Prefs {
-  return useSyncExternalStore(subscribe, getPrefs);
+  return useSyncExternalStore(subscribePrefs, getPrefs);
 }

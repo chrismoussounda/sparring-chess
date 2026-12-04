@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { fetchHealth } from '../api.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { UsernameForm } from '../components/UsernameForm.js';
+import { changeLanguage } from '../i18n/index.js';
 import { button, primaryButton } from '../components/ui.js';
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
@@ -131,7 +132,7 @@ function HomeFooter() {
           <button
             key={lng}
             type="button"
-            onClick={() => void i18n.changeLanguage(lng)}
+            onClick={() => void changeLanguage(lng)}
             aria-pressed={i18n.language === lng}
             className="rounded-md border border-stone-300 px-3 py-1 text-sm uppercase aria-pressed:bg-stone-900 aria-pressed:text-stone-50 dark:border-stone-700 dark:aria-pressed:bg-stone-100 dark:aria-pressed:text-stone-900"
           >

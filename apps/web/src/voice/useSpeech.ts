@@ -18,6 +18,7 @@ function getSpeaker(): Speaker | null {
       const prefs = getPrefs();
       return {
         rate: prefs.voiceRate,
+        volume: prefs.voiceVolume,
         voiceUri: (lang) => (lang === 'fr' ? prefs.voiceFr : prefs.voiceEn),
       };
     });

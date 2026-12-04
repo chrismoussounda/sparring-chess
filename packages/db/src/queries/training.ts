@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, puzzleAttempts, repertoireMoves } from '../schema/games.js';
 import { players } from '../schema/players.js';
@@ -19,6 +19,8 @@ export interface BotGameRecord {
   revenge: boolean;
   opportunity: boolean;
   imitate: boolean;
+  /** Now when left out; a game played offline ended earlier. */
+  endedAt?: Date;
 }
 
 export interface ActivityRow {
@@ -57,7 +59,15 @@ export interface TrainingRepo {
   ): Promise<{ id: string; opponent: string; playedAt: Date } | null>;
   /** False when the game is not the player's. */
   markReviewed(playerId: string, gameId: string): Promise<boolean>;
-  recordBotGame(playerId: string, game: BotGameRecord): Promise<void>;
+  /**
+   * With `replace`, the game takes the place of a timeout already recorded under its session: a
+   * game finished offline wins over the flag the server saw once the player was cut off.
+   */
+  recordBotGame(
+    playerId: string,
+    game: BotGameRecord,
+    options?: { replace?: boolean },
+  ): Promise<void>;
   /** The player's activity per local day, keyed YYYY-MM-DD. */
   activity(playerId: string, range: ActivityRange): Promise<Map<string, ActivityRow>>;
   /** When the player first did anything that counts as training. */
@@ -138,11 +148,23 @@ export function trainingRepo(db: Db): TrainingRepo {
         .returning({ id: games.id });
       return rows.length > 0;
     },
-    async recordBotGame(playerId, game) {
-      await db
-        .insert(botGames)
-        .values({ playerId, ...game })
-        .onConflictDoNothing();
+    async recordBotGame(playerId, game, options) {
+      const insert = db.insert(botGames).values({ playerId, ...game });
+      await (options?.replace
+        ? insert.onConflictDoUpdate({
+            target: botGames.sessionId,
+            set: {
+              result: game.result,
+              reason: game.reason,
+              plies: game.plies,
+              endedAt: game.endedAt ?? new Date(),
+            },
+            setWhere: and(
+              eq(botGames.playerId, playerId),
+              inArray(botGames.reason, ['timeout', 'timeout-vs-insufficient']),
+            ),
+          })
+        : insert.onConflictDoNothing());
     },
     async activity(playerId, { from, to, timeZone, minPlies }) {
       const within = (column: Parameters<typeof gte>[0]) =>

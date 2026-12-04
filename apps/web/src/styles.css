@@ -1,31 +1,70 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 html {
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
 .board-skin cg-board {
   background: var(--board-bg);
 }
 
-.board-skin coords.files {
+/* .cg-wrap: the board chunk's chessground CSS loads after this file, so ties must not decide. */
+.board-skin .cg-wrap coords.files {
   left: 0;
   bottom: 0;
   text-transform: none;
 }
 
 /* chessground's fixed -20px offset puts each rank a row too high on small boards. */
-.board-skin coords.ranks {
+.board-skin .cg-wrap coords.ranks {
   top: 0;
 }
 
-.board-skin coords.ranks coord {
+.board-skin .cg-wrap coords.ranks coord {
   transform: none;
   padding-top: 1px;
+}
+
+/* Room for coordinates drawn outside the squares. */
+.coords-outside {
+  padding: 0 0 16px 14px;
+}
+
+.board-skin.coords-outside coords {
+  opacity: 0.7;
+  font-size: 11px;
+}
+
+.board-skin.coords-outside coords.files coord {
+  flex: 1 1 0;
+  padding-right: 0;
+  text-align: center;
+}
+
+.board-skin.coords-outside coords.ranks coord {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 0;
+}
+
+/* Off the squares, the board theme's light/dark coordinate colours no longer fit. */
+.board-skin.coords-outside coords coord {
+  color: inherit !important;
+}
+
+.board-skin.coords-outside coords.files {
+  bottom: -16px;
+}
+
+.board-skin.coords-outside coords.ranks {
+  left: -14px;
 }
 
 /* Blindfold: the squares still take taps and drags, only the pieces are invisible. */
@@ -49,14 +88,13 @@ html {
   --viz-surface: #fafaf9;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --viz-line: #338ced;
-    --viz-win: #338ced;
-    --viz-draw: #b5b5b5;
-    --viz-loss: #eb6263;
-    --viz-dot: #57534e;
-    --viz-grid: #292524;
-    --viz-surface: #0c0a09;
-  }
+html.dark {
+  color-scheme: dark;
+  --viz-line: #338ced;
+  --viz-win: #338ced;
+  --viz-draw: #b5b5b5;
+  --viz-loss: #eb6263;
+  --viz-dot: #57534e;
+  --viz-grid: #292524;
+  --viz-surface: #0c0a09;
 }

@@ -62,12 +62,34 @@ export function listItem(row: GameListRow): GameListItem {
   return { ...gameView(row), mistakes: row.mistakeCount };
 }
 
+const SUGGESTION_CACHE_SIZE = 5000;
+const suggestionCache = new Map<string, ReturnType<typeof suggestionViews>>();
+
+// Suggestions take tens of milliseconds a ply and depend only on the engine output, which a
+// review fetches again and again.
+function cachedSuggestions(row: Analysis) {
+  const key = `${row.fen}|${JSON.stringify(row.multipv)}|${JSON.stringify(row.human)}`;
+  const cached = suggestionCache.get(key);
+  if (cached) {
+    suggestionCache.delete(key);
+    suggestionCache.set(key, cached);
+    return cached;
+  }
+  const views = suggestionViews(
+    humanSuggestions({
+      fen: row.fen,
+      lines: row.multipv as EngineLine[],
+      ...(row.human && { humanProbabilities: row.human }),
+    }),
+  );
+  suggestionCache.set(key, views);
+  if (suggestionCache.size > SUGGESTION_CACHE_SIZE) {
+    suggestionCache.delete(suggestionCache.keys().next().value!);
+  }
+  return views;
+}
+
 export function moveView(row: Analysis): MoveView {
-  const suggestions = humanSuggestions({
-    fen: row.fen,
-    lines: row.multipv as EngineLine[],
-    ...(row.human && { humanProbabilities: row.human }),
-  });
   return {
     ply: row.ply,
     fen: row.fen,
@@ -82,7 +104,7 @@ export function moveView(row: Analysis): MoveView {
     clockMs: row.clockMs,
     note: (row.note as MoveNote | null) ?? null,
     explanation: (row.explanation as MoveExplanation | null) ?? null,
-    suggestions: suggestionViews(suggestions),
+    suggestions: cachedSuggestions(row),
   };
 }
 
