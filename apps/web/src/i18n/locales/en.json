@@ -1440,7 +1440,7 @@
       "cancel": "Cancel",
       "missed": "Not a move here: “{{heard}}”.",
       "silence": "I didn’t hear anything.",
-      "notHere": "That command isn’t available here yet.",
+      "notHere": "You can’t do that here right now.",
       "blocked": "The microphone is blocked. Allow it in your browser’s site settings.",
       "offline": "Online recognition needs a connection.",
       "failed": "Speech recognition didn’t work. Try again.",
@@ -1456,7 +1456,14 @@
         "fr": "French"
       },
       "setting": "Microphone to say your moves",
-      "settingOnline": "Online speech recognition"
+      "settingOnline": "Online speech recognition",
+      "notYet": "That command isn’t available yet.",
+      "notNow": "No move to play right now.",
+      "nothingToRepeat": "Nothing to repeat yet.",
+      "confirmResign": "Resign this game?",
+      "resign": "Resign",
+      "keepPlaying": "Keep playing",
+      "answerMissed": "Say “yes” to resign or “no” to keep playing."
     }
   }
 }

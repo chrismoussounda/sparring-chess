@@ -514,6 +514,10 @@ function Trainer({
             orientation={player}
             turn={sideOf(chess.turn())}
             movable={phase === 'player' ? player : undefined}
+            voiceCommands={{
+              hint: phase === 'player' && hints < MAX_HINTS && hintMove === null ? hint : undefined,
+              takeback: phase === 'wrong' ? takeBack : undefined,
+            }}
             dests={legalDests(chess)}
             lastMove={lastMove}
             check={chess.inCheck()}

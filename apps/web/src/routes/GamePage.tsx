@@ -93,6 +93,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [orientation, setOrientation] = useState<Side>(game.myColor);
   const boardRef = useRef<HTMLDivElement>(null);
+  const flip = () => setOrientation((o) => (o === 'white' ? 'black' : 'white'));
   const last = review.moves.length;
   const shown = exploration ? null : step;
   const fen = shown ? shown.fen : exploration ? exploredFen(exploration) : fenAt(review, ply);
@@ -180,6 +181,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             check={shown ? chess.inCheck() : move ? /[+#]/.test(move.san) : false}
             shapes={shapes}
             onMove={onMove}
+            voiceCommands={{ flip }}
           />
           {promotion && (
             <PromotionDialog
@@ -303,11 +305,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             onNavigate={(p) => selectPly(Math.max(0, Math.min(last, p)))}
           />
         )}
-        <button
-          type="button"
-          className={button}
-          onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-        >
+        <button type="button" className={button} onClick={flip}>
           {t('play.flip')}
         </button>
 

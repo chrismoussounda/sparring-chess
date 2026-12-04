@@ -34,6 +34,11 @@ export function speak(text: string, options: { lang: Language; channel?: string 
   getSpeaker()?.speak(text, options);
 }
 
+/** Says the last message again; false when the voice has said nothing yet. */
+export function repeatSpeech(): boolean {
+  return getSpeaker()?.repeat() ?? false;
+}
+
 export function stopSpeaking(channel?: string) {
   speaker?.stop(channel);
 }

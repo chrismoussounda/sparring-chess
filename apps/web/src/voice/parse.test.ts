@@ -1,6 +1,6 @@
 import { START_FEN } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { parseVoiceCommand, parseVoiceMove } from './parse.js';
+import { parseVoiceAnswer, parseVoiceCommand, parseVoiceMove } from './parse.js';
 
 const sans = (transcript: string, lang: 'en' | 'fr', fen = START_FEN) =>
   parseVoiceMove(transcript, lang, fen).map((m) => m.san);
@@ -138,5 +138,22 @@ describe('parseVoiceCommand', () => {
   it('leaves moves and unknown phrases alone', () => {
     expect(parseVoiceCommand('knight f3', 'en')).toBeNull();
     expect(parseVoiceCommand('where is the bathroom', 'en')).toBeNull();
+  });
+});
+
+describe('parseVoiceAnswer', () => {
+  it('reads a yes or a no in both languages', () => {
+    expect(parseVoiceAnswer('Yes.', 'en')).toBe('yes');
+    expect(parseVoiceAnswer('I resign', 'en')).toBe('yes');
+    expect(parseVoiceAnswer('keep playing', 'en')).toBe('no');
+    expect(parseVoiceAnswer("Don't", 'en')).toBe('no');
+    expect(parseVoiceAnswer('Oui', 'fr')).toBe('yes');
+    expect(parseVoiceAnswer("J'abandonne", 'fr')).toBe('yes');
+    expect(parseVoiceAnswer('Non merci', 'fr')).toBe('no');
+  });
+
+  it('ignores anything else', () => {
+    expect(parseVoiceAnswer('e4', 'en')).toBeNull();
+    expect(parseVoiceAnswer('yes', 'fr')).toBeNull();
   });
 });

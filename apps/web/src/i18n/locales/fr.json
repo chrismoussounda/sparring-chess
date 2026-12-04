@@ -1440,7 +1440,7 @@
       "cancel": "Annuler",
       "missed": "Ce n’est pas un coup possible ici : « {{heard}} ».",
       "silence": "Je n’ai rien entendu.",
-      "notHere": "Cette commande n’est pas encore disponible ici.",
+      "notHere": "Tu ne peux pas faire ça ici pour l’instant.",
       "blocked": "Le micro est bloqué. Autorise-le dans les réglages du site de ton navigateur.",
       "offline": "La reconnaissance en ligne a besoin d’une connexion.",
       "failed": "La reconnaissance vocale n’a pas marché. Réessaie.",
@@ -1456,7 +1456,14 @@
         "fr": "français"
       },
       "setting": "Micro pour dicter tes coups",
-      "settingOnline": "Reconnaissance vocale en ligne"
+      "settingOnline": "Reconnaissance vocale en ligne",
+      "notYet": "Cette commande n’est pas encore disponible.",
+      "notNow": "Pas de coup à jouer pour l’instant.",
+      "nothingToRepeat": "Rien à répéter pour l’instant.",
+      "confirmResign": "Abandonner cette partie ?",
+      "resign": "Abandonner",
+      "keepPlaying": "Continuer la partie",
+      "answerMissed": "Dis « oui » pour abandonner ou « non » pour continuer."
     }
   }
 }

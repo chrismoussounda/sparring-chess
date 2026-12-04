@@ -38,6 +38,8 @@ export function BoardPage() {
   );
 
   const playing = game.isLive && game.status.kind === 'playing';
+  const takeback = () => dispatch({ type: 'takeback' });
+  const flip = () => setOrientation((o) => (o === 'white' ? 'black' : 'white'));
 
   const ask = (question: string) =>
     askAbout(
@@ -58,6 +60,7 @@ export function BoardPage() {
           lastMove={game.lastMove}
           check={game.inCheck}
           onMove={play}
+          voiceCommands={{ takeback: moves.length > 0 ? takeback : undefined, flip }}
         />
         {promotion && (
           <PromotionDialog
@@ -83,19 +86,10 @@ export function BoardPage() {
         <MoveList moves={moves} ply={game.ply} onSelect={navigate} />
         <MoveNavigation ply={game.ply} last={moves.length} onNavigate={navigate} />
         <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            className={button}
-            onClick={() => dispatch({ type: 'takeback' })}
-            disabled={moves.length === 0}
-          >
+          <button type="button" className={button} onClick={takeback} disabled={moves.length === 0}>
             {t('play.takeback')}
           </button>
-          <button
-            type="button"
-            className={button}
-            onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-          >
+          <button type="button" className={button} onClick={flip}>
             {t('play.flip')}
           </button>
           <PgnButtons

@@ -70,6 +70,7 @@ export function createSpeaker(
   settings: () => SpeakerSettings,
 ) {
   let queue: Item[] = [];
+  let last: Item | null = null;
   let current: { item: Item; utterance: SpeechSynthesisUtterance } | null = null;
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((listener) => listener());
@@ -104,13 +105,21 @@ export function createSpeaker(
     }
   }
 
+  function speak(text: string, { lang, channel = 'coach' }: SpeakOptions) {
+    last = { text, lang, channel };
+    cancel(channel);
+    for (const piece of chunks(speakableText(text, lang))) {
+      queue.push({ text: piece, lang, channel });
+    }
+    next();
+  }
+
   return {
-    speak(text: string, { lang, channel = 'coach' }: SpeakOptions) {
-      cancel(channel);
-      for (const piece of chunks(speakableText(text, lang))) {
-        queue.push({ text: piece, lang, channel });
-      }
-      next();
+    speak,
+    /** Says the last message again; false when nothing was said yet. */
+    repeat(): boolean {
+      if (last) speak(last.text, last);
+      return !!last;
     },
     stop(channel?: string) {
       cancel(channel);

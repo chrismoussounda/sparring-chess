@@ -129,4 +129,19 @@ describe('createSpeaker', () => {
     expect(calls).toBeGreaterThan(0);
     unsubscribe();
   });
+
+  it('says the last message again', () => {
+    const { speaker, playing, finish } = setup();
+    expect(speaker.repeat()).toBe(false);
+    speaker.speak('First.', { lang: 'en', channel: 'a' });
+    speaker.speak('Second.', { lang: 'fr', channel: 'b' });
+    finish();
+    finish();
+    expect(speaker.repeat()).toBe(true);
+    expect(playing.map((u) => [u.text, u.lang])).toEqual([
+      ['First.', 'en-US'],
+      ['Second.', 'fr-FR'],
+      ['Second.', 'fr-FR'],
+    ]);
+  });
 });

@@ -132,6 +132,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
 
   const line = session.lines[lineIndex];
   const step = line ? stepAt(line, ply, mode, done) : 'end';
+  const canHint = mode === 'review' && step === 'ask' && phase === 'play';
   const expected = line?.moves[ply];
   const played = line ? line.moves.slice(0, ply).map((m) => m.uci) : [];
   const { chess, steps } = walkLine(played);
@@ -241,6 +242,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
           orientation={color}
           turn={sideOf(chess.turn())}
           movable={step === 'ask' ? color : undefined}
+          voiceCommands={{ hint: canHint ? () => setPhase('hint') : undefined }}
           dests={legalDests(chess)}
           lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
           check={chess.inCheck()}
@@ -280,7 +282,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
         >
           {message}
         </p>
-        {mode === 'review' && step === 'ask' && phase === 'play' && (
+        {canHint && (
           <button type="button" className={button} onClick={() => setPhase('hint')}>
             {t('drill.hint')}
           </button>

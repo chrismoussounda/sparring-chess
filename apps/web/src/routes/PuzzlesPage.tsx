@@ -352,6 +352,7 @@ function Trainer({
   const rating = attempt.data?.rating;
   const toPlay = puzzle.goal ? t(`puzzles.toPlay.${color}`) : null;
   const full = sessionRounds(attempts).length >= SESSION_SIZE;
+  const canHint = state.outcome === 'playing' && playerTurn(state) && level < ladder.length;
   const hintText = (step: (typeof ladder)[number]) =>
     step === 'idea'
       ? t('puzzles.hintIdea', { ideas: ideas.join(', ') })
@@ -403,6 +404,7 @@ function Trainer({
           check={chess.inCheck()}
           shapes={walk ? [] : shownPreferred ? [arrow(shownPreferred.uci, 'green')] : shapes}
           onMove={onMove}
+          voiceCommands={{ hint: canHint ? askHint : undefined }}
         />
       </div>
 
@@ -479,7 +481,7 @@ function Trainer({
                     {t('puzzles.think')}
                   </button>
                 )}
-                {playerTurn(state) && level < ladder.length && (
+                {canHint && (
                   <button type="button" className={button} onClick={askHint}>
                     {t(level === 0 ? 'hints.button' : 'hints.more')}
                   </button>

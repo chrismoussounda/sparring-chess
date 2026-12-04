@@ -54,6 +54,7 @@ import { playSound } from '../sound.js';
 import { Suggestions } from '../components/Suggestions.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
+import type { VoiceCommands } from '../voice/voiceBoard.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
@@ -208,6 +209,20 @@ export function PlayPage() {
     />
   );
 
+  const askHint = () => setHintCounter(nextHint(hints, game.gameId, livePly));
+  const canHint = hints.level < 3 && playerToMove && derived.isLive;
+  const canTakeback =
+    settings.takebacks && !state.takebackPending && hasPlayerMove(game, state.moves);
+  const flip = () => setFlipped((f) => !f);
+  const voiceCommands: VoiceCommands = over
+    ? {}
+    : {
+        hint: canHint ? askHint : undefined,
+        takeback: canTakeback ? actions.takeback : undefined,
+        flip,
+        resign: actions.resign,
+      };
+
   const pgn = () =>
     buildPgn(
       derived.chess,
@@ -259,6 +274,8 @@ export function PlayPage() {
                 check={derived.inCheck}
                 shapes={shapes}
                 onMove={play}
+                voiceCommands={voiceCommands}
+                handsFree
               />
               {promotion && (
                 <PromotionDialog
@@ -410,7 +427,7 @@ export function PlayPage() {
                   type="button"
                   className={button}
                   onClick={actions.takeback}
-                  disabled={state.takebackPending || !hasPlayerMove(game, state.moves)}
+                  disabled={!canTakeback}
                 >
                   {t('play.takeback')}
                 </button>
@@ -443,12 +460,7 @@ export function PlayPage() {
 
           <div className="grid grid-cols-2 gap-2">
             {!over && (
-              <button
-                type="button"
-                className={button}
-                onClick={() => setHintCounter(nextHint(hints, game.gameId, livePly))}
-                disabled={hints.level === 3 || !playerToMove || !derived.isLive}
-              >
+              <button type="button" className={button} onClick={askHint} disabled={!canHint}>
                 {hints.level === 0 ? t('hints.button') : t('hints.more')}
               </button>
             )}
@@ -462,7 +474,7 @@ export function PlayPage() {
                 {prefs.evalBar ? t('play.hideEval') : t('play.showEval')}
               </button>
             )}
-            <button type="button" className={button} onClick={() => setFlipped((f) => !f)}>
+            <button type="button" className={button} onClick={flip}>
               {t('play.flip')}
             </button>
             {!over && (

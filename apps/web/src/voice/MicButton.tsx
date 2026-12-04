@@ -6,7 +6,7 @@ import { button, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { getPrefs, setPrefs, usePrefs } from '../prefs.js';
 import { movePhrases, readHeard } from './heard.js';
-import type { VoiceMove } from './parse.js';
+import { parseVoiceAnswer, type ParsedCommand, type VoiceMove } from './parse.js';
 import {
   installOnDevice,
   listen,
@@ -17,7 +17,7 @@ import {
   type OnDevice,
 } from './recognition.js';
 import { playTone } from './tones.js';
-import { stopSpeaking } from './useSpeech.js';
+import { repeatSpeech, stopSpeaking } from './useSpeech.js';
 import { activeVoiceBoard, useActiveVoiceBoard } from './voiceBoard.js';
 
 const ctor = recognitionCtor();
@@ -42,13 +42,17 @@ export function MicButton() {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [choices, setChoices] = useState<{ fen: string; moves: VoiceMove[] } | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const onDevice = useRef(new Map<Language, OnDevice>());
   const micRef = useRef<HTMLButtonElement>(null);
   const firstChoice = useRef<HTMLButtonElement>(null);
   const fen = board?.fen;
 
-  // Choices for a position that has since changed are stale.
+  // Choices for a position that has since changed are stale, and so is a resignation once the
+  // game is over.
   const shownChoices = choices?.fen === fen ? choices : null;
+  const shownConfirm = confirming && !!board?.commands.resign && !shownChoices;
+  const hasCommands = !!board && Object.keys(board.commands).length > 0;
 
   useEffect(() => {
     if (!message) return;
@@ -59,12 +63,14 @@ export function MicButton() {
   useEffect(() => () => listening?.abort(), [listening]);
 
   // Keyboard players land on the choices, and back on the microphone once they are gone.
-  const hasChoices = !!shownChoices;
+  const hasChoices = !!shownChoices || shownConfirm;
   useEffect(() => {
     if (hasChoices) firstChoice.current?.focus();
   }, [hasChoices]);
 
   if (!ctor || !prefs.mic || !board) return null;
+  // Commands such as "flip" or "resign" can be said while the opponent thinks.
+  const usable = board.movable || hasCommands || !!listening || shownConfirm;
 
   const closeSetup = () => {
     setSetup(null);
@@ -74,7 +80,34 @@ export function MicButton() {
 
   const closeChoices = () => {
     setChoices(null);
+    setConfirming(false);
     micRef.current?.focus();
+  };
+
+  const resign = () => {
+    closeChoices();
+    activeVoiceBoard()?.commands.resign?.();
+  };
+
+  const run = (command: ParsedCommand) => {
+    const current = activeVoiceBoard();
+    if (command.command === 'stop') {
+      stopSpeaking();
+    } else if (command.command === 'repeat') {
+      if (!repeatSpeech()) setMessage(t('voice.mic.nothingToRepeat'));
+    } else if (command.command === 'where' || command.command === 'position') {
+      setMessage(t('voice.mic.notYet'));
+    } else {
+      const action = current?.commands[command.command];
+      if (!action) {
+        playTone('missed');
+        setMessage(t('voice.mic.notHere'));
+        return;
+      }
+      playTone('heard');
+      if (command.command === 'resign') setConfirming(true);
+      else action();
+    }
   };
 
   const play = (move: VoiceMove) => {
@@ -95,15 +128,26 @@ export function MicButton() {
       setMessage(t(ERRORS[heard.error] ?? 'voice.mic.failed'));
       return;
     }
-    if (!current?.movable) return;
+    if (!current) return;
+    if (confirming && current.commands.resign) {
+      const answer = heard.alternatives.map((a) => parseVoiceAnswer(a, lang)).find(Boolean);
+      if (answer === 'yes') resign();
+      else if (answer === 'no') closeChoices();
+      else {
+        playTone('missed');
+        setMessage(t('voice.mic.answerMissed'));
+      }
+      return;
+    }
     const reading = readHeard(heard.alternatives, lang, current.fen, current.dests);
-    if (reading.kind === 'move') play(reading.move);
+    if (reading.kind === 'command') run(reading.command);
+    else if (!current.movable) {
+      playTone('missed');
+      setMessage(t('voice.mic.notNow'));
+    } else if (reading.kind === 'move') play(reading.move);
     else if (reading.kind === 'choices') {
       playTone('heard');
       setChoices({ fen: current.fen, moves: reading.moves });
-    } else if (reading.kind === 'command') {
-      if (reading.command.command === 'stop') stopSpeaking();
-      else setMessage(t('voice.mic.notHere'));
     } else {
       playTone('missed');
       setMessage(t('voice.mic.missed', { heard: reading.heard }));
@@ -112,7 +156,7 @@ export function MicButton() {
 
   const go = (local: boolean) => {
     const current = activeVoiceBoard();
-    if (!current?.movable) return;
+    if (!current) return;
     stopSpeaking();
     if (setup) closeSetup();
     setMessage(null);
@@ -189,6 +233,31 @@ export function MicButton() {
               </div>
             </div>
           )}
+          {shownConfirm && (
+            <div
+              role="group"
+              aria-label={t('voice.mic.confirmResign')}
+              className="flex w-72 max-w-full flex-col gap-2 rounded-lg border border-red-300 bg-stone-50 p-3 shadow-lg dark:border-red-800 dark:bg-stone-900"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') closeChoices();
+              }}
+            >
+              <p className="text-sm font-semibold">{t('voice.mic.confirmResign')}</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  ref={firstChoice}
+                  type="button"
+                  className={`${button} border-red-600 text-red-600 dark:border-red-500 dark:text-red-400`}
+                  onClick={resign}
+                >
+                  {t('voice.mic.resign')}
+                </button>
+                <button type="button" className={button} onClick={closeChoices}>
+                  {t('voice.mic.keepPlaying')}
+                </button>
+              </div>
+            </div>
+          )}
           {message && !shownChoices && (
             <p className="w-72 max-w-full rounded-lg bg-stone-900 px-3 py-2 text-sm text-stone-50 shadow-lg dark:bg-stone-100 dark:text-stone-900">
               {message}
@@ -201,9 +270,9 @@ export function MicButton() {
           aria-label={listening ? t('voice.mic.stopListening') : t('voice.mic.say')}
           aria-pressed={!!listening}
           // Not `disabled`: that would drop a keyboard player's focus after each move.
-          aria-disabled={!board.movable && !listening}
+          aria-disabled={!usable}
           onClick={() => {
-            if (board.movable || listening) void start();
+            if (usable) void start();
           }}
           className="relative flex size-14 items-center justify-center rounded-full bg-stone-900 text-stone-50 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-disabled:opacity-40 aria-pressed:bg-red-600 dark:bg-stone-100 dark:text-stone-900 dark:aria-pressed:bg-red-500 dark:aria-pressed:text-stone-50"
         >

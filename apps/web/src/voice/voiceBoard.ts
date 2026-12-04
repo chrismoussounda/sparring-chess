@@ -1,12 +1,18 @@
 import type { PieceSymbol } from 'chess.js';
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 
+/** What the screen does for a spoken command; a command it cannot do now is left out. */
+export type VoiceCommands = Partial<Record<'hint' | 'takeback' | 'flip' | 'resign', () => void>>;
+
 export interface VoiceBoard {
   fen: string;
   /** False while the player cannot move (the opponent's turn, a finished step). */
   movable: boolean;
   dests: ReadonlyMap<string, readonly string[]>;
   onMove: (from: string, to: string, promotion?: PieceSymbol) => void;
+  commands: VoiceCommands;
+  /** A game, where hands-free listening starts on the player's turn. */
+  handsFree: boolean;
 }
 
 // Boards in mount order. A board in a modal dialog takes the voice even while it cannot move:

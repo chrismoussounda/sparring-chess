@@ -377,14 +377,17 @@ export type ParsedCommand =
   | { command: Exclude<VoiceCommand, 'where'> }
   | { command: 'where'; piece: PieceSymbol; own: boolean };
 
-/** A spoken command, tried before moves so "take back" is never read as a move. */
-export function parseVoiceCommand(transcript: string, lang: Language): ParsedCommand | null {
-  const text = transcript
+const plain = (transcript: string) =>
+  transcript
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+
+/** A spoken command, tried before moves so "take back" is never read as a move. */
+export function parseVoiceCommand(transcript: string, lang: Language): ParsedCommand | null {
+  const text = plain(transcript);
   const where = WHERE[lang].exec(text);
   if (where) {
     const piece = PIECES[lang][where[3]!];
@@ -395,5 +398,24 @@ export function parseVoiceCommand(transcript: string, lang: Language): ParsedCom
   for (const [command, pattern] of COMMANDS[lang]) {
     if (pattern.test(text)) return { command } as ParsedCommand;
   }
+  return null;
+}
+
+const ANSWERS: Record<Language, { yes: RegExp; no: RegExp }> = {
+  en: {
+    yes: /^(yes|yeah|yep|sure|confirm|i confirm|resign|i resign|yes i resign)$/,
+    no: /^(no|nope|cancel|keep playing|continue|don t|do not|no thanks)$/,
+  },
+  fr: {
+    yes: /^(oui|ouais|confirmer|je confirme|abandonner|j abandonne|oui j abandonne)$/,
+    no: /^(non|annuler|annule|continuer|je continue|on continue|non merci)$/,
+  },
+};
+
+/** A yes or a no to a question the screen asked, such as confirming a resignation. */
+export function parseVoiceAnswer(transcript: string, lang: Language): 'yes' | 'no' | null {
+  const text = plain(transcript);
+  if (ANSWERS[lang].yes.test(text)) return 'yes';
+  if (ANSWERS[lang].no.test(text)) return 'no';
   return null;
 }
