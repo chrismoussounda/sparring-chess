@@ -1,4 +1,4 @@
-import { COACH_LEVELS, COACH_TONES, STREAK_RULES } from '@sparring/shared';
+import { COACH_LEVELS, COACH_TONES, pickLanguage, STREAK_RULES } from '@sparring/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
@@ -13,7 +13,16 @@ import {
   type BoardTheme,
 } from '../themes.js';
 import { setStreakRule, usePlan } from '../training/usePlan.js';
-import { choice, primaryButton } from './ui.js';
+import { BLINDFOLDS, effectiveBlindfold } from '../voice/blindfold.js';
+import { recognitionCtor } from '../voice/recognition.js';
+import {
+  speak,
+  speechSupported,
+  stopSpeaking,
+  useSpeaking,
+  useVoices,
+} from '../voice/useSpeech.js';
+import { button, choice, primaryButton } from './ui.js';
 
 const swatch =
   'flex flex-col items-center gap-1 rounded-md border-2 border-transparent p-1 text-xs aria-pressed:border-stone-900 dark:aria-pressed:border-stone-100';
@@ -63,10 +72,10 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       }}
     >
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-20 bg-black/50" />
+        <Drawer.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Drawer.Content
           aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
+          className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
         >
           <Drawer.Handle className="mt-3 mb-1 !bg-stone-300 dark:!bg-stone-700" />
           <div className="flex flex-col gap-5 overflow-y-auto p-5 pt-2">
@@ -155,6 +164,8 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
               </div>
             </Section>
 
+            <VoiceSection />
+
             <Section title={t('settings.game')}>
               <Toggle
                 label={t('settings.sound')}
@@ -177,6 +188,139 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>
+  );
+}
+
+const RATES = { slow: 0.85, normal: 1, fast: 1.25 } as const;
+
+function VoiceSection() {
+  const { t, i18n } = useTranslation();
+  const prefs = usePrefs();
+  const lang = pickLanguage([i18n.language]);
+  const voices = useVoices(lang);
+  const speaking = useSpeaking();
+  const chosen = lang === 'fr' ? prefs.voiceFr : prefs.voiceEn;
+  const choose = (uri: string) => setPrefs(lang === 'fr' ? { voiceFr: uri } : { voiceEn: uri });
+
+  return (
+    <Section title={t('voice.title')}>
+      {speechSupported ? (
+        <>
+          <Toggle
+            label={t('voice.read')}
+            checked={prefs.voice}
+            onChange={(voice) => {
+              if (!voice) stopSpeaking();
+              setPrefs({ voice });
+            }}
+          />
+          {prefs.voice && (
+            <>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                {t('voice.voice')}
+                <select
+                  value={voices.some((v) => v.voiceURI === chosen) ? chosen : ''}
+                  onChange={(e) => choose(e.target.value)}
+                  className="max-w-[60%] min-w-0 rounded-md border border-stone-300 bg-transparent px-2 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-900"
+                >
+                  <option value="">{t('voice.automatic')}</option>
+                  {voices.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI}>
+                      {v.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="text-xs text-stone-500">{t('voice.speed')}</p>
+              <div className="grid grid-cols-3 gap-2">
+                {(Object.keys(RATES) as (keyof typeof RATES)[]).map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className={choice}
+                    aria-pressed={prefs.voiceRate === RATES[name]}
+                    onClick={() => setPrefs({ voiceRate: RATES[name] })}
+                  >
+                    {t(`voice.speeds.${name}`)}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className={button}
+                onClick={() =>
+                  speaking
+                    ? stopSpeaking()
+                    : speak(t('voice.sample'), { lang, channel: 'sample' }, true)
+                }
+              >
+                {/* The sheet is modal, so the floating stop button cannot be reached from here. */}
+                {speaking ? t('voice.stop') : t('voice.listen')}
+              </button>
+            </>
+          )}
+        </>
+      ) : (
+        <p className="text-sm text-stone-500">{t('voice.unsupported')}</p>
+      )}
+      {recognitionCtor() && (
+        <>
+          <Toggle
+            label={t('voice.mic.setting')}
+            checked={prefs.mic}
+            onChange={(mic) => setPrefs({ mic })}
+          />
+          {prefs.mic && (
+            <>
+              <Toggle
+                label={t('voice.mic.settingOnline')}
+                checked={prefs.micOnline}
+                onChange={(micOnline) => setPrefs({ micOnline })}
+              />
+              <Toggle
+                label={t('voice.mic.settingHandsFree')}
+                checked={prefs.handsFree}
+                onChange={(handsFree) => setPrefs({ handsFree })}
+              />
+            </>
+          )}
+        </>
+      )}
+      <BlindfoldChoice />
+    </Section>
+  );
+}
+
+function BlindfoldChoice() {
+  const { t } = useTranslation();
+  const prefs = usePrefs();
+  // Covering the board leaves only the voice to play with.
+  const options = BLINDFOLDS.filter(
+    (option) => option !== 'board' || effectiveBlindfold('board', prefs.mic) === 'board',
+  );
+  const chosen = effectiveBlindfold(prefs.blindfold, prefs.mic);
+  return (
+    <div role="group" aria-labelledby="blindfold-label" className="flex flex-col gap-2">
+      <p id="blindfold-label" className="text-sm">
+        {t('voice.blind.setting')}
+      </p>
+      <div className={`grid gap-2 ${options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={choice}
+            aria-pressed={chosen === option}
+            onClick={() => setPrefs({ blindfold: option })}
+          >
+            {t(`voice.blind.choices.${option}`)}
+          </button>
+        ))}
+      </div>
+      {prefs.mic && recognitionCtor() && (
+        <p className="text-xs text-stone-500">{t('voice.blind.help')}</p>
+      )}
+    </div>
   );
 }
 

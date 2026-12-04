@@ -22,9 +22,9 @@ export function BoardPage() {
   const [orientation, setOrientation] = useState<Side>('white');
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
 
-  const play = (from: string, to: string) => {
-    if (game.isPromotion(from, to)) setPromotion({ from, to });
-    else dispatch({ type: 'move', uci: from + to });
+  const play = (from: string, to: string, promotion?: string) => {
+    if (game.isPromotion(from, to) && !promotion) setPromotion({ from, to });
+    else dispatch({ type: 'move', uci: from + to + (promotion ?? '') });
   };
 
   const pickPromotion = (piece: PromotionPiece) => {
@@ -38,6 +38,8 @@ export function BoardPage() {
   );
 
   const playing = game.isLive && game.status.kind === 'playing';
+  const takeback = () => dispatch({ type: 'takeback' });
+  const flip = () => setOrientation((o) => (o === 'white' ? 'black' : 'white'));
 
   const ask = (question: string) =>
     askAbout(
@@ -58,6 +60,7 @@ export function BoardPage() {
           lastMove={game.lastMove}
           check={game.inCheck}
           onMove={play}
+          voiceCommands={{ takeback: moves.length > 0 ? takeback : undefined, flip }}
         />
         {promotion && (
           <PromotionDialog
@@ -83,19 +86,10 @@ export function BoardPage() {
         <MoveList moves={moves} ply={game.ply} onSelect={navigate} />
         <MoveNavigation ply={game.ply} last={moves.length} onNavigate={navigate} />
         <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            className={button}
-            onClick={() => dispatch({ type: 'takeback' })}
-            disabled={moves.length === 0}
-          >
+          <button type="button" className={button} onClick={takeback} disabled={moves.length === 0}>
             {t('play.takeback')}
           </button>
-          <button
-            type="button"
-            className={button}
-            onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-          >
+          <button type="button" className={button} onClick={flip}>
             {t('play.flip')}
           </button>
           <PgnButtons

@@ -1,6 +1,7 @@
 import type { CoachLevel, CoachMessage, PlayedMove } from '@sparring/shared';
 import { useTranslation } from 'react-i18next';
 import { useSan } from '../i18n/useSan.js';
+import { useSpeak } from '../voice/useSpeech.js';
 import { AskCoach } from './AskCoach.js';
 
 type Draft = Omit<CoachMessage, 'source'>;
@@ -46,6 +47,13 @@ export function CoachPanel({
     .filter((c) => (c.ply ?? 0) <= ply)
     .sort((a, b) => (a.ply ?? 0) - (b.ply ?? 0))
     .at(-1);
+  const newest = comments
+    .filter((c) => c.ply !== null)
+    .reduce<CoachMessage | undefined>(
+      (last, c) => (!last || c.ply! >= last.ply! ? c : last),
+      undefined,
+    );
+  useSpeak(newest?.text, { channel: 'move', skipInitial: true });
   const answers = [
     ...comments
       .filter((c) => c.question !== null)

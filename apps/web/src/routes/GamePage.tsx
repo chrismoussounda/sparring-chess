@@ -41,6 +41,8 @@ import { ApiError } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { usePrefs } from '../prefs.js';
 import { markReviewed } from '../training/api.js';
+import { sentences } from '../voice/spoken.js';
+import { useSpeak } from '../voice/useSpeech.js';
 
 const POLL_MS = 5000;
 const NO_DESTS = new Map<string, string[]>();
@@ -91,6 +93,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [orientation, setOrientation] = useState<Side>(game.myColor);
   const boardRef = useRef<HTMLDivElement>(null);
+  const flip = () => setOrientation((o) => (o === 'white' ? 'black' : 'white'));
   const last = review.moves.length;
   const shown = exploration ? null : step;
   const fen = shown ? shown.fen : exploration ? exploredFen(exploration) : fenAt(review, ply);
@@ -117,9 +120,10 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   const playTry = (uci: string) => {
     if (exploration) setExploration(playOn(exploration, uci) ?? exploration);
   };
-  const onMove = (from: string, to: string) => {
-    if (isPromotionMove(chess, from as Square, to as Square)) setPromotion({ from, to });
-    else playTry(from + to);
+  const onMove = (from: string, to: string, promotion?: string) => {
+    if (isPromotionMove(chess, from as Square, to as Square) && !promotion)
+      setPromotion({ from, to });
+    else playTry(from + to + (promotion ?? ''));
   };
 
   const view = exploration ? undefined : game.moves.find((m) => m.ply === ply);
@@ -163,6 +167,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
           <Board
             fen={fen}
             orientation={orientation}
+            player={game.myColor}
             turn={turn}
             movable={trying ? turn : undefined}
             dests={trying ? legalDests(chess) : NO_DESTS}
@@ -178,6 +183,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             check={shown ? chess.inCheck() : move ? /[+#]/.test(move.san) : false}
             shapes={shapes}
             onMove={onMove}
+            voiceCommands={{ flip }}
           />
           {promotion && (
             <PromotionDialog
@@ -301,11 +307,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             onNavigate={(p) => selectPly(Math.max(0, Math.min(last, p)))}
           />
         )}
-        <button
-          type="button"
-          className={button}
-          onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-        >
+        <button type="button" className={button} onClick={flip}>
           {t('play.flip')}
         </button>
 
@@ -424,6 +426,7 @@ function Lessons({ gameId }: { gameId: string }) {
         coachSettings(prefs, i18n.language).tone,
       ),
   });
+  useSpeak(summary.data && sentences(summary.data.summary.lessons), { channel: 'summary' });
 
   return (
     <section

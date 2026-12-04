@@ -38,6 +38,8 @@ import {
 } from '../endgames/trainer.js';
 import { useSan } from '../i18n/useSan.js';
 import { useDevice } from '../players/device.js';
+import { sentences } from '../voice/spoken.js';
+import { useSpeak } from '../voice/useSpeech.js';
 
 const REPLY_MS = 400;
 const OWN_SHOWN = 5;
@@ -414,10 +416,11 @@ function Trainer({
     );
   };
 
-  const onMove = (from: string, to: string) => {
+  const onMove = (from: string, to: string, promotion?: string) => {
     if (phase !== 'player') return;
-    if (isPromotionMove(chess, from as Square, to as Square)) setPromotion({ from, to });
-    else play(from + to);
+    if (isPromotionMove(chess, from as Square, to as Square) && !promotion)
+      setPromotion({ from, to });
+    else play(from + to + (promotion ?? ''));
   };
 
   const takeBack = () => {
@@ -462,6 +465,7 @@ function Trainer({
   const message = (() => {
     switch (phase) {
       case 'player':
+        if (hintMove) return t('endgames.hinted', { move: san(hintSan(fen, hintMove)) });
         return !moved ? goal : t('endgames.yourMove');
       case 'judging':
         return t('endgames.judging');
@@ -480,6 +484,20 @@ function Trainer({
         return failed ? t('endgames.doneAfterWrong') : t(`endgames.done.${task.finish}`);
     }
   })();
+
+  const spoken =
+    phase === 'player'
+      ? hintMove
+        ? message
+        : moved
+          ? null
+          : goal
+      : phase === 'done'
+        ? sentences([message, inGame])
+        : phase === 'wrong' || phase === 'error'
+          ? message
+          : null;
+  useSpeak(spoken, { channel: 'feedback' });
 
   const tone =
     phase === 'wrong' || phase === 'error'
@@ -500,6 +518,10 @@ function Trainer({
             orientation={player}
             turn={sideOf(chess.turn())}
             movable={phase === 'player' ? player : undefined}
+            voiceCommands={{
+              hint: phase === 'player' && hints < MAX_HINTS && hintMove === null ? hint : undefined,
+              takeback: phase === 'wrong' ? takeBack : undefined,
+            }}
             dests={legalDests(chess)}
             lastMove={lastMove}
             check={chess.inCheck()}
@@ -605,4 +627,8 @@ function Trainer({
       </aside>
     </main>
   );
+}
+
+function hintSan(fen: string, uci: string): string {
+  return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
 }

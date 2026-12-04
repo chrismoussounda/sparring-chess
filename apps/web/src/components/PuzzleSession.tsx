@@ -7,6 +7,8 @@ import { motifName } from '../i18n/motifs.js';
 import { lichessThemes, puzzleIdeas } from '../puzzles/ideas.js';
 import { sessionRounds, type Result, type Round } from '../puzzles/rounds.js';
 import { relativeTime } from '../puzzles/time.js';
+import { sentences } from '../voice/spoken.js';
+import { useSpeak } from '../voice/useSpeech.js';
 import { button, primaryButton } from './ui.js';
 
 const COLORS: Record<Result, string> = {
@@ -103,6 +105,21 @@ export function SessionSummary({
   );
   const waits = waiting.review + waiting.unseen > 0;
   const more = waits || lichess;
+  const headline = t('puzzles.session.headline', {
+    solved: totals.firstTry + totals.withHints,
+    total: totals.puzzles,
+  });
+  const ideasText = toWork.length > 0 && t('puzzles.session.ideas', { ideas: toWork.join(', ') });
+  useSpeak(
+    totals.puzzles === 0
+      ? null
+      : sentences([
+          headline,
+          ...counts.map((key) => t(`puzzles.session.${key}`, { count: totals[key] })),
+          ideasText,
+        ]),
+    { channel: 'summary' },
+  );
 
   return (
     <section className="flex w-full flex-col gap-4" aria-live="polite">
@@ -111,12 +128,7 @@ export function SessionSummary({
         <p className="text-stone-500">{t('puzzles.session.empty')}</p>
       ) : (
         <div className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700">
-          <p className="text-xl font-semibold">
-            {t('puzzles.session.headline', {
-              solved: totals.firstTry + totals.withHints,
-              total: totals.puzzles,
-            })}
-          </p>
+          <p className="text-xl font-semibold">{headline}</p>
           <ul className="text-sm">
             {counts.map((key) => (
               <li key={key}>{t(`puzzles.session.${key}`, { count: totals[key] })}</li>
@@ -128,9 +140,7 @@ export function SessionSummary({
               each: formatDuration(totals.timeMs / Math.max(attempts.length, 1)),
             })}
           </p>
-          {toWork.length > 0 && (
-            <p className="text-sm">{t('puzzles.session.ideas', { ideas: toWork.join(', ') })}</p>
-          )}
+          {ideasText && <p className="text-sm">{ideasText}</p>}
         </div>
       )}
 

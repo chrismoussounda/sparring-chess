@@ -22,11 +22,14 @@ import { MARKS } from '../games/marks.js';
 import { commentMove } from '../games/api.js';
 import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
 import { clocksOf, formatClock, spentMs, troubleBelowMs } from '../games/clock.js';
-import { explanationParts, lineStartsAfter, lineText } from '../games/explain.js';
+import { explanationParts, explanationText, lineStartsAfter, lineText } from '../games/explain.js';
 import { lineOf, sanLine, type Exploration, type ExploreKind } from '../games/explore.js';
 import { fenAt, moveNumber, sanOf, scoreAt, type Review } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
 import { usePrefs } from '../prefs.js';
+import { Say } from '../voice/Say.js';
+import { sentences } from '../voice/spoken.js';
+import { useSpeak } from '../voice/useSpeech.js';
 import { button } from './ui.js';
 
 const LINE_PLIES = 8;
@@ -178,6 +181,7 @@ function Steps({
   const [index, setIndex] = useState(0);
   const step = steps[index]!;
   useEffect(() => onStep(step), [step, onStep]);
+  useSpeak(step.text, { channel: 'review' });
   useEffect(() => () => onStep(null), [onStep]);
 
   return (
@@ -269,6 +273,7 @@ function MoveComment({
   });
   const answer = comment.data?.text ?? text;
   const steps = comment.data?.steps;
+  useSpeak(steps && steps.length > 0 ? null : comment.data?.text, { channel: 'review' });
 
   return (
     <div className="flex flex-col gap-1 rounded-md bg-sky-50 px-2 py-1.5 dark:bg-sky-950">
@@ -330,6 +335,16 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
   const trouble = clockMs !== undefined && clockMs < (troubleBelowMs(game.timeControl) ?? 0);
   const engineLine = analysis?.lines[0];
   const trying = exploration?.kind === 'try';
+  const noteText = note && t(`review.note.${note.position}`);
+  const missedText =
+    offered?.outcome === 'missed' &&
+    mover === game.myColor &&
+    chanceText(t, moveLabel(review, san, offered.error), offered.error.explanation);
+  const chanceLine =
+    chance &&
+    t(`review.chance.${mover === game.myColor ? 'their' : 'your'}.${chance.outcome}`, {
+      move: moveLabel(review, san, chance.reply, false),
+    });
 
   return (
     <section
@@ -369,14 +384,17 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
           {trouble && ` · ${t('review.panel.trouble')}`}
         </p>
       )}
-      {note && (
-        <p className="text-sky-700 dark:text-sky-300">{t(`review.note.${note.position}`)}</p>
-      )}
-      {offered?.outcome === 'missed' && mover === game.myColor && (
-        <p className="text-amber-700 dark:text-amber-300">
-          {chanceText(t, moveLabel(review, san, offered.error), offered.error.explanation)}
-        </p>
-      )}
+      <Say
+        channel="review"
+        text={sentences([
+          noteText,
+          missedText,
+          view.explanation && explanationText(t, san, view.explanation, ply),
+          chanceLine,
+        ])}
+      />
+      {noteText && <p className="text-sky-700 dark:text-sky-300">{noteText}</p>}
+      {missedText && <p className="text-amber-700 dark:text-amber-300">{missedText}</p>}
       {view.explanation && (
         <Explanation
           explanation={view.explanation}
@@ -390,9 +408,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       )}
       {chance && (
         <p className={chance.outcome === 'punished' ? 'text-green-700 dark:text-green-400' : ''}>
-          {t(`review.chance.${mover === game.myColor ? 'their' : 'your'}.${chance.outcome}`, {
-            move: moveLabel(review, san, chance.reply, false),
-          })}
+          {chanceLine}
         </p>
       )}
       {game.canEdit && (

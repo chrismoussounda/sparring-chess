@@ -52,6 +52,8 @@ import {
 import { currentSession, focusOf, startSession, touchSession } from '../puzzles/sessionStore.js';
 import { relativeTime } from '../puzzles/time.js';
 import { playSound } from '../sound.js';
+import { sentences } from '../voice/spoken.js';
+import { useSpeak } from '../voice/useSpeech.js';
 
 const REPLY_MS = 500;
 
@@ -298,8 +300,8 @@ function Trainer({
     return () => clearTimeout(timer);
   }, [state, puzzle.line, mutate, tries, hint.used]);
 
-  const onMove = (from: string, to: string) => {
-    const uci = boardUci(state.fen, from, to, puzzle.line[state.index]);
+  const onMove = (from: string, to: string, promotion?: string) => {
+    const uci = boardUci(state.fen, from, to, puzzle.line[state.index], promotion);
     setState((s) => playerMove(s, puzzle, uci));
   };
 
@@ -350,6 +352,44 @@ function Trainer({
   const rating = attempt.data?.rating;
   const toPlay = puzzle.goal ? t(`puzzles.toPlay.${color}`) : null;
   const full = sessionRounds(attempts).length >= SESSION_SIZE;
+  const canHint = state.outcome === 'playing' && playerTurn(state) && level < ladder.length;
+  const hintText = (step: (typeof ladder)[number]) =>
+    step === 'idea'
+      ? t('puzzles.hintIdea', { ideas: ideas.join(', ') })
+      : step === 'piece' && piece
+        ? t('hints.piece', { piece: t(`hints.pieces.${piece.type}`) })
+        : t('hints.best', { san: san(sanOf(state.fen, expected!)) });
+  const task = puzzle.goal
+    ? t(`puzzles.goal.${puzzle.goal}`, { count: puzzle.mateIn ?? 0 })
+    : t(`puzzles.find.${color}`);
+  const played =
+    puzzle.source !== 'lichess' &&
+    `${t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}${why ? ` ${why}` : ''}`;
+  const lastHint = playerTurn(state) && expected && shown.at(-1);
+  const ideasText = finished && ideas.length > 0 && t('puzzles.idea', { ideas: ideas.join(', ') });
+  const spoken =
+    state.outcome === 'solved'
+      ? sentences([
+          t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved'),
+          state.preferred &&
+            t('puzzles.preferred', { move: san(sanOf(state.preferred.fen, state.preferred.uci)) }),
+          ideasText,
+        ])
+      : state.outcome === 'failed'
+        ? sentences([
+            t('puzzles.failed'),
+            t(repeated ? 'puzzles.sameMove' : 'puzzles.otherMove'),
+            expected && t('puzzles.solution', { move: san(sanOf(state.fen, expected)) }),
+            ideasText,
+          ])
+        : state.outcome === 'playing'
+          ? lastHint
+            ? hintText(lastHint)
+            : state.index === 0 && tries === 0
+              ? sentences([task, toPlay, played])
+              : null
+          : null;
+  useSpeak(spoken, { channel: 'feedback' });
 
   return (
     <>
@@ -364,6 +404,7 @@ function Trainer({
           check={chess.inCheck()}
           shapes={walk ? [] : shownPreferred ? [arrow(shownPreferred.uci, 'green')] : shapes}
           onMove={onMove}
+          voiceCommands={{ hint: canHint ? askHint : undefined }}
         />
       </div>
 
@@ -409,11 +450,7 @@ function Trainer({
         >
           {state.outcome === 'playing' ? (
             <>
-              <p className="font-semibold">
-                {puzzle.goal
-                  ? t(`puzzles.goal.${puzzle.goal}`, { count: puzzle.mateIn ?? 0 })
-                  : t(`puzzles.find.${color}`)}
-              </p>
+              <p className="font-semibold">{task}</p>
               {state.unchecked && (
                 <p className="text-sm text-amber-700 dark:text-amber-400">
                   {t('puzzles.unchecked')}
@@ -435,11 +472,7 @@ function Trainer({
                 expected &&
                 shown.map((step) => (
                   <p key={step} className="text-sm">
-                    {step === 'idea'
-                      ? t('puzzles.hintIdea', { ideas: ideas.join(', ') })
-                      : step === 'piece' && piece
-                        ? t('hints.piece', { piece: t(`hints.pieces.${piece.type}`) })
-                        : t('hints.best', { san: san(sanOf(state.fen, expected)) })}
+                    {hintText(step)}
                   </p>
                 ))}
               <div className="flex flex-wrap gap-2">
@@ -448,7 +481,7 @@ function Trainer({
                     {t('puzzles.think')}
                   </button>
                 )}
-                {playerTurn(state) && level < ladder.length && (
+                {canHint && (
                   <button type="button" className={button} onClick={askHint}>
                     {t(level === 0 ? 'hints.button' : 'hints.more')}
                   </button>
@@ -493,11 +526,7 @@ function Trainer({
               )}
             </>
           )}
-          {finished && ideas.length > 0 && (
-            <p className="text-sm text-stone-500">
-              {t('puzzles.idea', { ideas: ideas.join(', ') })}
-            </p>
-          )}
+          {ideasText && <p className="text-sm text-stone-500">{ideasText}</p>}
           {finished && hint.used > 0 && (
             <p className="text-sm text-stone-500">{t('hints.used', { count: hint.used })}</p>
           )}

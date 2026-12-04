@@ -126,9 +126,10 @@ function Builder({
     else goTo([...current, uci]);
   };
 
-  const onBoardMove = (from: string, to: string) => {
-    if (isPromotionMove(chess, from as Square, to as Square)) setPromotion({ from, to });
-    else play(from + to);
+  const onBoardMove = (from: string, to: string, promotion?: string) => {
+    if (isPromotionMove(chess, from as Square, to as Square) && !promotion)
+      setPromotion({ from, to });
+    else play(from + to + (promotion ?? ''));
   };
 
   const save = (replace: boolean) => {

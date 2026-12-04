@@ -29,6 +29,7 @@ import {
 } from '../openings/trap.js';
 import { lineText, walkLine } from '../openings/tree.js';
 import { useAsk } from '../coach/useAsk.js';
+import { useSpeak } from '../voice/useSpeech.js';
 
 const AUTO_MS = 600;
 const REPLY_DEPTH = 12;
@@ -140,19 +141,19 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
 
   const history = steps.map((s) => s.san);
 
-  const tryMove = (from: string, to: string) => {
+  const tryMove = (from: string, to: string, promotion = 'q') => {
     if (!tried || engineTurn) return;
-    const move = new Chess(fen).move({ from, to, promotion: 'q' });
+    const move = new Chess(fen).move({ from, to, promotion });
     if (tried.length === 0) {
       ask(t('traps.triedQuestion', { move: san(move.san) }), fen, history);
     }
     setTried([...tried, move.from + move.to + (move.promotion ?? '')]);
   };
 
-  const onMove = (from: string, to: string) => {
-    if (tried) return tryMove(from, to);
+  const onMove = (from: string, to: string, promotion?: string) => {
+    if (tried) return tryMove(from, to, promotion);
     if (over || auto) return;
-    const next = playerMove(trap, side, line, state, from + to);
+    const next = playerMove(trap, side, line, state, from + to + (promotion ?? ''));
     if (next) {
       setState(next);
       setShowSafe(false);
@@ -176,6 +177,8 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
     if (critical) return t(refused > 0 ? 'traps.notThis' : 'traps.critical');
     return t('traps.play', { move: san(sanAt(line.moves, state.ply)) });
   })();
+  const feedback = !tried && (state.outcome !== 'playing' || (critical && !auto)) ? message : null;
+  useSpeak(feedback, { channel: 'feedback' });
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">

@@ -35,6 +35,7 @@ import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { clockTime, hasPlayerMove } from '../play/engineGame.js';
+import { gameOverText } from '../play/gameOver.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
 import {
   loadSettings,
@@ -53,6 +54,8 @@ import { playSound } from '../sound.js';
 import { Suggestions } from '../components/Suggestions.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
+import { useBlindfold } from '../voice/blindfold.js';
+import type { VoiceCommands } from '../voice/voiceBoard.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
@@ -93,6 +96,7 @@ export function PlayPage() {
   const [hintCounter, setHintCounter] = useState(initialHints);
   const [routine, setRoutine] = useState<(RoutineStart & { source: ThinkingSource }) | null>(null);
   const prefs = usePrefs();
+  const blindfold = useBlindfold();
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
   const coach = useMemo(() => coachSettings(prefs, i18n.language), [prefs, i18n.language]);
   const gameId = state.game?.gameId;
@@ -104,6 +108,8 @@ export function PlayPage() {
   useGameSounds(game?.gameId, derived?.moves ?? [], over);
   const livePly = state.moves.length;
   const hints = game ? hintsAt(hintCounter, game.gameId, livePly) : initialHints;
+  // Saved at once so a takeback to this ply does not bring back (and say again) an old hint.
+  if (game && hints !== hintCounter) setHintCounter(hints);
   const showEval = !!over || prefs.evalBar;
   const hinting = !over && hints.level > 0 && !!derived?.isLive && derived.turn === game?.color;
   const analysis = useAnalysis(derived && (showEval || hinting) ? derived.fen : null);
@@ -165,9 +171,10 @@ export function PlayPage() {
       setHeld({ fen: derived.fen, uci });
     else actions.move(uci);
   };
-  const play = (from: string, to: string) => {
-    if (derived.isPromotion(from, to)) setPromotion({ from, to });
-    else submit(from + to);
+  const play = (from: string, to: string, promotion?: string) => {
+    if (!derived.isPromotion(from, to)) submit(from + to);
+    else if (promotion) submit(from + to + promotion);
+    else setPromotion({ from, to });
   };
   const checking = held && canMove && held.fen === derived.fen ? held : null;
 
@@ -205,6 +212,20 @@ export function PlayPage() {
       onLowTime={side === color ? () => playSound('lowTime') : undefined}
     />
   );
+
+  const askHint = () => setHintCounter(nextHint(hints, game.gameId, livePly));
+  const canHint = hints.level < 3 && playerToMove && derived.isLive;
+  const canTakeback =
+    settings.takebacks && !state.takebackPending && hasPlayerMove(game, state.moves);
+  const flip = () => setFlipped((f) => !f);
+  const voiceCommands: VoiceCommands = over
+    ? {}
+    : {
+        hint: canHint ? askHint : undefined,
+        takeback: canTakeback ? actions.takeback : undefined,
+        flip,
+        resign: actions.resign,
+      };
 
   const pgn = () =>
     buildPgn(
@@ -257,6 +278,10 @@ export function PlayPage() {
                 check={derived.inCheck}
                 shapes={shapes}
                 onMove={play}
+                voiceCommands={voiceCommands}
+                handsFree={!over}
+                player={color}
+                blindfold={over ? 'off' : blindfold}
               />
               {promotion && (
                 <PromotionDialog
@@ -342,7 +367,12 @@ export function PlayPage() {
           {!over && (
             <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
           )}
-          {over && <GameSummary reviews={Object.values(state.reviews)} />}
+          {over && (
+            <GameSummary
+              reviews={Object.values(state.reviews)}
+              result={gameOverText(t, over, color)}
+            />
+          )}
           {over && game.opportunity !== 'off' && (
             <ChanceTracker
               chances={state.opportunities}
@@ -403,7 +433,7 @@ export function PlayPage() {
                   type="button"
                   className={button}
                   onClick={actions.takeback}
-                  disabled={state.takebackPending || !hasPlayerMove(game, state.moves)}
+                  disabled={!canTakeback}
                 >
                   {t('play.takeback')}
                 </button>
@@ -436,12 +466,7 @@ export function PlayPage() {
 
           <div className="grid grid-cols-2 gap-2">
             {!over && (
-              <button
-                type="button"
-                className={button}
-                onClick={() => setHintCounter(nextHint(hints, game.gameId, livePly))}
-                disabled={hints.level === 3 || !playerToMove || !derived.isLive}
-              >
+              <button type="button" className={button} onClick={askHint} disabled={!canHint}>
                 {hints.level === 0 ? t('hints.button') : t('hints.more')}
               </button>
             )}
@@ -455,7 +480,7 @@ export function PlayPage() {
                 {prefs.evalBar ? t('play.hideEval') : t('play.showEval')}
               </button>
             )}
-            <button type="button" className={button} onClick={() => setFlipped((f) => !f)}>
+            <button type="button" className={button} onClick={flip}>
               {t('play.flip')}
             </button>
             {!over && (

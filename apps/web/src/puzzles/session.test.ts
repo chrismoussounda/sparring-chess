@@ -114,6 +114,8 @@ describe('puzzle session', () => {
     expect(boardUci(fen, 'a7', 'a8', 'a7a8n')).toBe('a7a8n');
     expect(boardUci(fen, 'a7', 'a8', 'h1h2')).toBe('a7a8q');
     expect(boardUci(fen, 'h1', 'h2', undefined)).toBe('h1h2');
+    expect(boardUci(fen, 'a7', 'a8', 'a7a8q', 'n')).toBe('a7a8n');
+    expect(boardUci(fen, 'a7', 'a8', 'a7a8n', 'q')).toBe('a7a8q');
   });
 
   it('walks a line and counts the material at its end', () => {

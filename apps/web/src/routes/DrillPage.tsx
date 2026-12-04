@@ -1,5 +1,6 @@
 import {
   legalDests,
+  sameMove,
   sideOf,
   type DrillMode,
   type DrillResult,
@@ -19,6 +20,8 @@ import { usePlayerRating } from '../openings/rating.js';
 import { IdeaCard } from '../openings/IdeaCard.js';
 import { ideaOnLine, lineText, walkLine } from '../openings/tree.js';
 import { useDevice } from '../players/device.js';
+import { Say } from '../voice/Say.js';
+import { sentences } from '../voice/spoken.js';
 
 const AUTO_MS = 450;
 const NEXT_LINE_MS = 900;
@@ -130,6 +133,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
 
   const line = session.lines[lineIndex];
   const step = line ? stepAt(line, ply, mode, done) : 'end';
+  const canHint = mode === 'review' && step === 'ask' && phase === 'play';
   const expected = line?.moves[ply];
   const played = line ? line.moves.slice(0, ply).map((m) => m.uci) : [];
   const { chess, steps } = walkLine(played);
@@ -165,9 +169,9 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
     }).catch(() => setSaveFailed(true));
   };
 
-  const onMove = (from: string, to: string) => {
+  const onMove = (from: string, to: string, promotion?: string) => {
     if (!expected || step !== 'ask') return;
-    if (expected.uci.startsWith(from + to)) {
+    if (sameMove(expected.uci, from, to, promotion)) {
       if (phase !== 'wrong')
         record(mode === 'learn' ? 'clean' : phase === 'hint' ? 'hinted' : 'clean');
       setDone((current) => new Set(current).add(moveKey(expected)));
@@ -197,6 +201,15 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
       <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
         {header}
         <h2 className="text-lg font-semibold">{t('drill.summary.title')}</h2>
+        <Say
+          channel="summary"
+          text={sentences([
+            t('drill.summary.title'),
+            t('drill.summary.clean', { count: tally.clean }),
+            mode === 'review' && t('drill.summary.hinted', { count: tally.hinted }),
+            mode === 'review' && t('drill.summary.missed', { count: tally.missed }),
+          ])}
+        />
         <ul className="text-sm">
           <li>{t('drill.summary.clean', { count: tally.clean })}</li>
           {mode === 'review' && <li>{t('drill.summary.hinted', { count: tally.hinted })}</li>}
@@ -215,7 +228,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
   const message =
     step !== 'ask'
       ? t(step === 'end' ? 'drill.lineDone' : 'drill.watch')
-      : mode === 'learn'
+      : mode === 'learn' || phase === 'hint'
         ? t('drill.learn', { move: san(expected!.san) })
         : phase === 'wrong'
           ? t('drill.wrong', { move: san(expected!.san) })
@@ -230,6 +243,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
           orientation={color}
           turn={sideOf(chess.turn())}
           movable={step === 'ask' ? color : undefined}
+          voiceCommands={{ hint: canHint ? () => setPhase('hint') : undefined }}
           dests={legalDests(chess)}
           lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
           check={chess.inCheck()}
@@ -255,6 +269,10 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
         <p className="min-h-[1.5rem] font-mono text-sm">
           {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
         </p>
+        <Say
+          channel="feedback"
+          text={step === 'end' || (step === 'ask' && phase !== 'play') ? message : null}
+        />
         <p
           aria-live="polite"
           className={`rounded-md border px-3 py-2 text-sm ${
@@ -265,7 +283,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
         >
           {message}
         </p>
-        {mode === 'review' && step === 'ask' && phase === 'play' && (
+        {canHint && (
           <button type="button" className={button} onClick={() => setPhase('hint')}>
             {t('drill.hint')}
           </button>

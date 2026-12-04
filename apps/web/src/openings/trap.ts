@@ -1,4 +1,4 @@
-import { trapMoves, type OpeningTrap, type RepertoireColor } from '@sparring/shared';
+import { sameMove, trapMoves, type OpeningTrap, type RepertoireColor } from '@sparring/shared';
 import { Chess } from 'chess.js';
 
 export type TrapSide = 'set' | 'avoid';
@@ -43,7 +43,8 @@ export function playerMove(
   state: TrapState,
   uci: string,
 ): TrapState | null {
-  const same = (a: string, b: string) => a.slice(0, 4) === b.slice(0, 4);
+  const same = (played: string, expected: string) =>
+    sameMove(expected, played.slice(0, 2), played.slice(2, 4), played[4]);
   if (isCritical(trap, side, state)) {
     if (same(uci, line.safe)) return { ply: state.ply, outcome: 'avoided' };
     if (same(uci, line.moves[state.ply]!))
