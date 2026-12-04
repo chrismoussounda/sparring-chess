@@ -293,6 +293,7 @@ describe('WS /ws/play', () => {
           mail: async () => {},
           webOrigin: WEB,
         },
+        chesscom: { accounts, players, location: async () => undefined },
       },
     );
     const signedUp = await app.inject({

@@ -3,6 +3,7 @@ import Fastify, { type LightMyRequestResponse } from 'fastify';
 import { memoryPlayerRepo } from '../players/repo.js';
 import { playersRoutes } from '../players/routes.js';
 import { thinkingRoutes } from '../thinking/routes.js';
+import { chesscomClaimRoutes } from './chesscom.js';
 import type { Mail } from './mailer.js';
 import { memoryAccountRepo, ownedTokens } from './memory.js';
 import { accountRoutes } from './routes.js';
@@ -32,6 +33,16 @@ export async function setup() {
     mail: async (mail) => void mails.push(mail),
     webOrigin: WEB,
   });
+  const locations = new Map<string, string | null | Error>();
+  await app.register(chesscomClaimRoutes, {
+    accounts,
+    players,
+    async location(username) {
+      const location = locations.get(username);
+      if (location instanceof Error) throw location;
+      return location;
+    },
+  });
   await app.register(playersRoutes, {
     repo: { ...players, tokenOwner: tokens.tokenOwner },
     jobs: { sync: async () => {} },
@@ -42,7 +53,7 @@ export async function setup() {
     recentScores: async (playerId: string) => (scores.push(playerId), []),
   } as unknown as ThinkingRepo;
   await app.register(thinkingRoutes, { repo: thinking, players: { ...players, ...tokens } });
-  return { app, players, accounts, mails, scores };
+  return { app, players, accounts, mails, scores, locations };
 }
 
 export type App = Awaited<ReturnType<typeof setup>>['app'];

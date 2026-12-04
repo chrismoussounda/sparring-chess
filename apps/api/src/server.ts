@@ -222,6 +222,11 @@ const app = await buildApp(
           : (mail) => logMailer(app.log)(mail),
         webOrigin: config.WEB_ORIGIN,
       },
+      chesscom: {
+        accounts,
+        players,
+        location: async (username) => (await chesscomPlayer(fetch, username))?.location,
+      },
     },
     scouting: {
       store: scouts,

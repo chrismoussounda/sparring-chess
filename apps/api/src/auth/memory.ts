@@ -5,11 +5,13 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
   const accounts: Account[] = [];
   const tokens = new Map<string, { accountId: string; kind: string; expiresAt: Date }>();
   const owners = new Map<string, string>();
+  const codes = new Map<string, { code: string; expiresAt: Date }>();
   const byId = (id: string) => accounts.find((a) => a.id === id) ?? null;
 
   const repo = {
     accounts,
     owners,
+    codes,
     async createWithPassword(email, passwordHash) {
       const address = email.toLowerCase();
       if (accounts.some((a) => a.email === address)) return null;
@@ -43,6 +45,17 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       const token = tokens.get(tokenHash);
       tokens.delete(tokenHash);
       return token && token.kind === kind && token.expiresAt > new Date() ? token.accountId : null;
+    },
+    async setVerificationCode(playerId, accountId, code, expiresAt) {
+      codes.set(`${playerId}:${accountId}`, { code, expiresAt });
+    },
+    async verificationCode(playerId, accountId) {
+      const live = codes.get(`${playerId}:${accountId}`);
+      return live && live.expiresAt > new Date() ? live.code : null;
+    },
+    async claimPlayer(accountId, playerId) {
+      owners.set(playerId, accountId);
+      for (const key of codes.keys()) if (key.startsWith(`${playerId}:`)) codes.delete(key);
     },
     players: async (accountId) => players.rows.filter((p) => owners.get(p.id) === accountId),
     owns: async (accountId, playerId) => owners.get(playerId) === accountId,

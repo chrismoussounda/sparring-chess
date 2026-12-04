@@ -7,3 +7,9 @@ export interface AccountView {
   /** The chess.com usernames this account owns. */
   players: string[];
 }
+
+/** What to paste in the chess.com profile's Location field to prove the username. */
+export interface ChesscomCode {
+  code: string;
+  expiresAt: string;
+}
