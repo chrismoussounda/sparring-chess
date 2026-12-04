@@ -20,7 +20,7 @@ startOutbox(() => void queryClient.invalidateQueries());
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
-void startI18n().then(() =>
+void Promise.all([startI18n(), router.load()]).then(() =>
   createRoot(root).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
