@@ -14,18 +14,19 @@ html {
   background: var(--board-bg);
 }
 
-.board-skin coords.files {
+/* .cg-wrap: the board chunk's chessground CSS loads after this file, so ties must not decide. */
+.board-skin .cg-wrap coords.files {
   left: 0;
   bottom: 0;
   text-transform: none;
 }
 
 /* chessground's fixed -20px offset puts each rank a row too high on small boards. */
-.board-skin coords.ranks {
+.board-skin .cg-wrap coords.ranks {
   top: 0;
 }
 
-.board-skin coords.ranks coord {
+.board-skin .cg-wrap coords.ranks coord {
   transform: none;
   padding-top: 1px;
 }
