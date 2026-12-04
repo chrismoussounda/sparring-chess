@@ -4,7 +4,7 @@ import { setDevice } from '../players/device.js';
 import {
   OUTBOX_KEY,
   flushOutbox,
-  isQueued,
+  offlineGameStatus,
   pendingOfflineGames,
   queueOfflineGame,
   subscribeOutbox,
@@ -74,12 +74,28 @@ describe('offline game outbox', () => {
     const listener = vi.fn();
     const stop = subscribeOutbox(listener);
     queueOfflineGame(game(ids[0]!));
-    expect(isQueued(ids[0]!)).toBe(true);
-    await flushOutbox(vi.fn(async () => new Response('{}')));
-    expect(isQueued(ids[0]!)).toBe(false);
+    expect(offlineGameStatus(ids[0]!)).toBe('queued');
+    await flushOutbox(vi.fn(async () => new Response('{"added":true}')));
+    expect(offlineGameStatus(ids[0]!)).toBe('added');
     expect(listener).toHaveBeenCalledTimes(2);
     stop();
     queueOfflineGame(game(ids[1]!));
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps games for an unknown token or a rate limit, and tells what the server made of each', async () => {
+    setDevice({ username: 'bob', token: 'bob-token' });
+    for (const id of ids) queueOfflineGame(game(id));
+    for (const status of [401, 429]) {
+      expect(await flushOutbox(vi.fn(async () => new Response('{}', { status })))).toBe(0);
+      expect(pendingOfflineGames()).toBe(3);
+    }
+    const answers = [
+      new Response('{"added":true}'),
+      new Response('{"added":false}'),
+      new Response('{}', { status: 400 }),
+    ];
+    expect(await flushOutbox(vi.fn(async () => answers.shift()!))).toBe(2);
+    expect(ids.map(offlineGameStatus)).toEqual(['added', 'recorded', 'refused']);
   });
 });

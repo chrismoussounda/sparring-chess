@@ -36,7 +36,7 @@ import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { clockTime, hasPlayerMove } from '../play/engineGame.js';
-import { isQueued, subscribeOutbox } from '../play/outbox.js';
+import { offlineGameStatus, subscribeOutbox } from '../play/outbox.js';
 import { gameOverText } from '../play/gameOver.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
 import {
@@ -107,7 +107,7 @@ export function PlayPage() {
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
   const coach = useMemo(() => coachSettings(prefs, i18n.language), [prefs, i18n.language]);
   const gameId = state.game?.gameId;
-  const queued = useSyncExternalStore(subscribeOutbox, () => !!gameId && isQueued(gameId));
+  const sending = useSyncExternalStore(subscribeOutbox, () => gameId && offlineGameStatus(gameId));
   useEffect(() => {
     if (gameId) actions.setCoach(coach);
   }, [gameId, coach, actions]);
@@ -336,9 +336,13 @@ export function PlayPage() {
             <p className={localNote}>
               {!over
                 ? t('game.local.banner')
-                : queued
+                : sending === 'queued'
                   ? t('game.local.sendLater')
-                  : t('game.local.sent')}
+                  : sending === 'refused'
+                    ? t('game.local.refused')
+                    : sending === 'recorded'
+                      ? t('game.local.recorded')
+                      : t('game.local.sent')}
             </p>
           )}
           {checking && (

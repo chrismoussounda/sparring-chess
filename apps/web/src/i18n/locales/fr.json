@@ -186,6 +186,8 @@
       "banner": "Partie hors ligne : Stockfish joue dans ton navigateur. Le coach revient dès que tu es de nouveau en ligne.",
       "sendLater": "Cette partie est gardée sur cet appareil et sera envoyée à Sparring pour l’analyse dès que le serveur sera joignable.",
       "sent": "Cette partie est bien arrivée sur Sparring : son analyse t’attend dans la liste de tes parties.",
+      "recorded": "Cette partie est bien arrivée sur Sparring, sans rien de nouveau à analyser.",
+      "refused": "Sparring n’a pas pu accepter cette partie : elle ne sera pas analysée.",
       "needsServer": "Cette partie a besoin du serveur. Lance une partie normale, ou réessaie une fois de retour en ligne."
     },
     "over": {

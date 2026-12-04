@@ -186,6 +186,8 @@
       "banner": "Offline game: Stockfish plays in your browser. The coach comes back once you are online.",
       "sendLater": "This game is kept on this device and sent to Sparring for review as soon as the server can be reached.",
       "sent": "This game reached Sparring: its review is in your games list.",
+      "recorded": "This game reached Sparring, with nothing new to review.",
+      "refused": "Sparring could not accept this game, so it will not be reviewed.",
       "needsServer": "This game needs the server. Start a normal game, or try again once you are back online."
     },
     "over": {

@@ -1,4 +1,4 @@
-import { offlineGameSchema, type OfflineGame } from '@sparring/shared';
+import { offlineGameSchema, type OfflineGame, type OfflineGameResponse } from '@sparring/shared';
 import { API_BASE } from '../api.js';
 import { getDevice } from '../players/device.js';
 import { readStorage, writeStorage } from '../storage.js';
@@ -26,8 +26,13 @@ export function pendingOfflineGames(): number {
   return readOutbox().length;
 }
 
-export function isQueued(id: string): boolean {
-  return readOutbox().some((g) => g.id === id);
+export type OfflineGameStatus = 'queued' | 'added' | 'recorded' | 'refused';
+
+const outcomes = new Map<string, Exclude<OfflineGameStatus, 'queued'>>();
+
+/** Where a game finished offline in this tab stands; null once it is unknown here. */
+export function offlineGameStatus(id: string): OfflineGameStatus | null {
+  return readOutbox().some((g) => g.id === id) ? 'queued' : (outcomes.get(id) ?? null);
 }
 
 export function subscribeOutbox(listener: () => void) {
@@ -47,8 +52,8 @@ let flushing: Promise<number> | null = null;
 
 /**
  * Sends the queued games, oldest first. A game the server answered, even with a refusal, leaves
- * the queue; a network failure or a server error keeps it for the next try. Returns how many
- * the server took.
+ * the queue; a network failure, a server error, an unknown token or a rate limit keeps it for the
+ * next try. Returns how many the server took.
  */
 export function flushOutbox(fetcher: typeof fetch = fetch): Promise<number> {
   flushing ??= send(fetcher).finally(() => {
@@ -72,11 +77,25 @@ async function send(fetcher: typeof fetch): Promise<number> {
     } catch {
       break;
     }
-    if (response.status >= 500) break;
+    if (response.status >= 500 || RETRY_STATUSES.has(response.status)) break;
+    outcomes.set(
+      game.id,
+      !response.ok ? 'refused' : (await wasAdded(response)) ? 'added' : 'recorded',
+    );
     writeOutbox(readOutbox().filter((g) => g.id !== game.id));
     if (response.ok) sent++;
   }
   return sent;
+}
+
+const RETRY_STATUSES = new Set([401, 408, 429]);
+
+async function wasAdded(response: Response): Promise<boolean> {
+  try {
+    return ((await response.json()) as Partial<OfflineGameResponse>).added === true;
+  } catch {
+    return false;
+  }
 }
 
 /** Sends the queue now and again each time the browser comes back online. */
