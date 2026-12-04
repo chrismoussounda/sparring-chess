@@ -181,6 +181,12 @@
     "rematch": "Revanche",
     "connecting": "Connexion au serveur…",
     "offline": "Connexion perdue. Reconnexion en cours…",
+    "local": {
+      "dialog": "Pas de connexion à Sparring. La partie se jouera contre Stockfish dans ton navigateur : sans coach, sans adversaire au jeu humain, sans revanche ni étude d’adversaire. Elle sera envoyée pour l’analyse dès ton retour en ligne.",
+      "banner": "Partie hors ligne : Stockfish joue dans ton navigateur. Le coach revient dès que tu es de nouveau en ligne.",
+      "sendLater": "Cette partie est gardée sur cet appareil et sera envoyée à Sparring pour l’analyse dès que le serveur sera joignable.",
+      "needsServer": "Cette partie a besoin du serveur. Lance une partie normale, ou réessaie une fois de retour en ligne."
+    },
     "over": {
       "checkmate": {
         "win": "Échec et mat. Tu as gagné !",

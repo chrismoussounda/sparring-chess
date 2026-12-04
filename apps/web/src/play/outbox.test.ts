@@ -1,0 +1,64 @@
+import type { OfflineGame } from '@sparring/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setDevice } from '../players/device.js';
+import { OUTBOX_KEY, flushOutbox, pendingOfflineGames, queueOfflineGame } from './outbox.js';
+
+const game = (id: string): OfflineGame => ({
+  id,
+  color: 'white',
+  rating: 1200,
+  timeControl: null,
+  startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+  setupPlies: 0,
+  moves: ['e2e4'],
+  over: { result: '0-1', reason: 'resign' },
+  startedAt: '2026-12-04T09:00:00.000Z',
+  endedAt: '2026-12-04T09:01:00.000Z',
+});
+const ids = [1, 2, 3].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+
+beforeEach(() => {
+  const store = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => void store.set(key, value),
+    removeItem: (key: string) => void store.delete(key),
+  });
+});
+afterEach(() => {
+  setDevice(null);
+  vi.unstubAllGlobals();
+});
+
+describe('offline game outbox', () => {
+  it('keeps games only for a known player, once each', () => {
+    expect(queueOfflineGame(game(ids[0]!))).toBe(false);
+    expect(localStorage.getItem(OUTBOX_KEY)).toBeNull();
+
+    setDevice({ username: 'bob', token: 'bob-token' });
+    queueOfflineGame(game(ids[0]!));
+    queueOfflineGame(game(ids[0]!));
+    expect(pendingOfflineGames()).toBe(1);
+  });
+
+  it('drops games the server answered and keeps the rest when it cannot be reached', async () => {
+    setDevice({ username: 'bob', token: 'bob-token' });
+    for (const id of ids) queueOfflineGame(game(id));
+    const answers = [200, 400, 503];
+    const fetcher = vi.fn(async () => new Response('{}', { status: answers.shift() }));
+
+    expect(await flushOutbox(fetcher)).toBe(1);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher.mock.calls[0]).toMatchObject([
+      '/api/games/offline',
+      { method: 'POST', headers: { authorization: 'Bearer bob-token' } },
+    ]);
+    expect(pendingOfflineGames()).toBe(1);
+
+    const offline = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+    expect(await flushOutbox(offline)).toBe(0);
+    expect(pendingOfflineGames()).toBe(1);
+    expect(await flushOutbox(vi.fn(async () => new Response('{}')))).toBe(1);
+    expect(pendingOfflineGames()).toBe(0);
+  });
+});
