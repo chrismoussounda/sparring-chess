@@ -130,10 +130,17 @@ export function preloadSounds() {
   for (const file of new Set(Object.values(FILES))) void buffer(context, url(set, file));
 }
 
-export function playSound(name: SoundName) {
+/** `vibrate` is off for the settings samples: a slider would buzz at every step. */
+export function playSound(name: SoundName, vibrate = true) {
   const prefs = getPrefs();
   const pattern = HAPTICS[name];
-  if (prefs.haptics && pattern !== null && typeof navigator !== 'undefined' && navigator.vibrate)
+  if (
+    vibrate &&
+    prefs.haptics &&
+    pattern !== null &&
+    typeof navigator !== 'undefined' &&
+    navigator.vibrate
+  )
     navigator.vibrate(pattern);
   if (!prefs.sound || prefs.soundVolume <= 0) return;
   const set = soundSet(prefs.soundSet);

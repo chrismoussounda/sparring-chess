@@ -125,7 +125,7 @@ function sample() {
   const now = Date.now();
   if (now - lastSample < 150) return;
   lastSample = now;
-  playSound('move');
+  playSound('move', false);
 }
 
 function SoundSection() {
@@ -150,7 +150,7 @@ function SoundSection() {
                 aria-pressed={chosen === name}
                 onClick={() => {
                   setPrefs({ soundSet: name });
-                  playSound('move');
+                  playSound('move', false);
                 }}
               >
                 {t(`settings.soundSets.${name}`)}

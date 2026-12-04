@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { gameEndSound, moveBetween, soundForSan, soundSet } from './sound.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { gameEndSound, moveBetween, playSound, soundForSan, soundSet } from './sound.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
@@ -47,5 +47,20 @@ describe('soundSet', () => {
     expect(soundSet('piano')).toBe('piano');
     expect(soundSet('standard')).toBe('sfx');
     expect(soundSet('toString')).toBe('sfx');
+  });
+});
+
+describe('playSound', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'vibrate');
+  });
+
+  it('vibrates with the sound unless asked not to', () => {
+    const vibrate = vi.fn(() => true);
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vibrate });
+    playSound('capture');
+    playSound('move', false);
+    playSound('notify');
+    expect(vibrate.mock.calls).toEqual([[25]]);
   });
 });
