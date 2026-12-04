@@ -5,14 +5,19 @@ import { GAME_KEY, GameLink, HANDOVER_MS } from './gameLink.js';
 import { LOCAL_GAME_KEY, type LocalEngine } from './localGame.js';
 import type { ConnectionStatus } from './socket.js';
 
-const engine = (): LocalEngine => ({
-  analyse: vi.fn((fen: string) => {
-    const move = replay(fen, []).chess.moves({ verbose: true })[0]!.lan;
-    return Promise.resolve({ bestMove: move, lines: [] });
-  }),
-  stop: vi.fn(),
-  terminate: vi.fn(),
-});
+let engines: LocalEngine[] = [];
+const engine = (): LocalEngine => {
+  const created: LocalEngine = {
+    analyse: vi.fn((fen: string) => {
+      const move = replay(fen, []).chess.moves({ verbose: true })[0]!.lan;
+      return Promise.resolve({ bestMove: move, lines: [] });
+    }),
+    stop: vi.fn(),
+    terminate: vi.fn(),
+  };
+  engines.push(created);
+  return created;
+};
 
 function setup() {
   let state: EngineGameState = initialEngineGame;
@@ -72,6 +77,7 @@ const serverGame = (moves: string[]): ServerMessage => ({
 });
 
 beforeEach(() => {
+  engines = [];
   vi.useFakeTimers();
   const store = new Map<string, string>();
   vi.stubGlobal('localStorage', {
@@ -156,5 +162,35 @@ describe('GameLink', () => {
     second.link.forget();
     expect(second.state()).toMatchObject({ local: false, game: null });
     expect(localStorage.getItem(LOCAL_GAME_KEY)).toBeNull();
+  });
+
+  it('drops a browser game that cannot be resumed and stops its engine', () => {
+    const first = setup();
+    first.handlers.onStatus('closed');
+    first.link.start(start);
+    first.link.close();
+    const save = JSON.parse(localStorage.getItem(LOCAL_GAME_KEY)!) as { game: { moves: string[] } };
+    save.game.moves = ['e2e5'];
+    localStorage.setItem(LOCAL_GAME_KEY, JSON.stringify(save));
+    engines = [];
+
+    const { state } = setup();
+    expect(state()).toMatchObject({ local: false, game: null });
+    expect(localStorage.getItem(LOCAL_GAME_KEY)).toBeNull();
+    expect(engines).toHaveLength(1);
+    expect(engines[0]!.terminate).toHaveBeenCalled();
+  });
+
+  it('keeps the server game when it cannot carry on in the browser', () => {
+    const { handlers, state } = setup();
+    handlers.onStatus('open');
+    handlers.onMessage(serverGame(['e2e4', 'e7e5']));
+    state().game!.startFen = 'not a fen';
+    handlers.onStatus('closed');
+    vi.advanceTimersByTime(HANDOVER_MS);
+    expect(state().local).toBe(false);
+    expect(localStorage.getItem(GAME_KEY)).toBe('b1f3c3d0-6a8e-4d55-9c39-6a7a3f4f1b20');
+    expect(engines).toHaveLength(1);
+    expect(engines[0]!.terminate).toHaveBeenCalled();
   });
 });

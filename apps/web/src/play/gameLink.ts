@@ -190,9 +190,16 @@ export class GameLink {
     }
   }
 
+  private resumeSave(save: LocalGameSave) {
+    const engine = this.deps.engine();
+    const game = LocalGame.resume(save, this.localDeps(engine));
+    if (!game) engine.terminate();
+    return game;
+  }
+
   private resumeLocal() {
     const save = savedLocalGame();
-    const game = save && LocalGame.resume(save, this.localDeps(this.deps.engine()));
+    const game = save && this.resumeSave(save);
     if (game) this.runLocal(game);
     else removeStorage(LOCAL_GAME_KEY);
   }
@@ -203,13 +210,13 @@ export class GameLink {
     const current = this.deps.state();
     const save = current.game && handoverSave(current, performance.now(), Date.now());
     const start = !current.game && current.starting ? this.lastStart : null;
-    if (!save && !start) return;
+    const game = save && this.resumeSave(save);
+    if (!game && !start) return;
     removeStorage(GAME_KEY);
     this.resumeOnOpen = false;
     this.ws.clearQueue();
-    if (start) return this.startLocal(start);
-    const game = save && LocalGame.resume(save, this.localDeps(this.deps.engine()));
     if (game) this.runLocal(game);
+    else if (start) this.startLocal(start);
   }
 
   private armHandover() {
