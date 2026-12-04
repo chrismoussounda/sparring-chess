@@ -120,9 +120,10 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   const playTry = (uci: string) => {
     if (exploration) setExploration(playOn(exploration, uci) ?? exploration);
   };
-  const onMove = (from: string, to: string) => {
-    if (isPromotionMove(chess, from as Square, to as Square)) setPromotion({ from, to });
-    else playTry(from + to);
+  const onMove = (from: string, to: string, promotion?: string) => {
+    if (isPromotionMove(chess, from as Square, to as Square) && !promotion)
+      setPromotion({ from, to });
+    else playTry(from + to + (promotion ?? ''));
   };
 
   const view = exploration ? undefined : game.moves.find((m) => m.ply === ply);
@@ -166,6 +167,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
           <Board
             fen={fen}
             orientation={orientation}
+            player={game.myColor}
             turn={turn}
             movable={trying ? turn : undefined}
             dests={trying ? legalDests(chess) : NO_DESTS}
