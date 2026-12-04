@@ -1,0 +1,26 @@
+import { z } from 'zod';
+import { SUPPORTED_LANGUAGES } from './i18n.js';
+
+export const PASSWORD_MIN = 8;
+
+export const emailSchema = z.email().max(254);
+// argon2 hashes any length; the cap keeps a request from making it hash megabytes.
+export const passwordSchema = z.string().min(PASSWORD_MIN).max(256);
+const languageSchema = z.enum(SUPPORTED_LANGUAGES).default('en');
+const mailTokenSchema = z.string().min(16).max(128);
+
+export const signUpSchema = z.object({
+  email: emailSchema,
+  password: passwordSchema,
+  language: languageSchema,
+});
+
+export const signInSchema = z.object({ email: emailSchema, password: z.string().max(256) });
+
+export const verifyEmailSchema = z.object({ token: mailTokenSchema });
+
+export const resendVerificationSchema = z.object({ language: languageSchema });
+
+export const resetRequestSchema = z.object({ email: emailSchema, language: languageSchema });
+
+export const resetPasswordSchema = z.object({ token: mailTokenSchema, password: passwordSchema });
