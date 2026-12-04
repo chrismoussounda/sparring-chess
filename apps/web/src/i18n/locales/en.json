@@ -254,7 +254,21 @@
       "green": "Green",
       "grey": "Grey",
       "purple": "Purple"
-    }
+    },
+    "coordinates": "Coordinates",
+    "coordinateModes": {
+      "off": "Hidden",
+      "inside": "On the board",
+      "outside": "Around it"
+    },
+    "animation": "Piece movement",
+    "animationSpeeds": {
+      "off": "Instant",
+      "fast": "Fast",
+      "normal": "Normal",
+      "slow": "Slow"
+    },
+    "moveDots": "Show where a piece can go"
   },
   "coach": {
     "title": "Coach",

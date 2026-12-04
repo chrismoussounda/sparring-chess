@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
 import { APP_THEMES, appTheme } from '../appearance.js';
+import { ANIMATION_SPEEDS, animationSpeed, COORDINATES, coordinates } from '../boardOptions.js';
 import { useDevice } from '../players/device.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import {
@@ -128,6 +129,41 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
                   </button>
                 ))}
               </div>
+              <p className="text-xs text-stone-500">{t('settings.coordinates')}</p>
+              <div className="grid grid-cols-3 gap-2">
+                {COORDINATES.map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={choice}
+                    aria-pressed={coordinates(prefs.coordinates) === mode}
+                    onClick={() => setPrefs({ coordinates: mode })}
+                  >
+                    {t(`settings.coordinateModes.${mode}`)}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-stone-500">{t('settings.animation')}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(ANIMATION_SPEEDS) as (keyof typeof ANIMATION_SPEEDS)[]).map(
+                  (speed) => (
+                    <button
+                      key={speed}
+                      type="button"
+                      className={choice}
+                      aria-pressed={animationSpeed(prefs.animation) === speed}
+                      onClick={() => setPrefs({ animation: speed })}
+                    >
+                      {t(`settings.animationSpeeds.${speed}`)}
+                    </button>
+                  ),
+                )}
+              </div>
+              <Toggle
+                label={t('settings.moveDots')}
+                checked={prefs.moveDots}
+                onChange={(moveDots) => setPrefs({ moveDots })}
+              />
             </Section>
 
             <Section title={t('settings.pieces')}>

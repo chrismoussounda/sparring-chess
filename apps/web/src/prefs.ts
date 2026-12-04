@@ -9,6 +9,10 @@ export interface Prefs {
   appTheme: string;
   boardTheme: string;
   pieceSet: string;
+  coordinates: string;
+  animation: string;
+  /** Dots on the squares the picked piece can go to. */
+  moveDots: boolean;
   coachLevel: string;
   coachTone: string;
   voice: boolean;
@@ -30,6 +34,9 @@ export const DEFAULT_PREFS: Prefs = {
   appTheme: 'system',
   boardTheme: 'brown',
   pieceSet: 'cburnett',
+  coordinates: 'inside',
+  animation: 'normal',
+  moveDots: true,
   coachLevel: 'mistakes',
   coachTone: 'encouraging',
   voice: false,

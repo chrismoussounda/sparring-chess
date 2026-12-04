@@ -30,6 +30,42 @@ html {
   padding-top: 1px;
 }
 
+/* Room for coordinates drawn outside the squares. */
+.coords-outside {
+  padding: 0 0 16px 14px;
+}
+
+.board-skin.coords-outside coords {
+  opacity: 0.7;
+  font-size: 11px;
+}
+
+.board-skin.coords-outside coords.files coord {
+  flex: 1 1 0;
+  padding-right: 0;
+  text-align: center;
+}
+
+.board-skin.coords-outside coords.ranks coord {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 0;
+}
+
+/* Off the squares, the board theme's light/dark coordinate colours no longer fit. */
+.board-skin.coords-outside coords coord {
+  color: inherit !important;
+}
+
+.board-skin.coords-outside coords.files {
+  bottom: -16px;
+}
+
+.board-skin.coords-outside coords.ranks {
+  left: -14px;
+}
+
 /* Blindfold: the squares still take taps and drags, only the pieces are invisible. */
 .blindfold-pieces piece {
   visibility: hidden;

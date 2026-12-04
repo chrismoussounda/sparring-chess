@@ -254,7 +254,21 @@
       "green": "Vert",
       "grey": "Gris",
       "purple": "Violet"
-    }
+    },
+    "coordinates": "Coordonnées",
+    "coordinateModes": {
+      "off": "Masquées",
+      "inside": "Sur l’échiquier",
+      "outside": "Autour"
+    },
+    "animation": "Déplacement des pièces",
+    "animationSpeeds": {
+      "off": "Instantané",
+      "fast": "Rapide",
+      "normal": "Normal",
+      "slow": "Lent"
+    },
+    "moveDots": "Montrer où une pièce peut aller"
   },
   "coach": {
     "title": "Coach",
