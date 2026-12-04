@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { gameStatus, hasMatingMaterial, isValidFen, parseUci, type Side } from '../chess/game.js';
 import type { GameRecord } from '../games/record.js';
 import { namedOpening } from '../games/sources.js';
-import { gameOverSchema, type GameOver } from './protocol.js';
+import { gameOverSchema, gameSnapshotSchema, type GameOver } from './protocol.js';
 import { MAX_RATING, MIN_RATING } from './strength.js';
 import { timeClassOfControl, timeControlSchema } from './time-control.js';
 
@@ -24,6 +24,16 @@ export const offlineGameSchema = z.object({
   endedAt: z.iso.datetime(),
 });
 export type OfflineGame = z.infer<typeof offlineGameSchema>;
+
+/** A game running in the browser, as kept on the device between reloads. */
+export const localGameSaveSchema = z.object({
+  game: gameSnapshotSchema,
+  clocks: z.object({ white: z.number(), black: z.number() }).nullable(),
+  /** Date.now() when the side to move started thinking, so a reload keeps its clock running. */
+  turnStartedAt: z.number(),
+  startedAt: z.iso.datetime(),
+});
+export type LocalGameSave = z.infer<typeof localGameSaveSchema>;
 
 /** An offline game older than this is not taken any more: the streak days it counted are long past. */
 export const OFFLINE_GAME_MAX_AGE_DAYS = 30;
