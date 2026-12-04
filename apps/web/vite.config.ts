@@ -10,6 +10,14 @@ const isolation = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
+const proxy = {
+  '/api': {
+    target: 'http://localhost:3000',
+    ws: true,
+    rewrite: (path: string) => path.replace(/^\/api/, ''),
+  },
+};
+
 export default defineConfig({
   plugins: [
     react(),
@@ -64,13 +72,7 @@ export default defineConfig({
   server: {
     port: 5173,
     headers: isolation,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
-        ws: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
-      },
-    },
+    proxy,
   },
-  preview: { headers: isolation },
+  preview: { headers: isolation, proxy },
 });
