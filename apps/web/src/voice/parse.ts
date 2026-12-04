@@ -419,3 +419,25 @@ export function parseVoiceAnswer(transcript: string, lang: Language): 'yes' | 'n
   if (ANSWERS[lang].no.test(text)) return 'no';
   return null;
 }
+
+const QUESTION: Record<Language, RegExp> = {
+  en: /^\s*(?:(?:hey|ok|okay)[\s,]+coach|ask (?:the )?coach|coach|question)(?![\p{L}\p{N}])[\s,.:;!?-]*/iu,
+  fr: /^\s*(?:(?:h[eé]|dis)[\s,]+coach|demande(?:r)? au coach|coach|question)(?![\p{L}\p{N}])[\s,.:;!?-]*/iu,
+};
+
+/**
+ * A question for the coach said to the floating mic ("coach, why not take?"): the question with
+ * its case kept, '' when only the prefix was said, null without the prefix.
+ */
+export function parseVoiceQuestion(transcript: string, lang: Language): string | null {
+  const prefix = QUESTION[lang].exec(transcript);
+  if (!prefix) return null;
+  return capitalize(transcript.slice(prefix[0].length).trim());
+}
+
+/** A question said to a field's own mic, which may still start with the prefix. */
+export function voiceQuestion(transcript: string, lang: Language): string {
+  return parseVoiceQuestion(transcript, lang) ?? capitalize(transcript.trim());
+}
+
+const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);

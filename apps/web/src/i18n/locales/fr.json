@@ -1470,7 +1470,10 @@
       "confirmResign": "Abandonner cette partie ?",
       "resign": "Abandonner",
       "keepPlaying": "Continuer la partie",
-      "answerMissed": "Dis « oui » pour abandonner ou « non » pour continuer."
+      "answerMissed": "Dis « oui » pour abandonner ou « non » pour continuer.",
+      "askByVoice": "Poser ta question à voix haute",
+      "noQuestion": "Je n’ai pas entendu de question.",
+      "noCoach": "Pas de coach à qui demander ici pour l’instant."
     }
   }
 }

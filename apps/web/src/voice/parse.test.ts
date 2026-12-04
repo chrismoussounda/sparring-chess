@@ -1,6 +1,12 @@
 import { START_FEN } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { parseVoiceAnswer, parseVoiceCommand, parseVoiceMove } from './parse.js';
+import {
+  parseVoiceAnswer,
+  parseVoiceCommand,
+  parseVoiceMove,
+  parseVoiceQuestion,
+  voiceQuestion,
+} from './parse.js';
 
 const sans = (transcript: string, lang: 'en' | 'fr', fen = START_FEN) =>
   parseVoiceMove(transcript, lang, fen).map((m) => m.san);
@@ -155,5 +161,41 @@ describe('parseVoiceAnswer', () => {
   it('ignores anything else', () => {
     expect(parseVoiceAnswer('e4', 'en')).toBeNull();
     expect(parseVoiceAnswer('yes', 'fr')).toBeNull();
+  });
+});
+
+describe('parseVoiceQuestion', () => {
+  it('takes the question after the prefix, keeping its case', () => {
+    expect(parseVoiceQuestion('coach, why not take on e5 with the Knight?', 'en')).toBe(
+      'Why not take on e5 with the Knight?',
+    );
+    expect(parseVoiceQuestion('Hey coach what is the plan', 'en')).toBe('What is the plan');
+    expect(parseVoiceQuestion('ask the coach is my king safe', 'en')).toBe('Is my king safe');
+    expect(parseVoiceQuestion('Question: what now?', 'en')).toBe('What now?');
+    expect(parseVoiceQuestion('coach pourquoi pas le Cavalier ?', 'fr')).toBe(
+      'Pourquoi pas le Cavalier ?',
+    );
+    expect(parseVoiceQuestion('Demande au coach quel est le plan', 'fr')).toBe('Quel est le plan');
+    expect(parseVoiceQuestion('hé coach, et maintenant ?', 'fr')).toBe('Et maintenant ?');
+  });
+
+  it('gives an empty question for the prefix alone', () => {
+    expect(parseVoiceQuestion('Coach', 'en')).toBe('');
+    expect(parseVoiceQuestion('hey coach.', 'en')).toBe('');
+    expect(parseVoiceQuestion('coach', 'fr')).toBe('');
+  });
+
+  it('ignores speech without the prefix', () => {
+    expect(parseVoiceQuestion('knight f3', 'en')).toBeNull();
+    expect(parseVoiceQuestion('coaches are great', 'en')).toBeNull();
+    expect(parseVoiceQuestion('what is the plan coach', 'en')).toBeNull();
+    expect(parseVoiceQuestion('cavalier f3', 'fr')).toBeNull();
+    expect(parseVoiceQuestion('questionnaire', 'fr')).toBeNull();
+  });
+
+  it('takes a field question with or without the prefix', () => {
+    expect(voiceQuestion('why not castle', 'en')).toBe('Why not castle');
+    expect(voiceQuestion('coach why not castle', 'en')).toBe('Why not castle');
+    expect(voiceQuestion('  et le roi ?', 'fr')).toBe('Et le roi ?');
   });
 });

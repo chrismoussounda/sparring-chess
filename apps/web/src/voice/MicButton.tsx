@@ -5,9 +5,16 @@ import { Drawer } from 'vaul';
 import { button, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { getPrefs, setPrefs, usePrefs } from '../prefs.js';
+import { activeAsker, setListeningForQuestion, setQuestionListener, type Ask } from './asker.js';
 import { afterHandsFree } from './handsFree.js';
 import { movePhrases, readHeard } from './heard.js';
-import { parseVoiceAnswer, type ParsedCommand, type VoiceMove } from './parse.js';
+import {
+  parseVoiceAnswer,
+  parseVoiceQuestion,
+  voiceQuestion,
+  type ParsedCommand,
+  type VoiceMove,
+} from './parse.js';
 import {
   installOnDevice,
   listen,
@@ -24,11 +31,20 @@ import { activeVoiceBoard, useActiveVoiceBoard } from './voiceBoard.js';
 
 const recognizer = recognitionCtor();
 
-/** `auto`: opened by hands-free, so the session it leads to is a hands-free one too. */
-type Setup = { download: boolean; auto: boolean; installing?: boolean; failed?: boolean };
+/**
+ * `auto`: opened by hands-free, so the session it leads to is a hands-free one too. `question`:
+ * opened by a field's mic, so the session listens for that field's question.
+ */
+type Setup = {
+  download: boolean;
+  auto: boolean;
+  question?: Ask;
+  installing?: boolean;
+  failed?: boolean;
+};
 
-/** `auto`: started by hands-free listening rather than a tap. */
-type Session = Listening & { auto: boolean };
+/** `auto`: started by hands-free listening rather than a tap. `question`: free speech for a field. */
+type Session = Listening & { auto: boolean; local: boolean; question?: Ask };
 
 const ERRORS: Record<string, string> = {
   'not-allowed': 'voice.mic.blocked',
@@ -37,7 +53,10 @@ const ERRORS: Record<string, string> = {
   network: 'voice.mic.offline',
 };
 
-/** Floating microphone on every screen whose board takes moves; hidden where browsers cannot listen. */
+/**
+ * Floating microphone on every screen whose board takes moves, which also listens for the
+ * questions of the "ask the coach" fields; hidden where browsers cannot listen.
+ */
 export function MicButton() {
   return recognizer ? <Mic ctor={recognizer} /> : null;
 }
@@ -77,6 +96,8 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
 
   // Commands such as "flip" or "resign" can be said while the opponent thinks.
   const usable = !!board?.movable || hasCommands || !!listening || shownConfirm;
+  // A field's question session shows on that field's own mic, not on this one.
+  const moveListening = !!listening && !listening.question;
 
   const drop = (session: Session) => {
     dropped.current.add(session);
@@ -85,8 +106,8 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
 
   const closeSetup = () => {
     setSetup(null);
-    // After the sheet has given focus back to wherever it goes on unmount.
-    setTimeout(() => micRef.current?.focus(), 0);
+    // After the sheet has given focus back to wherever it goes on unmount; a field's mic keeps it.
+    if (!setup?.question) setTimeout(() => micRef.current?.focus(), 0);
   };
 
   const closeChoices = () => {
@@ -127,7 +148,7 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
     activeVoiceBoard()?.onMove(move.from, move.to, move.promotion);
   };
 
-  const understand = (heard: Heard) => {
+  const understand = (heard: Heard, session: Session) => {
     const current = activeVoiceBoard();
     if (heard.kind === 'silence') {
       playTone('missed');
@@ -150,6 +171,20 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
       }
       return;
     }
+    const question = heard.alternatives
+      .map((alternative) => parseVoiceQuestion(alternative, lang))
+      .find((parsed) => parsed !== null);
+    if (question !== undefined) {
+      const ask = activeAsker();
+      if (!ask) {
+        playTone('missed');
+        setMessage(t('voice.mic.noCoach'));
+      } else if (question) {
+        playTone('heard');
+        ask(question);
+      } else go(session.local, false, ask);
+      return;
+    }
     const reading = readHeard(heard.alternatives, lang, current.fen, current.dests);
     if (reading.kind === 'command') run(reading.command);
     else if (!current.movable) {
@@ -165,20 +200,34 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
     }
   };
 
-  const heardHandsFree = (heard: Heard) => {
+  const heardQuestion = (heard: Heard, ask: Ask) => {
+    const question = heard.kind === 'heard' ? voiceQuestion(heard.alternatives[0] ?? '', lang) : '';
+    if (heard.kind === 'error') {
+      playTone('missed');
+      setMessage(t(ERRORS[heard.error] ?? 'voice.mic.failed'));
+    } else if (!question) {
+      playTone('missed');
+      setMessage(t('voice.mic.noQuestion'));
+    } else {
+      playTone('heard');
+      ask(question);
+    }
+  };
+
+  const heardHandsFree = (heard: Heard, session: Session) => {
     const next = afterHandsFree(quickSilences.current, heard);
     quickSilences.current = next.quickSilences;
     if (next.pause) setPaused(true);
-    if (heard.kind !== 'silence') understand(heard);
+    if (heard.kind !== 'silence') understand(heard, session);
     else if (next.pause) {
       playTone('missed');
       setMessage(t('voice.mic.handsFreeStuck'));
     }
   };
 
-  const go = (local: boolean, auto = false) => {
+  const go = (local: boolean, auto = false, question?: Ask) => {
     const current = activeVoiceBoard();
-    if (!current) return;
+    if (!current && !question) return;
     if (setup) closeSetup();
     if (!auto) {
       stopSpeaking();
@@ -186,16 +235,20 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
       setChoices(null);
     }
     // Hands-free beeps once per turn, not on every new session.
-    if (!auto || toneFor.current !== current.fen) playTone('listen');
-    toneFor.current = current.fen;
-    const phrases = local ? movePhrases(current.fen, lang, current.dests) : [];
-    const session: Session = { ...listen(ctor, { lang, local, phrases }), auto };
+    if (!auto || toneFor.current !== current?.fen) playTone('listen');
+    toneFor.current = current?.fen ?? null;
+    // A question is free speech: move phrases would bend it towards moves.
+    const phrases =
+      local && current && !question ? movePhrases(current.fen, lang, current.dests) : [];
+    const session: Session = { ...listen(ctor, { lang, local, phrases }), auto, local, question };
+    if (listening) drop(listening);
     setListening(session);
     void session.result.then((heard) => {
       setListening((now) => (now === session ? null : now));
       if (dropped.current.has(session)) return;
-      if (auto) heardHandsFree(heard);
-      else understand(heard);
+      if (question) heardQuestion(heard, question);
+      else if (auto) heardHandsFree(heard, session);
+      else understand(heard, session);
     });
   };
 
@@ -209,15 +262,15 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
     return status;
   };
 
-  const begin = async (auto: boolean) => {
+  const begin = async (auto: boolean, question?: Ask) => {
     const status = await deviceStatus();
-    if (status === 'available') go(true, auto);
-    else if (getPrefs().micOnline) go(false, auto);
-    else setSetup({ download: status !== 'unavailable', auto });
+    if (status === 'available') go(true, auto, question);
+    else if (getPrefs().micOnline) go(false, auto, question);
+    else setSetup({ download: status !== 'unavailable', auto, question });
   };
 
   const start = async () => {
-    if (listening) {
+    if (listening && !listening.question) {
       listening.stop();
       return;
     }
@@ -232,6 +285,16 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
     } finally {
       starting.current = false;
     }
+  });
+
+  // A field's mic: a second tap while it listens stops listening and keeps what was said.
+  const listenQuestion = useEffectEvent((ask: Ask) => {
+    if (listening?.question === ask) {
+      listening.stop();
+      return;
+    }
+    if (listening) drop(listening);
+    void begin(false, ask);
   });
 
   const cancelSetup = () => {
@@ -257,13 +320,13 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
     setSetup({ ...setup, installing: true });
     if (await installOnDevice(ctor, lang)) {
       onDevice.current.set(lang, 'available');
-      go(true, setup.auto);
+      go(true, setup.auto, setup.question);
     } else setSetup({ ...setup, installing: false, failed: true });
   };
 
   const allowOnline = () => {
     setPrefs({ micOnline: true });
-    go(false, !!setup?.auto);
+    go(false, !!setup?.auto, setup?.question);
   };
 
   useEffect(() => {
@@ -273,6 +336,16 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
   }, [message]);
 
   useEffect(() => () => listening?.abort(), [listening]);
+
+  useEffect(() => {
+    if (!prefs.mic) return;
+    setQuestionListener((ask) => listenQuestion(ask));
+    return () => setQuestionListener(null);
+  }, [prefs.mic]);
+
+  useEffect(() => {
+    setListeningForQuestion(listening?.question ?? null);
+  }, [listening]);
 
   useEffect(() => {
     if (!autoListen || listening) return;
@@ -291,11 +364,11 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
     if (hasChoices) firstChoice.current?.focus();
   }, [hasChoices]);
 
-  if (!prefs.mic || !board) return null;
+  if (!prefs.mic) return null;
 
   return (
     <>
-      <div aria-hidden className="h-20 md:hidden" />
+      {board && <div aria-hidden className="h-20 md:hidden" />}
       <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-45 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2">
         <div aria-live="polite" className="contents">
           {shownChoices && (
@@ -357,53 +430,55 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
             </p>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            ref={micRef}
-            type="button"
-            aria-label={
-              handsFree && paused
-                ? t('voice.mic.resumeHandsFree')
-                : handsFreeTurn
-                  ? t('voice.mic.pauseHandsFree')
-                  : listening
-                    ? t('voice.mic.stopListening')
-                    : t('voice.mic.say')
-            }
-            aria-pressed={!!listening}
-            // Not `disabled`: that would drop a keyboard player's focus after each move.
-            aria-disabled={!usable}
-            onClick={() => {
-              if (usable) tap();
-            }}
-            className="relative flex size-14 items-center justify-center rounded-full bg-stone-900 text-stone-50 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-disabled:opacity-40 aria-pressed:bg-red-600 dark:bg-stone-100 dark:text-stone-900 dark:aria-pressed:bg-red-500 dark:aria-pressed:text-stone-50"
-          >
-            {listening && (
-              <span
-                aria-hidden
-                className="absolute inset-0 animate-ping rounded-full bg-red-500/40 motion-reduce:hidden"
-              />
-            )}
-            <svg
-              aria-hidden
-              viewBox="0 0 24 24"
-              className="size-6"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+        {board && (
+          <div className="flex items-center gap-2">
+            <button
+              ref={micRef}
+              type="button"
+              aria-label={
+                handsFree && paused
+                  ? t('voice.mic.resumeHandsFree')
+                  : handsFreeTurn
+                    ? t('voice.mic.pauseHandsFree')
+                    : moveListening
+                      ? t('voice.mic.stopListening')
+                      : t('voice.mic.say')
+              }
+              aria-pressed={moveListening}
+              // Not `disabled`: that would drop a keyboard player's focus after each move.
+              aria-disabled={!usable}
+              onClick={() => {
+                if (usable) tap();
+              }}
+              className="relative flex size-14 items-center justify-center rounded-full bg-stone-900 text-stone-50 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-disabled:opacity-40 aria-pressed:bg-red-600 dark:bg-stone-100 dark:text-stone-900 dark:aria-pressed:bg-red-500 dark:aria-pressed:text-stone-50"
             >
-              <rect x="9" y="3" width="6" height="11" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-            </svg>
-          </button>
-          {(handsFreeTurn || (handsFree && paused)) && (
-            <span className="rounded-full bg-stone-900 px-3 py-1.5 text-sm font-medium text-stone-50 shadow-lg dark:bg-stone-100 dark:text-stone-900">
-              {paused ? t('voice.mic.handsFreePaused') : t('voice.mic.handsFreeOn')}
-            </span>
-          )}
-        </div>
+              {moveListening && (
+                <span
+                  aria-hidden
+                  className="absolute inset-0 animate-ping rounded-full bg-red-500/40 motion-reduce:hidden"
+                />
+              )}
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                className="size-6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            </button>
+            {(handsFreeTurn || (handsFree && paused)) && (
+              <span className="rounded-full bg-stone-900 px-3 py-1.5 text-sm font-medium text-stone-50 shadow-lg dark:bg-stone-100 dark:text-stone-900">
+                {paused ? t('voice.mic.handsFreePaused') : t('voice.mic.handsFreeOn')}
+              </span>
+            )}
+          </div>
+        )}
         {listening && <span className="sr-only">{t('voice.mic.listening')}</span>}
       </div>
       {setup && (

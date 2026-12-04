@@ -1470,7 +1470,10 @@
       "confirmResign": "Resign this game?",
       "resign": "Resign",
       "keepPlaying": "Keep playing",
-      "answerMissed": "Say “yes” to resign or “no” to keep playing."
+      "answerMissed": "Say “yes” to resign or “no” to keep playing.",
+      "askByVoice": "Ask the coach out loud",
+      "noQuestion": "I didn’t hear a question.",
+      "noCoach": "There’s no coach to ask here right now."
     }
   }
 }
