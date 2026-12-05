@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { positionKey, type CoachStage, type CoachStep, type Language } from '@sparring/shared';
-import type { CoachBudget } from './budget.js';
+import { UNLIMITED_QUOTA, type CoachQuota } from './budget.js';
 import type { CoachModel, CoachRequest } from './client.js';
 import { factsComment, opponentComment } from './fallback.js';
 import {
@@ -50,7 +50,7 @@ export interface CoachOptions extends PromptOptions {
 
 export interface CoachDeps {
   model: CoachModel | null;
-  budget: CoachBudget;
+  budget: CoachQuota;
   cache: KeyValueStore;
   models: { fast: string; deep: string };
 }
@@ -77,6 +77,11 @@ const RETRY_NOTE: Record<Language, (moves: string) => string> = {
 
 export class Coach {
   constructor(private readonly deps: CoachDeps) {}
+
+  /** The same coach on the player's own key: the shared answer cache, but no quota. */
+  withOwnKey(model: CoachModel, models: CoachDeps['models']): Coach {
+    return new Coach({ ...this.deps, model, models, budget: UNLIMITED_QUOTA });
+  }
 
   get llmEnabled() {
     return this.deps.model !== null;

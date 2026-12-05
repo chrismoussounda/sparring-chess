@@ -249,6 +249,26 @@ describe('Coach.commentMove', () => {
     expect(requests).toHaveLength(1);
   });
 
+  it("answers on the player's own key past the shared quota, counting nothing", async () => {
+    const store = new MemoryStore();
+    const shared = new Coach({
+      model: null,
+      budget: new CoachBudget(store, { messagesPerPlayer: 0, tokensPerDay: 0 }),
+      cache: store,
+      models: { fast: 'fast-model', deep: 'deep-model' },
+    });
+    const { model, requests } = fakeModel(['Nc7+ forks the king and rook.']);
+    const own = shared.withOwnKey(model, { fast: 'own-fast', deep: 'own-deep' });
+    expect(await own.commentMove(forkReport(), 'player', options)).toEqual({
+      text: 'Nc7+ forks the king and rook.',
+      source: 'llm',
+    });
+    expect(requests[0]?.model).toBe('own-fast');
+    const day = new Date().toISOString().slice(0, 10);
+    expect(await store.get(`coach:tokens:${day}`)).toBeNull();
+    expect(shared.llmEnabled).toBe(false);
+  });
+
   it("describes the opponent's move from the facts", async () => {
     const report = buildMoveReport({
       fen: 'r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1',
