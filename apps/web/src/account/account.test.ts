@@ -45,6 +45,14 @@ describe('deviceAfterSignOut', () => {
     expect(deviceAfterSignOut({ username: 'mchris105', token: null })).toBeNull();
     expect(deviceAfterSignOut(null)).toBeNull();
   });
+
+  // The account owns that player, so its device token can no longer act for it.
+  it("forgets a device token for one of the account's players", () => {
+    const owned = { username: 'MChris105', token: 'abc' };
+    expect(deviceAfterSignOut(owned, ['mchris105'])).toBeNull();
+    const other = { username: 'other', token: 'abc' };
+    expect(deviceAfterSignOut(other, ['mchris105'])).toBe(other);
+  });
 });
 
 describe('errorKey', () => {

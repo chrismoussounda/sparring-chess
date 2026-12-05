@@ -31,12 +31,17 @@ export function useAccount() {
     [client],
   );
 
-  const signedOut = useCallback(() => {
-    client.setQueryData(ACCOUNT_KEY, null);
-    const device = getDevice();
-    if (deviceAfterSignOut(device) !== device) setDevice(null);
-    void client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== ACCOUNT_KEY[0] });
-  }, [client]);
+  // A deleted account hands its players back to their device tokens; a signed-out one keeps them.
+  const signedOut = useCallback(
+    (deleted = false) => {
+      const players = deleted ? [] : client.getQueryData<AccountView | null>(ACCOUNT_KEY)?.players;
+      client.setQueryData(ACCOUNT_KEY, null);
+      const device = getDevice();
+      if (deviceAfterSignOut(device, players) !== device) setDevice(null);
+      void client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== ACCOUNT_KEY[0] });
+    },
+    [client],
+  );
 
   const refresh = useCallback(() => client.invalidateQueries({ queryKey: ACCOUNT_KEY }), [client]);
 

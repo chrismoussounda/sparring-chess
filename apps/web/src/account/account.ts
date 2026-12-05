@@ -12,9 +12,15 @@ export function deviceForAccount(
   return { username: account.players[0], token: null };
 }
 
-/** Signed out, a device without a token can no longer act for its player. */
-export const deviceAfterSignOut = (device: Device | null): Device | null =>
-  device?.token ? device : null;
+/**
+ * Signed out, a device without a token can no longer act for its player, nor can a token for a
+ * player the account (with these `players`) owns.
+ */
+export function deviceAfterSignOut(device: Device | null, players: string[] = []): Device | null {
+  if (!device?.token) return null;
+  const username = device.username.toLowerCase();
+  return players.some((p) => p.toLowerCase() === username) ? null : device;
+}
 
 export type ErrorKeys = Partial<Record<number, string>>;
 

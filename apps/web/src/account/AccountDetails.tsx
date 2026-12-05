@@ -25,9 +25,9 @@ export function AccountDetails({ account }: { account: AccountView }) {
   const { signedOut } = useAccount();
   const leave = useMutation({
     mutationFn: (remove: boolean) => (remove ? deleteAccount() : signOut()),
-    onSuccess: () => {
+    onSuccess: (_, remove) => {
       forgetPlan();
-      signedOut();
+      signedOut(remove);
     },
   });
 
