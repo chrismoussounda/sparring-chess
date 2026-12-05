@@ -51,7 +51,7 @@ export function BoardPage() {
     );
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
+    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
       <div className="relative w-full md:max-w-[min(80vh,640px)]">
         <Board
           fen={game.fen}

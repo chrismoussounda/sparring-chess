@@ -37,7 +37,7 @@ export function DrillPage() {
   const { color, mode } = useSearch({ from: '/openings/drill' });
   if (!device) {
     return (
-      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+      <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
         <PageHeader title={t('drill.title')} />
         <p className="text-sm">{t('repertoire.needPlayer')}</p>
         <Link to="/" className={`${primaryButton} text-center`}>
@@ -77,7 +77,7 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
   );
   if (loaded?.round !== round) {
     return (
-      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+      <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
         {header}
         <p className="text-sm text-stone-500">{t('drill.loading')}</p>
       </main>
@@ -85,7 +85,7 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
   }
   if (!loaded.session) {
     return (
-      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+      <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
         {header}
         <p className="text-sm">{t('drill.failed')}</p>
         <BackLink color={props.color} />
@@ -192,7 +192,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
 
   if (session.lines.length === 0) {
     return (
-      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+      <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
         {header}
         <p className="text-sm">{t(`drill.empty.${mode}`)}</p>
         <BackLink color={color} />
@@ -202,7 +202,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
 
   if (!line) {
     return (
-      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+      <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
         {header}
         <h2 className="text-lg font-semibold">{t('drill.summary.title')}</h2>
         <Say
@@ -239,7 +239,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
           : t('drill.ask');
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
+    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
       <div className="flex w-full flex-col gap-3 md:max-w-[min(80vh,640px)]">
         <div className="md:hidden">{header}</div>
         <Board

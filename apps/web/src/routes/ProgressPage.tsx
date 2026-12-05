@@ -34,7 +34,7 @@ export function ProgressPage() {
     queryFn: () => fetchProgress(username),
   });
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-4 px-4 py-4">
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
       <PageHeader title={username} />
       <div className="flex items-baseline gap-3">
         <h1 className="text-xl font-bold">{t('progress.title')}</h1>

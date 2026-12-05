@@ -35,7 +35,7 @@ export function WeaknessPage() {
     !valid || (data.error instanceof ApiError && [400, 404].includes(data.error.status));
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-4 px-4 py-4">
+    <main className="mx-auto flex min-h-dvh max-w-2xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
       <PageHeader title={username} />
       <Link to="/u/$username" params={{ username }} className="text-sm text-stone-500 underline">
         {t('weakness.back', { username })}

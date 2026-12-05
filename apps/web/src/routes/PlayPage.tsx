@@ -154,7 +154,7 @@ export function PlayPage() {
     const restoring =
       state.connection !== 'open' && !state.unreachable && !state.error && !state.starting;
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 py-4">
+      <main className="mx-auto flex min-h-dvh max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
         <PageHeader title={t('play.title')} />
         {restoring ? (
           <p className="text-sm text-stone-500">{t('game.connecting')}</p>
@@ -272,7 +272,7 @@ export function PlayPage() {
     openChance?.taken === null &&
     openChance.ply === state.moves.length;
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-2 px-4 py-3">
+    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-2 px-4 py-3">
       <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4">
         <div className="w-full md:max-w-[min(80vh,640px)]">

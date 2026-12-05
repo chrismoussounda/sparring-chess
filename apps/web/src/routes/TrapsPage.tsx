@@ -51,7 +51,7 @@ function useTrapText(trap: OpeningTrap) {
 function TrapList() {
   const { t } = useTranslation();
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+    <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
       <PageHeader title={t('traps.title')} />
       <p className="text-sm text-stone-600 dark:text-stone-400">{t('traps.intro')}</p>
       <ul className="flex flex-col gap-2">
@@ -192,7 +192,7 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
   useSpeak(feedback, { channel: 'feedback' });
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
+    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
       <div className="flex w-full flex-col gap-3 md:max-w-[min(80vh,640px)]">
         <div className="md:hidden">
           <PageHeader title={text.name} />

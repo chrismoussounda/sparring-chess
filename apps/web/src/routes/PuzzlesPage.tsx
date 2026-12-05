@@ -131,9 +131,9 @@ export function PuzzlesPage() {
     void queryClient.resetQueries({ queryKey: ['puzzle', 'next'] });
   };
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
+    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
       {device && attempts.data && (ended || (nothingDue && done.length > 0)) ? (
-        <div className="flex w-full flex-col gap-4 md:mx-auto md:max-w-md">
+        <div className="flex w-full flex-col gap-4">
           <PageHeader title={t('puzzles.title')} />
           {training}
           <SessionSummary

@@ -15,7 +15,7 @@ const SECTIONS = ['stored', 'browser', 'others'] as const;
 export function PrivacyPage() {
   const { t } = useTranslation();
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 py-4">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
       <PageHeader title={t('privacy.title')} />
       <h1 className="text-xl font-bold">{t('privacy.title')}</h1>
       <p className="text-sm text-stone-600 dark:text-stone-400">{t('privacy.intro')}</p>

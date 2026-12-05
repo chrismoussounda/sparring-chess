@@ -45,7 +45,7 @@ export function OpeningsPage() {
 
   if (!device) {
     return (
-      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+      <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
         <PageHeader title={t('repertoire.title')} />
         <p className="text-sm">{t('repertoire.needPlayer')}</p>
         <Link to="/" className={`${primaryButton} text-center`}>
@@ -166,7 +166,7 @@ function Builder({
       : [];
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
+    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
       <div className="flex w-full flex-col gap-3 md:sticky md:top-4 md:max-w-[min(80vh,640px)]">
         <div className="md:hidden">
           <PageHeader title={t('repertoire.title')} />

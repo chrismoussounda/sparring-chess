@@ -13,7 +13,7 @@ export function AccountPage() {
   const notice = oauthNotice(search);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 py-4">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
       <PageHeader title={t('account.title')} />
       <h1 className="text-xl font-bold">{t('account.title')}</h1>
       {notice && (

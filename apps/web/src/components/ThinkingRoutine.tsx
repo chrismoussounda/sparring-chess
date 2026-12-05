@@ -82,7 +82,7 @@ export function ThinkingRoutine({ source, fen, last = null, onClose }: ThinkingR
       className="fixed inset-0 z-40 overflow-y-auto bg-stone-100 dark:bg-stone-950"
     >
       {/* Room under the last buttons for the floating microphone and stop button. */}
-      <div className="mx-auto flex max-w-md flex-col gap-3 px-4 pt-3 pb-24 md:pb-3">
+      <div className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-3 px-4 pt-3 pb-24 md:pb-3">
         {profile.isPending ? (
           <p className="text-sm text-stone-500">{t('player.loading')}</p>
         ) : plan.kind === 'reminder' ? (

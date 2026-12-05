@@ -50,7 +50,7 @@ export function HomePage() {
 function Landing() {
   const { t } = useTranslation();
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center gap-6 px-4 py-16">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md md:max-w-none md:px-8 flex-col items-center gap-6 px-4 py-16">
       <h1 className="text-4xl font-bold tracking-tight">Sparring</h1>
       <p className="text-center text-lg text-stone-600 dark:text-stone-400">{t('tagline')}</p>
       <UsernameForm />
@@ -103,7 +103,7 @@ function Dashboard({ username }: { username: string }) {
   const { plan, failed } = usePlan(true);
   const due = useDue();
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-4 py-4">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md md:max-w-none md:px-8 flex-col gap-5 px-4 py-4">
       <PageHeader title={t('home.signedAs', { username })} />
       {plan ? (
         <>

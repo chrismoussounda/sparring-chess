@@ -82,7 +82,7 @@ export function EndgamesPage() {
 function Loading() {
   const { t } = useTranslation();
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-4">
+    <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
       <PageHeader title={t('endgames.title')} />
       <p className="text-sm text-stone-500">{t('endgames.loading')}</p>
     </main>
@@ -105,7 +105,7 @@ function EndgameList({
   const { t } = useTranslation();
   const states = new Map(view?.lessons.map((l) => [l.id, l]));
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-5 px-4 py-4">
+    <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-5 px-4 py-4">
       <PageHeader title={t('endgames.title')} />
       <p className="text-sm text-stone-600 dark:text-stone-400">{t('endgames.intro')}</p>
       {failed && <p className="text-sm text-red-600">{t('endgames.failed')}</p>}
@@ -515,7 +515,7 @@ function Trainer({
         : 'border-stone-300 dark:border-stone-700';
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
+    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
       <div className="flex w-full flex-col gap-3 md:max-w-[min(80vh,640px)]">
         <div className="md:hidden">
           <PageHeader title={t('endgames.title')} />

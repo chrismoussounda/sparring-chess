@@ -41,7 +41,7 @@ export function ScoutPage() {
       : null;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-4 px-4 py-4">
+    <main className="mx-auto flex min-h-dvh max-w-2xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
       <PageHeader title={t('scout.title')} />
       <h1 className="text-xl font-bold">{t('scout.title')}</h1>
       <p className="text-sm text-stone-600 dark:text-stone-400">{t('scout.intro')}</p>
