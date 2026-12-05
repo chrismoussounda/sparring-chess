@@ -27,6 +27,13 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       expect(await repo.takeEmailToken('v2', 'verify')).toBe(ann.id);
       expect(await repo.takeEmailToken('v2', 'verify')).toBeNull();
       expect(await repo.takeEmailToken('old', 'reset')).toBeNull();
+
+      await repo.addEmailToken(ann.id, 'reset', 'r1', later);
+      await repo.addEmailToken(ann.id, 'reset', 'r2', later);
+      await repo.addEmailToken(ann.id, 'verify', 'v3', later);
+      expect(await repo.takeEmailToken('r2', 'reset')).toBe(ann.id);
+      expect(await repo.takeEmailToken('r1', 'reset')).toBeNull();
+      expect(await repo.takeEmailToken('v3', 'verify')).toBe(ann.id);
     }));
 
   it('joins a provider to an account only through a verified email', () =>

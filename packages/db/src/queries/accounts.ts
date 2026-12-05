@@ -25,7 +25,10 @@ export interface AccountRepo {
     tokenHash: string,
     expiresAt: Date,
   ): Promise<void>;
-  /** Uses the token up; null when it is unknown or expired. One of another kind is kept. */
+  /**
+   * Uses the token up with the account's others of its kind; null when it is unknown or expired.
+   * One of another kind is kept.
+   */
   takeEmailToken(tokenHash: string, kind: EmailTokenKind): Promise<string | null>;
   /**
    * The account signed in with this provider; else the one whose email was verified and matches
@@ -108,7 +111,11 @@ export function accountRepo(db: Db): AccountRepo {
         .delete(emailTokens)
         .where(and(eq(emailTokens.tokenHash, tokenHash), eq(emailTokens.kind, kind)))
         .returning();
-      return row && row.expiresAt > new Date() ? row.accountId : null;
+      if (!row || row.expiresAt <= new Date()) return null;
+      await db
+        .delete(emailTokens)
+        .where(and(eq(emailTokens.accountId, row.accountId), eq(emailTokens.kind, kind)));
+      return row.accountId;
     },
     async signInWith(provider, subject, email) {
       const known = await one(eq(column[provider], subject));

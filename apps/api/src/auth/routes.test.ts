@@ -163,6 +163,20 @@ describe('account routes', () => {
     expect(accounts.accounts[0]!.lichessId).toBe('ann');
   });
 
+  it('voids the other reset links once one is used', async () => {
+    const { app, mails } = await setup();
+    await signUp(app);
+    await post(app, '/account/reset/request', { email: 'ann@example.com' });
+    await post(app, '/account/reset/request', { email: 'ann@example.com' });
+    const [first, second] = [tokenIn(mails[1]!), tokenIn(mails[2]!)];
+    expect(
+      (await post(app, '/account/reset', { token: second, password: 'new horse pass' })).statusCode,
+    ).toBe(204);
+    expect(
+      (await post(app, '/account/reset', { token: first, password: 'other horse' })).statusCode,
+    ).toBe(400);
+  });
+
   it('refuses a cross-site change made with the session cookie', async () => {
     const { app } = await setup();
     const { cookie } = await signUp(app);

@@ -64,7 +64,11 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       const token = tokens.get(tokenHash);
       if (token?.kind !== kind) return null;
       tokens.delete(tokenHash);
-      return token.expiresAt > new Date() ? token.accountId : null;
+      if (token.expiresAt <= new Date()) return null;
+      for (const [hash, other] of tokens) {
+        if (other.accountId === token.accountId && other.kind === kind) tokens.delete(hash);
+      }
+      return token.accountId;
     },
     async setVerificationCode(playerId, accountId, code, expiresAt) {
       codes.set(`${playerId}:${accountId}`, { code, expiresAt });
