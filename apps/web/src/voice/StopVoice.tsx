@@ -18,7 +18,7 @@ export function StopVoice() {
         // The button disappears with the voice: keyboard focus goes back where it was.
         if (cameFrom.current?.isConnected) cameFrom.current.focus();
       }}
-      className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-45 flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-page shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-45 md:bottom-4 flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-page shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <span aria-hidden className="size-2.5 rounded-[2px] bg-current" />
       {t('voice.stop')}
