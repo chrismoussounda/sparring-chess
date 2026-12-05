@@ -4,7 +4,6 @@
   "home": {
     "play": "Jouer",
     "board": "Échiquier libre",
-    "signedAs": "Sur cet appareil : {{username}}",
     "myGames": "Mes parties",
     "forget": "Utiliser un autre pseudo",
     "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?",
@@ -33,7 +32,16 @@
         "body": "Affronte un moteur au jeu humain, de 400 à 2800, qui commente la partie, avec des indices quand tu en veux."
       },
       "source": "Gratuit et open source"
-    }
+    },
+    "greeting": {
+      "morning": "Bonjour, {{username}}",
+      "afternoon": "Bon après-midi, {{username}}",
+      "evening": "Bonsoir, {{username}}"
+    },
+    "playEyebrow": "Partenaire d’entraînement",
+    "playTitle": "Joue une partie contre le bot",
+    "playBody": "Choisis un niveau et une cadence : il commente la partie et joue les habitudes que tu dois apprendre à battre.",
+    "shortcuts": "Raccourcis"
   },
   "server": {
     "status": "Serveur : {{status}}",

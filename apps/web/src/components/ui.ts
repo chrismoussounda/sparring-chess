@@ -16,3 +16,5 @@ export const field =
 export const card = 'flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4';
 
 export const heading = 'font-serif font-medium tracking-tight';
+
+export const eyebrow = 'text-xs font-semibold tracking-wider text-warn-ink uppercase';

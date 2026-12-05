@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { setPrefs, usePrefs } from '../prefs.js';
 
@@ -7,7 +7,7 @@ const SettingsSheet = lazy(() =>
   import('./SettingsSheet.js').then((m) => ({ default: m.SettingsSheet })),
 );
 
-export function PageHeader({ title }: { title: string }) {
+export function PageHeader({ title }: { title: ReactNode }) {
   const { t } = useTranslation();
   const { sound } = usePrefs();
   const [settingsOpen, setSettingsOpen] = useState(false);

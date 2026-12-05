@@ -4,7 +4,6 @@
   "home": {
     "play": "Play",
     "board": "Free board",
-    "signedAs": "On this device: {{username}}",
     "myGames": "My games",
     "forget": "Use another username",
     "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?",
@@ -33,7 +32,16 @@
         "body": "Play a human-like engine from 400 to 2800 that comments as you go, with hints when you want them."
       },
       "source": "Free and open source"
-    }
+    },
+    "greeting": {
+      "morning": "Good morning, {{username}}",
+      "afternoon": "Good afternoon, {{username}}",
+      "evening": "Good evening, {{username}}"
+    },
+    "playEyebrow": "Sparring partner",
+    "playTitle": "Play a game against the bot",
+    "playBody": "Pick a level and a clock: it comments as you go and plays the habits you need to beat.",
+    "shortcuts": "Shortcuts"
   },
   "server": {
     "status": "Server: {{status}}",
