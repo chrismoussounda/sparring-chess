@@ -90,6 +90,13 @@ describe('TRUST_PROXY', () => {
     );
   });
 
+  it('is required in production', () => {
+    const production = { ...base, NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(32) };
+    expect(() => loadConfig(production)).toThrow(/TRUST_PROXY is required/);
+    expect(loadConfig({ ...production, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
+    expect(loadConfig({ ...production, TRUST_PROXY: 'loopback' }).TRUST_PROXY).toBe('loopback');
+  });
+
   it('takes the client address from Caddy only when told to trust it', async () => {
     const build = (trustProxy: boolean | string) =>
       buildApp(

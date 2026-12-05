@@ -43,7 +43,8 @@ const configSchema = z.object({
     .string()
     .optional()
     .transform((value) => {
-      if (!value || value === 'false') return false;
+      if (!value) return undefined;
+      if (value === 'false') return false;
       return value === 'true' || value;
     }),
 });
@@ -66,6 +67,16 @@ const withDefaults = configSchema.transform((env, ctx) => {
     ctx.addIssue({ code: 'custom', message: 'SESSION_SECRET is required in production' });
     return z.NEVER;
   }
+  // Behind a TLS proxy the secure session cookie is only set when the forwarded protocol is
+  // trusted, and rate limits would see one address for everyone.
+  if (env.TRUST_PROXY === undefined && env.NODE_ENV === 'production') {
+    ctx.addIssue({
+      code: 'custom',
+      message:
+        'TRUST_PROXY is required in production: e.g. loopback behind Caddy, or false when the API serves HTTPS itself',
+    });
+    return z.NEVER;
+  }
   if (!env.GOOGLE_CLIENT_ID !== !env.GOOGLE_CLIENT_SECRET) {
     ctx.addIssue({
       code: 'custom',
@@ -78,6 +89,7 @@ const withDefaults = configSchema.transform((env, ctx) => {
     // The web proxies the API under /api, so the browser reaches it there by default.
     API_PUBLIC_URL: env.API_PUBLIC_URL ?? `${env.WEB_ORIGIN}/api`,
     SESSION_SECRET: env.SESSION_SECRET ?? DEV_SESSION_SECRET,
+    TRUST_PROXY: env.TRUST_PROXY ?? false,
     COACH_API_KEY:
       env.COACH_API_KEY ?? (env.COACH_PROVIDER === 'anthropic' ? env.ANTHROPIC_API_KEY : undefined),
     COACH_MODEL_FAST: fast,

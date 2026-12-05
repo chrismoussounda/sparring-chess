@@ -33,11 +33,10 @@ describe('loadConfig', () => {
 
   it('signs sessions with a development secret, but asks for one in production', () => {
     expect(loadConfig(base).SESSION_SECRET.length).toBeGreaterThanOrEqual(32);
-    expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(
-      /SESSION_SECRET is required in production/,
-    );
+    const production = { ...base, NODE_ENV: 'production', TRUST_PROXY: 'loopback' };
+    expect(() => loadConfig(production)).toThrow(/SESSION_SECRET is required in production/);
     const secret = 'x'.repeat(32);
-    expect(loadConfig({ ...base, NODE_ENV: 'production', SESSION_SECRET: secret })).toMatchObject({
+    expect(loadConfig({ ...production, SESSION_SECRET: secret })).toMatchObject({
       SESSION_SECRET: secret,
     });
   });
