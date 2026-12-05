@@ -1,16 +1,24 @@
 import type { AccountView } from '@sparring/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { button, card } from '../components/ui.js';
+import { button, card, field } from '../components/ui.js';
 import { fetchPlayer } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { forgetPlan } from '../training/usePlan.js';
-import { errorKey } from './account.js';
-import { deleteAccount, resendVerification, setLichessUsername, signOut } from './api.js';
+import { COACH_KEY_ERRORS, errorKey } from './account.js';
+import {
+  deleteAccount,
+  removeCoachKey,
+  resendVerification,
+  saveCoachKey,
+  setLichessUsername,
+  signOut,
+} from './api.js';
 import { ClaimChesscom } from './ClaimChesscom.js';
 import { ProviderLinks } from './ProviderLinks.js';
-import { useAccount } from './useAccount.js';
+import { ACCOUNT_KEY, useAccount } from './useAccount.js';
 
 export function AccountDetails({ account }: { account: AccountView }) {
   const { t } = useTranslation();
@@ -57,6 +65,8 @@ export function AccountDetails({ account }: { account: AccountView }) {
         <LichessOffer lichess={account.lichess} players={account.players} />
         <ClaimChesscom owned={account.players} />
       </section>
+
+      {account.coachKey.available && <CoachKey hint={account.coachKey.hint} />}
 
       {leave.error && (
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
@@ -152,5 +162,97 @@ function LichessOffer({ lichess, players }: { lichess: string | null; players: s
         {t('account.lichessUse')}
       </button>
     </div>
+  );
+}
+
+function CoachKey({ hint }: { hint: string | null }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const queryClient = useQueryClient();
+  const [key, setKey] = useState('');
+  const update = (coachKey: AccountView['coachKey']) =>
+    queryClient.setQueryData<AccountView | null>(ACCOUNT_KEY, (account) =>
+      account ? { ...account, coachKey } : account,
+    );
+  const save = useMutation({
+    mutationFn: () => saveCoachKey(key),
+    onSuccess: (view) => {
+      setKey('');
+      update(view);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: removeCoachKey,
+    onSuccess: () => update({ available: true, hint: null }),
+  });
+  const error = save.error
+    ? errorKey(save.error, COACH_KEY_ERRORS)
+    : remove.error && errorKey(remove.error, {});
+
+  return (
+    <section className={card} aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`} className="font-semibold">
+        {t('account.coachKey.title')}
+      </h2>
+      <p className="text-sm text-stone-600 dark:text-stone-400">{t('account.coachKey.help')}</p>
+      {hint ? (
+        <>
+          <p className="text-sm" role="status">
+            {t('account.coachKey.saved', { hint })}
+          </p>
+          <button
+            type="button"
+            className={`${button} self-start`}
+            disabled={remove.isPending}
+            onClick={() => {
+              if (window.confirm(t('account.coachKey.removeConfirm'))) remove.mutate();
+            }}
+          >
+            {t('account.coachKey.remove')}
+          </button>
+        </>
+      ) : (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate();
+          }}
+        >
+          <label className="text-sm font-semibold" htmlFor={`${id}-key`}>
+            {t('account.coachKey.label')}
+          </label>
+          <input
+            id={`${id}-key`}
+            type="password"
+            required
+            value={key}
+            onChange={(event) => setKey(event.target.value)}
+            placeholder="sk-ant-…"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-describedby={error ? `${id}-error` : undefined}
+            className={field}
+          />
+          <a
+            href="https://console.anthropic.com/settings/keys"
+            target="_blank"
+            rel="noreferrer"
+            className="self-start text-sm text-stone-500 underline underline-offset-4"
+          >
+            {t('account.coachKey.get')}
+          </a>
+          <button type="submit" className={`${button} self-start`} disabled={save.isPending}>
+            {t(save.isPending ? 'account.coachKey.saving' : 'account.coachKey.save')}
+          </button>
+        </form>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="text-sm text-red-600 dark:text-red-400" role="alert">
+          {t(error)}
+        </p>
+      )}
+    </section>
   );
 }

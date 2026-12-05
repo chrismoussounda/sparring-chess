@@ -1651,6 +1651,17 @@
       "failed": "{{provider}} n’a pas pu te connecter. Réessaie dans un instant.",
       "taken": "Ce compte {{provider}} est déjà associé à un autre compte Sparring."
     },
+    "coachKey": {
+      "title": "Ta propre clé Anthropic",
+      "help": "Le coach répond à un nombre limité de questions par jour. Avec ta propre clé Anthropic, il n’a plus de limite : Anthropic te facture ce qu’il utilise.",
+      "label": "Clé d’API Anthropic",
+      "save": "Enregistrer la clé",
+      "saving": "Vérification de la clé…",
+      "get": "Créer une clé dans la console Anthropic",
+      "saved": "Le coach utilise ta clé qui se termine par …{{hint}}.",
+      "remove": "Retirer la clé",
+      "removeConfirm": "Retirer ta clé ? Le coach revient à sa limite quotidienne."
+    },
     "errors": {
       "wrongCredentials": "E-mail ou mot de passe incorrect.",
       "invalidSignUp": "Vérifie l’e-mail, et choisis un mot de passe d’au moins 8 caractères.",
@@ -1663,7 +1674,10 @@
       "notYet": "Le code n’est pas encore dans le champ Lieu. chess.com peut mettre quelques minutes à afficher un changement : vérifie de nouveau bientôt.",
       "codeExpired": "Le code a expiré. Demandes-en un nouveau.",
       "busy": "Trop d’essais. Attends une minute.",
-      "failed": "Un problème est survenu. Réessaie."
+      "failed": "Un problème est survenu. Réessaie.",
+      "keyFormat": "Ce n’est pas une clé d’API Anthropic : elle commence par sk-ant-.",
+      "keyRefused": "Anthropic a refusé cette clé. Vérifie-la dans la console, ou crées-en une nouvelle.",
+      "keyUnchecked": "Anthropic ne répond pas : impossible de vérifier la clé. Réessaie dans une minute."
     }
   }
 }

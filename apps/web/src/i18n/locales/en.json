@@ -1651,6 +1651,17 @@
       "failed": "{{provider}} did not let us sign you in. Try again in a moment.",
       "taken": "This {{provider}} account is already linked to another Sparring account."
     },
+    "coachKey": {
+      "title": "Your own Anthropic key",
+      "help": "The coach answers a limited number of questions each day. With your own Anthropic key it has no limit: Anthropic bills you for what it uses.",
+      "label": "Anthropic API key",
+      "save": "Save the key",
+      "saving": "Checking the key…",
+      "get": "Create a key in the Anthropic console",
+      "saved": "The coach uses your key ending in …{{hint}}.",
+      "remove": "Remove the key",
+      "removeConfirm": "Remove your key? The coach goes back to its daily limit."
+    },
     "errors": {
       "wrongCredentials": "Wrong email or password.",
       "invalidSignUp": "Check the email, and use a password of at least 8 characters.",
@@ -1663,7 +1674,10 @@
       "notYet": "The code is not in the Location yet. chess.com can take a few minutes to show a change: check again soon.",
       "codeExpired": "The code has expired. Get a new one.",
       "busy": "Too many tries. Wait a minute.",
-      "failed": "Something went wrong. Try again."
+      "failed": "Something went wrong. Try again.",
+      "keyFormat": "This is not an Anthropic API key: it starts with sk-ant-.",
+      "keyRefused": "Anthropic refused this key. Check it in the console, or create a new one.",
+      "keyUnchecked": "Anthropic is not answering, so the key could not be checked. Try again in a minute."
     }
   }
 }

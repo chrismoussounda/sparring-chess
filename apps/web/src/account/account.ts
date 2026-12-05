@@ -32,6 +32,11 @@ export const CLAIM_ERRORS: ErrorKeys = {
   409: 'notYet',
   410: 'codeExpired',
 };
+export const COACH_KEY_ERRORS: ErrorKeys = {
+  400: 'keyFormat',
+  422: 'keyRefused',
+  502: 'keyUnchecked',
+};
 
 /** The `account.errors` key to show for a failed request. */
 export function errorKey(error: unknown, keys: ErrorKeys): string {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../players/api.js';
 import {
   CLAIM_ERRORS,
+  COACH_KEY_ERRORS,
   deviceAfterSignOut,
   deviceForAccount,
   errorKey,
@@ -18,6 +19,7 @@ const account = (players: string[]): AccountView => ({
   google: false,
   lichess: null,
   players,
+  coachKey: { available: true, hint: null },
 });
 
 describe('deviceForAccount', () => {
@@ -52,6 +54,9 @@ describe('errorKey', () => {
     expect(errorKey(new ApiError(410), CLAIM_ERRORS)).toBe('account.errors.codeExpired');
     expect(errorKey(new ApiError(502), CLAIM_ERRORS)).toBe('account.errors.chesscomBusy');
     expect(errorKey(new ApiError(429), SIGN_IN_ERRORS)).toBe('account.errors.busy');
+    expect(errorKey(new ApiError(422), COACH_KEY_ERRORS)).toBe('account.errors.keyRefused');
+    expect(errorKey(new ApiError(502), COACH_KEY_ERRORS)).toBe('account.errors.keyUnchecked');
+    expect(errorKey(new ApiError(429), COACH_KEY_ERRORS)).toBe('account.errors.busy');
     expect(errorKey(new TypeError('Failed to fetch'), SIGN_IN_ERRORS)).toBe(
       'account.errors.failed',
     );
