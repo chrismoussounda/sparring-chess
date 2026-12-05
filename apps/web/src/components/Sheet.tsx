@@ -54,12 +54,16 @@ function Modal({ title, onClose, children, footer, className }: SheetProps) {
 
   useEffect(() => {
     const el = ref.current;
-    if (el && !el.open) el.showModal();
+    if (!el || el.open) return;
+    el.showModal();
+    // Chrome would focus the scrolling body and draw its ring around the whole content.
+    el.focus();
   }, []);
 
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
