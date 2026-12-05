@@ -3,6 +3,8 @@ import type { ServerMessage } from '@sparring/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { buildApp } from '../app.js';
+import { memoryPlayerRepo } from '../players/repo.js';
+import { coachSubject } from './subject.js';
 
 const up = () => Promise.resolve();
 const store = new MemoryStore();
@@ -88,6 +90,94 @@ describe('POST /coach/ask', () => {
       payload: { fen: afterE4, question: 'Hi', lang: 'fr' },
     });
     expect(response.statusCode).toBe(503);
+  });
+});
+
+describe('the coach quota', () => {
+  it('is counted for the player, else the account, else the address', () => {
+    expect(coachSubject({ ip: '1.2.3.4' }, 'p1')).toBe('player:p1');
+    const account = { id: 'a1', owns: async () => true, players: async () => [] };
+    expect(coachSubject({ ip: '1.2.3.4', account }, null)).toBe('account:a1');
+    expect(coachSubject({ ip: '1.2.3.4', account: null }, null)).toBe('ip:1.2.3.4');
+  });
+
+  it('follows the device token across addresses on /coach/ask and /ws/play', async () => {
+    const subjects: string[] = [];
+    class SpyBudget extends CoachBudget {
+      override check(subject: string) {
+        subjects.push(subject);
+        return super.check(subject);
+      }
+    }
+    const spyStore = new MemoryStore();
+    const players = memoryPlayerRepo();
+    const server = await buildApp({
+      webOrigin: 'http://localhost:5173',
+      version: 'test',
+      checks: { database: up, redis: up, engine: up },
+      engine: {
+        play: async () => ({ uci: 'e7e5' }),
+        offer: async () => null,
+        evaluate: async () => 0,
+      },
+      coach: {
+        ...coach,
+        service: new Coach({
+          model: {
+            complete: async () => ({ text: 'Play e5.', inputTokens: 1, outputTokens: 1 }),
+          },
+          budget: new SpyBudget(spyStore, { messagesPerPlayer: 20, tokensPerDay: 1000 }),
+          cache: spyStore,
+          models: { fast: 'fast', deep: 'deep' },
+        }),
+      },
+      players: { repo: players, jobs: { sync: async () => {} }, chesscomExists: async () => true },
+      chances: { players, repo: {} as never, profile: async () => null },
+    });
+    close = () => server.close();
+    const created = await server.inject({
+      method: 'POST',
+      url: '/players',
+      payload: { username: 'bob' },
+    });
+    const { token } = created.json<{ token: string }>();
+    const playerId = players.rows[0]!.id;
+    const ask = (remoteAddress: string, headers = {}) =>
+      server.inject({
+        method: 'POST',
+        url: '/coach/ask',
+        payload: { fen: afterE4, question: 'What now?', lang: 'en' },
+        headers,
+        remoteAddress,
+      });
+    await ask('10.0.0.1', { authorization: `Bearer ${token}` });
+    await ask('10.0.0.2', { authorization: `Bearer ${token}` });
+    await ask('10.0.0.3');
+    expect(subjects).toEqual([`player:${playerId}`, `player:${playerId}`, 'ip:10.0.0.3']);
+
+    subjects.length = 0;
+    const address = await server.listen({ host: '127.0.0.1', port: 0 });
+    const ws = new WebSocket(`${address.replace('http', 'ws')}/ws/play`);
+    await new Promise((resolve) => ws.once('open', resolve));
+    const inbox: ServerMessage[] = [];
+    ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
+    ws.send(
+      JSON.stringify({
+        type: 'game.start',
+        color: 'white',
+        rating: 1200,
+        timeControl: null,
+        token,
+        coach: { level: 'every', tone: 'neutral', lang: 'en' },
+      }),
+    );
+    while (!inbox.some((m) => m.type === 'game.started')) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    ws.send(JSON.stringify({ type: 'coach.ask', id: 'q1', question: 'What now?' }));
+    while (subjects.length === 0) await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(subjects[0]).toBe(`player:${playerId}`);
+    ws.terminate();
   });
 });
 

@@ -36,6 +36,7 @@ import type { z } from 'zod';
 import type { FastifyBaseLogger, FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { lichessRating } from '../players/rating.js';
 import { editorOf } from '../auth/editor.js';
+import { coachSubject } from '../coach/subject.js';
 import type { LineEngine } from '../coach/gameCoach.js';
 import type { PitfallAim, PitfallDeps } from '../revenge/pitfalls.js';
 import type { PlayEngine } from './engine.js';
@@ -421,7 +422,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       const options = imitate ? { ...message, personality: 'human' as const } : message;
       const session = PlaySession.create(jump ? { ...options, ...jump } : options, {
         engine,
-        coach: coach && { ...coach, subject: request.ip },
+        coach: coach && { ...coach, subject: coachSubject(request, playerId) },
         chances:
           chances && playerId
             ? (sessionId) =>
