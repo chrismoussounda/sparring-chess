@@ -82,4 +82,18 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       await repo.remove(ann.id);
       expect(await playersRepo.tokenOwner('device')).toBe(player!.id);
     }));
+
+  it('saves a sealed coach key with its hint and clears both', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      expect(ann).toMatchObject({ coachKey: null, coachKeyHint: null });
+      await repo.setCoachKey(ann.id, 'v1.sealed', 'AbCd');
+      expect(await repo.byId(ann.id)).toMatchObject({
+        coachKey: 'v1.sealed',
+        coachKeyHint: 'AbCd',
+      });
+      await repo.setCoachKey(ann.id, null, 'AbCd');
+      expect(await repo.byId(ann.id)).toMatchObject({ coachKey: null, coachKeyHint: null });
+    }));
 });

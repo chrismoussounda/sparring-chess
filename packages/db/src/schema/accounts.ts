@@ -13,6 +13,10 @@ export const accounts = pgTable(
     emailVerifiedAt: timestamp({ withTimezone: true }),
     googleSub: text(),
     lichessId: text(),
+    /** The account's own Anthropic key, sealed by the API (AES-256-GCM); never stored in clear. */
+    coachKey: text(),
+    /** The key's last four characters, to show which key is saved. */
+    coachKeyHint: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()

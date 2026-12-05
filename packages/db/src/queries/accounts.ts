@@ -42,6 +42,8 @@ export interface AccountRepo {
   claimPlayer(accountId: string, playerId: string): Promise<void>;
   players(accountId: string): Promise<PlayerRow[]>;
   owns(accountId: string, playerId: string): Promise<boolean>;
+  /** Saves the sealed key and its hint, or clears both with nulls. */
+  setCoachKey(accountId: string, sealed: string | null, hint: string | null): Promise<void>;
   remove(accountId: string): Promise<void>;
 }
 
@@ -169,6 +171,12 @@ export function accountRepo(db: Db): AccountRepo {
         .from(players)
         .where(and(eq(players.id, playerId), eq(players.accountId, accountId)));
       return !!row;
+    },
+    async setCoachKey(accountId, sealed, hint) {
+      await db
+        .update(accounts)
+        .set({ coachKey: sealed, coachKeyHint: sealed ? hint : null })
+        .where(eq(accounts.id, accountId));
     },
     async remove(accountId) {
       await db.delete(accounts).where(eq(accounts.id, accountId));
