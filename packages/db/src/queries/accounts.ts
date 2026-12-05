@@ -33,7 +33,10 @@ export interface AccountRepo {
    * provider verified.
    */
   signInWith(provider: AccountProvider, subject: string, email: string | null): Promise<Account>;
-  /** Links the provider to the account; false when another account already has it. */
+  /**
+   * Links the provider to the account; false when another account already has it, or this one
+   * has another of that provider's.
+   */
   link(accountId: string, provider: AccountProvider, subject: string): Promise<boolean>;
   setVerificationCode(
     playerId: string,
@@ -51,6 +54,12 @@ export interface AccountRepo {
   setCoachKey(accountId: string, sealed: string | null, hint: string | null): Promise<void>;
   remove(accountId: string): Promise<void>;
 }
+
+const isUniqueViolation = (err: unknown): boolean =>
+  !!err &&
+  typeof err === 'object' &&
+  ((err as { code?: unknown }).code === '23505' ||
+    isUniqueViolation((err as { cause?: unknown }).cause));
 
 const column = { google: accounts.googleSub, lichess: accounts.lichessId } as const;
 const field = { google: 'googleSub', lichess: 'lichessId' } as const;
@@ -136,11 +145,18 @@ export function accountRepo(db: Db): AccountRepo {
     async link(accountId, provider, subject) {
       const owner = await one(eq(column[provider], subject));
       if (owner) return owner.id === accountId;
-      await db
-        .update(accounts)
-        .set({ [field[provider]]: subject })
-        .where(eq(accounts.id, accountId));
-      return true;
+      try {
+        const linked = await db
+          .update(accounts)
+          .set({ [field[provider]]: subject })
+          .where(and(eq(accounts.id, accountId), isNull(column[provider])))
+          .returning({ id: accounts.id });
+        return linked.length > 0;
+      } catch (err) {
+        // Another account linked this subject after the read above.
+        if (isUniqueViolation(err)) return false;
+        throw err;
+      }
     },
     async setVerificationCode(playerId, accountId, code, expiresAt) {
       await db

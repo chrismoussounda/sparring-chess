@@ -123,4 +123,25 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       await repo.takeOver(ann.id);
       expect((await repo.byId(ann.id))?.lichessId).toBe('ann');
     }));
+
+  it('links a provider only where the account has none', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      expect(await repo.link(ann.id, 'lichess', 'ann')).toBe(true);
+      expect(await repo.link(ann.id, 'lichess', 'other')).toBe(false);
+      expect((await repo.byId(ann.id))?.lichessId).toBe('ann');
+
+      // As if another account linked the subject between the owner read and the update.
+      const bob = (await repo.createWithPassword('bob@example.com', 'hash'))!;
+      const late = accountRepo(
+        new Proxy(db, {
+          get: (target, key, receiver) =>
+            key === 'select'
+              ? () => ({ from: () => ({ where: async () => [] }) })
+              : Reflect.get(target, key, receiver),
+        }),
+      );
+      expect(await late.link(bob.id, 'lichess', 'ann')).toBe(false);
+    }));
 });

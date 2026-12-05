@@ -95,7 +95,8 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       const owner = accounts.find((a) => a[field[provider]] === subject);
       if (owner) return owner.id === accountId;
       const account = byId(accountId);
-      if (account) account[field[provider]] = subject;
+      if (!account || account[field[provider]]) return false;
+      account[field[provider]] = subject;
       return true;
     },
     async setCoachKey(accountId: string, sealed: string | null, hint: string | null) {
