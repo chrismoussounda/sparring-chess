@@ -5,6 +5,9 @@ import { createRoot } from 'react-dom/client';
 import { startAppearance } from './appearance.js';
 import { startI18n } from './i18n/index.js';
 import { router } from './router.js';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/fraunces';
+import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 
 startAppearance();

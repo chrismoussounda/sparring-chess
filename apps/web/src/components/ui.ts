@@ -1,14 +1,18 @@
 export const button =
-  'rounded-md border border-stone-300 px-3 py-2 text-sm hover:bg-stone-200 disabled:opacity-40 dark:border-stone-700 dark:hover:bg-stone-800';
+  'rounded-xl border border-line bg-transparent px-4 py-2 text-sm font-semibold text-ink hover:bg-soft disabled:opacity-40';
 
 export const primaryButton =
-  'rounded-md bg-stone-900 px-4 py-2 text-sm font-semibold text-stone-50 hover:bg-stone-700 disabled:opacity-40 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300';
+  'rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:opacity-90 disabled:opacity-40';
+
+export const dangerButton =
+  'rounded-xl border border-line bg-transparent px-4 py-2 text-sm font-semibold text-danger hover:bg-soft disabled:opacity-40';
 
 export const choice =
-  'rounded-md border border-stone-300 px-3 py-2 text-sm aria-pressed:border-stone-900 aria-pressed:bg-stone-900 aria-pressed:text-stone-50 dark:border-stone-700 dark:aria-pressed:border-stone-100 dark:aria-pressed:bg-stone-100 dark:aria-pressed:text-stone-900';
+  'rounded-lg px-3 py-2 text-sm font-semibold text-ink hover:bg-soft aria-pressed:bg-accent aria-pressed:text-accent-ink';
 
 export const field =
-  'min-w-0 rounded-md border border-stone-300 bg-white px-3 py-2 dark:border-stone-700 dark:bg-stone-900';
+  'min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted';
 
-export const card =
-  'flex flex-col gap-3 rounded-lg border border-stone-300 p-4 dark:border-stone-700';
+export const card = 'flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4';
+
+export const heading = 'font-serif font-medium tracking-tight';

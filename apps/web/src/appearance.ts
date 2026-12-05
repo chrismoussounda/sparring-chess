@@ -4,7 +4,7 @@ export const APP_THEMES = ['system', 'light', 'dark'] as const;
 
 export type AppTheme = (typeof APP_THEMES)[number];
 
-const THEME_COLORS = { light: '#fafaf9', dark: '#0c0a09' } as const;
+const THEME_COLORS = { light: '#f6f1e7', dark: '#0e1113' } as const;
 
 export function appTheme(name: string): AppTheme {
   return (APP_THEMES as readonly string[]).includes(name) ? (name as AppTheme) : 'system';
