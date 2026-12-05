@@ -1746,5 +1746,9 @@
     "endgames": "Endgames",
     "overview": "Overview",
     "myGames": "My games"
+  },
+  "dialog": {
+    "cancel": "Cancel",
+    "continue": "Continue"
   }
 }

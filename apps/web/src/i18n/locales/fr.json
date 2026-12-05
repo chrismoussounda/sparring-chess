@@ -1746,5 +1746,9 @@
     "endgames": "Finales",
     "overview": "Vue d’ensemble",
     "myGames": "Mes parties"
+  },
+  "dialog": {
+    "cancel": "Annuler",
+    "continue": "Continuer"
   }
 }
