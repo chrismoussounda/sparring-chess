@@ -5,14 +5,15 @@ import {
   sideOf,
   type OpeningTrap,
 } from '@sparring/shared';
-import { Link, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Chess } from 'chess.js';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AskCoach } from '../components/AskCoach.js';
 import { Board } from '../components/board/Board.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { button, choice, primaryButton } from '../components/ui.js';
+import { Segmented } from '../components/controls/Segmented.js';
+import { button, card, heading, primaryButton } from '../components/ui.js';
 import { browserEngine } from '../engine/worker.js';
 import { useSan } from '../i18n/useSan.js';
 import {
@@ -51,15 +52,20 @@ function useTrapText(trap: OpeningTrap) {
 function TrapList() {
   const { t } = useTranslation();
   return (
-    <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+    <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('traps.title')} />
-      <p className="text-sm text-stone-600 dark:text-stone-400">{t('traps.intro')}</p>
-      <ul className="flex flex-col gap-2">
+      <h1 className="sr-only">{t('traps.title')}</h1>
+      <p className="max-w-prose text-sm text-muted">{t('traps.intro')}</p>
+      <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {OPENING_TRAPS.map((trap) => (
           <TrapRow key={trap.id} trap={trap} />
         ))}
       </ul>
-      <Link to="/openings" search={{ color: 'white' }} className={`${button} text-center`}>
+      <Link
+        to="/openings"
+        search={{ color: 'white' }}
+        className={`${button} self-start text-center`}
+      >
         {t('traps.repertoire')}
       </Link>
     </main>
@@ -70,10 +76,10 @@ function TrapRow({ trap }: { trap: OpeningTrap }) {
   const { t } = useTranslation();
   const text = useTrapText(trap);
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 text-sm dark:border-stone-700">
+    <li className={`${card} justify-between`}>
       <div>
-        <h2 className="font-semibold">{text.name}</h2>
-        <p className="text-xs text-stone-500">{t(`traps.setBy.${trap.setter}`)}</p>
+        <h2 className={heading}>{text.name}</h2>
+        <p className="text-xs text-muted">{t(`traps.setBy.${trap.setter}`)}</p>
       </div>
       <div className="grid grid-cols-2 gap-2">
         {SIDES.map((side) => (
@@ -93,6 +99,7 @@ function TrapRow({ trap }: { trap: OpeningTrap }) {
 
 function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const san = useSan();
   const text = useTrapText(trap);
   const [line] = useState(() => trapLine(trap));
@@ -192,122 +199,117 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
   useSpeak(feedback, { channel: 'feedback' });
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
-      <div className="flex w-full flex-col gap-3 md:max-w-[min(80vh,640px)]">
-        <div className="md:hidden">
-          <PageHeader title={text.name} />
+    <main className="flex min-h-dvh flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
+      <PageHeader title={t('traps.title')} />
+      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
+        <div className="w-full md:w-[min(calc(100dvh-7rem),calc(100%-24rem))] md:shrink-0">
+          <Board
+            fen={fen}
+            orientation={color}
+            turn={sideOf(chess.turn())}
+            movable={
+              tried ? (engineTurn ? undefined : triedSide) : over || auto ? undefined : color
+            }
+            dests={legalDests(chess)}
+            lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
+            check={chess.inCheck()}
+            shapes={
+              arrow && !tried
+                ? [
+                    {
+                      orig: arrow.slice(0, 2) as never,
+                      dest: arrow.slice(2, 4) as never,
+                      brush: 'green',
+                    },
+                  ]
+                : []
+            }
+            onMove={onMove}
+          />
         </div>
-        <Board
-          fen={fen}
-          orientation={color}
-          turn={sideOf(chess.turn())}
-          movable={tried ? (engineTurn ? undefined : triedSide) : over || auto ? undefined : color}
-          dests={legalDests(chess)}
-          lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
-          check={chess.inCheck()}
-          shapes={
-            arrow && !tried
-              ? [
-                  {
-                    orig: arrow.slice(0, 2) as never,
-                    dest: arrow.slice(2, 4) as never,
-                    brush: 'green',
-                  },
-                ]
-              : []
-          }
-          onMove={onMove}
-        />
-      </div>
-      <aside className="flex w-full flex-col gap-3 md:w-80">
-        <div className="hidden md:block">
-          <PageHeader title={text.name} />
-        </div>
-        <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('traps.side')}>
-          {SIDES.map((value) => (
-            <Link
-              key={value}
-              to="/openings/traps"
-              search={{ id: trap.id, side: value }}
-              className={`${choice} text-center`}
-              aria-pressed={side === value}
-            >
-              {t(`traps.sides.${value}`)}
-            </Link>
-          ))}
-        </div>
-        <p className="min-h-[1.5rem] tabular-nums text-sm">
-          {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
-        </p>
-        <p
-          aria-live="polite"
-          className={`rounded-md border px-3 py-2 text-sm ${
-            tried
-              ? 'border-stone-300 dark:border-stone-700'
-              : state.outcome === 'fell'
-                ? 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950'
-                : state.outcome === 'avoided' || state.outcome === 'done'
-                  ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950'
-                  : 'border-stone-300 dark:border-stone-700'
-          }`}
-        >
-          {message}
-        </p>
-        {critical && !showSafe && (
-          <button type="button" className={button} onClick={() => setShowSafe(true)}>
-            {t('traps.showSafe')}
-          </button>
-        )}
-        {over && (
-          <section className="flex flex-col gap-1 rounded-md border border-sky-300 bg-sky-50 p-3 text-sm dark:border-sky-800 dark:bg-sky-950">
-            <p>
-              <span className="font-medium">{t('traps.idea')}</span> {text.idea}
-            </p>
-            <p>
-              <span className="font-medium">{t('traps.lesson')}</span> {text.lesson}
-            </p>
-          </section>
-        )}
-        {over && (
-          <div className="flex flex-col gap-2">
-            <h2 className="text-sm font-semibold">{t('traps.askTitle')}</h2>
-            <AskCoach answers={answers} onAsk={(question) => ask(question, fen, history)} />
-          </div>
-        )}
-        {over &&
-          (tried ? (
-            <button
-              type="button"
-              className={primaryButton}
-              onClick={() => {
-                setTried(null);
-                setEngineFailed(false);
-              }}
-            >
-              {t('traps.backToLine')}
+        <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
+          <h1 className={`${heading} text-2xl`}>{text.name}</h1>
+          <Segmented
+            label={t('traps.side')}
+            value={side}
+            options={SIDES.map((value) => ({ value, label: t(`traps.sides.${value}`) }))}
+            onChange={(value) =>
+              void navigate({ to: '/openings/traps', search: { id: trap.id, side: value } })
+            }
+          />
+          <p className="min-h-[1.5rem] text-sm tabular-nums">
+            {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
+          </p>
+          <p
+            aria-live="polite"
+            className={`rounded-2xl border px-4 py-3 text-sm ${
+              tried
+                ? 'border-line bg-surface'
+                : state.outcome === 'fell'
+                  ? 'border-danger/40 bg-danger/10'
+                  : state.outcome === 'avoided' || state.outcome === 'done'
+                    ? 'border-accent/50 bg-accent/10'
+                    : 'border-line bg-surface'
+            }`}
+          >
+            {message}
+          </p>
+          {critical && !showSafe && (
+            <button type="button" className={button} onClick={() => setShowSafe(true)}>
+              {t('traps.showSafe')}
             </button>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" className={button} onClick={() => setTried([])}>
-                {t('traps.tryAnother')}
-              </button>
+          )}
+          {over && (
+            <section className={`${card} gap-1 text-sm`}>
+              <p>
+                <span className="font-medium">{t('traps.idea')}</span> {text.idea}
+              </p>
+              <p>
+                <span className="font-medium">{t('traps.lesson')}</span> {text.lesson}
+              </p>
+            </section>
+          )}
+          {over && (
+            <div className="flex flex-col gap-2">
+              <h2 className={`${heading} text-sm`}>{t('traps.askTitle')}</h2>
+              <AskCoach answers={answers} onAsk={(question) => ask(question, fen, history)} />
+            </div>
+          )}
+          {over &&
+            (tried ? (
               <button
                 type="button"
                 className={primaryButton}
                 onClick={() => {
-                  setState(START);
-                  setRefused(0);
-                  setShowSafe(false);
+                  setTried(null);
+                  setEngineFailed(false);
                 }}
               >
-                {t('traps.again')}
+                {t('traps.backToLine')}
               </button>
-            </div>
-          ))}
-        <Link to="/openings/traps" search={{ side: 'set' }} className={`${button} text-center`}>
-          {t('traps.all')}
-        </Link>
-      </aside>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className={button} onClick={() => setTried([])}>
+                  {t('traps.tryAnother')}
+                </button>
+                <button
+                  type="button"
+                  className={primaryButton}
+                  onClick={() => {
+                    setState(START);
+                    setRefused(0);
+                    setShowSafe(false);
+                  }}
+                >
+                  {t('traps.again')}
+                </button>
+              </div>
+            ))}
+          <Link to="/openings/traps" search={{ side: 'set' }} className={`${button} text-center`}>
+            {t('traps.all')}
+          </Link>
+        </aside>
+      </div>
     </main>
   );
 }
