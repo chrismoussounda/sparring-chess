@@ -158,6 +158,28 @@ describe('prompts', () => {
     expect(fr).toContain('1... f6 (les Blancs matent en 2)');
     expect(fr).toContain('- d5 → exd5 (Noirs +0,4)');
   });
+  it('says what the side not to move threatens', () => {
+    const context = {
+      fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR b KQkq - 3 3',
+      question: 'What is White threatening?',
+      history: ['e4', 'e5', 'Bc4', 'Nc6', 'Qf3'],
+      lines: [{ moves: ['Nf6'], score: { cp: -30 } }],
+      asked: [],
+      hanging: [],
+      threats: [],
+      threat: {
+        fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 3 4',
+        moves: ['Qxf7#'],
+        score: { mate: 1 },
+      },
+    };
+    expect(askPrompt(context, options)).toContain(
+      'What White threatens (their best line if it were their turn; the side to move must deal with it): 4. Qxf7# (White mates in 1)',
+    );
+    expect(askPrompt(context, { ...options, lang: 'fr' })).toContain(
+      'Ce que menacent les Blancs (leur meilleure suite s’ils avaient le trait ; le camp au trait doit y parer): 4. Dxf7# (les Blancs matent en 1)',
+    );
+  });
 });
 
 describe('Coach.commentMove', () => {

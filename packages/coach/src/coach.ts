@@ -226,6 +226,7 @@ export class Coach {
       ...context.lines.flatMap((l) => l.moves),
       ...context.asked.flatMap((m) => [m.move, ...m.reply, ...(m.instead ? [m.instead] : [])]),
       ...context.threats,
+      ...(context.threat?.moves ?? []),
       ...(context.study?.line ?? []),
     ];
     const text = await this.generate(
