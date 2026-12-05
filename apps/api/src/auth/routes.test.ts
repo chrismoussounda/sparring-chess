@@ -48,6 +48,15 @@ describe('account routes', () => {
     expect(mails).toHaveLength(1);
   });
 
+  it('keeps a link token sent to the wrong form', async () => {
+    const { app, mails } = await setup();
+    await signUp(app);
+    const token = tokenIn(mails[0]!);
+    const wrong = await post(app, '/account/reset', { token, password: 'new horse pass' });
+    expect(wrong.statusCode).toBe(400);
+    expect((await post(app, '/account/verify', { token })).statusCode).toBe(204);
+  });
+
   it('sends the verification mail again on request, only to a signed-in account', async () => {
     const { app, mails } = await setup();
     const { cookie } = await signUp(app);

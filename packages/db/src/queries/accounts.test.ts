@@ -22,6 +22,7 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       await repo.addEmailToken(ann.id, 'verify', 'v', later);
       await repo.addEmailToken(ann.id, 'reset', 'old', new Date(Date.now() - 1000));
       expect(await repo.takeEmailToken('v', 'reset')).toBeNull();
+      expect(await repo.takeEmailToken('v', 'verify')).toBe(ann.id);
       await repo.addEmailToken(ann.id, 'verify', 'v2', later);
       expect(await repo.takeEmailToken('v2', 'verify')).toBe(ann.id);
       expect(await repo.takeEmailToken('v2', 'verify')).toBeNull();

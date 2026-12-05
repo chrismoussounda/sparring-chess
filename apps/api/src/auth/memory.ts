@@ -62,8 +62,9 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
     },
     async takeEmailToken(tokenHash, kind) {
       const token = tokens.get(tokenHash);
+      if (token?.kind !== kind) return null;
       tokens.delete(tokenHash);
-      return token && token.kind === kind && token.expiresAt > new Date() ? token.accountId : null;
+      return token.expiresAt > new Date() ? token.accountId : null;
     },
     async setVerificationCode(playerId, accountId, code, expiresAt) {
       codes.set(`${playerId}:${accountId}`, { code, expiresAt });
