@@ -30,4 +30,35 @@ describe('loadConfig', () => {
       /COACH_MODEL_FAST and COACH_MODEL_DEEP are required/,
     );
   });
+
+  it('signs sessions with a development secret, but asks for one in production', () => {
+    expect(loadConfig(base).SESSION_SECRET.length).toBeGreaterThanOrEqual(32);
+    const production = { ...base, NODE_ENV: 'production', TRUST_PROXY: 'loopback' };
+    expect(() => loadConfig(production)).toThrow(/SESSION_SECRET is required in production/);
+    const secret = 'x'.repeat(32);
+    expect(loadConfig({ ...production, SESSION_SECRET: secret })).toMatchObject({
+      SESSION_SECRET: secret,
+    });
+  });
+
+  it('reaches the API through the web proxy unless told otherwise', () => {
+    expect(loadConfig(base).API_PUBLIC_URL).toBe('http://localhost:5173/api');
+    expect(loadConfig({ ...base, API_PUBLIC_URL: 'https://api.example.com' }).API_PUBLIC_URL).toBe(
+      'https://api.example.com',
+    );
+  });
+
+  it('reads the BYOK key as 32 bytes, and only as 64 hex characters', () => {
+    expect(loadConfig(base).BYOK_ENCRYPTION_KEY).toBeUndefined();
+    const key = loadConfig({ ...base, BYOK_ENCRYPTION_KEY: 'ab'.repeat(32) }).BYOK_ENCRYPTION_KEY;
+    expect(key).toEqual(Buffer.alloc(32, 0xab));
+    expect(() => loadConfig({ ...base, BYOK_ENCRYPTION_KEY: 'secret' })).toThrow(/64 hex/);
+  });
+
+  it('takes the Google client id and secret together or not at all', () => {
+    expect(() => loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id' })).toThrow(/go together/);
+    expect(
+      loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' }),
+    ).toMatchObject({ GOOGLE_CLIENT_ID: 'id', LICHESS_CLIENT_ID: 'sparring' });
+  });
 });

@@ -37,7 +37,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { LichessExplorer } from '../explorer/lichess.js';
 import { LichessError } from '../lichess/queue.js';
-import { tokenPlayer } from '../players/routes.js';
+import { editorOf } from '../auth/editor.js';
 
 export interface RepertoireDeps {
   repo: RepertoireRepo;
@@ -104,7 +104,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       await reply.code(404).send({ error: 'unknown repertoire' });
       return null;
     }
-    const playerId = await tokenPlayer(deps.players, request);
+    const playerId = await editorOf(deps.players, request);
     if (!playerId) {
       await reply.code(401).send({ error: 'this device has no player' });
       return null;
@@ -144,7 +144,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
   });
 
   app.get('/repertoire/due', async (request, reply) => {
-    const playerId = await tokenPlayer(deps.players, request);
+    const playerId = await editorOf(deps.players, request);
     if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
     const now = new Date();
     const due: RepertoireDue = {
@@ -155,7 +155,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
   });
 
   app.get('/repertoire/book', async (request, reply) => {
-    const playerId = await tokenPlayer(deps.players, request);
+    const playerId = await editorOf(deps.players, request);
     if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
     const repertoire = {
       white: await repo.moves(playerId, 'white'),
@@ -174,7 +174,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
   });
 
   app.get('/repertoire/book/:gameId', async (request, reply) => {
-    const playerId = await tokenPlayer(deps.players, request);
+    const playerId = await editorOf(deps.players, request);
     if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
     const params = z.object({ gameId: z.uuid() }).safeParse(request.params);
     const query = bookQuerySchema.safeParse(request.query);

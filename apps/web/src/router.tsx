@@ -14,6 +14,7 @@ import {
   lazyRouteComponent,
   Outlet,
 } from '@tanstack/react-router';
+import { parseAccountSearch, type AccountSearch } from './account/account.js';
 import { HomePage } from './routes/HomePage.js';
 import { isWeaknessKind } from './players/weakness.js';
 import type { TrapSide } from './openings/trap.js';
@@ -29,6 +30,10 @@ const rootRoute = createRootRoute({
     </div>
   ),
 });
+
+function mailTokenSearch(search: Record<string, unknown>): { token?: string } {
+  return typeof search.token === 'string' ? { token: search.token } : {};
+}
 
 const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage }),
@@ -161,6 +166,32 @@ const routeTree = rootRoute.addChildren([
       ...(typeof search.own === 'string' &&
         /^[0-9a-f-]{36}$/.test(search.own) && { own: search.own }),
     }),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/account',
+    component: lazyRouteComponent(() => import('./routes/AccountPage.js'), 'AccountPage'),
+    validateSearch: (search: Record<string, unknown>): AccountSearch => parseAccountSearch(search),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/privacy',
+    component: lazyRouteComponent(() => import('./routes/PrivacyPage.js'), 'PrivacyPage'),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/account/verify',
+    component: lazyRouteComponent(() => import('./routes/VerifyEmailPage.js'), 'VerifyEmailPage'),
+    validateSearch: mailTokenSearch,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/account/reset',
+    component: lazyRouteComponent(
+      () => import('./routes/ResetPasswordPage.js'),
+      'ResetPasswordPage',
+    ),
+    validateSearch: mailTokenSearch,
   }),
 ]);
 

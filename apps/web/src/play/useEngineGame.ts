@@ -47,8 +47,12 @@ export function useEngineGame() {
       start(settings: NewGameSettings | GameStart, coach?: CoachSettings): boolean {
         const start = 'type' in settings ? settings : toGameStart(settings, coach);
         if (!start) return false;
-        const token = getDevice()?.token;
-        link.current?.start(token ? { ...start, token } : start);
+        const device = getDevice();
+        link.current?.start({
+          ...start,
+          ...(device?.token && { token: device.token }),
+          ...(device && { player: device.username }),
+        });
         return true;
       },
       move(uci: string) {

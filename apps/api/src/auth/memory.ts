@@ -1,0 +1,135 @@
+import type { Account, AccountProvider, AccountRepo, PlayerRepo, PlayerRow } from '@sparring/db';
+
+/** Accounts in memory, for route tests; `owners` maps a claimed player to its account. */
+export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
+  const accounts: Account[] = [];
+  const tokens = new Map<string, { accountId: string; kind: string; expiresAt: Date }>();
+  const owners = new Map<string, string>();
+  const codes = new Map<string, { code: string; expiresAt: Date }>();
+  const byId = (id: string) => accounts.find((a) => a.id === id) ?? null;
+  const field = { google: 'googleSub', lichess: 'lichessId' } as const;
+  const create = (fields: Partial<Account>) => {
+    const account: Account = {
+      id: `a${accounts.length + 1}`,
+      email: null,
+      passwordHash: null,
+      emailVerifiedAt: null,
+      googleSub: null,
+      lichessId: null,
+      coachKey: null,
+      coachKeyHint: null,
+      createdAt: new Date(0),
+      updatedAt: new Date(0),
+      ...fields,
+    };
+    accounts.push(account);
+    return account;
+  };
+
+  const repo = {
+    accounts,
+    owners,
+    codes,
+    async createWithPassword(email, passwordHash) {
+      const address = email.toLowerCase();
+      if (accounts.some((a) => a.email === address)) return null;
+      return create({ email: address, passwordHash });
+    },
+    byEmail: async (email) => accounts.find((a) => a.email === email.toLowerCase()) ?? null,
+    byId: async (accountId) => byId(accountId),
+    async setPassword(accountId, passwordHash) {
+      const account = byId(accountId);
+      if (account) account.passwordHash = passwordHash;
+    },
+    async markEmailVerified(accountId) {
+      const account = byId(accountId);
+      if (account) account.emailVerifiedAt ??= new Date(0);
+    },
+    async takeOver(accountId) {
+      const account = byId(accountId);
+      if (account && !account.emailVerifiedAt) {
+        Object.assign(account, {
+          emailVerifiedAt: new Date(0),
+          googleSub: null,
+          lichessId: null,
+          coachKey: null,
+          coachKeyHint: null,
+        });
+      }
+    },
+    async addEmailToken(accountId, kind, tokenHash, expiresAt) {
+      tokens.set(tokenHash, { accountId, kind, expiresAt });
+    },
+    async takeEmailToken(tokenHash, kind) {
+      const token = tokens.get(tokenHash);
+      if (token?.kind !== kind) return null;
+      tokens.delete(tokenHash);
+      if (token.expiresAt <= new Date()) return null;
+      for (const [hash, other] of tokens) {
+        if (other.accountId === token.accountId && other.kind === kind) tokens.delete(hash);
+      }
+      return token.accountId;
+    },
+    async setVerificationCode(playerId, accountId, code, expiresAt) {
+      codes.set(`${playerId}:${accountId}`, { code, expiresAt });
+    },
+    async verificationCode(playerId, accountId) {
+      const live = codes.get(`${playerId}:${accountId}`);
+      return live && live.expiresAt > new Date() ? live.code : null;
+    },
+    async claimPlayer(accountId, playerId) {
+      owners.set(playerId, accountId);
+      for (const key of codes.keys()) if (key.startsWith(`${playerId}:`)) codes.delete(key);
+    },
+    async signInWith(provider: AccountProvider, subject: string, email: string | null) {
+      const known = accounts.find((a) => a[field[provider]] === subject);
+      if (known) return known;
+      const match = accounts.find((a) => email && a.email === email && a.emailVerifiedAt);
+      if (match && !match[field[provider]]) {
+        match[field[provider]] = subject;
+        return match;
+      }
+      const free = !!email && !accounts.some((a) => a.email === email);
+      return create({
+        email: free ? email : null,
+        emailVerifiedAt: free ? new Date(0) : null,
+        [field[provider]]: subject,
+      });
+    },
+    async link(accountId: string, provider: AccountProvider, subject: string) {
+      const owner = accounts.find((a) => a[field[provider]] === subject);
+      if (owner) return owner.id === accountId;
+      const account = byId(accountId);
+      if (!account || account[field[provider]]) return false;
+      account[field[provider]] = subject;
+      return true;
+    },
+    async setCoachKey(accountId: string, sealed: string | null, hint: string | null) {
+      const account = byId(accountId);
+      if (account) Object.assign(account, { coachKey: sealed, coachKeyHint: sealed ? hint : null });
+    },
+    async remove(accountId: string) {
+      accounts.splice(
+        accounts.findIndex((a) => a.id === accountId),
+        1,
+      );
+      for (const [playerId, owner] of owners) if (owner === accountId) owners.delete(playerId);
+    },
+    players: async (accountId) => players.rows.filter((p) => owners.get(p.id) === accountId),
+    owns: async (accountId, playerId) => owners.get(playerId) === accountId,
+  } satisfies Partial<AccountRepo> & Record<string, unknown>;
+  return repo;
+}
+
+/** Device tokens stop editing a player once an account owns it, as `playerRepo` does. */
+export function ownedTokens(
+  players: Pick<PlayerRepo, 'tokenOwner'>,
+  owners: Map<string, string>,
+): Pick<PlayerRepo, 'tokenOwner'> {
+  return {
+    async tokenOwner(tokenHash) {
+      const playerId = await players.tokenOwner(tokenHash);
+      return playerId && !owners.has(playerId) ? playerId : null;
+    },
+  };
+}

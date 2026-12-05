@@ -23,12 +23,43 @@ const configSchema = z.object({
   COACH_MESSAGES_PER_PLAYER: z.coerce.number().int().nonnegative().default(20),
   COACH_DAILY_TOKEN_CAP: z.coerce.number().int().nonnegative().default(2_000_000),
   COACH_SUMMARIES_PER_DAY: z.coerce.number().int().nonnegative().default(1),
+  BYOK_ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i, 'BYOK_ENCRYPTION_KEY must be 64 hex characters (32 bytes)')
+    .transform((hex) => Buffer.from(hex, 'hex'))
+    .optional(),
   LICHESS_TOKEN: z.string().min(1).optional(),
   LICHESS_EXPLORER_URL: z.string().url().default('https://explorer.lichess.org'),
   LICHESS_TABLEBASE_URL: z.string().url().default('https://tablebase.lichess.ovh'),
+  SESSION_SECRET: z.string().min(32).optional(),
+  SMTP_URL: z.string().url().optional(),
+  MAIL_FROM: z.string().min(3).default('Sparring <no-reply@localhost>'),
+  API_PUBLIC_URL: z.string().url().optional(),
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  LICHESS_CLIENT_ID: z.string().min(1).default('sparring'),
+  // Who may set X-Forwarded-For: true, or addresses (e.g. loopback, 10.0.0.0/8).
+  TRUST_PROXY: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value) return undefined;
+      if (value === 'false') return false;
+      if (/^\d+$/.test(value)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'TRUST_PROXY takes true, false or proxy addresses, not a hop count',
+        });
+        return z.NEVER;
+      }
+      return value === 'true' || value;
+    }),
 });
 
-const withCoachModels = configSchema.transform((env, ctx) => {
+// Development only: anyone can read it here, so it signs nothing worth stealing.
+const DEV_SESSION_SECRET = 'sparring-development-session-secret';
+
+const withDefaults = configSchema.transform((env, ctx) => {
   const defaults = DEFAULT_COACH_MODELS[env.COACH_PROVIDER];
   const fast = env.COACH_MODEL_FAST ?? defaults?.fast;
   const deep = env.COACH_MODEL_DEEP ?? defaults?.deep;
@@ -39,8 +70,33 @@ const withCoachModels = configSchema.transform((env, ctx) => {
     });
     return z.NEVER;
   }
+  if (!env.SESSION_SECRET && env.NODE_ENV === 'production') {
+    ctx.addIssue({ code: 'custom', message: 'SESSION_SECRET is required in production' });
+    return z.NEVER;
+  }
+  // Behind a TLS proxy the secure session cookie is only set when the forwarded protocol is
+  // trusted, and rate limits would see one address for everyone.
+  if (env.TRUST_PROXY === undefined && env.NODE_ENV === 'production') {
+    ctx.addIssue({
+      code: 'custom',
+      message:
+        'TRUST_PROXY is required in production: e.g. loopback behind Caddy, or false when the API serves HTTPS itself',
+    });
+    return z.NEVER;
+  }
+  if (!env.GOOGLE_CLIENT_ID !== !env.GOOGLE_CLIENT_SECRET) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together',
+    });
+    return z.NEVER;
+  }
   return {
     ...env,
+    // The web proxies the API under /api, so the browser reaches it there by default.
+    API_PUBLIC_URL: env.API_PUBLIC_URL ?? `${env.WEB_ORIGIN}/api`,
+    SESSION_SECRET: env.SESSION_SECRET ?? DEV_SESSION_SECRET,
+    TRUST_PROXY: env.TRUST_PROXY ?? false,
     COACH_API_KEY:
       env.COACH_API_KEY ?? (env.COACH_PROVIDER === 'anthropic' ? env.ANTHROPIC_API_KEY : undefined),
     COACH_MODEL_FAST: fast,
@@ -48,10 +104,10 @@ const withCoachModels = configSchema.transform((env, ctx) => {
   };
 });
 
-export type Config = z.output<typeof withCoachModels>;
+export type Config = z.output<typeof withDefaults>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const result = withCoachModels.safeParse(env);
+  const result = withDefaults.safeParse(env);
   if (!result.success) {
     throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`);
   }

@@ -2,7 +2,7 @@ import type { PlayerRepo, RevengeRepo } from '@sparring/db';
 import { chessUsernameSchema, type RevengeOverview } from '@sparring/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { revengeTarget } from '../play/routes.js';
-import { canEdit } from '../players/routes.js';
+import { editorOf } from '../auth/editor.js';
 import type { PitfallDeps, PitfallFinder } from './pitfalls.js';
 
 export interface RevengeDeps {
@@ -52,7 +52,7 @@ export const revengeRoutes: FastifyPluginAsync<RevengeDeps> = async (
     const [counts, rows, pitfallList] = await Promise.all([
       repo.statusCounts(player.id),
       repo.candidates(player.id, REVENGE_OPTIONS),
-      canEdit(players, request, player.id).then((own) => pitfallsOf(player.id, own)),
+      editorOf(players, request, player.id).then((own) => pitfallsOf(player.id, !!own)),
     ]);
     const now = Date.now();
     const overview: RevengeOverview = {

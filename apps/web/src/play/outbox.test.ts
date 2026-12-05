@@ -69,6 +69,20 @@ describe('offline game outbox', () => {
     expect(pendingOfflineGames()).toBe(0);
   });
 
+  it('sends without a token for a device that only signed in to the account', async () => {
+    setDevice({ username: 'bob', token: null });
+    queueOfflineGame(game(ids[0]!));
+    const fetcher = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
+    expect(await flushOutbox(fetcher as typeof fetch)).toBe(1);
+    const [url, init] = fetcher.mock.calls[0]!;
+    expect(url).toBe('/api/games/offline');
+    expect(init).toMatchObject({ credentials: 'include' });
+    expect(init.headers).toEqual({
+      'content-type': 'application/json',
+      'x-sparring-player': 'bob',
+    });
+  });
+
   it('tells listeners when a game is queued and when it is sent', async () => {
     setDevice({ username: 'bob', token: 'bob-token' });
     const listener = vi.fn();

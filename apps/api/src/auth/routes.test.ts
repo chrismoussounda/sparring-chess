@@ -1,0 +1,236 @@
+import type { AccountView } from '@sparring/shared';
+import { describe, expect, it } from 'vitest';
+import { SESSION_COOKIE } from './sessions.js';
+import { cookieOf, post, setup, signUp, tokenIn, WEB } from './testing.js';
+
+describe('account routes', () => {
+  it('signs up, signs in with an httpOnly cookie and sends the verification mail', async () => {
+    const { app, mails } = await setup();
+    const { response, cookie } = await signUp(app);
+    expect(response.statusCode).toBe(201);
+    expect(response.json<AccountView>()).toEqual({
+      email: 'ann@example.com',
+      emailVerified: false,
+      hasPassword: true,
+      google: false,
+      lichess: null,
+      players: [],
+      coachKey: { available: true, hint: null },
+    });
+    const set = response.cookies.find((c) => c.name === SESSION_COOKIE)!;
+    expect(set).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/' });
+    expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatchObject({
+      to: 'ann@example.com',
+      subject: expect.stringContaining('Confirmez'),
+    });
+
+    const me = await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } });
+    expect(me.json<AccountView>().email).toBe('ann@example.com');
+    expect(
+      (await post(app, '/account/signup', { email: 'ann@example.com', password: 'other pass' }))
+        .statusCode,
+    ).toBe(409);
+    expect(
+      (await post(app, '/account/signup', { email: 'nope', password: 'short' })).statusCode,
+    ).toBe(400);
+  });
+
+  it('verifies the email once with the link token', async () => {
+    const { app, mails } = await setup();
+    const { cookie } = await signUp(app);
+    const token = tokenIn(mails[0]!);
+    expect((await post(app, '/account/verify', { token })).statusCode).toBe(204);
+    expect((await post(app, '/account/verify', { token })).statusCode).toBe(400);
+    const me = await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } });
+    expect(me.json<AccountView>().emailVerified).toBe(true);
+    expect((await post(app, '/account/verify/resend', {}, cookie)).statusCode).toBe(204);
+    expect(mails).toHaveLength(1);
+  });
+
+  it('keeps a link token sent to the wrong form', async () => {
+    const { app, mails } = await setup();
+    await signUp(app);
+    const token = tokenIn(mails[0]!);
+    const wrong = await post(app, '/account/reset', { token, password: 'new horse pass' });
+    expect(wrong.statusCode).toBe(400);
+    expect((await post(app, '/account/verify', { token })).statusCode).toBe(204);
+  });
+
+  it('sends the verification mail again on request, only to a signed-in account', async () => {
+    const { app, mails } = await setup();
+    const { cookie } = await signUp(app);
+    expect((await post(app, '/account/verify/resend', {})).statusCode).toBe(401);
+    expect((await post(app, '/account/verify/resend', { language: 'en' }, cookie)).statusCode).toBe(
+      202,
+    );
+    expect(mails[1]!.subject).toBe('Confirm your Sparring email');
+  });
+
+  it('signs out, then signs in again with a new session id', async () => {
+    const { app } = await setup();
+    const { cookie } = await signUp(app);
+    expect((await post(app, '/account/signout', {}, cookie)).statusCode).toBe(204);
+    expect(
+      (await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } })).statusCode,
+    ).toBe(401);
+
+    const wrong = await post(app, '/account/signin', {
+      email: 'ann@example.com',
+      password: 'wrong horse',
+    });
+    expect(wrong.statusCode).toBe(401);
+    const unknown = await post(app, '/account/signin', {
+      email: 'bob@example.com',
+      password: 'correct horse',
+    });
+    expect(unknown.json()).toEqual(wrong.json());
+
+    const signedIn = await post(app, '/account/signin', {
+      email: 'ANN@example.com',
+      password: 'correct horse',
+    });
+    expect(signedIn.statusCode).toBe(200);
+    const fresh = cookieOf(signedIn)!;
+    expect(fresh).not.toBe(cookie);
+    expect(
+      (await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: fresh } })).statusCode,
+    ).toBe(200);
+  });
+
+  it('resets the password by mail, answering the same whether the email exists or not', async () => {
+    const { app, mails } = await setup();
+    await signUp(app);
+    const unknown = await post(app, '/account/reset/request', { email: 'bob@example.com' });
+    expect(unknown.statusCode).toBe(202);
+    expect(mails).toHaveLength(1);
+    const known = await post(app, '/account/reset/request', { email: 'ann@example.com' });
+    expect(known.json()).toEqual(unknown.json());
+    const reset = mails[1]!;
+    expect(reset.subject).toBe('Reset your Sparring password');
+
+    const token = tokenIn(reset);
+    const other = (
+      await post(app, '/account/signin', { email: 'ann@example.com', password: 'correct horse' })
+    ).cookies.find((c) => c.name === SESSION_COOKIE)!.value;
+    expect((await post(app, '/account/reset', { token, password: 'short' })).statusCode).toBe(400);
+    const done = await post(app, '/account/reset', { token, password: 'new horse pass' });
+    expect(done.statusCode).toBe(204);
+    const me = await app.inject({
+      url: '/account',
+      cookies: { [SESSION_COOKIE]: cookieOf(done)! },
+    });
+    expect(me.json<AccountView>().emailVerified).toBe(true);
+    expect(
+      (await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: other } })).statusCode,
+    ).toBe(401);
+    expect((await post(app, '/account/reset', { token, password: 'other horse' })).statusCode).toBe(
+      400,
+    );
+    expect(
+      (await post(app, '/account/signin', { email: 'ann@example.com', password: 'new horse pass' }))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await post(app, '/account/signin', { email: 'ann@example.com', password: 'correct horse' }))
+        .statusCode,
+    ).toBe(401);
+  });
+
+  it('drops what an unverified account linked when the inbox resets its password', async () => {
+    const { app, accounts, mails } = await setup();
+    await signUp(app);
+    Object.assign(accounts.accounts[0]!, {
+      lichessId: 'eve',
+      coachKey: 'sealed',
+      coachKeyHint: 'WXYZ',
+    });
+    await post(app, '/account/reset/request', { email: 'ann@example.com' });
+    const done = await post(app, '/account/reset', {
+      token: tokenIn(mails[1]!),
+      password: 'new horse pass',
+    });
+    expect(done.statusCode).toBe(204);
+    expect(accounts.accounts[0]).toMatchObject({
+      lichessId: null,
+      coachKey: null,
+      coachKeyHint: null,
+    });
+
+    accounts.accounts[0]!.lichessId = 'ann';
+    await post(app, '/account/reset/request', { email: 'ann@example.com' });
+    await post(app, '/account/reset', { token: tokenIn(mails[2]!), password: 'third horse pass' });
+    expect(accounts.accounts[0]!.lichessId).toBe('ann');
+  });
+
+  it('voids the other reset links once one is used', async () => {
+    const { app, mails } = await setup();
+    await signUp(app);
+    await post(app, '/account/reset/request', { email: 'ann@example.com' });
+    await post(app, '/account/reset/request', { email: 'ann@example.com' });
+    const [first, second] = [tokenIn(mails[1]!), tokenIn(mails[2]!)];
+    expect(
+      (await post(app, '/account/reset', { token: second, password: 'new horse pass' })).statusCode,
+    ).toBe(204);
+    expect(
+      (await post(app, '/account/reset', { token: first, password: 'other horse' })).statusCode,
+    ).toBe(400);
+  });
+
+  it('signs the account out of its other sessions when it is deleted', async () => {
+    const { app } = await setup();
+    const { cookie } = await signUp(app);
+    const other = cookieOf(
+      await post(app, '/account/signin', { email: 'ann@example.com', password: 'correct horse' }),
+    )!;
+    await app.inject({ method: 'DELETE', url: '/account', cookies: { [SESSION_COOKIE]: cookie } });
+    const late = await app.inject({
+      method: 'PUT',
+      url: '/account/coach-key',
+      payload: { key: 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz-WXYZ' },
+      cookies: { [SESSION_COOKIE]: other },
+    });
+    expect(late.statusCode).toBe(401);
+  });
+
+  it('refuses a cross-site change made with the session cookie', async () => {
+    const { app } = await setup();
+    const { cookie } = await signUp(app);
+    const forged = await post(app, '/account/signout', {}, cookie, {
+      origin: 'https://evil.example',
+    });
+    expect(forged.statusCode).toBe(403);
+    const sameSite = await post(app, '/account/signout', {}, cookie, { origin: WEB });
+    expect(sameSite.statusCode).toBe(204);
+  });
+
+  it('deletes the account and hands its players back to their device tokens', async () => {
+    const { app, players, accounts } = await setup();
+    const created = await post(app, '/players', { username: 'bob' });
+    const token = created.json<{ token: string }>().token;
+    const { cookie } = await signUp(app);
+    accounts.owners.set(players.rows[0]!.id, accounts.accounts[0]!.id);
+    const canEdit = async () =>
+      (
+        await app.inject({ url: '/players/bob', headers: { authorization: `Bearer ${token}` } })
+      ).json<{ canEdit: boolean }>().canEdit;
+    expect(await canEdit()).toBe(false);
+
+    expect((await app.inject({ method: 'DELETE', url: '/account' })).statusCode).toBe(401);
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: '/account',
+      cookies: { [SESSION_COOKIE]: cookie },
+    });
+    expect(deleted.statusCode).toBe(204);
+    expect(accounts.accounts).toHaveLength(0);
+    expect(
+      (await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } })).statusCode,
+    ).toBe(401);
+    expect(await canEdit()).toBe(true);
+    expect(
+      (await post(app, '/account/signin', { email: 'ann@example.com', password: 'correct horse' }))
+        .statusCode,
+    ).toBe(401);
+  });
+});

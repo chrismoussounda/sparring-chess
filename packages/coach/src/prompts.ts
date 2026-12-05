@@ -277,6 +277,8 @@ export interface AskContext {
   }[];
   hanging: readonly PlacedPiece[];
   threats: readonly string[];
+  /** The other side's best line if it could move now, from `fen` with the turn passed. */
+  threat?: { fen: string; moves: readonly string[]; score: Score };
   /** The opening card or trap the player is reading, with its line in SAN from the start. */
   study?: { name: string; text: string; line: readonly string[]; player?: 'white' | 'black' };
 }
@@ -295,6 +297,8 @@ const ASK = {
     instead: (move: string) => `instead of ${move}`,
     hanging: 'Pieces in danger',
     threats: 'Moves that attack something',
+    threat: (side: string) =>
+      `What ${side} threatens (their best line if it were their turn; the side to move must deal with it)`,
     question: 'Question',
     study: 'What the player is studying',
     studyLine: 'Its line',
@@ -313,6 +317,8 @@ const ASK = {
     instead: (move: string) => `au lieu de ${move}`,
     hanging: 'Pièces en danger',
     threats: 'Coups qui attaquent quelque chose',
+    threat: (side: string) =>
+      `Ce que menacent les ${side} (leur meilleure suite s’ils avaient le trait ; le camp au trait doit y parer)`,
     question: 'Question',
     study: 'Ce que le joueur étudie',
     studyLine: 'Sa ligne',
@@ -378,6 +384,13 @@ export function askPrompt(context: AskContext, options: PromptOptions): string {
     `${a.hanging}: ${pieces(context.hanging, lang)}`,
     `${a.threats}: ${context.threats.map((s) => localSan(s, lang)).join(', ') || LABELS[lang].none}`,
   );
+  if (context.threat) {
+    const { fen, moves, score } = context.threat;
+    const other = sideOf(fen);
+    lines.push(
+      `${a.threat(SIDES[lang][other])}: ${numberedLine(fen, moves, lang)} (${sideScore(score, other, lang)})`,
+    );
+  }
   if (context.study) {
     lines.push(
       `${a.study}: ${context.study.name}. ${context.study.text}`,

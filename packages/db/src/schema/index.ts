@@ -1,3 +1,4 @@
+export * from './accounts.js';
 export * from './players.js';
 export * from './games.js';
 export * from './puzzles.js';

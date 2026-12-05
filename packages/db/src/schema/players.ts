@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  index,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { accounts } from './accounts.js';
 
 export const players = pgTable(
   'players',
@@ -15,13 +25,20 @@ export const players = pgTable(
       .notNull()
       .default('any'),
     lastSyncAt: timestamp({ withTimezone: true }),
+    /** Once set, only this account can change the player; devices can only view. */
+    accountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
+    /** When the chess.com profile showed the account's code. */
+    verifiedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => sql`now()`),
   },
-  (t) => [uniqueIndex('players_chesscom_username_key').on(t.chesscomUsername)],
+  (t) => [
+    uniqueIndex('players_chesscom_username_key').on(t.chesscomUsername),
+    index('players_account_id_idx').on(t.accountId),
+  ],
 );
 
 export const deviceTokens = pgTable(
@@ -45,6 +62,23 @@ export const playerProfiles = pgTable('player_profiles', {
   data: jsonb().notNull(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+/** The code an account asks the player to put in their chess.com Location field. */
+// One code per account and player, so a second account asking cannot wipe the first one's code.
+export const verificationCodes = pgTable(
+  'verification_codes',
+  {
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    accountId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    code: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.accountId] })],
+);
 
 export type Player = typeof players.$inferSelect;
 export type NewPlayer = typeof players.$inferInsert;

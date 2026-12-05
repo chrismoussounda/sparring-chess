@@ -33,10 +33,12 @@ import {
   type TimeControl,
 } from '@sparring/shared';
 import type { z } from 'zod';
-import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
+import type { FastifyBaseLogger, FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { lichessRating } from '../players/rating.js';
-import { hashToken } from '../players/repo.js';
+import { editorOf, PLAYER_HEADER } from '../auth/editor.js';
+import { coachSubject } from '../coach/subject.js';
 import type { LineEngine } from '../coach/gameCoach.js';
+import { coachFor, type OwnCoach } from '../auth/coachKey.js';
 import type { PitfallAim, PitfallDeps } from '../revenge/pitfalls.js';
 import type { PlayEngine } from './engine.js';
 import {
@@ -68,6 +70,7 @@ export interface PlayRoutesOptions {
   scouts?: Pick<ScoutStore, 'scout' | 'moves'> | null;
   /** Finished games of known players count toward their daily plan. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
+  ownCoach?: OwnCoach | null;
 }
 
 type RevengeAim = { kind: 'mistake'; row: RevengeTargetRow } | { kind: 'pitfall'; aim: PitfallAim };
@@ -271,14 +274,20 @@ function chanceLog(
 
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach, chances, revenge, pitfalls, scouts, training },
+  { engine, store, coach, chances, revenge, pitfalls, scouts, training, ownCoach },
 ) => {
-  const playerOf = async (token: string | undefined) => {
-    if (!token || !chances) return null;
+  const playerOf = async (
+    request: FastifyRequest,
+    { token, player }: Pick<z.output<typeof gameStartSchema>, 'token' | 'player'>,
+  ) => {
+    if (!chances) return null;
+    const named = player
+      ? { account: request.account, headers: { ...request.headers, [PLAYER_HEADER]: player } }
+      : request;
     try {
-      return await chances.players.tokenOwner(hashToken(token));
+      return await editorOf(chances.players, named, undefined, token ?? null);
     } catch (error) {
-      app.log.warn({ err: error }, 'could not read the device token');
+      app.log.warn({ err: error }, 'could not read the device token or the account');
       return null;
     }
   };
@@ -391,14 +400,15 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     const start = async (message: z.output<typeof gameStartSchema>) => {
       if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
       const attempt = ++starts;
-      const playerId = await playerOf(message.token);
-      const [choice, playerRating, target, imitate] = await Promise.all([
+      const playerId = await playerOf(request, message);
+      const [choice, playerRating, target, imitate, ownService] = await Promise.all([
         playerId && message.opportunity && message.opportunity !== 'off'
           ? choiceFor(playerId)
           : null,
         playerId ? ratingFor(playerId, message.timeControl) : null,
         playerId && message.revenge ? findAim(playerId, message.revenge) : null,
         message.imitate ? findImitation(message.imitate, message.timeControl) : null,
+        coach && coachFor(request, coach.service, ownCoach),
       ]);
       if (closed || attempt !== starts) return;
       if (message.revenge && !target) return send({ type: 'error', code: 'revenge-unavailable' });
@@ -421,7 +431,11 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       const options = imitate ? { ...message, personality: 'human' as const } : message;
       const session = PlaySession.create(jump ? { ...options, ...jump } : options, {
         engine,
-        coach: coach && { ...coach, subject: request.ip },
+        coach: coach && {
+          ...coach,
+          service: ownService?.service ?? coach.service,
+          subject: coachSubject(request, playerId),
+        },
         chances:
           chances && playerId
             ? (sessionId) =>

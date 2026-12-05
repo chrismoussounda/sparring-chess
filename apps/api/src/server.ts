@@ -1,5 +1,6 @@
-import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
+import { checkAnthropicKey, Coach, CoachBudget, createCoachModel } from '@sparring/coach';
 import {
+  accountRepo,
   createDb,
   endgameRepo,
   endgameScanStore,
@@ -23,6 +24,12 @@ import { QUEUES, type PlayerProfile } from '@sparring/shared';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
+import { OWN_KEY_MODELS, ownCoach } from './auth/coachKey.js';
+import { logMailer, smtpMailer } from './auth/mailer.js';
+import { googleProvider, lichessProvider } from './auth/oauth.js';
+import { argon2Passwords } from './auth/passwords.js';
+import { SESSION_TTL_MS } from './auth/sessions.js';
+import { redisSessionEpochs, redisSessionStore } from './auth/store.js';
 import { loadConfig } from './config.js';
 import { fallbackStore } from './coach/store.js';
 import { startEndgameScans } from './endgames/queue.js';
@@ -48,6 +55,7 @@ const revenge = revengeRepo(db);
 const training = trainingRepo(db);
 const endgames = endgameRepo(db);
 const scouts = scoutStore(db);
+const accounts = accountRepo(db);
 
 const syzygy = syzygyOptions(config.SYZYGY_PATH);
 let pool: EnginePool | null = null;
@@ -200,6 +208,63 @@ const app = await buildApp(
     progress: { repo: progressRepo(db), players, games },
     tablebase: { tablebase },
     endgames: { repo: endgames, players },
+    auth: {
+      sessions: {
+        secret: config.SESSION_SECRET,
+        secure: config.NODE_ENV === 'production',
+        webOrigin: config.WEB_ORIGIN,
+        store: redisSessionStore(redis, SESSION_TTL_MS),
+        epochs: redisSessionEpochs(redis),
+        accounts,
+      },
+      account: {
+        accounts,
+        passwords: argon2Passwords(),
+        mail: config.SMTP_URL
+          ? smtpMailer(config.SMTP_URL, config.MAIL_FROM)
+          : (mail) => logMailer(app.log)(mail),
+        webOrigin: config.WEB_ORIGIN,
+        coachKeys: !!config.BYOK_ENCRYPTION_KEY,
+      },
+      chesscom: {
+        accounts,
+        players,
+        location: async (username) => (await chesscomPlayer(fetch, username))?.location,
+      },
+      oauth: {
+        accounts,
+        providers: [
+          ...(config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET
+            ? [
+                googleProvider({
+                  clientId: config.GOOGLE_CLIENT_ID,
+                  clientSecret: config.GOOGLE_CLIENT_SECRET,
+                  fetch,
+                }),
+              ]
+            : []),
+          lichessProvider({ clientId: config.LICHESS_CLIENT_ID, fetch }),
+        ],
+        apiUrl: config.API_PUBLIC_URL,
+        webOrigin: config.WEB_ORIGIN,
+      },
+      coachKey: {
+        accounts,
+        secret: config.BYOK_ENCRYPTION_KEY ?? null,
+        check: (key) => checkAnthropicKey(key, OWN_KEY_MODELS.fast),
+      },
+    },
+    ownCoach:
+      config.BYOK_ENCRYPTION_KEY &&
+      ownCoach({
+        accounts,
+        secret: config.BYOK_ENCRYPTION_KEY,
+        coach,
+        get log() {
+          return app.log;
+        },
+      }),
+    rateLimits: { redis },
     scouting: {
       store: scouts,
       players,
@@ -212,6 +277,7 @@ const app = await buildApp(
     },
   },
   {
+    trustProxy: config.TRUST_PROXY,
     logger: {
       level: config.LOG_LEVEL,
       ...(config.NODE_ENV === 'development' && { transport: { target: 'pino-pretty' } }),
@@ -236,6 +302,7 @@ if (!coachModel) {
 if (!lichessExplorer) {
   app.log.warn("No LICHESS_TOKEN: the opening explorer only shows the player's own games");
 }
+if (!config.SMTP_URL) app.log.warn('No SMTP_URL: account mails are written to this log');
 if (!maia) app.log.warn('No MAIA3_URL: human-like opponents play with Stockfish');
 if (!syzygy.SyzygyPath) {
   app.log.warn(

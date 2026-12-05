@@ -30,8 +30,18 @@ const json = (body: unknown, init: ResponseInit = {}) =>
 describe('chess.com', () => {
   it('finds a player and sends the user agent', async () => {
     const fetchFn = fakeFetch(() => json({ username: 'MChris105' }));
-    expect(await chesscomPlayer(fetchFn, 'mchris105')).toEqual({ username: 'mchris105' });
+    expect(await chesscomPlayer(fetchFn, 'mchris105')).toEqual({
+      username: 'mchris105',
+      location: null,
+    });
     expect(fetchFn.calls[0]!.headers['User-Agent']).toMatch(/^Sparring/);
+  });
+
+  it('reads the profile Location field', async () => {
+    const fetchFn = fakeFetch(() =>
+      json({ username: 'mchris105', location: 'Paris sparring-7Q4K' }),
+    );
+    expect((await chesscomPlayer(fetchFn, 'mchris105'))?.location).toBe('Paris sparring-7Q4K');
   });
 
   it('returns null for an unknown player and throws on 429', async () => {

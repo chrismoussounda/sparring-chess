@@ -7,6 +7,7 @@ import {
   type CreatePlayerResponse,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import { editorOf } from '../auth/editor.js';
 import { hashToken, newToken, toView } from './repo.js';
 
 export interface PlayerJobs {
@@ -17,24 +18,6 @@ export interface PlayersDeps {
   repo: PlayerRepo;
   jobs: PlayerJobs;
   chesscomExists: (username: string) => Promise<boolean>;
-}
-
-function bearer(request: FastifyRequest): string | null {
-  const match = request.headers.authorization?.match(/^Bearer\s+(\S+)$/);
-  return match?.[1] ?? null;
-}
-
-export async function tokenPlayer(repo: Pick<PlayerRepo, 'tokenOwner'>, request: FastifyRequest) {
-  const token = bearer(request);
-  return token ? repo.tokenOwner(hashToken(token)) : null;
-}
-
-export async function canEdit(
-  repo: Pick<PlayerRepo, 'tokenOwner'>,
-  request: FastifyRequest,
-  playerId: string,
-) {
-  return (await tokenPlayer(repo, request)) === playerId;
 }
 
 export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) => {
@@ -52,7 +35,7 @@ export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) 
   async function editable(request: FastifyRequest, reply: FastifyReply) {
     const player = await load(request, reply);
     if (!player) return null;
-    if (!(await canEdit(repo, request, player.id))) {
+    if (!(await editorOf(repo, request, player.id))) {
       await reply.code(403).send({ error: 'this device cannot change this player' });
       return null;
     }
@@ -70,7 +53,7 @@ export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) 
         player: toView(
           existing,
           await repo.summary(existing.id),
-          await canEdit(repo, request, existing.id),
+          !!(await editorOf(repo, request, existing.id)),
         ),
         token: null,
       };
@@ -102,7 +85,11 @@ export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) 
   app.get('/players/:username', async (request, reply) => {
     const player = await load(request, reply);
     if (!player) return;
-    return toView(player, await repo.summary(player.id), await canEdit(repo, request, player.id));
+    return toView(
+      player,
+      await repo.summary(player.id),
+      !!(await editorOf(repo, request, player.id)),
+    );
   });
 
   app.patch('/players/:username', async (request, reply) => {

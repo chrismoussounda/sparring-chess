@@ -10,7 +10,30 @@
     "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?",
     "openings": "My openings",
     "puzzles": "Puzzles",
-    "endgames": "Endgames"
+    "endgames": "Endgames",
+    "signIn": "Sign in",
+    "account": "My account",
+    "saveData": "Save my data with an account",
+    "features": {
+      "title": "What Sparring does",
+      "plan": {
+        "title": "A plan from your games",
+        "body": "It imports your chess.com or Lichess games, analyses each one and turns your costliest habits into daily training."
+      },
+      "coach": {
+        "title": "A coach that explains",
+        "body": "Ask about any position, in English or French, by text or voice: the answer comes from the engine's lines, in plain words."
+      },
+      "train": {
+        "title": "Openings, puzzles, endgames",
+        "body": "Drill your own repertoire, replay your mistakes as puzzles and practise the endgames you lose."
+      },
+      "play": {
+        "title": "An opponent at your level",
+        "body": "Play a human-like engine from 400 to 2800 that comments as you go, with hints when you want them."
+      },
+      "source": "Free and open source"
+    }
   },
   "server": {
     "status": "Server: {{status}}",
@@ -1579,5 +1602,133 @@
       "separator": "; "
     },
     "volume": "Volume"
+  },
+  "account": {
+    "title": "Account",
+    "intro": "An account keeps your players and your training safe, and brings them to every device you sign in on.",
+    "signIn": "Sign in",
+    "signUp": "Create an account",
+    "signInSubmit": "Sign in",
+    "signUpSubmit": "Create my account",
+    "email": "Email",
+    "password": "Password",
+    "passwordHelp_one": "At least {{count}} character.",
+    "passwordHelp_other": "At least {{count}} characters.",
+    "sending": "Sending…",
+    "loading": "Loading your account…",
+    "forgot": "Forgot your password?",
+    "forgotTitle": "Reset your password",
+    "forgotHelp": "Enter your email: we send you a link to choose a new password.",
+    "forgotSubmit": "Send the link",
+    "forgotSent": "If an account uses this email, the link is on its way. It works for one hour.",
+    "backToSignIn": "Back to sign in",
+    "or": "or",
+    "continueWith": "Continue with {{provider}}",
+    "link": "Link {{provider}}",
+    "linkAfterVerify": "Once your email is confirmed, you can link {{providers}} here.",
+    "linked": "{{provider}} is linked.",
+    "linkedLichess": "Lichess is linked: {{username}}.",
+    "signInMethods": "How you sign in",
+    "verified": "Verified",
+    "notVerified": "Not verified",
+    "resend": "Send the verification link again",
+    "resent": "Sent. Check your inbox.",
+    "players": "Your chess.com players",
+    "noPlayers": "No player yet: prove a chess.com username below to add it.",
+    "lichessOffer": "Your Lichess account is {{lichess}}. Import its games for {{username}} too?",
+    "lichessUse": "Import my Lichess games",
+    "signOut": "Sign out",
+    "delete": "Delete my account",
+    "deleteConfirm": "Delete your account? Your sign-in details go; your chess.com players stay, managed by the devices that created them.",
+    "home": "Back to home",
+    "open": "Go to my account",
+    "verifyTitle": "Email verification",
+    "verifying": "Checking the link…",
+    "verifyDone": "Your email is verified.",
+    "verifyAgain": "Ask for a new link from your account.",
+    "resetTitle": "Choose a new password",
+    "newPassword": "New password",
+    "resetSubmit": "Save and sign in",
+    "resetAgain": "Ask for a new link",
+    "claim": {
+      "label": "Add a chess.com player",
+      "ask": "Get a code",
+      "help": "A code in your chess.com profile proves the username is yours.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "step1": "Open the chess.com settings, signed in as {{username}}.",
+      "step2": "Paste the code in the Location field and save.",
+      "step3": "Come back here and tap Check.",
+      "expires": "The code works until {{time}}.",
+      "check": "Check",
+      "checking": "Checking…",
+      "done": "{{username}} is now yours. You can put your Location back."
+    },
+    "oauth": {
+      "signedIn": "Signed in with {{provider}}.",
+      "linked": "{{provider}} is now linked to your account.",
+      "expired": "The {{provider}} sign-in took too long. Try again.",
+      "cancelled": "The {{provider}} sign-in was cancelled.",
+      "failed": "{{provider}} did not let us sign you in. Try again in a moment.",
+      "taken": "This {{provider}} account is already linked to another Sparring account.",
+      "unverified": "Confirm your email first, then link {{provider}}."
+    },
+    "coachKey": {
+      "title": "Your own Anthropic key",
+      "help": "The coach answers a limited number of questions each day. With your own Anthropic key it has no limit: Anthropic bills you for what it uses.",
+      "label": "Anthropic API key",
+      "save": "Save the key",
+      "saving": "Checking the key…",
+      "get": "Create a key in the Anthropic console",
+      "saved": "The coach uses your key ending in …{{hint}}.",
+      "remove": "Remove the key",
+      "removeConfirm": "Remove your key? The coach goes back to its daily limit."
+    },
+    "errors": {
+      "wrongCredentials": "Wrong email or password.",
+      "invalidSignUp": "Check the email, and use a password of at least 8 characters.",
+      "emailTaken": "This email already has an account. Sign in instead.",
+      "linkExpired": "This link is invalid or has expired.",
+      "invalidUsername": "This is not a valid chess.com username.",
+      "unknownPlayer": "No chess.com player has this username.",
+      "alreadyYours": "This player is already in your account.",
+      "chesscomBusy": "chess.com is not answering. Try again in a minute.",
+      "notYet": "The code is not in the Location yet. chess.com can take a few minutes to show a change: check again soon.",
+      "codeExpired": "The code has expired. Get a new one.",
+      "busy": "Too many tries. Wait a minute.",
+      "failed": "Something went wrong. Try again.",
+      "keyFormat": "This is not an Anthropic API key: it starts with sk-ant-.",
+      "keyRefused": "Anthropic refused this key. Check it in the console, or create a new one.",
+      "keyUnchecked": "Anthropic is not answering, so the key could not be checked. Try again in a minute.",
+      "notYours": "This device cannot delete this player: sign in with the account that owns it, or use the device that added it."
+    }
+  },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "Sparring is a personal open-source project, run as a demo. It keeps only what it needs to train you, sells nothing and shows no ads.",
+    "stored": {
+      "title": "What Sparring keeps",
+      "body": "The chess.com or Lichess username you type, the public games imported from it, their analysis, and your puzzles, drills, goals and training plan. With an account: your email, a hash of your password (never the password itself), the Google or Lichess account you link, and your own Anthropic key if you add one, stored encrypted."
+    },
+    "browser": {
+      "title": "In your browser",
+      "body": "This device's link to your player and your settings stay in the browser's storage. The only cookie is the sign-in cookie, set when you sign in: no tracking or advertising cookies."
+    },
+    "others": {
+      "title": "Who else sees what",
+      "body": "Games come from the public chess.com and Lichess APIs. When you ask the coach, the position, the moves and your question go to Anthropic, which writes the answer. Voice commands use your browser's speech recognition, which may send the audio to the browser's maker. Your IP address is kept for a short time to count the coach's daily limit and stop abuse."
+    },
+    "delete": {
+      "title": "Delete your data",
+      "body": "This removes the player's imported games, analyses, puzzles, drills, goals and plan from Sparring. Your chess.com and Lichess accounts are not touched.",
+      "button": "Delete {{username}}'s data",
+      "confirm": "Delete all of {{username}}'s data from Sparring? This cannot be undone.",
+      "none": "No player on this device, so there is nothing of yours to delete here.",
+      "account": "Your sign-in details are deleted with your account:",
+      "accountLink": "go to your account"
+    },
+    "questions": "A question about your data?",
+    "issues": "Open an issue on GitHub.",
+    "link": "Privacy"
   }
 }

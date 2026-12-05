@@ -91,6 +91,13 @@ describe('protocol', () => {
     ).toBe(false);
   });
 
+  it("names the account's player, and drops a malformed name instead of the game", () => {
+    const start = { type: 'game.start', color: 'white', rating: 1100, timeControl: null };
+    expect(clientMessageSchema.parse({ ...start, player: 'Bob' })).toMatchObject({ player: 'bob' });
+    const odd = clientMessageSchema.parse({ ...start, player: 'not a name!' });
+    expect(odd).toMatchObject({ type: 'game.start', player: undefined });
+  });
+
   it('parses revenge results', () => {
     const message = {
       type: 'revenge.result',

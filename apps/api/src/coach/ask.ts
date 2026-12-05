@@ -1,11 +1,13 @@
-import { lineToSan, type Coach, type CoachResult } from '@sparring/coach';
+import { lineToSan, type Coach, type CoachResult, type EngineLine } from '@sparring/coach';
 import {
   englishSan,
   negateScore,
   OPENING_IDEAS,
   OPENING_TRAPS,
+  scoreToCp,
   type CoachTone,
   type Language,
+  type Score,
 } from '@sparring/shared';
 import { positionFacts } from '@sparring/tactics';
 import { Chess } from 'chess.js';
@@ -16,6 +18,9 @@ const MAX_ASKED_MOVES = 2;
 const HISTORY_PLIES = 8;
 const LINE_PLIES = 8;
 const MAX_EARLIER_POSITIONS = 40;
+const THREAT_PLIES = 4;
+/** How much more the other side's best move must gain than the current eval to count as a threat. */
+const THREAT_GAIN_CP = 150;
 
 export interface AskRequest {
   fen: string;
@@ -160,6 +165,30 @@ function linePositions(fen: string, history: readonly string[]) {
   return board(chess.fen()) === board(fen) ? positions : [];
 }
 
+/** The position with the turn passed to the other side, or null when the side to move is in check. */
+export function passedTurn(fen: string): string | null {
+  if (new Chess(fen).inCheck()) return null;
+  const [board, turn, castling, , halfmove, fullmove] = fen.split(' ');
+  const next = turn === 'w' ? 'b' : 'w';
+  const move = Number(fullmove ?? 1) + (turn === 'b' ? 1 : 0);
+  return `${board} ${next} ${castling} - ${halfmove ?? 0} ${move}`;
+}
+
+/**
+ * What the side not to move threatens: its best line from the passed turn, kept only when it mates
+ * or gains clearly more than the current eval (null-move threat check).
+ */
+export function opponentThreat(passed: string, best: EngineLine | undefined, now: Score) {
+  if (!best?.moves.length) return undefined;
+  const mates = 'mate' in best.score && best.score.mate > 0;
+  if (!mates && scoreToCp(best.score) + scoreToCp(now) < THREAT_GAIN_CP) return undefined;
+  return {
+    fen: passed,
+    moves: lineToSan(passed, best.moves.slice(0, THREAT_PLIES)),
+    score: best.score,
+  };
+}
+
 export async function askCoach(
   engine: LineEngine,
   coach: Coach,
@@ -167,8 +196,10 @@ export async function askCoach(
   onText?: (delta: string) => void,
 ): Promise<CoachResult> {
   const { fen, question, lang, tone } = request;
-  const [lines, asked] = await Promise.all([
+  const passed = passedTurn(fen);
+  const [lines, passedLines, asked] = await Promise.all([
     engine.lines(fen, MULTI_PV),
+    passed ? engine.lines(passed, 1) : [],
     Promise.all(
       namedMoves(fen, question, lang, request.history).map(async (move) => {
         const [best] = await engine.lines(move.after, 1);
@@ -184,6 +215,10 @@ export async function askCoach(
   // A question only about earlier positions of the line: the board now would mislead the coach.
   const earlier = asked.length > 0 && asked.every((move) => move.instead);
   const facts = earlier ? { hanging: [], threats: [] } : positionFacts(fen);
+  const threat =
+    earlier || !passed || !lines[0]
+      ? undefined
+      : opponentThreat(passed, passedLines[0], lines[0].score);
   const study = request.about && studyContext(request.about, lang);
   return coach.ask(
     {
@@ -197,6 +232,7 @@ export async function askCoach(
       asked,
       hanging: facts.hanging,
       threats: facts.threats,
+      ...(threat && { threat }),
       ...(study && { study }),
     },
     { lang, tone, subject: request.subject, ...(request.rating && { rating: request.rating }) },

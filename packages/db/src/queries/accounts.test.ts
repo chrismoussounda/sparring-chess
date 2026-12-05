@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import { deviceTokens, players } from '../schema/players.js';
+import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
+import { accountRepo } from './accounts.js';
+import { playerRepo } from './players.js';
+
+describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
+  it('creates one password account per email, whatever its case', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const ann = await repo.createWithPassword('Ann@Example.com', 'hash');
+      expect(ann).toMatchObject({ email: 'ann@example.com', emailVerifiedAt: null });
+      expect(await repo.createWithPassword('ann@example.com', 'other')).toBeNull();
+      expect((await repo.byEmail('ANN@example.com'))?.id).toBe(ann!.id);
+    }));
+
+  it('uses an email token once, for its kind only, before it expires', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      const later = new Date(Date.now() + 60_000);
+      await repo.addEmailToken(ann.id, 'verify', 'v', later);
+      await repo.addEmailToken(ann.id, 'reset', 'old', new Date(Date.now() - 1000));
+      expect(await repo.takeEmailToken('v', 'reset')).toBeNull();
+      expect(await repo.takeEmailToken('v', 'verify')).toBe(ann.id);
+      await repo.addEmailToken(ann.id, 'verify', 'v2', later);
+      expect(await repo.takeEmailToken('v2', 'verify')).toBe(ann.id);
+      expect(await repo.takeEmailToken('v2', 'verify')).toBeNull();
+      expect(await repo.takeEmailToken('old', 'reset')).toBeNull();
+
+      await repo.addEmailToken(ann.id, 'reset', 'r1', later);
+      await repo.addEmailToken(ann.id, 'reset', 'r2', later);
+      await repo.addEmailToken(ann.id, 'verify', 'v3', later);
+      expect(await repo.takeEmailToken('r2', 'reset')).toBe(ann.id);
+      expect(await repo.takeEmailToken('r1', 'reset')).toBeNull();
+      expect(await repo.takeEmailToken('v3', 'verify')).toBe(ann.id);
+    }));
+
+  it('joins a provider to an account only through a verified email', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const unverified = (await repo.createWithPassword('eve@example.com', 'hash'))!;
+      const google = await repo.signInWith('google', 'g-1', 'eve@example.com');
+      expect(google.id).not.toBe(unverified.id);
+      expect(google.email).toBeNull();
+      expect((await repo.signInWith('google', 'g-1', null)).id).toBe(google.id);
+
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      await repo.markEmailVerified(ann.id);
+      expect((await repo.signInWith('google', 'g-2', 'Ann@example.com')).id).toBe(ann.id);
+
+      const fresh = await repo.signInWith('lichess', 'bob', null);
+      expect(fresh).toMatchObject({ email: null, lichessId: 'bob' });
+      expect(await repo.link(ann.id, 'lichess', 'bob')).toBe(false);
+      expect(await repo.link(ann.id, 'lichess', 'ann')).toBe(true);
+      expect((await repo.byId(ann.id))?.lichessId).toBe('ann');
+    }));
+
+  it('signs in twice at once with one new provider account', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const [a, b] = await Promise.all([
+        repo.signInWith('lichess', 'race', 'race@example.com'),
+        repo.signInWith('lichess', 'race', 'race@example.com'),
+      ]);
+      expect(a.id).toBe(b.id);
+      expect(a.email).toBe('race@example.com');
+    }));
+
+  it('hands a verified player to the account and stops its device tokens from editing', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const playersRepo = playerRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      const [player] = await db
+        .insert(players)
+        .values({ chesscomUsername: 'rollback-ann' })
+        .returning();
+      await db.insert(deviceTokens).values({ tokenHash: 'device', playerId: player!.id });
+      expect(await playersRepo.tokenOwner('device')).toBe(player!.id);
+
+      await repo.setVerificationCode(
+        player!.id,
+        ann.id,
+        'sparring-AB12',
+        new Date(Date.now() + 60_000),
+      );
+      const bob = (await repo.createWithPassword('bob@example.com', 'hash'))!;
+      const soon = new Date(Date.now() + 60_000);
+      await repo.setVerificationCode(player!.id, bob.id, 'sparring-CD34', soon);
+      await repo.setVerificationCode(player!.id, bob.id, 'sparring-EF56', soon);
+      expect(await repo.verificationCode(player!.id, ann.id)).toBe('sparring-AB12');
+      expect(await repo.verificationCode(player!.id, bob.id)).toBe('sparring-EF56');
+      await repo.claimPlayer(ann.id, player!.id);
+      expect(await repo.verificationCode(player!.id, ann.id)).toBeNull();
+      expect(await repo.verificationCode(player!.id, bob.id)).toBeNull();
+      expect(await repo.owns(ann.id, player!.id)).toBe(true);
+      expect((await repo.players(ann.id)).map((p) => p.chesscomUsername)).toEqual(['rollback-ann']);
+      expect(await playersRepo.tokenOwner('device')).toBeNull();
+
+      await repo.remove(ann.id);
+      expect(await playersRepo.tokenOwner('device')).toBe(player!.id);
+    }));
+
+  it('saves a sealed coach key with its hint and clears both', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      expect(ann).toMatchObject({ coachKey: null, coachKeyHint: null });
+      await repo.setCoachKey(ann.id, 'v1.sealed', 'AbCd');
+      expect(await repo.byId(ann.id)).toMatchObject({
+        coachKey: 'v1.sealed',
+        coachKeyHint: 'AbCd',
+      });
+      await repo.setCoachKey(ann.id, null, 'AbCd');
+      expect(await repo.byId(ann.id)).toMatchObject({ coachKey: null, coachKeyHint: null });
+    }));
+
+  it('takes an unverified account over for the inbox, dropping what was linked before', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const eve = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      await repo.link(eve.id, 'lichess', 'eve');
+      await repo.setCoachKey(eve.id, 'v1.sealed', 'AbCd');
+      await repo.takeOver(eve.id);
+      const ann = (await repo.byId(eve.id))!;
+      expect(ann).toMatchObject({ lichessId: null, coachKey: null, coachKeyHint: null });
+      expect(ann.emailVerifiedAt).not.toBeNull();
+
+      await repo.link(ann.id, 'lichess', 'ann');
+      await repo.takeOver(ann.id);
+      expect((await repo.byId(ann.id))?.lichessId).toBe('ann');
+    }));
+
+  it('links a provider only where the account has none', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      expect(await repo.link(ann.id, 'lichess', 'ann')).toBe(true);
+      expect(await repo.link(ann.id, 'lichess', 'other')).toBe(false);
+      expect((await repo.byId(ann.id))?.lichessId).toBe('ann');
+
+      // As if another account linked the subject between the owner read and the update.
+      const bob = (await repo.createWithPassword('bob@example.com', 'hash'))!;
+      const late = accountRepo(
+        new Proxy(db, {
+          get: (target, key, receiver) =>
+            key === 'select'
+              ? () => ({ from: () => ({ where: async () => [] }) })
+              : Reflect.get(target, key, receiver),
+        }),
+      );
+      expect(await late.link(bob.id, 'lichess', 'ann')).toBe(false);
+    }));
+});

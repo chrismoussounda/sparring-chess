@@ -1,4 +1,4 @@
-import { count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, imports } from '../schema/games.js';
 import { deviceTokens, players } from '../schema/players.js';
@@ -29,7 +29,7 @@ export interface PlayerRepo {
   setLichess(playerId: string, username: string | null): Promise<void>;
   remove(playerId: string): Promise<void>;
   addToken(playerId: string, tokenHash: string): Promise<void>;
-  /** Owner of the token, and marks it as seen. */
+  /** Owner of the token, and marks it as seen; null once an account owns the player. */
   tokenOwner(tokenHash: string): Promise<string | null>;
   summary(playerId: string): Promise<PlayerSummary>;
 }
@@ -75,7 +75,14 @@ export function playerRepo(db: Db): PlayerRepo {
       const [row] = await db
         .update(deviceTokens)
         .set({ lastSeenAt: sql`now()` })
-        .where(eq(deviceTokens.tokenHash, tokenHash))
+        .from(players)
+        .where(
+          and(
+            eq(deviceTokens.tokenHash, tokenHash),
+            eq(players.id, deviceTokens.playerId),
+            isNull(players.accountId),
+          ),
+        )
         .returning({ playerId: deviceTokens.playerId });
       return row?.playerId ?? null;
     },

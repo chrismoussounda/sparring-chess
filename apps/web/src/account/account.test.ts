@@ -1,0 +1,120 @@
+import type { AccountView } from '@sparring/shared';
+import { describe, expect, it } from 'vitest';
+import { ApiError } from '../players/api.js';
+import {
+  CLAIM_ERRORS,
+  COACH_KEY_ERRORS,
+  deviceAfterSignOut,
+  deviceForAccount,
+  canLinkProviders,
+  errorKey,
+  oauthNotice,
+  parseAccountSearch,
+  SIGN_IN_ERRORS,
+} from './account.js';
+
+const account = (players: string[]): AccountView => ({
+  email: 'chris@example.com',
+  emailVerified: true,
+  hasPassword: true,
+  google: false,
+  lichess: null,
+  players,
+  coachKey: { available: true, hint: null },
+});
+
+describe('deviceForAccount', () => {
+  it("gives a browser without a player the account's first one, without a token", () => {
+    expect(deviceForAccount(account(['mchris105', 'other']), null)).toEqual({
+      username: 'mchris105',
+      token: null,
+    });
+  });
+
+  it('keeps the device it has, and has nothing to give without an account or players', () => {
+    const device = { username: 'other', token: 'abc' };
+    expect(deviceForAccount(account(['mchris105']), device)).toBe(device);
+    expect(deviceForAccount(account([]), null)).toBeNull();
+    expect(deviceForAccount(null, null)).toBeNull();
+  });
+
+  // The session can end elsewhere: it expires, a password reset or a deletion ends it.
+  it('forgets a device that only had the session once there is no account', () => {
+    expect(deviceForAccount(null, { username: 'mchris105', token: null })).toBeNull();
+    const own = { username: 'other', token: 'abc' };
+    expect(deviceForAccount(null, own)).toBe(own);
+  });
+});
+
+describe('deviceAfterSignOut', () => {
+  it('forgets a device that only had the session', () => {
+    const own = { username: 'mchris105', token: 'abc' };
+    expect(deviceAfterSignOut(own)).toBe(own);
+    expect(deviceAfterSignOut({ username: 'mchris105', token: null })).toBeNull();
+    expect(deviceAfterSignOut(null)).toBeNull();
+  });
+
+  // The account owns that player, so its device token can no longer act for it.
+  it("forgets a device token for one of the account's players", () => {
+    const owned = { username: 'MChris105', token: 'abc' };
+    expect(deviceAfterSignOut(owned, ['mchris105'])).toBeNull();
+    const other = { username: 'other', token: 'abc' };
+    expect(deviceAfterSignOut(other, ['mchris105'])).toBe(other);
+  });
+});
+
+describe('canLinkProviders', () => {
+  it('waits for the email to be verified, unless the account has none', () => {
+    expect(canLinkProviders(account([]))).toBe(true);
+    expect(canLinkProviders({ ...account([]), emailVerified: false })).toBe(false);
+    expect(canLinkProviders({ ...account([]), email: null, emailVerified: false })).toBe(true);
+  });
+});
+
+describe('errorKey', () => {
+  it('maps the status to its message, with rate limits and the rest as fallbacks', () => {
+    expect(errorKey(new ApiError(401), SIGN_IN_ERRORS)).toBe('account.errors.wrongCredentials');
+    expect(errorKey(new ApiError(409), CLAIM_ERRORS)).toBe('account.errors.notYet');
+    expect(errorKey(new ApiError(410), CLAIM_ERRORS)).toBe('account.errors.codeExpired');
+    expect(errorKey(new ApiError(502), CLAIM_ERRORS)).toBe('account.errors.chesscomBusy');
+    expect(errorKey(new ApiError(429), SIGN_IN_ERRORS)).toBe('account.errors.busy');
+    expect(errorKey(new ApiError(422), COACH_KEY_ERRORS)).toBe('account.errors.keyRefused');
+    expect(errorKey(new ApiError(502), COACH_KEY_ERRORS)).toBe('account.errors.keyUnchecked');
+    expect(errorKey(new ApiError(429), COACH_KEY_ERRORS)).toBe('account.errors.busy');
+    expect(errorKey(new TypeError('Failed to fetch'), SIGN_IN_ERRORS)).toBe(
+      'account.errors.failed',
+    );
+  });
+});
+
+describe('provider callback', () => {
+  it('keeps only what the callback sends', () => {
+    expect(parseAccountSearch({ signedIn: 'google', linked: 'chess.com' })).toEqual({
+      signedIn: 'google',
+    });
+    expect(parseAccountSearch({ provider: 'lichess', error: 'cancelled' })).toEqual({
+      provider: 'lichess',
+      error: 'cancelled',
+    });
+    expect(parseAccountSearch({ provider: 'google', error: 'unverified' })).toEqual({
+      provider: 'google',
+      error: 'unverified',
+    });
+    expect(parseAccountSearch({ provider: 'lichess', error: 'boom' })).toEqual({});
+    expect(parseAccountSearch({ error: 'taken' })).toEqual({});
+  });
+
+  it('turns it into a notice, the error first', () => {
+    expect(oauthNotice({ provider: 'lichess', error: 'taken', signedIn: 'google' })).toEqual({
+      key: 'account.oauth.taken',
+      provider: 'lichess',
+      ok: false,
+    });
+    expect(oauthNotice({ linked: 'google' })).toEqual({
+      key: 'account.oauth.linked',
+      provider: 'google',
+      ok: true,
+    });
+    expect(oauthNotice({})).toBeNull();
+  });
+});

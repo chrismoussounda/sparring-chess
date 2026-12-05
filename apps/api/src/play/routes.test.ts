@@ -5,6 +5,8 @@ import { Chess } from 'chess.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { buildApp, type AppDeps } from '../app.js';
+import { memoryAccountRepo, ownedTokens } from '../auth/memory.js';
+import { SESSION_COOKIE } from '../auth/sessions.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import type { PitfallAim, PlayerPitfalls } from '../revenge/pitfalls.js';
 import type { PlayEngine, PlayRequest } from './engine.js';
@@ -14,6 +16,7 @@ type ChancesRepo = NonNullable<AppDeps['chances']>['repo'];
 type RevengeDeps = NonNullable<AppDeps['revenge']>;
 
 const up = () => Promise.resolve();
+const WEB = 'http://localhost:5173';
 const engine: PlayEngine = {
   play: async () => ({ uci: 'e7e5' }),
   offer: async () => null,
@@ -34,9 +37,10 @@ async function connect(
   pitfalls: AppDeps['pitfalls'] = null,
   scouts: AppDeps['scouts'] = null,
   training: AppDeps['training'] = null,
+  auth: AppDeps['auth'] = null,
 ) {
   const app = await buildApp({
-    webOrigin: 'http://localhost:5173',
+    webOrigin: WEB,
     version: 'test',
     checks: { database: up, redis: up, engine: up },
     engine: playEngine,
@@ -46,11 +50,12 @@ async function connect(
     pitfalls,
     scouts,
     training,
+    auth,
   });
   const address = await app.listen({ host: '127.0.0.1', port: 0 });
   close = () => app.close();
-  const open = async () => {
-    const ws = new WebSocket(`${address.replace('http', 'ws')}/ws/play`);
+  const open = async (headers: Record<string, string> = {}) => {
+    const ws = new WebSocket(`${address.replace('http', 'ws')}/ws/play`, { headers });
     await new Promise((resolve, reject) => ws.once('open', resolve).once('error', reject));
     const inbox: ServerMessage[] = [];
     const waiters: (() => void)[] = [];
@@ -65,7 +70,7 @@ async function connect(
     const send = (message: unknown) => ws.send(JSON.stringify(message));
     return { ws, next, send };
   };
-  return { open, sessions };
+  return { open, sessions, app };
 }
 
 const gift: Opportunity = {
@@ -253,6 +258,78 @@ describe('WS /ws/play', () => {
     expect(rating).toHaveBeenCalledWith('p1', null);
     expect(play.mock.calls[0]?.[1].playerRating).toBe(toLichess(900, 'blitz'));
     client.ws.terminate();
+  });
+
+  it("plays for the signed-in account's player without a device token", async () => {
+    const players = memoryPlayerRepo();
+    const bob = await players.create('bob');
+    const accounts = memoryAccountRepo(players);
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history: async () => [],
+    };
+    const rating = vi.fn(async () => null);
+    const { open, app } = await connect(
+      engine,
+      new SessionStore(),
+      {
+        players: { ...players, ...ownedTokens(players, accounts.owners) },
+        repo,
+        profile: async () => null,
+        rating,
+      },
+      null,
+      null,
+      null,
+      null,
+      {
+        sessions: { secret: 'x'.repeat(32), secure: false, webOrigin: WEB, accounts },
+        account: {
+          accounts,
+          passwords: { hash: async (p) => p, verify: async (h, p) => h === p },
+          mail: async () => {},
+          webOrigin: WEB,
+          coachKeys: false,
+        },
+        chesscom: { accounts, players, location: async () => undefined },
+        oauth: { accounts, providers: [], apiUrl: WEB, webOrigin: WEB },
+        coachKey: { accounts, secret: null, check: async () => 'ok' },
+      },
+    );
+    const signedUp = await app.inject({
+      method: 'POST',
+      url: '/account/signup',
+      payload: { email: 'bob@example.com', password: 'correct horse' },
+    });
+    accounts.owners.set(bob.id, accounts.accounts[0]!.id);
+    const cookie = signedUp.cookies.find((c) => c.name === SESSION_COOKIE)!;
+
+    const foreign = await open({
+      cookie: `${cookie.name}=${cookie.value}`,
+      origin: 'https://evil.example',
+    });
+    foreign.send(start);
+    await foreign.next();
+    expect(rating).not.toHaveBeenCalled();
+    foreign.ws.terminate();
+
+    const client = await open({ cookie: `${cookie.name}=${cookie.value}`, origin: WEB });
+    client.send(start);
+    await client.next();
+    expect(rating).toHaveBeenCalledWith(bob.id, null);
+    client.ws.terminate();
+
+    const carl = await players.create('carl');
+    accounts.owners.set(carl.id, accounts.accounts[0]!.id);
+    rating.mockClear();
+    const named = await open({ cookie: `${cookie.name}=${cookie.value}`, origin: WEB });
+    named.send({ ...start, player: 'Carl' });
+    await named.next();
+    expect(rating).toHaveBeenCalledWith(carl.id, null);
+    named.ws.terminate();
   });
 
   it("records a known player's finished game for their daily plan", async () => {

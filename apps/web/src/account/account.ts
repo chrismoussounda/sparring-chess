@@ -1,0 +1,99 @@
+import type { AccountView } from '@sparring/shared';
+import { ApiError } from '../players/api.js';
+import type { Device } from '../players/device.js';
+import type { Provider } from './api.js';
+
+/**
+ * The device to keep once the account is known: a fresh browser takes the account's player, and
+ * one that had only the session drops it when the session has ended.
+ */
+export function deviceForAccount(
+  account: AccountView | null,
+  device: Device | null,
+): Device | null {
+  if (!account) return deviceAfterSignOut(device);
+  if (device || !account.players[0]) return device;
+  return { username: account.players[0], token: null };
+}
+
+/**
+ * Signed out, a device without a token can no longer act for its player, nor can a token for a
+ * player the account (with these `players`) owns.
+ */
+export function deviceAfterSignOut(device: Device | null, players: string[] = []): Device | null {
+  if (!device?.token) return null;
+  const username = device.username.toLowerCase();
+  return players.some((p) => p.toLowerCase() === username) ? null : device;
+}
+
+/** Linking waits for a verified email: until then the address may be someone else's. */
+export const canLinkProviders = (account: AccountView): boolean =>
+  !account.email || account.emailVerified;
+
+export type ErrorKeys = Partial<Record<number, string>>;
+
+export const SIGN_IN_ERRORS: ErrorKeys = { 400: 'wrongCredentials', 401: 'wrongCredentials' };
+export const SIGN_UP_ERRORS: ErrorKeys = { 400: 'invalidSignUp', 409: 'emailTaken' };
+export const LINK_ERRORS: ErrorKeys = { 400: 'linkExpired' };
+export const CODE_ERRORS: ErrorKeys = {
+  404: 'unknownPlayer',
+  409: 'alreadyYours',
+  429: 'chesscomBusy',
+  502: 'chesscomBusy',
+};
+export const CLAIM_ERRORS: ErrorKeys = {
+  ...CODE_ERRORS,
+  409: 'notYet',
+  410: 'codeExpired',
+};
+export const COACH_KEY_ERRORS: ErrorKeys = {
+  400: 'keyFormat',
+  422: 'keyRefused',
+  502: 'keyUnchecked',
+};
+
+/** The `account.errors` key to show for a failed request. */
+export function errorKey(error: unknown, keys: ErrorKeys): string {
+  const status = error instanceof ApiError ? error.status : 0;
+  return `account.errors.${keys[status] ?? (status === 429 ? 'busy' : 'failed')}`;
+}
+
+const OAUTH_ERRORS = ['expired', 'cancelled', 'failed', 'taken', 'unverified'] as const;
+export const PROVIDER_NAMES: Record<Provider, string> = { google: 'Google', lichess: 'Lichess' };
+const PROVIDERS: readonly string[] = Object.keys(PROVIDER_NAMES);
+
+export interface AccountSearch {
+  signedIn?: Provider;
+  linked?: Provider;
+  provider?: Provider;
+  error?: (typeof OAUTH_ERRORS)[number];
+}
+
+const isProvider = (value: unknown): value is Provider =>
+  typeof value === 'string' && PROVIDERS.includes(value);
+
+/** What the provider callback sent back to `/account`; anything else is dropped. */
+export function parseAccountSearch(search: Record<string, unknown>): AccountSearch {
+  const error = OAUTH_ERRORS.find((e) => e === search.error);
+  return {
+    ...(isProvider(search.signedIn) && { signedIn: search.signedIn }),
+    ...(isProvider(search.linked) && { linked: search.linked }),
+    ...(isProvider(search.provider) && error && { provider: search.provider, error }),
+  };
+}
+
+export interface OAuthNotice {
+  key: string;
+  provider: Provider;
+  ok: boolean;
+}
+
+export function oauthNotice(search: AccountSearch): OAuthNotice | null {
+  if (search.provider && search.error) {
+    return { key: `account.oauth.${search.error}`, provider: search.provider, ok: false };
+  }
+  if (search.signedIn)
+    return { key: 'account.oauth.signedIn', provider: search.signedIn, ok: true };
+  if (search.linked) return { key: 'account.oauth.linked', provider: search.linked, ok: true };
+  return null;
+}

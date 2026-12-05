@@ -1,7 +1,7 @@
 import type { PlayerRepo, ThinkingRepo } from '@sparring/db';
 import { PROFILE_RUNS, thinkingProfile, thinkingRunSchema } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
-import { tokenPlayer } from '../players/routes.js';
+import { editorOf } from '../auth/editor.js';
 
 export interface ThinkingDeps {
   repo: ThinkingRepo;
@@ -10,7 +10,7 @@ export interface ThinkingDeps {
 
 export const thinkingRoutes: FastifyPluginAsync<ThinkingDeps> = async (app, { repo, players }) => {
   async function owner(request: FastifyRequest, reply: FastifyReply) {
-    const playerId = await tokenPlayer(players, request);
+    const playerId = await editorOf(players, request);
     if (!playerId) await reply.code(401).send({ error: 'this device has no player' });
     return playerId;
   }

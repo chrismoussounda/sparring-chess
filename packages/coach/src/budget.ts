@@ -9,6 +9,14 @@ export interface BudgetLimits {
 
 export type BudgetCheck = 'ok' | 'player-limit' | 'global-limit';
 
+export type CoachQuota = Pick<CoachBudget, 'check' | 'record'>;
+
+/** For a player who pays with their own key: no daily limit, nothing counted. */
+export const UNLIMITED_QUOTA: CoachQuota = {
+  check: async () => 'ok',
+  record: async () => {},
+};
+
 const TWO_DAYS = 2 * 24 * 3600;
 
 export class CoachBudget {
