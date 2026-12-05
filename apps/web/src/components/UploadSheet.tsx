@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Sheet } from './Sheet.js';
 import { ApiError, uploadGames } from '../players/api.js';
 import { FilePicker } from './controls/FilePicker.js';
-import { button, choice, field, primaryButton } from './ui.js';
+import { Segmented } from './controls/Segmented.js';
+import { button, field, primaryButton } from './ui.js';
 
 const COLORS = ['auto', 'white', 'black'] as const;
 type ColorChoice = (typeof COLORS)[number];
@@ -65,22 +66,22 @@ export function UploadSheet({ username, onClose }: { username: string; onClose: 
           />
         </label>
 
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm">{t('upload.color')}</legend>
-          <div className="grid grid-cols-3 gap-2">
-            {COLORS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={choice}
-                aria-pressed={color === value}
-                onClick={() => setColor(value)}
-              >
-                {value === 'auto' ? t('upload.auto') : t(`colors.${value}`)}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <div className="flex flex-col gap-1 text-sm">
+          <p aria-hidden>{t('upload.color')}</p>
+          <Segmented
+            label={t('upload.color')}
+            value={color}
+            options={COLORS.map((value) => ({
+              value,
+              label: (
+                <span className="inline-block first-letter:uppercase">
+                  {value === 'auto' ? t('upload.auto') : t(`colors.${value}`)}
+                </span>
+              ),
+            }))}
+            onChange={setColor}
+          />
+        </div>
 
         <div aria-live="polite" className="text-sm">
           {upload.data && (
