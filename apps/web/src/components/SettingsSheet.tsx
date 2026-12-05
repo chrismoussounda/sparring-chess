@@ -1,7 +1,7 @@
 import { COACH_LEVELS, COACH_TONES, pickLanguage, STREAK_RULES } from '@sparring/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Drawer } from 'vaul';
+import { Sheet } from './Sheet.js';
 import { APP_THEMES, appTheme } from '../appearance.js';
 import { ANIMATION_SPEEDS, animationSpeed, COORDINATES, coordinates } from '../boardOptions.js';
 import { useDevice } from '../players/device.js';
@@ -33,7 +33,7 @@ import { Switch } from './controls/Toggle.js';
 import { button, choice, primaryButton } from './ui.js';
 
 const swatch =
-  'flex flex-col items-center gap-1 rounded-md border-2 border-transparent p-1 text-xs aria-pressed:border-stone-900 dark:aria-pressed:border-stone-100';
+  'flex flex-col items-center gap-1 rounded-md border-2 border-transparent p-1 text-xs aria-pressed:border-accent';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -166,171 +166,151 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const pieces = pieceSet(prefs.pieceSet);
 
   return (
-    <Drawer.Root
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Drawer.Content
-          aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
-        >
-          <Drawer.Handle className="mt-3 mb-1 !bg-stone-300 dark:!bg-stone-700" />
-          <div className="flex flex-col gap-5 overflow-y-auto p-5 pt-2">
-            <Drawer.Title className="text-xl font-bold">{t('settings.title')}</Drawer.Title>
-
-            <Section title={t('settings.appearance')}>
-              <div className="grid grid-cols-3 gap-2">
-                {APP_THEMES.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className={choice}
-                    aria-pressed={appTheme(prefs.appTheme) === name}
-                    onClick={() => setPrefs({ appTheme: name })}
-                  >
-                    {t(`settings.appThemes.${name}`)}
-                  </button>
-                ))}
-              </div>
-            </Section>
-
-            <Section title={t('settings.board')}>
-              <BoardPreview theme={theme} pieces={pieces} />
-              <div className="grid grid-cols-6 gap-1">
-                {BOARD_THEME_NAMES.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className={swatch}
-                    aria-pressed={theme === name}
-                    onClick={() => setPrefs({ boardTheme: name })}
-                  >
-                    <span
-                      className="size-10 rounded-sm"
-                      style={{ background: boardBackground(name, 2, 2) }}
-                      aria-hidden
-                    />
-                    {t(`settings.boardThemes.${name}`)}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-stone-500">{t('settings.coordinates')}</p>
-              <div className="grid grid-cols-3 gap-2">
-                {COORDINATES.map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={choice}
-                    aria-pressed={coordinates(prefs.coordinates) === mode}
-                    onClick={() => setPrefs({ coordinates: mode })}
-                  >
-                    {t(`settings.coordinateModes.${mode}`)}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-stone-500">{t('settings.animation')}</p>
-              <div className="grid grid-cols-2 gap-2">
-                {(Object.keys(ANIMATION_SPEEDS) as (keyof typeof ANIMATION_SPEEDS)[]).map(
-                  (speed) => (
-                    <button
-                      key={speed}
-                      type="button"
-                      className={choice}
-                      aria-pressed={animationSpeed(prefs.animation) === speed}
-                      onClick={() => setPrefs({ animation: speed })}
-                    >
-                      {t(`settings.animationSpeeds.${speed}`)}
-                    </button>
-                  ),
-                )}
-              </div>
-              <Switch
-                label={t('settings.moveDots')}
-                checked={prefs.moveDots}
-                onChange={(moveDots) => setPrefs({ moveDots })}
-              />
-            </Section>
-
-            <Section title={t('settings.pieces')}>
-              <div className="grid grid-cols-3 gap-2">
-                {PIECE_SETS.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className={swatch}
-                    aria-pressed={pieces === name}
-                    onClick={() => setPrefs({ pieceSet: name })}
-                  >
-                    <span
-                      className="flex overflow-hidden rounded-sm"
-                      style={{ background: boardBackground(theme, 2, 1) }}
-                      aria-hidden
-                    >
-                      <img src={pieceUrl(name, 'white', 'knight')} alt="" className="size-9" />
-                      <img src={pieceUrl(name, 'black', 'queen')} alt="" className="size-9" />
-                    </span>
-                    <span className="capitalize">{name}</span>
-                  </button>
-                ))}
-              </div>
-            </Section>
-
-            <Section title={t('coach.title')}>
-              <p className="text-xs text-stone-500">{t('coach.level')}</p>
-              <div className="grid grid-cols-2 gap-2">
-                {COACH_LEVELS.map((level) => (
-                  <button
-                    key={level}
-                    type="button"
-                    className={choice}
-                    aria-pressed={prefs.coachLevel === level}
-                    onClick={() => setPrefs({ coachLevel: level })}
-                  >
-                    {t(`coach.levels.${level}`)}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-stone-500">{t('coach.tone')}</p>
-              <div className="grid grid-cols-3 gap-2">
-                {COACH_TONES.map((tone) => (
-                  <button
-                    key={tone}
-                    type="button"
-                    className={choice}
-                    aria-pressed={prefs.coachTone === tone}
-                    onClick={() => setPrefs({ coachTone: tone })}
-                  >
-                    {t(`coach.tones.${tone}`)}
-                  </button>
-                ))}
-              </div>
-            </Section>
-
-            <VoiceSection />
-
-            <SoundSection />
-
-            <Section title={t('settings.game')}>
-              <Switch
-                label={t('settings.evalBar')}
-                checked={prefs.evalBar}
-                onChange={(evalBar) => setPrefs({ evalBar })}
-              />
-            </Section>
-
-            <StreakRuleSection />
-
-            <button type="button" className={primaryButton} onClick={onClose}>
-              {t('settings.close')}
+    <Sheet title={t('settings.title')} onClose={onClose}>
+      <Section title={t('settings.appearance')}>
+        <div className="grid grid-cols-3 gap-2">
+          {APP_THEMES.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className={choice}
+              aria-pressed={appTheme(prefs.appTheme) === name}
+              onClick={() => setPrefs({ appTheme: name })}
+            >
+              {t(`settings.appThemes.${name}`)}
             </button>
-          </div>
-        </Drawer.Content>
-      </Drawer.Portal>
-    </Drawer.Root>
+          ))}
+        </div>
+      </Section>
+
+      <Section title={t('settings.board')}>
+        <BoardPreview theme={theme} pieces={pieces} />
+        <div className="grid grid-cols-6 gap-1">
+          {BOARD_THEME_NAMES.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className={swatch}
+              aria-pressed={theme === name}
+              onClick={() => setPrefs({ boardTheme: name })}
+            >
+              <span
+                className="size-10 rounded-sm"
+                style={{ background: boardBackground(name, 2, 2) }}
+                aria-hidden
+              />
+              {t(`settings.boardThemes.${name}`)}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted">{t('settings.coordinates')}</p>
+        <div className="grid grid-cols-3 gap-2">
+          {COORDINATES.map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              className={choice}
+              aria-pressed={coordinates(prefs.coordinates) === mode}
+              onClick={() => setPrefs({ coordinates: mode })}
+            >
+              {t(`settings.coordinateModes.${mode}`)}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted">{t('settings.animation')}</p>
+        <div className="grid grid-cols-2 gap-2">
+          {(Object.keys(ANIMATION_SPEEDS) as (keyof typeof ANIMATION_SPEEDS)[]).map((speed) => (
+            <button
+              key={speed}
+              type="button"
+              className={choice}
+              aria-pressed={animationSpeed(prefs.animation) === speed}
+              onClick={() => setPrefs({ animation: speed })}
+            >
+              {t(`settings.animationSpeeds.${speed}`)}
+            </button>
+          ))}
+        </div>
+        <Switch
+          label={t('settings.moveDots')}
+          checked={prefs.moveDots}
+          onChange={(moveDots) => setPrefs({ moveDots })}
+        />
+      </Section>
+
+      <Section title={t('settings.pieces')}>
+        <div className="grid grid-cols-3 gap-2">
+          {PIECE_SETS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className={swatch}
+              aria-pressed={pieces === name}
+              onClick={() => setPrefs({ pieceSet: name })}
+            >
+              <span
+                className="flex overflow-hidden rounded-sm"
+                style={{ background: boardBackground(theme, 2, 1) }}
+                aria-hidden
+              >
+                <img src={pieceUrl(name, 'white', 'knight')} alt="" className="size-9" />
+                <img src={pieceUrl(name, 'black', 'queen')} alt="" className="size-9" />
+              </span>
+              <span className="capitalize">{name}</span>
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section title={t('coach.title')}>
+        <p className="text-xs text-muted">{t('coach.level')}</p>
+        <div className="grid grid-cols-2 gap-2">
+          {COACH_LEVELS.map((level) => (
+            <button
+              key={level}
+              type="button"
+              className={choice}
+              aria-pressed={prefs.coachLevel === level}
+              onClick={() => setPrefs({ coachLevel: level })}
+            >
+              {t(`coach.levels.${level}`)}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted">{t('coach.tone')}</p>
+        <div className="grid grid-cols-3 gap-2">
+          {COACH_TONES.map((tone) => (
+            <button
+              key={tone}
+              type="button"
+              className={choice}
+              aria-pressed={prefs.coachTone === tone}
+              onClick={() => setPrefs({ coachTone: tone })}
+            >
+              {t(`coach.tones.${tone}`)}
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <VoiceSection />
+
+      <SoundSection />
+
+      <Section title={t('settings.game')}>
+        <Switch
+          label={t('settings.evalBar')}
+          checked={prefs.evalBar}
+          onChange={(evalBar) => setPrefs({ evalBar })}
+        />
+      </Section>
+
+      <StreakRuleSection />
+
+      <button type="button" className={primaryButton} onClick={onClose}>
+        {t('settings.close')}
+      </button>
+    </Sheet>
   );
 }
 
@@ -372,7 +352,7 @@ function VoiceSection() {
                   className="max-w-[60%]"
                 />
               </div>
-              <p className="text-xs text-stone-500">{t('voice.speed')}</p>
+              <p className="text-xs text-muted">{t('voice.speed')}</p>
               <div className="grid grid-cols-3 gap-2">
                 {(Object.keys(RATES) as (keyof typeof RATES)[]).map((name) => (
                   <button
@@ -407,7 +387,7 @@ function VoiceSection() {
           )}
         </>
       ) : (
-        <p className="text-sm text-stone-500">{t('voice.unsupported')}</p>
+        <p className="text-sm text-muted">{t('voice.unsupported')}</p>
       )}
       {recognitionCtor() && (
         <>
@@ -464,7 +444,7 @@ function BlindfoldChoice() {
         ))}
       </div>
       {prefs.mic && recognitionCtor() && (
-        <p className="text-xs text-stone-500">{t('voice.blind.help')}</p>
+        <p className="text-xs text-muted">{t('voice.blind.help')}</p>
       )}
     </div>
   );
@@ -490,7 +470,7 @@ function StreakRuleSection() {
           </button>
         ))}
       </div>
-      <p className="text-xs text-stone-500">{t(`streak.rules.${plan.streak.rule}`)}</p>
+      <p className="text-xs text-muted">{t(`streak.rules.${plan.streak.rule}`)}</p>
     </Section>
   );
 }
