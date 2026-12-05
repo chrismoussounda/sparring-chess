@@ -4,16 +4,24 @@
 
 Sparring is a free, open-source, bilingual (English / French) chess trainer. Type your chess.com username and it builds a training plan from your own games: an opponent that plays like a human at your level, an AI coach that explains positions in plain words, opening drills with spaced repetition, and puzzles made from your own mistakes.
 
-> 🚧 Early development. You can already play against the engine with the coach, import your games and train on your mistakes; opening drills and human-like opponents come next.
+You can use it without an account: the username is enough. An optional account keeps your players and training safe across devices.
 
 ## What works today
 
-- **Play against Stockfish** from 400 to 2800, with or without a clock, as White, Black or a random colour, from the starting position or one of 17 openings. The server owns the game: clocks, takeback, draw offers, resignation, rematch, and resuming after a reload.
+- **Play a human-like opponent** from 400 to 2800 (Maia-3 picks the moves a human would play when its service runs, Stockfish otherwise), with or without a clock, as White, Black or a random colour, from the starting position or one of 17 openings. The server owns the game: clocks, takeback, draw offers, resignation, rematch, and resuming after a reload.
 - **Evaluation bar and hints** computed in your browser by Stockfish (WebAssembly). The bar is off during a game unless you turn it on, and always shown once the game is over. Hints come in three levels: whether the position holds a tactic, which piece to look at, then the best move with an arrow. The number of hints used is shown after the game.
 - **Coach**: every move is graded during the game, with accuracy and a count of mistakes at the end. The coach comments on your mistakes, every move or the engine's moves too, in English or French, and answers questions about the position (see [Coach](#coach)).
 - **Your games, analysed**: type a chess.com username and its last 300 games are imported (Lichess games and PGN files too), then analysed one by one by Stockfish on the server. The player page shows the analysis progress, what to work on (the weaknesses that cost the most winning chances per game, mistakes by phase, your openings) and the list of games (see [Import and analysis](#import-and-analysis)).
 - **Game review**: each analysed game opens on a board with graded moves, both accuracies, the evaluation bar and the key mistakes with the better move drawn as an arrow. The owner can ask the coach for three lessons from the game.
 - **Puzzles from your mistakes**: each mistake comes back as a puzzle from the position before it, scheduled again sooner after a failure and later after each success, until it is fixed.
+- **Your openings**: a repertoire built from the moves you actually play, checked against the Lichess opening explorer, drilled with spaced repetition, with the traps to know in each line.
+- **Endgames**: the key endgames against a defender that never errs (Syzygy tablebases, local or the Lichess tablebase), plus the endgame positions where your own move threw away a win or a draw.
+- **Daily plan and streaks**: every day a short plan built from what you need most (drills, puzzles, endgames, a game that brings back one of your mistakes, the review of your last game), with goals and a progress page.
+- **Scouting**: read an opponent's recent chess.com or Lichess games before you meet them (openings, habits, clock use), then play a bot that plays like them.
+- **Voice**: the coach reads its comments aloud, and you can say your moves (on the device when the browser can, online otherwise), hands-free or blindfold.
+- **Accounts (optional)**: email and password, or sign in with Google or Lichess. An account proves a chess.com username with a code in the profile's location field and brings its players to every device.
+- **Your own Anthropic key**: an account can save its own key (stored encrypted) to use the coach without the shared daily limit.
+- **Privacy**: a [privacy page](#privacy) says what is kept, and any player's data can be deleted from it.
 - **Sounds** for moves, captures, checks, castling, promotions, low time, wins, losses and draws, right and wrong answers and a finished daily plan, in four sets with a volume slider, plus vibrations with their own switch.
 - **Board themes and piece sets**: five board colours and six piece sets, remembered on the device.
 - **Installable app (PWA)**: add Sparring to your home screen; the board and the browser engine keep working offline.
@@ -89,9 +97,24 @@ COACH_MODEL_FAST=qwen3:8b
 COACH_MODEL_DEEP=qwen3:8b
 ```
 
+### Accounts
+
+Accounts are optional. They use an `httpOnly` session cookie kept in Redis, verification and password-reset mails, and Google or Lichess sign-in. Requests are rate limited per address, and the coach's daily quota is counted per player.
+
+| Variable                                    | Default                         | What it does                                                                                                    |
+| ------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `SESSION_SECRET`                            | none (required in production)   | Signs the session cookie; 32 characters or more                                                                 |
+| `SMTP_URL`                                  | none                            | Mail server; without it the mails are written to the API log                                                    |
+| `MAIL_FROM`                                 | `Sparring <no-reply@localhost>` | Sender of the mails                                                                                             |
+| `API_PUBLIC_URL`                            | `WEB_ORIGIN/api`                | Where the browser reaches the API, for the sign-in callbacks                                                    |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | none                            | Google OAuth web client, redirect URI `API_PUBLIC_URL/account/google/callback`                                  |
+| `LICHESS_CLIENT_ID`                         | `sparring`                      | Shown on the Lichess consent page; Lichess needs no registration                                                |
+| `BYOK_ENCRYPTION_KEY`                       | none                            | 64 hex characters; lets accounts save their own Anthropic key. Keep it: changing it makes saved keys unreadable |
+| `TRUST_PROXY`                               | none                            | Who may set `X-Forwarded-For` behind a reverse proxy (e.g. `loopback`)                                          |
+
 ### Import and analysis
 
-A player starts from a chess.com username: no account, the device keeps a token that lets it sync, upload PGN files and train. The worker imports the newest games from chess.com (and Lichess when a Lichess username is set), syncs active players every night at 03:00 UTC, and analyses each game with Stockfish, one game at a time per player. Every move is graded like in a live game, the player's mistakes are saved with their tactical motifs, phase and pawn structure, and the weakness profile is rebuilt as games finish. Positions already analysed are cached in Postgres.
+A player starts from a chess.com username, with no account needed: the device keeps a token that lets it sync, upload PGN files and train. A signed-in account that has proved the username acts for its player on any device. The worker imports the newest games from chess.com (and Lichess when a Lichess username is set), syncs active players every night at 03:00 UTC, and analyses each game with Stockfish, one game at a time per player. Every move is graded like in a live game, the player's mistakes are saved with their tactical motifs, phase and pawn structure, and the weakness profile is rebuilt as games finish. Positions already analysed are cached in Postgres.
 
 | Variable            | Default                    | What it does                                             |
 | ------------------- | -------------------------- | -------------------------------------------------------- |
@@ -115,6 +138,14 @@ The worker loads the [Lichess puzzle database](https://database.lichess.org/#puz
 ### Scouting a player
 
 The worker's `scout` queue studies a chess.com or Lichess player before a rematch: their last 12 months of games (at most 300), their opening tree, and by depth either only what the site gives (quick), a depth-10 engine pass on their last 30 games (standard), or a full analysis of their last 50 (deep, after every player's own games). Run `pnpm scout <chesscom|lichess> <username> [quick|standard|deep]` with the worker running; a scout older than 7 days is fetched again. When the games are in, the worker measures the player's style (captures and checks, trades, castling, clock use per phase, time trouble, and with the engine their blunders and where they lose) and stores a prep report: their main openings and answers, their weakest and strongest openings, and the habits worth preparing for.
+
+## Privacy
+
+Sparring is a personal open-source project run as a public demo. It keeps the usernames typed in, the public games imported from them, their analysis and the training built on them; with an account, the email, a password hash, linked sign-in accounts and an encrypted Anthropic key if one is saved. The only cookie is the sign-in cookie. Coach questions go to the configured model provider, and voice input uses the browser's speech recognition. The in-app `/privacy` page says the same and deletes a player's data.
+
+## Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md). Bugs and ideas go in [GitHub issues](https://github.com/chrismoussounda/sparring-chess/issues).
 
 ## Repository layout
 
