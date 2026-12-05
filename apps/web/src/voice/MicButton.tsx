@@ -392,7 +392,7 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
   return (
     <>
       {board && <div aria-hidden className="h-20 md:hidden" />}
-      <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-45 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2">
+      <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 md:bottom-4 z-45 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2">
         <div aria-live="polite" className="contents">
           {shownChoices && (
             <div

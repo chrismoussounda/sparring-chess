@@ -15,6 +15,7 @@ import {
   Outlet,
 } from '@tanstack/react-router';
 import { parseAccountSearch, type AccountSearch } from './account/account.js';
+import { AppShell } from './components/AppShell.js';
 import { HomePage } from './routes/HomePage.js';
 import { isWeaknessKind } from './players/weakness.js';
 import type { TrapSide } from './openings/trap.js';
@@ -24,7 +25,9 @@ import { LazyMicButton } from './voice/LazyMicButton.js';
 const rootRoute = createRootRoute({
   component: () => (
     <div className="min-h-dvh bg-page font-sans text-ink">
-      <Outlet />
+      <AppShell>
+        <Outlet />
+      </AppShell>
       <LazyMicButton />
       <StopVoice />
     </div>

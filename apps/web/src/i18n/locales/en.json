@@ -1730,5 +1730,21 @@
     "questions": "A question about your data?",
     "issues": "Open an issue on GitHub.",
     "link": "Privacy"
+  },
+  "nav": {
+    "label": "Main",
+    "home": "Home",
+    "play": "Play",
+    "train": "Train",
+    "progress": "Progress",
+    "account": "Account",
+    "newGame": "New game",
+    "freeBoard": "Free board",
+    "scout": "Scout a player",
+    "puzzles": "Puzzles",
+    "openings": "Openings",
+    "endgames": "Endgames",
+    "overview": "Overview",
+    "myGames": "My games"
   }
 }

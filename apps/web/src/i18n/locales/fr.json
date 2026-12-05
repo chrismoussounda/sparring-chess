@@ -1730,5 +1730,21 @@
     "questions": "Une question sur tes données ?",
     "issues": "Ouvre une issue sur GitHub.",
     "link": "Confidentialité"
+  },
+  "nav": {
+    "label": "Principale",
+    "home": "Accueil",
+    "play": "Jouer",
+    "train": "S’entraîner",
+    "progress": "Progrès",
+    "account": "Compte",
+    "newGame": "Nouvelle partie",
+    "freeBoard": "Échiquier libre",
+    "scout": "Étudier un joueur",
+    "puzzles": "Exercices",
+    "openings": "Ouvertures",
+    "endgames": "Finales",
+    "overview": "Vue d’ensemble",
+    "myGames": "Mes parties"
   }
 }
