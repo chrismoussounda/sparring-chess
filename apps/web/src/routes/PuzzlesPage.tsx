@@ -131,10 +131,10 @@ export function PuzzlesPage() {
     void queryClient.resetQueries({ queryKey: ['puzzle', 'next'] });
   };
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
+    <main className="flex min-h-dvh flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
+      <PageHeader title={t('puzzles.title')} />
       {device && attempts.data && (ended || (nothingDue && done.length > 0)) ? (
-        <div className="flex w-full flex-col gap-4">
-          <PageHeader title={t('puzzles.title')} />
+        <>
           {training}
           <SessionSummary
             attempts={done}
@@ -143,7 +143,7 @@ export function PuzzlesPage() {
             username={device.username}
             onMore={more}
           />
-        </div>
+        </>
       ) : puzzle.data ? (
         <Trainer
           key={puzzle.data.id}
@@ -156,7 +156,6 @@ export function PuzzlesPage() {
         />
       ) : (
         <div className="flex w-full flex-col gap-4">
-          <PageHeader title={t('puzzles.title')} />
           {training}
           {!device || unauthorized ? (
             <p>
@@ -166,7 +165,7 @@ export function PuzzlesPage() {
               </Link>
             </p>
           ) : puzzle.isPending ? (
-            <p className="text-stone-500">{t('player.loading')}</p>
+            <p className="text-muted">{t('player.loading')}</p>
           ) : puzzle.isError ? (
             <p role="alert">{t('puzzles.loadFailed')}</p>
           ) : (
@@ -191,7 +190,7 @@ function FocusLine({ focus }: { focus: WeaknessRef }) {
         {t('puzzles.focus', { name: weaknessTitle(t, focus.kind, focus.key) })}
       </span>{' '}
       ·{' '}
-      <Link to="/puzzles" className="text-stone-500 underline">
+      <Link to="/puzzles" className="text-muted underline">
         {t('puzzles.all')}
       </Link>
     </p>
@@ -220,7 +219,7 @@ function ThemePicker({ theme }: { theme: PuzzleTheme | null }) {
         onChange={(value) =>
           void navigate({ search: isPuzzleTheme(value) ? { theme: value } : {} })
         }
-        className="flex-1"
+        className="flex-1 md:max-w-sm"
       />
     </div>
   );
@@ -391,8 +390,8 @@ function Trainer({
   useSpeak(spoken, { channel: 'feedback' });
 
   return (
-    <>
-      <div className="w-full md:max-w-[min(80vh,640px)]">
+    <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
+      <div className="w-full md:w-[min(calc(100dvh-6rem),calc(100%-24rem))] md:shrink-0">
         <Board
           fen={boardFen}
           orientation={color}
@@ -407,11 +406,10 @@ function Trainer({
         />
       </div>
 
-      <aside className="flex w-full flex-col gap-3 md:w-80">
-        <PageHeader title={t('puzzles.title')} />
+      <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
         {training}
         <SessionStrip attempts={attempts} current={puzzle.id} onEnd={onEnd} />
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-muted">
           {puzzle.lichess ? (
             <>
               <a
@@ -445,23 +443,17 @@ function Trainer({
 
         <section
           aria-live="polite"
-          className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700"
+          className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
         >
           {state.outcome === 'playing' ? (
             <>
-              <p className="font-semibold">{task}</p>
-              {state.unchecked && (
-                <p className="text-sm text-amber-700 dark:text-amber-400">
-                  {t('puzzles.unchecked')}
-                </p>
-              )}
-              {puzzle.lost && (
-                <p className="text-sm text-amber-700 dark:text-amber-400">{t('puzzles.lost')}</p>
-              )}
+              <p className="text-xl font-semibold tracking-tight">{task}</p>
+              {state.unchecked && <p className="text-sm text-warn-ink">{t('puzzles.unchecked')}</p>}
+              {puzzle.lost && <p className="text-sm text-warn-ink">{t('puzzles.lost')}</p>}
               {puzzle.source === 'lichess' ? (
-                toPlay && <p className="text-sm text-stone-500">{toPlay}</p>
+                toPlay && <p className="text-sm text-muted">{toPlay}</p>
               ) : (
-                <p className="text-sm text-stone-500">
+                <p className="text-sm text-muted">
                   {toPlay && `${toPlay} `}
                   {t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}
                   {why && ` ${why}`}
@@ -488,10 +480,10 @@ function Trainer({
               </div>
             </>
           ) : state.outcome === 'checking' ? (
-            <p className="text-stone-500">{t('puzzles.checking')}</p>
+            <p className="text-muted">{t('puzzles.checking')}</p>
           ) : state.outcome === 'solved' ? (
             <>
-              <p className="font-semibold text-emerald-700 dark:text-emerald-400">
+              <p className="text-xl font-semibold tracking-tight text-accent">
                 {t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved')}
               </p>
               {state.preferred && (
@@ -516,7 +508,9 @@ function Trainer({
             </>
           ) : (
             <>
-              <p className="font-semibold text-red-600 dark:text-red-400">{t('puzzles.failed')}</p>
+              <p className="text-xl font-semibold tracking-tight text-danger">
+                {t('puzzles.failed')}
+              </p>
               <p className="text-sm">{t(repeated ? 'puzzles.sameMove' : 'puzzles.otherMove')}</p>
               {expected && (
                 <p className="text-sm">
@@ -525,15 +519,13 @@ function Trainer({
               )}
             </>
           )}
-          {ideasText && <p className="text-sm text-stone-500">{ideasText}</p>}
+          {ideasText && <p className="text-sm text-muted">{ideasText}</p>}
           {finished && hint.used > 0 && (
-            <p className="text-sm text-stone-500">{t('hints.used', { count: hint.used })}</p>
+            <p className="text-sm text-muted">{t('hints.used', { count: hint.used })}</p>
           )}
-          {finished && tries > 0 && (
-            <p className="text-sm text-stone-500">{t('puzzles.practice')}</p>
-          )}
+          {finished && tries > 0 && <p className="text-sm text-muted">{t('puzzles.practice')}</p>}
           {finished && attempt.data && (
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-muted">
               {attempt.data.status === 'fixed'
                 ? t('puzzles.fixed')
                 : nextIn
@@ -553,7 +545,7 @@ function Trainer({
             </p>
           )}
           {attempt.isError && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            <p role="alert" className="text-sm text-danger">
               {t('puzzles.saveFailed')}
             </p>
           )}
@@ -645,6 +637,6 @@ function Trainer({
           onClose={() => setThinking(false)}
         />
       )}
-    </>
+    </div>
   );
 }

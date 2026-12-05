@@ -9,13 +9,13 @@ import { sessionRounds, type Result, type Round } from '../puzzles/rounds.js';
 import { relativeTime } from '../puzzles/time.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
-import { button, primaryButton } from './ui.js';
+import { button, card, primaryButton } from './ui.js';
 
 const COLORS: Record<Result, string> = {
-  firstTry: 'bg-emerald-600 dark:bg-emerald-500',
-  hints: 'bg-amber-500 dark:bg-amber-400',
-  failed: 'bg-red-600 dark:bg-red-500',
-  thenSolved: 'bg-red-600 dark:bg-red-500 ring-2 ring-inset ring-emerald-300',
+  firstTry: 'bg-accent',
+  hints: 'bg-warn-ink',
+  failed: 'bg-danger',
+  thenSolved: 'bg-danger ring-2 ring-inset ring-accent',
 };
 
 function resultLabel(t: TFunction, round: Round) {
@@ -40,7 +40,7 @@ export function SessionStrip({
   const seen = rounds.findIndex((round) => round.item.puzzleId === current);
   const index = seen === -1 ? rounds.length : seen;
   return (
-    <div className="flex items-center gap-2 text-sm text-stone-500">
+    <div className="flex items-center gap-2 text-sm text-muted">
       <span className="shrink-0">
         {t('puzzles.session.progress', {
           current: Math.min(index + 1, slots),
@@ -54,7 +54,7 @@ export function SessionStrip({
             <li
               key={i}
               title={round && resultLabel(t, round)}
-              className={`h-2 flex-1 rounded-sm ${round ? COLORS[round.result] : 'bg-stone-200 dark:bg-stone-800'} ${i === index ? 'outline outline-2 outline-offset-1 outline-sky-500' : ''}`}
+              className={`h-1.5 flex-1 rounded-full ${round ? COLORS[round.result] : i === index ? 'bg-muted' : 'bg-line'} ${round && i === index ? 'outline-2 outline-offset-2 outline-ink' : ''}`}
             />
           );
         })}
@@ -122,30 +122,48 @@ export function SessionSummary({
   );
 
   return (
-    <section className="flex w-full flex-col gap-4" aria-live="polite">
-      <h2 className="text-lg font-semibold">{t('puzzles.session.title')}</h2>
-      {totals.puzzles === 0 ? (
-        <p className="text-stone-500">{t('puzzles.session.empty')}</p>
-      ) : (
-        <div className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700">
-          <p className="text-xl font-semibold">{headline}</p>
-          <ul className="text-sm">
-            {counts.map((key) => (
-              <li key={key}>{t(`puzzles.session.${key}`, { count: totals[key] })}</li>
-            ))}
-          </ul>
-          <p className="text-sm text-stone-500">
-            {t('puzzles.session.time', {
-              total: formatDuration(totals.timeMs),
-              each: formatDuration(totals.timeMs / Math.max(attempts.length, 1)),
-            })}
-          </p>
-          {ideasText && <p className="text-sm">{ideasText}</p>}
-        </div>
-      )}
+    <section
+      className="grid w-full gap-4 md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,1fr)_minmax(320px,440px)] md:grid-rows-[minmax(0,1fr)] md:gap-6"
+      aria-live="polite"
+    >
+      <div className="flex flex-col gap-4 md:min-h-0 md:overflow-y-auto">
+        <h2 className="text-2xl font-semibold tracking-tight">{t('puzzles.session.title')}</h2>
+        {totals.puzzles === 0 ? (
+          <p className="text-muted">{t('puzzles.session.empty')}</p>
+        ) : (
+          <div className={card}>
+            <p className="text-xl font-semibold">{headline}</p>
+            <ul className="text-sm">
+              {counts.map((key) => (
+                <li key={key}>{t(`puzzles.session.${key}`, { count: totals[key] })}</li>
+              ))}
+            </ul>
+            <p className="text-sm text-muted">
+              {t('puzzles.session.time', {
+                total: formatDuration(totals.timeMs),
+                each: formatDuration(totals.timeMs / Math.max(attempts.length, 1)),
+              })}
+            </p>
+            {ideasText && <p className="text-sm">{ideasText}</p>}
+          </div>
+        )}
 
+        {waits && (
+          <p className="text-sm text-muted">
+            {t('puzzles.session.waiting', { review: waiting.review, unseen: waiting.unseen })}
+          </p>
+        )}
+        {more && (
+          <button type="button" className={primaryButton} onClick={onMore}>
+            {t('puzzles.session.more', { count: SESSION_SIZE })}
+          </button>
+        )}
+        <Link to="/u/$username" params={{ username }} className={`${button} text-center`}>
+          {t('puzzles.backToGames')}
+        </Link>
+      </div>
       {rounds.length > 0 && (
-        <ol className="flex flex-col divide-y divide-stone-200 dark:divide-stone-800">
+        <ol className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-surface px-4 py-1 md:max-h-full md:self-start md:overflow-y-auto">
           {rounds.map((round) => (
             <li key={round.item.puzzleId} className="flex items-start gap-3 py-2 text-sm">
               <span className={`mt-1.5 size-2.5 shrink-0 rounded-sm ${COLORS[round.result]}`} />
@@ -156,7 +174,7 @@ export function SessionSummary({
                     href={`https://lichess.org/training/${round.item.puzzleId}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="truncate text-stone-500 hover:underline"
+                    className="truncate text-muted hover:underline"
                   >
                     {t('puzzles.session.lichess', {
                       themes: lichessThemes(round.item.motifs)
@@ -165,7 +183,7 @@ export function SessionSummary({
                     })}
                   </a>
                 ) : round.item.gameId === null ? (
-                  <span className="truncate text-stone-500">
+                  <span className="truncate text-muted">
                     {t('puzzles.session.chance', { date: shortDate(round.item.playedAt) })}
                   </span>
                 ) : (
@@ -173,7 +191,7 @@ export function SessionSummary({
                     to="/games/$id"
                     params={{ id: round.item.gameId }}
                     search={{ ply: round.item.ply }}
-                    className="truncate text-stone-500 hover:underline"
+                    className="truncate text-muted hover:underline"
                   >
                     {t('puzzles.session.vs', {
                       opponent: round.item.opponent,
@@ -182,7 +200,7 @@ export function SessionSummary({
                   </Link>
                 )}
               </div>
-              <span className="shrink-0 text-stone-500">
+              <span className="shrink-0 text-muted">
                 {round.item.status === 'fixed'
                   ? t('puzzles.session.row.fixed')
                   : round.item.nextDueAt &&
@@ -192,20 +210,6 @@ export function SessionSummary({
           ))}
         </ol>
       )}
-
-      {waits && (
-        <p className="text-sm text-stone-500">
-          {t('puzzles.session.waiting', { review: waiting.review, unseen: waiting.unseen })}
-        </p>
-      )}
-      {more && (
-        <button type="button" className={primaryButton} onClick={onMore}>
-          {t('puzzles.session.more', { count: SESSION_SIZE })}
-        </button>
-      )}
-      <Link to="/u/$username" params={{ username }} className={`${button} text-center`}>
-        {t('puzzles.backToGames')}
-      </Link>
     </section>
   );
 }
