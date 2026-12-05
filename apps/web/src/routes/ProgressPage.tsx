@@ -14,7 +14,9 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/PageHeader.js';
-import { choice } from '../components/ui.js';
+import { Disclosure } from '../components/controls/Disclosure.js';
+import { Select } from '../components/controls/Select.js';
+import { card, eyebrow, heading } from '../components/ui.js';
 import { ApiError } from '../players/api.js';
 import { fetchProgress } from '../progress/api.js';
 import { changeText, formatNumber, OUTCOME_COLORS, seriesLabel } from '../progress/labels.js';
@@ -34,36 +36,26 @@ export function ProgressPage() {
     queryFn: () => fetchProgress(username),
   });
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
-      <PageHeader title={username} />
-      <div className="flex items-baseline gap-3">
-        <h1 className="text-xl font-bold">{t('progress.title')}</h1>
-        <Link
-          to="/u/$username"
-          params={{ username }}
-          className="ml-auto text-sm text-stone-500 underline underline-offset-4"
-        >
-          {t('progress.games')}
-        </Link>
-      </div>
+    <main className="flex min-h-dvh flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
+      <PageHeader title={t('progress.title')} />
       {progress.data ? (
         progress.data.games.length ? (
-          <ProgressContent data={progress.data} />
+          <ProgressContent username={username} data={progress.data} />
         ) : (
-          <p className="text-sm text-stone-500">{t('progress.empty')}</p>
+          <p className="text-sm text-muted">{t('progress.empty')}</p>
         )
       ) : progress.error instanceof ApiError && progress.error.status === 404 ? (
         <p role="alert">{t('player.unknown', { username })}</p>
       ) : progress.error ? (
         <p role="alert">{t('progress.failed')}</p>
       ) : (
-        <p className="text-sm text-stone-500">{t('progress.loading')}</p>
+        <p className="text-sm text-muted">{t('progress.loading')}</p>
       )}
     </main>
   );
 }
 
-function ProgressContent({ data }: { data: ProgressResponse }) {
+function ProgressContent({ username, data }: { username: string; data: ProgressResponse }) {
   const { t, i18n } = useTranslation();
   const series = ratingSeries(data.games);
   const [picked, setPicked] = useState<string | null>(null);
@@ -100,7 +92,28 @@ function ProgressContent({ data }: { data: ProgressResponse }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className={eyebrow}>{username}</p>
+          <h1 className={`${heading} text-2xl md:text-3xl`}>
+            {t('progress.gameCount', { count: games.length })}
+          </h1>
+        </div>
+        {series.length > 1 && current && (
+          <Select
+            label={t('progress.filter')}
+            value={seriesKey(current)}
+            options={series.map((s) => ({
+              value: seriesKey(s),
+              label: `${seriesName(s)} · ${s.points.length}`,
+            }))}
+            onChange={setPicked}
+            className="sm:w-80"
+          />
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Tile
           label={current ? seriesName(current) : t('progress.rating')}
           value={trend ? String(trend.rating) : '—'}
@@ -133,79 +146,83 @@ function ProgressContent({ data }: { data: ProgressResponse }) {
         />
       </div>
 
-      {series.length > 1 && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t('progress.filter')}>
-          {series.map((s) => (
-            <button
-              key={seriesKey(s)}
-              type="button"
-              className={choice}
-              aria-pressed={s === current}
-              onClick={() => setPicked(seriesKey(s))}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
+          {current && (
+            <ChartCard title={t('progress.rating')} aside={seriesName(current)}>
+              <LineChart
+                label={t('progress.charts.rating', { series: seriesName(current) })}
+                line={current.points.map((p) => ({
+                  x: Date.parse(p.at),
+                  y: p.rating,
+                  tip: t('progress.tips.rating', { date: short(p.at), value: p.rating }),
+                }))}
+                format={(v) => String(Math.round(v))}
+                formatX={withYear}
+              />
+            </ChartCard>
+          )}
+
+          {accuracyLine.length > 0 && (
+            <ChartCard
+              title={t('progress.charts.accuracy')}
+              note={t('progress.charts.accuracyNote', { count: ACCURACY_WINDOW })}
             >
-              {seriesName(s)} · {s.points.length}
-            </button>
-          ))}
+              <LineChart
+                label={t('progress.charts.accuracy')}
+                line={accuracyLine}
+                dots={analysed.map((g) => ({ x: Date.parse(g.playedAt), y: g.accuracy!, tip: '' }))}
+                format={(v) => String(Math.round(v))}
+                formatX={withYear}
+              />
+            </ChartCard>
+          )}
+
+          {blunderLine.length > 0 && (
+            <ChartCard
+              title={t('progress.charts.blunders')}
+              note={t('progress.charts.blundersNote', { count: ACCURACY_WINDOW })}
+            >
+              <LineChart
+                label={t('progress.charts.blunders')}
+                line={blunderLine}
+                yFloor={0}
+                format={(v) => num(v, Number.isInteger(v) ? 0 : 1)}
+                formatX={withYear}
+              />
+            </ChartCard>
+          )}
         </div>
-      )}
-
-      {current && (
-        <ChartCard title={t('progress.charts.rating', { series: seriesName(current) })}>
-          <LineChart
-            label={t('progress.charts.rating', { series: seriesName(current) })}
-            line={current.points.map((p) => ({
-              x: Date.parse(p.at),
-              y: p.rating,
-              tip: t('progress.tips.rating', { date: short(p.at), value: p.rating }),
-            }))}
-            format={(v) => String(Math.round(v))}
-            formatX={withYear}
-          />
-        </ChartCard>
-      )}
-
-      {accuracyLine.length > 0 && (
-        <ChartCard
-          title={t('progress.charts.accuracy')}
-          note={t('progress.charts.accuracyNote', { count: ACCURACY_WINDOW })}
-        >
-          <LineChart
-            label={t('progress.charts.accuracy')}
-            line={accuracyLine}
-            dots={analysed.map((g) => ({ x: Date.parse(g.playedAt), y: g.accuracy!, tip: '' }))}
-            format={(v) => String(Math.round(v))}
-            formatX={withYear}
-          />
-        </ChartCard>
-      )}
-
-      {blunderLine.length > 0 && (
-        <ChartCard
-          title={t('progress.charts.blunders')}
-          note={t('progress.charts.blundersNote', { count: ACCURACY_WINDOW })}
-        >
-          <LineChart
-            label={t('progress.charts.blunders')}
-            line={blunderLine}
-            yFloor={0}
-            format={(v) => num(v, Number.isInteger(v) ? 0 : 1)}
-            formatX={withYear}
-          />
-        </ChartCard>
-      )}
-
-      <Openings openings={data.openings} />
-      <GameTable games={games} />
+        <div className="flex min-w-0 flex-col gap-4">
+          <Openings openings={data.openings} />
+          <Link
+            to="/u/$username"
+            params={{ username }}
+            className={`${card} flex-row items-center gap-3 p-4 hover:bg-soft`}
+          >
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-semibold">{t('progress.games')}</span>
+              <span className="text-sm text-muted">
+                {t('progress.gameCount', { count: data.games.length })}
+              </span>
+            </span>
+            <span aria-hidden="true" className="text-muted">
+              →
+            </span>
+          </Link>
+          <GameTable games={games} />
+        </div>
+      </div>
     </>
   );
 }
 
 function Tile({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <div className="flex flex-col gap-0.5 rounded-md border border-stone-300 p-3 dark:border-stone-700">
-      <span className="text-xs text-stone-500">{label}</span>
-      <span className="text-2xl font-semibold tabular-nums">{value}</span>
-      <span className="text-xs text-stone-500">{detail}</span>
+    <div className={`${card} gap-0.5 p-4`}>
+      <span className="text-xs font-semibold text-muted">{label}</span>
+      <span className="text-3xl font-semibold whitespace-nowrap tabular-nums">{value}</span>
+      <span className="text-xs text-muted">{detail}</span>
     </div>
   );
 }
@@ -239,10 +256,9 @@ function Openings({ openings }: { openings: OpeningStats[] }) {
             <li key={`${o.color}|${o.name}`} className="flex flex-col gap-1">
               <div className="flex items-baseline gap-2 text-sm">
                 <span className="min-w-0 flex-1 truncate">
-                  {o.name}{' '}
-                  <span className="text-xs text-stone-500">· {t(`colors.${o.color}`)}</span>
+                  {o.name} <span className="text-xs text-muted">· {t(`colors.${o.color}`)}</span>
                 </span>
-                <span className="shrink-0 text-xs text-stone-500 tabular-nums">
+                <span className="shrink-0 text-xs text-muted tabular-nums">
                   {t('progress.record', record)}
                 </span>
               </div>
@@ -268,13 +284,13 @@ function GameTable({ games }: { games: ProgressGame[] }) {
   const rows = games.slice(-TABLE_GAMES).reverse();
   const cell = 'px-2 py-1 text-right tabular-nums';
   return (
-    <details className="rounded-md border border-stone-300 p-3 text-sm dark:border-stone-700">
-      <summary className="cursor-pointer font-semibold">
-        {t('progress.table.show', { count: rows.length })}
-      </summary>
-      <div className="mt-2 overflow-x-auto">
+    <Disclosure
+      summary={t('progress.table.show', { count: rows.length })}
+      className={`${card} p-4 text-sm`}
+    >
+      <div className="overflow-x-auto">
         <table className="w-full text-xs">
-          <thead className="text-stone-500">
+          <thead className="text-muted">
             <tr>
               <th className="px-2 py-1 text-left font-normal">{t('progress.table.date')}</th>
               <th className="px-2 py-1 text-left font-normal">{t('progress.table.result')}</th>
@@ -285,7 +301,7 @@ function GameTable({ games }: { games: ProgressGame[] }) {
           </thead>
           <tbody>
             {rows.map((g) => (
-              <tr key={g.id} className="border-t border-stone-200 dark:border-stone-800">
+              <tr key={g.id} className="border-t border-line">
                 <td className="px-2 py-1">
                   <Link
                     to="/games/$id"
@@ -310,6 +326,6 @@ function GameTable({ games }: { games: ProgressGame[] }) {
           </tbody>
         </table>
       </div>
-    </details>
+    </Disclosure>
   );
 }

@@ -1383,6 +1383,8 @@
     "title": "Progress",
     "open": "See your progress",
     "games": "Your games",
+    "gameCount_one": "{{count}} game",
+    "gameCount_other": "{{count}} games",
     "loading": "Loading your progress…",
     "failed": "Your progress could not be loaded.",
     "empty": "Import or play games to follow your progress.",

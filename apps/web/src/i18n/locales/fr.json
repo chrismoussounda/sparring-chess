@@ -1383,6 +1383,8 @@
     "title": "Progression",
     "open": "Voir ta progression",
     "games": "Tes parties",
+    "gameCount_one": "{{count}} partie",
+    "gameCount_other": "{{count}} parties",
     "loading": "Chargement de ta progression…",
     "failed": "Impossible de charger ta progression.",
     "empty": "Importe ou joue des parties pour suivre ta progression.",

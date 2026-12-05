@@ -6,6 +6,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
+import { card, heading } from '../components/ui.js';
 import { nearest, niceTicks } from './scale.js';
 
 export interface ChartPoint {
@@ -96,7 +97,7 @@ export function LineChart({ label, line, dots = [], yFloor, format, formatX }: L
           onPointerLeave={() => setActive(null)}
           onKeyDown={step}
           onBlur={() => setActive(null)}
-          className="block touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+          className="block touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           {ticks.map((tick) => (
             <g key={tick}>
@@ -105,7 +106,7 @@ export function LineChart({ label, line, dots = [], yFloor, format, formatX }: L
                 x2={right}
                 y1={y(tick)}
                 y2={y(tick)}
-                stroke="var(--viz-grid)"
+                stroke="var(--line)"
                 strokeWidth={1}
               />
               <text
@@ -113,7 +114,7 @@ export function LineChart({ label, line, dots = [], yFloor, format, formatX }: L
                 y={y(tick)}
                 dy="0.32em"
                 textAnchor="end"
-                className="fill-stone-500 text-[10px] tabular-nums"
+                className="fill-muted text-[10px] tabular-nums"
               >
                 {format(tick)}
               </text>
@@ -125,7 +126,7 @@ export function LineChart({ label, line, dots = [], yFloor, format, formatX }: L
               x={x(v)}
               y={HEIGHT - 6}
               textAnchor={i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'}
-              className="fill-stone-500 text-[10px]"
+              className="fill-muted text-[10px]"
             >
               {formatX(v)}
             </text>
@@ -161,7 +162,7 @@ export function LineChart({ label, line, dots = [], yFloor, format, formatX }: L
                 x2={x(shown.x)}
                 y1={PAD.top}
                 y2={HEIGHT - PAD.bottom}
-                className="stroke-stone-400"
+                className="stroke-muted"
                 strokeWidth={1}
               />
               <circle
@@ -169,7 +170,7 @@ export function LineChart({ label, line, dots = [], yFloor, format, formatX }: L
                 cy={y(shown.y)}
                 r={5}
                 fill="var(--viz-line)"
-                stroke="var(--viz-surface)"
+                stroke="var(--surface)"
                 strokeWidth={2}
               />
             </>
@@ -179,7 +180,7 @@ export function LineChart({ label, line, dots = [], yFloor, format, formatX }: L
       {shown && (
         <div
           role="status"
-          className="pointer-events-none absolute top-0 rounded-md border border-stone-300 bg-white px-2 py-1 text-xs whitespace-nowrap shadow-sm dark:border-stone-700 dark:bg-stone-900"
+          className="pointer-events-none absolute top-0 rounded-lg border border-line bg-surface px-2 py-1 text-xs whitespace-nowrap text-ink shadow-sm"
           style={{
             left: Math.min(Math.max(0, x(shown.x) - 70), Math.max(0, width - 140)),
           }}
@@ -217,7 +218,7 @@ export function Sparkline({ values }: { values: number[] }) {
             cy={y(values.at(-1)!)}
             r={4}
             fill="var(--viz-line)"
-            stroke="var(--viz-surface)"
+            stroke="var(--surface)"
             strokeWidth={2}
           />
         </svg>
@@ -258,17 +259,22 @@ export function SegmentedBar({
 
 export function ChartCard({
   title,
+  aside,
   note,
   children,
 }: {
   title: string;
+  aside?: ReactNode;
   note?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      {note && <p className="text-xs text-stone-500">{note}</p>}
+    <section className={`${card} gap-2 p-5`}>
+      <div className="flex items-baseline gap-3">
+        <h2 className={`${heading} min-w-0 flex-1 text-lg`}>{title}</h2>
+        {aside && <span className="shrink-0 text-sm text-muted">{aside}</span>}
+      </div>
+      {note && <p className="text-xs text-muted">{note}</p>}
       {children}
     </section>
   );
