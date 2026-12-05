@@ -39,7 +39,15 @@ export function redisSessionStore(
     },
     get(id, callback) {
       redis.get(PREFIX + id).then(
-        (raw) => callback(null, raw ? (JSON.parse(raw) as Stored) : null),
+        (raw) => {
+          let session: Stored | null;
+          try {
+            session = raw ? (JSON.parse(raw) as Stored) : null;
+          } catch (err) {
+            return callback(err, null);
+          }
+          callback(null, session);
+        },
         (err: unknown) => callback(err, null),
       );
     },

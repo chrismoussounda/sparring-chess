@@ -5,6 +5,16 @@ import { redisSessionEpochs, redisSessionStore } from './store.js';
 
 const url = process.env.REDIS_URL;
 
+describe('redisSessionStore reading a damaged session', () => {
+  it('answers with the error instead of never answering', async () => {
+    const redis = { get: async () => '{not json' } as unknown as Redis;
+    const store = redisSessionStore(redis, 60_000);
+    const answer = new Promise((resolve) => store.get('broken', (err) => resolve(err)));
+    const silence = new Promise((resolve) => setTimeout(() => resolve('no answer'), 200));
+    expect(await Promise.race([answer, silence])).toBeInstanceOf(SyntaxError);
+  });
+});
+
 describe.skipIf(!url)('redisSessionStore', () => {
   const redis = new Redis(url!, { lazyConnect: true });
   const store = redisSessionStore(redis, 60_000);
