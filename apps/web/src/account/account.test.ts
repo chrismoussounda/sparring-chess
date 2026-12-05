@@ -36,6 +36,13 @@ describe('deviceForAccount', () => {
     expect(deviceForAccount(account([]), null)).toBeNull();
     expect(deviceForAccount(null, null)).toBeNull();
   });
+
+  // The session can end elsewhere: it expires, a password reset or a deletion ends it.
+  it('forgets a device that only had the session once there is no account', () => {
+    expect(deviceForAccount(null, { username: 'mchris105', token: null })).toBeNull();
+    const own = { username: 'other', token: 'abc' };
+    expect(deviceForAccount(null, own)).toBe(own);
+  });
 });
 
 describe('deviceAfterSignOut', () => {

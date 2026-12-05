@@ -3,12 +3,16 @@ import { ApiError } from '../players/api.js';
 import type { Device } from '../players/device.js';
 import type { Provider } from './api.js';
 
-/** The device to keep once the account is known: a fresh browser takes the account's player. */
+/**
+ * The device to keep once the account is known: a fresh browser takes the account's player, and
+ * one that had only the session drops it when the session has ended.
+ */
 export function deviceForAccount(
   account: AccountView | null,
   device: Device | null,
 ): Device | null {
-  if (device || !account?.players[0]) return device;
+  if (!account) return deviceAfterSignOut(device);
+  if (device || !account.players[0]) return device;
   return { username: account.players[0], token: null };
 }
 
