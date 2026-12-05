@@ -1,7 +1,9 @@
 import { pickLanguage, type Language } from '@sparring/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Sheet } from '../components/Sheet.js';
+import { useDesktop } from '../components/useMedia.js';
 import { button, dangerButton, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { getPrefs, setPrefs, usePrefs } from '../prefs.js';
@@ -28,6 +30,7 @@ import {
 } from './recognition.js';
 import { playTone } from './tones.js';
 import { repeatSpeech, speak, stopSpeaking, useSpeaking } from './useSpeech.js';
+import { useMicSlot } from './micSlot.js';
 import { activeVoiceBoard, useActiveVoiceBoard } from './voiceBoard.js';
 
 const recognizer = recognitionCtor();
@@ -67,6 +70,9 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
   const lang = pickLanguage([i18n.language]);
   const prefs = usePrefs();
   const board = useActiveVoiceBoard();
+  const slot = useMicSlot();
+  const desktop = useDesktop();
+  const dock = desktop ? null : slot;
   const san = useSan();
   const [listening, setListening] = useState<Session | null>(null);
   const [paused, setPaused] = useState(false);
@@ -389,10 +395,61 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
 
   if (!prefs.mic) return null;
 
+  const micButton = (
+    <button
+      ref={micRef}
+      type="button"
+      aria-label={
+        handsFree && paused
+          ? t('voice.mic.resumeHandsFree')
+          : handsFreeTurn
+            ? t('voice.mic.pauseHandsFree')
+            : moveListening
+              ? t('voice.mic.stopListening')
+              : t('voice.mic.say')
+      }
+      aria-pressed={moveListening}
+      // Not `disabled`: that would drop a keyboard player's focus after each move.
+      aria-disabled={!usable}
+      onClick={() => {
+        if (usable) tap();
+      }}
+      className={`relative flex items-center justify-center rounded-full bg-ink text-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:opacity-40 aria-pressed:bg-danger aria-pressed:text-white ${dock ? 'size-11' : 'size-14 shadow-lg'}`}
+    >
+      {moveListening && (
+        <span
+          aria-hidden
+          className="absolute inset-0 animate-ping rounded-full bg-danger/40 motion-reduce:hidden"
+        />
+      )}
+      <svg
+        aria-hidden
+        viewBox="0 0 24 24"
+        className="size-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect x="9" y="3" width="6" height="11" rx="3" />
+        <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+      </svg>
+    </button>
+  );
+
   return (
     <>
-      {board && <div aria-hidden className="h-20 md:hidden" />}
-      <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 md:bottom-4 z-45 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2">
+      {dock &&
+        createPortal(
+          // Holds the bar's layout still until the board first lets the player move.
+          board ? micButton : <span aria-hidden className="block size-11" />,
+          dock,
+        )}
+      {board && !dock && <div aria-hidden className="h-20 md:hidden" />}
+      <div
+        className={`fixed left-4 z-45 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 md:bottom-4 ${dock ? 'bottom-[calc(8.75rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'}`}
+      >
         <div aria-live="polite" className="contents">
           {shownChoices && (
             <div
@@ -450,46 +507,7 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
         </div>
         {board && (
           <div className="flex items-center gap-2">
-            <button
-              ref={micRef}
-              type="button"
-              aria-label={
-                handsFree && paused
-                  ? t('voice.mic.resumeHandsFree')
-                  : handsFreeTurn
-                    ? t('voice.mic.pauseHandsFree')
-                    : moveListening
-                      ? t('voice.mic.stopListening')
-                      : t('voice.mic.say')
-              }
-              aria-pressed={moveListening}
-              // Not `disabled`: that would drop a keyboard player's focus after each move.
-              aria-disabled={!usable}
-              onClick={() => {
-                if (usable) tap();
-              }}
-              className="relative flex size-14 items-center justify-center rounded-full bg-ink text-page shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:opacity-40 aria-pressed:bg-danger aria-pressed:text-white"
-            >
-              {moveListening && (
-                <span
-                  aria-hidden
-                  className="absolute inset-0 animate-ping rounded-full bg-danger/40 motion-reduce:hidden"
-                />
-              )}
-              <svg
-                aria-hidden
-                viewBox="0 0 24 24"
-                className="size-6"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-              </svg>
-            </button>
+            {!dock && micButton}
             {(handsFreeTurn || (handsFree && paused)) && (
               <span className="rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-page shadow-lg">
                 {paused ? t('voice.mic.handsFreePaused') : t('voice.mic.handsFreeOn')}

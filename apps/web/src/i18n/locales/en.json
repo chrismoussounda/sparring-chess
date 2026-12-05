@@ -90,7 +90,17 @@
     "showEval": "Show evaluation",
     "hideEval": "Hide evaluation",
     "fromHere": "Play from here",
-    "moves": "Moves"
+    "moves": "Moves",
+    "noMoves": "No moves yet.",
+    "evaluation": "Evaluation bar",
+    "options": "Game options",
+    "bar": {
+      "draw": "Draw",
+      "resign": "Resign",
+      "confirm": "Confirm?",
+      "more": "More",
+      "takeback": "Undo"
+    }
   },
   "board": {
     "title": "Free play"

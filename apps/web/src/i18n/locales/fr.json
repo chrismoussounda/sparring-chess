@@ -90,7 +90,17 @@
     "showEval": "Afficher l’évaluation",
     "hideEval": "Masquer l’évaluation",
     "fromHere": "Jouer à partir d’ici",
-    "moves": "Coups"
+    "moves": "Coups",
+    "noMoves": "Aucun coup pour l’instant.",
+    "evaluation": "Barre d’évaluation",
+    "options": "Options de la partie",
+    "bar": {
+      "draw": "Nulle",
+      "resign": "Abandon",
+      "confirm": "Confirmer ?",
+      "more": "Plus",
+      "takeback": "Reprendre"
+    }
   },
   "board": {
     "title": "Partie libre"
