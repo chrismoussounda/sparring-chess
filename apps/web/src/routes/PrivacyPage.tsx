@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../account/account.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { button, card } from '../components/ui.js';
+import { card, dangerButton, heading } from '../components/ui.js';
 import { deletePlayer } from '../players/api.js';
 import { setDevice, useDevice } from '../players/device.js';
 import { forgetPlan } from '../training/usePlan.js';
@@ -15,20 +15,22 @@ const SECTIONS = ['stored', 'browser', 'others'] as const;
 export function PrivacyPage() {
   const { t } = useTranslation();
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+    <main className="flex min-h-dvh flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('privacy.title')} />
-      <h1 className="text-xl font-bold">{t('privacy.title')}</h1>
-      <p className="text-sm text-stone-600 dark:text-stone-400">{t('privacy.intro')}</p>
-      {SECTIONS.map((section) => (
-        <section key={section} className={card} aria-labelledby={`privacy-${section}`}>
-          <h2 id={`privacy-${section}`} className="font-semibold">
-            {t(`privacy.${section}.title`)}
-          </h2>
-          <p className="text-sm">{t(`privacy.${section}.body`)}</p>
-        </section>
-      ))}
-      <DeleteData />
-      <p className="text-sm text-stone-500">
+      <h1 className={`${heading} text-2xl md:sr-only`}>{t('privacy.title')}</h1>
+      <p className="text-muted lg:text-lg">{t('privacy.intro')}</p>
+      <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+        {SECTIONS.map((section) => (
+          <section key={section} className={card} aria-labelledby={`privacy-${section}`}>
+            <h2 id={`privacy-${section}`} className={heading}>
+              {t(`privacy.${section}.title`)}
+            </h2>
+            <p className="text-sm">{t(`privacy.${section}.body`)}</p>
+          </section>
+        ))}
+        <DeleteData />
+      </div>
+      <p className="text-sm text-muted">
         {t('privacy.questions')}{' '}
         <a href={ISSUES_URL} target="_blank" rel="noreferrer" className="underline">
           {t('privacy.issues')}
@@ -57,20 +59,20 @@ function DeleteData() {
 
   return (
     <section className={card} aria-labelledby="privacy-delete">
-      <h2 id="privacy-delete" className="font-semibold">
+      <h2 id="privacy-delete" className={heading}>
         {t('privacy.delete.title')}
       </h2>
       {username ? (
         <>
           <p className="text-sm">{t('privacy.delete.body')}</p>
           {remove.error && (
-            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            <p className="text-sm text-danger" role="alert">
               {t(errorKey(remove.error, { 403: 'notYours' }))}
             </p>
           )}
           <button
             type="button"
-            className={`${button} self-start text-red-700 dark:text-red-400`}
+            className={`${dangerButton} self-start`}
             disabled={remove.isPending}
             onClick={() =>
               void confirm({
@@ -86,7 +88,7 @@ function DeleteData() {
       ) : (
         <p className="text-sm">{t('privacy.delete.none')}</p>
       )}
-      <p className="text-sm text-stone-600 dark:text-stone-400">
+      <p className="text-sm text-muted">
         {t('privacy.delete.account')}{' '}
         <Link to="/account" className="underline underline-offset-4">
           {t('privacy.delete.accountLink')}
