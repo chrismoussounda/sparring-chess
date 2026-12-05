@@ -2,7 +2,7 @@ import { pickLanguage, type Language } from '@sparring/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
-import { button, primaryButton } from '../components/ui.js';
+import { button, dangerButton, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { getPrefs, setPrefs, usePrefs } from '../prefs.js';
 import { activeAsker, setListeningForQuestion, setQuestionListener, type Ask } from './asker.js';
@@ -398,7 +398,7 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
             <div
               role="group"
               aria-label={t('voice.mic.which')}
-              className="flex w-80 max-w-full flex-col gap-2 rounded-lg border border-stone-300 bg-stone-50 p-3 shadow-lg dark:border-stone-700 dark:bg-stone-900"
+              className="flex w-80 max-w-full flex-col gap-2 rounded-2xl border border-line bg-surface p-3 text-ink shadow-lg"
               onKeyDown={(e) => {
                 if (e.key === 'Escape') closeChoices();
               }}
@@ -426,19 +426,14 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
             <div
               role="group"
               aria-label={t('voice.mic.confirmResign')}
-              className="flex w-80 max-w-full flex-col gap-2 rounded-lg border border-red-300 bg-stone-50 p-3 shadow-lg dark:border-red-800 dark:bg-stone-900"
+              className="flex w-80 max-w-full flex-col gap-2 rounded-2xl border border-danger bg-surface p-3 text-ink shadow-lg"
               onKeyDown={(e) => {
                 if (e.key === 'Escape') closeChoices();
               }}
             >
               <p className="text-sm font-semibold">{t('voice.mic.confirmResign')}</p>
               <div className="flex flex-wrap gap-2">
-                <button
-                  ref={firstChoice}
-                  type="button"
-                  className={`${button} border-red-600 text-red-600 dark:border-red-500 dark:text-red-400`}
-                  onClick={resign}
-                >
+                <button ref={firstChoice} type="button" className={dangerButton} onClick={resign}>
                   {t('voice.mic.resign')}
                 </button>
                 <button type="button" className={button} onClick={closeChoices}>
@@ -448,7 +443,7 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
             </div>
           )}
           {message && !shownChoices && (
-            <p className="w-80 max-w-full rounded-lg bg-stone-900 px-3 py-2 text-sm text-stone-50 shadow-lg dark:bg-stone-100 dark:text-stone-900">
+            <p className="w-80 max-w-full rounded-xl bg-ink px-3 py-2 text-sm text-page shadow-lg">
               {message}
             </p>
           )}
@@ -473,12 +468,12 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
               onClick={() => {
                 if (usable) tap();
               }}
-              className="relative flex size-14 items-center justify-center rounded-full bg-stone-900 text-stone-50 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-disabled:opacity-40 aria-pressed:bg-red-600 dark:bg-stone-100 dark:text-stone-900 dark:aria-pressed:bg-red-500 dark:aria-pressed:text-stone-50"
+              className="relative flex size-14 items-center justify-center rounded-full bg-ink text-page shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:opacity-40 aria-pressed:bg-danger aria-pressed:text-white"
             >
               {moveListening && (
                 <span
                   aria-hidden
-                  className="absolute inset-0 animate-ping rounded-full bg-red-500/40 motion-reduce:hidden"
+                  className="absolute inset-0 animate-ping rounded-full bg-danger/40 motion-reduce:hidden"
                 />
               )}
               <svg
@@ -496,7 +491,7 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
               </svg>
             </button>
             {(handsFreeTurn || (handsFree && paused)) && (
-              <span className="rounded-full bg-stone-900 px-3 py-1.5 text-sm font-medium text-stone-50 shadow-lg dark:bg-stone-100 dark:text-stone-900">
+              <span className="rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-page shadow-lg">
                 {paused ? t('voice.mic.handsFreePaused') : t('voice.mic.handsFreeOn')}
               </span>
             )}
@@ -515,9 +510,9 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
             <Drawer.Overlay className="fixed inset-0 z-50 bg-black/50" />
             <Drawer.Content
               aria-describedby={undefined}
-              className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
+              className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-2xl bg-surface text-ink outline-none"
             >
-              <Drawer.Handle className="mt-3 mb-1 !bg-stone-300 dark:!bg-stone-700" />
+              <Drawer.Handle className="mt-3 mb-1 !bg-line" />
               <div className="flex flex-col gap-4 overflow-y-auto p-5 pt-2">
                 <Drawer.Title className="text-xl font-bold">
                   {t('voice.mic.setupTitle')}
@@ -528,9 +523,7 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
                       {t('voice.mic.localText', { language: t(`voice.mic.languages.${lang}`) })}
                     </p>
                     {setup.failed && (
-                      <p className="text-sm text-red-700 dark:text-red-400">
-                        {t('voice.mic.downloadFailed')}
-                      </p>
+                      <p className="text-sm text-danger">{t('voice.mic.downloadFailed')}</p>
                     )}
                     <button
                       type="button"

@@ -52,14 +52,14 @@ export function RevengePanel({
     const title = t(`${own}.fixed.title`);
     const text = t(`${own}.fixed.text`, { ...past, played: san(result.played) });
     return (
-      <div className={`${card} border-emerald-500 dark:border-emerald-700`} aria-live="polite">
+      <div className={`${card} border-accent`} aria-live="polite">
         <Say
           channel="feedback"
           text={sentences([title, text, result.helped && t('revenge.helped')])}
         />
         <p className="font-semibold">{title}</p>
         <p>{text}</p>
-        {result.helped && <p className="text-stone-500">{t('revenge.helped')}</p>}
+        {result.helped && <p className="text-muted">{t('revenge.helped')}</p>}
       </div>
     );
   }
@@ -74,7 +74,7 @@ export function RevengePanel({
     const ideaText = idea && t(`${own}.repeated.${idea.kind}`, { ...past, idea: idea.name });
     const best = t('revenge.repeated.best', { best: san(target.best) });
     return (
-      <div className={`${card} border-red-400 dark:border-red-700`} aria-live="polite">
+      <div className={`${card} border-danger`} aria-live="polite">
         <Say channel="feedback" text={sentences([title, ideaText, best])} />
         <p className="font-semibold">{title}</p>
         <p>
@@ -109,14 +109,14 @@ export function RevengePanel({
 
   if (pause && !over)
     return (
-      <div className={`${card} border-amber-400 dark:border-amber-600`} aria-live="polite">
+      <div className={`${card} border-warn-ink`} aria-live="polite">
         <Say
           channel="feedback"
           text={sentences([t(`${own}.pause.title`), t(`${own}.pause.text`, past)])}
         />
         <p className="font-semibold">{t(`${own}.pause.title`)}</p>
         <p>{t(`${own}.pause.text`, past)}</p>
-        <p className="text-stone-500">{t('revenge.pause.clock')}</p>
+        <p className="text-muted">{t('revenge.pause.clock')}</p>
         <button
           type="button"
           className="self-start text-sm underline underline-offset-2"
@@ -129,9 +129,9 @@ export function RevengePanel({
 
   if (left !== null && !over)
     return (
-      <div className={`${card} border-stone-300 dark:border-stone-700`}>
+      <div className={card}>
         <p>{t(`${own}.left`, past)}</p>
-        <p className="text-stone-500">{t(`${own}.jumpHint`)}</p>
+        <p className="text-muted">{t(`${own}.jumpHint`)}</p>
         <button type="button" className={primaryButton} onClick={onJump}>
           {t('revenge.jump')}
         </button>
@@ -139,7 +139,7 @@ export function RevengePanel({
     );
 
   return (
-    <p className="text-sm text-stone-500" aria-live="polite">
+    <p className="text-sm text-muted" aria-live="polite">
       {t(over ? `${own}.notReached` : `${own}.steering`, past)}
     </p>
   );
@@ -166,7 +166,7 @@ function MiniBoard({
   })();
   return (
     <figure className="flex flex-col gap-1">
-      <figcaption className="text-xs text-stone-500">{label}</figcaption>
+      <figcaption className="text-xs text-muted">{label}</figcaption>
       <Board
         fen={fen}
         orientation={color}

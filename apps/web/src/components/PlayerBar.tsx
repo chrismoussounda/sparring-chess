@@ -37,18 +37,18 @@ export function PlayerBar({ name, timeAt, running, active, lowTimeMs, onLowTime 
 
   return (
     <div className="flex items-center justify-between gap-2 py-1">
-      <span className={`truncate text-sm ${active ? 'font-semibold' : 'text-stone-500'}`}>
+      <span className={`truncate text-sm font-semibold ${active ? 'text-ink' : 'text-muted'}`}>
         {name}
       </span>
       {time !== undefined && (
         <span
           role="timer"
-          className={`rounded px-2 py-0.5 tabular-nums text-lg tabular-nums ${
+          className={`rounded-lg border px-2 py-0.5 text-base font-semibold tabular-nums ${
             running
               ? low
-                ? 'bg-red-600 text-white'
-                : 'bg-stone-900 text-stone-50 dark:bg-stone-100 dark:text-stone-900'
-              : 'bg-stone-200 text-stone-600 dark:bg-stone-800 dark:text-stone-400'
+                ? 'border-danger bg-danger text-white'
+                : 'border-accent bg-accent text-accent-ink'
+              : 'border-line bg-surface text-muted'
           }`}
         >
           {formatClock(time)}

@@ -89,7 +89,8 @@
     "newGame": "New game",
     "showEval": "Show evaluation",
     "hideEval": "Hide evaluation",
-    "fromHere": "Play from here"
+    "fromHere": "Play from here",
+    "moves": "Moves"
   },
   "board": {
     "title": "Free play"

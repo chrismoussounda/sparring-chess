@@ -59,7 +59,7 @@ export function BlunderCheck({ fen, uci, onPlay, onCancel }: BlunderCheckProps) 
   return (
     <section
       aria-live="polite"
-      className="flex flex-col gap-2 rounded-md border border-sky-400 px-3 py-2 text-sm dark:border-sky-700"
+      className="flex flex-col gap-2 rounded-2xl border border-accent bg-surface px-4 py-3 text-sm"
     >
       <p className="font-semibold">{t('blunderCheck.title', { move })}</p>
       <p>{t('blunderCheck.text')}</p>

@@ -66,10 +66,10 @@ export function CoachPanel({
   return (
     <section
       aria-label={t('coach.title')}
-      className="flex flex-col gap-3 rounded-md border border-sky-300 bg-sky-50 px-3 py-2 dark:border-sky-800 dark:bg-sky-950"
+      className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4"
     >
       <div aria-live="polite" className="flex flex-col gap-1 text-sm">
-        <h2 className="text-sm font-semibold text-sky-800 dark:text-sky-300">
+        <h2 className="text-xs font-semibold tracking-wider text-warn-ink uppercase">
           {shown
             ? t('coach.on', { move: moveLabel(moves, shown.ply!, startFen, san) })
             : t('coach.title')}

@@ -89,7 +89,8 @@
     "newGame": "Nouvelle partie",
     "showEval": "Afficher l’évaluation",
     "hideEval": "Masquer l’évaluation",
-    "fromHere": "Jouer à partir d’ici"
+    "fromHere": "Jouer à partir d’ici",
+    "moves": "Coups"
   },
   "board": {
     "title": "Partie libre"

@@ -25,7 +25,7 @@ export function GameSummary({ reviews, result }: { reviews: MoveReview[]; result
   useSpeak(settled, { channel: 'summary' });
   if (reviews.length === 0) return null;
   return (
-    <p className="rounded-md bg-stone-200 px-3 py-2 text-sm dark:bg-stone-800">
+    <p className="rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink">
       <span className="font-semibold">{headline}</span>
       {counts.map((count) => (
         <span key={count}>

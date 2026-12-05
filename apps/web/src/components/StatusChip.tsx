@@ -2,10 +2,10 @@ import type { MistakeStatus } from '@sparring/shared';
 import { useTranslation } from 'react-i18next';
 
 const STATUS_STYLE: Record<MistakeStatus, string> = {
-  new: 'bg-stone-200 dark:bg-stone-800',
-  repeated: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
-  improving: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-  fixed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  new: 'bg-soft text-soft-ink',
+  repeated: 'bg-danger/15 text-danger',
+  improving: 'bg-warn text-warn-ink',
+  fixed: 'bg-accent text-accent-ink',
 };
 
 export function StatusChip({ status, count }: { status: MistakeStatus; count?: number }) {

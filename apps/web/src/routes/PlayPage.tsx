@@ -30,7 +30,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { PlayerBar } from '../components/PlayerBar.js';
 import { RevengePanel } from '../components/RevengePanel.js';
-import { button, primaryButton } from '../components/ui.js';
+import { button, dangerButton, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
@@ -61,8 +61,7 @@ import { useBlindfold } from '../voice/blindfold.js';
 import type { VoiceCommands } from '../voice/voiceBoard.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
-const localNote =
-  'rounded-md border border-sky-400 px-3 py-2 text-sm text-sky-900 dark:border-sky-700 dark:text-sky-200';
+const localNote = 'rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink';
 
 function opponentPgnName({ personality, rating, imitate }: GameSnapshot): string {
   if (imitate) return `${imitate.displayName} (Maia ${rating})`;
@@ -157,7 +156,7 @@ export function PlayPage() {
       <main className="mx-auto flex min-h-dvh max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
         <PageHeader title={t('play.title')} />
         {restoring ? (
-          <p className="text-sm text-stone-500">{t('game.connecting')}</p>
+          <p className="text-sm text-muted">{t('game.connecting')}</p>
         ) : (
           <>
             {state.connection !== 'open' && state.unreachable && (
@@ -272,10 +271,10 @@ export function PlayPage() {
     openChance?.taken === null &&
     openChance.ply === state.moves.length;
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-2 px-4 py-3">
+    <main className="flex min-h-dvh flex-col gap-2 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
       <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4">
-        <div className="w-full md:max-w-[min(80vh,640px)]">
+      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
+        <div className="w-full md:w-[min(calc(100dvh-9.5rem),calc(100%-22rem))] md:shrink-0">
           {bar(other(orientation))}
           <div className="flex gap-1.5">
             {showEval && (
@@ -313,11 +312,8 @@ export function PlayPage() {
           {bar(orientation)}
         </div>
 
-        <aside className="flex w-full flex-col gap-3 md:w-72">
-          <p
-            className="rounded-md bg-stone-200 px-3 py-2 text-sm dark:bg-stone-800"
-            aria-live="polite"
-          >
+        <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto">
+          <p className="text-xl font-semibold tracking-tight text-ink" aria-live="polite">
             {!state.local && state.connection !== 'open' ? (
               t('game.offline')
             ) : over ? (
@@ -358,9 +354,7 @@ export function PlayPage() {
             />
           )}
           {cue && (
-            <p className="rounded-md border border-amber-400 px-3 py-2 text-sm text-amber-800 dark:border-amber-600 dark:text-amber-300">
-              {t('chances.cue')}
-            </p>
+            <p className="rounded-xl bg-warn px-3 py-2 text-sm text-warn-ink">{t('chances.cue')}</p>
           )}
           {state.revenge?.target && (
             <RevengePanel
@@ -385,12 +379,12 @@ export function PlayPage() {
             />
           )}
           {state.standIn && !over && (
-            <p className="rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-600 dark:border-stone-700 dark:text-stone-300">
+            <p className="rounded-xl border border-line px-3 py-2 text-sm text-muted">
               {t('play.standIn')}
             </p>
           )}
           {errorText && (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm text-danger">
               {errorText}
             </p>
           )}
@@ -418,7 +412,7 @@ export function PlayPage() {
             />
           )}
           {over && hints.used > 0 && (
-            <p className="text-sm text-stone-500">{t('hints.used', { count: hints.used })}</p>
+            <p className="text-sm text-muted">{t('hints.used', { count: hints.used })}</p>
           )}
 
           {selectedReview && (
@@ -426,7 +420,7 @@ export function PlayPage() {
               key={selectedReview.ply}
               suggestions={selectedReview.suggestions}
               played={state.moves[selectedReview.ply - 1]!}
-              className="rounded-md border border-stone-300 px-3 py-2 text-sm dark:border-stone-700"
+              className="rounded-xl border border-line px-3 py-2 text-sm"
             />
           )}
           <CoachPanel
@@ -440,13 +434,19 @@ export function PlayPage() {
             askDisabled={state.local || state.connection !== 'open'}
           />
 
-          <MoveList
-            moves={derived.moves}
-            ply={derived.ply}
-            onSelect={navigate}
-            grades={Object.fromEntries(Object.values(state.reviews).map((r) => [r.ply, r.class]))}
-          />
-          <MoveNavigation ply={derived.ply} last={derived.moves.length} onNavigate={navigate} />
+          <section
+            aria-label={t('play.moves')}
+            className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3 md:min-h-44 md:flex-1"
+          >
+            <MoveList
+              moves={derived.moves}
+              ply={derived.ply}
+              onSelect={navigate}
+              grades={Object.fromEntries(Object.values(state.reviews).map((r) => [r.ply, r.class]))}
+              className="max-h-64 md:max-h-none md:min-h-0 md:flex-1"
+            />
+            <MoveNavigation ply={derived.ply} last={derived.moves.length} onNavigate={navigate} />
+          </section>
 
           {over ? (
             <div className="grid grid-cols-2 gap-2">
@@ -479,7 +479,7 @@ export function PlayPage() {
               </button>
               <button
                 type="button"
-                className={`${button} ${confirmResign ? 'border-red-600 text-red-600' : ''}`}
+                className={`${dangerButton} ${confirmResign ? 'border-danger' : ''}`}
                 onClick={() => {
                   if (!confirmResign) {
                     setConfirmResign(true);
@@ -495,7 +495,7 @@ export function PlayPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 [&>button]:px-2 [&>button]:text-xs">
             {!over && (
               <button type="button" className={button} onClick={askHint} disabled={!canHint}>
                 {hints.level === 0 ? t('hints.button') : t('hints.more')}
