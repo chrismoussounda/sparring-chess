@@ -1,7 +1,7 @@
 import { pickLanguage, type Language } from '@sparring/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Drawer } from 'vaul';
+import { Sheet } from '../components/Sheet.js';
 import { button, dangerButton, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { getPrefs, setPrefs, usePrefs } from '../prefs.js';
@@ -500,57 +500,38 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
         {listening && <span className="sr-only">{t('voice.mic.listening')}</span>}
       </div>
       {setup && (
-        <Drawer.Root
-          open
-          onOpenChange={(open) => {
-            if (!open) cancelSetup();
-          }}
-        >
-          <Drawer.Portal>
-            <Drawer.Overlay className="fixed inset-0 z-50 bg-black/50" />
-            <Drawer.Content
-              aria-describedby={undefined}
-              className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-2xl bg-surface text-ink outline-none"
-            >
-              <Drawer.Handle className="mt-3 mb-1 !bg-line" />
-              <div className="flex flex-col gap-4 overflow-y-auto p-5 pt-2">
-                <Drawer.Title className="text-xl font-bold">
-                  {t('voice.mic.setupTitle')}
-                </Drawer.Title>
-                {setup.download && (
-                  <>
-                    <p className="text-sm">
-                      {t('voice.mic.localText', { language: t(`voice.mic.languages.${lang}`) })}
-                    </p>
-                    {setup.failed && (
-                      <p className="text-sm text-danger">{t('voice.mic.downloadFailed')}</p>
-                    )}
-                    <button
-                      type="button"
-                      className={primaryButton}
-                      disabled={setup.installing}
-                      onClick={() => void download()}
-                    >
-                      {setup.installing ? t('voice.mic.downloading') : t('voice.mic.download')}
-                    </button>
-                  </>
-                )}
-                <p className="text-sm">{t('voice.mic.onlineText')}</p>
-                <button
-                  type="button"
-                  className={setup.download ? button : primaryButton}
-                  disabled={setup.installing}
-                  onClick={allowOnline}
-                >
-                  {t('voice.mic.useOnline')}
-                </button>
-                <button type="button" className={button} onClick={cancelSetup}>
-                  {t('voice.mic.cancel')}
-                </button>
-              </div>
-            </Drawer.Content>
-          </Drawer.Portal>
-        </Drawer.Root>
+        <Sheet title={t('voice.mic.setupTitle')} onClose={cancelSetup}>
+          {setup.download && (
+            <>
+              <p className="text-sm">
+                {t('voice.mic.localText', { language: t(`voice.mic.languages.${lang}`) })}
+              </p>
+              {setup.failed && (
+                <p className="text-sm text-danger">{t('voice.mic.downloadFailed')}</p>
+              )}
+              <button
+                type="button"
+                className={primaryButton}
+                disabled={setup.installing}
+                onClick={() => void download()}
+              >
+                {setup.installing ? t('voice.mic.downloading') : t('voice.mic.download')}
+              </button>
+            </>
+          )}
+          <p className="text-sm">{t('voice.mic.onlineText')}</p>
+          <button
+            type="button"
+            className={setup.download ? button : primaryButton}
+            disabled={setup.installing}
+            onClick={allowOnline}
+          >
+            {t('voice.mic.useOnline')}
+          </button>
+          <button type="button" className={button} onClick={cancelSetup}>
+            {t('voice.mic.cancel')}
+          </button>
+        </Sheet>
       )}
     </>
   );
