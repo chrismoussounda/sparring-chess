@@ -36,7 +36,7 @@ export function PlayerPage() {
   });
 
   return (
-    <main className="flex min-h-dvh flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
+    <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('player.title')} />
       {player.data ? (
         <PlayerContent player={player.data} />

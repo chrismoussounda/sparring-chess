@@ -28,7 +28,7 @@ export function ScoutReportPage() {
   const missing = scout.error instanceof ApiError && [400, 404].includes(scout.error.status);
 
   return (
-    <main className="flex min-h-dvh flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
+    <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('scout.title')} />
       <Link to="/scout" className="self-start text-sm text-muted underline hover:text-ink">
         {t('scout.another')}

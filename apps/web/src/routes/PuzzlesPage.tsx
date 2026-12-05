@@ -131,7 +131,7 @@ export function PuzzlesPage() {
     void queryClient.resetQueries({ queryKey: ['puzzle', 'next'] });
   };
   return (
-    <main className="flex min-h-dvh flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
+    <main className="flex grow flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
       <PageHeader title={t('puzzles.title')} />
       {device && attempts.data && (ended || (nothingDue && done.length > 0)) ? (
         <>

@@ -63,7 +63,7 @@ export function GamePage() {
 
   if (game.data && review) return <GameReview game={game.data} review={review} />;
   return (
-    <main className="flex min-h-dvh flex-col gap-4 px-4 py-4 md:px-8">
+    <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8">
       <PageHeader title={t('review.title')} />
       <p role={game.isPending ? undefined : 'alert'} className="text-muted">
         {game.isPending
@@ -165,7 +165,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   );
 
   return (
-    <main className="flex min-h-dvh flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
+    <main className="flex grow flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
       <PageHeader title={t('review.title')} />
       <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
         <div

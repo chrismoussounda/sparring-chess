@@ -26,7 +26,7 @@ export function VerifyEmailPage() {
   const failed = !token || verify.isError;
 
   return (
-    <main className="flex min-h-dvh flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
+    <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('account.title')} />
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
         <h1 className={`${heading} text-2xl md:text-3xl`}>{t('account.verifyTitle')}</h1>

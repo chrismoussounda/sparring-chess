@@ -524,7 +524,7 @@ function Trainer({
         : 'border-line bg-surface';
 
   return (
-    <main className="flex min-h-dvh flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
+    <main className="flex grow flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
       <PageHeader title={t('endgames.title')} />
       <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
         <div className="w-full md:w-[min(calc(100dvh-7rem),calc(100%-24rem))] md:shrink-0">
