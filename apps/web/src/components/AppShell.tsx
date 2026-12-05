@@ -80,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <Link
           to="/"
-          className={`hidden pb-4 font-serif text-2xl font-semibold text-ink md:block ${rail ? '' : 'px-3'}`}
+          className={`hidden pb-4 text-2xl font-semibold text-ink md:block ${rail ? '' : 'px-3'}`}
         >
           {rail ? 'S' : 'Sparring'}
         </Link>

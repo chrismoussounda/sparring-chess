@@ -65,7 +65,7 @@ function ItemLink({ item, due }: { item: PlanItemView; due: RepertoireDue | null
         <ItemText item={item} />
       </span>
       {target(item) > 1 && (
-        <span className="shrink-0 font-mono text-xs text-muted">
+        <span className="shrink-0 tabular-nums text-xs text-muted">
           {t('plan.progress', { done: item.progress, target: target(item) })}
         </span>
       )}

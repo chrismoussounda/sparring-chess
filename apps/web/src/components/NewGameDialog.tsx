@@ -214,7 +214,7 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
                   />
                   <output
                     aria-hidden
-                    className="shrink-0 text-right font-mono whitespace-nowrap tabular-nums"
+                    className="shrink-0 text-right whitespace-nowrap tabular-nums"
                   >
                     {t('newGame.rating', { rating: settings.rating })}
                   </output>
@@ -420,7 +420,7 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
                       value={settings.start.fen}
                       onChange={(e) => setStart({ kind: 'fen', fen: e.target.value })}
                       aria-invalid={fenInvalid && settings.start.fen !== ''}
-                      className="rounded-md border border-stone-300 bg-transparent px-3 py-2 font-mono text-xs aria-invalid:border-red-500 dark:border-stone-700"
+                      className="rounded-md border border-stone-300 bg-transparent px-3 py-2 tabular-nums text-xs aria-invalid:border-red-500 dark:border-stone-700"
                       spellCheck={false}
                       autoComplete="off"
                     />

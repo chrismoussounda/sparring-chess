@@ -38,10 +38,10 @@ export function PageHeader({ title }: { title: ReactNode }) {
     'grid size-10 place-items-center rounded-xl text-muted hover:bg-soft hover:text-ink';
   return (
     <div className="flex items-center gap-3">
-      <Link to="/" className="font-serif text-xl font-semibold md:hidden">
+      <Link to="/" className="text-xl font-semibold md:hidden">
         Sparring
       </Link>
-      <span className="ml-auto truncate text-sm text-muted md:mr-auto md:ml-0 md:font-serif md:text-2xl md:font-medium md:text-ink">
+      <span className="ml-auto truncate text-sm text-muted md:mr-auto md:ml-0 md:text-2xl md:font-semibold md:text-ink">
         {title}
       </span>
       <button

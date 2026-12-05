@@ -4,8 +4,6 @@
 
 @theme {
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-serif: 'Fraunces Variable', Georgia, serif;
-  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 }
 
 /* Light is the Study direction, dark the Night room one; components read these, never raw palettes. */

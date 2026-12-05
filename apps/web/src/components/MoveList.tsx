@@ -27,7 +27,7 @@ export function MoveList({ moves, ply, onSelect, grades, notes, clocks, troubleB
   for (let i = 0; i < moves.length; i += 2) rows.push(moves.slice(i, i + 2));
 
   return (
-    <ol className="grid max-h-64 grid-cols-[2.5rem_1fr_1fr] overflow-y-auto font-mono text-sm md:max-h-96">
+    <ol className="grid max-h-64 grid-cols-[2.5rem_1fr_1fr] overflow-y-auto tabular-nums text-sm md:max-h-96">
       {rows.map((pair, row) => (
         <li key={row} className="contents">
           <span className="px-2 py-1 text-stone-500">{row + 1}.</span>

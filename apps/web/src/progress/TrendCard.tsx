@@ -32,7 +32,7 @@ export function TrendCard({ username }: { username: string }) {
       </div>
       <div className="flex items-center gap-3">
         <div className="flex shrink-0 flex-col">
-          <span className="font-mono text-3xl font-semibold">{rating}</span>
+          <span className="tabular-nums text-3xl font-semibold">{rating}</span>
           <span className="text-xs text-muted">{changeText(t, change)}</span>
         </div>
         <div className="min-w-0 flex-1">

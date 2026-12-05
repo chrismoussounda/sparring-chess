@@ -367,7 +367,7 @@ function KeyMoments({
                   className="flex w-full flex-col gap-0.5 rounded-md border border-stone-300 px-3 py-2 text-left text-sm aria-[current=step]:border-stone-900 dark:border-stone-700 dark:aria-[current=step]:border-stone-100"
                 >
                   <span className="flex items-center gap-2">
-                    <span className="font-mono font-semibold">
+                    <span className="tabular-nums font-semibold">
                       {moveNumber(m.ply)} {san(review.moves[m.ply - 1]?.san ?? m.uci)}
                       {mark && <span className={`ml-0.5 ${mark.color}`}>{mark.mark}</span>}
                     </span>

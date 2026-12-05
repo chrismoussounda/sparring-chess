@@ -270,7 +270,7 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
         <p className="text-xs text-stone-500">
           {t('drill.progress', { current: lineIndex + 1, total: session.lines.length })}
         </p>
-        <p className="min-h-[1.5rem] font-mono text-sm">
+        <p className="min-h-[1.5rem] tabular-nums text-sm">
           {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
         </p>
         <Say

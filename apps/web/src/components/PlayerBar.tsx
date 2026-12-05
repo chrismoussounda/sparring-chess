@@ -43,7 +43,7 @@ export function PlayerBar({ name, timeAt, running, active, lowTimeMs, onLowTime 
       {time !== undefined && (
         <span
           role="timer"
-          className={`rounded px-2 py-0.5 font-mono text-lg tabular-nums ${
+          className={`rounded px-2 py-0.5 tabular-nums text-lg tabular-nums ${
             running
               ? low
                 ? 'bg-red-600 text-white'

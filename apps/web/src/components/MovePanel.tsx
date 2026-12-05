@@ -71,7 +71,6 @@ function Line({
             <MoveButton
               id={`${id}-${i}`}
               move={move}
-              mono
               label={lineText([move.san], ply, san, i === 0)}
               active={active === i + 1}
               preview={preview}
@@ -356,7 +355,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       </p>
       {board}
       <p className="flex flex-wrap items-baseline gap-x-2">
-        <span className="font-mono font-semibold">
+        <span className="tabular-nums font-semibold">
           {moveNumber(ply)} {san(move.san)}
           {mark && <span className={`ml-0.5 ${mark.color}`}>{mark.mark}</span>}
         </span>

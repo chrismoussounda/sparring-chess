@@ -209,7 +209,7 @@ function Builder({
             <button
               key={i}
               type="button"
-              className={`rounded px-1.5 py-0.5 font-mono hover:bg-stone-200 aria-[current=step]:bg-stone-800 aria-[current=step]:text-stone-50 dark:hover:bg-stone-800 dark:aria-[current=step]:bg-stone-200 dark:aria-[current=step]:text-stone-900 ${i >= ply ? 'text-stone-400' : ''}`}
+              className={`rounded px-1.5 py-0.5 tabular-nums hover:bg-stone-200 aria-[current=step]:bg-stone-800 aria-[current=step]:text-stone-50 dark:hover:bg-stone-800 dark:aria-[current=step]:bg-stone-200 dark:aria-[current=step]:text-stone-900 ${i >= ply ? 'text-stone-400' : ''}`}
               aria-current={i + 1 === ply ? 'step' : undefined}
               onClick={() => setPly(i + 1)}
             >
@@ -321,7 +321,7 @@ function Builder({
                   className="flex-1 rounded px-1 py-1 text-left hover:bg-stone-200 dark:hover:bg-stone-800"
                   onClick={() => play(move.uci)}
                 >
-                  <span className="font-mono">{san(move.san)}</span>{' '}
+                  <span className="tabular-nums">{san(move.san)}</span>{' '}
                   <span className="text-xs text-stone-500">
                     {t(move.own ? 'repertoire.yours' : 'repertoire.theirs')}
                   </span>

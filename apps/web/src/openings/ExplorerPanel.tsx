@@ -119,7 +119,7 @@ export function ExplorerPanel({ fen, color, player, rating, onRating, prepared, 
                     onClick={() => onPlay(move.uci)}
                     className="grid w-full grid-cols-[3.5rem_3rem_1fr] items-center gap-2 rounded px-1 py-1 text-left text-sm hover:bg-stone-200 dark:hover:bg-stone-800"
                   >
-                    <span className="font-mono">
+                    <span className="tabular-nums">
                       {san(move.san)}
                       {prepared.has(move.uci) && (
                         <span

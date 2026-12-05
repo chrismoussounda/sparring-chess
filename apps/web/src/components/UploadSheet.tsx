@@ -69,7 +69,7 @@ export function UploadSheet({ username, onClose }: { username: string; onClose: 
                 value={pgn}
                 rows={6}
                 spellCheck={false}
-                className="rounded-md border border-stone-300 bg-transparent p-2 font-mono text-xs dark:border-stone-700"
+                className="rounded-md border border-stone-300 bg-transparent p-2 tabular-nums text-xs dark:border-stone-700"
                 onChange={(e) => {
                   setPgn(e.target.value);
                   upload.reset();

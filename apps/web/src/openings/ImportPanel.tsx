@@ -89,7 +89,7 @@ export function ImportPanel({ color, onImported }: Props) {
           onChange={(event) => setPgn(event.target.value)}
           rows={4}
           aria-label={t('repertoire.import.pgn')}
-          className="rounded-md border border-stone-300 bg-transparent p-2 font-mono text-xs dark:border-stone-700"
+          className="rounded-md border border-stone-300 bg-transparent p-2 tabular-nums text-xs dark:border-stone-700"
         />
         <button
           type="button"

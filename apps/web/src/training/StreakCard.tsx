@@ -6,7 +6,7 @@ export function StreakCard({ streak }: { streak: StreakView }) {
   return (
     <section className="flex items-center gap-4 rounded-2xl bg-soft px-5 py-3 text-soft-ink">
       <div className="flex flex-col items-center">
-        <span className="font-mono text-3xl font-semibold">{streak.current}</span>
+        <span className="tabular-nums text-3xl font-semibold">{streak.current}</span>
         <span className="text-xs opacity-75">{t('streak.days', { count: streak.current })}</span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">

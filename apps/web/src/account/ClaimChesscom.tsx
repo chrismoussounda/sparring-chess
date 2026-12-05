@@ -98,7 +98,7 @@ export function ClaimChesscom({ owned }: { owned: string[] }) {
       {code && (
         <div className="flex flex-col gap-3 rounded-md bg-stone-100 p-3 dark:bg-stone-900">
           <div className="flex items-center gap-2">
-            <code className="flex-1 font-mono text-lg font-bold" data-testid="chesscom-code">
+            <code className="flex-1 tabular-nums text-lg font-bold" data-testid="chesscom-code">
               {code.view.code}
             </code>
             <button

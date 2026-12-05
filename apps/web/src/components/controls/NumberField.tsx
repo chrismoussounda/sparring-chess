@@ -75,7 +75,7 @@ export function NumberField({
             commit(value + (event.key === 'ArrowUp' ? step : -step));
           }
         }}
-        className="w-full min-w-0 bg-transparent text-center font-mono text-sm text-ink tabular-nums outline-none"
+        className="w-full min-w-0 bg-transparent text-center tabular-nums text-sm text-ink tabular-nums outline-none"
       />
       <button
         type="button"

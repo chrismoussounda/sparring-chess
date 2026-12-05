@@ -236,7 +236,7 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
             </Link>
           ))}
         </div>
-        <p className="min-h-[1.5rem] font-mono text-sm">
+        <p className="min-h-[1.5rem] tabular-nums text-sm">
           {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
         </p>
         <p

@@ -91,7 +91,7 @@ function Suggestion({ goal, onAdd }: { goal: GoalInput; onAdd: (goal: GoalInput)
           inputMode="numeric"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          className={`${field} w-24 py-1 text-right font-mono`}
+          className={`${field} w-24 py-1 text-right tabular-nums`}
         />
       </label>
       <div className="grid grid-cols-2 gap-2">
