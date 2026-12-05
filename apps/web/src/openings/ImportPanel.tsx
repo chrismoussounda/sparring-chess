@@ -5,7 +5,7 @@ import {
 } from '@sparring/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { button, primaryButton } from '../components/ui.js';
+import { button, eyebrow, primaryButton } from '../components/ui.js';
 import { importRepertoire } from './api.js';
 
 interface Props {
@@ -41,16 +41,16 @@ export function ImportPanel({ color, onImported }: Props) {
     <>
       <section
         aria-label={t('repertoire.starters.title')}
-        className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700"
+        className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
       >
-        <h2 className="text-sm font-semibold">{t('repertoire.starters.title')}</h2>
-        <p className="text-xs text-stone-500">{t('repertoire.starters.help')}</p>
+        <h2 className={eyebrow}>{t('repertoire.starters.title')}</h2>
+        <p className="text-xs text-muted">{t('repertoire.starters.help')}</p>
         <ul className="flex flex-col gap-1">
           {starters.map((starter) => (
             <li key={starter.id} className="flex items-center gap-2 text-sm">
               <span className="min-w-0 flex-1">
                 <span className="block">{t(`openings.${starter.id}`)}</span>
-                <span className="text-xs text-stone-500">
+                <span className="text-xs text-muted">
                   {t(`repertoire.starters.against.${starter.against}`)}
                 </span>
               </span>
@@ -80,16 +80,16 @@ export function ImportPanel({ color, onImported }: Props) {
 
       <section
         aria-label={t('repertoire.import.title')}
-        className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700"
+        className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
       >
-        <h2 className="text-sm font-semibold">{t('repertoire.import.title')}</h2>
-        <p className="text-xs text-stone-500">{t('repertoire.import.help')}</p>
+        <h2 className={eyebrow}>{t('repertoire.import.title')}</h2>
+        <p className="text-xs text-muted">{t('repertoire.import.help')}</p>
         <textarea
           value={pgn}
           onChange={(event) => setPgn(event.target.value)}
           rows={4}
           aria-label={t('repertoire.import.pgn')}
-          className="rounded-md border border-stone-300 bg-transparent p-2 tabular-nums text-xs dark:border-stone-700"
+          className="rounded-xl border border-line bg-surface p-2 tabular-nums text-xs text-ink placeholder:text-muted"
         />
         <button
           type="button"

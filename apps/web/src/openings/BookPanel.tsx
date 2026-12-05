@@ -1,6 +1,7 @@
 import type { RepertoireColor } from '@sparring/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { eyebrow } from '../components/ui.js';
 import { fetchBook } from './api.js';
 
 const MAX_OPENINGS = 8;
@@ -16,20 +17,20 @@ export function BookPanel({ color, size }: { color: RepertoireColor; size: numbe
   return (
     <section
       aria-labelledby="book-games-title"
-      className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700"
+      className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
     >
-      <h2 id="book-games-title" className="text-sm font-semibold">
+      <h2 id="book-games-title" className={eyebrow}>
         {t('book.games.title')}
       </h2>
       {openings.length === 0 ? (
-        <p className="text-sm text-stone-500">{t('book.games.none')}</p>
+        <p className="text-sm text-muted">{t('book.games.none')}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {openings.map((opening) => (
             <li key={opening.name} className="flex flex-col text-sm">
               <span className="flex items-baseline gap-2">
                 <span className="min-w-0 flex-1 truncate font-medium">{opening.name}</span>
-                <span className="text-xs text-stone-500">
+                <span className="text-xs text-muted">
                   {t('book.games.count', { count: opening.games })}
                 </span>
               </span>
@@ -40,7 +41,7 @@ export function BookPanel({ color, size }: { color: RepertoireColor; size: numbe
                       move: new Intl.NumberFormat(i18n.language).format(opening.averageMove),
                     })}
               </span>
-              <span className="text-xs text-stone-500">
+              <span className="text-xs text-muted">
                 {SPLIT.filter((kind) => opening[kind] > 0)
                   .map((kind) => t(`book.games.split.${kind}`, { count: opening[kind] }))
                   .join(' · ')}
