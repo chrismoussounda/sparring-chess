@@ -40,6 +40,9 @@ export const createPlayer = async (username: string) =>
 export const fetchPlayer = async (username: string) =>
   (await apiFetch<PlayerView>(`/players/${encodeURIComponent(username)}`))!;
 
+export const deletePlayer = (username: string) =>
+  apiFetch(`/players/${encodeURIComponent(username)}`, { method: 'DELETE' });
+
 export const syncPlayer = (username: string) =>
   apiFetch(`/players/${encodeURIComponent(username)}/sync`, { method: 'POST' });
 

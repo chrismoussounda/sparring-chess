@@ -155,6 +155,9 @@ function HomeFooter() {
         <span className={`size-2 rounded-full ${dotColor[server]}`} aria-hidden="true" />
         {t('server.status', { status: t(`server.${server}`) })}
       </p>
+      <Link to="/privacy" className="text-sm text-stone-500 underline underline-offset-4">
+        {t('privacy.link')}
+      </Link>
     </div>
   );
 }

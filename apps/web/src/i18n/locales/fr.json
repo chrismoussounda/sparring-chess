@@ -1677,7 +1677,36 @@
       "failed": "Un problème est survenu. Réessaie.",
       "keyFormat": "Ce n’est pas une clé d’API Anthropic : elle commence par sk-ant-.",
       "keyRefused": "Anthropic a refusé cette clé. Vérifie-la dans la console, ou crées-en une nouvelle.",
-      "keyUnchecked": "Anthropic ne répond pas : impossible de vérifier la clé. Réessaie dans une minute."
+      "keyUnchecked": "Anthropic ne répond pas : impossible de vérifier la clé. Réessaie dans une minute.",
+      "notYours": "Cet appareil ne peut pas supprimer ce joueur : connecte-toi avec le compte qui le possède, ou utilise l’appareil qui l’a ajouté."
     }
+  },
+  "privacy": {
+    "title": "Confidentialité",
+    "intro": "Sparring est un projet personnel open source, en ligne comme démo. Il ne garde que ce qu’il faut pour t’entraîner, ne vend rien et n’affiche aucune publicité.",
+    "stored": {
+      "title": "Ce que Sparring garde",
+      "body": "Le pseudo chess.com ou Lichess que tu saisis, les parties publiques importées, leur analyse, et tes puzzles, exercices, objectifs et plan d’entraînement. Avec un compte : ton e-mail, une empreinte de ton mot de passe (jamais le mot de passe lui-même), le compte Google ou Lichess que tu associes, et ta propre clé Anthropic si tu en ajoutes une, chiffrée."
+    },
+    "browser": {
+      "title": "Dans ton navigateur",
+      "body": "Le lien entre cet appareil et ton joueur, ainsi que tes réglages, restent dans le stockage du navigateur. Le seul cookie est celui de connexion, posé quand tu te connectes : aucun cookie de suivi ni de publicité."
+    },
+    "others": {
+      "title": "Qui voit quoi",
+      "body": "Les parties viennent des API publiques de chess.com et de Lichess. Quand tu interroges le coach, la position, les coups et ta question partent chez Anthropic, qui rédige la réponse. Les commandes vocales passent par la reconnaissance vocale de ton navigateur, qui peut envoyer le son à l’éditeur du navigateur. Ton adresse IP est gardée peu de temps, pour compter la limite quotidienne du coach et bloquer les abus."
+    },
+    "delete": {
+      "title": "Supprimer tes données",
+      "body": "Cela retire de Sparring les parties importées du joueur, leurs analyses, ses puzzles, exercices, objectifs et son plan. Tes comptes chess.com et Lichess ne sont pas touchés.",
+      "button": "Supprimer les données de {{username}}",
+      "confirm": "Supprimer de Sparring toutes les données de {{username}} ? C’est définitif.",
+      "none": "Aucun joueur sur cet appareil : il n’y a rien à toi à supprimer ici.",
+      "account": "Tes informations de connexion partent avec ton compte :",
+      "accountLink": "aller à ton compte"
+    },
+    "questions": "Une question sur tes données ?",
+    "issues": "Ouvre une issue sur GitHub.",
+    "link": "Confidentialité"
   }
 }

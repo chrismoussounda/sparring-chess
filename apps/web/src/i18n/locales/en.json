@@ -1677,7 +1677,36 @@
       "failed": "Something went wrong. Try again.",
       "keyFormat": "This is not an Anthropic API key: it starts with sk-ant-.",
       "keyRefused": "Anthropic refused this key. Check it in the console, or create a new one.",
-      "keyUnchecked": "Anthropic is not answering, so the key could not be checked. Try again in a minute."
+      "keyUnchecked": "Anthropic is not answering, so the key could not be checked. Try again in a minute.",
+      "notYours": "This device cannot delete this player: sign in with the account that owns it, or use the device that added it."
     }
+  },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "Sparring is a personal open-source project, run as a demo. It keeps only what it needs to train you, sells nothing and shows no ads.",
+    "stored": {
+      "title": "What Sparring keeps",
+      "body": "The chess.com or Lichess username you type, the public games imported from it, their analysis, and your puzzles, drills, goals and training plan. With an account: your email, a hash of your password (never the password itself), the Google or Lichess account you link, and your own Anthropic key if you add one, stored encrypted."
+    },
+    "browser": {
+      "title": "In your browser",
+      "body": "This device's link to your player and your settings stay in the browser's storage. The only cookie is the sign-in cookie, set when you sign in: no tracking or advertising cookies."
+    },
+    "others": {
+      "title": "Who else sees what",
+      "body": "Games come from the public chess.com and Lichess APIs. When you ask the coach, the position, the moves and your question go to Anthropic, which writes the answer. Voice commands use your browser's speech recognition, which may send the audio to the browser's maker. Your IP address is kept for a short time to count the coach's daily limit and stop abuse."
+    },
+    "delete": {
+      "title": "Delete your data",
+      "body": "This removes the player's imported games, analyses, puzzles, drills, goals and plan from Sparring. Your chess.com and Lichess accounts are not touched.",
+      "button": "Delete {{username}}'s data",
+      "confirm": "Delete all of {{username}}'s data from Sparring? This cannot be undone.",
+      "none": "No player on this device, so there is nothing of yours to delete here.",
+      "account": "Your sign-in details are deleted with your account:",
+      "accountLink": "go to your account"
+    },
+    "questions": "A question about your data?",
+    "issues": "Open an issue on GitHub.",
+    "link": "Privacy"
   }
 }
