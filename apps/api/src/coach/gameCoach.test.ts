@@ -201,7 +201,7 @@ describe('GameCoach', () => {
     expect(coach.snapshot()).toMatchObject({ reviews: [], comments: [] });
   });
 
-  it('answers a question, analysing the moves it names', async () => {
+  it('answers a question, analysing the moves it names and the threat of the other side', async () => {
     const lines: string[] = [];
     const engine = fakeEngine();
     const messages: ServerMessage[] = [];
@@ -216,7 +216,11 @@ describe('GameCoach', () => {
       },
     );
     await coach.ask('q1', 'Why not Nc6?', '4k3/8/3p4/4N3/8/8/8/4K3 w - - 0 1', ['Ne5']);
-    expect(lines).toHaveLength(2);
+    expect(lines).toEqual([
+      '4k3/8/3p4/4N3/8/8/8/4K3 w - - 0 1',
+      '4k3/8/3p4/4N3/8/8/8/4K3 b - - 0 1',
+      '4k3/8/2Np4/8/8/8/8/4K3 b - - 1 1',
+    ]);
     expect(messages.at(-1)).toMatchObject({
       type: 'coach.done',
       message: { id: 'q1', ply: null, question: 'Why not Nc6?', source: 'facts' },

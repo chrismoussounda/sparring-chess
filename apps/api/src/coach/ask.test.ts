@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
-import { namedMoves } from './ask.js';
+import { namedMoves, opponentThreat, passedTurn } from './ask.js';
 
 const SHILLING = 'e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+ Be2 Nf3#'.split(' ');
 
@@ -54,5 +54,36 @@ describe('namedMoves', () => {
 
   it('ignores earlier positions when the line does not lead to the position', () => {
     expect(namedMoves(fenAfter(SHILLING), 'What about Bf7?', 'en', ['d4'])).toEqual([]);
+  });
+});
+
+describe('opponentThreat', () => {
+  const scholar = fenAfter(['e4', 'e5', 'Bc4', 'Nc6', 'Qf3']);
+
+  it('passes the turn, and cannot while the side to move is in check', () => {
+    expect(passedTurn(scholar)).toBe(
+      'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 3 4',
+    );
+    expect(passedTurn(fenAfter(['e4', 'f5', 'Qh5+']))).toBeNull();
+  });
+
+  it('reports a mate the other side threatens', () => {
+    const passed = passedTurn(scholar)!;
+    expect(opponentThreat(passed, { moves: ['f3f7'], score: { mate: 1 } }, { cp: -30 })).toEqual({
+      fen: passed,
+      moves: ['Qxf7#'],
+      score: { mate: 1 },
+    });
+  });
+
+  it('ignores a best move that gains little over the current eval', () => {
+    const passed = passedTurn(scholar)!;
+    expect(opponentThreat(passed, { moves: ['f3f7'], score: { cp: 120 } }, { cp: -30 })).toBe(
+      undefined,
+    );
+    expect(opponentThreat(passed, { moves: ['f3f7'], score: { cp: 300 } }, { cp: -30 })).toEqual(
+      expect.objectContaining({ moves: ['Qxf7#'] }),
+    );
+    expect(opponentThreat(passed, undefined, { cp: 0 })).toBeUndefined();
   });
 });
