@@ -1,5 +1,6 @@
 import type { CoachStage, CoachStep, CoachTone, Language } from '@sparring/shared';
 import { API_BASE } from '../api.js';
+import { authHeaders } from '../players/device.js';
 
 export interface AskBody {
   fen: string;
@@ -30,7 +31,9 @@ export async function askCoach(
 ): Promise<string> {
   const response = await fetch(`${API_BASE}/coach/ask`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    // Counts the coach's daily quota for the player rather than the network.
+    headers: { 'content-type': 'application/json', ...authHeaders() },
+    credentials: 'include',
     body: JSON.stringify(body),
     signal,
   });
