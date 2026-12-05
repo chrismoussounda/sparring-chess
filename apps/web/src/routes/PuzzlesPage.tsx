@@ -22,7 +22,7 @@ import { Board } from '../components/board/Board.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SessionStrip, SessionSummary } from '../components/PuzzleSession.js';
-import { button, choice, primaryButton } from '../components/ui.js';
+import { button, chip, primaryButton } from '../components/ui.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { useMoveCheck } from '../engine/useMoveCheck.js';
 import { explanationText } from '../games/explain.js';
@@ -558,8 +558,8 @@ function Trainer({
                 <button
                   key={i}
                   type="button"
-                  aria-pressed={walk.at === i + 1}
-                  className={`${choice} px-2 py-1 text-sm`}
+                  aria-current={walk.at === i + 1 ? 'step' : undefined}
+                  className={chip}
                   onClick={() => setWalk({ ...walk, at: i + 1 })}
                 >
                   {san(sanOf(i === 0 ? walk.base : walk.steps[i - 1]!.fen, step.uci))}

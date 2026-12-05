@@ -25,7 +25,7 @@ import { forcingChips, passTurn, routineSteps, type Chip } from '../thinking/rou
 import { Board } from './board/Board.js';
 import { Say } from '../voice/Say.js';
 import { sentences } from '../voice/spoken.js';
-import { button, choice, primaryButton } from './ui.js';
+import { button, chip as chipButton, primaryButton } from './ui.js';
 
 const DEPTH = 14;
 const MAX_CANDIDATES = 3;
@@ -444,8 +444,8 @@ export function ChipGroup({
           const picked = picks.includes(chip.key);
           // Once checked the pressed colours would hide the marks, so the chip drops them.
           const style = !checked
-            ? choice
-            : `rounded-md border text-sm ${
+            ? chipButton
+            : `rounded-lg border text-sm ${
                 chip.answer
                   ? picked
                     ? 'border-accent font-semibold text-accent'
