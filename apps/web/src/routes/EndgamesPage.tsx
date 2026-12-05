@@ -22,7 +22,8 @@ import { Board } from '../components/board/Board.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { StatusChip } from '../components/StatusChip.js';
-import { button, primaryButton } from '../components/ui.js';
+import { Disclosure } from '../components/controls/Disclosure.js';
+import { button, card, heading, primaryButton } from '../components/ui.js';
 import { fetchEndgames, probeTablebase, recordEndgameAttempt } from '../endgames/api.js';
 import {
   attemptTime,
@@ -82,9 +83,9 @@ export function EndgamesPage() {
 function Loading() {
   const { t } = useTranslation();
   return (
-    <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+    <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('endgames.title')} />
-      <p className="text-sm text-stone-500">{t('endgames.loading')}</p>
+      <p className="text-sm text-muted">{t('endgames.loading')}</p>
     </main>
   );
 }
@@ -105,42 +106,49 @@ function EndgameList({
   const { t } = useTranslation();
   const states = new Map(view?.lessons.map((l) => [l.id, l]));
   return (
-    <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-5 px-4 py-4">
+    <main className="flex flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('endgames.title')} />
-      <p className="text-sm text-stone-600 dark:text-stone-400">{t('endgames.intro')}</p>
-      {failed && <p className="text-sm text-red-600">{t('endgames.failed')}</p>}
+      <h1 className="sr-only">{t('endgames.title')}</h1>
+      <p className="max-w-prose text-sm text-muted">{t('endgames.intro')}</p>
+      {failed && <p className="text-sm text-danger">{t('endgames.failed')}</p>}
       {signedIn && !view && !failed && (
-        <p className="text-sm text-stone-500">{t('endgames.loading')}</p>
+        <p className="text-sm text-muted">{t('endgames.loading')}</p>
       )}
-      {view && view.own.length > 0 && <OwnList own={view.own} />}
-      {ENDGAME_CHAPTERS.map((chapter) => (
-        <section key={chapter} className="flex flex-col gap-2">
-          <h2 className="font-semibold">{t(`endgames.chapters.${chapter}`)}</h2>
-          <ul className="flex flex-col gap-2">
-            {ENDGAME_LESSONS.filter((lesson) => lesson.chapter === chapter).map((lesson) => (
-              <LessonRow key={lesson.id} lesson={lesson} state={states.get(lesson.id)} />
-            ))}
-          </ul>
-        </section>
-      ))}
-      <Link to="/" className={`${button} text-center`}>
-        {t('endgames.home')}
-      </Link>
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
+        {view && view.own.length > 0 && (
+          <div className="lg:order-2">
+            <OwnList own={view.own} />
+          </div>
+        )}
+        <div className="grid gap-4 md:grid-cols-2 lg:order-1">
+          {ENDGAME_CHAPTERS.map((chapter) => (
+            <section key={chapter} className={card}>
+              <h2 className={heading}>{t(`endgames.chapters.${chapter}`)}</h2>
+              <ul className="-mx-2 flex flex-col">
+                {ENDGAME_LESSONS.filter((lesson) => lesson.chapter === chapter).map((lesson) => (
+                  <LessonRow key={lesson.id} lesson={lesson} state={states.get(lesson.id)} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </div>
     </main>
   );
 }
 
-const rowClass =
-  'flex items-center gap-3 rounded-md border border-stone-300 px-3 py-2.5 hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-900';
+const rowClass = 'flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-soft';
+
+const dueChip = 'bg-warn text-warn-ink';
 
 function LessonChip({ state }: { state: EndgameLessonView | undefined }) {
   const { t } = useTranslation();
   if (!state || state.timesSeen === 0) return null;
   const kind = state.due ? 'due' : state.completed ? 'done' : 'tried';
   const style = {
-    due: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-    done: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-    tried: 'bg-stone-200 dark:bg-stone-800',
+    due: dueChip,
+    done: 'bg-accent text-accent-ink',
+    tried: 'bg-soft text-soft-ink',
   }[kind];
   return (
     <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs whitespace-nowrap ${style}`}>
@@ -163,7 +171,7 @@ function LessonRow({
       <Link to="/endgames" search={{ lesson: lesson.id }} className={rowClass}>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm font-medium">{text.title}</span>
-          <span className="text-xs text-stone-500">{text.goal}</span>
+          <span className="text-xs text-muted">{text.goal}</span>
         </span>
         <LessonChip state={state} />
       </Link>
@@ -180,10 +188,10 @@ function OwnList({ own }: { own: OwnEndgameView[] }) {
     if (all) list.current?.querySelectorAll('a')[OWN_SHOWN]?.focus();
   }, [all]);
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="font-semibold">{t('endgames.own')}</h2>
-      <p className="text-sm text-stone-600 dark:text-stone-400">{t('endgames.ownIntro')}</p>
-      <ul ref={list} className="flex flex-col gap-2">
+    <section className={card}>
+      <h2 className={heading}>{t('endgames.own')}</h2>
+      <p className="text-sm text-muted">{t('endgames.ownIntro')}</p>
+      <ul ref={list} className="-mx-2 flex flex-col">
         {(all ? own : own.slice(0, OWN_SHOWN)).map((item) => (
           <li key={item.id}>
             <Link to="/endgames" search={{ own: item.id }} className={rowClass}>
@@ -194,12 +202,14 @@ function OwnList({ own }: { own: OwnEndgameView[] }) {
                     date: shortDate(item.playedAt, i18n.language),
                   })}
                 </span>
-                <span className="text-xs text-stone-500">
+                <span className="text-xs text-muted">
                   {t(`endgames.threw.${item.before}-${item.after}`)}
                 </span>
               </span>
               {item.due ? (
-                <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs whitespace-nowrap text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs whitespace-nowrap ${dueChip}`}
+                >
                   {t('endgames.lessonState.due')}
                 </span>
               ) : (
@@ -310,7 +320,6 @@ function Trainer({
   const [wrong, setWrong] = useState<Wrong | null>(null);
   const [hintMove, setHintMove] = useState<string | null>(null);
   const [hints, setHints] = useState(0);
-  const [showMethod, setShowMethod] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [result, setResult] = useState<EndgameAttemptResult | null>(null);
   const [recordFailed, setRecordFailed] = useState(false);
@@ -509,130 +518,124 @@ function Trainer({
 
   const tone =
     phase === 'wrong' || phase === 'error'
-      ? 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950'
+      ? 'border-danger/40 bg-danger/10'
       : phase === 'done'
-        ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950'
-        : 'border-stone-300 dark:border-stone-700';
+        ? 'border-accent/50 bg-accent/10'
+        : 'border-line bg-surface';
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
-      <div className="flex w-full flex-col gap-3 md:max-w-[min(80vh,640px)]">
-        <div className="md:hidden">
-          <PageHeader title={t('endgames.title')} />
-        </div>
-        <div className="relative">
-          <Board
-            fen={fen}
-            orientation={player}
-            turn={sideOf(chess.turn())}
-            movable={phase === 'player' ? player : undefined}
-            voiceCommands={{
-              hint: phase === 'player' && hints < MAX_HINTS && hintMove === null ? hint : undefined,
-              takeback: phase === 'wrong' ? takeBack : undefined,
-            }}
-            dests={legalDests(chess)}
-            lastMove={lastMove}
-            check={chess.inCheck()}
-            shapes={
-              hintMove
-                ? [
-                    {
-                      orig: hintMove.slice(0, 2) as never,
-                      dest: hintMove.slice(2, 4) as never,
-                      brush: 'green',
-                    },
-                  ]
-                : []
-            }
-            onMove={onMove}
-          />
-          {promotion && (
-            <PromotionDialog
-              color={player}
-              onPick={(piece: PromotionPiece) => {
-                play(promotion.from + promotion.to + piece);
-                setPromotion(null);
+    <main className="flex min-h-dvh flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
+      <PageHeader title={t('endgames.title')} />
+      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
+        <div className="w-full md:w-[min(calc(100dvh-7rem),calc(100%-24rem))] md:shrink-0">
+          <div className="relative">
+            <Board
+              fen={fen}
+              orientation={player}
+              turn={sideOf(chess.turn())}
+              movable={phase === 'player' ? player : undefined}
+              voiceCommands={{
+                hint:
+                  phase === 'player' && hints < MAX_HINTS && hintMove === null ? hint : undefined,
+                takeback: phase === 'wrong' ? takeBack : undefined,
               }}
-              onCancel={() => setPromotion(null)}
+              dests={legalDests(chess)}
+              lastMove={lastMove}
+              check={chess.inCheck()}
+              shapes={
+                hintMove
+                  ? [
+                      {
+                        orig: hintMove.slice(0, 2) as never,
+                        dest: hintMove.slice(2, 4) as never,
+                        brush: 'green',
+                      },
+                    ]
+                  : []
+              }
+              onMove={onMove}
             />
+            {promotion && (
+              <PromotionDialog
+                color={player}
+                onPick={(piece: PromotionPiece) => {
+                  play(promotion.from + promotion.to + piece);
+                  setPromotion(null);
+                }}
+                onCancel={() => setPromotion(null)}
+              />
+            )}
+          </div>
+        </div>
+        <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
+          <div>
+            <h1 className={`${heading} text-2xl`}>{title}</h1>
+            <p className="text-sm text-muted">{t(`endgames.youPlay.${player}`)}</p>
+          </div>
+          <p aria-live="polite" className={`rounded-2xl border px-4 py-3 text-sm ${tone}`}>
+            {message}
+          </p>
+          {phase === 'done' && inGame && <p className="text-sm">{inGame}</p>}
+          {result && (
+            <p className="text-sm text-muted">
+              {new Date(result.nextDueAt).toDateString() === new Date().toDateString()
+                ? t('endgames.nextReviewToday')
+                : t('endgames.nextReview', {
+                    date: new Date(result.nextDueAt).toLocaleDateString(i18n.language, {
+                      day: 'numeric',
+                      month: 'long',
+                    }),
+                  })}
+            </p>
           )}
-        </div>
-      </div>
-      <aside className="flex w-full flex-col gap-3 md:w-80">
-        <div className="hidden md:block">
-          <PageHeader title={t('endgames.title')} />
-        </div>
-        <div>
-          <h1 className="font-semibold">{title}</h1>
-          <p className="text-sm text-stone-600 dark:text-stone-400">
-            {t(`endgames.youPlay.${player}`)}
-          </p>
-        </div>
-        <p aria-live="polite" className={`rounded-md border px-3 py-2 text-sm ${tone}`}>
-          {message}
-        </p>
-        {phase === 'done' && inGame && <p className="text-sm">{inGame}</p>}
-        {result && (
-          <p className="text-sm text-stone-600 dark:text-stone-400">
-            {new Date(result.nextDueAt).toDateString() === new Date().toDateString()
-              ? t('endgames.nextReviewToday')
-              : t('endgames.nextReview', {
-                  date: new Date(result.nextDueAt).toLocaleDateString(i18n.language, {
-                    day: 'numeric',
-                    month: 'long',
-                  }),
-                })}
-          </p>
-        )}
-        {recordFailed && <p className="text-sm text-red-600">{t('endgames.saveFailed')}</p>}
-        {method && (
-          <details
-            open={showMethod}
-            onToggle={(event) => setShowMethod(event.currentTarget.open)}
-            className="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm dark:border-sky-800 dark:bg-sky-950"
-          >
-            <summary className="cursor-pointer font-medium">{t('endgames.method')}</summary>
-            <p className="mt-1">{method}</p>
-          </details>
-        )}
-        {phase === 'player' && (
-          <button
-            type="button"
-            className={button}
-            disabled={hints >= MAX_HINTS || hintMove !== null}
-            onClick={hint}
-          >
-            {t('endgames.hint')}
-          </button>
-        )}
-        {phase === 'error' && (
-          <button type="button" className={primaryButton} onClick={() => retry.run()}>
-            {t('endgames.retry')}
-          </button>
-        )}
-        {phase === 'wrong' && (
-          <button type="button" className={primaryButton} onClick={takeBack}>
-            {t('endgames.takeBack')}
-          </button>
-        )}
-        {(phase === 'wrong' || phase === 'done') && (
-          <button
-            type="button"
-            className={phase === 'done' && !next ? primaryButton : button}
-            onClick={restart}
-          >
-            {t('endgames.again')}
-          </button>
-        )}
-        {phase === 'done' && next && (
-          <Link to="/endgames" search={next} className={`${primaryButton} text-center`}>
-            {t('endgames.next')}
+          {recordFailed && <p className="text-sm text-danger">{t('endgames.saveFailed')}</p>}
+          {method && (
+            <Disclosure
+              summary={t('endgames.method')}
+              className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm"
+            >
+              <p className="mt-2 text-ink">{method}</p>
+            </Disclosure>
+          )}
+          {phase === 'player' && (
+            <button
+              type="button"
+              className={button}
+              disabled={hints >= MAX_HINTS || hintMove !== null}
+              onClick={hint}
+            >
+              {t('endgames.hint')}
+            </button>
+          )}
+          {phase === 'error' && (
+            <button type="button" className={primaryButton} onClick={() => retry.run()}>
+              {t('endgames.retry')}
+            </button>
+          )}
+          {phase === 'wrong' && (
+            <button type="button" className={primaryButton} onClick={takeBack}>
+              {t('endgames.takeBack')}
+            </button>
+          )}
+          {(phase === 'wrong' || phase === 'done') && (
+            <button
+              type="button"
+              className={phase === 'done' && !next ? primaryButton : button}
+              onClick={restart}
+            >
+              {t('endgames.again')}
+            </button>
+          )}
+          {phase === 'done' && next && (
+            <Link to="/endgames" search={next} className={`${primaryButton} text-center`}>
+              {t('endgames.next')}
+            </Link>
+          )}
+          <Link to="/endgames" className={`${button} text-center`}>
+            {t('endgames.all')}
           </Link>
-        )}
-        <Link to="/endgames" className={`${button} text-center`}>
-          {t('endgames.all')}
-        </Link>
-      </aside>
+        </aside>
+      </div>
     </main>
   );
 }

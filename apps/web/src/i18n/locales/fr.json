@@ -1437,7 +1437,6 @@
     "intro": "Joue les finales essentielles contre une défense qui ne se trompe jamais : les tables de finales connaissent le résultat de chaque coup.",
     "loading": "Chargement de tes finales…",
     "failed": "Impossible de charger tes finales.",
-    "home": "Accueil",
     "own": "Tirées de tes parties",
     "ownIntro": "Des positions où ton coup a laissé filer un gain ou une nulle. Rejoue-les jusqu’à garder le résultat.",
     "ownItem": "Contre {{opponent}}, {{date}}",

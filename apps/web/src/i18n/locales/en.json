@@ -1437,7 +1437,6 @@
     "intro": "Play the key endgames against a defender who never errs: the endgame tablebase knows the result of every move.",
     "loading": "Loading your endgames…",
     "failed": "Could not load your endgames.",
-    "home": "Home",
     "own": "From your games",
     "ownIntro": "Positions where your move threw away a win or a draw. Play them again until you keep the result.",
     "ownItem": "Against {{opponent}}, {{date}}",
