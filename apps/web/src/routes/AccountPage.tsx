@@ -5,6 +5,7 @@ import { AccountDetails } from '../account/AccountDetails.js';
 import { AuthForms } from '../account/AuthForms.js';
 import { useAccount } from '../account/useAccount.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { eyebrow, heading } from '../components/ui.js';
 
 export function AccountPage() {
   const { t } = useTranslation();
@@ -13,12 +14,21 @@ export function AccountPage() {
   const notice = oauthNotice(search);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+    <main className="flex min-h-dvh flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('account.title')} />
-      <h1 className="text-xl font-bold">{t('account.title')}</h1>
+      {account ? (
+        <div className="min-w-0">
+          <p className={eyebrow}>{t('account.title')}</p>
+          <h1 className={`${heading} text-xl break-all md:text-3xl`}>
+            {account.email ?? account.players[0] ?? t('account.title')}
+          </h1>
+        </div>
+      ) : (
+        <h1 className="sr-only">{t('account.title')}</h1>
+      )}
       {notice && (
         <p
-          className={`rounded-md p-3 text-sm ${notice.ok ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300'}`}
+          className={`rounded-xl p-3 text-sm ${notice.ok ? 'bg-soft text-soft-ink' : 'border border-line bg-surface text-danger'}`}
           role={notice.ok ? 'status' : 'alert'}
         >
           {t(notice.key, { provider: PROVIDER_NAMES[notice.provider] })}
@@ -29,13 +39,18 @@ export function AccountPage() {
       ) : account === null ? (
         <AuthForms />
       ) : failed ? (
-        <p className="text-sm text-red-600 dark:text-red-400">{t('account.errors.failed')}</p>
+        <p className="text-sm text-danger">{t('account.errors.failed')}</p>
       ) : (
-        <p className="text-sm text-stone-500">{t('account.loading')}</p>
+        <p className="text-sm text-muted">{t('account.loading')}</p>
       )}
-      <Link to="/" className="self-center text-sm underline underline-offset-4">
-        {t('account.home')}
-      </Link>
+      <nav className="flex gap-4 text-sm text-muted">
+        <Link to="/" className="underline underline-offset-4 hover:text-ink">
+          {t('account.home')}
+        </Link>
+        <Link to="/privacy" className="underline underline-offset-4 hover:text-ink">
+          {t('privacy.link')}
+        </Link>
+      </nav>
     </main>
   );
 }

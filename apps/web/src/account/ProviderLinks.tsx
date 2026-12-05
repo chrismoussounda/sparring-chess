@@ -27,14 +27,12 @@ export function ProviderLinks({ signedIn, account }: { signedIn: boolean; accoun
   return (
     <div className="flex flex-col gap-2">
       {!signedIn && (
-        <p className="text-center text-xs text-stone-500" aria-hidden>
+        <p className="text-center text-xs text-muted" aria-hidden>
           {t('account.or')}
         </p>
       )}
       {waiting.length > 0 && (
-        <p className="text-sm text-stone-500">
-          {t('account.linkAfterVerify', { providers: names })}
-        </p>
+        <p className="text-sm text-muted">{t('account.linkAfterVerify', { providers: names })}</p>
       )}
       {providers.data.map((provider) =>
         waiting.includes(provider) ? null : signedIn && linked(provider) ? (

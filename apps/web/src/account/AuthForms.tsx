@@ -2,7 +2,8 @@ import { PASSWORD_MIN } from '@sparring/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { choice, field, primaryButton } from '../components/ui.js';
+import { Segmented } from '../components/controls/Segmented.js';
+import { card, field, primaryButton } from '../components/ui.js';
 import { errorKey, SIGN_IN_ERRORS, SIGN_UP_ERRORS } from './account.js';
 import { requestReset, signIn, signUp } from './api.js';
 import { ProviderLinks } from './ProviderLinks.js';
@@ -14,29 +15,27 @@ export function AuthForms() {
   const { t } = useTranslation();
   const [mode, setMode] = useState<Mode>('signIn');
   return (
-    <div className="flex flex-col gap-5">
-      <p className="text-sm text-stone-600 dark:text-stone-400">{t('account.intro')}</p>
-      {mode === 'forgot' ? (
-        <ForgotForm onBack={() => setMode('signIn')} />
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('account.title')}>
-            {(['signIn', 'signUp'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={choice}
-                aria-pressed={mode === m}
-                onClick={() => setMode(m)}
-              >
-                {t(`account.${m}`)}
-              </button>
-            ))}
-          </div>
-          <PasswordForm key={mode} mode={mode} onForgot={() => setMode('forgot')} />
-          <ProviderLinks signedIn={false} />
-        </>
-      )}
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
+      <p className="text-muted lg:text-lg">{t('account.intro')}</p>
+      <div className={`${card} gap-5 p-5`}>
+        {mode === 'forgot' ? (
+          <ForgotForm onBack={() => setMode('signIn')} />
+        ) : (
+          <>
+            <Segmented
+              label={t('account.title')}
+              value={mode}
+              options={(['signIn', 'signUp'] as const).map((m) => ({
+                value: m,
+                label: t(`account.${m}`),
+              }))}
+              onChange={setMode}
+            />
+            <PasswordForm key={mode} mode={mode} onForgot={() => setMode('forgot')} />
+            <ProviderLinks signedIn={false} />
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -92,9 +91,9 @@ function PasswordForm({ mode, onForgot }: { mode: 'signIn' | 'signUp'; onForgot:
         aria-describedby={`${id}-help`}
         className={field}
       />
-      <p id={`${id}-help`} className="text-sm text-stone-500" role={error ? 'alert' : undefined}>
+      <p id={`${id}-help`} className="text-sm text-muted" role={error ? 'alert' : undefined}>
         {error ? (
-          <span className="text-red-600 dark:text-red-400">{t(error)}</span>
+          <span className="text-danger">{t(error)}</span>
         ) : mode === 'signUp' ? (
           t('account.passwordHelp', { count: PASSWORD_MIN })
         ) : null}
@@ -105,7 +104,7 @@ function PasswordForm({ mode, onForgot }: { mode: 'signIn' | 'signUp'; onForgot:
       {mode === 'signIn' && (
         <button
           type="button"
-          className="self-center text-sm text-stone-500 underline underline-offset-4"
+          className="self-center text-sm text-muted underline underline-offset-4 hover:text-ink"
           onClick={onForgot}
         >
           {t('account.forgot')}
@@ -128,8 +127,8 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
         send.mutate();
       }}
     >
-      <h2 className="font-semibold">{t('account.forgotTitle')}</h2>
-      <p className="text-sm text-stone-600 dark:text-stone-400">{t('account.forgotHelp')}</p>
+      <h2 className="text-lg font-semibold tracking-tight">{t('account.forgotTitle')}</h2>
+      <p className="text-sm text-muted">{t('account.forgotHelp')}</p>
       <label className="text-sm font-semibold" htmlFor={`${id}-email`}>
         {t('account.email')}
       </label>
@@ -152,7 +151,7 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
       </button>
       <button
         type="button"
-        className="self-center text-sm text-stone-500 underline underline-offset-4"
+        className="self-center text-sm text-muted underline underline-offset-4 hover:text-ink"
         onClick={onBack}
       >
         {t('account.backToSignIn')}

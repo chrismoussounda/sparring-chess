@@ -78,25 +78,17 @@ export function ClaimChesscom({ owned }: { owned: string[] }) {
             {t('account.claim.ask')}
           </button>
         </div>
-        <p
-          id={`${id}-help`}
-          className="text-sm text-stone-500"
-          role={askError ? 'alert' : undefined}
-        >
-          {askError ? (
-            <span className="text-red-600 dark:text-red-400">{t(askError)}</span>
-          ) : (
-            t('account.claim.help')
-          )}
+        <p id={`${id}-help`} className="text-sm text-muted" role={askError ? 'alert' : undefined}>
+          {askError ? <span className="text-danger">{t(askError)}</span> : t('account.claim.help')}
         </p>
       </form>
       {claimed && (
-        <p className="text-sm text-emerald-700 dark:text-emerald-400" role="status">
+        <p className="text-sm text-accent" role="status">
           {t('account.claim.done', { username: claimed })}
         </p>
       )}
       {code && (
-        <div className="flex flex-col gap-3 rounded-md bg-stone-100 p-3 dark:bg-stone-900">
+        <div className="flex flex-col gap-3 rounded-xl bg-soft p-3">
           <div className="flex items-center gap-2">
             <code className="flex-1 tabular-nums text-lg font-bold" data-testid="chesscom-code">
               {code.view.code}
@@ -125,9 +117,9 @@ export function ClaimChesscom({ owned }: { owned: string[] }) {
             <li>{t('account.claim.step2')}</li>
             <li>{t('account.claim.step3')}</li>
           </ol>
-          <p className="text-xs text-stone-500">{t('account.claim.expires', { time: expires })}</p>
+          <p className="text-xs text-muted">{t('account.claim.expires', { time: expires })}</p>
           {check.error && (
-            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            <p className="text-sm text-danger" role="alert">
               {t(errorKey(check.error, CLAIM_ERRORS))}
             </p>
           )}
