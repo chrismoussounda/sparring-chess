@@ -44,7 +44,7 @@ export function errorKey(error: unknown, keys: ErrorKeys): string {
   return `account.errors.${keys[status] ?? (status === 429 ? 'busy' : 'failed')}`;
 }
 
-const OAUTH_ERRORS = ['expired', 'cancelled', 'failed', 'taken'] as const;
+const OAUTH_ERRORS = ['expired', 'cancelled', 'failed', 'taken', 'unverified'] as const;
 export const PROVIDER_NAMES: Record<Provider, string> = { google: 'Google', lichess: 'Lichess' };
 const PROVIDERS: readonly string[] = Object.keys(PROVIDER_NAMES);
 

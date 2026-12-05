@@ -45,6 +45,18 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       const account = byId(accountId);
       if (account) account.emailVerifiedAt ??= new Date(0);
     },
+    async takeOver(accountId) {
+      const account = byId(accountId);
+      if (account && !account.emailVerifiedAt) {
+        Object.assign(account, {
+          emailVerifiedAt: new Date(0),
+          googleSub: null,
+          lichessId: null,
+          coachKey: null,
+          coachKeyHint: null,
+        });
+      }
+    },
     async addEmailToken(accountId, kind, tokenHash, expiresAt) {
       tokens.set(tokenHash, { accountId, kind, expiresAt });
     },

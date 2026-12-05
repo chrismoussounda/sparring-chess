@@ -1,7 +1,7 @@
 import type { AccountView } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
 import { SESSION_COOKIE } from './sessions.js';
-import { cookieOf, setup, signUp, WEB, type App } from './testing.js';
+import { cookieOf, post, setup, signUp, tokenIn, WEB, type App } from './testing.js';
 
 const withCookie = (cookie?: string) => (cookie ? { cookies: { [SESSION_COOKIE]: cookie } } : {});
 
@@ -85,13 +85,14 @@ describe('sign in with a provider', () => {
   });
 
   it('links the provider to the signed-in account, unless another account has it', async () => {
-    const { app, identities } = await setup();
+    const { app, identities, mails } = await setup();
     identities.set('ann', { subject: 'annlichess', email: null });
     identities.set('bob', { subject: 'boblichess', email: null });
     const bob = await start(app);
     await callback(app, { state: bob.state, code: 'bob' }, bob.cookie);
 
     const { cookie } = await signUp(app);
+    await post(app, '/account/verify', { token: tokenIn(mails[0]!) });
     const link = await start(app, cookie);
     expect(landing(await callback(app, { state: link.state, code: 'ann' }, link.cookie))).toEqual({
       linked: 'lichess',
@@ -103,6 +104,25 @@ describe('sign in with a provider', () => {
       { provider: 'lichess', error: 'taken' },
     );
     expect((await me(app, cookie)).lichess).toBe('annlichess');
+  });
+
+  // Anyone can sign up with someone else's email: a provider linked before the address is proven
+  // would stay a way back in after its owner resets the password.
+  it('links a provider only once the email is verified', async () => {
+    const { app, identities, mails } = await setup();
+    identities.set('eve', { subject: 'evelichess', email: null });
+    const { cookie } = await signUp(app);
+    const early = await start(app, cookie);
+    expect(landing(await callback(app, { state: early.state, code: 'eve' }, early.cookie))).toEqual(
+      { provider: 'lichess', error: 'unverified' },
+    );
+    expect((await me(app, cookie)).lichess).toBeNull();
+
+    await post(app, '/account/verify', { token: tokenIn(mails[0]!) });
+    const later = await start(app, cookie);
+    expect(landing(await callback(app, { state: later.state, code: 'eve' }, later.cookie))).toEqual(
+      { linked: 'lichess' },
+    );
   });
 
   it('lists the providers it can sign in with', async () => {

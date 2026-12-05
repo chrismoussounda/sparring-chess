@@ -1669,7 +1669,8 @@
       "expired": "The {{provider}} sign-in took too long. Try again.",
       "cancelled": "The {{provider}} sign-in was cancelled.",
       "failed": "{{provider}} did not let us sign you in. Try again in a moment.",
-      "taken": "This {{provider}} account is already linked to another Sparring account."
+      "taken": "This {{provider}} account is already linked to another Sparring account.",
+      "unverified": "Confirm your email first, then link {{provider}}."
     },
     "coachKey": {
       "title": "Your own Anthropic key",

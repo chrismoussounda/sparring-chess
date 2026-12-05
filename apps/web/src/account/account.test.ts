@@ -72,6 +72,10 @@ describe('provider callback', () => {
       provider: 'lichess',
       error: 'cancelled',
     });
+    expect(parseAccountSearch({ provider: 'google', error: 'unverified' })).toEqual({
+      provider: 'google',
+      error: 'unverified',
+    });
     expect(parseAccountSearch({ provider: 'lichess', error: 'boom' })).toEqual({});
     expect(parseAccountSearch({ error: 'taken' })).toEqual({});
   });

@@ -23,6 +23,7 @@ export interface AccountDeps {
     | 'byId'
     | 'setPassword'
     | 'markEmailVerified'
+    | 'takeOver'
     | 'addEmailToken'
     | 'takeEmailToken'
     | 'players'
@@ -147,8 +148,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     const accountId = await accounts.takeEmailToken(hashToken(body.data.token), 'reset');
     if (!accountId) return reply.code(400).send({ error: 'invalid or expired link' });
     await accounts.setPassword(accountId, await passwords.hash(body.data.password));
-    // The link reached the inbox, which proves the address too.
-    await accounts.markEmailVerified(accountId);
+    await accounts.takeOver(accountId);
     await restartSessions(request, accountId);
     return reply.code(204).send();
   });

@@ -1669,7 +1669,8 @@
       "expired": "La connexion avec {{provider}} a pris trop de temps. Réessaie.",
       "cancelled": "La connexion avec {{provider}} a été annulée.",
       "failed": "{{provider}} n’a pas pu te connecter. Réessaie dans un instant.",
-      "taken": "Ce compte {{provider}} est déjà associé à un autre compte Sparring."
+      "taken": "Ce compte {{provider}} est déjà associé à un autre compte Sparring.",
+      "unverified": "Confirme d’abord ton e-mail, puis associe {{provider}}."
     },
     "coachKey": {
       "title": "Ta propre clé Anthropic",

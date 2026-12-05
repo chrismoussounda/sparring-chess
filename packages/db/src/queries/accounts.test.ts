@@ -107,4 +107,20 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       await repo.setCoachKey(ann.id, null, 'AbCd');
       expect(await repo.byId(ann.id)).toMatchObject({ coachKey: null, coachKeyHint: null });
     }));
+
+  it('takes an unverified account over for the inbox, dropping what was linked before', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const eve = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      await repo.link(eve.id, 'lichess', 'eve');
+      await repo.setCoachKey(eve.id, 'v1.sealed', 'AbCd');
+      await repo.takeOver(eve.id);
+      const ann = (await repo.byId(eve.id))!;
+      expect(ann).toMatchObject({ lichessId: null, coachKey: null, coachKeyHint: null });
+      expect(ann.emailVerifiedAt).not.toBeNull();
+
+      await repo.link(ann.id, 'lichess', 'ann');
+      await repo.takeOver(ann.id);
+      expect((await repo.byId(ann.id))?.lichessId).toBe('ann');
+    }));
 });

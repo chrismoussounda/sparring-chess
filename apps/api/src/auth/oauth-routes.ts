@@ -4,7 +4,7 @@ import { oauthSecrets, type OAuthProvider } from './oauth.js';
 import { startSession } from './sessions.js';
 
 export interface OAuthDeps {
-  accounts: Pick<AccountRepo, 'signInWith' | 'link'>;
+  accounts: Pick<AccountRepo, 'byId' | 'signInWith' | 'link'>;
   providers: OAuthProvider[];
   /** Where the browser reaches the API, e.g. `${WEB_ORIGIN}/api` behind the web proxy. */
   apiUrl: string;
@@ -14,7 +14,7 @@ export interface OAuthDeps {
 
 const PENDING_MS = 10 * 60_000;
 
-export type OAuthError = 'cancelled' | 'expired' | 'failed' | 'taken';
+export type OAuthError = 'cancelled' | 'expired' | 'failed' | 'taken' | 'unverified';
 
 export const oauthRoutes: FastifyPluginAsync<OAuthDeps> = async (app, deps) => {
   const { accounts } = deps;
@@ -74,6 +74,10 @@ export const oauthRoutes: FastifyPluginAsync<OAuthDeps> = async (app, deps) => {
       }
 
       if (pending.accountId && request.session.accountId === pending.accountId) {
+        // Anyone can sign up with someone else's email: a provider linked before the address is
+        // proven would outlive its owner's password reset.
+        const account = await accounts.byId(pending.accountId);
+        if (account?.email && !account.emailVerifiedAt) return fail('unverified');
         const linked = await accounts.link(pending.accountId, provider.name, identity.subject);
         return linked ? back(reply, { linked: provider.name }) : fail('taken');
       }

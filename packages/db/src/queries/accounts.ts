@@ -14,6 +14,11 @@ export interface AccountRepo {
   byId(accountId: string): Promise<Account | null>;
   setPassword(accountId: string, passwordHash: string): Promise<void>;
   markEmailVerified(accountId: string): Promise<void>;
+  /**
+   * A password reset proved the inbox. The first time it verifies the email, it also drops the
+   * providers and coach key added before, which whoever typed the address may have set.
+   */
+  takeOver(accountId: string): Promise<void>;
   addEmailToken(
     accountId: string,
     kind: EmailTokenKind,
@@ -72,6 +77,18 @@ export function accountRepo(db: Db): AccountRepo {
       await db
         .update(accounts)
         .set({ emailVerifiedAt: sql`now()` })
+        .where(and(eq(accounts.id, accountId), isNull(accounts.emailVerifiedAt)));
+    },
+    async takeOver(accountId) {
+      await db
+        .update(accounts)
+        .set({
+          emailVerifiedAt: sql`now()`,
+          googleSub: null,
+          lichessId: null,
+          coachKey: null,
+          coachKeyHint: null,
+        })
         .where(and(eq(accounts.id, accountId), isNull(accounts.emailVerifiedAt)));
     },
     async addEmailToken(accountId, kind, tokenHash, expiresAt) {

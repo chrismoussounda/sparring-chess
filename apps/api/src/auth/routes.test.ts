@@ -128,6 +128,32 @@ describe('account routes', () => {
     ).toBe(401);
   });
 
+  it('drops what an unverified account linked when the inbox resets its password', async () => {
+    const { app, accounts, mails } = await setup();
+    await signUp(app);
+    Object.assign(accounts.accounts[0]!, {
+      lichessId: 'eve',
+      coachKey: 'sealed',
+      coachKeyHint: 'WXYZ',
+    });
+    await post(app, '/account/reset/request', { email: 'ann@example.com' });
+    const done = await post(app, '/account/reset', {
+      token: tokenIn(mails[1]!),
+      password: 'new horse pass',
+    });
+    expect(done.statusCode).toBe(204);
+    expect(accounts.accounts[0]).toMatchObject({
+      lichessId: null,
+      coachKey: null,
+      coachKeyHint: null,
+    });
+
+    accounts.accounts[0]!.lichessId = 'ann';
+    await post(app, '/account/reset/request', { email: 'ann@example.com' });
+    await post(app, '/account/reset', { token: tokenIn(mails[2]!), password: 'third horse pass' });
+    expect(accounts.accounts[0]!.lichessId).toBe('ann');
+  });
+
   it('refuses a cross-site change made with the session cookie', async () => {
     const { app } = await setup();
     const { cookie } = await signUp(app);
