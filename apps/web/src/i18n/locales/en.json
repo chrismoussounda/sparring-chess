@@ -1625,6 +1625,7 @@
     "or": "or",
     "continueWith": "Continue with {{provider}}",
     "link": "Link {{provider}}",
+    "linkAfterVerify": "Once your email is confirmed, you can link {{providers}} here.",
     "linked": "{{provider}} is linked.",
     "linkedLichess": "Lichess is linked: {{username}}.",
     "signInMethods": "How you sign in",

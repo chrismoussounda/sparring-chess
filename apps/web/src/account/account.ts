@@ -26,6 +26,10 @@ export function deviceAfterSignOut(device: Device | null, players: string[] = []
   return players.some((p) => p.toLowerCase() === username) ? null : device;
 }
 
+/** Linking waits for a verified email: until then the address may be someone else's. */
+export const canLinkProviders = (account: AccountView): boolean =>
+  !account.email || account.emailVerified;
+
 export type ErrorKeys = Partial<Record<number, string>>;
 
 export const SIGN_IN_ERRORS: ErrorKeys = { 400: 'wrongCredentials', 401: 'wrongCredentials' };

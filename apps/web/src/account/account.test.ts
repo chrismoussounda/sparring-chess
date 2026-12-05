@@ -6,6 +6,7 @@ import {
   COACH_KEY_ERRORS,
   deviceAfterSignOut,
   deviceForAccount,
+  canLinkProviders,
   errorKey,
   oauthNotice,
   parseAccountSearch,
@@ -59,6 +60,14 @@ describe('deviceAfterSignOut', () => {
     expect(deviceAfterSignOut(owned, ['mchris105'])).toBeNull();
     const other = { username: 'other', token: 'abc' };
     expect(deviceAfterSignOut(other, ['mchris105'])).toBe(other);
+  });
+});
+
+describe('canLinkProviders', () => {
+  it('waits for the email to be verified, unless the account has none', () => {
+    expect(canLinkProviders(account([]))).toBe(true);
+    expect(canLinkProviders({ ...account([]), emailVerified: false })).toBe(false);
+    expect(canLinkProviders({ ...account([]), email: null, emailVerified: false })).toBe(true);
   });
 });
 

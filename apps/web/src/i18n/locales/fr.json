@@ -1625,6 +1625,7 @@
     "or": "ou",
     "continueWith": "Continuer avec {{provider}}",
     "link": "Associer {{provider}}",
+    "linkAfterVerify": "Une fois ton e-mail confirmé, tu pourras associer {{providers}} ici.",
     "linked": "{{provider}} est associé.",
     "linkedLichess": "Lichess est associé : {{username}}.",
     "signInMethods": "Tes moyens de connexion",
