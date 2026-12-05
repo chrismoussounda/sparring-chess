@@ -177,6 +177,22 @@ describe('account routes', () => {
     ).toBe(400);
   });
 
+  it('signs the account out of its other sessions when it is deleted', async () => {
+    const { app } = await setup();
+    const { cookie } = await signUp(app);
+    const other = cookieOf(
+      await post(app, '/account/signin', { email: 'ann@example.com', password: 'correct horse' }),
+    )!;
+    await app.inject({ method: 'DELETE', url: '/account', cookies: { [SESSION_COOKIE]: cookie } });
+    const late = await app.inject({
+      method: 'PUT',
+      url: '/account/coach-key',
+      payload: { key: 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz-WXYZ' },
+      cookies: { [SESSION_COOKIE]: other },
+    });
+    expect(late.statusCode).toBe(401);
+  });
+
   it('refuses a cross-site change made with the session cookie', async () => {
     const { app } = await setup();
     const { cookie } = await signUp(app);

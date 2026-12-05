@@ -108,6 +108,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     const account = await current(request);
     if (!account) return reply.code(401).send({ error: 'not signed in' });
     await accounts.remove(account.id);
+    await request.server.sessionEpochs.bump(account.id);
     await request.session.destroy();
     return reply.code(204).send();
   });
