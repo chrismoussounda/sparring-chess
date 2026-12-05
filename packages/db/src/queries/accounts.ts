@@ -102,16 +102,19 @@ export function accountRepo(db: Db): AccountRepo {
           .returning();
         if (linked) return linked;
       }
+      const create = async (email: string | null) => {
+        const [row] = await db
+          .insert(accounts)
+          .values({ email, emailVerifiedAt: email ? new Date() : null, [field[provider]]: subject })
+          .onConflictDoNothing()
+          .returning();
+        return row;
+      };
       const free = !!address && !(await one(eq(accounts.email, address)));
-      const [created] = await db
-        .insert(accounts)
-        .values({
-          email: free ? address : null,
-          emailVerifiedAt: free ? new Date() : null,
-          [field[provider]]: subject,
-        })
-        .returning();
-      return created!;
+      const created = await create(free ? address : null);
+      if (created) return created;
+      // A parallel sign-in created this account, or took the email, after the reads above.
+      return (await one(eq(column[provider], subject))) ?? (await create(null))!;
     },
     async link(accountId, provider, subject) {
       const owner = await one(eq(column[provider], subject));

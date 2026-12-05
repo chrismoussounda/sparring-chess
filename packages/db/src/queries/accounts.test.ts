@@ -48,6 +48,17 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       expect((await repo.byId(ann.id))?.lichessId).toBe('ann');
     }));
 
+  it('signs in twice at once with one new provider account', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const [a, b] = await Promise.all([
+        repo.signInWith('lichess', 'race', 'race@example.com'),
+        repo.signInWith('lichess', 'race', 'race@example.com'),
+      ]);
+      expect(a.id).toBe(b.id);
+      expect(a.email).toBe('race@example.com');
+    }));
+
   it('hands a verified player to the account and stops its device tokens from editing', () =>
     withRollback(async (db) => {
       const repo = accountRepo(db);
