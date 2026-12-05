@@ -1,4 +1,4 @@
-import { Coach, CoachBudget, createCoachModel } from '@sparring/coach';
+import { checkAnthropicKey, Coach, CoachBudget, createCoachModel } from '@sparring/coach';
 import {
   accountRepo,
   createDb,
@@ -24,6 +24,7 @@ import { QUEUES, type PlayerProfile } from '@sparring/shared';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
+import { OWN_KEY_MODELS, ownCoach } from './auth/coachKey.js';
 import { logMailer, smtpMailer } from './auth/mailer.js';
 import { googleProvider, lichessProvider } from './auth/oauth.js';
 import { argon2Passwords } from './auth/passwords.js';
@@ -222,6 +223,7 @@ const app = await buildApp(
           ? smtpMailer(config.SMTP_URL, config.MAIL_FROM)
           : (mail) => logMailer(app.log)(mail),
         webOrigin: config.WEB_ORIGIN,
+        coachKeys: !!config.BYOK_ENCRYPTION_KEY,
       },
       chesscom: {
         accounts,
@@ -245,7 +247,22 @@ const app = await buildApp(
         apiUrl: config.API_PUBLIC_URL,
         webOrigin: config.WEB_ORIGIN,
       },
+      coachKey: {
+        accounts,
+        secret: config.BYOK_ENCRYPTION_KEY ?? null,
+        check: (key) => checkAnthropicKey(key, OWN_KEY_MODELS.fast),
+      },
     },
+    ownCoach:
+      config.BYOK_ENCRYPTION_KEY &&
+      ownCoach({
+        accounts,
+        secret: config.BYOK_ENCRYPTION_KEY,
+        coach,
+        get log() {
+          return app.log;
+        },
+      }),
     rateLimits: { redis },
     scouting: {
       store: scouts,

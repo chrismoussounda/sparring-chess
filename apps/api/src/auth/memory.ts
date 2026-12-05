@@ -16,6 +16,8 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       emailVerifiedAt: null,
       googleSub: null,
       lichessId: null,
+      coachKey: null,
+      coachKeyHint: null,
       createdAt: new Date(0),
       updatedAt: new Date(0),
       ...fields,
@@ -83,6 +85,10 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       const account = byId(accountId);
       if (account) account[field[provider]] = subject;
       return true;
+    },
+    async setCoachKey(accountId: string, sealed: string | null, hint: string | null) {
+      const account = byId(accountId);
+      if (account) Object.assign(account, { coachKey: sealed, coachKeyHint: sealed ? hint : null });
     },
     async remove(accountId: string) {
       accounts.splice(

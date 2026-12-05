@@ -38,6 +38,7 @@ import { lichessRating } from '../players/rating.js';
 import { editorOf } from '../auth/editor.js';
 import { coachSubject } from '../coach/subject.js';
 import type { LineEngine } from '../coach/gameCoach.js';
+import { coachFor, type OwnCoach } from '../auth/coachKey.js';
 import type { PitfallAim, PitfallDeps } from '../revenge/pitfalls.js';
 import type { PlayEngine } from './engine.js';
 import {
@@ -69,6 +70,7 @@ export interface PlayRoutesOptions {
   scouts?: Pick<ScoutStore, 'scout' | 'moves'> | null;
   /** Finished games of known players count toward their daily plan. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
+  ownCoach?: OwnCoach | null;
 }
 
 type RevengeAim = { kind: 'mistake'; row: RevengeTargetRow } | { kind: 'pitfall'; aim: PitfallAim };
@@ -272,7 +274,7 @@ function chanceLog(
 
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach, chances, revenge, pitfalls, scouts, training },
+  { engine, store, coach, chances, revenge, pitfalls, scouts, training, ownCoach },
 ) => {
   const playerOf = async (request: FastifyRequest, token: string | undefined) => {
     if (!chances) return null;
@@ -393,13 +395,14 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
       const attempt = ++starts;
       const playerId = await playerOf(request, message.token);
-      const [choice, playerRating, target, imitate] = await Promise.all([
+      const [choice, playerRating, target, imitate, ownService] = await Promise.all([
         playerId && message.opportunity && message.opportunity !== 'off'
           ? choiceFor(playerId)
           : null,
         playerId ? ratingFor(playerId, message.timeControl) : null,
         playerId && message.revenge ? findAim(playerId, message.revenge) : null,
         message.imitate ? findImitation(message.imitate, message.timeControl) : null,
+        coach && coachFor(request, coach.service, ownCoach),
       ]);
       if (closed || attempt !== starts) return;
       if (message.revenge && !target) return send({ type: 'error', code: 'revenge-unavailable' });
@@ -422,7 +425,11 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       const options = imitate ? { ...message, personality: 'human' as const } : message;
       const session = PlaySession.create(jump ? { ...options, ...jump } : options, {
         engine,
-        coach: coach && { ...coach, subject: coachSubject(request, playerId) },
+        coach: coach && {
+          ...coach,
+          service: ownService?.service ?? coach.service,
+          subject: coachSubject(request, playerId),
+        },
         chances:
           chances && playerId
             ? (sessionId) =>

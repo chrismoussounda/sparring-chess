@@ -3,6 +3,7 @@ import type { PlayerRepo } from '@sparring/db';
 import { coachToneSchema, isValidFen, SUPPORTED_LANGUAGES } from '@sparring/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { coachFor, type OwnCoach } from '../auth/coachKey.js';
 import { editorOf } from '../auth/editor.js';
 import { askCoach, studyContext } from './ask.js';
 import { coachSubject } from './subject.js';
@@ -27,12 +28,13 @@ export interface CoachRoutesOptions {
   coach: Omit<SessionCoachDeps, 'subject'> | null;
   /** Counts the quota per player for requests that act for one. */
   players?: Pick<PlayerRepo, 'tokenOwner'> | null;
+  ownCoach?: OwnCoach | null;
 }
 
 /** "Ask the coach" outside a game; the answer streams as one JSON object per line. */
 export const coachRoutes: FastifyPluginAsync<CoachRoutesOptions> = async (
   app,
-  { coach, players },
+  { coach, players, ownCoach },
 ) => {
   app.post('/coach/ask', async (request, reply) => {
     const body = askBodySchema.safeParse(request.body);
@@ -51,10 +53,11 @@ export const coachRoutes: FastifyPluginAsync<CoachRoutesOptions> = async (
         })
       : null;
     const subject = coachSubject(request, playerId);
+    const { service } = await coachFor(request, coach.service, ownCoach);
 
     const stream = new PassThrough();
     const write = (event: object) => stream.write(`${JSON.stringify(event)}\n`);
-    void askCoach(coach.engine, coach.service, { ...body.data, subject }, (text) =>
+    void askCoach(coach.engine, service, { ...body.data, subject }, (text) =>
       write({ type: 'delta', text }),
     )
       .then((result) => write({ type: 'done', ...result }))

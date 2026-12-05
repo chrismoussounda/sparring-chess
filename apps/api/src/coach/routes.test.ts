@@ -124,7 +124,12 @@ describe('the coach quota', () => {
         ...coach,
         service: new Coach({
           model: {
-            complete: async () => ({ text: 'Play e5.', inputTokens: 1, outputTokens: 1 }),
+            complete: async () => ({
+              text: 'Play e5.',
+              inputTokens: 1,
+              outputTokens: 1,
+              refused: false,
+            }),
           },
           budget: new SpyBudget(spyStore, { messagesPerPlayer: 20, tokensPerDay: 1000 }),
           cache: spyStore,

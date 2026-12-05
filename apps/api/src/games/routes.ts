@@ -51,6 +51,7 @@ import {
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { lichessRating } from '../players/rating.js';
+import { coachFor, type OwnCoach } from '../auth/coachKey.js';
 import { editorOf } from '../auth/editor.js';
 import {
   gameDetail,
@@ -79,6 +80,7 @@ export interface GamesDeps {
   /** Where games played offline count toward the streak. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
   coach?: { service: Coach; summariesPerDay: number } | null;
+  ownCoach?: OwnCoach | null;
   now?: () => Date;
 }
 
@@ -92,7 +94,7 @@ const utcMidnight = (date: Date) =>
   new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 
 export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
-  const { games, players, chances, lichess, jobs, coach } = deps;
+  const { games, players, chances, lichess, jobs, coach, ownCoach } = deps;
   const now = deps.now ?? (() => new Date());
 
   async function byUsername(value: unknown, reply: FastifyReply): Promise<PlayerRow | null> {
@@ -238,11 +240,15 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
 
     const facts = summaryGame(game);
     if (!coach) return respond(factsSummary(facts, lang), 'facts', now());
-    if ((await games.summariesSince(player.id, utcMidnight(now()))) >= coach.summariesPerDay) {
+    const { service, own } = await coachFor(request, coach.service, ownCoach);
+    if (
+      !own &&
+      (await games.summariesSince(player.id, utcMidnight(now()))) >= coach.summariesPerDay
+    ) {
       return respond(factsSummary(facts, lang), 'facts', now(), true);
     }
     const rating = game.myColor === 'white' ? game.whiteRating : game.blackRating;
-    const summary = await coach.service.summarizeGame(facts, {
+    const summary = await service.summarizeGame(facts, {
       lang,
       tone,
       subject: `player:${player.id}`,
@@ -279,6 +285,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
       ...(game.openingName && { opening: game.openingName }),
     };
     const perspective = report.color === game.myColor ? 'player' : 'opponent';
+    const { service } = await coachFor(request, coach.service, ownCoach);
     const stream = new PassThrough();
     let open = true;
     const close = () => {
@@ -290,7 +297,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     const write = (event: object) => {
       if (open) stream.write(`${JSON.stringify(event)}\n`);
     };
-    void coach.service
+    void service
       .explainSteps(
         report,
         perspective,

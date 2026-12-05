@@ -30,6 +30,8 @@ export interface AccountDeps {
   >;
   passwords: Passwords;
   mail: Mailer;
+  /** Whether accounts can save their own Anthropic key (BYOK_ENCRYPTION_KEY is set). */
+  coachKeys: boolean;
   webOrigin: string;
   now?: () => Date;
 }
@@ -47,6 +49,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     google: account.googleSub !== null,
     lichess: account.lichessId,
     players: (await accounts.players(account.id)).map((p) => p.chesscomUsername),
+    coachKey: { available: deps.coachKeys, hint: account.coachKey ? account.coachKeyHint : null },
   });
 
   async function sendMail(account: Account, kind: MailKind, language: Language) {

@@ -23,6 +23,11 @@ const configSchema = z.object({
   COACH_MESSAGES_PER_PLAYER: z.coerce.number().int().nonnegative().default(20),
   COACH_DAILY_TOKEN_CAP: z.coerce.number().int().nonnegative().default(2_000_000),
   COACH_SUMMARIES_PER_DAY: z.coerce.number().int().nonnegative().default(1),
+  BYOK_ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i, 'BYOK_ENCRYPTION_KEY must be 64 hex characters (32 bytes)')
+    .transform((hex) => Buffer.from(hex, 'hex'))
+    .optional(),
   LICHESS_TOKEN: z.string().min(1).optional(),
   LICHESS_EXPLORER_URL: z.string().url().default('https://explorer.lichess.org'),
   LICHESS_TABLEBASE_URL: z.string().url().default('https://tablebase.lichess.ovh'),

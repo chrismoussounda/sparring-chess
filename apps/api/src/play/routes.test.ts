@@ -292,9 +292,11 @@ describe('WS /ws/play', () => {
           passwords: { hash: async (p) => p, verify: async (h, p) => h === p },
           mail: async () => {},
           webOrigin: WEB,
+          coachKeys: false,
         },
         chesscom: { accounts, players, location: async () => undefined },
         oauth: { accounts, providers: [], apiUrl: WEB, webOrigin: WEB },
+        coachKey: { accounts, secret: null, check: async () => 'ok' },
       },
     );
     const signedUp = await app.inject({

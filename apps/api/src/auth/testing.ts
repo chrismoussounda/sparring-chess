@@ -1,3 +1,4 @@
+import type { KeyCheck } from '@sparring/coach';
 import type { ThinkingRepo } from '@sparring/db';
 import Fastify, { type LightMyRequestResponse } from 'fastify';
 import { memoryPlayerRepo } from '../players/repo.js';
@@ -5,6 +6,7 @@ import { playersRoutes } from '../players/routes.js';
 import { registerRateLimits } from '../rateLimit.js';
 import { thinkingRoutes } from '../thinking/routes.js';
 import { chesscomClaimRoutes } from './chesscom.js';
+import { coachKeyRoutes } from './coach-key-routes.js';
 import type { Mail } from './mailer.js';
 import { memoryAccountRepo, ownedTokens } from './memory.js';
 import type { OAuthIdentity, OAuthProvider } from './oauth.js';
@@ -15,7 +17,9 @@ import { SESSION_COOKIE, sessionsPlugin } from './sessions.js';
 export const WEB = 'http://localhost:5173';
 
 /** An app with accounts, players and one route that acts for the player (thinking). */
-export async function setup({ rateLimits = false } = {}) {
+export const COACH_SECRET = Buffer.alloc(32, 7);
+
+export async function setup({ rateLimits = false, coachKeys = true } = {}) {
   const players = memoryPlayerRepo();
   const accounts = memoryAccountRepo(players);
   const tokens = ownedTokens(players, accounts.owners);
@@ -36,6 +40,14 @@ export async function setup({ rateLimits = false } = {}) {
     },
     mail: async (mail) => void mails.push(mail),
     webOrigin: WEB,
+    coachKeys,
+  });
+  // Anthropic's answer for each key; unknown keys are accepted.
+  const keyChecks = new Map<string, KeyCheck>();
+  await app.register(coachKeyRoutes, {
+    accounts,
+    secret: coachKeys ? COACH_SECRET : null,
+    check: async (key) => keyChecks.get(key) ?? 'ok',
   });
   const locations = new Map<string, string | null | Error>();
   await app.register(chesscomClaimRoutes, {
@@ -75,7 +87,7 @@ export async function setup({ rateLimits = false } = {}) {
     recentScores: async (playerId: string) => (scores.push(playerId), []),
   } as unknown as ThinkingRepo;
   await app.register(thinkingRoutes, { repo: thinking, players: { ...players, ...tokens } });
-  return { app, players, accounts, mails, scores, locations, identities };
+  return { app, players, accounts, mails, scores, locations, identities, keyChecks };
 }
 
 export type App = Awaited<ReturnType<typeof setup>>['app'];

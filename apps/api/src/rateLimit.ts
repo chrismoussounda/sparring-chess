@@ -45,6 +45,12 @@ export const RULES: Rule[] = [
     url: '/account/players/:username/verify',
     limit: { max: 10, timeWindow: 10 * MINUTE, perAccount: true },
   },
+  // Each save asks Anthropic whether the key works.
+  {
+    method: 'PUT',
+    url: '/account/coach-key',
+    limit: { max: 10, timeWindow: HOUR, perAccount: true },
+  },
   { method: 'POST', url: '/coach/ask', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/summary', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/moves/:ply/comment', limit: { max: 20, timeWindow: MINUTE } },

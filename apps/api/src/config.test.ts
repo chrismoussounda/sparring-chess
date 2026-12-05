@@ -49,6 +49,13 @@ describe('loadConfig', () => {
     );
   });
 
+  it('reads the BYOK key as 32 bytes, and only as 64 hex characters', () => {
+    expect(loadConfig(base).BYOK_ENCRYPTION_KEY).toBeUndefined();
+    const key = loadConfig({ ...base, BYOK_ENCRYPTION_KEY: 'ab'.repeat(32) }).BYOK_ENCRYPTION_KEY;
+    expect(key).toEqual(Buffer.alloc(32, 0xab));
+    expect(() => loadConfig({ ...base, BYOK_ENCRYPTION_KEY: 'secret' })).toThrow(/64 hex/);
+  });
+
   it('takes the Google client id and secret together or not at all', () => {
     expect(() => loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id' })).toThrow(/go together/);
     expect(

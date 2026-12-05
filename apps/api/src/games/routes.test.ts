@@ -307,7 +307,11 @@ function memoryLichessRepo(sources: string[]) {
   return { repo, puzzles, reviews, ratings, pick };
 }
 
-async function setup(coach: GamesDeps['coach'] = null, withLichess = false) {
+async function setup(
+  coach: GamesDeps['coach'] = null,
+  withLichess = false,
+  ownCoach: GamesDeps['ownCoach'] = null,
+) {
   const players = memoryPlayerRepo();
   const games = memoryGameRepo();
   const sources: string[] = [];
@@ -335,6 +339,14 @@ async function setup(coach: GamesDeps['coach'] = null, withLichess = false) {
   };
   const botGames: { playerId: string; game: BotGameRecord; options?: { replace?: boolean } }[] = [];
   const app = Fastify();
+  // Stands in for the sessions plugin: the header names the signed-in account.
+  app.decorateRequest('account', null);
+  app.addHook('onRequest', async (request) => {
+    const id = request.headers['x-test-account'];
+    if (typeof id === 'string') {
+      request.account = { id, owns: async () => false, players: async () => [] };
+    }
+  });
   await app.register(gamesRoutes, {
     games: games.repo,
     players,
@@ -346,6 +358,7 @@ async function setup(coach: GamesDeps['coach'] = null, withLichess = false) {
     lichess: withLichess ? lichess.repo : null,
     jobs: { analyse: async (id) => void analysed.push(id) },
     coach,
+    ownCoach,
     now: () => NOW,
   });
   return {
@@ -1058,7 +1071,11 @@ function fakeModel(answers: string[], refused = false) {
   return { model, prompts };
 }
 
-async function analysedGame(model: CoachModel | null, withCoach = true) {
+async function analysedGame(
+  model: CoachModel | null,
+  withCoach = true,
+  ownModel: CoachModel | null = null,
+) {
   const store = new MemoryStore();
   const service = new Coach({
     model,
@@ -1066,7 +1083,12 @@ async function analysedGame(model: CoachModel | null, withCoach = true) {
     cache: store,
     models: { fast: 'fast', deep: 'deep' },
   });
-  const ctx = await setup(withCoach ? { service, summariesPerDay: 1 } : null);
+  const own = ownModel && service.withOwnKey(ownModel, { fast: 'own-fast', deep: 'own-deep' });
+  const ctx = await setup(
+    withCoach ? { service, summariesPerDay: 1 } : null,
+    false,
+    own && (async (accountId) => (accountId === 'a1' ? own : null)),
+  );
   await ctx.app.inject({
     method: 'POST',
     url: '/games',
@@ -1077,11 +1099,11 @@ async function analysedGame(model: CoachModel | null, withCoach = true) {
   game.analysisStatus = 'done';
   game.blackAccuracy = 40;
   game.mistakes = [mistake(game.id)];
-  const ask = (payload: object, token = 'bob-token', id = game.id) =>
+  const ask = (payload: object, token = 'bob-token', id = game.id, headers = {}) =>
     ctx.app.inject({
       method: 'POST',
       url: `/games/${id}/summary`,
-      headers: auth(token),
+      headers: { ...auth(token), ...headers },
       payload,
     });
   return { ...ctx, game, ask };
@@ -1123,6 +1145,23 @@ describe('POST /games/:id/summary', () => {
     expect(fr.summary.lessons[0]).toMatch(/^3\.\.\. Cf6 était une gaffe : 3\.\.\. De7/);
     expect(prompts).toHaveLength(1);
     expect(games.summaries).toHaveLength(1);
+  });
+
+  it("lifts the daily limit for an account on its own key, and uses that key's model", async () => {
+    const shared = fakeModel([LESSONS]);
+    const own = fakeModel([LESSONS]);
+    const { ask } = await analysedGame(shared.model, true, own.model);
+    await ask({ lang: 'en' });
+
+    const stranger = await ask({ lang: 'fr' }, 'bob-token', undefined, { 'x-test-account': 'a2' });
+    expect(stranger.json<GameSummaryResponse>().limited).toBe(true);
+    const mine = await ask({ lang: 'fr' }, 'bob-token', undefined, { 'x-test-account': 'a1' });
+    expect(mine.json<GameSummaryResponse>()).toMatchObject({
+      summary: { source: 'llm' },
+      limited: false,
+    });
+    expect(shared.prompts).toHaveLength(1);
+    expect(own.prompts).toHaveLength(1);
   });
 
   it('does not store facts lessons', async () => {

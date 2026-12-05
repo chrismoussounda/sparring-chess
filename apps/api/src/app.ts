@@ -3,6 +3,8 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import type { Redis } from 'ioredis';
 import { chesscomClaimRoutes, type ChesscomClaimDeps } from './auth/chesscom.js';
+import { coachKeyRoutes, type CoachKeyDeps } from './auth/coach-key-routes.js';
+import type { OwnCoach } from './auth/coachKey.js';
 import { oauthRoutes, type OAuthDeps } from './auth/oauth-routes.js';
 import { accountRoutes, type AccountDeps } from './auth/routes.js';
 import { sessionsPlugin, type SessionsOptions } from './auth/sessions.js';
@@ -56,7 +58,9 @@ export interface AppDeps {
     account: AccountDeps;
     chesscom: ChesscomClaimDeps;
     oauth: OAuthDeps;
+    coachKey: CoachKeyDeps;
   } | null;
+  ownCoach?: OwnCoach | null;
   /** Counts in Redis when given one, else in memory; no limits without it. */
   rateLimits?: { redis: Redis | null } | null;
 }
@@ -82,7 +86,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
 
   await app.register(cors, {
     origin: deps.webOrigin,
-    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'],
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true,
   });
   if (deps.rateLimits) await registerRateLimits(app, deps.rateLimits.redis);
@@ -91,6 +95,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     await app.register(accountRoutes, deps.auth.account);
     await app.register(chesscomClaimRoutes, deps.auth.chesscom);
     await app.register(oauthRoutes, deps.auth.oauth);
+    await app.register(coachKeyRoutes, deps.auth.coachKey);
   } else {
     app.decorateRequest('account', null);
   }
@@ -105,10 +110,17 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     pitfalls: deps.pitfalls ?? null,
     scouts: deps.scouts ?? null,
     training: deps.training ?? null,
+    ownCoach: deps.ownCoach ?? null,
   });
-  await app.register(coachRoutes, { coach: deps.coach ?? null, players: deps.players?.repo });
+  await app.register(coachRoutes, {
+    coach: deps.coach ?? null,
+    players: deps.players?.repo,
+    ownCoach: deps.ownCoach ?? null,
+  });
   if (deps.players) await app.register(playersRoutes, deps.players);
-  if (deps.games) await app.register(gamesRoutes, deps.games);
+  if (deps.games) {
+    await app.register(gamesRoutes, { ...deps.games, ownCoach: deps.ownCoach ?? null });
+  }
   if (deps.explorer) await app.register(explorerRoutes, deps.explorer);
   if (deps.repertoire) await app.register(repertoireRoutes, deps.repertoire);
   if (deps.thinking) await app.register(thinkingRoutes, deps.thinking);
