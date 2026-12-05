@@ -10,7 +10,7 @@ import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { PgnButtons } from '../components/PgnButtons.js';
-import { button } from '../components/ui.js';
+import { button, card, eyebrow } from '../components/ui.js';
 import { pgnDate } from '../game/derive.js';
 import { useGame } from '../game/useGame.js';
 import { useMoveSound } from '../useMoveSound.js';
@@ -51,64 +51,68 @@ export function BoardPage() {
     );
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
-      <div className="relative w-full md:max-w-[min(80vh,640px)]">
-        <Board
-          fen={game.fen}
-          orientation={orientation}
-          turn={game.turn}
-          movable={playing ? 'both' : undefined}
-          dests={game.dests}
-          lastMove={game.lastMove}
-          check={game.inCheck}
-          onMove={play}
-          voiceCommands={{ takeback: moves.length > 0 ? takeback : undefined, flip }}
-        />
-        {promotion && (
-          <PromotionDialog
-            color={game.turn}
-            onPick={pickPromotion}
-            onCancel={() => setPromotion(null)}
+    <main className="flex min-h-dvh flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
+      <PageHeader title={t('board.title')} />
+      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
+        <div className="relative w-full md:w-[min(calc(100dvh-7rem),calc(100%-24rem))] md:shrink-0">
+          <Board
+            fen={game.fen}
+            orientation={orientation}
+            turn={game.turn}
+            movable={playing ? 'both' : undefined}
+            dests={game.dests}
+            lastMove={game.lastMove}
+            check={game.inCheck}
+            onMove={play}
+            voiceCommands={{ takeback: moves.length > 0 ? takeback : undefined, flip }}
           />
-        )}
-      </div>
-
-      <aside className="flex w-full flex-col gap-3 md:w-72">
-        <PageHeader title={t('board.title')} />
-        <GameStatusLine status={game.status} turn={game.turn} />
-        <section
-          aria-label={t('coach.title')}
-          className="flex flex-col gap-2 rounded-md border border-sky-300 bg-sky-50 px-3 py-2 dark:border-sky-800 dark:bg-sky-950"
-        >
-          <h2 className="text-sm font-semibold text-sky-800 dark:text-sky-300">
-            {t('coach.title')}
-          </h2>
-          <AskCoach answers={answers} onAsk={ask} />
-        </section>
-        <MoveList moves={moves} ply={game.ply} onSelect={navigate} />
-        <MoveNavigation ply={game.ply} last={moves.length} onNavigate={navigate} />
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" className={button} onClick={takeback} disabled={moves.length === 0}>
-            {t('play.takeback')}
-          </button>
-          <button type="button" className={button} onClick={flip}>
-            {t('play.flip')}
-          </button>
-          <PgnButtons
-            pgn={() =>
-              game.pgn({ Event: 'Sparring', Site: window.location.origin, Date: pgnDate() })
-            }
-            disabled={moves.length === 0}
-          />
-          <button
-            type="button"
-            className={`${button} col-span-2`}
-            onClick={() => dispatch({ type: 'reset' })}
-          >
-            {t('play.newGame')}
-          </button>
+          {promotion && (
+            <PromotionDialog
+              color={game.turn}
+              onPick={pickPromotion}
+              onCancel={() => setPromotion(null)}
+            />
+          )}
         </div>
-      </aside>
+
+        <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
+          <GameStatusLine status={game.status} turn={game.turn} />
+          <section aria-labelledby="board-coach" className={card}>
+            <h2 id="board-coach" className={eyebrow}>
+              {t('coach.title')}
+            </h2>
+            <AskCoach answers={answers} onAsk={ask} />
+          </section>
+          <MoveList moves={moves} ply={game.ply} onSelect={navigate} />
+          <MoveNavigation ply={game.ply} last={moves.length} onNavigate={navigate} />
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              className={button}
+              onClick={takeback}
+              disabled={moves.length === 0}
+            >
+              {t('play.takeback')}
+            </button>
+            <button type="button" className={button} onClick={flip}>
+              {t('play.flip')}
+            </button>
+            <PgnButtons
+              pgn={() =>
+                game.pgn({ Event: 'Sparring', Site: window.location.origin, Date: pgnDate() })
+              }
+              disabled={moves.length === 0}
+            />
+            <button
+              type="button"
+              className={`${button} col-span-2`}
+              onClick={() => dispatch({ type: 'reset' })}
+            >
+              {t('play.newGame')}
+            </button>
+          </div>
+        </aside>
+      </div>
     </main>
   );
 }
