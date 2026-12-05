@@ -20,7 +20,7 @@ export function RevengeOptionText({ option }: { option: RevengeOption }) {
         <p className="truncate text-sm font-medium">
           {t('revenge.option', { move, opponent: option.opponent })}
         </p>
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-muted">
           {new Date(option.playedAt).toLocaleDateString(i18n.language, { dateStyle: 'medium' })}
           {' · '}
           {t('revenge.times', { count: option.timesSeen })}
@@ -41,7 +41,7 @@ export function PitfallOptionText({ option }: { option: PitfallOption }) {
     <div className="flex min-w-0 flex-1 items-start gap-2">
       <div className="min-w-0 flex-1 text-left">
         <p className="truncate text-sm font-medium">{move}</p>
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-muted">
           {t('revenge.pitfall.share', { share, rating: option.rating })}
           {option.met > 0 && ` · ${t('revenge.pitfall.met', { count: option.met })}`}
         </p>

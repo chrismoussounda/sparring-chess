@@ -399,7 +399,9 @@
     "lastSync": "Dernière synchronisation : {{date}}",
     "sync": "Synchroniser",
     "viewOnly": "Ajouté depuis un autre appareil : tu peux consulter ce joueur ici.",
-    "scout": "Étudier un adversaire"
+    "scout": "Étudier un adversaire",
+    "title": "Joueur",
+    "actions": "Raccourcis du joueur"
   },
   "motifs": {
     "mate": "Mat",

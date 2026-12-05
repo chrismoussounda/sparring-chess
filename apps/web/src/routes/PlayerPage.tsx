@@ -8,7 +8,7 @@ import { GameList } from '../components/GameList.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ProfileSection } from '../components/ProfileSection.js';
 import { RevengeSection } from '../components/RevengeSection.js';
-import { button, primaryButton } from '../components/ui.js';
+import { button, card, heading, primaryButton } from '../components/ui.js';
 import { UploadSheet } from '../components/UploadSheet.js';
 import { UsernameForm } from '../components/UsernameForm.js';
 import {
@@ -36,19 +36,20 @@ export function PlayerPage() {
   });
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
-      <PageHeader title={username} />
+    <main className="flex min-h-dvh flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
+      <PageHeader title={t('player.title')} />
       {player.data ? (
         <PlayerContent player={player.data} />
       ) : player.error instanceof ApiError && player.error.status === 404 ? (
-        <section className="flex flex-col gap-3">
-          <p>{t('player.unknown', { username })}</p>
+        <section className={`${card} lg:max-w-xl`}>
+          <h1 className={`${heading} text-2xl`}>{username}</h1>
+          <p className="text-sm text-muted">{t('player.unknown', { username })}</p>
           <UsernameForm />
         </section>
       ) : player.error ? (
         <p role="alert">{t('player.loadFailed')}</p>
       ) : (
-        <p className="text-stone-500">{t('player.loading')}</p>
+        <p className="text-sm text-muted">{t('player.loading')}</p>
       )}
     </main>
   );
@@ -75,32 +76,57 @@ function PlayerContent({ player }: { player: PlayerView }) {
   });
 
   return (
-    <>
-      <Progress player={player} />
-      {player.canEdit && analysed > 0 && (
-        <Link to="/puzzles" className={`${primaryButton} text-center`}>
-          {t('puzzles.open')}
-        </Link>
-      )}
-      {player.canEdit && (
-        <Link to="/scout" className={`${button} text-center`}>
-          {t('player.scout')}
-        </Link>
-      )}
-      {analysed > 0 && (
-        <Link
-          to="/u/$username/progress"
-          params={{ username: player.username }}
-          className={`${button} text-center`}
-        >
-          {t('progress.open')}
-        </Link>
-      )}
-      {profile.data && <ProfileSection username={player.username} profile={profile.data.profile} />}
-      {revenge.data && <RevengeSection overview={revenge.data} canEdit={player.canEdit} />}
-      {chances.data && <ChanceStats themes={chances.data.themes} canEdit={player.canEdit} />}
-      <GameList username={player.username} refreshKey={analysed + failed} />
-    </>
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <div className="contents flex-col gap-4 lg:flex lg:min-w-0">
+        <Progress player={player} />
+        <div className="order-6 lg:order-none">
+          <GameList username={player.username} refreshKey={analysed + failed} />
+        </div>
+      </div>
+      <div className="contents flex-col gap-4 lg:flex lg:min-w-0">
+        {(player.canEdit || analysed > 0) && (
+          <nav
+            aria-label={t('player.actions')}
+            className="order-2 grid gap-2 sm:grid-cols-3 lg:order-none"
+          >
+            {player.canEdit && analysed > 0 && (
+              <Link to="/puzzles" className={`${primaryButton} text-center`}>
+                {t('puzzles.open')}
+              </Link>
+            )}
+            {player.canEdit && (
+              <Link to="/scout" className={`${button} text-center`}>
+                {t('player.scout')}
+              </Link>
+            )}
+            {analysed > 0 && (
+              <Link
+                to="/u/$username/progress"
+                params={{ username: player.username }}
+                className={`${button} text-center`}
+              >
+                {t('progress.open')}
+              </Link>
+            )}
+          </nav>
+        )}
+        {profile.data && (
+          <div className="order-3 lg:order-none">
+            <ProfileSection username={player.username} profile={profile.data.profile} />
+          </div>
+        )}
+        {revenge.data && (
+          <div className="order-4 empty:hidden lg:order-none">
+            <RevengeSection overview={revenge.data} canEdit={player.canEdit} />
+          </div>
+        )}
+        {chances.data && (
+          <div className="order-5 empty:hidden lg:order-none">
+            <ChanceStats themes={chances.data.themes} canEdit={player.canEdit} />
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -118,14 +144,11 @@ function Progress({ player }: { player: PlayerView }) {
   const done = total === 0 ? 0 : Math.round(((analysed + failed) / total) * 100);
 
   return (
-    <section
-      aria-labelledby="progress-title"
-      className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700"
-    >
-      <h1 id="progress-title" className="text-xl font-bold">
+    <section aria-labelledby="progress-title" className={`${card} order-1 lg:order-none`}>
+      <h1 id="progress-title" className={`${heading} truncate text-2xl md:text-3xl`}>
         {player.username}
       </h1>
-      <p aria-live="polite" className="text-sm">
+      <p aria-live="polite" className="text-sm text-muted">
         {importing
           ? t('player.importing')
           : total === 0
@@ -139,47 +162,43 @@ function Progress({ player }: { player: PlayerView }) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={done}
-          className="h-2 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800"
+          className="h-2 overflow-hidden rounded-full bg-line"
         >
-          <div className="h-full bg-emerald-500" style={{ width: `${done}%` }} />
+          <div className="h-full rounded-full bg-accent" style={{ width: `${done}%` }} />
         </div>
       )}
-      {failed > 0 && (
-        <p className="text-sm text-stone-500">{t('player.failed', { count: failed })}</p>
-      )}
+      {failed > 0 && <p className="text-sm text-muted">{t('player.failed', { count: failed })}</p>}
       {importFailed && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger">
           {t('player.importFailed', { source: t(`sources.${importFailed.source}`) })}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        {player.lastSyncAt && (
-          <p className="text-xs text-stone-500">
-            {t('player.lastSync', {
-              date: new Date(player.lastSyncAt).toLocaleString(i18n.language, {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              }),
-            })}
-          </p>
-        )}
-        {player.canEdit && (
+      {player.lastSyncAt && (
+        <p className="text-xs text-muted">
+          {t('player.lastSync', {
+            date: new Date(player.lastSyncAt).toLocaleString(i18n.language, {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            }),
+          })}
+        </p>
+      )}
+      {player.canEdit ? (
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            className={`${button} ml-auto`}
+            className={button}
             disabled={importing || sync.isPending}
             onClick={() => sync.mutate()}
           >
             {t('player.sync')}
           </button>
-        )}
-      </div>
-      {player.canEdit ? (
-        <button type="button" className={button} onClick={() => setUploading(true)}>
-          {t('upload.open')}
-        </button>
+          <button type="button" className={button} onClick={() => setUploading(true)}>
+            {t('upload.open')}
+          </button>
+        </div>
       ) : (
-        <p className="text-xs text-stone-500">{t('player.viewOnly')}</p>
+        <p className="text-xs text-muted">{t('player.viewOnly')}</p>
       )}
       {uploading && <UploadSheet username={player.username} onClose={() => setUploading(false)} />}
     </section>

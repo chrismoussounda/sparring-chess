@@ -399,7 +399,9 @@
     "lastSync": "Last sync: {{date}}",
     "sync": "Sync now",
     "viewOnly": "Added from another device: you can view this player here.",
-    "scout": "Scout an opponent"
+    "scout": "Scout an opponent",
+    "title": "Player",
+    "actions": "Player shortcuts"
   },
   "motifs": {
     "mate": "Checkmate",
