@@ -10,7 +10,8 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/PageHeader.js';
-import { choice, primaryButton } from '../components/ui.js';
+import { Segmented } from '../components/controls/Segmented.js';
+import { card, field, primaryButton } from '../components/ui.js';
 import { UsernameForm } from '../components/UsernameForm.js';
 import { ApiError } from '../players/api.js';
 import { useDevice } from '../players/device.js';
@@ -41,90 +42,80 @@ export function ScoutPage() {
       : null;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+    <main className="flex min-h-dvh flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('scout.title')} />
-      <h1 className="text-xl font-bold">{t('scout.title')}</h1>
-      <p className="text-sm text-stone-600 dark:text-stone-400">{t('scout.intro')}</p>
-      {!device ? (
-        <section className="flex flex-col gap-3">
-          <p>{t('scout.needDevice')}</p>
-          <UsernameForm />
-        </section>
-      ) : (
-        <form
-          className="flex flex-col gap-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const request = scoutRequestSchema.safeParse({ source, username, depth });
-            setInvalid(!request.success);
-            if (request.success) scout.mutate(request.data);
-          }}
-        >
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-semibold">{t('scout.site')}</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {SCOUT_SOURCES.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className={choice}
-                  aria-pressed={source === s}
-                  onClick={() => setSource(s)}
-                >
-                  {t(`sources.${s}`)}
-                </button>
-              ))}
+      <h1 className="sr-only">{t('scout.title')}</h1>
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
+        <p className="text-muted lg:text-lg">{t('scout.intro')}</p>
+        {!device ? (
+          <section className={`${card} p-5`}>
+            <p className="text-sm">{t('scout.needDevice')}</p>
+            <UsernameForm />
+          </section>
+        ) : (
+          <form
+            className={`${card} gap-5 p-5`}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const request = scoutRequestSchema.safeParse({ source, username, depth });
+              setInvalid(!request.success);
+              if (request.success) scout.mutate(request.data);
+            }}
+          >
+            <div className="flex flex-col gap-2">
+              <p aria-hidden className="text-sm font-semibold">
+                {t('scout.site')}
+              </p>
+              <Segmented
+                label={t('scout.site')}
+                value={source}
+                options={SCOUT_SOURCES.map((s) => ({ value: s, label: t(`sources.${s}`) }))}
+                onChange={setSource}
+              />
             </div>
-          </fieldset>
 
-          <label htmlFor={usernameId} className="flex flex-col gap-2 text-sm font-semibold">
-            {t('scout.username')}
-            <input
-              id={usernameId}
-              value={username}
-              onChange={(e) => {
-                setUsername(e.target.value);
-                setInvalid(false);
-              }}
-              placeholder={t('scout.usernamePlaceholder')}
-              autoCapitalize="none"
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={invalid}
-              className="rounded-md border border-stone-300 bg-white px-3 py-2 font-normal aria-invalid:border-red-500 dark:border-stone-700 dark:bg-stone-900"
-            />
-          </label>
+            <label htmlFor={usernameId} className="flex flex-col gap-2 text-sm font-semibold">
+              {t('scout.username')}
+              <input
+                id={usernameId}
+                value={username}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  setInvalid(false);
+                }}
+                placeholder={t('scout.usernamePlaceholder')}
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={invalid}
+                className={`${field} font-normal aria-invalid:border-danger`}
+              />
+            </label>
 
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-semibold">{t('scout.depth')}</legend>
-            <div className="grid grid-cols-3 gap-2">
-              {SCOUT_DEPTHS.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  className={`${choice} px-1`}
-                  aria-pressed={depth === d}
-                  onClick={() => setDepth(d)}
-                >
-                  {t(`scout.depths.${d}`)}
-                </button>
-              ))}
+            <div className="flex flex-col gap-2">
+              <p aria-hidden className="text-sm font-semibold">
+                {t('scout.depth')}
+              </p>
+              <Segmented
+                label={t('scout.depth')}
+                value={depth}
+                options={SCOUT_DEPTHS.map((d) => ({ value: d, label: t(`scout.depths.${d}`) }))}
+                onChange={setDepth}
+              />
+              <p className="text-sm text-muted">{t(`scout.depthHints.${depth}`)}</p>
             </div>
-            <p className="text-sm text-stone-600 dark:text-stone-400">
-              {t(`scout.depthHints.${depth}`)}
-            </p>
-          </fieldset>
 
-          {error && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-              {error}
-            </p>
-          )}
-          <button type="submit" className={primaryButton} disabled={scout.isPending}>
-            {t('scout.submit')}
-          </button>
-        </form>
-      )}
+            {error && (
+              <p role="alert" className="text-sm text-danger">
+                {error}
+              </p>
+            )}
+            <button type="submit" className={primaryButton} disabled={scout.isPending}>
+              {t('scout.submit')}
+            </button>
+          </form>
+        )}
+      </div>
     </main>
   );
 }
