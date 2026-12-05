@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Board } from '../components/board/Board.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { button, primaryButton } from '../components/ui.js';
+import { button, card, heading, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { answerDrill, fetchDrill } from '../openings/api.js';
 import { moveKey, stepAt } from '../openings/drill.js';
@@ -37,12 +37,14 @@ export function DrillPage() {
   const { color, mode } = useSearch({ from: '/openings/drill' });
   if (!device) {
     return (
-      <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+      <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         <PageHeader title={t('drill.title')} />
-        <p className="text-sm">{t('repertoire.needPlayer')}</p>
-        <Link to="/" className={`${primaryButton} text-center`}>
-          {t('repertoire.home')}
-        </Link>
+        <section className={`${card} md:max-w-lg`}>
+          <p className="text-sm">{t('repertoire.needPlayer')}</p>
+          <Link to="/" className={`${primaryButton} text-center`}>
+            {t('repertoire.home')}
+          </Link>
+        </section>
       </main>
     );
   }
@@ -77,18 +79,20 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
   );
   if (loaded?.round !== round) {
     return (
-      <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+      <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         {header}
-        <p className="text-sm text-stone-500">{t('drill.loading')}</p>
+        <p className="text-sm text-muted">{t('drill.loading')}</p>
       </main>
     );
   }
   if (!loaded.session) {
     return (
-      <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+      <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         {header}
-        <p className="text-sm">{t('drill.failed')}</p>
-        <BackLink color={props.color} />
+        <section className={`${card} md:max-w-lg`}>
+          <p className="text-sm text-danger">{t('drill.failed')}</p>
+          <BackLink color={props.color} />
+        </section>
       </main>
     );
   }
@@ -192,19 +196,21 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
 
   if (session.lines.length === 0) {
     return (
-      <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+      <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         {header}
-        <p className="text-sm">{t(`drill.empty.${mode}`)}</p>
-        <BackLink color={color} />
+        <section className={`${card} md:max-w-lg`}>
+          <p className="text-sm">{t(`drill.empty.${mode}`)}</p>
+          <BackLink color={color} />
+        </section>
       </main>
     );
   }
 
   if (!line) {
     return (
-      <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+      <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         {header}
-        <h2 className="text-lg font-semibold">{t('drill.summary.title')}</h2>
+        <h1 className={`${heading} text-2xl`}>{t('drill.summary.title')}</h1>
         <Say
           channel="summary"
           text={sentences([
@@ -214,15 +220,25 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
             mode === 'review' && t('drill.summary.missed', { count: tally.missed }),
           ])}
         />
-        <ul className="text-sm">
-          <li>{t('drill.summary.clean', { count: tally.clean })}</li>
-          {mode === 'review' && <li>{t('drill.summary.hinted', { count: tally.hinted })}</li>}
-          {mode === 'review' && <li>{t('drill.summary.missed', { count: tally.missed })}</li>}
+        <ul className="grid gap-3 sm:grid-cols-3">
+          <li className={`${card} text-sm`}>{t('drill.summary.clean', { count: tally.clean })}</li>
+          {mode === 'review' && (
+            <li className={`${card} text-sm`}>
+              {t('drill.summary.hinted', { count: tally.hinted })}
+            </li>
+          )}
+          {mode === 'review' && (
+            <li className={`${card} text-sm`}>
+              {t('drill.summary.missed', { count: tally.missed })}
+            </li>
+          )}
         </ul>
-        <button type="button" className={primaryButton} onClick={onAgain}>
-          {t('drill.again')}
-        </button>
-        <BackLink color={color} />
+        <div className="grid gap-2 sm:flex">
+          <button type="button" className={primaryButton} onClick={onAgain}>
+            {t('drill.again')}
+          </button>
+          <BackLink color={color} />
+        </div>
       </main>
     );
   }
@@ -239,71 +255,72 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
           : t('drill.ask');
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
-      <div className="flex w-full flex-col gap-3 md:max-w-[min(80vh,640px)]">
-        <div className="md:hidden">{header}</div>
-        <Board
-          fen={chess.fen()}
-          orientation={color}
-          turn={sideOf(chess.turn())}
-          movable={step === 'ask' ? color : undefined}
-          voiceCommands={{ hint: canHint ? () => setPhase('hint') : undefined }}
-          dests={legalDests(chess)}
-          lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
-          check={chess.inCheck()}
-          shapes={
-            showArrow && expected
-              ? [
-                  {
-                    orig: expected.uci.slice(0, 2) as never,
-                    dest: expected.uci.slice(2, 4) as never,
-                    brush: phase === 'wrong' ? 'red' : 'green',
-                  },
-                ]
-              : []
-          }
-          onMove={onMove}
-        />
-      </div>
-      <aside className="flex w-full flex-col gap-3 md:w-80">
-        <div className="hidden md:block">{header}</div>
-        <p className="text-xs text-stone-500">
-          {t('drill.progress', { current: lineIndex + 1, total: session.lines.length })}
-        </p>
-        <p className="min-h-[1.5rem] tabular-nums text-sm">
-          {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
-        </p>
-        <Say
-          channel="feedback"
-          text={step === 'end' || (step === 'ask' && phase !== 'play') ? message : null}
-        />
-        <p
-          aria-live="polite"
-          className={`rounded-md border px-3 py-2 text-sm ${
-            phase === 'wrong' && step === 'ask'
-              ? 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950'
-              : 'border-stone-300 dark:border-stone-700'
-          }`}
-        >
-          {message}
-        </p>
-        {canHint && (
-          <button type="button" className={button} onClick={() => setPhase('hint')}>
-            {t('drill.hint')}
-          </button>
-        )}
-        {idea && (
-          <IdeaCard
-            key={idea.id}
-            idea={idea}
+    <main className="flex min-h-dvh flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
+      {header}
+      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
+        <div className="w-full md:w-[min(calc(100dvh-7rem),calc(100%-24rem))] md:shrink-0">
+          <Board
             fen={chess.fen()}
-            history={steps.map((s) => s.san)}
-            color={color}
+            orientation={color}
+            turn={sideOf(chess.turn())}
+            movable={step === 'ask' ? color : undefined}
+            voiceCommands={{ hint: canHint ? () => setPhase('hint') : undefined }}
+            dests={legalDests(chess)}
+            lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
+            check={chess.inCheck()}
+            shapes={
+              showArrow && expected
+                ? [
+                    {
+                      orig: expected.uci.slice(0, 2) as never,
+                      dest: expected.uci.slice(2, 4) as never,
+                      brush: phase === 'wrong' ? 'red' : 'green',
+                    },
+                  ]
+                : []
+            }
+            onMove={onMove}
           />
-        )}
-        {saveFailed && <p className="text-sm text-red-600">{t('drill.saveFailed')}</p>}
-        <BackLink color={color} />
-      </aside>
+        </div>
+        <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
+          <p className="text-xs font-semibold tracking-wider text-warn-ink uppercase">
+            {t('drill.progress', { current: lineIndex + 1, total: session.lines.length })}
+          </p>
+          <p className="min-h-[1.5rem] text-sm tabular-nums">
+            {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
+          </p>
+          <Say
+            channel="feedback"
+            text={step === 'end' || (step === 'ask' && phase !== 'play') ? message : null}
+          />
+          <p
+            aria-live="polite"
+            className={`rounded-2xl border px-4 py-3 text-sm ${
+              phase === 'wrong' && step === 'ask'
+                ? 'border-danger/40 bg-danger/10'
+                : 'border-line bg-surface'
+            }`}
+          >
+            {message}
+          </p>
+          {canHint && (
+            <button type="button" className={button} onClick={() => setPhase('hint')}>
+              {t('drill.hint')}
+            </button>
+          )}
+          {idea && (
+            <IdeaCard
+              key={idea.id}
+              idea={idea}
+              fen={chess.fen()}
+              history={steps.map((s) => s.san)}
+              color={color}
+            />
+          )}
+          {saveFailed && <p className="text-sm text-danger">{t('drill.saveFailed')}</p>}
+          <BackLink color={color} />
+        </aside>
+      </div>
     </main>
   );
 }
