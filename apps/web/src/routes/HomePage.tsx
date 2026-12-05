@@ -7,7 +7,7 @@ import { fetchHealth } from '../api.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { UsernameForm } from '../components/UsernameForm.js';
 import { changeLanguage } from '../i18n/index.js';
-import { button, primaryButton } from '../components/ui.js';
+import { button, card, primaryButton } from '../components/ui.js';
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
 import { setDevice, useDevice } from '../players/device.js';
@@ -49,7 +49,7 @@ export function HomePage() {
 function Landing() {
   const { t } = useTranslation();
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center gap-6 px-4 py-16">
       <h1 className="text-4xl font-bold tracking-tight">Sparring</h1>
       <p className="text-center text-lg text-stone-600 dark:text-stone-400">{t('tagline')}</p>
       <UsernameForm />
@@ -65,8 +65,33 @@ function Landing() {
       <Link to="/account" className="text-sm underline underline-offset-4">
         {t('home.signIn')}
       </Link>
+      <Features />
       <HomeFooter />
     </main>
+  );
+}
+
+const SOURCE_URL = 'https://github.com/chrismoussounda/sparring-chess';
+const FEATURES = ['plan', 'coach', 'train', 'play'] as const;
+
+function Features() {
+  const { t } = useTranslation();
+  return (
+    <section aria-labelledby="features" className="mt-6 flex w-full flex-col gap-3">
+      <h2 id="features" className="text-center text-lg font-semibold">
+        {t('home.features.title')}
+      </h2>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {FEATURES.map((feature) => (
+          <li key={feature} className={card}>
+            <h3 className="font-semibold">{t(`home.features.${feature}.title`)}</h3>
+            <p className="text-sm text-stone-600 dark:text-stone-400">
+              {t(`home.features.${feature}.body`)}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -155,9 +180,19 @@ function HomeFooter() {
         <span className={`size-2 rounded-full ${dotColor[server]}`} aria-hidden="true" />
         {t('server.status', { status: t(`server.${server}`) })}
       </p>
-      <Link to="/privacy" className="text-sm text-stone-500 underline underline-offset-4">
-        {t('privacy.link')}
-      </Link>
+      <p className="flex gap-4 text-sm text-stone-500">
+        <Link to="/privacy" className="underline underline-offset-4">
+          {t('privacy.link')}
+        </Link>
+        <a
+          href={SOURCE_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="underline underline-offset-4"
+        >
+          {t('home.features.source')}
+        </a>
+      </p>
     </div>
   );
 }

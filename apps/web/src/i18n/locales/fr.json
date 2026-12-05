@@ -13,7 +13,27 @@
     "endgames": "Finales",
     "signIn": "Se connecter",
     "account": "Mon compte",
-    "saveData": "Sauvegarder mes données avec un compte"
+    "saveData": "Sauvegarder mes données avec un compte",
+    "features": {
+      "title": "Ce que fait Sparring",
+      "plan": {
+        "title": "Un plan tiré de tes parties",
+        "body": "Il importe tes parties chess.com ou Lichess, analyse chacune et transforme tes habitudes les plus coûteuses en entraînement quotidien."
+      },
+      "coach": {
+        "title": "Un coach qui explique",
+        "body": "Interroge-le sur n’importe quelle position, en français ou en anglais, à l’écrit ou à la voix : la réponse s’appuie sur les variantes du moteur, avec des mots simples."
+      },
+      "train": {
+        "title": "Ouvertures, puzzles, finales",
+        "body": "Révise ton propre répertoire, rejoue tes erreurs en puzzles et travaille les finales que tu perds."
+      },
+      "play": {
+        "title": "Un adversaire à ton niveau",
+        "body": "Affronte un moteur au jeu humain, de 400 à 2800, qui commente la partie, avec des indices quand tu en veux."
+      },
+      "source": "Gratuit et open source"
+    }
   },
   "server": {
     "status": "Serveur : {{status}}",

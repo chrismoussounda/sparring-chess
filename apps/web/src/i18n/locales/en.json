@@ -13,7 +13,27 @@
     "endgames": "Endgames",
     "signIn": "Sign in",
     "account": "My account",
-    "saveData": "Save my data with an account"
+    "saveData": "Save my data with an account",
+    "features": {
+      "title": "What Sparring does",
+      "plan": {
+        "title": "A plan from your games",
+        "body": "It imports your chess.com or Lichess games, analyses each one and turns your costliest habits into daily training."
+      },
+      "coach": {
+        "title": "A coach that explains",
+        "body": "Ask about any position, in English or French, by text or voice: the answer comes from the engine's lines, in plain words."
+      },
+      "train": {
+        "title": "Openings, puzzles, endgames",
+        "body": "Drill your own repertoire, replay your mistakes as puzzles and practise the endgames you lose."
+      },
+      "play": {
+        "title": "An opponent at your level",
+        "body": "Play a human-like engine from 400 to 2800 that comments as you go, with hints when you want them."
+      },
+      "source": "Free and open source"
+    }
   },
   "server": {
     "status": "Server: {{status}}",
