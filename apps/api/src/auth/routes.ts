@@ -13,7 +13,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { hashToken, newToken } from '../players/repo.js';
 import { accountMail, type Mailer, type MailKind } from './mailer.js';
 import type { Passwords } from './passwords.js';
-import { startSession } from './sessions.js';
+import { restartSessions, startSession } from './sessions.js';
 
 export interface AccountDeps {
   accounts: Pick<
@@ -148,7 +148,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     await accounts.setPassword(accountId, await passwords.hash(body.data.password));
     // The link reached the inbox, which proves the address too.
     await accounts.markEmailVerified(accountId);
-    await startSession(request, accountId);
+    await restartSessions(request, accountId);
     return reply.code(204).send();
   });
 };

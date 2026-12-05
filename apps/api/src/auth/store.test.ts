@@ -1,7 +1,7 @@
 import type { Session } from 'fastify';
 import { Redis } from 'ioredis';
 import { afterAll, describe, expect, it } from 'vitest';
-import { redisSessionStore } from './store.js';
+import { redisSessionEpochs, redisSessionStore } from './store.js';
 
 const url = process.env.REDIS_URL;
 
@@ -47,5 +47,15 @@ describe.skipIf(!url)('redisSessionStore', () => {
     const session = { ...stored(id, 'a1'), cookie: { expires } } as unknown as Session;
     await call((done) => store.set(id, session, done));
     expect(await redis.pttl(`session:${id}`)).toBeLessThanOrEqual(5_000);
+  });
+
+  it('counts session epochs per account from zero', async () => {
+    const epochs = redisSessionEpochs(redis);
+    const account = `epoch-test-${Date.now()}`;
+    expect(await epochs.current(account)).toBe(0);
+    await epochs.bump(account);
+    await epochs.bump(account);
+    expect(await epochs.current(account)).toBe(2);
+    await redis.del(`session-epoch:${account}`);
   });
 });

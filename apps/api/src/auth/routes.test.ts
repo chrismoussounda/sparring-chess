@@ -101,6 +101,9 @@ describe('account routes', () => {
     expect(reset.subject).toBe('Reset your Sparring password');
 
     const token = tokenIn(reset);
+    const other = (
+      await post(app, '/account/signin', { email: 'ann@example.com', password: 'correct horse' })
+    ).cookies.find((c) => c.name === SESSION_COOKIE)!.value;
     expect((await post(app, '/account/reset', { token, password: 'short' })).statusCode).toBe(400);
     const done = await post(app, '/account/reset', { token, password: 'new horse pass' });
     expect(done.statusCode).toBe(204);
@@ -109,6 +112,9 @@ describe('account routes', () => {
       cookies: { [SESSION_COOKIE]: cookieOf(done)! },
     });
     expect(me.json<AccountView>().emailVerified).toBe(true);
+    expect(
+      (await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: other } })).statusCode,
+    ).toBe(401);
     expect((await post(app, '/account/reset', { token, password: 'other horse' })).statusCode).toBe(
       400,
     );

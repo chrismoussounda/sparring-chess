@@ -29,7 +29,7 @@ import { logMailer, smtpMailer } from './auth/mailer.js';
 import { googleProvider, lichessProvider } from './auth/oauth.js';
 import { argon2Passwords } from './auth/passwords.js';
 import { SESSION_TTL_MS } from './auth/sessions.js';
-import { redisSessionStore } from './auth/store.js';
+import { redisSessionEpochs, redisSessionStore } from './auth/store.js';
 import { loadConfig } from './config.js';
 import { fallbackStore } from './coach/store.js';
 import { startEndgameScans } from './endgames/queue.js';
@@ -214,6 +214,7 @@ const app = await buildApp(
         secure: config.NODE_ENV === 'production',
         webOrigin: config.WEB_ORIGIN,
         store: redisSessionStore(redis, SESSION_TTL_MS),
+        epochs: redisSessionEpochs(redis),
         accounts,
       },
       account: {

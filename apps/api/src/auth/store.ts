@@ -1,4 +1,5 @@
 import type { SessionStore } from '@fastify/session';
+import type { SessionEpochs } from './sessions.js';
 import type { Redis } from 'ioredis';
 
 const PREFIX = 'session:';
@@ -64,5 +65,14 @@ export function redisSessionStore(
     destroy(id, callback) {
       done(redis.del(PREFIX + id), callback);
     },
+  };
+}
+
+const EPOCH_PREFIX = 'session-epoch:';
+
+export function redisSessionEpochs(redis: Pick<Redis, 'get' | 'incr'>): SessionEpochs {
+  return {
+    current: async (accountId) => Number(await redis.get(EPOCH_PREFIX + accountId)) || 0,
+    bump: async (accountId) => void (await redis.incr(EPOCH_PREFIX + accountId)),
   };
 }
