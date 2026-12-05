@@ -16,6 +16,7 @@ import { GoalsCard } from '../training/GoalsCard.js';
 import { PlanCard } from '../training/PlanCard.js';
 import { StreakCard } from '../training/StreakCard.js';
 import { forgetPlan, usePlan } from '../training/usePlan.js';
+import { useConfirm } from '../components/controls/useConfirm.js';
 
 type ServerState = 'checking' | 'ok' | 'degraded' | 'offline';
 
@@ -97,6 +98,7 @@ function Features() {
 
 function Dashboard({ username }: { username: string }) {
   const { t } = useTranslation();
+  const { confirm, dialog } = useConfirm();
   const { account } = useAccount();
   const { plan, failed } = usePlan(true);
   const due = useDue();
@@ -144,16 +146,21 @@ function Dashboard({ username }: { username: string }) {
       <button
         type="button"
         className="self-center text-xs text-stone-500 underline underline-offset-4"
-        onClick={() => {
-          if (window.confirm(t('home.forgetConfirm', { username }))) {
+        onClick={() =>
+          void confirm({
+            title: t('home.forgetConfirm', { username }),
+            confirmLabel: t('home.forget'),
+          }).then((ok) => {
+            if (!ok) return;
             forgetPlan();
             setDevice(null);
-          }
-        }}
+          })
+        }
       >
         {t('home.forget')}
       </button>
       <HomeFooter />
+      {dialog}
     </main>
   );
 }

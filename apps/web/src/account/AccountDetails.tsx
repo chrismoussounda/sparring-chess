@@ -19,9 +19,11 @@ import {
 import { ClaimChesscom } from './ClaimChesscom.js';
 import { ProviderLinks } from './ProviderLinks.js';
 import { ACCOUNT_KEY, useAccount } from './useAccount.js';
+import { useConfirm } from '../components/controls/useConfirm.js';
 
 export function AccountDetails({ account }: { account: AccountView }) {
   const { t } = useTranslation();
+  const { confirm, dialog } = useConfirm();
   const { signedOut } = useAccount();
   const leave = useMutation({
     mutationFn: (remove: boolean) => (remove ? deleteAccount() : signOut()),
@@ -85,12 +87,17 @@ export function AccountDetails({ account }: { account: AccountView }) {
         type="button"
         className="self-center text-xs text-red-600 underline underline-offset-4 dark:text-red-400"
         disabled={leave.isPending}
-        onClick={() => {
-          if (window.confirm(t('account.deleteConfirm'))) leave.mutate(true);
-        }}
+        onClick={() =>
+          void confirm({
+            title: t('account.deleteConfirm'),
+            confirmLabel: t('account.delete'),
+            danger: true,
+          }).then((ok) => ok && leave.mutate(true))
+        }
       >
         {t('account.delete')}
       </button>
+      {dialog}
     </div>
   );
 }
@@ -167,6 +174,7 @@ function LichessOffer({ lichess, players }: { lichess: string | null; players: s
 
 function CoachKey({ hint }: { hint: string | null }) {
   const { t } = useTranslation();
+  const { confirm, dialog } = useConfirm();
   const id = useId();
   const queryClient = useQueryClient();
   const [key, setKey] = useState('');
@@ -204,9 +212,13 @@ function CoachKey({ hint }: { hint: string | null }) {
             type="button"
             className={`${button} self-start`}
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(t('account.coachKey.removeConfirm'))) remove.mutate();
-            }}
+            onClick={() =>
+              void confirm({
+                title: t('account.coachKey.removeConfirm'),
+                confirmLabel: t('account.coachKey.remove'),
+                danger: true,
+              }).then((ok) => ok && remove.mutate())
+            }
           >
             {t('account.coachKey.remove')}
           </button>
@@ -253,6 +265,7 @@ function CoachKey({ hint }: { hint: string | null }) {
           {t(error)}
         </p>
       )}
+      {dialog}
     </section>
   );
 }

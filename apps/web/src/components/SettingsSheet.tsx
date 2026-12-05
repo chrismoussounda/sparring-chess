@@ -27,6 +27,9 @@ import {
   useSpeaking,
   useVoices,
 } from '../voice/useSpeech.js';
+import { Select } from './controls/Select.js';
+import { Slider } from './controls/Slider.js';
+import { Switch } from './controls/Toggle.js';
 import { button, choice, primaryButton } from './ui.js';
 
 const swatch =
@@ -70,28 +73,6 @@ function BoardPreview({ theme, pieces }: { theme: BoardTheme; pieces: PieceSet }
   );
 }
 
-function Toggle({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label className="flex items-center justify-between gap-3 text-sm">
-      {label}
-      <input
-        type="checkbox"
-        className="size-5 accent-stone-900 dark:accent-stone-100"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-    </label>
-  );
-}
-
 function Volume({
   label,
   value,
@@ -103,19 +84,19 @@ function Volume({
 }) {
   const percent = Math.round(value * 100);
   return (
-    <label className="flex items-center justify-between gap-3 text-sm">
+    <div className="flex items-center justify-between gap-3 text-sm">
       {label}
-      <input
-        type="range"
+      <Slider
+        label={label}
         min={0}
         max={100}
         step={5}
         value={percent}
-        aria-valuetext={`${percent} %`}
-        className="w-1/2 accent-stone-900 dark:accent-stone-100"
-        onChange={(e) => onChange(Number(e.target.value) / 100)}
+        valueText={`${percent} %`}
+        className="w-1/2"
+        onChange={(next) => onChange(next / 100)}
       />
-    </label>
+    </div>
   );
 }
 
@@ -134,7 +115,7 @@ function SoundSection() {
   const chosen = soundSet(prefs.soundSet);
   return (
     <Section title={t('settings.sound')}>
-      <Toggle
+      <Switch
         label={t('settings.soundOn')}
         checked={prefs.sound}
         onChange={(sound) => setPrefs({ sound })}
@@ -168,7 +149,7 @@ function SoundSection() {
         </>
       )}
       {hapticsSupported && (
-        <Toggle
+        <Switch
           label={t('settings.haptics')}
           checked={prefs.haptics}
           onChange={(haptics) => setPrefs({ haptics })}
@@ -267,7 +248,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
                   ),
                 )}
               </div>
-              <Toggle
+              <Switch
                 label={t('settings.moveDots')}
                 checked={prefs.moveDots}
                 onChange={(moveDots) => setPrefs({ moveDots })}
@@ -334,7 +315,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
             <SoundSection />
 
             <Section title={t('settings.game')}>
-              <Toggle
+              <Switch
                 label={t('settings.evalBar')}
                 checked={prefs.evalBar}
                 onChange={(evalBar) => setPrefs({ evalBar })}
@@ -368,7 +349,7 @@ function VoiceSection() {
     <Section title={t('voice.title')}>
       {speechSupported ? (
         <>
-          <Toggle
+          <Switch
             label={t('voice.read')}
             checked={prefs.voice}
             onChange={(voice) => {
@@ -378,21 +359,19 @@ function VoiceSection() {
           />
           {prefs.voice && (
             <>
-              <label className="flex items-center justify-between gap-3 text-sm">
+              <div className="flex items-center justify-between gap-3 text-sm">
                 {t('voice.voice')}
-                <select
+                <Select
+                  label={t('voice.voice')}
                   value={voices.some((v) => v.voiceURI === chosen) ? chosen : ''}
-                  onChange={(e) => choose(e.target.value)}
-                  className="max-w-[60%] min-w-0 rounded-md border border-stone-300 bg-transparent px-2 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-900"
-                >
-                  <option value="">{t('voice.automatic')}</option>
-                  {voices.map((v) => (
-                    <option key={v.voiceURI} value={v.voiceURI}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={[
+                    { value: '', label: t('voice.automatic') },
+                    ...voices.map((v) => ({ value: v.voiceURI, label: v.name })),
+                  ]}
+                  onChange={choose}
+                  className="max-w-[60%]"
+                />
+              </div>
               <p className="text-xs text-stone-500">{t('voice.speed')}</p>
               <div className="grid grid-cols-3 gap-2">
                 {(Object.keys(RATES) as (keyof typeof RATES)[]).map((name) => (
@@ -432,19 +411,19 @@ function VoiceSection() {
       )}
       {recognitionCtor() && (
         <>
-          <Toggle
+          <Switch
             label={t('voice.mic.setting')}
             checked={prefs.mic}
             onChange={(mic) => setPrefs({ mic })}
           />
           {prefs.mic && (
             <>
-              <Toggle
+              <Switch
                 label={t('voice.mic.settingOnline')}
                 checked={prefs.micOnline}
                 onChange={(micOnline) => setPrefs({ micOnline })}
               />
-              <Toggle
+              <Switch
                 label={t('voice.mic.settingHandsFree')}
                 checked={prefs.handsFree}
                 onChange={(handsFree) => setPrefs({ handsFree })}

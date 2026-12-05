@@ -91,7 +91,6 @@ function Suggestion({ goal, onAdd }: { goal: GoalInput; onAdd: (goal: GoalInput)
           timeClass: timeClass ? t(`timeClasses.${timeClass}`) : '',
         })}
         <input
-          type="number"
           inputMode="numeric"
           value={value}
           onChange={(e) => setValue(e.target.value)}

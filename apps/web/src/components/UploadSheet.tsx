@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
 import { ApiError, uploadGames } from '../players/api.js';
+import { FilePicker } from './controls/FilePicker.js';
 import { button, choice, primaryButton } from './ui.js';
 
 const COLORS = ['auto', 'white', 'black'] as const;
@@ -52,15 +53,15 @@ export function UploadSheet({ username, onClose }: { username: string; onClose: 
               {t('upload.help')}
             </Drawer.Description>
 
-            <label className="flex flex-col gap-1 text-sm">
+            <div className="flex flex-col gap-1 text-sm">
               {t('upload.file')}
-              <input
-                type="file"
+              <FilePicker
+                label={t('upload.pick')}
+                empty={t('upload.noFile')}
                 accept=".pgn,application/x-chess-pgn,text/plain"
-                className="text-sm file:mr-3 file:rounded-md file:border file:border-stone-300 file:bg-transparent file:px-3 file:py-1.5 file:text-sm dark:file:border-stone-700 dark:file:text-stone-100"
-                onChange={(e) => void readFile(e.target.files?.[0])}
+                onFile={(file) => void readFile(file)}
               />
-            </label>
+            </div>
 
             <label className="flex flex-col gap-1 text-sm">
               {t('upload.pgn')}

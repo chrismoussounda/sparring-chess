@@ -616,7 +616,9 @@
     "tooMany": "500 parties au plus à la fois.",
     "failed": "Les parties n’ont pas pu être ajoutées.",
     "tooBig": "Le PGN dépasse 5 Mo.",
-    "close": "Fermer"
+    "close": "Fermer",
+    "pick": "Choisir un fichier",
+    "noFile": "Aucun fichier choisi"
   },
   "timeClasses": {
     "bullet": "bullet",

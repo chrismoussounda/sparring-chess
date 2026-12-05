@@ -7,6 +7,7 @@ import { button, card } from '../components/ui.js';
 import { deletePlayer } from '../players/api.js';
 import { setDevice, useDevice } from '../players/device.js';
 import { forgetPlan } from '../training/usePlan.js';
+import { useConfirm } from '../components/controls/useConfirm.js';
 
 const ISSUES_URL = 'https://github.com/chrismoussounda/sparring-chess/issues';
 const SECTIONS = ['stored', 'browser', 'others'] as const;
@@ -39,6 +40,7 @@ export function PrivacyPage() {
 
 function DeleteData() {
   const { t } = useTranslation();
+  const { confirm, dialog } = useConfirm();
   const device = useDevice();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -70,11 +72,13 @@ function DeleteData() {
             type="button"
             className={`${button} self-start text-red-700 dark:text-red-400`}
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(t('privacy.delete.confirm', { username }))) {
-                remove.mutate(username);
-              }
-            }}
+            onClick={() =>
+              void confirm({
+                title: t('privacy.delete.confirm', { username }),
+                confirmLabel: t('privacy.delete.button', { username }),
+                danger: true,
+              }).then((ok) => ok && remove.mutate(username))
+            }
           >
             {t('privacy.delete.button', { username })}
           </button>
@@ -88,6 +92,7 @@ function DeleteData() {
           {t('privacy.delete.accountLink')}
         </Link>
       </p>
+      {dialog}
     </section>
   );
 }

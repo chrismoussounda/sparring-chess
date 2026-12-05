@@ -616,7 +616,9 @@
     "tooMany": "At most 500 games at once.",
     "failed": "The games could not be added.",
     "tooBig": "The PGN is over 5 MB.",
-    "close": "Close"
+    "close": "Close",
+    "pick": "Choose a file",
+    "noFile": "No file chosen"
   },
   "timeClasses": {
     "bullet": "bullet",

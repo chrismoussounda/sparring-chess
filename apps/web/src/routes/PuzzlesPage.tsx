@@ -17,6 +17,7 @@ import type { Key } from 'chessground/types';
 import type { Square } from 'chess.js';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Select } from '../components/controls/Select.js';
 import { Board } from '../components/board/Board.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -201,28 +202,27 @@ function ThemePicker({ theme }: { theme: PuzzleTheme | null }) {
   const { t } = useTranslation();
   const navigate = useNavigate({ from: '/puzzles' });
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <div className="flex items-center gap-2 text-sm">
       <span className="shrink-0 font-semibold">{t('puzzles.theme.label')}</span>
-      <select
+      <Select
+        label={t('puzzles.theme.label')}
         value={theme ?? ''}
-        onChange={(event) => {
-          const value = event.target.value;
-          void navigate({ search: isPuzzleTheme(value) ? { theme: value } : {} });
-        }}
-        className="min-w-0 flex-1 rounded-md border border-stone-300 bg-transparent px-2 py-1.5 dark:border-stone-700"
-      >
-        <option value="">{t('puzzles.theme.all')}</option>
-        {Object.entries(PUZZLE_THEME_GROUPS).map(([group, themes]) => (
-          <optgroup key={group} label={t(`puzzles.theme.groups.${group}`)}>
-            {themes.map((name) => (
-              <option key={name} value={name}>
-                {motifName(t, name)}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </label>
+        options={[
+          { value: '', label: t('puzzles.theme.all') },
+          ...Object.entries(PUZZLE_THEME_GROUPS).flatMap(([group, themes]) =>
+            themes.map((name) => ({
+              value: name,
+              label: motifName(t, name),
+              group: t(`puzzles.theme.groups.${group}`),
+            })),
+          ),
+        ]}
+        onChange={(value) =>
+          void navigate({ search: isPuzzleTheme(value) ? { theme: value } : {} })
+        }
+        className="flex-1"
+      />
+    </div>
   );
 }
 

@@ -6,6 +6,7 @@ import {
 } from '@sparring/shared';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Select } from '../components/controls/Select.js';
 import { choice } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { ApiError } from '../players/api.js';
@@ -61,20 +62,19 @@ export function ExplorerPanel({ fen, color, player, rating, onRating, prepared, 
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-sm font-semibold">{t('repertoire.explorer.title')}</h2>
         {source === 'lichess' && (
-          <label className="ml-auto flex items-center gap-1 text-xs text-stone-500">
+          <div className="ml-auto flex items-center gap-1.5 text-xs text-muted">
             {t('repertoire.explorer.rating')}
-            <select
+            <Select
+              size="sm"
+              label={t('repertoire.explorer.rating')}
               value={rating}
-              onChange={(event) => onRating(Number(event.target.value))}
-              className="rounded border border-stone-300 bg-transparent px-1 py-0.5 dark:border-stone-700"
-            >
-              {RATING_BUCKETS.map((bucket) => (
-                <option key={bucket} value={bucket}>
-                  {bucket === 0 ? '< 1000' : `${bucket}+`}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={RATING_BUCKETS.map((bucket) => ({
+                value: bucket,
+                label: bucket === 0 ? '< 1000' : `${bucket}+`,
+              }))}
+              onChange={onRating}
+            />
+          </div>
         )}
       </div>
       <div className="grid grid-cols-3 gap-1" role="group">

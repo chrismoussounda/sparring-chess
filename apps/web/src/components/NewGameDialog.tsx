@@ -28,6 +28,10 @@ import { fetchRevenge, PITFALL_SCAN_REFRESH_MS } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { fetchScout, scoutName } from '../scouts/api.js';
 import { PitfallOptionText, RevengeOptionText } from './RevengeOptionText.js';
+import { NumberField } from './controls/NumberField.js';
+import { Select } from './controls/Select.js';
+import { Slider } from './controls/Slider.js';
+import { Checkbox } from './controls/Toggle.js';
 import { button, choice, primaryButton } from './ui.js';
 
 interface Props {
@@ -56,8 +60,6 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
   const { t } = useTranslation();
   const [settings, setSettings] = useState(initial);
   const ids = {
-    rating: useId(),
-    opening: useId(),
     fen: useId(),
     minutes: useId(),
     inc: useId(),
@@ -200,19 +202,18 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
             {!imitate && settings.personality !== 'full' && (
               <Field label={t('newGame.strength')}>
                 <div className="flex items-center gap-3">
-                  <input
-                    id={ids.rating}
-                    type="range"
+                  <Slider
+                    label={t('newGame.strength')}
                     min={MIN_RATING}
                     max={MAX_RATING}
                     step={50}
                     value={settings.rating}
-                    onChange={(e) => set({ rating: Number(e.target.value) })}
-                    className="w-full accent-stone-900 dark:accent-stone-100"
-                    aria-label={t('newGame.strength')}
+                    valueText={t('newGame.rating', { rating: settings.rating })}
+                    onChange={(rating) => set({ rating })}
+                    className="w-full"
                   />
                   <output
-                    htmlFor={ids.rating}
+                    aria-hidden
                     className="shrink-0 text-right font-mono whitespace-nowrap tabular-nums"
                   >
                     {t('newGame.rating', { rating: settings.rating })}
@@ -352,28 +353,24 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
                 <div className="grid grid-cols-2 gap-3">
                   <label htmlFor={ids.minutes} className="flex flex-col gap-1 text-sm">
                     {t('newGame.minutes')}
-                    <input
+                    <NumberField
                       id={ids.minutes}
-                      type="number"
-                      inputMode="numeric"
+                      label={t('newGame.minutes')}
                       min={CUSTOM_LIMITS.minMinutes}
                       max={CUSTOM_LIMITS.maxMinutes}
                       value={settings.customMinutes}
-                      onChange={(e) => set({ customMinutes: Number(e.target.value) })}
-                      className="rounded-md border border-stone-300 bg-transparent px-3 py-2 dark:border-stone-700"
+                      onChange={(customMinutes) => set({ customMinutes })}
                     />
                   </label>
                   <label htmlFor={ids.inc} className="flex flex-col gap-1 text-sm">
                     {t('newGame.increment')}
-                    <input
+                    <NumberField
                       id={ids.inc}
-                      type="number"
-                      inputMode="numeric"
+                      label={t('newGame.increment')}
                       min={0}
                       max={CUSTOM_LIMITS.maxIncrement}
                       value={settings.customIncrement}
-                      onChange={(e) => set({ customIncrement: Number(e.target.value) })}
-                      className="rounded-md border border-stone-300 bg-transparent px-3 py-2 dark:border-stone-700"
+                      onChange={(customIncrement) => set({ customIncrement })}
                     />
                   </label>
                 </div>
@@ -404,19 +401,15 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
                   ))}
                 </div>
                 {settings.start.kind === 'opening' && (
-                  <select
-                    id={ids.opening}
-                    aria-label={t('newGame.opening')}
+                  <Select
+                    label={t('newGame.opening')}
                     value={settings.start.id}
-                    onChange={(e) => setStart({ kind: 'opening', id: e.target.value })}
-                    className="rounded-md border border-stone-300 bg-transparent px-3 py-2 dark:border-stone-700"
-                  >
-                    {OPENINGS.map((opening) => (
-                      <option key={opening.id} value={opening.id}>
-                        {opening.eco} · {t(`openings.${opening.id}`)}
-                      </option>
-                    ))}
-                  </select>
+                    options={OPENINGS.map((opening) => ({
+                      value: opening.id,
+                      label: `${opening.eco} · ${t(`openings.${opening.id}`)}`,
+                    }))}
+                    onChange={(id) => setStart({ kind: 'opening', id })}
+                  />
                 )}
                 {settings.start.kind === 'fen' && (
                   <>
@@ -457,44 +450,26 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
                 {t(`newGame.opportunityHints.${settings.opportunity}`)}
               </p>
               {settings.opportunity !== 'off' && (
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={settings.opportunityLevel === 'beginner'}
-                    onChange={(e) =>
-                      set({ opportunityLevel: e.target.checked ? 'beginner' : 'normal' })
-                    }
-                    className="size-4 accent-stone-900 dark:accent-stone-100"
-                  />
-                  {t('newGame.beginnerGifts')}
-                </label>
+                <Checkbox
+                  label={t('newGame.beginnerGifts')}
+                  checked={settings.opportunityLevel === 'beginner'}
+                  onChange={(on) => set({ opportunityLevel: on ? 'beginner' : 'normal' })}
+                />
               )}
             </Field>
 
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={settings.takebacks}
-                onChange={(e) => set({ takebacks: e.target.checked })}
-                className="size-4 accent-stone-900 dark:accent-stone-100"
-              />
-              {t('newGame.takebacks')}
-            </label>
+            <Checkbox
+              label={t('newGame.takebacks')}
+              checked={settings.takebacks}
+              onChange={(takebacks) => set({ takebacks })}
+            />
 
-            <div className="flex flex-col gap-1">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={settings.blunderCheck}
-                  onChange={(e) => set({ blunderCheck: e.target.checked })}
-                  className="size-4 accent-stone-900 dark:accent-stone-100"
-                />
-                {t('newGame.blunderCheck')}
-              </label>
-              <p className="text-sm text-stone-600 dark:text-stone-400">
-                {t('newGame.blunderCheckHint')}
-              </p>
-            </div>
+            <Checkbox
+              label={t('newGame.blunderCheck')}
+              hint={t('newGame.blunderCheckHint')}
+              checked={settings.blunderCheck}
+              onChange={(blunderCheck) => set({ blunderCheck })}
+            />
 
             {error && (
               <p role="alert" className="text-sm text-red-600">
