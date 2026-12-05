@@ -63,17 +63,17 @@ export function EvalGraph({ curve, ply, grades, onSelect }: Props) {
       aria-valuenow={ply}
       onPointerDown={select}
       onKeyDown={step}
-      className="h-16 w-full cursor-pointer touch-none rounded-lg bg-stone-700 dark:bg-stone-800"
+      className="h-16 w-full cursor-pointer touch-none rounded-lg bg-black-side"
     >
       {width > 0 && (
         <>
-          <path d={area} className="fill-stone-100 dark:fill-stone-300" />
+          <path d={area} className="fill-white-side" />
           <line
             x1={0}
             x2={width}
             y1={HEIGHT / 2}
             y2={HEIGHT / 2}
-            className="stroke-stone-400"
+            className="stroke-draw-side"
             strokeDasharray="3 3"
           />
           {Object.entries(grades).map(([p, grade]) =>

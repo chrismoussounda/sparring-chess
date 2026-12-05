@@ -132,9 +132,9 @@ export function ExplorerPanel({ fen, color, player, rating, onRating, prepared, 
                       className="flex h-3 overflow-hidden rounded-sm border border-line"
                       title={t('repertoire.explorer.games', { count: games })}
                     >
-                      <span className="bg-white" style={{ width: pct(move.white) }} />
-                      <span className="bg-stone-400" style={{ width: pct(move.draws) }} />
-                      <span className="bg-black" style={{ width: pct(move.black) }} />
+                      <span className="bg-white-side" style={{ width: pct(move.white) }} />
+                      <span className="bg-draw-side" style={{ width: pct(move.draws) }} />
+                      <span className="bg-black-side" style={{ width: pct(move.black) }} />
                     </span>
                   </button>
                 </li>

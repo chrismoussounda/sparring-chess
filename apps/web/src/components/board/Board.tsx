@@ -148,11 +148,11 @@ export function Board({
       <div className={`relative ${blindfold === 'pieces' ? 'blindfold-pieces' : ''}`}>
         <div ref={element} inert={blindfold === 'board'} className="aspect-square w-full" />
         {blindfold === 'board' && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-stone-800 p-6 text-center text-stone-50">
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black-side p-6 text-center text-white-side">
             <svg
               aria-hidden
               viewBox="0 0 24 24"
-              className="size-10 text-stone-400"
+              className="size-10 text-draw-side"
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
@@ -162,7 +162,7 @@ export function Board({
               <path d="M2 12s4-7 10-7c2 0 3.8.8 5.3 1.8M22 12s-4 7-10 7c-2 0-3.8-.8-5.3-1.8M3 3l18 18" />
             </svg>
             <p className="text-lg font-semibold">{t('voice.blind.cover')}</p>
-            <p className="max-w-xs text-sm text-stone-300">{t('voice.blind.coverText')}</p>
+            <p className="max-w-xs text-sm text-white-side/80">{t('voice.blind.coverText')}</p>
           </div>
         )}
       </div>

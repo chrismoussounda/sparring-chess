@@ -4,6 +4,10 @@
 
 @theme {
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* The two sides' colours stay the same in both schemes, like the pieces. */
+  --color-white-side: #f4f1ea;
+  --color-black-side: #2e2b27;
+  --color-draw-side: #948d84;
 }
 
 /* Light is the Study direction, dark the Night room one; components read these, never raw palettes. */
