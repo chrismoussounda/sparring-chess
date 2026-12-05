@@ -26,7 +26,8 @@ async function accountPlayer(account: SessionAccount, request: Request) {
 /**
  * The player this request may change: `playerId` when it may change that one, else the one it
  * acts for. An account edits the players it owns; a device token edits its player only while no
- * account owns it (`tokenOwner` checks that). The play socket sends its token in a message.
+ * account owns it (`tokenOwner` checks that), so a guest who signs in before claiming keeps their
+ * player. The play socket sends its token in a message.
  */
 export async function editorOf(
   tokens: Tokens,
@@ -39,7 +40,9 @@ export async function editorOf(
     if (account && (await account.owns(playerId))) return playerId;
     return token && (await tokens.tokenOwner(hashToken(token))) === playerId ? playerId : null;
   }
-  if (account && request.headers[PLAYER_HEADER]) return accountPlayer(account, request);
+  const named =
+    account && request.headers[PLAYER_HEADER] ? await accountPlayer(account, request) : null;
+  if (named) return named;
   const fromToken = token ? await tokens.tokenOwner(hashToken(token)) : null;
   if (fromToken) return fromToken;
   return account ? accountPlayer(account, request) : null;

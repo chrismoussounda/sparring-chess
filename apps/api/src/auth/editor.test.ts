@@ -66,6 +66,14 @@ describe('editorOf', () => {
     );
   });
 
+  it("keeps a guest's own player when they sign in before claiming it", async () => {
+    const none = account([]);
+    expect(
+      await editorOf(tokens, request({ ...bearer('tok-a'), [PLAYER_HEADER]: 'alice' }, none)),
+    ).toBe('p1');
+    expect(await editorOf(tokens, request({ [PLAYER_HEADER]: 'alice' }, none))).toBeNull();
+  });
+
   it('reads the token the play socket passes instead of the header', async () => {
     expect(await editorOf(tokens, request(), undefined, 'tok-a')).toBe('p1');
     expect(await editorOf(tokens, request(bearer('tok-a')), undefined, null)).toBeNull();
