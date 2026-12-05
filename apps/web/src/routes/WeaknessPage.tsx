@@ -5,7 +5,7 @@ import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/PageHeader.js';
 import { StatusChip } from '../components/StatusChip.js';
-import { button, primaryButton } from '../components/ui.js';
+import { button, card, heading, primaryButton } from '../components/ui.js';
 import { sanOf } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
 import { ApiError, fetchWeakness } from '../players/api.js';
@@ -35,17 +35,23 @@ export function WeaknessPage() {
     !valid || (data.error instanceof ApiError && [400, 404].includes(data.error.status));
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+    <main className="flex min-h-dvh flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={username} />
-      <Link to="/u/$username" params={{ username }} className="text-sm text-stone-500 underline">
-        {t('weakness.back', { username })}
+      <Link
+        to="/u/$username"
+        params={{ username }}
+        className="self-start text-sm text-muted hover:underline"
+      >
+        ← {t('weakness.back', { username })}
       </Link>
       {missing ? (
-        <p>{t('weakness.unknown')}</p>
+        <p className={`${card} text-sm lg:max-w-xl`}>{t('weakness.unknown')}</p>
       ) : data.isError ? (
-        <p role="alert">{t('weakness.loadFailed')}</p>
+        <p role="alert" className="text-sm text-danger">
+          {t('weakness.loadFailed')}
+        </p>
       ) : data.isPending ? (
-        <p className="text-stone-500">{t('player.loading')}</p>
+        <p className="text-sm text-muted">{t('player.loading')}</p>
       ) : (
         <WeaknessContent
           key={`${username}|${kind}|${key}`}
@@ -81,31 +87,31 @@ function WeaknessContent({
   const left = positions.length - shown;
 
   return (
-    <>
-      <section
-        aria-labelledby="weakness-title"
-        className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700"
-      >
-        <h1 id="weakness-title" className="text-xl font-bold first-letter:uppercase">
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-start lg:gap-6">
+      <section aria-labelledby="weakness-title" className={`${card} lg:sticky lg:top-6`}>
+        <h1
+          id="weakness-title"
+          className={`${heading} text-2xl first-letter:uppercase md:text-3xl`}
+        >
           {weaknessTitle(t, kind, weaknessKey)}
         </h1>
-        {gloss && <p className="first-letter:uppercase">{gloss}</p>}
+        {gloss && <p className="text-muted first-letter:uppercase">{gloss}</p>}
         {weakness ? (
           <>
             <p className="text-sm">
               {weaknessCounts(t, weakness)} ·{' '}
               <abbr
                 title={t('profile.costHelp')}
-                className="font-semibold text-red-600 no-underline dark:text-red-400"
+                className="font-semibold text-danger no-underline"
               >
                 {t('profile.cost', { cost: Math.round(weakness.cost) })}
               </abbr>
             </p>
             <p className="text-sm">{fixedText(t, weakness)}</p>
-            <p className="text-sm text-stone-500">{trendText(t, weakness, i18n.language)}</p>
+            <p className="text-sm text-muted">{trendText(t, weakness, i18n.language)}</p>
           </>
         ) : (
-          <p className="text-sm text-stone-500">{t('weakness.gone')}</p>
+          <p className="text-sm text-muted">{t('weakness.gone')}</p>
         )}
         {own && positions.length > 0 && (
           <Link
@@ -118,11 +124,11 @@ function WeaknessContent({
         )}
       </section>
 
-      <section aria-labelledby="positions-title" className="flex flex-col gap-2">
-        <h2 id="positions-title" className="font-semibold">
+      <section aria-labelledby="positions-title" className={card}>
+        <h2 id="positions-title" className={`${heading} text-lg`}>
           {t('weakness.positions', { count: positions.length })}
         </h2>
-        <ul className="flex flex-col divide-y divide-stone-200 dark:divide-stone-800">
+        <ul className="-mx-2 flex flex-col divide-y divide-line">
           {positions.slice(0, shown).map((position) => (
             <li key={position.mistakeId}>
               <PositionRow position={position} />
@@ -141,7 +147,7 @@ function WeaknessContent({
           </button>
         )}
       </section>
-    </>
+    </div>
   );
 }
 
@@ -153,7 +159,7 @@ function PositionRow({ position }: { position: WeaknessPosition }) {
       to="/games/$id"
       params={{ id: position.gameId }}
       search={{ ply: position.ply }}
-      className="flex items-center gap-3 py-2 hover:bg-stone-100 dark:hover:bg-stone-900"
+      className="flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-soft"
     >
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">
@@ -170,7 +176,7 @@ function PositionRow({ position }: { position: WeaknessPosition }) {
             best: san(sanOf(position.fen, position.best)),
           })}
         </p>
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-muted">
           {t(`coach.grades.${position.classification}`)}
           {position.idea && ` · ${t(`weakness.idea.${position.idea}`)}`}
         </p>
