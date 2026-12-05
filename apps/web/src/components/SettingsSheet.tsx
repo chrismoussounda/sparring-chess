@@ -27,10 +27,11 @@ import {
   useSpeaking,
   useVoices,
 } from '../voice/useSpeech.js';
+import { Segmented } from './controls/Segmented.js';
 import { Select } from './controls/Select.js';
 import { Slider } from './controls/Slider.js';
 import { Switch } from './controls/Toggle.js';
-import { button, choice, primaryButton } from './ui.js';
+import { button, primaryButton } from './ui.js';
 
 const swatch =
   'flex flex-col items-center gap-1 rounded-md border-2 border-transparent p-1 text-xs aria-pressed:border-accent';
@@ -122,22 +123,20 @@ function SoundSection() {
       />
       {prefs.sound && (
         <>
-          <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-4">
-            {SOUND_SETS.map((name) => (
-              <button
-                key={name}
-                type="button"
-                className={choice}
-                aria-pressed={chosen === name}
-                onClick={() => {
-                  setPrefs({ soundSet: name });
-                  playSound('move', false);
-                }}
-              >
-                {t(`settings.soundSets.${name}`)}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label={t('settings.sound')}
+            value={chosen}
+            columns={2}
+            className="min-[400px]:grid-cols-4!"
+            options={SOUND_SETS.map((name) => ({
+              value: name,
+              label: t(`settings.soundSets.${name}`),
+            }))}
+            onChange={(name) => {
+              setPrefs({ soundSet: name });
+              playSound('move', false);
+            }}
+          />
           <Volume
             label={t('settings.volume')}
             value={prefs.soundVolume}
@@ -168,19 +167,15 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title={t('settings.title')} onClose={onClose}>
       <Section title={t('settings.appearance')}>
-        <div className="grid grid-cols-3 gap-2">
-          {APP_THEMES.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className={choice}
-              aria-pressed={appTheme(prefs.appTheme) === name}
-              onClick={() => setPrefs({ appTheme: name })}
-            >
-              {t(`settings.appThemes.${name}`)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t('settings.appearance')}
+          value={appTheme(prefs.appTheme)}
+          options={APP_THEMES.map((name) => ({
+            value: name,
+            label: t(`settings.appThemes.${name}`),
+          }))}
+          onChange={(appTheme) => setPrefs({ appTheme })}
+        />
       </Section>
 
       <Section title={t('settings.board')}>
@@ -204,33 +199,24 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         <p className="text-xs text-muted">{t('settings.coordinates')}</p>
-        <div className="grid grid-cols-3 gap-2">
-          {COORDINATES.map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              className={choice}
-              aria-pressed={coordinates(prefs.coordinates) === mode}
-              onClick={() => setPrefs({ coordinates: mode })}
-            >
-              {t(`settings.coordinateModes.${mode}`)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t('settings.coordinates')}
+          value={coordinates(prefs.coordinates)}
+          options={COORDINATES.map((mode) => ({
+            value: mode,
+            label: t(`settings.coordinateModes.${mode}`),
+          }))}
+          onChange={(mode) => setPrefs({ coordinates: mode })}
+        />
         <p className="text-xs text-muted">{t('settings.animation')}</p>
-        <div className="grid grid-cols-2 gap-2">
-          {(Object.keys(ANIMATION_SPEEDS) as (keyof typeof ANIMATION_SPEEDS)[]).map((speed) => (
-            <button
-              key={speed}
-              type="button"
-              className={choice}
-              aria-pressed={animationSpeed(prefs.animation) === speed}
-              onClick={() => setPrefs({ animation: speed })}
-            >
-              {t(`settings.animationSpeeds.${speed}`)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t('settings.animation')}
+          value={animationSpeed(prefs.animation)}
+          options={(Object.keys(ANIMATION_SPEEDS) as (keyof typeof ANIMATION_SPEEDS)[]).map(
+            (speed) => ({ value: speed, label: t(`settings.animationSpeeds.${speed}`) }),
+          )}
+          onChange={(animation) => setPrefs({ animation })}
+        />
         <Switch
           label={t('settings.moveDots')}
           checked={prefs.moveDots}
@@ -264,33 +250,22 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 
       <Section title={t('coach.title')}>
         <p className="text-xs text-muted">{t('coach.level')}</p>
-        <div className="grid grid-cols-2 gap-2">
-          {COACH_LEVELS.map((level) => (
-            <button
-              key={level}
-              type="button"
-              className={choice}
-              aria-pressed={prefs.coachLevel === level}
-              onClick={() => setPrefs({ coachLevel: level })}
-            >
-              {t(`coach.levels.${level}`)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t('coach.level')}
+          value={prefs.coachLevel}
+          options={COACH_LEVELS.map((level) => ({
+            value: level,
+            label: t(`coach.levels.${level}`),
+          }))}
+          onChange={(coachLevel) => setPrefs({ coachLevel })}
+        />
         <p className="text-xs text-muted">{t('coach.tone')}</p>
-        <div className="grid grid-cols-3 gap-2">
-          {COACH_TONES.map((tone) => (
-            <button
-              key={tone}
-              type="button"
-              className={choice}
-              aria-pressed={prefs.coachTone === tone}
-              onClick={() => setPrefs({ coachTone: tone })}
-            >
-              {t(`coach.tones.${tone}`)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t('coach.tone')}
+          value={prefs.coachTone}
+          options={COACH_TONES.map((tone) => ({ value: tone, label: t(`coach.tones.${tone}`) }))}
+          onChange={(coachTone) => setPrefs({ coachTone })}
+        />
       </Section>
 
       <VoiceSection />
@@ -315,6 +290,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 }
 
 const RATES = { slow: 0.85, normal: 1, fast: 1.25 } as const;
+const rateNames = Object.keys(RATES) as (keyof typeof RATES)[];
 
 function VoiceSection() {
   const { t, i18n } = useTranslation();
@@ -353,19 +329,15 @@ function VoiceSection() {
                 />
               </div>
               <p className="text-xs text-muted">{t('voice.speed')}</p>
-              <div className="grid grid-cols-3 gap-2">
-                {(Object.keys(RATES) as (keyof typeof RATES)[]).map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className={choice}
-                    aria-pressed={prefs.voiceRate === RATES[name]}
-                    onClick={() => setPrefs({ voiceRate: RATES[name] })}
-                  >
-                    {t(`voice.speeds.${name}`)}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label={t('voice.speed')}
+                value={rateNames.find((name) => RATES[name] === prefs.voiceRate) ?? null}
+                options={rateNames.map((name) => ({
+                  value: name,
+                  label: t(`voice.speeds.${name}`),
+                }))}
+                onChange={(name) => setPrefs({ voiceRate: RATES[name] })}
+              />
               <Volume
                 label={t('voice.volume')}
                 value={prefs.voiceVolume}
@@ -426,23 +398,17 @@ function BlindfoldChoice() {
   );
   const chosen = effectiveBlindfold(prefs.blindfold, prefs.mic);
   return (
-    <div role="group" aria-labelledby="blindfold-label" className="flex flex-col gap-2">
-      <p id="blindfold-label" className="text-sm">
-        {t('voice.blind.setting')}
-      </p>
-      <div className={`grid gap-2 ${options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-        {options.map((option) => (
-          <button
-            key={option}
-            type="button"
-            className={choice}
-            aria-pressed={chosen === option}
-            onClick={() => setPrefs({ blindfold: option })}
-          >
-            {t(`voice.blind.choices.${option}`)}
-          </button>
-        ))}
-      </div>
+    <div className="flex flex-col gap-2">
+      <p className="text-sm">{t('voice.blind.setting')}</p>
+      <Segmented
+        label={t('voice.blind.setting')}
+        value={chosen}
+        options={options.map((option) => ({
+          value: option,
+          label: t(`voice.blind.choices.${option}`),
+        }))}
+        onChange={(blindfold) => setPrefs({ blindfold })}
+      />
       {prefs.mic && recognitionCtor() && (
         <p className="text-xs text-muted">{t('voice.blind.help')}</p>
       )}
@@ -457,19 +423,15 @@ function StreakRuleSection() {
   if (!plan) return null;
   return (
     <Section title={t('streak.rule')}>
-      <div className="grid grid-cols-2 gap-2">
-        {STREAK_RULES.map((rule) => (
-          <button
-            key={rule}
-            type="button"
-            className={choice}
-            aria-pressed={plan.streak.rule === rule}
-            onClick={() => void setStreakRule(rule).catch(() => undefined)}
-          >
-            {t(`streak.ruleChoices.${rule}`)}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label={t('streak.rule')}
+        value={plan.streak.rule}
+        options={STREAK_RULES.map((rule) => ({
+          value: rule,
+          label: t(`streak.ruleChoices.${rule}`),
+        }))}
+        onChange={(rule) => void setStreakRule(rule).catch(() => undefined)}
+      />
       <p className="text-xs text-muted">{t(`streak.rules.${plan.streak.rule}`)}</p>
     </Section>
   );
