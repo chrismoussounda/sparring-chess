@@ -246,6 +246,7 @@ const app = await buildApp(
         webOrigin: config.WEB_ORIGIN,
       },
     },
+    rateLimits: { redis },
     scouting: {
       store: scouts,
       players,
@@ -258,6 +259,7 @@ const app = await buildApp(
     },
   },
   {
+    trustProxy: config.TRUST_PROXY,
     logger: {
       level: config.LOG_LEVEL,
       ...(config.NODE_ENV === 'development' && { transport: { target: 'pino-pretty' } }),

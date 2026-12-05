@@ -1,6 +1,7 @@
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyServerOptions } from 'fastify';
+import type { Redis } from 'ioredis';
 import { chesscomClaimRoutes, type ChesscomClaimDeps } from './auth/chesscom.js';
 import { oauthRoutes, type OAuthDeps } from './auth/oauth-routes.js';
 import { accountRoutes, type AccountDeps } from './auth/routes.js';
@@ -21,6 +22,7 @@ import { thinkingRoutes, type ThinkingDeps } from './thinking/routes.js';
 import { goalRoutes, type GoalDeps } from './goals/routes.js';
 import { progressRoutes, type ProgressDeps } from './progress/routes.js';
 import { trainingRoutes, type TrainingDeps } from './training/routes.js';
+import { registerRateLimits } from './rateLimit.js';
 import { healthRoutes, type HealthChecks } from './routes/health.js';
 import { tablebaseRoutes, type TablebaseRoutesDeps } from './tablebase/routes.js';
 
@@ -55,6 +57,8 @@ export interface AppDeps {
     chesscom: ChesscomClaimDeps;
     oauth: OAuthDeps;
   } | null;
+  /** Counts in Redis when given one, else in memory; no limits without it. */
+  rateLimits?: { redis: Redis | null } | null;
 }
 
 const SLOW_REQUEST_MS = 1000;
@@ -81,6 +85,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'],
     credentials: true,
   });
+  if (deps.rateLimits) await registerRateLimits(app, deps.rateLimits.redis);
   if (deps.auth) {
     await app.register(sessionsPlugin, deps.auth.sessions);
     await app.register(accountRoutes, deps.auth.account);

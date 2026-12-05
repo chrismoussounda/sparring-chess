@@ -1,0 +1,92 @@
+import rateLimit, { type RateLimitOptions } from '@fastify/rate-limit';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Redis } from 'ioredis';
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+interface Limit {
+  max: number;
+  timeWindow: number;
+  perAccount?: true;
+}
+
+interface Rule {
+  method: string;
+  url: string | RegExp;
+  limit: Limit | false;
+}
+
+/** A page load makes a dozen calls at most, so only scripts reach the global limit. */
+export const GLOBAL_LIMIT = { max: 600, timeWindow: MINUTE };
+
+export const RULES: Rule[] = [
+  { method: 'GET', url: '/health', limit: false },
+  { method: 'POST', url: '/account/signin', limit: { max: 10, timeWindow: 10 * MINUTE } },
+  // Each of these sends a mail.
+  { method: 'POST', url: '/account/signup', limit: { max: 5, timeWindow: HOUR } },
+  { method: 'POST', url: '/account/verify/resend', limit: { max: 5, timeWindow: HOUR } },
+  { method: 'POST', url: '/account/reset/request', limit: { max: 5, timeWindow: HOUR } },
+  { method: 'POST', url: '/account/verify', limit: { max: 10, timeWindow: 10 * MINUTE } },
+  { method: 'POST', url: '/account/reset', limit: { max: 10, timeWindow: 10 * MINUTE } },
+  {
+    method: 'GET',
+    url: /^\/account\/[a-z]+\/(start|callback)$/,
+    limit: { max: 20, timeWindow: 10 * MINUTE },
+  },
+  {
+    method: 'POST',
+    url: '/account/players/:username/code',
+    limit: { max: 10, timeWindow: HOUR, perAccount: true },
+  },
+  // Each check asks chess.com, which limits Sparring as a whole.
+  {
+    method: 'POST',
+    url: '/account/players/:username/verify',
+    limit: { max: 10, timeWindow: 10 * MINUTE, perAccount: true },
+  },
+  { method: 'POST', url: '/coach/ask', limit: { max: 20, timeWindow: MINUTE } },
+  { method: 'POST', url: '/games/:id/summary', limit: { max: 20, timeWindow: MINUTE } },
+  { method: 'POST', url: '/games/:id/moves/:ply/comment', limit: { max: 20, timeWindow: MINUTE } },
+];
+
+const accountKey = (request: FastifyRequest) =>
+  request.account ? `account:${request.account.id}` : request.ip;
+
+export function ruleFor(method: string, url: string): Rule['limit'] | undefined {
+  return RULES.find(
+    (rule) =>
+      rule.method === method &&
+      (typeof rule.url === 'string' ? rule.url === url : rule.url.test(url)),
+  )?.limit;
+}
+
+function routeConfig(limit: Limit): RateLimitOptions {
+  const { perAccount, ...rest } = limit;
+  // Late enough that the sessions hook has set the account.
+  return perAccount ? { ...rest, hook: 'preHandler', keyGenerator: accountKey } : rest;
+}
+
+/**
+ * Registered before the routes: the rules are applied as each route is added. Without Redis the
+ * counts stay in memory (tests, one process).
+ */
+export async function registerRateLimits(app: FastifyInstance, redis: Redis | null) {
+  app.addHook('onRoute', (route) => {
+    const methods = Array.isArray(route.method) ? route.method : [route.method];
+    const limit = methods.map((method) => ruleFor(method, route.url)).find((l) => l !== undefined);
+    if (limit === undefined || route.config?.rateLimit !== undefined) return;
+    route.config = { ...route.config, rateLimit: limit === false ? false : routeConfig(limit) };
+  });
+  await app.register(rateLimit, {
+    ...GLOBAL_LIMIT,
+    ...(redis && { redis, nameSpace: 'sparring:rate:' }),
+    // A Redis outage should not lock everyone out.
+    skipOnError: true,
+    errorResponseBuilder: (_request, context) => ({
+      statusCode: 429,
+      error: 'too many requests',
+      retryAfter: context.after,
+    }),
+  });
+}

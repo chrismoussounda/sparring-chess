@@ -33,6 +33,14 @@ const configSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   LICHESS_CLIENT_ID: z.string().min(1).default('sparring'),
+  // Who may set X-Forwarded-For: true, or addresses (e.g. loopback, 10.0.0.0/8).
+  TRUST_PROXY: z
+    .string()
+    .optional()
+    .transform((value) => {
+      if (!value || value === 'false') return false;
+      return value === 'true' || value;
+    }),
 });
 
 // Development only: anyone can read it here, so it signs nothing worth stealing.

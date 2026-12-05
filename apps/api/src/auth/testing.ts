@@ -2,6 +2,7 @@ import type { ThinkingRepo } from '@sparring/db';
 import Fastify, { type LightMyRequestResponse } from 'fastify';
 import { memoryPlayerRepo } from '../players/repo.js';
 import { playersRoutes } from '../players/routes.js';
+import { registerRateLimits } from '../rateLimit.js';
 import { thinkingRoutes } from '../thinking/routes.js';
 import { chesscomClaimRoutes } from './chesscom.js';
 import type { Mail } from './mailer.js';
@@ -14,12 +15,13 @@ import { SESSION_COOKIE, sessionsPlugin } from './sessions.js';
 export const WEB = 'http://localhost:5173';
 
 /** An app with accounts, players and one route that acts for the player (thinking). */
-export async function setup() {
+export async function setup({ rateLimits = false } = {}) {
   const players = memoryPlayerRepo();
   const accounts = memoryAccountRepo(players);
   const tokens = ownedTokens(players, accounts.owners);
   const mails: Mail[] = [];
   const app = Fastify();
+  if (rateLimits) await registerRateLimits(app, null);
   await app.register(sessionsPlugin, {
     secret: 'a-test-secret-that-is-long-enough-to-sign',
     secure: false,
