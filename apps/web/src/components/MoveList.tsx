@@ -28,9 +28,17 @@ export function MoveList({
 }: Props) {
   const { t } = useTranslation();
   const san = useSan();
+  const list = useRef<HTMLOListElement>(null);
   const current = useRef<HTMLButtonElement>(null);
+  // Scrolls the list only: scrollIntoView would also scroll the page on phones.
   useEffect(() => {
-    current.current?.scrollIntoView({ block: 'nearest' });
+    const box = list.current;
+    const item = current.current;
+    if (!box || !item) return;
+    const top = item.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    if (top < box.scrollTop) box.scrollTop = top;
+    else if (top + item.offsetHeight > box.scrollTop + box.clientHeight)
+      box.scrollTop = top + item.offsetHeight - box.clientHeight;
   }, [ply]);
 
   const rows = [];
@@ -38,6 +46,7 @@ export function MoveList({
 
   return (
     <ol
+      ref={list}
       className={`grid auto-rows-min grid-cols-[2.5rem_1fr_1fr] overflow-y-auto text-sm tabular-nums ${className}`}
     >
       {rows.map((pair, row) => (

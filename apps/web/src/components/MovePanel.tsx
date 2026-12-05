@@ -1,4 +1,5 @@
 import {
+  isError,
   pickLanguage,
   type CoachStage,
   type CoachStep,
@@ -185,7 +186,7 @@ function Steps({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs text-stone-500 dark:text-stone-400">
+      <p className="text-xs text-muted">
         {t('review.comment.step', { n: index + 1, total: steps.length })}
       </p>
       <p aria-live="polite">{step.text}</p>
@@ -226,13 +227,11 @@ function Progress({ stage }: { stage: CoachStage }) {
       <p role="status" className="flex items-start gap-2">
         <span
           aria-hidden="true"
-          className="mt-2 size-2 shrink-0 animate-pulse rounded-full bg-sky-600 dark:bg-sky-400"
+          className="mt-2 size-2 shrink-0 animate-pulse rounded-full bg-accent"
         />
         {t(`review.comment.stage.${stage}`)}
       </p>
-      <p className="text-xs text-stone-500 tabular-nums dark:text-stone-400">
-        {t('review.comment.elapsed', { seconds })}
-      </p>
+      <p className="text-xs text-muted tabular-nums">{t('review.comment.elapsed', { seconds })}</p>
     </div>
   );
 }
@@ -275,7 +274,7 @@ function MoveComment({
   useSpeak(steps && steps.length > 0 ? null : comment.data?.text, { channel: 'review' });
 
   return (
-    <div className="flex flex-col gap-1 rounded-md bg-sky-50 px-2 py-1.5 dark:bg-sky-950">
+    <div className="flex flex-col gap-1 rounded-xl bg-soft px-3 py-2">
       {steps && steps.length > 0 ? (
         <Steps steps={steps} onStep={onStep} />
       ) : answer ? (
@@ -288,10 +287,10 @@ function MoveComment({
         </button>
       )}
       {comment.data?.source === 'facts' && (
-        <p className="text-xs text-stone-500">{t('review.comment.facts')}</p>
+        <p className="text-xs text-muted">{t('review.comment.facts')}</p>
       )}
       {comment.isError && (
-        <p role="alert" className="text-red-600 dark:text-red-400">
+        <p role="alert" className="text-danger">
           {t('review.comment.failed')}
         </p>
       )}
@@ -348,7 +347,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
   return (
     <section
       aria-label={t('review.panel.label')}
-      className="flex flex-col gap-2 rounded-md border border-stone-300 px-3 py-2 text-sm dark:border-stone-700"
+      className={`flex flex-col gap-2 rounded-2xl border border-line p-4 text-sm ${isError(view.classification) ? 'bg-warn' : 'bg-surface'}`}
     >
       <p id={hint} hidden>
         {t('review.preview.hint')}
@@ -360,20 +359,20 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
           {mark && <span className={`ml-0.5 ${mark.color}`}>{mark.mark}</span>}
         </span>
         {note ? (
-          <span className="text-sky-700 dark:text-sky-300">{t('review.note.label')}</span>
+          <span className="text-soft-ink">{t('review.note.label')}</span>
         ) : (
-          <span className={mark?.color ?? 'text-stone-500'}>
+          <span className={mark?.color ?? 'text-muted'}>
             {t(`coach.grades.${view.classification}`)}
           </span>
         )}
         {scoreBefore && after && (
-          <span className="ml-auto tabular-nums text-stone-500">
+          <span className="ml-auto tabular-nums text-muted">
             {t('review.panel.eval', { before: formatScore(scoreBefore), after })}
           </span>
         )}
       </p>
       {clockMs !== undefined && (
-        <p className={`text-xs ${trouble ? 'text-red-600 dark:text-red-400' : 'text-stone-500'}`}>
+        <p className={`text-xs ${trouble ? 'text-danger' : 'text-muted'}`}>
           {spent === null
             ? t('review.panel.clock', { left: formatClock(clockMs) })
             : t('review.panel.clockSpent', {
@@ -392,8 +391,8 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
           chanceLine,
         ])}
       />
-      {noteText && <p className="text-sky-700 dark:text-sky-300">{noteText}</p>}
-      {missedText && <p className="text-amber-700 dark:text-amber-300">{missedText}</p>}
+      {noteText && <p className="text-soft-ink">{noteText}</p>}
+      {missedText && <p className="text-warn-ink">{missedText}</p>}
       {view.explanation && (
         <Explanation
           explanation={view.explanation}
@@ -406,9 +405,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
         />
       )}
       {chance && (
-        <p className={chance.outcome === 'punished' ? 'text-green-700 dark:text-green-400' : ''}>
-          {chanceLine}
-        </p>
+        <p className={chance.outcome === 'punished' ? 'text-soft-ink' : ''}>{chanceLine}</p>
       )}
       {game.canEdit && (
         <MoveComment key={`comment-${ply}`} gameId={game.id} ply={ply} onStep={onStep} />
@@ -437,7 +434,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       )}
       {follow.length > 0 && (
         <div className="flex flex-col gap-1">
-          <p className="text-stone-500">{t('review.panel.after', { move: san(move.san) })}</p>
+          <p className="text-muted">{t('review.panel.after', { move: san(move.san) })}</p>
           <Line
             id="after"
             preview={preview}

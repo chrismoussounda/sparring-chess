@@ -23,7 +23,7 @@ import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
 import { MovePanel } from '../components/MovePanel.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { button, primaryButton } from '../components/ui.js';
+import { button, card, eyebrow, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { fetchGame, summarizeGame } from '../games/api.js';
@@ -63,9 +63,9 @@ export function GamePage() {
 
   if (game.data && review) return <GameReview game={game.data} review={review} />;
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+    <main className="flex min-h-dvh flex-col gap-4 px-4 py-4 md:px-8">
       <PageHeader title={t('review.title')} />
-      <p role={game.isPending ? undefined : 'alert'} className="text-stone-500">
+      <p role={game.isPending ? undefined : 'alert'} className="text-muted">
         {game.isPending
           ? t('player.loading')
           : game.error instanceof ApiError && game.error.status === 404
@@ -145,183 +145,200 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
         ? [{ orig: missed.slice(0, 2) as Key, dest: missed.slice(2, 4) as Key, brush: 'green' }]
         : [];
 
+  const navigation = exploration ? (
+    <MoveNavigation
+      ply={exploration.index}
+      last={exploration.moves.length}
+      onNavigate={(i) =>
+        setExploration({
+          ...exploration,
+          index: Math.max(0, Math.min(exploration.moves.length, i)),
+        })
+      }
+    />
+  ) : (
+    <MoveNavigation
+      ply={ply}
+      last={last}
+      onNavigate={(p) => selectPly(Math.max(0, Math.min(last, p)))}
+    />
+  );
+
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl md:max-w-none md:px-8 flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
-      <div ref={boardRef} className="flex w-full gap-2 md:max-w-[min(80vh,640px)]">
-        {game.analysisStatus === 'done' && (
-          <EvalBar
-            score={
-              exploration
-                ? analysis?.lines[0]
-                  ? whiteScore(analysis.lines[0].score, turn)
-                  : null
-                : scoreAt(game, ply)
-            }
-            result={
-              !exploration && ply === last ? (game.result as '1-0' | '0-1' | '1/2-1/2') : undefined
-            }
-            orientation={orientation}
-          />
-        )}
-        <div className="relative min-w-0 flex-1">
-          <Board
-            fen={fen}
-            orientation={orientation}
-            player={game.myColor}
-            turn={turn}
-            movable={trying ? turn : undefined}
-            dests={trying ? legalDests(chess) : NO_DESTS}
-            lastMove={
-              shown
-                ? shown.lastMove
-                  ? [shown.lastMove.slice(0, 2), shown.lastMove.slice(2, 4)]
-                  : undefined
-                : move
-                  ? [move.from, move.to]
-                  : undefined
-            }
-            check={shown ? chess.inCheck() : move ? /[+#]/.test(move.san) : false}
-            shapes={shapes}
-            onMove={onMove}
-            voiceCommands={{ flip }}
-          />
-          {promotion && (
-            <PromotionDialog
-              color={turn}
-              onPick={(piece) => {
-                playTry(promotion.from + promotion.to + piece);
-                setPromotion(null);
-              }}
-              onCancel={() => setPromotion(null)}
-            />
-          )}
-        </div>
-      </div>
-
-      <aside className="flex w-full flex-col gap-3 md:w-80">
-        <PageHeader title={t('review.title')} />
-        <Link
-          to="/u/$username"
-          params={{ username: game.player }}
-          className="text-sm text-stone-500 hover:underline"
+    <main className="flex min-h-dvh flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
+      <PageHeader title={t('review.title')} />
+      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
+        <div
+          ref={boardRef}
+          className="flex w-full flex-col gap-2 md:w-[min(calc(100dvh-8rem),calc(100%-24rem))] md:shrink-0"
         >
-          ← {t('review.back', { player: game.player })}
-        </Link>
-        <section aria-label={t('review.players')} className="flex flex-col gap-1 text-sm">
-          {(['white', 'black'] as const).map((side) => (
-            <p key={side} className="flex items-center gap-2">
-              <span
-                aria-label={t(`colors.${side}`)}
-                className={`size-3 shrink-0 rounded-full border border-stone-500 ${side === 'white' ? 'bg-white' : 'bg-stone-900'}`}
+          <div className="flex gap-1.5">
+            {game.analysisStatus === 'done' && (
+              <EvalBar
+                score={
+                  exploration
+                    ? analysis?.lines[0]
+                      ? whiteScore(analysis.lines[0].score, turn)
+                      : null
+                    : scoreAt(game, ply)
+                }
+                result={
+                  !exploration && ply === last
+                    ? (game.result as '1-0' | '0-1' | '1/2-1/2')
+                    : undefined
+                }
+                orientation={orientation}
               />
-              <span
-                className={`min-w-0 flex-1 truncate ${side === game.myColor ? 'font-semibold' : ''}`}
-              >
-                {game[side]}
-                {game[`${side}Rating`] !== null && (
-                  <span className="font-normal text-stone-500"> ({game[`${side}Rating`]})</span>
-                )}
-              </span>
-              {game.accuracy[side] !== null && (
-                <span className="shrink-0 tabular-nums">
-                  {t('profile.accuracy', { value: Math.round(game.accuracy[side]) })}
-                </span>
+            )}
+            <div className="relative min-w-0 flex-1">
+              <Board
+                fen={fen}
+                orientation={orientation}
+                player={game.myColor}
+                turn={turn}
+                movable={trying ? turn : undefined}
+                dests={trying ? legalDests(chess) : NO_DESTS}
+                lastMove={
+                  shown
+                    ? shown.lastMove
+                      ? [shown.lastMove.slice(0, 2), shown.lastMove.slice(2, 4)]
+                      : undefined
+                    : move
+                      ? [move.from, move.to]
+                      : undefined
+                }
+                check={shown ? chess.inCheck() : move ? /[+#]/.test(move.san) : false}
+                shapes={shapes}
+                onMove={onMove}
+                voiceCommands={{ flip }}
+              />
+              {promotion && (
+                <PromotionDialog
+                  color={turn}
+                  onPick={(piece) => {
+                    playTry(promotion.from + promotion.to + piece);
+                    setPromotion(null);
+                  }}
+                  onCancel={() => setPromotion(null)}
+                />
               )}
-            </p>
-          ))}
-          <p className="text-xs text-stone-500">
-            {game.result} ·{' '}
-            {new Date(game.playedAt).toLocaleDateString(i18n.language, { dateStyle: 'medium' })}
-            {game.timeClass && ` · ${t(`timeClasses.${game.timeClass}`)}`}
-            {game.openingName && ` · ${game.openingName}`}
-          </p>
-          {(game.source === 'chesscom' || game.source === 'lichess') && opponent && (
-            <Link
-              to="/scout"
-              search={{ source: game.source, username: opponent }}
-              className="text-sm underline"
-            >
-              {t('review.scout', { name: opponent })}
-            </Link>
-          )}
-        </section>
-
-        {game.analysisStatus !== 'done' && (
-          <p
-            aria-live="polite"
-            className="rounded-md bg-stone-200 px-3 py-2 text-sm dark:bg-stone-800"
-          >
-            {game.analysisStatus === 'failed' ? t('review.failed') : t('review.analysing')}
-          </p>
-        )}
-
-        {game.analysisStatus === 'done' && (
-          <MovePanel
-            game={game}
-            review={review}
-            ply={ply}
-            exploration={exploration}
-            analysis={analysis}
-            onExplore={explore}
-            onStep={setStep}
-          />
-        )}
-        {exploration && (
-          <div className="flex flex-col gap-2">
-            <MoveNavigation
-              ply={exploration.index}
-              last={exploration.moves.length}
-              onNavigate={(i) =>
-                setExploration({
-                  ...exploration,
-                  index: Math.max(0, Math.min(exploration.moves.length, i)),
-                })
-              }
-            />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">{navigation}</div>
+            <button type="button" className={`${button} h-10`} onClick={flip}>
+              {t('play.flip')}
+            </button>
+          </div>
+          {exploration && (
             <button type="button" className={button} onClick={() => setExploration(null)}>
               {t('review.panel.back')}
             </button>
-          </div>
-        )}
-        {game.moves.length > 0 && (
-          <EvalGraph
-            curve={whiteCurve(game.moves, review)}
-            ply={ply}
-            grades={review.grades}
-            onSelect={selectPly}
-          />
-        )}
-        <MoveList
-          moves={review.moves}
-          ply={exploration ? -1 : ply}
-          onSelect={selectPly}
-          grades={review.grades}
-          notes={review.notes}
-          clocks={clocksOf(game.moves, game.timeControl)}
-          troubleBelowMs={troubleBelowMs(game.timeControl)}
-        />
-        {!exploration && (
-          <MoveNavigation
-            ply={ply}
-            last={last}
-            onNavigate={(p) => selectPly(Math.max(0, Math.min(last, p)))}
-          />
-        )}
-        <button type="button" className={button} onClick={flip}>
-          {t('play.flip')}
-        </button>
+          )}
+        </div>
 
-        {game.analysisStatus === 'done' && (
-          <KeyMoments
-            game={game}
-            review={review}
-            ply={exploration ? -1 : ply}
-            onSelect={selectPly}
-          />
-        )}
-        {game.canEdit && <BookExitPanel gameId={game.id} username={game.player} />}
-        {game.analysisStatus === 'done' && game.canEdit && <Lessons gameId={game.id} />}
-      </aside>
+        <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
+          <section aria-label={t('review.players')} className="flex flex-col gap-1">
+            <Link
+              to="/u/$username"
+              params={{ username: game.player }}
+              className="text-sm text-muted hover:underline"
+            >
+              ← {t('review.back', { player: game.player })}
+            </Link>
+            {(['white', 'black'] as const).map((side) => (
+              <p key={side} className="flex items-center gap-2">
+                <span
+                  aria-label={t(`colors.${side}`)}
+                  className={`size-3 shrink-0 rounded-full border border-muted ${side === 'white' ? 'bg-white' : 'bg-black'}`}
+                />
+                <span
+                  className={`min-w-0 flex-1 truncate ${side === game.myColor ? 'font-semibold' : ''}`}
+                >
+                  {game[side]}
+                  {game[`${side}Rating`] !== null && (
+                    <span className="font-normal text-muted"> ({game[`${side}Rating`]})</span>
+                  )}
+                </span>
+                {game.accuracy[side] !== null && (
+                  <span className="shrink-0 text-sm tabular-nums">
+                    {t('profile.accuracy', { value: Math.round(game.accuracy[side]) })}
+                  </span>
+                )}
+              </p>
+            ))}
+            <p className="text-xs text-muted">
+              {game.result} ·{' '}
+              {new Date(game.playedAt).toLocaleDateString(i18n.language, { dateStyle: 'medium' })}
+              {game.timeClass && ` · ${t(`timeClasses.${game.timeClass}`)}`}
+              {game.openingName && ` · ${game.openingName}`}
+            </p>
+            {(game.source === 'chesscom' || game.source === 'lichess') && opponent && (
+              <Link
+                to="/scout"
+                search={{ source: game.source, username: opponent }}
+                className="text-sm text-soft-ink underline"
+              >
+                {t('review.scout', { name: opponent })}
+              </Link>
+            )}
+          </section>
+
+          {game.moves.length > 0 && (
+            <EvalGraph
+              curve={whiteCurve(game.moves, review)}
+              ply={ply}
+              grades={review.grades}
+              onSelect={selectPly}
+            />
+          )}
+
+          {game.analysisStatus !== 'done' && (
+            <p aria-live="polite" className="rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink">
+              {game.analysisStatus === 'failed' ? t('review.failed') : t('review.analysing')}
+            </p>
+          )}
+
+          {game.analysisStatus === 'done' && (
+            <MovePanel
+              game={game}
+              review={review}
+              ply={ply}
+              exploration={exploration}
+              analysis={analysis}
+              onExplore={explore}
+              onStep={setStep}
+            />
+          )}
+
+          <section
+            aria-label={t('play.moves')}
+            className="flex flex-col rounded-2xl border border-line bg-surface p-3"
+          >
+            <MoveList
+              moves={review.moves}
+              ply={exploration ? -1 : ply}
+              onSelect={selectPly}
+              grades={review.grades}
+              notes={review.notes}
+              clocks={clocksOf(game.moves, game.timeControl)}
+              troubleBelowMs={troubleBelowMs(game.timeControl)}
+              className="max-h-64 md:max-h-72"
+            />
+          </section>
+
+          {game.analysisStatus === 'done' && (
+            <KeyMoments
+              game={game}
+              review={review}
+              ply={exploration ? -1 : ply}
+              onSelect={selectPly}
+            />
+          )}
+          {game.canEdit && <BookExitPanel gameId={game.id} username={game.player} />}
+          {game.analysisStatus === 'done' && game.canEdit && <Lessons gameId={game.id} />}
+        </aside>
+      </div>
     </main>
   );
 }
@@ -346,12 +363,12 @@ function KeyMoments({
   });
 
   return (
-    <section aria-labelledby="moments-title" className="flex flex-col gap-2">
-      <h2 id="moments-title" className="font-semibold">
+    <section aria-labelledby="moments-title" className={card}>
+      <h2 id="moments-title" className={eyebrow}>
         {t('review.moments')}
       </h2>
       {moments.length === 0 ? (
-        <p className="text-sm text-stone-500">{t('review.noMoments')}</p>
+        <p className="text-sm text-muted">{t('review.noMoments')}</p>
       ) : (
         <ol className="flex flex-col gap-2">
           {moments.map((m) => {
@@ -364,7 +381,7 @@ function KeyMoments({
                   type="button"
                   aria-current={ply === m.ply ? 'step' : undefined}
                   onClick={() => onSelect(m.ply)}
-                  className="flex w-full flex-col gap-0.5 rounded-md border border-stone-300 px-3 py-2 text-left text-sm aria-[current=step]:border-stone-900 dark:border-stone-700 dark:aria-[current=step]:border-stone-100"
+                  className="flex w-full flex-col gap-0.5 rounded-xl border border-line px-3 py-2 text-left text-sm hover:bg-soft aria-[current=step]:border-accent aria-[current=step]:bg-soft"
                 >
                   <span className="flex items-center gap-2">
                     <span className="tabular-nums font-semibold">
@@ -372,20 +389,16 @@ function KeyMoments({
                       {mark && <span className={`ml-0.5 ${mark.color}`}>{mark.mark}</span>}
                     </span>
                     {missed && (
-                      <span className="text-xs text-amber-700 dark:text-amber-300">
-                        {t('review.chance.label')}
-                      </span>
+                      <span className="text-xs text-warn-ink">{t('review.chance.label')}</span>
                     )}
                     {m.note ? (
-                      <span className="text-xs text-sky-700 dark:text-sky-300">
-                        {t('review.note.label')}
-                      </span>
+                      <span className="text-xs text-soft-ink">{t('review.note.label')}</span>
                     ) : (
                       <>
-                        <span className="text-xs text-stone-500">
+                        <span className="text-xs text-muted">
                           {t(`coach.grades.${m.classification}`)}
                         </span>
-                        <span className="ml-auto font-semibold text-red-600 dark:text-red-400">
+                        <span className="ml-auto font-semibold text-danger tabular-nums">
                           {t('review.lost', { value: Math.round(m.winBefore - m.winAfter) })}
                         </span>
                       </>
@@ -429,11 +442,8 @@ function Lessons({ gameId }: { gameId: string }) {
   useSpeak(summary.data && sentences(summary.data.summary.lessons), { channel: 'summary' });
 
   return (
-    <section
-      aria-labelledby="lessons-title"
-      className="flex flex-col gap-2 rounded-md border border-sky-300 bg-sky-50 px-3 py-2 dark:border-sky-800 dark:bg-sky-950"
-    >
-      <h2 id="lessons-title" className="text-sm font-semibold text-sky-800 dark:text-sky-300">
+    <section aria-labelledby="lessons-title" className={card}>
+      <h2 id="lessons-title" className={eyebrow}>
         {t('review.lessons')}
       </h2>
       {summary.data ? (
@@ -443,7 +453,7 @@ function Lessons({ gameId }: { gameId: string }) {
               <li key={lesson}>{lesson}</li>
             ))}
           </ol>
-          {summary.data.limited && <p className="text-xs text-stone-500">{t('review.limited')}</p>}
+          {summary.data.limited && <p className="text-xs text-muted">{t('review.limited')}</p>}
         </>
       ) : (
         <>
@@ -457,7 +467,7 @@ function Lessons({ gameId }: { gameId: string }) {
             {summary.isPending ? t('review.writing') : t('review.learn')}
           </button>
           {summary.isError && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            <p role="alert" className="text-sm text-danger">
               {t('review.lessonsFailed')}
             </p>
           )}

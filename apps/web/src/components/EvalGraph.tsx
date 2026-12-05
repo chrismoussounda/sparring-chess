@@ -63,7 +63,7 @@ export function EvalGraph({ curve, ply, grades, onSelect }: Props) {
       aria-valuenow={ply}
       onPointerDown={select}
       onKeyDown={step}
-      className="h-16 w-full cursor-pointer touch-none rounded bg-stone-700 dark:bg-stone-800"
+      className="h-16 w-full cursor-pointer touch-none rounded-lg bg-stone-700 dark:bg-stone-800"
     >
       {width > 0 && (
         <>
@@ -92,7 +92,7 @@ export function EvalGraph({ curve, ply, grades, onSelect }: Props) {
             x2={x(ply)}
             y1={0}
             y2={HEIGHT}
-            className="stroke-sky-500"
+            className="stroke-accent"
             strokeWidth={2}
           />
         </>

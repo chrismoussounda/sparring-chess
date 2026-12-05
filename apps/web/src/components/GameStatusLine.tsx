@@ -10,7 +10,7 @@ export function GameStatusLine({ status, turn }: { status: GameStatus; turn: Sid
         ? t(`status.draw.${status.reason}`)
         : t(`status.toMove.${turn}`);
   return (
-    <p className="rounded-md bg-stone-200 px-3 py-2 text-sm dark:bg-stone-800" aria-live="polite">
+    <p className="rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink" aria-live="polite">
       {text}
     </p>
   );

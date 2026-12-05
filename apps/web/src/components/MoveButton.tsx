@@ -60,7 +60,7 @@ export function MoveButton({
         preview.hide();
         onPlay();
       }}
-      className="whitespace-nowrap rounded px-0.5 underline decoration-dotted underline-offset-2 hover:bg-stone-200 aria-[current=step]:bg-stone-800 aria-[current=step]:text-stone-50 aria-[current=step]:no-underline dark:hover:bg-stone-800 dark:aria-[current=step]:bg-stone-200 dark:aria-[current=step]:text-stone-900"
+      className="whitespace-nowrap rounded px-0.5 underline decoration-dotted underline-offset-2 hover:bg-soft aria-[current=step]:bg-accent aria-[current=step]:text-accent-ink aria-[current=step]:no-underline"
     >
       {label}
     </button>
