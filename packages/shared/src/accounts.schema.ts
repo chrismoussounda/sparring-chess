@@ -24,3 +24,10 @@ export const resendVerificationSchema = z.object({ language: languageSchema });
 export const resetRequestSchema = z.object({ email: emailSchema, language: languageSchema });
 
 export const resetPasswordSchema = z.object({ token: mailTokenSchema, password: passwordSchema });
+
+export const coachKeySchema = z.object({
+  key: z
+    .string()
+    .trim()
+    .regex(/^sk-ant-[A-Za-z0-9_-]{20,200}$/),
+});
