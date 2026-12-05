@@ -97,6 +97,11 @@ describe('TRUST_PROXY', () => {
     expect(loadConfig({ ...production, TRUST_PROXY: 'loopback' }).TRUST_PROXY).toBe('loopback');
   });
 
+  // Fastify trusts no proxy at all for a hop count, and "1" read as an address is no proxy either.
+  it('refuses a hop count', () => {
+    expect(() => loadConfig({ ...base, TRUST_PROXY: '1' })).toThrow(/not a hop count/);
+  });
+
   it('takes the client address from Caddy only when told to trust it', async () => {
     const build = (trustProxy: boolean | string) =>
       buildApp(

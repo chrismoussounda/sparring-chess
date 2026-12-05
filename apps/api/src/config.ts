@@ -42,9 +42,16 @@ const configSchema = z.object({
   TRUST_PROXY: z
     .string()
     .optional()
-    .transform((value) => {
+    .transform((value, ctx) => {
       if (!value) return undefined;
       if (value === 'false') return false;
+      if (/^\d+$/.test(value)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'TRUST_PROXY takes true, false or proxy addresses, not a hop count',
+        });
+        return z.NEVER;
+      }
       return value === 'true' || value;
     }),
 });

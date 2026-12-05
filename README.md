@@ -101,16 +101,16 @@ COACH_MODEL_DEEP=qwen3:8b
 
 Accounts are optional. They use an `httpOnly` session cookie kept in Redis, verification and password-reset mails, and Google or Lichess sign-in. Requests are rate limited per address, and the coach's daily quota is counted per player.
 
-| Variable                                    | Default                         | What it does                                                                                                                             |
-| ------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `SESSION_SECRET`                            | none (required in production)   | Signs the session cookie; 32 characters or more                                                                                          |
-| `SMTP_URL`                                  | none                            | Mail server; without it the mails are written to the API log                                                                             |
-| `MAIL_FROM`                                 | `Sparring <no-reply@localhost>` | Sender of the mails                                                                                                                      |
-| `API_PUBLIC_URL`                            | `WEB_ORIGIN/api`                | Where the browser reaches the API, for the sign-in callbacks                                                                             |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | none                            | Google OAuth web client, redirect URI `API_PUBLIC_URL/account/google/callback`                                                           |
-| `LICHESS_CLIENT_ID`                         | `sparring`                      | Shown on the Lichess consent page; Lichess needs no registration                                                                         |
-| `BYOK_ENCRYPTION_KEY`                       | none                            | 64 hex characters; lets accounts save their own Anthropic key. Keep it: changing it makes saved keys unreadable                          |
-| `TRUST_PROXY`                               | none (required in production)   | Who may set `X-Forwarded-For` and `X-Forwarded-Proto` behind a reverse proxy (e.g. `loopback`); `false` when the API serves HTTPS itself |
+| Variable                                    | Default                         | What it does                                                                                                                                                           |
+| ------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SESSION_SECRET`                            | none (required in production)   | Signs the session cookie; 32 characters or more                                                                                                                        |
+| `SMTP_URL`                                  | none                            | Mail server; without it the mails are written to the API log                                                                                                           |
+| `MAIL_FROM`                                 | `Sparring <no-reply@localhost>` | Sender of the mails                                                                                                                                                    |
+| `API_PUBLIC_URL`                            | `WEB_ORIGIN/api`                | Where the browser reaches the API, for the sign-in callbacks                                                                                                           |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | none                            | Google OAuth web client, redirect URI `API_PUBLIC_URL/account/google/callback`                                                                                         |
+| `LICHESS_CLIENT_ID`                         | `sparring`                      | Shown on the Lichess consent page; Lichess needs no registration                                                                                                       |
+| `BYOK_ENCRYPTION_KEY`                       | none                            | 64 hex characters; lets accounts save their own Anthropic key. Keep it: changing it makes saved keys unreadable                                                        |
+| `TRUST_PROXY`                               | none (required in production)   | Who may set `X-Forwarded-For` and `X-Forwarded-Proto` behind a reverse proxy (addresses such as `loopback`, not a hop count); `false` when the API serves HTTPS itself |
 
 ### Import and analysis
 
