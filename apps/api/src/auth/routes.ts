@@ -131,7 +131,8 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     return reply.code(202).send({ sent: true });
   });
 
-  // Always 202: the answer does not tell whether the email has an account.
+  // Always 202, so the form gives nothing away. Signup still says an email is taken: it signs in
+  // straight away, so it cannot hide it (rate limits slow down anyone testing emails).
   app.post('/account/reset/request', async (request, reply) => {
     const body = resetRequestSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid email' });

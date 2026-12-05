@@ -89,7 +89,7 @@ describe('account routes', () => {
     ).toBe(200);
   });
 
-  it('resets the password by mail without telling whether the email exists', async () => {
+  it('resets the password by mail, answering the same whether the email exists or not', async () => {
     const { app, mails } = await setup();
     await signUp(app);
     const unknown = await post(app, '/account/reset/request', { email: 'bob@example.com' });
