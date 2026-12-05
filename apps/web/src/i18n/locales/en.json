@@ -99,7 +99,8 @@
       "resign": "Resign",
       "confirm": "Confirm?",
       "more": "More",
-      "takeback": "Undo"
+      "takeback": "Undo",
+      "back": "Back"
     }
   },
   "board": {

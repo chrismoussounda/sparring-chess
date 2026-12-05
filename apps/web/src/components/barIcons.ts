@@ -6,4 +6,9 @@ export const BAR_ICONS = {
   rematch: 'M4 4v6h6M20 20v-6h-6M20 10a8 8 0 0 0-14.9-3M4 14a8 8 0 0 0 14.9 3',
   newGame: 'M12 5v14M5 12h14',
   flip: 'M7 20V4M4 7l3-3 3 3M17 4v16M14 17l3 3 3-3',
+  first: 'M11 17l-5-5 5-5M18 17l-5-5 5-5',
+  previous: 'M15 18l-6-6 6-6',
+  next: 'M9 18l6-6-6-6',
+  last: 'M13 17l5-5-5-5M6 17l5-5-5-5',
+  back: 'M19 12H5M12 19l-7-7 7-7',
 } as const;

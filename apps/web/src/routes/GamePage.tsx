@@ -15,6 +15,8 @@ import type { Key } from 'chessground/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
+import { ActionBar, BarButton } from '../components/ActionBar.js';
+import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
 import { PromotionDialog } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
@@ -145,6 +147,17 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
         ? [{ orig: missed.slice(0, 2) as Key, dest: missed.slice(2, 4) as Key, brush: 'green' }]
         : [];
 
+  const stepper = exploration
+    ? {
+        ply: exploration.index,
+        last: exploration.moves.length,
+        go: (i: number) =>
+          setExploration({
+            ...exploration,
+            index: Math.max(0, Math.min(exploration.moves.length, i)),
+          }),
+      }
+    : { ply, last, go: (p: number) => selectPly(Math.max(0, Math.min(last, p))) };
   const navigation = exploration ? (
     <MoveNavigation
       ply={exploration.index}
@@ -165,79 +178,86 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   );
 
   return (
-    <main className="flex grow flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
+    <main className="flex h-[calc(100dvh-5rem)] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:gap-3 md:px-8 md:py-4">
       <PageHeader title={t('review.title')} />
-      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6">
+        {/* On phones the board stays in view while the review scrolls beneath it. */}
         <div
           ref={boardRef}
-          className="flex w-full flex-col gap-2 md:w-[min(calc(100dvh-8rem),calc(100%-24rem))] md:shrink-0"
+          className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),calc(100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal]"
         >
-          <div className="flex gap-1.5">
-            {game.analysisStatus === 'done' && (
-              <EvalBar
-                score={
-                  exploration
-                    ? analysis?.lines[0]
-                      ? whiteScore(analysis.lines[0].score, turn)
-                      : null
-                    : scoreAt(game, ply)
-                }
-                result={
-                  !exploration && ply === last
-                    ? (game.result as '1-0' | '0-1' | '1/2-1/2')
-                    : undefined
-                }
-                orientation={orientation}
-              />
-            )}
-            <div className="relative min-w-0 flex-1">
-              <Board
-                fen={fen}
-                orientation={orientation}
-                player={game.myColor}
-                turn={turn}
-                movable={trying ? turn : undefined}
-                dests={trying ? legalDests(chess) : NO_DESTS}
-                lastMove={
-                  shown
-                    ? shown.lastMove
-                      ? [shown.lastMove.slice(0, 2), shown.lastMove.slice(2, 4)]
+          <div className="flex w-[min(100cqw,100cqh)] flex-col gap-2 md:w-full">
+            <div className="flex gap-1.5">
+              {game.analysisStatus === 'done' && (
+                <EvalBar
+                  score={
+                    exploration
+                      ? analysis?.lines[0]
+                        ? whiteScore(analysis.lines[0].score, turn)
+                        : null
+                      : scoreAt(game, ply)
+                  }
+                  result={
+                    !exploration && ply === last
+                      ? (game.result as '1-0' | '0-1' | '1/2-1/2')
                       : undefined
-                    : move
-                      ? [move.from, move.to]
-                      : undefined
-                }
-                check={shown ? chess.inCheck() : move ? /[+#]/.test(move.san) : false}
-                shapes={shapes}
-                onMove={onMove}
-                voiceCommands={{ flip }}
-              />
-              {promotion && (
-                <PromotionDialog
-                  color={turn}
-                  onPick={(piece) => {
-                    playTry(promotion.from + promotion.to + piece);
-                    setPromotion(null);
-                  }}
-                  onCancel={() => setPromotion(null)}
+                  }
+                  orientation={orientation}
                 />
               )}
+              <div className="relative min-w-0 flex-1">
+                <Board
+                  fen={fen}
+                  orientation={orientation}
+                  player={game.myColor}
+                  turn={turn}
+                  movable={trying ? turn : undefined}
+                  dests={trying ? legalDests(chess) : NO_DESTS}
+                  lastMove={
+                    shown
+                      ? shown.lastMove
+                        ? [shown.lastMove.slice(0, 2), shown.lastMove.slice(2, 4)]
+                        : undefined
+                      : move
+                        ? [move.from, move.to]
+                        : undefined
+                  }
+                  check={shown ? chess.inCheck() : move ? /[+#]/.test(move.san) : false}
+                  shapes={shapes}
+                  onMove={onMove}
+                  voiceCommands={{ flip }}
+                />
+                {promotion && (
+                  <PromotionDialog
+                    color={turn}
+                    onPick={(piece) => {
+                      playTry(promotion.from + promotion.to + piece);
+                      setPromotion(null);
+                    }}
+                    onCancel={() => setPromotion(null)}
+                  />
+                )}
+              </div>
             </div>
+            <div className="hidden gap-2 md:flex">
+              <div className="min-w-0 flex-1">{navigation}</div>
+              <button type="button" className={`${button} h-10`} onClick={flip}>
+                {t('play.flip')}
+              </button>
+            </div>
+            {exploration && (
+              <button
+                type="button"
+                className={`${button} hidden md:block`}
+                onClick={() => setExploration(null)}
+              >
+                {t('review.panel.back')}
+              </button>
+            )}
           </div>
-          <div className="flex gap-2">
-            <div className="min-w-0 flex-1">{navigation}</div>
-            <button type="button" className={`${button} h-10`} onClick={flip}>
-              {t('play.flip')}
-            </button>
-          </div>
-          {exploration && (
-            <button type="button" className={button} onClick={() => setExploration(null)}>
-              {t('review.panel.back')}
-            </button>
-          )}
         </div>
 
-        <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
+        <aside className="flex h-32 w-full grow flex-col gap-3 overflow-y-auto overscroll-contain md:h-auto md:min-h-0 md:min-w-0 md:flex-1 [&>*]:shrink-0">
           <section aria-label={t('review.players')} className="flex flex-col gap-1">
             <Link
               to="/u/$username"
@@ -323,7 +343,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
               notes={review.notes}
               clocks={clocksOf(game.moves, game.timeControl)}
               troubleBelowMs={troubleBelowMs(game.timeControl)}
-              className="max-h-64 md:max-h-72"
+              className="md:max-h-72"
             />
           </section>
 
@@ -338,6 +358,40 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
           {game.canEdit && <BookExitPanel gameId={game.id} username={game.player} />}
           {game.analysisStatus === 'done' && game.canEdit && <Lessons gameId={game.id} />}
         </aside>
+        <ActionBar label={t('play.navigation')} mic>
+          {exploration && (
+            <BarButton
+              icon={BAR_ICONS.back}
+              label={t('play.bar.back')}
+              onClick={() => setExploration(null)}
+            />
+          )}
+          {(['first', 'previous', 'next', 'last'] as const).map((to) => (
+            <BarButton
+              key={to}
+              iconOnly
+              icon={BAR_ICONS[to]}
+              label={t(`play.${to}`)}
+              onClick={() =>
+                stepper.go(
+                  to === 'first'
+                    ? 0
+                    : to === 'previous'
+                      ? stepper.ply - 1
+                      : to === 'next'
+                        ? stepper.ply + 1
+                        : stepper.last,
+                )
+              }
+              disabled={
+                to === 'first' || to === 'previous'
+                  ? stepper.ply === 0
+                  : stepper.ply === stepper.last
+              }
+            />
+          ))}
+          <BarButton icon={BAR_ICONS.flip} iconOnly label={t('play.flip')} onClick={flip} />
+        </ActionBar>
       </div>
     </main>
   );

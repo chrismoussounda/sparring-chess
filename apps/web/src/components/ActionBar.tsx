@@ -11,6 +11,8 @@ interface BarButtonProps {
   disabled?: boolean;
   tone?: 'plain' | 'danger' | 'primary';
   pressed?: boolean;
+  /** Icon only, the label read out instead: for arrows whose meaning is plain. */
+  iconOnly?: boolean;
 }
 
 export function BarButton({
@@ -21,6 +23,7 @@ export function BarButton({
   disabled,
   tone = 'plain',
   pressed,
+  iconOnly,
 }: BarButtonProps) {
   const colors =
     tone === 'primary'
@@ -34,6 +37,7 @@ export function BarButton({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={pressed}
+      aria-label={iconOnly ? label : undefined}
       className={`flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[10.5px] leading-tight font-semibold tracking-tight disabled:opacity-35 ${colors}`}
     >
       {glyph ? (
@@ -54,7 +58,7 @@ export function BarButton({
           <path d={icon} />
         </svg>
       )}
-      <span className="max-w-full truncate">{label}</span>
+      {!iconOnly && <span className="max-w-full truncate">{label}</span>}
     </button>
   );
 }
