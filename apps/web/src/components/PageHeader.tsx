@@ -11,14 +11,15 @@ export function PageHeader({ title }: { title: string }) {
   const { t } = useTranslation();
   const { sound } = usePrefs();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const iconButton =
-    'rounded-md p-1 text-lg leading-none hover:bg-stone-200 dark:hover:bg-stone-800';
+  const iconButton = 'rounded-md p-1 text-lg leading-none hover:bg-soft';
   return (
     <div className="flex items-center gap-3">
-      <Link to="/" className="text-lg font-bold">
+      <Link to="/" className="font-serif text-xl font-semibold md:hidden">
         Sparring
       </Link>
-      <span className="ml-auto truncate text-sm text-stone-500">{title}</span>
+      <span className="ml-auto truncate text-sm text-muted md:mr-auto md:ml-0 md:font-serif md:text-2xl md:font-medium md:text-ink">
+        {title}
+      </span>
       <button
         type="button"
         className={iconButton}
