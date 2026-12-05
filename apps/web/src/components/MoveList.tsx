@@ -77,7 +77,7 @@ export function MoveList({
                   {notes?.[movePly] && (
                     <abbr
                       title={t(`review.note.${notes[movePly].position}`)}
-                      className="ml-0.5 align-super text-[0.6rem] text-sky-600 no-underline dark:text-sky-400"
+                      className="ml-0.5 align-super text-[0.6rem] text-accent no-underline"
                     >
                       ●
                     </abbr>
