@@ -321,6 +321,15 @@ describe('WS /ws/play', () => {
     await client.next();
     expect(rating).toHaveBeenCalledWith(bob.id, null);
     client.ws.terminate();
+
+    const carl = await players.create('carl');
+    accounts.owners.set(carl.id, accounts.accounts[0]!.id);
+    rating.mockClear();
+    const named = await open({ cookie: `${cookie.name}=${cookie.value}`, origin: WEB });
+    named.send({ ...start, player: 'Carl' });
+    await named.next();
+    expect(rating).toHaveBeenCalledWith(carl.id, null);
+    named.ws.terminate();
   });
 
   it("records a known player's finished game for their daily plan", async () => {

@@ -35,7 +35,7 @@ import {
 import type { z } from 'zod';
 import type { FastifyBaseLogger, FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { lichessRating } from '../players/rating.js';
-import { editorOf } from '../auth/editor.js';
+import { editorOf, PLAYER_HEADER } from '../auth/editor.js';
 import { coachSubject } from '../coach/subject.js';
 import type { LineEngine } from '../coach/gameCoach.js';
 import { coachFor, type OwnCoach } from '../auth/coachKey.js';
@@ -276,10 +276,16 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
   { engine, store, coach, chances, revenge, pitfalls, scouts, training, ownCoach },
 ) => {
-  const playerOf = async (request: FastifyRequest, token: string | undefined) => {
+  const playerOf = async (
+    request: FastifyRequest,
+    { token, player }: Pick<z.output<typeof gameStartSchema>, 'token' | 'player'>,
+  ) => {
     if (!chances) return null;
+    const named = player
+      ? { account: request.account, headers: { ...request.headers, [PLAYER_HEADER]: player } }
+      : request;
     try {
-      return await editorOf(chances.players, request, undefined, token ?? null);
+      return await editorOf(chances.players, named, undefined, token ?? null);
     } catch (error) {
       app.log.warn({ err: error }, 'could not read the device token or the account');
       return null;
@@ -394,7 +400,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     const start = async (message: z.output<typeof gameStartSchema>) => {
       if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
       const attempt = ++starts;
-      const playerId = await playerOf(request, message.token);
+      const playerId = await playerOf(request, message);
       const [choice, playerRating, target, imitate, ownService] = await Promise.all([
         playerId && message.opportunity && message.opportunity !== 'off'
           ? choiceFor(playerId)
