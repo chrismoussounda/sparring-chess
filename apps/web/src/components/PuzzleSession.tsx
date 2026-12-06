@@ -158,7 +158,7 @@ export function SessionSummary({
             {t('puzzles.session.more', { count: SESSION_SIZE })}
           </button>
         )}
-        <Link to="/u/$username" params={{ username }} className={`${button} text-center`}>
+        <Link to="/u/$handle" params={{ handle: username }} className={`${button} text-center`}>
           {t('puzzles.backToGames')}
         </Link>
       </div>

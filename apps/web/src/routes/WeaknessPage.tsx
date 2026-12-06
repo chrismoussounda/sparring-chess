@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { usePlayer } from '../players/usePlayer.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { StatusChip } from '../components/StatusChip.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
@@ -23,9 +24,10 @@ const PAGE_SIZE = 20;
 
 export function WeaknessPage() {
   const { t } = useTranslation();
-  const { username, kind } = useParams({ from: '/u/$username/weaknesses/$kind' });
-  const { key } = useSearch({ from: '/u/$username/weaknesses/$kind' });
+  const { handle: username, kind } = useParams({ from: '/u/$handle/weaknesses/$kind' });
+  const { key } = useSearch({ from: '/u/$handle/weaknesses/$kind' });
   const valid = isWeaknessKind(kind);
+  const name = usePlayer(username).data?.displayName ?? username;
   const data = useQuery({
     queryKey: ['weakness', username, kind, key],
     queryFn: () => fetchWeakness(username, kind as WeaknessKind, key),
@@ -36,10 +38,10 @@ export function WeaknessPage() {
 
   return (
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
-      <PageHeader title={username} />
+      <PageHeader title={name} />
       <Link
-        to="/u/$username"
-        params={{ username }}
+        to="/u/$handle"
+        params={{ handle: username }}
         className="self-start text-sm text-muted hover:underline"
       >
         ← {t('weakness.back', { username })}

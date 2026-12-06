@@ -41,8 +41,8 @@ export function AccountPlayers({ players }: { players: string[] }) {
             className="flex items-center gap-2 border-t border-line py-1 first:border-t-0"
           >
             <Link
-              to="/u/$username"
-              params={{ username }}
+              to="/u/$handle"
+              params={{ handle: username }}
               className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2 font-semibold hover:text-accent"
             >
               <span className="min-w-0 flex-1 truncate">{username}</span>

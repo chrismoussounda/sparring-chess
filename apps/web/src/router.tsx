@@ -103,17 +103,17 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: '/u/$username',
+    path: '/u/$handle',
     component: lazyRouteComponent(() => import('./routes/PlayerPage.js'), 'PlayerPage'),
   }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: '/u/$username/progress',
+    path: '/u/$handle/progress',
     component: lazyRouteComponent(() => import('./routes/ProgressPage.js'), 'ProgressPage'),
   }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: '/u/$username/weaknesses/$kind',
+    path: '/u/$handle/weaknesses/$kind',
     component: lazyRouteComponent(() => import('./routes/WeaknessPage.js'), 'WeaknessPage'),
     validateSearch: (search: Record<string, unknown>): { key: string } => ({
       key: typeof search.key === 'string' ? search.key : '',
