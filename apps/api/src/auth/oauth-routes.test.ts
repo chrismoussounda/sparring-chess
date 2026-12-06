@@ -1,5 +1,5 @@
 import type { AccountView } from '@sparring/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SESSION_COOKIE } from './sessions.js';
 import { cookieOf, post, setup, signUp, tokenIn, WEB, type App } from './testing.js';
 
@@ -123,6 +123,68 @@ describe('sign in with a provider', () => {
     expect(landing(await callback(app, { state: later.state, code: 'eve' }, later.cookie))).toEqual(
       { linked: 'lichess' },
     );
+  });
+
+  it('lets an account without a password prove itself again with its own provider', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const { app, identities } = await setup();
+      identities.set('lone', { subject: 'lonelichess', email: null });
+      identities.set('eve', { subject: 'evelichess', email: null });
+      const lone = await start(app);
+      const back = await callback(app, { state: lone.state, code: 'lone' }, lone.cookie);
+      const session = cookieOf(back)!;
+      const addEmail = () =>
+        app.inject({
+          method: 'PUT',
+          url: '/account/email',
+          payload: { email: 'lone@example.com', language: 'en' },
+          ...withCookie(session),
+        });
+      vi.setSystemTime(Date.now() + 11 * 60_000);
+      expect((await addEmail()).statusCode).toBe(428);
+
+      const other = await start(app, session);
+      expect(
+        landing(await callback(app, { state: other.state, code: 'eve' }, other.cookie)),
+      ).toEqual({ provider: 'lichess', error: 'taken' });
+      expect((await addEmail()).statusCode).toBe(428);
+
+      const again = await start(app, session);
+      expect(
+        landing(await callback(app, { state: again.state, code: 'lone' }, again.cookie)),
+      ).toEqual({ confirmed: 'lichess' });
+      expect((await addEmail()).statusCode).toBe(202);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('unlinks a provider, but never the last way to sign in', async () => {
+    const { app, identities, mails } = await setup();
+    identities.set('lone', { subject: 'lonelichess', email: null });
+    const lone = await start(app);
+    const session = cookieOf(await callback(app, { state: lone.state, code: 'lone' }, lone.cookie));
+    const unlink = (cookie?: string) =>
+      app.inject({ method: 'DELETE', url: '/account/lichess', ...withCookie(cookie) });
+    expect((await unlink(session)).statusCode).toBe(409);
+    expect((await me(app, session)).lichess).toBe('lonelichess');
+    expect((await unlink()).statusCode).toBe(401);
+
+    identities.set('ann', { subject: 'annlichess', email: null });
+    const { cookie } = await signUp(app);
+    await post(app, '/account/verify', { token: tokenIn(mails[0]!) });
+    const link = await start(app, cookie);
+    await callback(app, { state: link.state, code: 'ann' }, link.cookie);
+    expect((await unlink(cookie)).statusCode).toBe(204);
+    expect((await me(app, cookie)).lichess).toBeNull();
+    expect((await unlink(cookie)).statusCode).toBe(204);
+    const google = await app.inject({
+      method: 'DELETE',
+      url: '/account/google',
+      ...withCookie(cookie),
+    });
+    expect(google.statusCode).toBe(204);
   });
 
   it('lists the providers it can sign in with', async () => {

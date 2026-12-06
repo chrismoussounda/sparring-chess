@@ -18,3 +18,4 @@ export * from './queries/training.js';
 export * from './queries/goals.js';
 export * from './queries/progress.js';
 export * from './queries/endgames.js';
+export * from './queries/export.js';

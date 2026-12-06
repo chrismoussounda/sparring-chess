@@ -3,10 +3,18 @@ import type { Account, AccountProvider, AccountRepo, PlayerRepo, PlayerRow } fro
 /** Accounts in memory, for route tests; `owners` maps a claimed player to its account. */
 export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
   const accounts: Account[] = [];
-  const tokens = new Map<string, { accountId: string; kind: string; expiresAt: Date }>();
+  const tokens = new Map<
+    string,
+    { accountId: string; kind: string; expiresAt: Date; email?: string }
+  >();
   const owners = new Map<string, string>();
   const codes = new Map<string, { code: string; expiresAt: Date }>();
   const byId = (id: string) => accounts.find((a) => a.id === id) ?? null;
+  const dropEmailChange = (accountId: string) => {
+    for (const [hash, token] of tokens) {
+      if (token.accountId === accountId && token.kind === 'email') tokens.delete(hash);
+    }
+  };
   const field = { google: 'googleSub', lichess: 'lichessId' } as const;
   const create = (fields: Partial<Account>) => {
     const account: Account = {
@@ -40,6 +48,14 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
     async setPassword(accountId, passwordHash) {
       const account = byId(accountId);
       if (account) account.passwordHash = passwordHash;
+      dropEmailChange(accountId);
+    },
+    async replacePassword(accountId, current, passwordHash) {
+      const account = byId(accountId);
+      if (!account || account.passwordHash !== current) return false;
+      account.passwordHash = passwordHash;
+      dropEmailChange(accountId);
+      return true;
     },
     async markEmailVerified(accountId) {
       const account = byId(accountId);
@@ -69,6 +85,22 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
         if (other.accountId === token.accountId && other.kind === kind) tokens.delete(hash);
       }
       return token.accountId;
+    },
+    async requestEmailChange(accountId, email, tokenHash, expiresAt) {
+      dropEmailChange(accountId);
+      tokens.set(tokenHash, { accountId, kind: 'email', expiresAt, email: email.toLowerCase() });
+    },
+    async confirmEmailChange(tokenHash) {
+      const token = tokens.get(tokenHash);
+      if (token?.kind !== 'email' || !token.email) return null;
+      tokens.delete(tokenHash);
+      if (token.expiresAt <= new Date()) return null;
+      if (accounts.some((a) => a.email === token.email)) return 'taken';
+      Object.assign(byId(token.accountId)!, { email: token.email, emailVerifiedAt: new Date(0) });
+      for (const [hash, other] of tokens) {
+        if (other.accountId === token.accountId) tokens.delete(hash);
+      }
+      return { accountId: token.accountId, email: token.email };
     },
     async setVerificationCode(playerId, accountId, code, expiresAt) {
       codes.set(`${playerId}:${accountId}`, { code, expiresAt });
@@ -104,6 +136,15 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       account[field[provider]] = subject;
       return true;
     },
+    async unlink(accountId: string, provider: AccountProvider) {
+      const account = byId(accountId);
+      if (!account) return false;
+      const rest =
+        account.passwordHash ?? account[field[provider === 'google' ? 'lichess' : 'google']];
+      if (account[field[provider]] && !rest) return false;
+      account[field[provider]] = null;
+      return true;
+    },
     async setCoachKey(accountId: string, sealed: string | null, hint: string | null) {
       const account = byId(accountId);
       if (account) Object.assign(account, { coachKey: sealed, coachKeyHint: sealed ? hint : null });
@@ -116,6 +157,11 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       for (const [playerId, owner] of owners) if (owner === accountId) owners.delete(playerId);
     },
     players: async (accountId) => players.rows.filter((p) => owners.get(p.id) === accountId),
+    async releasePlayer(accountId, playerId) {
+      if (owners.get(playerId) !== accountId) return false;
+      owners.delete(playerId);
+      return true;
+    },
     owns: async (accountId, playerId) => owners.get(playerId) === accountId,
   } satisfies Partial<AccountRepo> & Record<string, unknown>;
   return repo;

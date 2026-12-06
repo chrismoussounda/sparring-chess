@@ -1681,6 +1681,9 @@
     "link": "Associer {{provider}}",
     "linkAfterVerify": "Une fois ton e-mail confirmé, tu pourras associer {{providers}} ici.",
     "linked": "{{provider}} est associé.",
+    "unlink": "Dissocier",
+    "unlinkConfirm": "Dissocier {{provider}} ? Tu ne pourras plus te connecter avec.",
+    "onlySignIn": "C’est ta seule façon de te connecter : ajoute un mot de passe ou un autre service avant de le dissocier.",
     "linkedLichess": "Lichess est associé : {{username}}.",
     "signInMethods": "Tes moyens de connexion",
     "verified": "Vérifié",
@@ -1689,6 +1692,10 @@
     "resent": "C’est envoyé. Regarde ta boîte mail.",
     "players": "Tes joueurs chess.com",
     "noPlayers": "Aucun joueur pour l’instant : prouve un pseudo chess.com ci-dessous pour l’ajouter.",
+    "release": "Libérer",
+    "releaseLabel": "Libérer {{username}}",
+    "releaseConfirm": "Libérer {{username}} de ton compte ?",
+    "releaseBody": "Ses parties et son entraînement restent. Les appareils qui l’ont ajouté peuvent de nouveau le gérer, et tu pourras le reprendre en prouvant que le pseudo est à toi.",
     "lichessOffer": "Ton compte Lichess est {{lichess}}. Importer aussi ses parties pour {{username}} ?",
     "lichessUse": "Importer mes parties Lichess",
     "signOut": "Se déconnecter",
@@ -1702,6 +1709,29 @@
     "verifyAgain": "Demande un nouveau lien depuis ton compte.",
     "resetTitle": "Choisir un nouveau mot de passe",
     "newPassword": "Nouveau mot de passe",
+    "passwordSet": "Mot de passe défini.",
+    "noPassword": "Pas encore de mot de passe.",
+    "changePassword": "Changer le mot de passe",
+    "addPassword": "Ajouter un mot de passe",
+    "currentPassword": "Mot de passe actuel",
+    "passwordChangeHelp_one": "Au moins {{count}} caractère. Tes autres appareils seront déconnectés.",
+    "passwordChangeHelp_other": "Au moins {{count}} caractères. Tes autres appareils seront déconnectés.",
+    "savePassword": "Enregistrer",
+    "savingPassword": "Enregistrement…",
+    "passwordSaved": "Mot de passe enregistré. Tes autres appareils sont déconnectés.",
+    "noEmail": "Pas encore d’e-mail.",
+    "changeEmail": "Changer l’e-mail",
+    "addEmail": "Ajouter un e-mail",
+    "newEmail": "Nouvel e-mail",
+    "emailChangeHelp": "On envoie un lien à la nouvelle adresse. Elle remplace l’ancienne dès que tu ouvres le lien.",
+    "emailAddHelp": "On envoie un lien à cette adresse. Elle est ajoutée dès que tu ouvres le lien.",
+    "sendEmailLink": "Envoyer le lien",
+    "confirmWith": "Confirmer avec {{provider}}",
+    "sendingEmailLink": "Envoi…",
+    "emailLinkSent": "Lien envoyé à {{email}}. Ton e-mail actuel reste valable jusqu’à ce que tu ouvres le lien.",
+    "emailLinkSentNew": "Lien envoyé à {{email}}. Ouvre-le pour ajouter cet e-mail à ton compte.",
+    "emailChangeTitle": "Nouvel e-mail",
+    "emailChangeDone": "Ton nouvel e-mail est confirmé. C’est avec lui que tu te connectes désormais.",
     "resetSubmit": "Enregistrer et me connecter",
     "resetAgain": "Demander un nouveau lien",
     "claim": {
@@ -1725,7 +1755,8 @@
       "cancelled": "La connexion avec {{provider}} a été annulée.",
       "failed": "{{provider}} n’a pas pu te connecter. Réessaie dans un instant.",
       "taken": "Ce compte {{provider}} est déjà associé à un autre compte Sparring.",
-      "unverified": "Confirme d’abord ton e-mail, puis associe {{provider}}."
+      "unverified": "Confirme d’abord ton e-mail, puis associe {{provider}}.",
+      "confirmed": "Merci, tu peux faire le changement maintenant."
     },
     "coachKey": {
       "title": "Ta propre clé Anthropic",
@@ -1754,7 +1785,15 @@
       "keyFormat": "Ce n’est pas une clé d’API Anthropic : elle commence par sk-ant-.",
       "keyRefused": "Anthropic a refusé cette clé. Vérifie-la dans la console, ou crées-en une nouvelle.",
       "keyUnchecked": "Anthropic ne répond pas : impossible de vérifier la clé. Réessaie dans une minute.",
-      "notYours": "Cet appareil ne peut pas supprimer ce joueur : connecte-toi avec le compte qui le possède, ou utilise l’appareil qui l’a ajouté."
+      "notYours": "Cet appareil ne peut pas supprimer ce joueur : connecte-toi avec le compte qui le possède, ou utilise l’appareil qui l’a ajouté.",
+      "lastSignIn": "C’est ta dernière façon de te connecter : il reste associé.",
+      "invalidPassword": "Choisis un mot de passe d’au moins 8 caractères.",
+      "wrongPassword": "Le mot de passe actuel est incorrect.",
+      "passwordConflict": "Ton mot de passe vient d’être changé ailleurs. Recharge la page et réessaie.",
+      "invalidEmail": "Ce n’est pas un e-mail valide.",
+      "emailInUse": "Cet e-mail a déjà un compte.",
+      "signInAgain": "Pour protéger ton compte, reconnecte-toi avant de faire ce changement.",
+      "emailNotSent": "Impossible d’envoyer le lien à cette adresse. Vérifie-la, ou réessaie dans quelques minutes."
     }
   },
   "privacy": {
@@ -1804,5 +1843,13 @@
   "dialog": {
     "cancel": "Annuler",
     "continue": "Continuer"
+  },
+  "export": {
+    "title": "Tes données",
+    "text": "Télécharge tes parties en PGN, ou tout ce que Sparring garde à leur sujet en JSON.",
+    "pgn": "Parties (PGN)",
+    "json": "Données (JSON)",
+    "preparing": "Préparation…",
+    "failed": "Le téléchargement a échoué. Réessaie."
   }
 }

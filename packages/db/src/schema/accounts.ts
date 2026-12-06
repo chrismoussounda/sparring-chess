@@ -38,7 +38,9 @@ export const emailTokens = pgTable(
     accountId: uuid()
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),
-    kind: text({ enum: ['verify', 'reset'] }).notNull(),
+    kind: text({ enum: ['verify', 'reset', 'email'] }).notNull(),
+    /** For an `email` token: the new address it confirms, stored lowercase. */
+    email: text(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
   },
   (t) => [index('email_tokens_account_id_idx').on(t.accountId)],

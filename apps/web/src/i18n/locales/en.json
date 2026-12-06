@@ -1681,6 +1681,9 @@
     "link": "Link {{provider}}",
     "linkAfterVerify": "Once your email is confirmed, you can link {{providers}} here.",
     "linked": "{{provider}} is linked.",
+    "unlink": "Unlink",
+    "unlinkConfirm": "Unlink {{provider}}? You will no longer sign in with it.",
+    "onlySignIn": "It is your only way to sign in: add a password or another provider before unlinking it.",
     "linkedLichess": "Lichess is linked: {{username}}.",
     "signInMethods": "How you sign in",
     "verified": "Verified",
@@ -1689,6 +1692,10 @@
     "resent": "Sent. Check your inbox.",
     "players": "Your chess.com players",
     "noPlayers": "No player yet: prove a chess.com username below to add it.",
+    "release": "Release",
+    "releaseLabel": "Release {{username}}",
+    "releaseConfirm": "Release {{username}} from your account?",
+    "releaseBody": "Its games and training stay. The devices that added it can manage it again, and you can prove the username again to take it back.",
     "lichessOffer": "Your Lichess account is {{lichess}}. Import its games for {{username}} too?",
     "lichessUse": "Import my Lichess games",
     "signOut": "Sign out",
@@ -1702,6 +1709,29 @@
     "verifyAgain": "Ask for a new link from your account.",
     "resetTitle": "Choose a new password",
     "newPassword": "New password",
+    "passwordSet": "Password set.",
+    "noPassword": "No password yet.",
+    "changePassword": "Change password",
+    "addPassword": "Add a password",
+    "currentPassword": "Current password",
+    "passwordChangeHelp_one": "At least {{count}} character. Your other devices will be signed out.",
+    "passwordChangeHelp_other": "At least {{count}} characters. Your other devices will be signed out.",
+    "savePassword": "Save password",
+    "savingPassword": "Saving…",
+    "passwordSaved": "Password saved. Your other devices are signed out.",
+    "noEmail": "No email yet.",
+    "changeEmail": "Change email",
+    "addEmail": "Add an email",
+    "newEmail": "New email",
+    "emailChangeHelp": "We send a link to the new address. It takes over once you open the link.",
+    "emailAddHelp": "We send a link to this address. It is added once you open the link.",
+    "sendEmailLink": "Send the link",
+    "confirmWith": "Confirm with {{provider}}",
+    "sendingEmailLink": "Sending…",
+    "emailLinkSent": "Link sent to {{email}}. Your current email keeps working until you open the link.",
+    "emailLinkSentNew": "Link sent to {{email}}. Open it to add this email to your account.",
+    "emailChangeTitle": "New email",
+    "emailChangeDone": "Your new email is confirmed. Sign in with it from now on.",
     "resetSubmit": "Save and sign in",
     "resetAgain": "Ask for a new link",
     "claim": {
@@ -1725,7 +1755,8 @@
       "cancelled": "The {{provider}} sign-in was cancelled.",
       "failed": "{{provider}} did not let us sign you in. Try again in a moment.",
       "taken": "This {{provider}} account is already linked to another Sparring account.",
-      "unverified": "Confirm your email first, then link {{provider}}."
+      "unverified": "Confirm your email first, then link {{provider}}.",
+      "confirmed": "Thanks, you can make the change now."
     },
     "coachKey": {
       "title": "Your own Anthropic key",
@@ -1754,7 +1785,15 @@
       "keyFormat": "This is not an Anthropic API key: it starts with sk-ant-.",
       "keyRefused": "Anthropic refused this key. Check it in the console, or create a new one.",
       "keyUnchecked": "Anthropic is not answering, so the key could not be checked. Try again in a minute.",
-      "notYours": "This device cannot delete this player: sign in with the account that owns it, or use the device that added it."
+      "notYours": "This device cannot delete this player: sign in with the account that owns it, or use the device that added it.",
+      "lastSignIn": "This is your last way to sign in, so it stays linked.",
+      "invalidPassword": "Use a password of at least 8 characters.",
+      "wrongPassword": "The current password is wrong.",
+      "passwordConflict": "Your password was just changed elsewhere. Reload the page and try again.",
+      "invalidEmail": "This is not a valid email.",
+      "emailInUse": "This email already has an account.",
+      "signInAgain": "To keep your account safe, sign in again before making this change.",
+      "emailNotSent": "The link could not be sent to this address. Check it, or try again in a few minutes."
     }
   },
   "privacy": {
@@ -1804,5 +1843,13 @@
   "dialog": {
     "cancel": "Cancel",
     "continue": "Continue"
+  },
+  "export": {
+    "title": "Your data",
+    "text": "Download your games as PGN, or everything Sparring keeps about them as JSON.",
+    "pgn": "Games (PGN)",
+    "json": "All data (JSON)",
+    "preparing": "Preparing…",
+    "failed": "The download failed. Try again."
   }
 }

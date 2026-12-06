@@ -4,7 +4,7 @@ import { oauthSecrets, type OAuthProvider } from './oauth.js';
 import { startSession } from './sessions.js';
 
 export interface OAuthDeps {
-  accounts: Pick<AccountRepo, 'byId' | 'signInWith' | 'link'>;
+  accounts: Pick<AccountRepo, 'byId' | 'signInWith' | 'link' | 'unlink'>;
   providers: OAuthProvider[];
   /** Where the browser reaches the API, e.g. `${WEB_ORIGIN}/api` behind the web proxy. */
   apiUrl: string;
@@ -13,6 +13,8 @@ export interface OAuthDeps {
 }
 
 const PENDING_MS = 10 * 60_000;
+
+const SUBJECT = { google: 'googleSub', lichess: 'lichessId' } as const;
 
 export type OAuthError = 'cancelled' | 'expired' | 'failed' | 'taken' | 'unverified';
 
@@ -24,6 +26,18 @@ export const oauthRoutes: FastifyPluginAsync<OAuthDeps> = async (app, deps) => {
 
   // Google is offered only where it is configured; the web shows the buttons this lists.
   app.get('/account/providers', async () => deps.providers.map((p) => p.name));
+
+  // Any provider can be unlinked, even one this server no longer offers.
+  for (const name of ['google', 'lichess'] as const) {
+    app.delete(`/account/${name}`, async (request, reply) => {
+      const accountId = request.account?.id;
+      if (!accountId) return reply.code(401).send({ error: 'not signed in' });
+      if (!(await accounts.unlink(accountId, name))) {
+        return reply.code(409).send({ error: 'the last way to sign in' });
+      }
+      return reply.code(204).send();
+    });
+  }
 
   for (const provider of deps.providers) {
     const redirectUri = `${deps.apiUrl}/account/${provider.name}/callback`;
@@ -74,9 +88,14 @@ export const oauthRoutes: FastifyPluginAsync<OAuthDeps> = async (app, deps) => {
       }
 
       if (pending.accountId && request.session.accountId === pending.accountId) {
+        const account = await accounts.byId(pending.accountId);
+        // Its own provider again: the account proves itself, as for a sign-in.
+        if (account && account[SUBJECT[provider.name]] === identity.subject) {
+          request.session.signedInAt = Date.now();
+          return back(reply, { confirmed: provider.name });
+        }
         // Anyone can sign up with someone else's email: a provider linked before the address is
         // proven would outlive its owner's password reset.
-        const account = await accounts.byId(pending.accountId);
         if (account?.email && !account.emailVerifiedAt) return fail('unverified');
         const linked = await accounts.link(pending.accountId, provider.name, identity.subject);
         return linked ? back(reply, { linked: provider.name }) : fail('taken');

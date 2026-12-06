@@ -7,6 +7,7 @@ import {
   gameRepo,
   goalRepo,
   progressRepo,
+  exportRepo,
   lichessTrainingRepo,
   opportunityRepo,
   pitfallRepo,
@@ -206,6 +207,7 @@ const app = await buildApp(
     },
     goals: { repo: goalRepo(db), players, training, games },
     progress: { repo: progressRepo(db), players, games },
+    exports: { repo: exportRepo(db), players },
     tablebase: { tablebase },
     endgames: { repo: endgames, players },
     auth: {

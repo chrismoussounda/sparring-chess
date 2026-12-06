@@ -27,8 +27,23 @@ export const RULES: Rule[] = [
   { method: 'POST', url: '/account/signup', limit: { max: 5, timeWindow: HOUR } },
   { method: 'POST', url: '/account/verify/resend', limit: { max: 5, timeWindow: HOUR } },
   { method: 'POST', url: '/account/reset/request', limit: { max: 5, timeWindow: HOUR } },
+  {
+    method: 'PUT',
+    url: '/account/email',
+    limit: { max: 5, timeWindow: HOUR, perAccount: true },
+  },
   { method: 'POST', url: '/account/verify', limit: { max: 10, timeWindow: 10 * MINUTE } },
+  {
+    method: 'POST',
+    url: '/account/email/confirm',
+    limit: { max: 10, timeWindow: 10 * MINUTE },
+  },
   { method: 'POST', url: '/account/reset', limit: { max: 10, timeWindow: 10 * MINUTE } },
+  {
+    method: 'PUT',
+    url: '/account/password',
+    limit: { max: 10, timeWindow: 10 * MINUTE, perAccount: true },
+  },
   {
     method: 'GET',
     url: /^\/account\/[a-z]+\/(start|callback)$/,
@@ -50,6 +65,12 @@ export const RULES: Rule[] = [
     method: 'PUT',
     url: '/account/coach-key',
     limit: { max: 10, timeWindow: HOUR, perAccount: true },
+  },
+  // Each export reads every row the player has.
+  {
+    method: 'GET',
+    url: /^\/players\/:username\/export\.(pgn|json)$/,
+    limit: { max: 10, timeWindow: 10 * MINUTE },
   },
   { method: 'POST', url: '/coach/ask', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/summary', limit: { max: 20, timeWindow: MINUTE } },

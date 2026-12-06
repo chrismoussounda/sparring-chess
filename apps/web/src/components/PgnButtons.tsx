@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { saveFile } from '../download.js';
 import { button } from './ui.js';
 
 export function PgnButtons({ pgn, disabled }: { pgn: () => string; disabled: boolean }) {
@@ -12,15 +13,8 @@ export function PgnButtons({ pgn, disabled }: { pgn: () => string; disabled: boo
     setTimeout(() => setCopied(false), 1500);
   };
 
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([pgn()], { type: 'application/x-chess-pgn' }));
-    const link = Object.assign(document.createElement('a'), {
-      href: url,
-      download: 'sparring.pgn',
-    });
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const download = () =>
+    saveFile(new Blob([pgn()], { type: 'application/x-chess-pgn' }), 'sparring.pgn');
 
   return (
     <>

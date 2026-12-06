@@ -189,6 +189,12 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: '/account/email',
+    component: lazyRouteComponent(() => import('./routes/VerifyEmailPage.js'), 'ConfirmEmailPage'),
+    validateSearch: mailTokenSearch,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: '/account/reset',
     component: lazyRouteComponent(
       () => import('./routes/ResetPasswordPage.js'),

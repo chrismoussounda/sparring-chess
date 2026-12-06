@@ -22,6 +22,7 @@ import { revengeRoutes, type RevengeDeps } from './revenge/routes.js';
 import { scoutsRoutes, type ScoutsDeps } from './scouts/routes.js';
 import { thinkingRoutes, type ThinkingDeps } from './thinking/routes.js';
 import { goalRoutes, type GoalDeps } from './goals/routes.js';
+import { exportRoutes, type ExportDeps } from './players/export.js';
 import { progressRoutes, type ProgressDeps } from './progress/routes.js';
 import { trainingRoutes, type TrainingDeps } from './training/routes.js';
 import { registerRateLimits } from './rateLimit.js';
@@ -50,6 +51,7 @@ export interface AppDeps {
   plan?: TrainingDeps | null;
   goals?: GoalDeps | null;
   progress?: ProgressDeps | null;
+  exports?: ExportDeps | null;
   tablebase?: TablebaseRoutesDeps | null;
   endgames?: EndgamesDeps | null;
   /** Without it requests carry no account: device tokens only. */
@@ -129,6 +131,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
   if (deps.plan) await app.register(trainingRoutes, deps.plan);
   if (deps.goals) await app.register(goalRoutes, deps.goals);
   if (deps.progress) await app.register(progressRoutes, deps.progress);
+  if (deps.exports) await app.register(exportRoutes, deps.exports);
   if (deps.tablebase) await app.register(tablebaseRoutes, deps.tablebase);
   if (deps.endgames) await app.register(endgamesRoutes, deps.endgames);
 

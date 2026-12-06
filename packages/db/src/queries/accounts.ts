@@ -1,4 +1,4 @@
-import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { accounts, emailTokens, type Account } from '../schema/accounts.js';
 import { players, verificationCodes } from '../schema/players.js';
@@ -6,6 +6,7 @@ import type { PlayerRow } from './players.js';
 
 export type AccountProvider = 'google' | 'lichess';
 export type EmailTokenKind = 'verify' | 'reset';
+export type EmailChange = { accountId: string; email: string } | 'taken' | null;
 
 export interface AccountRepo {
   /** Null when the email already has an account. */
@@ -13,6 +14,12 @@ export interface AccountRepo {
   byEmail(email: string): Promise<Account | null>;
   byId(accountId: string): Promise<Account | null>;
   setPassword(accountId: string, passwordHash: string): Promise<void>;
+  /** Sets the password only while the stored hash is still `current`; false otherwise. */
+  replacePassword(
+    accountId: string,
+    current: string | null,
+    passwordHash: string,
+  ): Promise<boolean>;
   markEmailVerified(accountId: string): Promise<void>;
   /**
    * A password reset proved the inbox. The first time it verifies the email, it also drops the
@@ -41,6 +48,20 @@ export interface AccountRepo {
    * has another of that provider's.
    */
   link(accountId: string, provider: AccountProvider, subject: string): Promise<boolean>;
+  /** False when the provider is the account's last way to sign in, so it stays linked. */
+  unlink(accountId: string, provider: AccountProvider): Promise<boolean>;
+  /** Keeps only this request's link live: the address it confirms is the last one asked for. */
+  requestEmailChange(
+    accountId: string,
+    email: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void>;
+  /**
+   * Moves the account to the token's address, now verified, and voids its other mail links,
+   * which went to the old one. 'taken' when another account has the address by then.
+   */
+  confirmEmailChange(tokenHash: string): Promise<EmailChange>;
   setVerificationCode(
     playerId: string,
     accountId: string,
@@ -51,6 +72,11 @@ export interface AccountRepo {
   verificationCode(playerId: string, accountId: string): Promise<string | null>;
   /** The player now belongs to the account: devices without it can only view. */
   claimPlayer(accountId: string, playerId: string): Promise<void>;
+  /**
+   * The player and its data stay, and its device tokens can edit again. False when the account
+   * does not own it.
+   */
+  releasePlayer(accountId: string, playerId: string): Promise<boolean>;
   players(accountId: string): Promise<PlayerRow[]>;
   owns(accountId: string, playerId: string): Promise<boolean>;
   /** Saves the sealed key and its hint, or clears both with nulls. */
@@ -66,10 +92,17 @@ const isUniqueViolation = (err: unknown): boolean =>
 
 const column = { google: accounts.googleSub, lichess: accounts.lichessId } as const;
 const field = { google: 'googleSub', lichess: 'lichessId' } as const;
+const other = { google: 'lichess', lichess: 'google' } as const;
 
 export function accountRepo(db: Db): AccountRepo {
   const one = async (where: ReturnType<typeof eq>) =>
     (await db.select().from(accounts).where(where))[0] ?? null;
+
+  // A new password means the old one may have leaked: a change asked with it must not go through.
+  const dropEmailChange = (accountId: string) =>
+    db
+      .delete(emailTokens)
+      .where(and(eq(emailTokens.accountId, accountId), eq(emailTokens.kind, 'email')));
 
   return {
     async createWithPassword(email, passwordHash) {
@@ -84,6 +117,22 @@ export function accountRepo(db: Db): AccountRepo {
     byId: (accountId) => one(eq(accounts.id, accountId)),
     async setPassword(accountId, passwordHash) {
       await db.update(accounts).set({ passwordHash }).where(eq(accounts.id, accountId));
+      await dropEmailChange(accountId);
+    },
+    async replacePassword(accountId, current, passwordHash) {
+      const replaced = await db
+        .update(accounts)
+        .set({ passwordHash })
+        .where(
+          and(
+            eq(accounts.id, accountId),
+            current === null ? isNull(accounts.passwordHash) : eq(accounts.passwordHash, current),
+          ),
+        )
+        .returning({ id: accounts.id });
+      if (!replaced.length) return false;
+      await dropEmailChange(accountId);
+      return true;
     },
     async markEmailVerified(accountId) {
       await db
@@ -165,6 +214,55 @@ export function accountRepo(db: Db): AccountRepo {
         throw err;
       }
     },
+    async unlink(accountId, provider) {
+      const unlinked = await db
+        .update(accounts)
+        .set({ [field[provider]]: null })
+        .where(
+          and(
+            eq(accounts.id, accountId),
+            or(
+              isNull(column[provider]),
+              isNotNull(accounts.passwordHash),
+              isNotNull(column[other[provider]]),
+            ),
+          ),
+        )
+        .returning({ id: accounts.id });
+      return unlinked.length > 0;
+    },
+    async requestEmailChange(accountId, email, tokenHash, expiresAt) {
+      await db.transaction(async (tx) => {
+        await tx
+          .delete(emailTokens)
+          .where(and(eq(emailTokens.accountId, accountId), eq(emailTokens.kind, 'email')));
+        await tx
+          .insert(emailTokens)
+          .values({ tokenHash, accountId, kind: 'email', email: email.toLowerCase(), expiresAt });
+      });
+    },
+    async confirmEmailChange(tokenHash) {
+      const [row] = await db
+        .delete(emailTokens)
+        .where(and(eq(emailTokens.tokenHash, tokenHash), eq(emailTokens.kind, 'email')))
+        .returning();
+      if (!row?.email || row.expiresAt <= new Date()) return null;
+      const email = row.email;
+      try {
+        // Its own transaction, so a taken address rolls back only this update.
+        await db.transaction((tx) =>
+          tx
+            .update(accounts)
+            .set({ email, emailVerifiedAt: sql`now()` })
+            .where(eq(accounts.id, row.accountId)),
+        );
+      } catch (err) {
+        if (isUniqueViolation(err)) return 'taken';
+        throw err;
+      }
+      await db.delete(emailTokens).where(eq(emailTokens.accountId, row.accountId));
+      return { accountId: row.accountId, email };
+    },
     async setVerificationCode(playerId, accountId, code, expiresAt) {
       await db
         .insert(verificationCodes)
@@ -195,6 +293,14 @@ export function accountRepo(db: Db): AccountRepo {
           .where(eq(players.id, playerId));
         await tx.delete(verificationCodes).where(eq(verificationCodes.playerId, playerId));
       });
+    },
+    async releasePlayer(accountId, playerId) {
+      const rows = await db
+        .update(players)
+        .set({ accountId: null, verifiedAt: null })
+        .where(and(eq(players.id, playerId), eq(players.accountId, accountId)))
+        .returning({ id: players.id });
+      return rows.length > 0;
     },
     players: (accountId) =>
       db

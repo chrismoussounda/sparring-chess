@@ -10,6 +10,13 @@ const askCode = (app: App, cookie?: string, username = 'bob') =>
 const check = (app: App, cookie?: string, username = 'bob') =>
   post(app, `/account/players/${username}/verify`, {}, cookie);
 
+const release = (app: App, cookie?: string, username = 'bob') =>
+  app.inject({
+    method: 'DELETE',
+    url: `/account/players/${username}`,
+    ...(cookie && { cookies: { [SESSION_COOKIE]: cookie } }),
+  });
+
 async function withPlayer() {
   const context = await setup();
   const created = await post(context.app, '/players', { username: 'bob' });
@@ -94,5 +101,26 @@ describe('chess.com verification by Location code', () => {
     expect((await check(app, cookie)).statusCode).toBe(502);
     locations.delete('bob');
     expect((await check(app, cookie)).statusCode).toBe(404);
+  });
+
+  it('releases a player back to its devices, with its data', async () => {
+    const { app, cookie, token, locations } = await withPlayer();
+    locations.set('bob', (await askCode(app, cookie)).json<ChesscomCode>().code);
+    await check(app, cookie);
+    const eve = (await signUp(app, 'eve@example.com')).cookie;
+    expect((await release(app)).statusCode).toBe(401);
+    expect((await release(app, cookie, 'nobody')).statusCode).toBe(404);
+    expect((await release(app, eve)).statusCode).toBe(404);
+
+    expect((await release(app, cookie)).statusCode).toBe(204);
+    const me = await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } });
+    expect(me.json<AccountView>().players).toEqual([]);
+    const device = await app.inject({
+      url: '/players/bob',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(device.json<PlayerView>().canEdit).toBe(true);
+    expect((await release(app, cookie)).statusCode).toBe(404);
+    expect((await askCode(app, cookie)).statusCode).toBe(201);
   });
 });

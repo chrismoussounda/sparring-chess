@@ -26,9 +26,36 @@ export function deviceAfterSignOut(device: Device | null, players: string[] = []
   return players.some((p) => p.toLowerCase() === username) ? null : device;
 }
 
+/**
+ * Without a token the device acts for its player only through the account: once that player is
+ * released, it moves on to another of the account's `players`, or to none.
+ */
+export function deviceAfterRelease(
+  device: Device | null,
+  released: string,
+  players: string[],
+): Device | null {
+  if (!device || device.token || device.username.toLowerCase() !== released.toLowerCase())
+    return device;
+  return players[0] ? { username: players[0], token: null } : null;
+}
+
 /** Linking waits for a verified email: until then the address may be someone else's. */
 export const canLinkProviders = (account: AccountView): boolean =>
   !account.email || account.emailVerified;
+
+export const isLinked = (account: AccountView, provider: Provider): boolean =>
+  provider === 'google' ? account.google : !!account.lichess;
+
+export const linkedProviders = (account: AccountView): Provider[] =>
+  (['google', 'lichess'] as const).filter((provider) => isLinked(account, provider));
+
+/** The server keeps at least one way to sign in: a password or another provider. */
+export const canUnlink = (account: AccountView, provider: Provider): boolean =>
+  account.hasPassword || isLinked(account, provider === 'google' ? 'lichess' : 'google');
+
+/** A password signs in only with the account's email. */
+export const canSetPassword = (account: AccountView): boolean => !!account.email;
 
 export type ErrorKeys = Partial<Record<number, string>>;
 
@@ -46,11 +73,27 @@ export const CLAIM_ERRORS: ErrorKeys = {
   409: 'notYet',
   410: 'codeExpired',
 };
+export const PASSWORD_ERRORS: ErrorKeys = {
+  400: 'invalidPassword',
+  403: 'wrongPassword',
+  409: 'passwordConflict',
+  428: 'signInAgain',
+};
+export const EMAIL_ERRORS: ErrorKeys = {
+  400: 'invalidEmail',
+  403: 'wrongPassword',
+  409: 'emailInUse',
+  428: 'signInAgain',
+  502: 'emailNotSent',
+};
+export const EMAIL_LINK_ERRORS: ErrorKeys = { ...LINK_ERRORS, 409: 'emailInUse' };
 export const COACH_KEY_ERRORS: ErrorKeys = {
   400: 'keyFormat',
   422: 'keyRefused',
   502: 'keyUnchecked',
 };
+
+export const SIGN_IN_AGAIN = 'account.errors.signInAgain';
 
 /** The `account.errors` key to show for a failed request. */
 export function errorKey(error: unknown, keys: ErrorKeys): string {
@@ -65,6 +108,7 @@ const PROVIDERS: readonly string[] = Object.keys(PROVIDER_NAMES);
 export interface AccountSearch {
   signedIn?: Provider;
   linked?: Provider;
+  confirmed?: Provider;
   provider?: Provider;
   error?: (typeof OAUTH_ERRORS)[number];
 }
@@ -78,6 +122,7 @@ export function parseAccountSearch(search: Record<string, unknown>): AccountSear
   return {
     ...(isProvider(search.signedIn) && { signedIn: search.signedIn }),
     ...(isProvider(search.linked) && { linked: search.linked }),
+    ...(isProvider(search.confirmed) && { confirmed: search.confirmed }),
     ...(isProvider(search.provider) && error && { provider: search.provider, error }),
   };
 }
@@ -95,5 +140,7 @@ export function oauthNotice(search: AccountSearch): OAuthNotice | null {
   if (search.signedIn)
     return { key: 'account.oauth.signedIn', provider: search.signedIn, ok: true };
   if (search.linked) return { key: 'account.oauth.linked', provider: search.linked, ok: true };
+  if (search.confirmed)
+    return { key: 'account.oauth.confirmed', provider: search.confirmed, ok: true };
   return null;
 }

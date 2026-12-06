@@ -46,13 +46,39 @@ export const requestReset = (email: string, lng: string) =>
 export const resetPassword = (token: string, password: string) =>
   post('/account/reset', { token, password });
 
+/** `current` is needed only when the account already has a password. */
+export const changePassword = (password: string, current?: string) =>
+  apiFetch('/account/password', {
+    method: 'PUT',
+    body: JSON.stringify({ password, ...(current !== undefined && { current }) }),
+  });
+
+/** `current` is needed only when the account has a password. */
+export const changeEmail = (email: string, lng: string, current?: string) =>
+  apiFetch('/account/email', {
+    method: 'PUT',
+    body: JSON.stringify({
+      email,
+      language: language(lng),
+      ...(current !== undefined && { current }),
+    }),
+  });
+
+export const confirmEmailChange = (token: string) => post('/account/email/confirm', { token });
+
 export const fetchProviders = async () => (await apiFetch<Provider[]>('/account/providers'))!;
 
 /** A full page load: the provider sends the browser back to `/account`. */
+export const unlinkProvider = (provider: Provider) =>
+  apiFetch(`/account/${provider}`, { method: 'DELETE' });
+
 export const providerStartUrl = (provider: Provider) => `${API_BASE}/account/${provider}/start`;
 
 export const requestChesscomCode = async (username: string) =>
   (await post<ChesscomCode>(`${playerPath(username)}/code`))!;
+
+export const releasePlayer = (username: string) =>
+  apiFetch(playerPath(username), { method: 'DELETE' });
 
 export const verifyChesscom = (username: string) => post(`${playerPath(username)}/verify`);
 

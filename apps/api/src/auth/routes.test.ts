@@ -1,5 +1,5 @@
 import type { AccountView } from '@sparring/shared';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SESSION_COOKIE } from './sessions.js';
 import { cookieOf, post, setup, signUp, tokenIn, WEB } from './testing.js';
 
@@ -135,6 +135,205 @@ describe('account routes', () => {
       (await post(app, '/account/signin', { email: 'ann@example.com', password: 'correct horse' }))
         .statusCode,
     ).toBe(401);
+  });
+
+  it('changes the password with the current one and signs the other sessions out', async () => {
+    const { app } = await setup();
+    const { cookie } = await signUp(app);
+    const other = cookieOf(
+      await post(app, '/account/signin', { email: 'ann@example.com', password: 'correct horse' }),
+    )!;
+    const change = (payload: object, session?: string) =>
+      app.inject({
+        method: 'PUT',
+        url: '/account/password',
+        payload,
+        cookies: session ? { [SESSION_COOKIE]: session } : {},
+      });
+    expect(
+      (await change({ current: 'correct horse', password: 'new horse pass' })).statusCode,
+    ).toBe(401);
+    expect((await change({ password: 'new horse pass' }, cookie)).statusCode).toBe(403);
+    expect(
+      (await change({ current: 'wrong horse', password: 'new horse pass' }, cookie)).statusCode,
+    ).toBe(403);
+    expect((await change({ current: 'correct horse', password: 'short' }, cookie)).statusCode).toBe(
+      400,
+    );
+
+    const done = await change({ current: 'correct horse', password: 'new horse pass' }, cookie);
+    expect(done.statusCode).toBe(204);
+    const me = await app.inject({
+      url: '/account',
+      cookies: { [SESSION_COOKIE]: cookieOf(done)! },
+    });
+    expect(me.statusCode).toBe(200);
+    expect(
+      (await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: other } })).statusCode,
+    ).toBe(401);
+    expect(
+      (await post(app, '/account/signin', { email: 'ann@example.com', password: 'new horse pass' }))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await post(app, '/account/signin', { email: 'ann@example.com', password: 'correct horse' }))
+        .statusCode,
+    ).toBe(401);
+  });
+
+  it('adds a password to an account that signs in with a provider only', async () => {
+    const { app, accounts } = await setup();
+    const { cookie } = await signUp(app);
+    accounts.accounts[0]!.passwordHash = null;
+    const add = (session: string) =>
+      app.inject({
+        method: 'PUT',
+        url: '/account/password',
+        payload: { password: 'first horse pass' },
+        cookies: { [SESSION_COOKIE]: session },
+      });
+    const done = await add(cookie);
+    expect(done.statusCode).toBe(204);
+    expect(accounts.accounts[0]!.passwordHash).toBe('hash:first horse pass');
+    expect((await add(cookieOf(done)!)).statusCode).toBe(403);
+
+    accounts.accounts[0]!.email = null;
+    accounts.accounts[0]!.passwordHash = null;
+    expect((await add(cookieOf(done)!)).statusCode).toBe(409);
+  });
+
+  it('moves the account to a new email once its link is opened, telling the old one', async () => {
+    const { app, mails } = await setup();
+    const { cookie } = await signUp(app);
+    await post(app, '/account/reset/request', { email: 'ann@example.com' });
+    const oldReset = tokenIn(mails[1]!);
+    const change = (payload: object, session?: string) =>
+      app.inject({
+        method: 'PUT',
+        url: '/account/email',
+        payload,
+        cookies: session ? { [SESSION_COOKIE]: session } : {},
+      });
+    const ask = { email: 'Ann@New.example', current: 'correct horse', language: 'en' };
+    expect((await change(ask)).statusCode).toBe(401);
+    expect((await change({ ...ask, current: 'wrong horse' }, cookie)).statusCode).toBe(403);
+    expect((await change({ ...ask, email: 'nope' }, cookie)).statusCode).toBe(400);
+    expect((await change({ ...ask, email: 'ANN@example.com' }, cookie)).statusCode).toBe(409);
+    await signUp(app, 'bob@example.com');
+    expect((await change({ ...ask, email: 'bob@example.com' }, cookie)).statusCode).toBe(409);
+
+    expect((await change(ask, cookie)).statusCode).toBe(202);
+    const [link, notice] = mails.slice(-2);
+    expect(link).toMatchObject({
+      to: 'ann@new.example',
+      subject: 'Confirm your new Sparring email',
+    });
+    expect(notice).toMatchObject({ to: 'ann@example.com' });
+    expect(notice!.text).toContain('ann@new.example');
+    const me = () => app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } });
+    expect((await me()).json<AccountView>().email).toBe('ann@example.com');
+
+    const token = tokenIn(link!);
+    expect((await post(app, '/account/email/confirm', { token })).statusCode).toBe(204);
+    expect((await me()).json<AccountView>()).toMatchObject({
+      email: 'ann@new.example',
+      emailVerified: true,
+    });
+    expect((await post(app, '/account/email/confirm', { token })).statusCode).toBe(400);
+    expect(
+      (await post(app, '/account/reset', { token: oldReset, password: 'stolen horse' })).statusCode,
+    ).toBe(400);
+    expect(
+      (await post(app, '/account/signin', { email: 'ann@new.example', password: 'correct horse' }))
+        .statusCode,
+    ).toBe(200);
+  });
+
+  it('voids a pending email change once the password is changed or reset', async () => {
+    const { app, mails } = await setup();
+    const { cookie } = await signUp(app);
+    const put = (url: string, payload: object, session: string) =>
+      app.inject({ method: 'PUT', url, payload, cookies: { [SESSION_COOKIE]: session } });
+    const ask = { email: 'thief@example.com', current: 'correct horse', language: 'en' };
+    expect((await put('/account/email', ask, cookie)).statusCode).toBe(202);
+    const stolen = tokenIn(mails.at(-2)!);
+    const changed = await put(
+      '/account/password',
+      { current: 'correct horse', password: 'fresh horse pass' },
+      cookie,
+    );
+    expect(changed.statusCode).toBe(204);
+    expect((await post(app, '/account/email/confirm', { token: stolen })).statusCode).toBe(400);
+
+    const session = cookieOf(changed)!;
+    expect(
+      (await put('/account/email', { ...ask, current: 'fresh horse pass' }, session)).statusCode,
+    ).toBe(202);
+    const again = tokenIn(mails.at(-2)!);
+    await post(app, '/account/reset/request', { email: 'ann@example.com' });
+    const reset = await post(app, '/account/reset', {
+      token: tokenIn(mails.at(-1)!),
+      password: 'reset horse pass',
+    });
+    expect(reset.statusCode).toBe(204);
+    expect((await post(app, '/account/email/confirm', { token: again })).statusCode).toBe(400);
+  });
+
+  it('says so when the link to the new address could not be sent', async () => {
+    const { app, mails, bounced } = await setup();
+    const { cookie } = await signUp(app);
+    bounced.add('new@example.com');
+    const sent = mails.length;
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/account/email',
+      payload: { email: 'new@example.com', current: 'correct horse', language: 'en' },
+      cookies: { [SESSION_COOKIE]: cookie },
+    });
+    expect(response.statusCode).toBe(502);
+    expect(mails).toHaveLength(sent);
+  });
+
+  describe('without a password', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('changes the email or adds a password only soon after signing in', async () => {
+      const { app, accounts } = await setup();
+      const { cookie } = await signUp(app);
+      Object.assign(accounts.accounts[0]!, { passwordHash: null, lichessId: 'ann' });
+      const put = (url: string, payload: object) =>
+        app.inject({ method: 'PUT', url, payload, cookies: { [SESSION_COOKIE]: cookie } });
+      const email = { email: 'new@example.com', language: 'en' };
+      const password = { password: 'first horse pass' };
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 11 * 60_000 });
+      expect((await put('/account/email', email)).statusCode).toBe(428);
+      expect((await put('/account/password', password)).statusCode).toBe(428);
+      expect(accounts.accounts[0]!.passwordHash).toBeNull();
+
+      vi.setSystemTime(Date.now() - 2 * 60_000);
+      expect((await put('/account/email', email)).statusCode).toBe(202);
+    });
+  });
+
+  it('adds an email to an account without one, and refuses one taken meanwhile', async () => {
+    const { app, accounts, mails } = await setup();
+    const { cookie } = await signUp(app);
+    Object.assign(accounts.accounts[0]!, { email: null, passwordHash: null, lichessId: 'ann' });
+    const ask = (email: string) =>
+      app.inject({
+        method: 'PUT',
+        url: '/account/email',
+        payload: { email, language: 'fr' },
+        cookies: { [SESSION_COOKIE]: cookie },
+      });
+    expect((await ask('ann@example.com')).statusCode).toBe(202);
+    expect(mails.at(-1)).toMatchObject({
+      to: 'ann@example.com',
+      subject: 'Confirmez votre nouvelle adresse sur Sparring',
+    });
+    const token = tokenIn(mails.at(-1)!);
+    await signUp(app, 'ann@example.com');
+    expect((await post(app, '/account/email/confirm', { token })).statusCode).toBe(409);
   });
 
   it('drops what an unverified account linked when the inbox resets its password', async () => {

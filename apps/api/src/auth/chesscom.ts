@@ -5,7 +5,10 @@ import { chessUsernameSchema, type ChesscomCode } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 
 export interface ChesscomClaimDeps {
-  accounts: Pick<AccountRepo, 'setVerificationCode' | 'verificationCode' | 'claimPlayer' | 'owns'>;
+  accounts: Pick<
+    AccountRepo,
+    'setVerificationCode' | 'verificationCode' | 'claimPlayer' | 'releasePlayer' | 'owns'
+  >;
   players: Pick<PlayerRepo, 'findByUsername'>;
   /** The profile's Location field; undefined when chess.com has no such player. */
   location: (username: string) => Promise<string | null | undefined>;
@@ -81,6 +84,16 @@ export const chesscomClaimRoutes: FastifyPluginAsync<ChesscomClaimDeps> = async 
       return reply.code(409).send({ error: 'the code is not in the chess.com Location yet' });
     }
     await accounts.claimPlayer(accountId, player.id);
+    return reply.code(204).send();
+  });
+
+  // Like deleting the account, it keeps the player's data and gives it back to its devices.
+  app.delete('/account/players/:username', async (request, reply) => {
+    const found = await target(request, reply);
+    if (!found) return;
+    if (!(await accounts.releasePlayer(found.accountId, found.player.id))) {
+      return reply.code(404).send({ error: 'not a player of this account' });
+    }
     return reply.code(204).send();
   });
 };

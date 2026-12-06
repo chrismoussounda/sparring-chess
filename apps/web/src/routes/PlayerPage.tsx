@@ -4,6 +4,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChanceStats } from '../components/ChanceStats.js';
+import { ExportSection } from '../components/ExportSection.js';
 import { GameList } from '../components/GameList.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ProfileSection } from '../components/ProfileSection.js';
@@ -123,6 +124,11 @@ function PlayerContent({ player }: { player: PlayerView }) {
         {chances.data && (
           <div className="order-5 empty:hidden lg:order-none">
             <ChanceStats themes={chances.data.themes} canEdit={player.canEdit} />
+          </div>
+        )}
+        {player.canEdit && (
+          <div className="order-7 lg:order-none">
+            <ExportSection username={player.username} />
           </div>
         )}
       </div>

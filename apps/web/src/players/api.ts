@@ -46,6 +46,18 @@ export const deletePlayer = (username: string) =>
 export const syncPlayer = (username: string) =>
   apiFetch(`/players/${encodeURIComponent(username)}/sync`, { method: 'POST' });
 
+export type ExportFormat = 'pgn' | 'json';
+
+/** A plain link cannot send the device token, so the file comes through fetch. */
+export async function fetchExport(username: string, format: ExportFormat) {
+  const response = await fetch(
+    `${API_BASE}/players/${encodeURIComponent(username)}/export.${format}`,
+    { credentials: 'include', headers: authHeaders() },
+  );
+  if (!response.ok) throw new ApiError(response.status);
+  return response.blob();
+}
+
 export const fetchProfile = async (username: string) =>
   (await apiFetch<ProfileResponse>(`/players/${encodeURIComponent(username)}/profile`))!;
 

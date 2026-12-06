@@ -4,10 +4,17 @@ import { ApiError } from '../players/api.js';
 import {
   CLAIM_ERRORS,
   COACH_KEY_ERRORS,
+  deviceAfterRelease,
   deviceAfterSignOut,
   deviceForAccount,
   canLinkProviders,
+  canSetPassword,
+  canUnlink,
+  EMAIL_ERRORS,
+  EMAIL_LINK_ERRORS,
   errorKey,
+  PASSWORD_ERRORS,
+  linkedProviders,
   oauthNotice,
   parseAccountSearch,
   SIGN_IN_ERRORS,
@@ -63,11 +70,54 @@ describe('deviceAfterSignOut', () => {
   });
 });
 
+describe('deviceAfterRelease', () => {
+  it('moves a device without a token off the released player', () => {
+    const device = { username: 'Ann', token: null };
+    expect(deviceAfterRelease(device, 'ann', ['bob'])).toEqual({ username: 'bob', token: null });
+    expect(deviceAfterRelease(device, 'ann', [])).toBeNull();
+  });
+
+  it('keeps a device with its own token, or on another player', () => {
+    const owned = { username: 'ann', token: 'secret' };
+    expect(deviceAfterRelease(owned, 'ann', [])).toBe(owned);
+    const other = { username: 'bob', token: null };
+    expect(deviceAfterRelease(other, 'ann', ['bob'])).toBe(other);
+    expect(deviceAfterRelease(null, 'ann', [])).toBeNull();
+  });
+});
+
 describe('canLinkProviders', () => {
   it('waits for the email to be verified, unless the account has none', () => {
     expect(canLinkProviders(account([]))).toBe(true);
     expect(canLinkProviders({ ...account([]), emailVerified: false })).toBe(false);
     expect(canLinkProviders({ ...account([]), email: null, emailVerified: false })).toBe(true);
+  });
+});
+
+describe('canSetPassword', () => {
+  it('needs an email to sign in with', () => {
+    expect(canSetPassword(account([]))).toBe(true);
+    expect(canSetPassword({ ...account([]), email: null })).toBe(false);
+  });
+});
+
+describe('canUnlink', () => {
+  it('keeps the last way to sign in', () => {
+    const lichessOnly = { ...account([]), hasPassword: false, lichess: 'ann' };
+    expect(canUnlink(lichessOnly, 'lichess')).toBe(false);
+    expect(canUnlink({ ...lichessOnly, google: true }, 'lichess')).toBe(true);
+    expect(canUnlink({ ...lichessOnly, google: true }, 'google')).toBe(true);
+    expect(canUnlink({ ...account([]), google: true }, 'google')).toBe(true);
+  });
+});
+
+describe('linkedProviders', () => {
+  it('lists the providers the account can sign in with', () => {
+    expect(linkedProviders(account([]))).toEqual([]);
+    expect(linkedProviders({ ...account([]), google: true, lichess: 'ann' })).toEqual([
+      'google',
+      'lichess',
+    ]);
   });
 });
 
@@ -81,6 +131,13 @@ describe('errorKey', () => {
     expect(errorKey(new ApiError(422), COACH_KEY_ERRORS)).toBe('account.errors.keyRefused');
     expect(errorKey(new ApiError(502), COACH_KEY_ERRORS)).toBe('account.errors.keyUnchecked');
     expect(errorKey(new ApiError(429), COACH_KEY_ERRORS)).toBe('account.errors.busy');
+    expect(errorKey(new ApiError(403), PASSWORD_ERRORS)).toBe('account.errors.wrongPassword');
+    expect(errorKey(new ApiError(409), EMAIL_ERRORS)).toBe('account.errors.emailInUse');
+    expect(errorKey(new ApiError(428), EMAIL_ERRORS)).toBe('account.errors.signInAgain');
+    expect(errorKey(new ApiError(502), EMAIL_ERRORS)).toBe('account.errors.emailNotSent');
+    expect(errorKey(new ApiError(428), PASSWORD_ERRORS)).toBe('account.errors.signInAgain');
+    expect(errorKey(new ApiError(400), EMAIL_LINK_ERRORS)).toBe('account.errors.linkExpired');
+    expect(errorKey(new ApiError(409), EMAIL_LINK_ERRORS)).toBe('account.errors.emailInUse');
     expect(errorKey(new TypeError('Failed to fetch'), SIGN_IN_ERRORS)).toBe(
       'account.errors.failed',
     );
@@ -100,6 +157,9 @@ describe('provider callback', () => {
       provider: 'google',
       error: 'unverified',
     });
+    expect(parseAccountSearch({ confirmed: 'lichess', linked: 'x' })).toEqual({
+      confirmed: 'lichess',
+    });
     expect(parseAccountSearch({ provider: 'lichess', error: 'boom' })).toEqual({});
     expect(parseAccountSearch({ error: 'taken' })).toEqual({});
   });
@@ -113,6 +173,11 @@ describe('provider callback', () => {
     expect(oauthNotice({ linked: 'google' })).toEqual({
       key: 'account.oauth.linked',
       provider: 'google',
+      ok: true,
+    });
+    expect(oauthNotice({ confirmed: 'lichess' })).toEqual({
+      key: 'account.oauth.confirmed',
+      provider: 'lichess',
       ok: true,
     });
     expect(oauthNotice({})).toBeNull();

@@ -1,13 +1,12 @@
 import type { AccountView } from '@sparring/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { button, card, dangerButton, field, heading, primaryButton } from '../components/ui.js';
 import { fetchPlayer } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { forgetPlan } from '../training/usePlan.js';
-import { COACH_KEY_ERRORS, errorKey } from './account.js';
+import { canSetPassword, COACH_KEY_ERRORS, errorKey, linkedProviders } from './account.js';
 import {
   deleteAccount,
   removeCoachKey,
@@ -16,7 +15,10 @@ import {
   setLichessUsername,
   signOut,
 } from './api.js';
+import { AccountPlayers } from './AccountPlayers.js';
 import { ClaimChesscom } from './ClaimChesscom.js';
+import { EmailChange } from './EmailChange.js';
+import { PasswordChange } from './PasswordChange.js';
 import { ProviderLinks } from './ProviderLinks.js';
 import { ACCOUNT_KEY, useAccount } from './useAccount.js';
 import { useConfirm } from '../components/controls/useConfirm.js';
@@ -40,7 +42,22 @@ export function AccountDetails({ account }: { account: AccountView }) {
           <h2 id="account-email" className={`${heading} text-lg`}>
             {t('account.signInMethods')}
           </h2>
-          {account.email && <EmailLine account={account} />}
+          {account.email ? (
+            <EmailLine account={account} />
+          ) : (
+            <EmailChange
+              hasEmail={false}
+              hasPassword={account.hasPassword}
+              providers={linkedProviders(account)}
+              lead={<p className="text-sm">{t('account.noEmail')}</p>}
+            />
+          )}
+          {canSetPassword(account) && (
+            <PasswordChange
+              hasPassword={account.hasPassword}
+              providers={linkedProviders(account)}
+            />
+          )}
           <ProviderLinks signedIn account={account} />
         </section>
         {account.coachKey.available && <CoachKey hint={account.coachKey.hint} />}
@@ -51,26 +68,7 @@ export function AccountDetails({ account }: { account: AccountView }) {
           <h2 id="account-players" className={`${heading} text-lg`}>
             {t('account.players')}
           </h2>
-          {account.players.length ? (
-            <ul className="flex flex-col">
-              {account.players.map((username) => (
-                <li key={username} className="border-t border-line first:border-t-0">
-                  <Link
-                    to="/u/$username"
-                    params={{ username }}
-                    className="flex items-center gap-3 rounded-lg py-2 font-semibold hover:text-accent"
-                  >
-                    <span className="min-w-0 flex-1 truncate">{username}</span>
-                    <span aria-hidden="true" className="text-muted">
-                      →
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">{t('account.noPlayers')}</p>
-          )}
+          <AccountPlayers players={account.players} />
           <LichessOffer lichess={account.lichess} players={account.players} />
           <ClaimChesscom owned={account.players} />
         </section>
@@ -115,18 +113,23 @@ function EmailLine({ account }: { account: AccountView }) {
   const resend = useMutation({ mutationFn: () => resendVerification(i18n.language) });
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <p className="flex flex-wrap items-center gap-2">
-        <span className="font-medium break-all">{account.email}</span>
-        <span
-          className={
-            account.emailVerified
-              ? 'rounded-full bg-soft px-2 py-0.5 text-xs font-semibold text-soft-ink'
-              : 'rounded-full bg-warn px-2 py-0.5 text-xs font-semibold text-warn-ink'
-          }
-        >
-          {t(account.emailVerified ? 'account.verified' : 'account.notVerified')}
-        </span>
-      </p>
+      <p className="font-medium break-all">{account.email}</p>
+      <EmailChange
+        hasEmail
+        hasPassword={account.hasPassword}
+        providers={linkedProviders(account)}
+        lead={
+          <span
+            className={
+              account.emailVerified
+                ? 'rounded-full bg-soft px-2 py-0.5 text-xs font-semibold text-soft-ink'
+                : 'rounded-full bg-warn px-2 py-0.5 text-xs font-semibold text-warn-ink'
+            }
+          >
+            {t(account.emailVerified ? 'account.verified' : 'account.notVerified')}
+          </span>
+        }
+      />
       {!account.emailVerified &&
         (resend.isSuccess ? (
           <p role="status">{t('account.resent')}</p>
