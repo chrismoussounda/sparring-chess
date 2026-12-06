@@ -133,7 +133,8 @@ export function Select<T extends string | number>({
       setActive(next);
       return;
     }
-    if (event.key === 'Enter' || event.key === ' ') {
+    const searching = event.timeStamp - typed.current.at < 700 && typed.current.text !== '';
+    if (event.key === 'Enter' || (event.key === ' ' && !searching)) {
       event.preventDefault();
       pick(active);
       return;
@@ -143,6 +144,7 @@ export function Select<T extends string | number>({
       return;
     }
     if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (event.key === ' ') event.preventDefault();
       const now = event.timeStamp;
       const text = (now - typed.current.at < 700 ? typed.current.text : '') + event.key;
       typed.current = { text, at: now };
@@ -194,6 +196,7 @@ export function Select<T extends string | number>({
         ref={list}
         id={`${id}-list`}
         popover="manual"
+        data-vaul-no-drag
         role="listbox"
         tabIndex={-1}
         aria-label={label}

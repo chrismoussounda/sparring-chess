@@ -27,6 +27,7 @@ export function Slider({
   className = '',
 }: SliderProps) {
   const track = useRef<HTMLDivElement>(null);
+  const dragging = useRef<number | null>(null);
   const range: Range = { min, max, step };
   const percent = fractionOf(value, range) * 100;
 
@@ -45,15 +46,21 @@ export function Slider({
       className={`group relative flex h-8 touch-none items-center select-none ${
         disabled ? 'opacity-40' : 'cursor-pointer'
       } ${className}`}
+      data-vaul-no-drag
       onPointerDown={(event) => {
         if (disabled || event.button !== 0) return;
+        // A bottom sheet's own press handler would take the pointer capture away from the slider.
+        event.stopPropagation();
+        dragging.current = event.pointerId;
         event.currentTarget.setPointerCapture(event.pointerId);
         fromPointer(event);
         event.currentTarget.querySelector<HTMLElement>('[role="slider"]')?.focus();
       }}
       onPointerMove={(event) => {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) fromPointer(event);
+        if (dragging.current === event.pointerId) fromPointer(event);
       }}
+      onPointerUp={() => (dragging.current = null)}
+      onPointerCancel={() => (dragging.current = null)}
     >
       <div ref={track} className="relative h-1.5 w-full rounded-full bg-line">
         <div
