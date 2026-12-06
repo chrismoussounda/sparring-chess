@@ -9,7 +9,11 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { Square } from 'chess.js';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BarButton } from '../components/ActionBar.js';
+import { BAR_ICONS } from '../components/barIcons.js';
+import { BoardLayout } from '../components/BoardLayout.js';
 import { Board } from '../components/board/Board.js';
+import { MoveStrip } from '../components/MoveStrip.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Segmented } from '../components/controls/Segmented.js';
@@ -115,6 +119,7 @@ function Builder({
   const section = sectionOf(current);
   const last = steps.at(-1);
   const idea = ideaOnLine(current);
+  const lineSteps = walkLine(line).steps;
 
   const goTo = (next: string[], at = next.length) => {
     setLine(next);
@@ -166,33 +171,67 @@ function Builder({
       ? coverage.coverage.gaps.filter((gap) => gapInSection(gap, color, section)).slice(0, 12)
       : [];
 
+  const counts = due?.[color];
+  const drill = (mode: 'review' | 'learn') =>
+    void navigate({ to: '/openings/drill', search: { color, mode } });
+
+  const conflictCard = conflict && (
+    <div
+      role="alertdialog"
+      aria-label={t('repertoire.replace')}
+      className="flex flex-col gap-2 rounded-2xl bg-warn p-4 text-sm"
+    >
+      <p>
+        {t('repertoire.replaceQuestion', {
+          moves: conflict.map((move) => san(move.san)).join(', '),
+        })}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" className={button} onClick={() => setConflict(null)}>
+          {t('repertoire.cancel')}
+        </button>
+        <button
+          type="button"
+          className={primaryButton}
+          disabled={saving}
+          onClick={() => save(true)}
+        >
+          {t('repertoire.replace')}
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <main className="flex grow flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
-      <PageHeader title={t('repertoire.title')} />
-      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
-        <div className="flex w-full flex-col gap-3 md:w-[min(calc(100dvh-11rem),calc(100%-24rem))] md:shrink-0 md:overflow-y-auto">
-          <div className="relative">
-            <Board
-              fen={fen}
-              orientation={color}
-              turn={sideOf(chess.turn())}
-              movable="both"
-              dests={legalDests(chess)}
-              lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
-              check={chess.inCheck()}
-              onMove={onBoardMove}
+    <BoardLayout
+      title={t('repertoire.title')}
+      barLabel={t('repertoire.title')}
+      board={
+        <>
+          <Board
+            fen={fen}
+            orientation={color}
+            turn={sideOf(chess.turn())}
+            movable="both"
+            dests={legalDests(chess)}
+            lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
+            check={chess.inCheck()}
+            onMove={onBoardMove}
+          />
+          {promotion && (
+            <PromotionDialog
+              color={sideOf(chess.turn())}
+              onPick={(piece: PromotionPiece) => {
+                play(promotion.from + promotion.to + piece);
+                setPromotion(null);
+              }}
+              onCancel={() => setPromotion(null)}
             />
-            {promotion && (
-              <PromotionDialog
-                color={sideOf(chess.turn())}
-                onPick={(piece: PromotionPiece) => {
-                  play(promotion.from + promotion.to + piece);
-                  setPromotion(null);
-                }}
-                onCancel={() => setPromotion(null)}
-              />
-            )}
-          </div>
+          )}
+        </>
+      }
+      under={
+        <>
           <nav
             aria-label={t('repertoire.line')}
             className="flex flex-wrap items-center gap-1 text-sm"
@@ -205,7 +244,7 @@ function Builder({
             >
               {t('repertoire.start')}
             </button>
-            {walkLine(line).steps.map((step, i) => (
+            {lineSteps.map((step, i) => (
               <button
                 key={i}
                 type="button"
@@ -242,125 +281,133 @@ function Builder({
               </button>
             )}
           </div>
-          {conflict && (
-            <div
-              role="alertdialog"
-              aria-label={t('repertoire.replace')}
-              className="flex flex-col gap-2 rounded-2xl bg-warn p-4 text-sm"
-            >
-              <p>
-                {t('repertoire.replaceQuestion', {
-                  moves: conflict.map((move) => san(move.san)).join(', '),
-                })}
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" className={button} onClick={() => setConflict(null)}>
-                  {t('repertoire.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className={primaryButton}
-                  disabled={saving}
-                  onClick={() => save(true)}
-                >
-                  {t('repertoire.replace')}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
-          <Segmented
-            label={t('repertoire.color')}
-            value={color}
-            options={(['white', 'black'] as RepertoireColor[]).map((value) => ({
-              value,
-              label: t(`repertoire.colors.${value}`),
-            }))}
-            onChange={(value) => void navigate({ search: { color: value } })}
+          {conflictCard}
+        </>
+      }
+      strip={conflictCard || <MoveStrip moves={lineSteps} ply={ply} onSelect={setPly} />}
+      bar={
+        <>
+          <BarButton
+            icon={BAR_ICONS.rematch}
+            label={t('repertoire.bar.review')}
+            tone={saved && counts && counts.due > 0 ? 'primary' : 'plain'}
+            disabled={!counts || counts.due === 0}
+            onClick={() => drill('review')}
           />
-          {due && <DrillLinks color={color} counts={due[color]} />}
-          {color === 'black' && (
-            <Segmented
-              label={t('repertoire.section')}
-              size="sm"
-              value={section}
-              options={SECTIONS.map((value) => ({
-                value,
-                label: t(`repertoire.sections.${value}`),
-              }))}
-              onChange={(value) => goTo(SECTION_LINES[value])}
-            />
-          )}
-          {loadFailed && <p className="text-sm text-danger">{t('repertoire.failed')}</p>}
-
-          <section
-            aria-label={t('repertoire.here')}
-            className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4"
-          >
-            <h2 className={eyebrow}>{t('repertoire.here')}</h2>
-            {moves !== null && here.length === 0 && (
-              <p className="text-sm text-muted">{t('repertoire.none')}</p>
+          <BarButton
+            icon={BAR_ICONS.learn}
+            label={t('repertoire.bar.learn')}
+            disabled={!counts || counts.new === 0}
+            onClick={() => drill('learn')}
+          />
+          <BarButton
+            icon={saved && ply > 0 ? BAR_ICONS.saved : BAR_ICONS.newGame}
+            label={t(
+              saved && ply > 0
+                ? 'repertoire.bar.saved'
+                : saving
+                  ? 'repertoire.saving'
+                  : 'repertoire.bar.add',
             )}
-            <ul className="flex flex-col">
-              {here.map((move) => (
-                <li key={move.uci} className="flex items-center gap-2 text-sm">
-                  <button
-                    type="button"
-                    className="flex-1 rounded-lg px-2 py-1.5 text-left hover:bg-soft"
-                    onClick={() => play(move.uci)}
-                  >
-                    <span className="tabular-nums">{san(move.san)}</span>{' '}
-                    <span className="text-xs text-muted">
-                      {t(move.own ? 'repertoire.yours' : 'repertoire.theirs')}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-lg px-2 py-1.5 text-muted hover:bg-soft"
-                    aria-label={t('repertoire.remove', { move: san(move.san) })}
-                    title={t('repertoire.remove', { move: san(move.san) })}
-                    onClick={() => remove(move)}
-                  >
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
+            tone={saved ? 'plain' : 'primary'}
+            disabled={saved || saving || moves === null}
+            onClick={() => save(false)}
+          />
+        </>
+      }
+    >
+      <Segmented
+        label={t('repertoire.color')}
+        value={color}
+        options={(['white', 'black'] as RepertoireColor[]).map((value) => ({
+          value,
+          label: t(`repertoire.colors.${value}`),
+        }))}
+        onChange={(value) => void navigate({ search: { color: value } })}
+      />
+      {due && (
+        <div className="max-md:hidden">
+          <DrillLinks color={color} counts={due[color]} />
+        </div>
+      )}
+      {color === 'black' && (
+        <Segmented
+          label={t('repertoire.section')}
+          size="sm"
+          value={section}
+          options={SECTIONS.map((value) => ({
+            value,
+            label: t(`repertoire.sections.${value}`),
+          }))}
+          onChange={(value) => goTo(SECTION_LINES[value])}
+        />
+      )}
+      {loadFailed && <p className="text-sm text-danger">{t('repertoire.failed')}</p>}
 
-          {idea && (
-            <IdeaCard
-              key={idea.id}
-              idea={idea}
-              fen={fen}
-              history={steps.map((s) => s.san)}
-              color={color}
-            />
-          )}
-          <ExplorerPanel
-            fen={fen}
-            color={color}
-            player={username}
-            rating={rating}
-            onRating={setRating}
-            prepared={prepared}
-            onPlay={play}
-          />
-          <CoveragePanel
-            state={coverage}
-            gaps={gaps}
-            onCheck={checkCoverage}
-            onPrepare={(next) => goTo(next)}
-          />
-          <BookPanel color={color} size={moves?.length ?? 0} />
-          <ImportPanel color={color} onImported={reload} />
-          <Link to="/openings/traps" search={{ side: 'set' }} className={`${button} text-center`}>
-            {t('traps.link')}
-          </Link>
-        </aside>
-      </div>
-    </main>
+      <section
+        aria-label={t('repertoire.here')}
+        className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4"
+      >
+        <h2 className={eyebrow}>{t('repertoire.here')}</h2>
+        {moves !== null && here.length === 0 && (
+          <p className="text-sm text-muted">{t('repertoire.none')}</p>
+        )}
+        <ul className="flex flex-col">
+          {here.map((move) => (
+            <li key={move.uci} className="flex items-center gap-2 text-sm">
+              <button
+                type="button"
+                className="flex-1 rounded-lg px-2 py-1.5 text-left hover:bg-soft"
+                onClick={() => play(move.uci)}
+              >
+                <span className="tabular-nums">{san(move.san)}</span>{' '}
+                <span className="text-xs text-muted">
+                  {t(move.own ? 'repertoire.yours' : 'repertoire.theirs')}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="rounded-lg px-2 py-1.5 text-muted hover:bg-soft"
+                aria-label={t('repertoire.remove', { move: san(move.san) })}
+                title={t('repertoire.remove', { move: san(move.san) })}
+                onClick={() => remove(move)}
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {idea && (
+        <IdeaCard
+          key={idea.id}
+          idea={idea}
+          fen={fen}
+          history={steps.map((s) => s.san)}
+          color={color}
+        />
+      )}
+      <ExplorerPanel
+        fen={fen}
+        color={color}
+        player={username}
+        rating={rating}
+        onRating={setRating}
+        prepared={prepared}
+        onPlay={play}
+      />
+      <CoveragePanel
+        state={coverage}
+        gaps={gaps}
+        onCheck={checkCoverage}
+        onPrepare={(next) => goTo(next)}
+      />
+      <BookPanel color={color} size={moves?.length ?? 0} />
+      <ImportPanel color={color} onImported={reload} />
+      <Link to="/openings/traps" search={{ side: 'set' }} className={`${button} text-center`}>
+        {t('traps.link')}
+      </Link>
+    </BoardLayout>
   );
 }

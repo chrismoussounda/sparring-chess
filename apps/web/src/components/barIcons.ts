@@ -12,4 +12,6 @@ export const BAR_ICONS = {
   last: 'M13 17l5-5-5-5M6 17l5-5-5-5',
   think: 'M8 10a4 4 0 1 1 6 3.5c-1.2.7-2 1.5-2 2.5M12 19h.01',
   back: 'M19 12H5M12 19l-7-7 7-7',
+  learn: 'M4 19V5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h14',
+  saved: 'M5 12l5 5L20 7',
 } as const;

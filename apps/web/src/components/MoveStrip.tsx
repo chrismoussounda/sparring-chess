@@ -5,7 +5,7 @@ import { MARKS } from '../games/marks.js';
 import { useSan } from '../i18n/useSan.js';
 
 interface Props {
-  moves: PlayedMove[];
+  moves: Pick<PlayedMove, 'san'>[];
   ply: number;
   onSelect: (ply: number) => void;
   grades?: Record<number, MoveClass>;

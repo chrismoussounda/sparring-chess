@@ -889,6 +889,12 @@
     "theirs": "their move",
     "remove": "Remove {{move}} and what follows",
     "failed": "Your repertoire could not be loaded or saved.",
+    "bar": {
+      "review": "Review",
+      "learn": "Learn",
+      "add": "Add line",
+      "saved": "Saved"
+    },
     "explorer": {
       "title": "Explorer",
       "lichess": "Lichess",

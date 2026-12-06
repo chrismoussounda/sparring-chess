@@ -889,6 +889,12 @@
     "theirs": "son coup",
     "remove": "Retirer {{move}} et la suite",
     "failed": "Ton répertoire n’a pas pu être chargé ou enregistré.",
+    "bar": {
+      "review": "Réviser",
+      "learn": "Apprendre",
+      "add": "Ajouter",
+      "saved": "Enregistrée"
+    },
     "explorer": {
       "title": "Explorateur",
       "lichess": "Lichess",
