@@ -279,6 +279,21 @@ describe('account routes', () => {
     expect((await post(app, '/account/email/confirm', { token: again })).statusCode).toBe(400);
   });
 
+  it('says so when the link to the new address could not be sent', async () => {
+    const { app, mails, bounced } = await setup();
+    const { cookie } = await signUp(app);
+    bounced.add('new@example.com');
+    const sent = mails.length;
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/account/email',
+      payload: { email: 'new@example.com', current: 'correct horse', language: 'en' },
+      cookies: { [SESSION_COOKIE]: cookie },
+    });
+    expect(response.statusCode).toBe(502);
+    expect(mails).toHaveLength(sent);
+  });
+
   describe('without a password', () => {
     afterEach(() => vi.useRealTimers());
 

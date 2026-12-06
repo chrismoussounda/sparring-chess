@@ -24,6 +24,8 @@ export async function setup({ rateLimits = false, coachKeys = true } = {}) {
   const accounts = memoryAccountRepo(players);
   const tokens = ownedTokens(players, accounts.owners);
   const mails: Mail[] = [];
+  // Mails to these addresses fail, as when the mail service is down.
+  const bounced = new Set<string>();
   const app = Fastify();
   if (rateLimits) await registerRateLimits(app, null);
   await app.register(sessionsPlugin, {
@@ -38,7 +40,10 @@ export async function setup({ rateLimits = false, coachKeys = true } = {}) {
       hash: async (password) => `hash:${password}`,
       verify: async (hash, password) => hash === `hash:${password}`,
     },
-    mail: async (mail) => void mails.push(mail),
+    mail: async (mail) => {
+      if (bounced.has(mail.to)) throw new Error('mail service down');
+      mails.push(mail);
+    },
     webOrigin: WEB,
     coachKeys,
   });
@@ -87,7 +92,7 @@ export async function setup({ rateLimits = false, coachKeys = true } = {}) {
     recentScores: async (playerId: string) => (scores.push(playerId), []),
   } as unknown as ThinkingRepo;
   await app.register(thinkingRoutes, { repo: thinking, players: { ...players, ...tokens } });
-  return { app, players, accounts, mails, scores, locations, identities, keyChecks };
+  return { app, players, accounts, mails, bounced, scores, locations, identities, keyChecks };
 }
 
 export type App = Awaited<ReturnType<typeof setup>>['app'];

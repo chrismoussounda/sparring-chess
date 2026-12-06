@@ -65,8 +65,10 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
   async function deliver(mail: Mail, kind: string) {
     try {
       await deps.mail(mail);
+      return true;
     } catch (err) {
       app.log.error({ err, kind }, 'could not send the account mail');
+      return false;
     }
   }
 
@@ -181,7 +183,10 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     const token = newToken();
     await accounts.requestEmailChange(account.id, email, hashToken(token), expiry('email'));
     const { language } = body.data;
-    await deliver({ to: email, ...accountMail('email', language, deps.webOrigin, token) }, 'email');
+    const link = { to: email, ...accountMail('email', language, deps.webOrigin, token) };
+    if (!(await deliver(link, 'email'))) {
+      return reply.code(502).send({ error: 'could not send the link' });
+    }
     if (account.email) {
       await deliver({ to: account.email, ...emailChangeNotice(language, email) }, 'emailNotice');
     }
