@@ -39,3 +39,4 @@ export * from './tablebase.js';
 export * from './tablebase.schema.js';
 export * from './adaptive.js';
 export * from './placement.js';
+export * from './lessons/index.js';
