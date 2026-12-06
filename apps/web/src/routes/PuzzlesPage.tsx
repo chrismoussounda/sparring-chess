@@ -19,6 +19,9 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useTranslation } from 'react-i18next';
 import { Select } from '../components/controls/Select.js';
 import { Board } from '../components/board/Board.js';
+import { BarButton } from '../components/ActionBar.js';
+import { BAR_ICONS } from '../components/barIcons.js';
+import { BoardPanes, BoardScreen } from '../components/BoardLayout.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SessionStrip, SessionSummary } from '../components/PuzzleSession.js';
@@ -130,10 +133,25 @@ export function PuzzlesPage() {
     setEnded(false);
     void queryClient.resetQueries({ queryKey: ['puzzle', 'next'] });
   };
+  const summary = !!device && !!attempts.data && (ended || (nothingDue && done.length > 0));
+  if (!summary && puzzle.data)
+    return (
+      <BoardScreen title={t('puzzles.title')}>
+        <Trainer
+          key={puzzle.data.id}
+          puzzle={puzzle.data}
+          attempts={done}
+          focus={focus}
+          training={training}
+          onAttempt={onAttempt}
+          onEnd={() => setEnded(true)}
+        />
+      </BoardScreen>
+    );
   return (
-    <main className="flex grow flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
+    <main className="flex grow flex-col gap-3 px-4 py-3 md:px-8 md:py-4">
       <PageHeader title={t('puzzles.title')} />
-      {device && attempts.data && (ended || (nothingDue && done.length > 0)) ? (
+      {device && attempts.data && summary ? (
         <>
           {training}
           <SessionSummary
@@ -144,16 +162,6 @@ export function PuzzlesPage() {
             onMore={more}
           />
         </>
-      ) : puzzle.data ? (
-        <Trainer
-          key={puzzle.data.id}
-          puzzle={puzzle.data}
-          attempts={done}
-          focus={focus}
-          training={training}
-          onAttempt={onAttempt}
-          onEnd={() => setEnded(true)}
-        />
       ) : (
         <div className="flex w-full flex-col gap-4">
           {training}
@@ -389,9 +397,43 @@ function Trainer({
           : null;
   useSpeak(spoken, { channel: 'feedback' });
 
+  const next = full
+    ? onEnd
+    : () => void queryClient.invalidateQueries({ queryKey: ['puzzle', 'next'] });
+
   return (
-    <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
-      <div className="w-full md:w-[min(calc(100dvh-6rem),calc(100%-24rem))] md:shrink-0">
+    <BoardPanes
+      barLabel={t('puzzles.title')}
+      bar={
+        finished ? (
+          <>
+            <BarButton icon={BAR_ICONS.rematch} label={t('puzzles.retry')} onClick={retry} />
+            <BarButton
+              icon={BAR_ICONS.next}
+              tone="primary"
+              label={t(full ? 'puzzles.bar.summary' : 'puzzles.bar.next')}
+              onClick={next}
+              disabled={attempt.isPending}
+            />
+          </>
+        ) : (
+          <>
+            <BarButton
+              icon={BAR_ICONS.think}
+              label={t('puzzles.bar.think')}
+              onClick={() => setThinking(true)}
+              disabled={!(state.index === 0 && tries === 0)}
+            />
+            <BarButton
+              icon={BAR_ICONS.hint}
+              label={t(level === 0 ? 'hints.button' : 'hints.more')}
+              onClick={askHint}
+              disabled={!canHint}
+            />
+          </>
+        )
+      }
+      board={
         <Board
           fen={boardFen}
           orientation={color}
@@ -404,232 +446,226 @@ function Trainer({
           onMove={onMove}
           voiceCommands={{ hint: canHint ? askHint : undefined }}
         />
-      </div>
-
-      <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
-        {training}
-        <SessionStrip attempts={attempts} current={puzzle.id} onEnd={onEnd} />
-        <p className="text-sm text-muted">
-          {puzzle.lichess ? (
-            <>
-              <a
-                href={`https://lichess.org/training/${puzzle.id}`}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:underline"
-              >
-                {t('puzzles.lichess', { id: puzzle.id, rating: puzzle.lichess.rating })}
-              </a>
-              {' · '}
-              {t('puzzles.yourRating', { rating: puzzle.lichess.playerRating })}
-            </>
-          ) : puzzle.gameId === null ? (
-            t('puzzles.fromChance', { date: shortDate(puzzle.playedAt, i18n.language) })
-          ) : (
-            <Link
-              to="/games/$id"
-              params={{ id: puzzle.gameId }}
-              search={{ ply: puzzle.ply }}
+      }
+    >
+      {training}
+      <SessionStrip attempts={attempts} current={puzzle.id} onEnd={onEnd} />
+      <p className="text-sm text-muted">
+        {puzzle.lichess ? (
+          <>
+            <a
+              href={`https://lichess.org/training/${puzzle.id}`}
+              target="_blank"
+              rel="noreferrer"
               className="hover:underline"
             >
-              {t('puzzles.from', {
-                opponent: puzzle.opponent,
-                date: shortDate(puzzle.playedAt, i18n.language),
-              })}
-            </Link>
-          )}
-          {puzzle.timesSeen > 1 && ` · ${t('puzzles.seen', { count: puzzle.timesSeen })}`}
-        </p>
-
-        <section
-          aria-live="polite"
-          className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
-        >
-          {state.outcome === 'playing' ? (
-            <>
-              <p className="text-xl font-semibold tracking-tight">{task}</p>
-              {state.unchecked && <p className="text-sm text-warn-ink">{t('puzzles.unchecked')}</p>}
-              {puzzle.lost && <p className="text-sm text-warn-ink">{t('puzzles.lost')}</p>}
-              {puzzle.source === 'lichess' ? (
-                toPlay && <p className="text-sm text-muted">{toPlay}</p>
-              ) : (
-                <p className="text-sm text-muted">
-                  {toPlay && `${toPlay} `}
-                  {t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}
-                  {why && ` ${why}`}
-                </p>
-              )}
-              {playerTurn(state) &&
-                expected &&
-                shown.map((step) => (
-                  <p key={step} className="text-sm">
-                    {hintText(step)}
-                  </p>
-                ))}
-              <div className="flex flex-wrap gap-2">
-                {state.index === 0 && tries === 0 && (
-                  <button type="button" className={button} onClick={() => setThinking(true)}>
-                    {t('puzzles.think')}
-                  </button>
-                )}
-                {canHint && (
-                  <button type="button" className={button} onClick={askHint}>
-                    {t(level === 0 ? 'hints.button' : 'hints.more')}
-                  </button>
-                )}
-              </div>
-            </>
-          ) : state.outcome === 'checking' ? (
-            <p className="text-muted">{t('puzzles.checking')}</p>
-          ) : state.outcome === 'solved' ? (
-            <>
-              <p className="text-xl font-semibold tracking-tight text-accent">
-                {t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved')}
-              </p>
-              {state.preferred && (
-                <>
-                  <p className="text-sm">
-                    {t('puzzles.preferred', {
-                      move: san(sanOf(state.preferred.fen, state.preferred.uci)),
-                    })}
-                  </p>
-                  {!walk && (
-                    <button
-                      type="button"
-                      aria-pressed={engineMove}
-                      className={`${button} self-start`}
-                      onClick={() => setEngineMove((on) => !on)}
-                    >
-                      {t(engineMove ? 'puzzles.hideEngineMove' : 'puzzles.showEngineMove')}
-                    </button>
-                  )}
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="text-xl font-semibold tracking-tight text-danger">
-                {t('puzzles.failed')}
-              </p>
-              <p className="text-sm">{t(repeated ? 'puzzles.sameMove' : 'puzzles.otherMove')}</p>
-              {expected && (
-                <p className="text-sm">
-                  {t('puzzles.solution', { move: san(sanOf(state.fen, expected)) })}
-                </p>
-              )}
-            </>
-          )}
-          {ideasText && <p className="text-sm text-muted">{ideasText}</p>}
-          {finished && hint.used > 0 && (
-            <p className="text-sm text-muted">{t('hints.used', { count: hint.used })}</p>
-          )}
-          {finished && tries > 0 && <p className="text-sm text-muted">{t('puzzles.practice')}</p>}
-          {finished && attempt.data && (
-            <p className="text-sm text-muted">
-              {attempt.data.status === 'fixed'
-                ? t('puzzles.fixed')
-                : nextIn
-                  ? t('puzzles.next', { when: nextIn })
-                  : t('puzzles.notBack')}
-            </p>
-          )}
-          {finished && rating && (
-            <p className="text-sm">
-              {t('puzzles.rating', {
-                before: rating.before,
-                after: rating.after,
-                change: new Intl.NumberFormat(i18n.language, { signDisplay: 'exceptZero' }).format(
-                  rating.after - rating.before,
-                ),
-              })}
-            </p>
-          )}
-          {attempt.isError && (
-            <p role="alert" className="text-sm text-danger">
-              {t('puzzles.saveFailed')}
-            </p>
-          )}
-        </section>
-
-        {finished && walk && (
-          <section className="flex flex-col gap-2">
-            <div className="flex flex-wrap gap-1">
-              {walk.steps.map((step, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-current={walk.at === i + 1 ? 'step' : undefined}
-                  className={chip}
-                  onClick={() => setWalk({ ...walk, at: i + 1 })}
-                >
-                  {san(sanOf(i === 0 ? walk.base : walk.steps[i - 1]!.fen, step.uci))}
-                </button>
-              ))}
-            </div>
-            {walk.text && <p className="text-sm">{walk.text}</p>}
-            {(gain !== 0 || !walk.text) && (
-              <p className="text-sm">
-                {gain === 0
-                  ? t('puzzles.material.even')
-                  : t(gain > 0 ? 'puzzles.material.up' : 'puzzles.material.down', {
-                      count: Math.abs(gain),
-                    })}
-              </p>
-            )}
-            <button type="button" className={`${button} self-start`} onClick={() => setWalk(null)}>
-              {t('puzzles.backToPuzzle')}
-            </button>
-          </section>
-        )}
-        {finished && !walk && state.wrong && replyLine.length > 0 && (
-          <button
-            type="button"
-            className={button}
-            onClick={() =>
-              startWalk(
-                state.fen,
-                [state.wrong!, ...replyLine],
-                state.wrong === puzzle.played && state.index === 0 ? gameMoveText : null,
-              )
-            }
+              {t('puzzles.lichess', { id: puzzle.id, rating: puzzle.lichess.rating })}
+            </a>
+            {' · '}
+            {t('puzzles.yourRating', { rating: puzzle.lichess.playerRating })}
+          </>
+        ) : puzzle.gameId === null ? (
+          t('puzzles.fromChance', { date: shortDate(puzzle.playedAt, i18n.language) })
+        ) : (
+          <Link
+            to="/games/$id"
+            params={{ id: puzzle.gameId }}
+            search={{ ply: puzzle.ply }}
+            className="hover:underline"
           >
-            {t('puzzles.whyFails', { move: san(sanOf(state.fen, state.wrong)) })}
-          </button>
-        )}
-        {finished && !walk && (
-          <button
-            type="button"
-            className={button}
-            onClick={() => startWalk(puzzle.fen, puzzle.line, solutionText)}
-          >
-            {t('puzzles.whyWorks', { move: san(sanOf(puzzle.fen, puzzle.line[0]!)) })}
-          </button>
-        )}
-        {finished && (
-          <button type="button" className={button} onClick={retry}>
-            {t('puzzles.retry')}
-          </button>
-        )}
-        {finished && puzzle.source === 'chance' && (
-          <Link to="/play" search={{ fen: puzzle.fen }} className={`${button} text-center`}>
-            {t('play.fromHere')}
+            {t('puzzles.from', {
+              opponent: puzzle.opponent,
+              date: shortDate(puzzle.playedAt, i18n.language),
+            })}
           </Link>
         )}
-        {finished && (
-          <button
-            type="button"
-            className={primaryButton}
-            disabled={attempt.isPending}
-            onClick={
-              full
-                ? onEnd
-                : () => void queryClient.invalidateQueries({ queryKey: ['puzzle', 'next'] })
-            }
-          >
-            {t(full ? 'puzzles.session.show' : 'puzzles.nextPuzzle')}
-          </button>
+        {puzzle.timesSeen > 1 && ` · ${t('puzzles.seen', { count: puzzle.timesSeen })}`}
+      </p>
+
+      <section
+        aria-live="polite"
+        className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 max-md:-order-1"
+      >
+        {state.outcome === 'playing' ? (
+          <>
+            <p className="text-xl font-semibold tracking-tight">{task}</p>
+            {state.unchecked && <p className="text-sm text-warn-ink">{t('puzzles.unchecked')}</p>}
+            {puzzle.lost && <p className="text-sm text-warn-ink">{t('puzzles.lost')}</p>}
+            {puzzle.source === 'lichess' ? (
+              toPlay && <p className="text-sm text-muted">{toPlay}</p>
+            ) : (
+              <p className="text-sm text-muted">
+                {toPlay && `${toPlay} `}
+                {t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}
+                {why && ` ${why}`}
+              </p>
+            )}
+            {playerTurn(state) &&
+              expected &&
+              shown.map((step) => (
+                <p key={step} className="text-sm">
+                  {hintText(step)}
+                </p>
+              ))}
+            <div className="hidden flex-wrap gap-2 md:flex">
+              {state.index === 0 && tries === 0 && (
+                <button type="button" className={button} onClick={() => setThinking(true)}>
+                  {t('puzzles.think')}
+                </button>
+              )}
+              {canHint && (
+                <button type="button" className={button} onClick={askHint}>
+                  {t(level === 0 ? 'hints.button' : 'hints.more')}
+                </button>
+              )}
+            </div>
+          </>
+        ) : state.outcome === 'checking' ? (
+          <p className="text-muted">{t('puzzles.checking')}</p>
+        ) : state.outcome === 'solved' ? (
+          <>
+            <p className="text-xl font-semibold tracking-tight text-accent">
+              {t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved')}
+            </p>
+            {state.preferred && (
+              <>
+                <p className="text-sm">
+                  {t('puzzles.preferred', {
+                    move: san(sanOf(state.preferred.fen, state.preferred.uci)),
+                  })}
+                </p>
+                {!walk && (
+                  <button
+                    type="button"
+                    aria-pressed={engineMove}
+                    className={`${button} self-start`}
+                    onClick={() => setEngineMove((on) => !on)}
+                  >
+                    {t(engineMove ? 'puzzles.hideEngineMove' : 'puzzles.showEngineMove')}
+                  </button>
+                )}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="text-xl font-semibold tracking-tight text-danger">
+              {t('puzzles.failed')}
+            </p>
+            <p className="text-sm">{t(repeated ? 'puzzles.sameMove' : 'puzzles.otherMove')}</p>
+            {expected && (
+              <p className="text-sm">
+                {t('puzzles.solution', { move: san(sanOf(state.fen, expected)) })}
+              </p>
+            )}
+          </>
         )}
-      </aside>
+        {ideasText && <p className="text-sm text-muted">{ideasText}</p>}
+        {finished && hint.used > 0 && (
+          <p className="text-sm text-muted">{t('hints.used', { count: hint.used })}</p>
+        )}
+        {finished && tries > 0 && <p className="text-sm text-muted">{t('puzzles.practice')}</p>}
+        {finished && attempt.data && (
+          <p className="text-sm text-muted">
+            {attempt.data.status === 'fixed'
+              ? t('puzzles.fixed')
+              : nextIn
+                ? t('puzzles.next', { when: nextIn })
+                : t('puzzles.notBack')}
+          </p>
+        )}
+        {finished && rating && (
+          <p className="text-sm">
+            {t('puzzles.rating', {
+              before: rating.before,
+              after: rating.after,
+              change: new Intl.NumberFormat(i18n.language, { signDisplay: 'exceptZero' }).format(
+                rating.after - rating.before,
+              ),
+            })}
+          </p>
+        )}
+        {attempt.isError && (
+          <p role="alert" className="text-sm text-danger">
+            {t('puzzles.saveFailed')}
+          </p>
+        )}
+      </section>
+
+      {finished && walk && (
+        <section className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-1">
+            {walk.steps.map((step, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-current={walk.at === i + 1 ? 'step' : undefined}
+                className={chip}
+                onClick={() => setWalk({ ...walk, at: i + 1 })}
+              >
+                {san(sanOf(i === 0 ? walk.base : walk.steps[i - 1]!.fen, step.uci))}
+              </button>
+            ))}
+          </div>
+          {walk.text && <p className="text-sm">{walk.text}</p>}
+          {(gain !== 0 || !walk.text) && (
+            <p className="text-sm">
+              {gain === 0
+                ? t('puzzles.material.even')
+                : t(gain > 0 ? 'puzzles.material.up' : 'puzzles.material.down', {
+                    count: Math.abs(gain),
+                  })}
+            </p>
+          )}
+          <button type="button" className={`${button} self-start`} onClick={() => setWalk(null)}>
+            {t('puzzles.backToPuzzle')}
+          </button>
+        </section>
+      )}
+      {finished && !walk && state.wrong && replyLine.length > 0 && (
+        <button
+          type="button"
+          className={button}
+          onClick={() =>
+            startWalk(
+              state.fen,
+              [state.wrong!, ...replyLine],
+              state.wrong === puzzle.played && state.index === 0 ? gameMoveText : null,
+            )
+          }
+        >
+          {t('puzzles.whyFails', { move: san(sanOf(state.fen, state.wrong)) })}
+        </button>
+      )}
+      {finished && !walk && (
+        <button
+          type="button"
+          className={button}
+          onClick={() => startWalk(puzzle.fen, puzzle.line, solutionText)}
+        >
+          {t('puzzles.whyWorks', { move: san(sanOf(puzzle.fen, puzzle.line[0]!)) })}
+        </button>
+      )}
+      {finished && (
+        <button type="button" className={`${button} max-md:hidden`} onClick={retry}>
+          {t('puzzles.retry')}
+        </button>
+      )}
+      {finished && puzzle.source === 'chance' && (
+        <Link to="/play" search={{ fen: puzzle.fen }} className={`${button} text-center`}>
+          {t('play.fromHere')}
+        </Link>
+      )}
+      {finished && (
+        <button
+          type="button"
+          className={`${primaryButton} max-md:hidden`}
+          disabled={attempt.isPending}
+          onClick={next}
+        >
+          {t(full ? 'puzzles.session.show' : 'puzzles.nextPuzzle')}
+        </button>
+      )}
       {thinking && (
         <ThinkingRoutine
           source={puzzle.source === 'chance' ? 'chance' : 'puzzle'}
@@ -637,6 +673,6 @@ function Trainer({
           onClose={() => setThinking(false)}
         />
       )}
-    </div>
+    </BoardPanes>
   );
 }

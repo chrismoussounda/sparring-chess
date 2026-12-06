@@ -95,6 +95,7 @@
     "evaluation": "Barre d’évaluation",
     "options": "Options de la partie",
     "bar": {
+      "flip": "Retourner",
       "draw": "Nulle",
       "resign": "Abandon",
       "confirm": "Confirmer ?",
@@ -855,7 +856,12 @@
     "lichess": "Exercice Lichess {{id}} · niveau {{rating}}",
     "yourRating": "Ton niveau en exercices : {{rating}}",
     "rating": "Niveau en exercices : {{before}} → {{after}} ({{change}})",
-    "notBack": "Trouvé du premier coup : celui-ci ne reviendra pas."
+    "notBack": "Trouvé du premier coup : celui-ci ne reviendra pas.",
+    "bar": {
+      "think": "Réfléchir",
+      "next": "Suivant",
+      "summary": "Bilan"
+    }
   },
   "repertoire": {
     "title": "Ouvertures",

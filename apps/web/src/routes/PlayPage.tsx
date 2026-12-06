@@ -570,7 +570,7 @@ export function PlayPage() {
                   label={t('play.newGame')}
                   onClick={() => setDialogOpen(true)}
                 />
-                <BarButton icon={BAR_ICONS.flip} label={t('play.flip')} onClick={flip} />
+                <BarButton icon={BAR_ICONS.flip} label={t('play.bar.flip')} onClick={flip} />
               </>
             ) : (
               <>

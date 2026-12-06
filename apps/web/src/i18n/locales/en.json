@@ -95,6 +95,7 @@
     "evaluation": "Evaluation bar",
     "options": "Game options",
     "bar": {
+      "flip": "Flip",
       "draw": "Draw",
       "resign": "Resign",
       "confirm": "Confirm?",
@@ -855,7 +856,12 @@
     "lichess": "Lichess puzzle {{id}} · rated {{rating}}",
     "yourRating": "Your puzzle rating: {{rating}}",
     "rating": "Puzzle rating: {{before}} → {{after}} ({{change}})",
-    "notBack": "Solved first try: this one will not come back."
+    "notBack": "Solved first try: this one will not come back.",
+    "bar": {
+      "think": "Think",
+      "next": "Next",
+      "summary": "Summary"
+    }
   },
   "repertoire": {
     "title": "Openings",

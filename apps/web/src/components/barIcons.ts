@@ -10,5 +10,6 @@ export const BAR_ICONS = {
   previous: 'M15 18l-6-6 6-6',
   next: 'M9 18l6-6-6-6',
   last: 'M13 17l5-5-5-5M6 17l5-5-5-5',
+  think: 'M8 10a4 4 0 1 1 6 3.5c-1.2.7-2 1.5-2 2.5M12 19h.01',
   back: 'M19 12H5M12 19l-7-7 7-7',
 } as const;

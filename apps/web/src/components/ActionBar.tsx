@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { setMicSlot } from '../voice/micSlot.js';
 import { BAR_ICONS } from './barIcons.js';
 
@@ -84,4 +85,33 @@ export function ActionBar({
       {children}
     </div>
   );
+}
+
+export function NavigationButtons({
+  ply,
+  last,
+  onNavigate,
+  ends = true,
+}: {
+  ply: number;
+  last: number;
+  onNavigate: (ply: number) => void;
+  /** First and last too, where the bar has room for them. */
+  ends?: boolean;
+}) {
+  const { t } = useTranslation();
+  const targets = { first: 0, previous: ply - 1, next: ply + 1, last } as const;
+  const steps = ends
+    ? (['first', 'previous', 'next', 'last'] as const)
+    : (['previous', 'next'] as const);
+  return steps.map((to) => (
+    <BarButton
+      key={to}
+      iconOnly
+      icon={BAR_ICONS[to]}
+      label={t(`play.${to}`)}
+      onClick={() => onNavigate(Math.max(0, Math.min(last, targets[to])))}
+      disabled={to === 'first' || to === 'previous' ? ply === 0 : ply === last}
+    />
+  ));
 }

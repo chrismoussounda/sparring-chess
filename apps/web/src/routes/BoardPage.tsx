@@ -2,13 +2,17 @@ import type { Side } from '@sparring/shared';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAsk } from '../coach/useAsk.js';
+import { BarButton } from '../components/ActionBar.js';
 import { AskCoach } from '../components/AskCoach.js';
+import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
+import { BoardLayout } from '../components/BoardLayout.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { GameStatusLine } from '../components/GameStatusLine.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
-import { PageHeader } from '../components/PageHeader.js';
+import { MoveStrip } from '../components/MoveStrip.js';
+import { Sheet } from '../components/Sheet.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { button, card, eyebrow } from '../components/ui.js';
 import { pgnDate } from '../game/derive.js';
@@ -21,6 +25,7 @@ export function BoardPage() {
   const { answers, ask: askAbout } = useAsk();
   const { dispatch, moves } = game;
   const [orientation, setOrientation] = useState<Side>('white');
+  const [more, setMore] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
 
   const play = (from: string, to: string, promotion?: string) => {
@@ -43,6 +48,31 @@ export function BoardPage() {
   const takeback = () => dispatch({ type: 'takeback' });
   const flip = () => setOrientation((o) => (o === 'white' ? 'black' : 'white'));
 
+  const actions = (
+    <>
+      <button type="button" className={button} onClick={takeback} disabled={moves.length === 0}>
+        {t('play.takeback')}
+      </button>
+      <button type="button" className={button} onClick={flip}>
+        {t('play.flip')}
+      </button>
+      <PgnButtons
+        pgn={() => game.pgn({ Event: 'Sparring', Site: window.location.origin, Date: pgnDate() })}
+        disabled={moves.length === 0}
+      />
+      <button
+        type="button"
+        className={`${button} col-span-2`}
+        onClick={() => {
+          dispatch({ type: 'reset' });
+          setMore(false);
+        }}
+      >
+        {t('play.newGame')}
+      </button>
+    </>
+  );
+
   const ask = (question: string) =>
     askAbout(
       question,
@@ -51,10 +81,11 @@ export function BoardPage() {
     );
 
   return (
-    <main className="flex grow flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
-      <PageHeader title={t('board.title')} />
-      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
-        <div className="relative w-full md:w-[min(calc(100dvh-7rem),calc(100%-24rem))] md:shrink-0">
+    <BoardLayout
+      title={t('board.title')}
+      barLabel={t('play.navigation')}
+      board={
+        <>
           <Board
             fen={game.fen}
             orientation={orientation}
@@ -73,46 +104,43 @@ export function BoardPage() {
               onCancel={() => setPromotion(null)}
             />
           )}
-        </div>
-
-        <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
-          <GameStatusLine status={game.status} turn={game.turn} />
-          <section aria-labelledby="board-coach" className={card}>
-            <h2 id="board-coach" className={eyebrow}>
-              {t('coach.title')}
-            </h2>
-            <AskCoach answers={answers} onAsk={ask} />
-          </section>
-          <MoveList moves={moves} ply={game.ply} onSelect={navigate} />
-          <MoveNavigation ply={game.ply} last={moves.length} onNavigate={navigate} />
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              className={button}
-              onClick={takeback}
-              disabled={moves.length === 0}
-            >
-              {t('play.takeback')}
-            </button>
-            <button type="button" className={button} onClick={flip}>
-              {t('play.flip')}
-            </button>
-            <PgnButtons
-              pgn={() =>
-                game.pgn({ Event: 'Sparring', Site: window.location.origin, Date: pgnDate() })
-              }
-              disabled={moves.length === 0}
-            />
-            <button
-              type="button"
-              className={`${button} col-span-2`}
-              onClick={() => dispatch({ type: 'reset' })}
-            >
-              {t('play.newGame')}
-            </button>
-          </div>
-        </aside>
+        </>
+      }
+      strip={<MoveStrip moves={moves} ply={game.ply} onSelect={navigate} />}
+      bar={
+        <>
+          <BarButton
+            icon={BAR_ICONS.takeback}
+            label={t('play.bar.takeback')}
+            onClick={takeback}
+            disabled={moves.length === 0}
+          />
+          <BarButton icon={BAR_ICONS.flip} label={t('play.bar.flip')} onClick={flip} />
+          <BarButton
+            icon={BAR_ICONS.more}
+            label={t('play.bar.more')}
+            onClick={() => setMore(true)}
+          />
+        </>
+      }
+    >
+      <GameStatusLine status={game.status} turn={game.turn} />
+      <section aria-labelledby="board-coach" className={card}>
+        <h2 id="board-coach" className={eyebrow}>
+          {t('coach.title')}
+        </h2>
+        <AskCoach answers={answers} onAsk={ask} />
+      </section>
+      <div className="hidden flex-col gap-3 md:flex">
+        <MoveList moves={moves} ply={game.ply} onSelect={navigate} />
+        <MoveNavigation ply={game.ply} last={moves.length} onNavigate={navigate} />
       </div>
-    </main>
+      <div className="hidden grid-cols-2 gap-2 md:grid">{actions}</div>
+      {more && (
+        <Sheet title={t('play.options')} onClose={() => setMore(false)}>
+          <div className="grid grid-cols-2 gap-2">{actions}</div>
+        </Sheet>
+      )}
+    </BoardLayout>
   );
 }
