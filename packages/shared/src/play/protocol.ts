@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { adaptiveLevelSchema } from '../adaptive.js';
 import { suggestionSchema } from '../coach/human.js';
 import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
 import { MOVE_CLASSES } from '../eval/classify.js';
@@ -43,7 +44,8 @@ export type ImitateStart = z.infer<typeof imitateStartSchema>;
 
 export const gameStartSchema = z.object({
   type: z.literal('game.start'),
-  mode: z.literal('normal').default('normal'),
+  /** adaptive: "Grows with me"; the server sets the rating from the player's level. */
+  mode: z.enum(['normal', 'adaptive']).default('normal'),
   color: z.enum(['white', 'black', 'random']),
   rating: z.number().int().min(MIN_RATING).max(MAX_RATING),
   personality: z.enum(PERSONALITIES).default('limited'),
@@ -247,6 +249,7 @@ export const gameSnapshotSchema = z.object({
     .object({ source: z.enum(SCOUT_SOURCES), username: z.string(), displayName: z.string() })
     .nullable()
     .optional(),
+  adaptive: z.boolean().optional(),
 });
 export type GameSnapshot = z.infer<typeof gameSnapshotSchema>;
 
@@ -263,6 +266,7 @@ export const errorCodeSchema = z.enum([
   'busy',
   'revenge-unavailable',
   'imitate-unavailable',
+  'adaptive-unavailable',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
@@ -298,5 +302,11 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('revenge.pause'), pause: revengePauseSchema, clocks: clocksSchema }),
   z.object({ type: z.literal('revenge.result'), result: revengeResultSchema }),
   z.object({ type: z.literal('revenge.left'), ply: z.number().int().positive() }),
+  /** The "Grows with me" level after the game that just ended. */
+  z.object({
+    type: z.literal('adaptive.level'),
+    previous: z.number().int(),
+    level: adaptiveLevelSchema,
+  }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
