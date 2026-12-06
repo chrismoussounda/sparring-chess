@@ -20,10 +20,7 @@ export type LichessPuzzleRow = typeof lichessPuzzles.$inferInsert;
 
 export interface LichessPuzzleStore {
   save(rows: LichessPuzzleRow[]): Promise<void>;
-  /**
-   * Deletes the puzzles an import started at `importedAt` did not see, except those a player has
-   * tried: deleting them would cascade to their reviews and lose due puzzles. Returns how many.
-   */
+  /** Keeps puzzles a player has tried: deleting them would cascade to their reviews. */
   removeOlderThan(importedAt: Date): Promise<number>;
   count(): Promise<number>;
 }
@@ -137,7 +134,6 @@ export interface LichessTrainingRepo {
   /** Oldest first. */
   attemptsSince(playerId: string, since: Date): Promise<LichessAttemptRow[]>;
   dueCount(playerId: string, now: Date, theme?: string): Promise<number>;
-  /** The source of the player's latest attempt at a puzzle of the training mix. */
   lastSource(playerId: string): Promise<string | null>;
 }
 

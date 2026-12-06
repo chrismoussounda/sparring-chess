@@ -28,7 +28,10 @@ describe.skipIf(!testDatabaseUrl)('trainingRepo.recordBotGame', () => {
     withRollback(async (db) => {
       const [bob, eve] = await db
         .insert(players)
-        .values([{ chesscomUsername: 'rollback-bob' }, { chesscomUsername: 'rollback-eve' }])
+        .values([
+          { handle: 'rollback-bob', chesscomUsername: 'rollback-bob', displayName: 'rollback-bob' },
+          { handle: 'rollback-eve', chesscomUsername: 'rollback-eve', displayName: 'rollback-eve' },
+        ])
         .returning({ id: players.id });
       const repo = trainingRepo(db);
       const row = async () =>
@@ -57,5 +60,24 @@ describe.skipIf(!testDatabaseUrl)('trainingRepo.recordBotGame', () => {
         { replace: true },
       );
       expect(await row()).toMatchObject({ result: 'win', reason: 'checkmate' });
+    }));
+});
+
+describe.skipIf(!testDatabaseUrl)('trainingRepo plans', () => {
+  it('keeps the first plan saved unless it is replaced', () =>
+    withRollback(async (db) => {
+      const [bob] = await db
+        .insert(players)
+        .values({ handle: 'rollback-bob', chesscomUsername: 'rollback-bob', displayName: 'Bob' })
+        .returning({ id: players.id });
+      const repo = trainingRepo(db);
+      const first = [{ kind: 'puzzles', target: 5 }];
+      const second = [{ kind: 'build-repertoire' }];
+      expect(await repo.savePlan(bob!.id, '2026-12-03', first)).toEqual(first);
+      expect(await repo.savePlan(bob!.id, '2026-12-03', second)).toEqual(first);
+      await repo.replacePlan(bob!.id, '2026-12-03', second);
+      expect(await repo.plan(bob!.id, '2026-12-03')).toEqual(second);
+      await repo.replacePlan(bob!.id, '2026-12-04', first);
+      expect(await repo.plan(bob!.id, '2026-12-04')).toEqual(first);
     }));
 });

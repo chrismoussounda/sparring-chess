@@ -1,5 +1,10 @@
 import { RateLimited } from '@sparring/import';
-import type { CreatePlayerResponse, PlayerView } from '@sparring/shared';
+import type {
+  CreatePlayerResponse,
+  LinkPlayerResponse,
+  LinkRefused,
+  PlayerView,
+} from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { memoryPlayerRepo } from './repo.js';
@@ -8,13 +13,28 @@ import { playersRoutes } from './routes.js';
 async function setup(chesscomExists: (u: string) => Promise<boolean> = async () => true) {
   const repo = memoryPlayerRepo();
   const synced: string[] = [];
+  const analysed: string[] = [];
+  const owned = new Set<string>();
   const app = Fastify();
+  app.decorateRequest('account', null);
+  app.addHook('onRequest', async (request) => {
+    if (request.headers['x-test-account']) {
+      request.account = {
+        id: 'a1',
+        owns: async (id) => owned.has(id),
+        players: async () => repo.rows.filter((r) => owned.has(r.id)),
+      };
+    }
+  });
   await app.register(playersRoutes, {
     repo,
-    jobs: { sync: async (id) => void synced.push(id) },
+    jobs: {
+      sync: async (id) => void synced.push(id),
+      analyse: async (id) => void analysed.push(id),
+    },
     chesscomExists,
   });
-  return { app, repo, synced };
+  return { app, repo, synced, analysed, owned };
 }
 
 const create = (app: Awaited<ReturnType<typeof setup>>['app'], username: string, token?: string) =>
@@ -31,7 +51,14 @@ describe('POST /players', () => {
     const first = await create(app, 'MChris105');
     expect(first.statusCode).toBe(201);
     const body = first.json<CreatePlayerResponse>();
-    expect(body.player).toMatchObject({ username: 'mchris105', canEdit: true });
+    expect(body.player).toMatchObject({
+      handle: 'mchris105',
+      displayName: 'mchris105',
+      origin: 'chesscom',
+      level: 'standard',
+      chesscomUsername: 'mchris105',
+      canEdit: true,
+    });
     expect(body.token).toMatch(/^[\w-]{43}$/);
     expect(synced).toEqual(['p1']);
 
@@ -54,6 +81,67 @@ describe('POST /players', () => {
     expect((await create(limited.app, 'someone')).statusCode).toBe(429);
     expect((await create(limited.app, 'a b')).statusCode).toBe(400);
   });
+
+  it('creates a Sparring player from a name, with no chess.com check or import', async () => {
+    let checked = 0;
+    const { app, synced } = await setup(async () => {
+      checked++;
+      return true;
+    });
+    const post = (payload: object) => app.inject({ method: 'POST', url: '/players', payload });
+
+    const res = await post({ name: '  Ana Lucía ', new: true });
+    expect(res.statusCode).toBe(201);
+    const { player, token } = res.json<CreatePlayerResponse>();
+    expect(player).toMatchObject({
+      displayName: 'Ana Lucía',
+      origin: 'sparring',
+      level: 'new',
+      chesscomUsername: null,
+      canEdit: true,
+    });
+    expect(player.handle).toMatch(/^ana-lucia\.[a-z0-9]{2}$/);
+    expect(token).toMatch(/^[\w-]{43}$/);
+    expect(checked).toBe(0);
+    expect(synced).toEqual([]);
+
+    const twin = (await post({ name: 'Ana Lucía', new: true })).json<CreatePlayerResponse>();
+    expect(twin.player.handle).not.toBe(player.handle);
+    const view = await app.inject({
+      method: 'GET',
+      url: `/players/${player.handle.toUpperCase()}`,
+    });
+    expect(view.json<PlayerView>()).toMatchObject({ displayName: 'Ana Lucía', canEdit: false });
+
+    expect((await post({ name: '<script>', new: true })).statusCode).toBe(400);
+    expect((await post({ name: 'Ana' })).statusCode).toBe(400);
+  });
+
+  it('tries longer handles when the short ones are taken', async () => {
+    const { app, repo } = await setup();
+    const taken = new Set<string>();
+    const createSparring = repo.createSparring.bind(repo);
+    repo.createSparring = async (name, handle) => {
+      taken.add(handle);
+      return handle.split('.')[1]!.length < 4 ? null : createSparring(name, handle);
+    };
+    const res = await app.inject({
+      method: 'POST',
+      url: '/players',
+      payload: { name: 'Al', new: true },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json<CreatePlayerResponse>().player.handle).toMatch(/^al\.[a-z0-9]{4}$/);
+    expect(taken.size).toBeGreaterThanOrEqual(3);
+
+    repo.createSparring = async () => null;
+    const full = await app.inject({
+      method: 'POST',
+      url: '/players',
+      payload: { name: 'Al', new: true },
+    });
+    expect(full.statusCode).toBe(503);
+  });
 });
 
 describe('player changes', () => {
@@ -63,7 +151,7 @@ describe('player changes', () => {
     const auth = { authorization: `Bearer ${token}` };
 
     const view = await app.inject({ method: 'GET', url: '/players/BOB' });
-    expect(view.json<PlayerView>()).toMatchObject({ username: 'bob', canEdit: false });
+    expect(view.json<PlayerView>()).toMatchObject({ handle: 'bob', canEdit: false });
 
     const patch = {
       method: 'PATCH' as const,
@@ -88,5 +176,193 @@ describe('player changes', () => {
     ).toBe(204);
     expect(repo.rows).toHaveLength(0);
     expect((await app.inject({ method: 'GET', url: '/players/bob' })).statusCode).toBe(404);
+  });
+
+  it('switches the level without touching the imports', async () => {
+    const { app, synced } = await setup();
+    const { player, token } = (
+      await app.inject({ method: 'POST', url: '/players', payload: { name: 'Léa', new: true } })
+    ).json<CreatePlayerResponse>();
+    const patch = (payload: object) =>
+      app.inject({
+        method: 'PATCH',
+        url: `/players/${player.handle}`,
+        payload,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+    const res = await patch({ level: 'standard' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<PlayerView>().level).toBe('standard');
+    expect(synced).toEqual([]);
+    expect((await patch({ level: 'expert' })).statusCode).toBe(400);
+    expect((await patch({})).statusCode).toBe(400);
+  });
+});
+
+describe('POST /players/:handle/link', () => {
+  async function newPlayer(app: Awaited<ReturnType<typeof setup>>['app'], name: string) {
+    const res = await app.inject({ method: 'POST', url: '/players', payload: { name, new: true } });
+    return res.json<CreatePlayerResponse>();
+  }
+  const link = (
+    app: Awaited<ReturnType<typeof setup>>['app'],
+    handle: string,
+    payload: object,
+    headers: Record<string, string> = {},
+  ) => app.inject({ method: 'POST', url: `/players/${handle}/link`, payload, headers });
+
+  it('checks the body and who asks', async () => {
+    const { app } = await setup();
+    const { player, token } = await newPlayer(app, 'Ana');
+    const auth = { authorization: `Bearer ${token}` };
+    expect(
+      (await link(app, player.handle, { source: 'fide', username: 'ana' }, auth)).statusCode,
+    ).toBe(400);
+    expect(
+      (await link(app, player.handle, { source: 'chesscom', username: 'a b' }, auth)).statusCode,
+    ).toBe(400);
+    expect(
+      (await link(app, player.handle, { source: 'chesscom', username: 'ana' })).statusCode,
+    ).toBe(403);
+    expect(
+      (await link(app, 'nobody', { source: 'chesscom', username: 'ana' }, auth)).statusCode,
+    ).toBe(404);
+  });
+
+  it('links a free chess.com username and starts the import', async () => {
+    const { app, synced, repo } = await setup(async (u) => u !== 'ghost');
+    const { player, token } = await newPlayer(app, 'Ana');
+    const auth = { authorization: `Bearer ${token}` };
+
+    expect(
+      (await link(app, player.handle, { source: 'chesscom', username: 'ghost' }, auth)).statusCode,
+    ).toBe(404);
+    const res = await link(app, player.handle, { source: 'chesscom', username: 'Ana_K' }, auth);
+    expect(res.statusCode).toBe(200);
+    expect(res.json<LinkPlayerResponse>()).toMatchObject({
+      merged: false,
+      player: { handle: player.handle, chesscomUsername: 'ana_k', canEdit: true },
+    });
+    expect(synced).toEqual(['p1']);
+
+    const again = await link(app, player.handle, { source: 'chesscom', username: 'ana_k' }, auth);
+    expect(again.json<LinkPlayerResponse>().merged).toBe(false);
+    expect(synced).toHaveLength(1);
+    const other = await link(app, player.handle, { source: 'chesscom', username: 'ana_z' }, auth);
+    expect(other.statusCode).toBe(409);
+    expect(other.json<LinkRefused>()).toEqual({ error: 'linked' });
+    expect(repo.merged).toEqual([]);
+  });
+
+  it('reports chess.com errors', async () => {
+    const { app } = await setup(async () => {
+      throw new RateLimited(1000);
+    });
+    const { player, token } = await newPlayer(app, 'Ana');
+    const res = await link(
+      app,
+      player.handle,
+      { source: 'chesscom', username: 'ana_k' },
+      { authorization: `Bearer ${token}` },
+    );
+    expect(res.statusCode).toBe(429);
+  });
+
+  it('links Lichess with no chess.com check', async () => {
+    let checked = 0;
+    const { app, synced } = await setup(async () => {
+      checked++;
+      return true;
+    });
+    const { player, token } = await newPlayer(app, 'Ana');
+    const res = await link(
+      app,
+      player.handle,
+      { source: 'lichess', username: 'Ana_L' },
+      { authorization: `Bearer ${token}` },
+    );
+    expect(res.json<LinkPlayerResponse>()).toMatchObject({
+      merged: false,
+      player: { lichessUsername: 'ana_l', chesscomUsername: null },
+    });
+    expect(checked).toBe(0);
+    expect(synced).toEqual(['p1']);
+  });
+
+  it('names the player that has the username when this request cannot change it', async () => {
+    const { app, repo } = await setup();
+    await create(app, 'ana_k');
+    const { player, token } = await newPlayer(app, 'Ana');
+    const res = await link(
+      app,
+      player.handle,
+      { source: 'chesscom', username: 'ana_k' },
+      { authorization: `Bearer ${token}` },
+    );
+    expect(res.statusCode).toBe(409);
+    expect(res.json<LinkRefused>()).toEqual({ error: 'taken', handle: 'ana_k' });
+    expect(repo.merged).toEqual([]);
+    expect(repo.rows).toHaveLength(2);
+  });
+
+  it('merges into the other player when the account owns it', async () => {
+    const { app, repo, owned, synced, analysed } = await setup();
+    await create(app, 'ana_k');
+    const { player, token } = await newPlayer(app, 'Ana');
+    owned.add('p1');
+    const res = await link(
+      app,
+      player.handle,
+      { source: 'chesscom', username: 'ana_k' },
+      { authorization: `Bearer ${token}`, 'x-test-account': '1' },
+    );
+    expect(res.statusCode).toBe(200);
+    expect(res.json<LinkPlayerResponse>()).toMatchObject({
+      merged: true,
+      player: { handle: 'ana_k', chesscomUsername: 'ana_k' },
+    });
+    expect(repo.merged).toEqual([['p2', 'p1']]);
+    expect(repo.rows.map((r) => r.handle)).toEqual(['ana_k']);
+    expect(synced).toEqual(['p1', 'p1']);
+    expect(analysed).toEqual(['p1']);
+  });
+
+  it('merges on a Lichess username and keeps the chess.com link', async () => {
+    const { app, repo, owned } = await setup();
+    const { player: other, token: otherToken } = await newPlayer(app, 'Lea');
+    await link(
+      app,
+      other.handle,
+      { source: 'lichess', username: 'lea_l' },
+      { authorization: `Bearer ${otherToken}` },
+    );
+    await create(app, 'lea_c');
+    owned.add('p1').add('p2');
+    const res = await link(
+      app,
+      'lea_c',
+      { source: 'lichess', username: 'lea_l' },
+      { 'x-test-account': '1' },
+    );
+    expect(res.json<LinkPlayerResponse>()).toMatchObject({
+      merged: true,
+      player: { handle: other.handle, chesscomUsername: 'lea_c', lichessUsername: 'lea_l' },
+    });
+    expect(repo.merged).toEqual([['p2', 'p1']]);
+  });
+
+  it('refuses to merge players linked to different usernames on the other site', async () => {
+    const { app, repo, owned } = await setup();
+    await create(app, 'bob');
+    repo.rows[0]!.lichessUsername = 'bob_l';
+    const { player, token } = await newPlayer(app, 'Rob');
+    const auth = { authorization: `Bearer ${token}`, 'x-test-account': '1' };
+    await link(app, player.handle, { source: 'lichess', username: 'rob_l' }, auth);
+    owned.add('p1');
+    const res = await link(app, player.handle, { source: 'chesscom', username: 'bob' }, auth);
+    expect(res.statusCode).toBe(409);
+    expect(res.json<LinkRefused>()).toEqual({ error: 'conflict' });
+    expect(repo.merged).toEqual([]);
   });
 });

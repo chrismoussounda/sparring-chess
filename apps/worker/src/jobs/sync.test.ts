@@ -4,11 +4,14 @@ import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
 import { syncPlayer } from './sync.js';
 
-function memoryStore(lichessUsername: string | null = null) {
+function memoryStore(
+  lichessUsername: string | null = null,
+  chesscomUsername: string | null = 'bob',
+) {
   const states = new Map<string, ImportState & { status?: string; error?: string | null }>();
   const games: NewGame[] = [];
   const store: SyncStore = {
-    player: async () => ({ chesscomUsername: 'bob', lichessUsername }),
+    player: async () => ({ chesscomUsername, lichessUsername }),
     importState: async (_p, source) => {
       if (!states.has(source))
         states.set(source, { doneArchives: [], etags: {}, lastGameAt: null });
@@ -149,5 +152,29 @@ describe('syncPlayer', () => {
       error: 'chess.com answered 500',
     });
     expect(analysed).toEqual(['p1']);
+  });
+
+  it('skips a Sparring player with no linked account and imports only Lichess once linked', async () => {
+    const { fetchFn, calls } = chesscom();
+    const analysed: string[] = [];
+    const deps = (store: SyncStore) => ({
+      store,
+      fetch: fetchFn,
+      log,
+      maxGames: 10,
+      enqueueAnalysis: async (id: string) => void analysed.push(id),
+      now: () => new Date('2026-11-15T00:00:00Z'),
+    });
+
+    const alone = memoryStore(null, null);
+    expect(await syncPlayer(deps(alone.store), 'p1')).toEqual({ added: 0 });
+    expect(calls).toEqual([]);
+    expect(alone.states.size).toBe(0);
+    expect(analysed).toEqual([]);
+
+    const linked = memoryStore('bob_l', null);
+    expect(await syncPlayer(deps(linked.store), 'p1')).toEqual({ added: 1 });
+    expect([...linked.states.keys()]).toEqual(['lichess']);
+    expect(calls.every((c) => c.startsWith('https://lichess.org'))).toBe(true);
   });
 });

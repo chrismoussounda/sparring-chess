@@ -16,6 +16,7 @@ import {
   signOut,
 } from './api.js';
 import { AccountPlayers } from './AccountPlayers.js';
+import { ClaimDevicePlayer } from './ClaimDevicePlayer.js';
 import { ClaimChesscom } from './ClaimChesscom.js';
 import { EmailChange } from './EmailChange.js';
 import { PasswordChange } from './PasswordChange.js';
@@ -69,6 +70,7 @@ export function AccountDetails({ account }: { account: AccountView }) {
             {t('account.players')}
           </h2>
           <AccountPlayers players={account.players} />
+          <ClaimDevicePlayer owned={account.players} />
           <LichessOffer lichess={account.lichess} players={account.players} />
           <ClaimChesscom owned={account.players} />
         </section>

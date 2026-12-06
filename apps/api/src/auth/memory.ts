@@ -1,6 +1,5 @@
 import type { Account, AccountProvider, AccountRepo, PlayerRepo, PlayerRow } from '@sparring/db';
 
-/** Accounts in memory, for route tests; `owners` maps a claimed player to its account. */
 export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
   const accounts: Account[] = [];
   const tokens = new Map<

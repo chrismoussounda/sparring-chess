@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-/** Optional: guests play with a device token, an account keeps progress across devices. */
 export const accounts = pgTable(
   'accounts',
   {

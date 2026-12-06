@@ -34,6 +34,7 @@ function memoryTraining() {
       if (!plans.has(day)) plans.set(day, items);
       return plans.get(day);
     },
+    replacePlan: async (_, day, items) => void plans.set(day, items),
     plan: async (_, day) => plans.get(day) ?? null,
     plansSince: async (_, day) =>
       [...plans].filter(([d]) => d >= day).map(([d, items]) => ({ day: d, items })),
@@ -79,7 +80,7 @@ function memoryTraining() {
 
 async function setup(start = '2026-12-03T12:00:00Z') {
   const players = memoryPlayerRepo();
-  const bob = await players.create('bob');
+  const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
   const training = memoryTraining();
   let mistakesDue = 0;
@@ -143,7 +144,7 @@ describe('training routes', () => {
     expect(bad.statusCode).toBe(400);
   });
 
-  it("builds the day's plan once and keeps it", async () => {
+  it("rebuilds the day's plan until it is started, then keeps it", async () => {
     const { plan, training, due, moves } = await setup();
     const first = await plan();
     expect(first.day).toBe('2026-12-03');
@@ -158,8 +159,21 @@ describe('training routes', () => {
     expect(training.settings.timeZone).toBe('Europe/Paris');
 
     due(2);
+    const rebuilt = await plan();
+    expect(rebuilt.items[2]).toMatchObject({ kind: 'game', revenge: true });
+    expect(training.stored.get('2026-12-03')?.planDone).toBe(false);
+    expect(training.plans.get('2026-12-03')).toEqual(
+      rebuilt.items.map(({ done: _, progress: __, ...item }) => item),
+    );
+
+    training.events.push({ kind: 'puzzle', at: new Date('2026-12-03T12:05:00Z') });
+    due(0);
     moves.push({ position: 'start', uci: 'e2e4', san: 'e4', own: true, card: null });
-    expect((await plan()).items).toEqual(first.items);
+    const started = await plan();
+    expect(started.items.map(({ done: _, progress: __, ...item }) => item)).toEqual(
+      rebuilt.items.map(({ done: _, progress: __, ...item }) => item),
+    );
+    expect(started.items[1]).toMatchObject({ kind: 'puzzles', progress: 1 });
   });
 
   it('counts the progress of the local day', async () => {

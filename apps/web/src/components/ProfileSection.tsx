@@ -63,8 +63,8 @@ export function ProfileSection({
             {profile.weaknesses.map((weakness) => (
               <li key={`${weakness.kind}:${weakness.key}`}>
                 <Link
-                  to="/u/$username/weaknesses/$kind"
-                  params={{ username, kind: weakness.kind }}
+                  to="/u/$handle/weaknesses/$kind"
+                  params={{ handle: username, kind: weakness.kind }}
                   search={{ key: weakness.key }}
                   className="flex flex-col gap-0.5 rounded-xl border border-line px-3 py-2.5 hover:bg-soft"
                 >

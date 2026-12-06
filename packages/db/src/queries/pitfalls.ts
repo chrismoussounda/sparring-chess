@@ -8,9 +8,7 @@ export interface OpeningPositionRow {
   /** 1-based ply of the player's move there, in the latest game that reached it. */
   ply: number;
   games: number;
-  /** Every move the player chose there. */
   played: string[];
-  /** The moves from the start that led there, in that latest game. */
   line: string[];
 }
 
@@ -41,7 +39,6 @@ export interface PitfallRepo {
     playerId: string,
     options: { minGames: number; maxPly: number },
   ): Promise<OpeningPositionRow[]>;
-  /** The positions already scanned at this rating. */
   scanned(positions: readonly string[], rating: number): Promise<PitfallRow[]>;
   save(row: Omit<PitfallRow, 'id' | 'scannedAt'>): Promise<void>;
   pitfall(id: string): Promise<PitfallRow | null>;

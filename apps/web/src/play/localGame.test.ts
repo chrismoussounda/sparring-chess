@@ -66,6 +66,7 @@ describe('LocalGame', () => {
     expect(LocalGame.start({ ...start, imitate: { scoutId: crypto.randomUUID() } }, deps)).toBe(
       'imitate-unavailable',
     );
+    expect(LocalGame.start({ ...start, mode: 'adaptive' }, deps)).toBe('adaptive-unavailable');
     expect(LocalGame.start({ ...start, moves: ['e2e5'] }, deps)).toBe('invalid-position');
 
     const game = LocalGame.start({ ...start, personality: 'human', opportunity: 'on' }, deps);
@@ -309,5 +310,38 @@ describe('handoverSave', () => {
     });
     expect(save.clocks).toEqual({ white: 45_000, black: 38_000 });
     expect(handoverSave(initialEngineGame, 0, 0)).toBeNull();
+  });
+
+  it('uploads the moves played on the server as part of the game', () => {
+    const state = engineGameReducer(initialEngineGame, {
+      type: 'server',
+      at: 0,
+      message: {
+        type: 'game.started',
+        game: {
+          gameId: 'b1f3c3d0-6a8e-4d55-9c39-6a7a3f4f1b21',
+          color: 'white',
+          rating: 1400,
+          personality: 'limited',
+          opportunity: 'off',
+          opportunities: [],
+          timeControl: null,
+          startFen: START_FEN,
+          setupPlies: 0,
+          moves: ['e2e4', 'e7e5'],
+          clocks: null,
+          over: null,
+          coach: { level: 'off', tone: 'encouraging', lang: 'en' },
+          reviews: [],
+          comments: [],
+          revenge: null,
+        },
+      },
+    });
+    const h = harness();
+    const game = LocalGame.resume(handoverSave(state, 0, Date.UTC(2026, 11, 4))!, h.deps)!;
+    game.attach();
+    game.handle({ type: 'resign' });
+    expect(h.ended).toMatchObject([{ setupPlies: 0, moves: ['e2e4', 'e7e5'] }]);
   });
 });

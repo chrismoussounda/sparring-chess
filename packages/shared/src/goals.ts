@@ -111,7 +111,6 @@ export interface GoalView {
   kind: GoalKind;
   target: number;
   timeClass: string | null;
-  /** Where the player stood when the goal was set. */
   start: number | null;
   current: number | null;
   createdAt: string;

@@ -8,10 +8,12 @@ import type { TimeControl } from './time-control.js';
 export const MIN_UCI_ELO = 1320;
 export const MAX_UCI_ELO = 3190;
 
-/** Longest real search; the rest of the thinking time is waited out so the engine stays free. */
+/** Longest search; the rest of the thinking time is waited out so the engine stays free. */
 export const MAX_SEARCH_MS = 1500;
 /** Shortest search, once a chance search has used up the thinking time. */
 export const MIN_SEARCH_MS = 50;
+/** Usual opening think time, even in long games: a person rarely spends more on those moves. */
+export const OPENING_THINK_MS = 2000;
 
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -68,7 +70,8 @@ export function engineThinkTime({ timeControl, remainingMs, ply, random }: Think
     return Math.round(clamp(1500 * phase * jitter, 400, 2500));
   }
   const share = remainingMs / 35 + timeControl.incrementMs * 0.8;
-  return Math.round(clamp(share * phase * jitter, Math.min(250, remainingMs / 8), remainingMs / 8));
+  const usual = ply < 10 ? Math.min(share * phase, OPENING_THINK_MS) : share * phase;
+  return Math.round(clamp(usual * jitter, Math.min(250, remainingMs / 8), remainingMs / 8));
 }
 
 /** The engine accepts a draw when it is losing, or late in a level game. */

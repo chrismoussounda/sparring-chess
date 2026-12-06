@@ -68,9 +68,14 @@ function memoryGameRepo() {
       (p.missedMotifs.includes(weakness.key) || p.allowedMotifs.includes(weakness.key)));
 
   const repo: GameRepo = {
-    async list(playerId, { limit, before }) {
+    async list(playerId, { limit, before, source }) {
       return rows
-        .filter((g) => g.playerId === playerId && (!before || g.playedAt < before))
+        .filter(
+          (g) =>
+            g.playerId === playerId &&
+            (!before || g.playedAt < before) &&
+            (!source || g.source === source),
+        )
         .sort((a, b) => b.playedAt.getTime() - a.playedAt.getTime())
         .slice(0, limit)
         .map(listRow);
@@ -110,6 +115,13 @@ function memoryGameRepo() {
         added++;
       }
       return added;
+    },
+    async replaceGame(row) {
+      const index = rows.findIndex(
+        (g) => g.playerId === row.playerId && g.externalId === row.externalId && g.pgn !== row.pgn,
+      );
+      if (index >= 0) rows.splice(index, 1);
+      return (await repo.insertGames([row])) > 0;
     },
     async profile(playerId) {
       return profiles.get(playerId) ?? null;
@@ -322,10 +334,12 @@ async function setup(
   };
   const lichess = memoryLichessRepo(sources);
   const analysed: string[] = [];
-  const bob = await players.create('bob');
+  const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
-  const eve = await players.create('eve');
+  const eve = await players.createChesscom('eve');
   await players.addToken(eve.id, hashToken('eve-token'));
+  const ana = (await players.createSparring('Ana', 'ana.k7'))!;
+  await players.addToken(ana.id, hashToken('ana-token'));
   const conversion = vi.fn<GamesDeps['chances']['conversion']>(async () => []);
   const chanceRows: ChancePuzzleRow[] = [];
   const chanceAttempts: { id: string; update: PuzzleUpdate }[] = [];
@@ -367,6 +381,7 @@ async function setup(
     analysed,
     bob,
     eve,
+    ana,
     conversion,
     chanceRows,
     chanceAttempts,
@@ -449,12 +464,50 @@ describe('POST /games/offline', () => {
     expect(analysed).toHaveLength(1);
   });
 
+  it('replaces the same game the server stored when the device lost it partway', async () => {
+    const { app, games, analysed, bob } = await setup();
+    const cut = {
+      ...offline,
+      moves: offline.moves.slice(0, 4),
+      over: { result: '0-1', reason: 'timeout' },
+    };
+    expect((await send(app, cut)).json()).toEqual({ added: true });
+    expect((await send(app, offline)).json()).toEqual({ added: true });
+    const stored = await games.repo.list(bob.id, { limit: 10 });
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({ result: '1-0' });
+    expect(analysed).toEqual([bob.id, bob.id]);
+  });
+
+  it("stores a Sparring player's game under their name and links the review to their handle", async () => {
+    const { app, games, ana } = await setup();
+    expect((await send(app, offline, 'ana-token')).json()).toEqual({ added: true });
+    const [stored] = await games.repo.list(ana.id, { limit: 10 });
+    expect(stored).toMatchObject({ white: 'Ana', black: 'Sparring', myColor: 'white' });
+
+    const detail = await app.inject({ url: `/games/${stored!.id}`, headers: auth('ana-token') });
+    expect(detail.json()).toMatchObject({ player: 'ana.k7', playerName: 'Ana', canEdit: true });
+    const list = await app.inject({ url: '/games?player=Ana.K7&source=app' });
+    expect(list.json()).toHaveLength(1);
+  });
+
   it('counts a game resigned at once without storing it', async () => {
     const { app, botGames, analysed } = await setup();
     const resigned = { ...offline, moves: ['e2e4'], over: { result: '0-1', reason: 'resign' } };
     expect((await send(app, resigned)).json()).toEqual({ added: false });
     expect(botGames).toHaveLength(1);
     expect(analysed).toEqual([]);
+  });
+
+  it('stores a handed-over game resigned before any offline move', async () => {
+    const { app, analysed } = await setup();
+    const handedOver = {
+      ...offline,
+      moves: ['e2e4', 'e7e5'],
+      over: { result: '0-1', reason: 'resign' },
+    };
+    expect((await send(app, handedOver)).json()).toEqual({ added: true });
+    expect(analysed).toHaveLength(1);
   });
 
   it('refuses unknown devices, impossible games and games out of the time window', async () => {
@@ -501,6 +554,11 @@ describe('GET /games', () => {
       url: `/games?player=bob&limit=1&before=${encodeURIComponent(list[0]!.playedAt)}`,
     });
     expect(next.json<GameListItem[]>().map((g) => g.white)).toEqual(['Carol']);
+
+    const own = await app.inject({ url: '/games?player=bob&source=app' });
+    expect(own.json<GameListItem[]>()).toEqual([]);
+    expect((await app.inject({ url: '/games?player=bob&source=pgn' })).json()).toHaveLength(2);
+    expect((await app.inject({ url: '/games?player=bob&source=x' })).statusCode).toBe(400);
 
     expect((await app.inject({ url: '/games?player=nobody' })).statusCode).toBe(404);
     expect((await app.inject({ url: '/games?player=bob&limit=500' })).statusCode).toBe(400);

@@ -37,7 +37,6 @@ export interface AskRequest {
 export interface StudyRef {
   kind: 'trap' | 'idea';
   id: string;
-  /** The side the player studies it with. */
   color?: 'white' | 'black';
 }
 

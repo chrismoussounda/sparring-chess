@@ -78,7 +78,6 @@ export function buildPlan(inputs: PlanInputs): PlanItem[] {
   return items;
 }
 
-/** What the player did on one day. */
 export interface DayActivity {
   puzzles: number;
   drills: number;

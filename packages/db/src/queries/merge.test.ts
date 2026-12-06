@@ -1,0 +1,239 @@
+import { eq, sql } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import type { Db } from '../client.js';
+import { goals } from '../schema/goals.js';
+import {
+  games,
+  mistakeContexts,
+  mistakes,
+  puzzleAttempts,
+  revengeEncounters,
+} from '../schema/games.js';
+import { deviceTokens, players } from '../schema/players.js';
+import { puzzleRatings } from '../schema/puzzles.js';
+import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
+import { MERGE_RULES, mergePlayers } from './merge.js';
+
+async function player(db: Db, handle: string, chesscomUsername: string | null = null) {
+  const [row] = await db
+    .insert(players)
+    .values({ handle, displayName: handle, chesscomUsername, origin: 'sparring' })
+    .returning({ id: players.id });
+  return row!.id;
+}
+
+async function game(
+  db: Db,
+  playerId: string,
+  externalId: string,
+  source: 'app' | 'chesscom' = 'chesscom',
+) {
+  const [row] = await db
+    .insert(games)
+    .values({
+      playerId,
+      source,
+      externalId,
+      pgn: `[Event "${externalId}"]\n\n1. e4 1-0`,
+      white: 'w',
+      black: 'b',
+      result: '1-0',
+      playedAt: new Date('2026-11-01T00:00:00Z'),
+      myColor: 'white',
+    })
+    .returning({ id: games.id });
+  return row!.id;
+}
+
+async function mistake(db: Db, playerId: string, gameId: string, lastReview: string | null) {
+  const [row] = await db
+    .insert(mistakes)
+    .values({
+      playerId,
+      gameId,
+      ply: 1,
+      fen: 'start',
+      played: 'e2e4',
+      best: 'd2d4',
+      bestLine: ['d2d4'],
+      classification: 'blunder',
+      drop: 30,
+      phase: 'opening',
+    })
+    .returning({ id: mistakes.id });
+  await db.insert(mistakeContexts).values({
+    mistakeId: row!.id,
+    openingMoves: [],
+    whitePawns: '0',
+    blackPawns: '0',
+    materialSig: 'x',
+    phase: 'opening',
+    familyId: 'f',
+    card: lastReview ? { lastReview } : null,
+  });
+  return row!.id;
+}
+
+describe.skipIf(!testDatabaseUrl)('mergePlayers', () => {
+  it('has a rule for every table with a player_id', () =>
+    withRollback(async (db) => {
+      const rows = await db.execute<{ table_name: string }>(sql`
+        select table_name from information_schema.columns
+        where column_name = 'player_id' and table_schema = 'public'`);
+      expect(rows.map((r) => r.table_name).sort()).toEqual(Object.keys(MERGE_RULES).sort());
+    }));
+
+  it('moves every row, keeps the newer card of a shared game and deletes the old player', () =>
+    withRollback(async (db) => {
+      const from = await player(db, 'merge.a1');
+      const into = await player(db, 'merge-b', 'merge-b');
+      await db.insert(deviceTokens).values({ playerId: from, tokenHash: 'merge-token' });
+      const appGame = await game(db, from, 'session-1', 'app');
+      const sharedFrom = await game(db, from, 'shared');
+      const sharedInto = await game(db, into, 'shared');
+      const fromCard = await mistake(db, from, sharedFrom, '2026-11-05T00:00:00Z');
+      const intoCard = await mistake(db, into, sharedInto, '2026-11-02T00:00:00Z');
+      await db.insert(puzzleAttempts).values({
+        playerId: into,
+        source: 'mistake',
+        puzzleId: intoCard,
+        success: false,
+        timeMs: 1000,
+      });
+
+      await mergePlayers(db, from, into);
+
+      expect(await db.select().from(players).where(eq(players.id, from))).toEqual([]);
+      const owned = await db.select({ id: games.id }).from(games).where(eq(games.playerId, into));
+      expect(owned.map((g) => g.id).sort()).toEqual([appGame, sharedInto].sort());
+      const kept = await db
+        .select({ id: mistakes.id, gameId: mistakes.gameId, playerId: mistakes.playerId })
+        .from(mistakes)
+        .where(eq(mistakes.playerId, into));
+      expect(kept).toEqual([{ id: fromCard, gameId: sharedInto, playerId: into }]);
+      const attempts = await db
+        .select({ puzzleId: puzzleAttempts.puzzleId })
+        .from(puzzleAttempts)
+        .where(eq(puzzleAttempts.playerId, into));
+      expect(attempts).toEqual([{ puzzleId: fromCard }]);
+      const tokens = await db
+        .select({ playerId: deviceTokens.playerId })
+        .from(deviceTokens)
+        .where(eq(deviceTokens.tokenHash, 'merge-token'));
+      expect(tokens).toEqual([{ playerId: into }]);
+    }));
+
+  it('keeps the revenge history of the card that goes, once per game', () =>
+    withRollback(async (db) => {
+      const from = await player(db, 'merge.e5');
+      const into = await player(db, 'merge-f', 'merge-f');
+      const fromCard = await mistake(db, from, await game(db, from, 'g'), '2026-11-05T00:00:00Z');
+      const intoCard = await mistake(db, into, await game(db, into, 'g'), '2026-11-02T00:00:00Z');
+      const [s1, s2] = [crypto.randomUUID(), crypto.randomUUID()];
+      const encounter = (playerId: string, mistakeId: string, sessionId: string) => ({
+        playerId,
+        mistakeId,
+        sessionId,
+        ply: 1,
+        fen: 'start',
+        outcome: 'fixed' as const,
+        played: 'd2d4',
+      });
+      await db
+        .insert(revengeEncounters)
+        .values([
+          encounter(into, intoCard, s1),
+          encounter(into, intoCard, s2),
+          encounter(from, fromCard, s2),
+        ]);
+
+      await mergePlayers(db, from, into);
+
+      const kept = await db
+        .select({ mistakeId: revengeEncounters.mistakeId, sessionId: revengeEncounters.sessionId })
+        .from(revengeEncounters)
+        .where(eq(revengeEncounters.playerId, into));
+      expect(kept.sort((a, b) => a.sessionId.localeCompare(b.sessionId))).toEqual(
+        [
+          { mistakeId: fromCard, sessionId: s1 },
+          { mistakeId: fromCard, sessionId: s2 },
+        ].sort((a, b) => a.sessionId.localeCompare(b.sessionId)),
+      );
+    }));
+
+  it('keeps the puzzle rating with more games over a newer placement seed', () =>
+    withRollback(async (db) => {
+      const from = await player(db, 'merge.g7');
+      const into = await player(db, 'merge-h', 'merge-h');
+      await db.insert(puzzleRatings).values([
+        { playerId: from, rating: 800, deviation: 350, volatility: 0.06, games: 0 },
+        {
+          playerId: into,
+          rating: 1400,
+          deviation: 60,
+          volatility: 0.06,
+          games: 300,
+          updatedAt: new Date('2026-10-01T00:00:00Z'),
+        },
+      ]);
+
+      await mergePlayers(db, from, into);
+
+      expect(
+        await db
+          .select({ rating: puzzleRatings.rating })
+          .from(puzzleRatings)
+          .where(eq(puzzleRatings.playerId, into)),
+      ).toEqual([{ rating: 1400 }]);
+    }));
+
+  it('keeps the newer row where both have one, and takes the links into lacks', () =>
+    withRollback(async (db) => {
+      const from = await player(db, 'merge-c', 'merge-c');
+      const into = await player(db, 'merge.d2');
+      await db.update(players).set({ lichessUsername: 'lich-d' }).where(eq(players.id, into));
+      const rating = (playerId: string, value: number, at: string) => ({
+        playerId,
+        rating: value,
+        deviation: 200,
+        volatility: 0.06,
+        updatedAt: new Date(at),
+      });
+      await db
+        .insert(puzzleRatings)
+        .values([
+          rating(from, 900, '2026-11-03T00:00:00Z'),
+          rating(into, 600, '2026-11-01T00:00:00Z'),
+        ]);
+      const goal = (playerId: string, target: number, at: string) => ({
+        playerId,
+        kind: 'rating' as const,
+        target,
+        createdAt: new Date(at),
+      });
+      await db
+        .insert(goals)
+        .values([
+          goal(from, 1000, '2026-11-01T00:00:00Z'),
+          goal(into, 800, '2026-11-02T00:00:00Z'),
+        ]);
+
+      await mergePlayers(db, from, into);
+
+      const [merged] = await db.select().from(players).where(eq(players.id, into));
+      expect(merged).toMatchObject({
+        handle: 'merge.d2',
+        chesscomUsername: 'merge-c',
+        lichessUsername: 'lich-d',
+      });
+      expect(
+        await db
+          .select({ rating: puzzleRatings.rating })
+          .from(puzzleRatings)
+          .where(eq(puzzleRatings.playerId, into)),
+      ).toEqual([{ rating: 900 }]);
+      expect(
+        await db.select({ target: goals.target }).from(goals).where(eq(goals.playerId, into)),
+      ).toEqual([{ target: 800 }]);
+    }));
+});

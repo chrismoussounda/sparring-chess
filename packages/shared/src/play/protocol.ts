@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { adaptiveLevelSchema } from '../adaptive.js';
 import { suggestionSchema } from '../coach/human.js';
 import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
 import { MOVE_CLASSES } from '../eval/classify.js';
-import { chessUsernameSchema } from '../players.schema.js';
+import { playerHandleSchema } from '../players.schema.js';
 import { SUPPORTED_LANGUAGES } from '../i18n.js';
 import { REVENGE_OUTCOMES } from '../revenge.js';
 import { SCOUT_SOURCES } from '../scout.js';
@@ -43,7 +44,7 @@ export type ImitateStart = z.infer<typeof imitateStartSchema>;
 
 export const gameStartSchema = z.object({
   type: z.literal('game.start'),
-  mode: z.literal('normal').default('normal'),
+  mode: z.enum(['normal', 'adaptive']).default('normal'),
   color: z.enum(['white', 'black', 'random']),
   rating: z.number().int().min(MIN_RATING).max(MAX_RATING),
   personality: z.enum(PERSONALITIES).default('limited'),
@@ -61,7 +62,7 @@ export const gameStartSchema = z.object({
   /** The player's device token: a browser socket cannot send an Authorization header. */
   token: z.string().min(1).max(128).optional(),
   /** Which of the signed-in account's players this is, like the x-sparring-player header. */
-  player: chessUsernameSchema.optional().catch(undefined),
+  player: playerHandleSchema.optional().catch(undefined),
 });
 export type GameStart = z.input<typeof gameStartSchema>;
 
@@ -76,7 +77,6 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('takeback') }),
   z.object({ type: z.literal('resign') }),
   z.object({ type: z.literal('draw.offer') }),
-  /** The player opened the thinking routine during a revenge pause. */
   z.object({ type: z.literal('revenge.help') }),
   z.object({ type: z.literal('coach.settings'), coach: coachSettingsSchema }),
   z.object({
@@ -157,19 +157,15 @@ export const opportunityViewSchema = z.object({
 export type OpportunityView = z.infer<typeof opportunityViewSchema>;
 
 const revengeTargetBase = {
-  /** The player's colour. */
   color: side,
   /** 1-based ply of the move to find. */
   ply: z.number().int().positive(),
   /** The wrong move, in SAN: the player's own then, or the one players at their level often choose. */
   move: z.string(),
-  /** The position the player faces before the move. */
   fen: z.string(),
-  /** The engine's move in that position, in SAN. */
+  /** In SAN. */
   best: z.string(),
-  /** What the wrong move lets the opponent do, as tactics motifs. */
   allowed: z.array(z.string()),
-  /** What the best move would win, as tactics motifs. */
   missed: z.array(z.string()),
 };
 
@@ -177,7 +173,7 @@ export const revengeTargetSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('mistake'),
     mistakeId: z.string(),
-    /** When the past game was played, as an ISO date. */
+    /** ISO date. */
     playedAt: z.string(),
     opponent: z.string(),
     ...revengeTargetBase,
@@ -202,14 +198,12 @@ export const revengePauseSchema = z.object({
 export type RevengePause = z.infer<typeof revengePauseSchema>;
 
 export const revengeResultSchema = z.object({
-  /** The ply of the player's answer. */
   ply: z.number().int().positive(),
   outcome: z.enum(REVENGE_OUTCOMES),
-  /** The player's answer, in SAN. */
+  /** In SAN. */
   played: z.string(),
   /** The position the player answered in, which a takeback may since have undone. */
   fen: z.string(),
-  /** The player walked through the thinking routine during the pause. */
   helped: z.boolean().optional(),
 });
 export type RevengeResult = z.infer<typeof revengeResultSchema>;
@@ -247,6 +241,7 @@ export const gameSnapshotSchema = z.object({
     .object({ source: z.enum(SCOUT_SOURCES), username: z.string(), displayName: z.string() })
     .nullable()
     .optional(),
+  adaptive: z.boolean().optional(),
 });
 export type GameSnapshot = z.infer<typeof gameSnapshotSchema>;
 
@@ -263,6 +258,7 @@ export const errorCodeSchema = z.enum([
   'busy',
   'revenge-unavailable',
   'imitate-unavailable',
+  'adaptive-unavailable',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
@@ -298,5 +294,10 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('revenge.pause'), pause: revengePauseSchema, clocks: clocksSchema }),
   z.object({ type: z.literal('revenge.result'), result: revengeResultSchema }),
   z.object({ type: z.literal('revenge.left'), ply: z.number().int().positive() }),
+  z.object({
+    type: z.literal('adaptive.level'),
+    previous: z.number().int(),
+    level: adaptiveLevelSchema,
+  }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;

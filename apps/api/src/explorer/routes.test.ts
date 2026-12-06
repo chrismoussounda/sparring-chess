@@ -37,7 +37,7 @@ function app(options: { status?: number; token?: boolean } = {}) {
       },
     },
     players: {
-      findByUsername: async (username) => (username === 'bob' ? ({ id: 'p1' } as PlayerRow) : null),
+      findByHandle: async (handle) => (handle === 'bob' ? ({ id: 'p1' } as PlayerRow) : null),
     },
   };
   return buildApp({

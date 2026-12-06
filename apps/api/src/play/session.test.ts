@@ -364,6 +364,41 @@ describe('PlaySession', () => {
     });
   });
 
+  it('tells whether a device was connected when the clock ran out', async () => {
+    const attended = async (detach: boolean) => {
+      const ended = vi.fn();
+      const session = PlaySession.create(
+        {
+          mode: 'normal',
+          color: 'white',
+          rating: 1500,
+          personality: 'human',
+          timeControl: tenMinutes,
+          moves: [],
+        },
+        { engine: fakeEngine(['e7e5']), random: () => 0.5, ended },
+      );
+      if (typeof session === 'string') throw new Error(session);
+      session.attach(() => {});
+      session.handle({ type: 'move', uci: 'e2e4' });
+      await engineThinks();
+      if (detach) session.detach();
+      await vi.advanceTimersByTimeAsync(600_000);
+      return ended.mock.calls[0]?.[0].attended;
+    };
+    expect(await attended(false)).toBe(true);
+    expect(await attended(true)).toBe(false);
+  });
+
+  it('keeps news for a device that comes back', () => {
+    const { session, messages } = setup();
+    session.detach();
+    session.notify({ type: 'error', code: 'busy' });
+    expect(messages).not.toContainEqual({ type: 'error', code: 'busy' });
+    session.attach((m) => messages.push(m));
+    expect(messages).toContainEqual({ type: 'error', code: 'busy' });
+  });
+
   it('draws on time when the engine cannot mate', async () => {
     const { session, last } = setup(
       { timeControl: tenMinutes, startFen: '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1' },
@@ -442,6 +477,53 @@ describe('PlaySession', () => {
     if (done?.type !== 'takeback.done' || !done.clocks) throw new Error(done?.type);
     expect(done.clocks.white).toBe(56_000);
     expect(done.clocks.black).toBeLessThanOrEqual(60_000);
+  });
+
+  it('hands the whole game to the end callback, with the clock after each move', async () => {
+    const ended = vi.fn<NonNullable<SessionDeps['ended']>>();
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'white',
+        rating: 1400,
+        personality: 'human',
+        timeControl: { initialMs: 60_000, incrementMs: 1_000 },
+        moves: ['d2d4', 'd7d5'],
+      },
+      { engine: fakeEngine(['e7e6', 'g8f6', 'b8c6', 'f8e7']), ended },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    session.attach(() => {});
+    session.handle({ type: 'move', uci: 'c2c4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await engineThinks();
+    await vi.advanceTimersByTimeAsync(3_000);
+    session.handle({ type: 'move', uci: 'b1c3' });
+    await engineThinks();
+    session.handle({ type: 'takeback' });
+    session.handle({ type: 'move', uci: 'c1g5' });
+    await engineThinks();
+    session.handle({ type: 'resign' });
+
+    expect(ended).toHaveBeenCalledOnce();
+    const game = ended.mock.calls[0]![0];
+    expect(game).toMatchObject({
+      sessionId: session.id,
+      over: { result: '0-1', reason: 'resign' },
+      color: 'white',
+      plies: 6,
+      rating: 1400,
+      timeControl: { initialMs: 60_000, incrementMs: 1_000 },
+      moves: ['c2c4', 'e7e6', 'g1f3', 'g8f6', 'c1g5', 'f8e7'],
+      startedAt: expect.any(Date),
+    });
+    expect(game.startFen).toBe(replay(START_FEN, ['d2d4', 'd7d5']).chess.fen());
+    expect(game.clocksMs).toHaveLength(6);
+    expect(game.clocksMs.slice(0, 2)).toEqual([60_000, 60_000]);
+    expect(game.clocksMs[2]).toBe(61_000);
+    // The three seconds spent on the undone Nc3 stay spent; its increment goes back.
+    expect(game.clocksMs[4]).toBe(59_000);
   });
 
   it('retries once when the engine returns no move, then reports it', async () => {
@@ -761,7 +843,7 @@ describe('PlaySession imitate', () => {
 
   it('thinks like the engine without their clock habits', async () => {
     const { messages } = start(goal(null));
-    await vi.advanceTimersByTimeAsync(5_900);
+    await vi.advanceTimersByTimeAsync(1_900);
     expect(messages.some((m) => m.type === 'engine.move')).toBe(false);
     await vi.advanceTimersByTimeAsync(100);
     expect(messages.some((m) => m.type === 'engine.move')).toBe(true);

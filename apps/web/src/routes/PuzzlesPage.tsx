@@ -179,7 +179,7 @@ export function PuzzlesPage() {
           ) : (
             <p>
               {t(focus || theme ? 'puzzles.noneFocus' : 'puzzles.none')}{' '}
-              <Link to="/u/$username" params={{ username: device.username }} className="underline">
+              <Link to="/u/$handle" params={{ handle: device.username }} className="underline">
                 {t('puzzles.backToGames')}
               </Link>
             </p>

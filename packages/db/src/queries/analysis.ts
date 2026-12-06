@@ -15,7 +15,6 @@ export interface PendingGame {
 }
 
 export interface AnalysisStore {
-  /** Takes the player's newest pending game and marks it running. */
   claimNextGame(playerId: string): Promise<PendingGame | null>;
   hasPendingGames(playerId: string): Promise<boolean>;
   analysedCount(playerId: string): Promise<number>;

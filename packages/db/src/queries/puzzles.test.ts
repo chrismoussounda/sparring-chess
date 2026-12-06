@@ -9,7 +9,11 @@ describe.skipIf(!testDatabaseUrl)('lichessTrainingRepo.lastSource', () => {
     withRollback(async (db) => {
       const [player] = await db
         .insert(players)
-        .values({ chesscomUsername: 'rollback-test-player' })
+        .values({
+          handle: 'rollback-test-player',
+          chesscomUsername: 'rollback-test-player',
+          displayName: 'rollback-test-player',
+        })
         .returning({ id: players.id });
       const repo = lichessTrainingRepo(db);
       expect(await repo.lastSource(player!.id)).toBeNull();

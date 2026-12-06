@@ -7,9 +7,9 @@ export const REVENGE_OUTCOMES = ['fixed', 'repeated'] as const;
 export type RevengeOutcome = (typeof REVENGE_OUTCOMES)[number];
 
 /**
- * Meeting a mistake again in a real game is scheduled like its puzzle: getting it right counts as
- * a clean solve, or a solve with a hint when the thinking routine helped; playing it again resets
- * the run and marks it repeated.
+ * Meeting a mistake again over the board is scheduled like its puzzle: getting it right counts as a
+ * clean solve, or a solve with a hint when the thinking routine helped; playing it again resets the
+ * run and marks it repeated.
  */
 export function scheduleRevenge(
   state: { status: MistakeStatus; timesFixed: number; card: SrsCard | null },
@@ -23,7 +23,6 @@ export function scheduleRevenge(
 
 export interface RevengeCandidate {
   status: MistakeStatus;
-  /** How many times the player made a mistake of this family. */
   timesSeen: number;
   nextDueAt: Date | null;
   playedAt: Date;
@@ -66,14 +65,12 @@ export const MISTAKE_STATUSES = [
 export type MistakeTarget = Extract<RevengeTarget, { kind: 'mistake' }>;
 export type PitfallTarget = Extract<RevengeTarget, { kind: 'pitfall' }>;
 
-/** A mistake the player can choose to meet again. */
 export interface RevengeOption extends MistakeTarget {
   status: MistakeStatus;
   timesSeen: number;
   due: boolean;
 }
 
-/** A common mistake at the player's level the player can choose to meet. */
 export interface PitfallOption extends PitfallTarget {
   status: MistakeStatus;
   /** Revenge games that reached it. */

@@ -19,7 +19,7 @@ const row = (over: Partial<ProgressGameRow> = {}): ProgressGameRow => ({
 
 async function setup(options: { profile?: unknown; puzzle?: boolean } = {}) {
   const players = memoryPlayerRepo();
-  const bob = await players.create('bob');
+  const bob = await players.createChesscom('bob');
   const asked: { playerId: string; limit: number }[] = [];
   const repo: ProgressRepo = {
     async games(playerId, limit) {

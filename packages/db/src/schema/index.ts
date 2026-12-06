@@ -6,3 +6,5 @@ export * from './scout.js';
 export * from './training.js';
 export * from './goals.js';
 export * from './endgames.js';
+export * from './placements.js';
+export * from './adaptive.js';

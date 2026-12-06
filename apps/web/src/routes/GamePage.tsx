@@ -268,11 +268,11 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
         <aside className="flex h-32 w-full grow flex-col gap-3 overflow-y-auto overscroll-contain md:h-auto md:min-h-0 md:min-w-0 md:flex-1 [&>*]:shrink-0">
           <section aria-label={t('review.players')} className="flex flex-col gap-1">
             <Link
-              to="/u/$username"
-              params={{ username: game.player }}
+              to="/u/$handle"
+              params={{ handle: game.player }}
               className="text-sm text-muted hover:underline"
             >
-              ← {t('review.back', { player: game.player })}
+              ← {t('review.back', { player: game.playerName })}
             </Link>
             {(['white', 'black'] as const).map((side) => (
               <p key={side} className="flex items-center gap-2">

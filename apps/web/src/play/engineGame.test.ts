@@ -29,6 +29,22 @@ const started = engineGameReducer(initialEngineGame, {
 });
 
 describe('engineGameReducer', () => {
+  it('keeps the "Grows with me" level change until the next game', () => {
+    const level = { rating: 650, wins: 3, losses: 1, streak: 0 };
+    const ended = engineGameReducer(started, {
+      type: 'server',
+      message: { type: 'adaptive.level', previous: 600, level },
+      at: 0,
+    });
+    expect(ended.adaptive).toEqual({ previous: 600, level });
+    const next = engineGameReducer(ended, {
+      type: 'server',
+      message: { type: 'game.started', game: snapshot },
+      at: 0,
+    });
+    expect(next.adaptive).toBeNull();
+  });
+
   it('starts the opponent clock once both sides have moved', () => {
     const first = engineGameReducer(started, { type: 'move', uci: 'e2e4', at: 100 });
     expect(first.clocks).toMatchObject({ white: 60_000, running: null });

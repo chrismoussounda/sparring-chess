@@ -57,7 +57,7 @@ export async function setup({ rateLimits = false, coachKeys = true } = {}) {
   const locations = new Map<string, string | null | Error>();
   await app.register(chesscomClaimRoutes, {
     accounts,
-    players,
+    players: { ...players, ...tokens },
     async location(username) {
       const location = locations.get(username);
       if (location instanceof Error) throw location;
@@ -84,7 +84,7 @@ export async function setup({ rateLimits = false, coachKeys = true } = {}) {
   });
   await app.register(playersRoutes, {
     repo: { ...players, tokenOwner: tokens.tokenOwner },
-    jobs: { sync: async () => {} },
+    jobs: { sync: async () => {}, analyse: async () => {} },
     chesscomExists: async () => true,
   });
   const scores: string[] = [];

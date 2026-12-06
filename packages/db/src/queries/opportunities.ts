@@ -34,11 +34,9 @@ export interface OpportunityRepo {
   recordAttempt(playerId: string, id: string, update: PuzzleUpdate): Promise<void>;
   attemptsSince(playerId: string, since: Date): Promise<ChanceAttemptRow[]>;
   waiting(playerId: string, now: Date): Promise<{ review: number; unseen: number }>;
-  /** Drops the chances of moves taken back. */
   truncate(sessionId: string, plies: number): Promise<void>;
   /** The player's answered chances, newest first. */
   history(playerId: string, limit: number): Promise<{ theme: string; taken: boolean }[]>;
-  /** Answered and taken chances per theme, in all and since `since`. */
   conversion(playerId: string, since: Date): Promise<ThemeConversion[]>;
 }
 

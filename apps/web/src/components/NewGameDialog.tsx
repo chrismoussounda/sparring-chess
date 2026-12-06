@@ -12,7 +12,7 @@ import {
   type StrengthPreset,
   type TimeControlPreset,
 } from '@sparring/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -23,6 +23,7 @@ import {
   type RevengePick,
   type StartPosition,
 } from '../play/settings.js';
+import { fetchAdaptive, saveAdaptive } from '../adaptive/api.js';
 import { fetchRevenge, PITFALL_SCAN_REFRESH_MS } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { fetchScout, scoutName } from '../scouts/api.js';
@@ -44,6 +45,7 @@ interface Props {
 }
 
 const REVENGE_KINDS = ['off', 'auto', 'pick'] as const;
+const LEVEL_MODES = ['fixed', 'adaptive'] as const;
 
 const pickRow =
   'flex w-full items-center rounded-xl border border-line px-3 py-2 text-left hover:bg-soft aria-pressed:border-accent aria-pressed:ring-1 aria-pressed:ring-accent';
@@ -76,6 +78,18 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
 
   const device = useDevice();
   const imitate = settings.imitate;
+  const queryClient = useQueryClient();
+  const adaptive = !!device && !imitate && settings.adaptive;
+  const levelKey = ['adaptive', device?.username];
+  const level = useQuery({ queryKey: levelKey, queryFn: fetchAdaptive, enabled: adaptive });
+  const [byHand, setByHand] = useState<number | null>(null);
+  const saveLevel = useMutation({
+    mutationFn: saveAdaptive,
+    onSuccess: (view) => {
+      queryClient.setQueryData(levelKey, view);
+      setByHand(null);
+    },
+  });
   const scout = useQuery({
     queryKey: ['scout', imitate?.scoutId],
     queryFn: () => fetchScout(imitate!.scoutId),
@@ -134,7 +148,11 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
                 personality: 'human',
                 rating: clampRating(imitateRating ?? settings.rating),
               }
-            : { ...settings, revenge: picked ? { kind: 'pick', pick: picked } : revenge },
+            : {
+                ...settings,
+                adaptive: !!device && settings.adaptive,
+                revenge: picked ? { kind: 'pick', pick: picked } : revenge,
+              },
         );
       }}
     >
@@ -189,30 +207,102 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
 
       {!imitate && settings.personality !== 'full' && (
         <Field label={t('newGame.strength')}>
-          <div className="flex items-center gap-3">
-            <Slider
+          {device && (
+            <Segmented
               label={t('newGame.strength')}
-              min={MIN_RATING}
-              max={MAX_RATING}
-              step={50}
-              value={settings.rating}
-              valueText={t('newGame.rating', { rating: settings.rating })}
-              onChange={(rating) => set({ rating })}
-              className="w-full"
+              value={adaptive ? 'adaptive' : 'fixed'}
+              options={LEVEL_MODES.map((mode) => ({
+                value: mode,
+                label: t(`newGame.levelModes.${mode}`),
+              }))}
+              onChange={(mode) => set({ adaptive: mode === 'adaptive' })}
             />
-            <output aria-hidden className="shrink-0 text-right whitespace-nowrap tabular-nums">
-              {t('newGame.rating', { rating: settings.rating })}
-            </output>
-          </div>
-          <Segmented
-            label={t('newGame.strength')}
-            value={presetOf(settings.rating)}
-            options={(Object.keys(STRENGTH_PRESETS) as StrengthPreset[]).map((preset) => ({
-              value: preset,
-              label: t(`newGame.presets.${preset}`),
-            }))}
-            onChange={(preset) => set({ rating: STRENGTH_PRESETS[preset] })}
-          />
+          )}
+          {adaptive ? (
+            level.isPending ? (
+              <p className="text-sm text-muted">{t('newGame.adaptiveLoading')}</p>
+            ) : level.isError ? (
+              <p role="alert" className="text-sm text-danger">
+                {t('newGame.adaptiveFailed')}
+              </p>
+            ) : (
+              <>
+                <p className="text-sm text-muted">
+                  {t('newGame.adaptiveHint', { rating: level.data.rating })}
+                </p>
+                {byHand === null ? (
+                  <button
+                    type="button"
+                    className={`${button} self-start`}
+                    onClick={() => setByHand(level.data.rating)}
+                  >
+                    {t('newGame.adaptiveSet')}
+                  </button>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-3">
+                      <Slider
+                        label={t('newGame.adaptiveSet')}
+                        min={MIN_RATING}
+                        max={MAX_RATING}
+                        step={50}
+                        value={byHand}
+                        valueText={t('newGame.rating', { rating: byHand })}
+                        onChange={setByHand}
+                        className="w-full"
+                      />
+                      <output
+                        aria-hidden
+                        className="shrink-0 text-right whitespace-nowrap tabular-nums"
+                      >
+                        {t('newGame.rating', { rating: byHand })}
+                      </output>
+                    </div>
+                    <button
+                      type="button"
+                      className={`${button} self-start`}
+                      disabled={saveLevel.isPending}
+                      onClick={() => saveLevel.mutate(byHand)}
+                    >
+                      {t('newGame.adaptiveSave')}
+                    </button>
+                    {saveLevel.isError && (
+                      <p role="alert" className="text-sm text-danger">
+                        {t('newGame.adaptiveSaveFailed')}
+                      </p>
+                    )}
+                  </>
+                )}
+              </>
+            )
+          ) : (
+            <>
+              <div className="flex items-center gap-3">
+                <Slider
+                  label={t('newGame.strength')}
+                  min={MIN_RATING}
+                  max={MAX_RATING}
+                  step={50}
+                  value={settings.rating}
+                  valueText={t('newGame.rating', { rating: settings.rating })}
+                  onChange={(rating) => set({ rating })}
+                  className="w-full"
+                />
+                <output aria-hidden className="shrink-0 text-right whitespace-nowrap tabular-nums">
+                  {t('newGame.rating', { rating: settings.rating })}
+                </output>
+              </div>
+              <Segmented
+                label={t('newGame.strength')}
+                value={presetOf(settings.rating)}
+                options={(Object.keys(STRENGTH_PRESETS) as StrengthPreset[]).map((preset) => ({
+                  value: preset,
+                  label: t(`newGame.presets.${preset}`),
+                }))}
+                onChange={(preset) => set({ rating: STRENGTH_PRESETS[preset] })}
+              />
+            </>
+          )}
         </Field>
       )}
 

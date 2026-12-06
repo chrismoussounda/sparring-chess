@@ -78,7 +78,6 @@ interface Chance {
   opportunity: Opportunity;
 }
 
-/** Where a known player's chances are kept, to follow what they take over time. */
 export interface ChanceLog {
   offered(ply: number, fen: string, opportunity: Opportunity, level: OpportunityLevel): void;
   answered(ply: number, taken: boolean | null, played?: string): void;
@@ -103,7 +102,6 @@ export const REVENGE_TRAP_SHARE = 0.5;
 /** Plies before another pause, when the player's answer was neither the old mistake nor a good move. */
 export const REVENGE_PAUSE_GAP = 6;
 
-/** The past mistake a revenge game steers toward. */
 export interface RevengeGoal {
   target: RevengeTarget;
   played: string;
@@ -138,7 +136,6 @@ export interface ImitateGoal {
 export interface SessionCoachDeps {
   service: Coach;
   engine: LineEngine;
-  /** Who the coach's daily quota is counted for. */
   subject: string;
   human?: HumanModel | null;
 }
@@ -149,6 +146,15 @@ export interface EndedGame {
   color: Side;
   /** Moves played in this game, without the ones it started from. */
   plies: number;
+  rating: number;
+  timeControl: TimeControl;
+  /** After the setup moves, so a revenge jump does not store the past game again. */
+  startFen: string;
+  moves: string[];
+  clocksMs: (number | null)[];
+  startedAt: Date;
+  /** False when no device was connected, as when the page plays on offline after a handover. */
+  attended: boolean;
 }
 
 export interface SessionDeps {
@@ -157,7 +163,6 @@ export interface SessionDeps {
   random?: () => number;
   coach?: SessionCoachDeps | null;
   chances?: ((sessionId: string) => ChanceLog) | null;
-  /** Fits the chances to a known player's record. */
   chanceChoice?: OpportunityChoice | null;
   /** A known player's own Lichess-scale rating, for Maia. */
   playerRating?: number | null;
@@ -171,6 +176,8 @@ export class PlaySession {
   private chess: Chess;
   private moves: string[];
   private clocks: { white: number; black: number } | null;
+  private clocksMs: (number | null)[] = [];
+  private readonly startedAt = new Date();
   private turnStartedAt = Date.now();
   private over: GameOver | null = null;
   /** Bumped whenever the position changes under a pending engine search, so its result is dropped. */
@@ -180,6 +187,7 @@ export class PlaySession {
   private drawPending = false;
   private readonly startTurn: Side;
   private listener: ((message: ServerMessage) => void) | null = null;
+  private readonly pending: ServerMessage[] = [];
   private readonly random: () => number;
   private readonly coach: GameCoach | null;
   private coachSettings: CoachSettings;
@@ -318,6 +326,7 @@ export class PlaySession {
 
   attach(listener: (message: ServerMessage) => void) {
     this.listener = listener;
+    for (const message of this.pending.splice(0)) listener(message);
     const searching = this.searchGeneration === this.generation;
     if (!this.over && this.turn === this.engineSide && !searching) void this.think();
   }
@@ -355,6 +364,7 @@ export class PlaySession {
       ...(this.standIn && { standIn: true }),
       revenge: this.revengeView && { ...this.revengeView },
       imitate: this.imitate && { ...this.imitate.view },
+      ...(this.options.mode === 'adaptive' && { adaptive: true }),
       ...(this.coach?.snapshot() ?? { coach: this.coachSettings, reviews: [], comments: [] }),
     };
   }
@@ -389,6 +399,12 @@ export class PlaySession {
 
   private send(message: ServerMessage) {
     this.listener?.(message);
+  }
+
+  /** For news that comes after the game, which a reconnecting device should still get. */
+  notify(message: ServerMessage) {
+    if (this.listener) this.listener(message);
+    else this.pending.push(message);
   }
 
   private clockSnapshot(): Clocks {
@@ -448,6 +464,7 @@ export class PlaySession {
     const history = [...this.moves];
     this.chess.move(parseUci(uci));
     this.moves.push(uci);
+    this.clocksMs.push(this.clocks ? this.clocks[side] : null);
     this.coach?.moved({
       fenBefore,
       uci,
@@ -509,7 +526,19 @@ export class PlaySession {
     this.generation++;
     clearTimeout(this.flagTimer);
     this.send({ type: 'game.over', over, clocks: this.clockSnapshot() });
-    this.ended?.({ sessionId: this.id, over, color: this.color, plies: this.gamePlies });
+    this.ended?.({
+      sessionId: this.id,
+      over,
+      color: this.color,
+      plies: this.gamePlies,
+      rating: this.options.rating,
+      timeControl: this.options.timeControl,
+      startFen: replay(this.options.startFen, this.moves.slice(0, this.setupPlies)).chess.fen(),
+      moves: this.moves.slice(this.setupPlies),
+      clocksMs: [...this.clocksMs],
+      startedAt: this.startedAt,
+      attended: this.listener !== null,
+    });
   }
 
   /** A scouted player takes their own usual time for the phase, held to what their clock allows. */
@@ -799,6 +828,7 @@ export class PlaySession {
     this.pauseTrap = null;
     this.helped = false;
     this.moves = this.moves.slice(0, index);
+    this.clocksMs = this.clocksMs.slice(0, index - this.setupPlies);
     this.coach?.truncate(this.moves.length);
     this.chances = this.chances.filter((c) => c.view.ply <= this.moves.length);
     this.log?.truncate(this.moves.length);

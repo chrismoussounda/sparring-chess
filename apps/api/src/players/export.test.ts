@@ -6,7 +6,7 @@ import { hashToken, memoryPlayerRepo } from './repo.js';
 
 async function setup() {
   const players = memoryPlayerRepo();
-  const bob = await players.create('bob');
+  const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
   const asked: string[] = [];
   const repo: ExportRepo = {

@@ -124,3 +124,64 @@ describe('chess.com verification by Location code', () => {
     expect((await askCode(app, cookie)).statusCode).toBe(201);
   });
 });
+
+describe('claiming a Sparring player', () => {
+  const claim = (app: App, handle: string, cookie?: string, token?: string) =>
+    app.inject({
+      method: 'POST',
+      url: `/account/players/${handle}/claim`,
+      ...(cookie && { cookies: { [SESSION_COOKIE]: cookie } }),
+      ...(token && { headers: { authorization: `Bearer ${token}` } }),
+    });
+
+  async function withNewPlayer() {
+    const context = await setup();
+    const created = await post(context.app, '/players', { name: 'Ana', new: true });
+    const { player, token } = created.json<{ player: PlayerView; token: string }>();
+    const { cookie } = await signUp(context.app);
+    return { ...context, handle: player.handle, token, cookie };
+  }
+
+  it('takes the player from the device that created it', async () => {
+    const { app, handle, token, cookie } = await withNewPlayer();
+    expect((await claim(app, handle, undefined, token)).statusCode).toBe(401);
+    expect((await claim(app, handle, cookie)).statusCode).toBe(403);
+    expect((await claim(app, handle, cookie, 'someone-else')).statusCode).toBe(403);
+    expect((await claim(app, 'nobody.zz', cookie, token)).statusCode).toBe(404);
+
+    expect((await claim(app, handle, cookie, token)).statusCode).toBe(204);
+    const me = await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } });
+    expect(me.json<AccountView>().players).toEqual([handle]);
+    expect((await claim(app, handle, cookie, token)).statusCode).toBe(204);
+  });
+
+  it('does not let the device give an owned player to a second account', async () => {
+    const { app, handle, token, cookie } = await withNewPlayer();
+    await claim(app, handle, cookie, token);
+    const other = await signUp(app, 'eve@example.com');
+    expect((await claim(app, handle, other.cookie, token)).statusCode).toBe(403);
+  });
+
+  it('has no chess.com code to ask for or check', async () => {
+    const { app, handle, cookie } = await withNewPlayer();
+    expect((await askCode(app, cookie, handle)).statusCode).toBe(404);
+    expect((await check(app, cookie, handle)).statusCode).toBe(404);
+  });
+
+  it('proves the chess.com username it linked', async () => {
+    const { app, handle, token, cookie, locations } = await withNewPlayer();
+    const linked = await app.inject({
+      method: 'POST',
+      url: `/players/${handle}/link`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { source: 'chesscom', username: 'Bob' },
+    });
+    expect(linked.statusCode).toBe(200);
+    const asked = await askCode(app, cookie, 'Bob');
+    expect(asked.statusCode).toBe(201);
+    locations.set('bob', asked.json<ChesscomCode>().code);
+    expect((await check(app, cookie, 'bob')).statusCode).toBe(204);
+    const me = await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } });
+    expect(me.json<AccountView>().players).toEqual([handle]);
+  });
+});

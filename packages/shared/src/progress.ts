@@ -1,6 +1,5 @@
 import type { OpeningStats, PlayerProfile } from './profile.js';
 
-/** The newest games the progress page plots. */
 export const PROGRESS_GAMES = 500;
 export const PROGRESS_TREND_DAYS = 30;
 export const ACCURACY_WINDOW = 10;

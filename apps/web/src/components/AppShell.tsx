@@ -47,7 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     play: { to: '/play', label: t('nav.play') },
     train: { to: '/puzzles', label: t('nav.train') },
     progress: username
-      ? { to: '/u/$username/progress', params: { username }, label: t('nav.progress') }
+      ? { to: '/u/$handle/progress', params: { handle: username }, label: t('nav.progress') }
       : { to: '/', label: t('nav.progress') },
     account: { to: '/account', label: t('nav.account') },
   };
@@ -64,8 +64,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     ],
     ...(username && {
       progress: [
-        { to: '/u/$username/progress', params: { username }, label: t('nav.overview') },
-        { to: '/u/$username', params: { username }, label: t('nav.myGames') },
+        { to: '/u/$handle/progress', params: { handle: username }, label: t('nav.overview') },
+        { to: '/u/$handle', params: { handle: username }, label: t('nav.myGames') },
       ],
     }),
   };
@@ -104,7 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <div className="hidden flex-col md:flex">
                   {subs[section].map((sub) => {
                     const here = sub.params
-                      ? path === sub.to.replace('$username', sub.params.username ?? '')
+                      ? path === sub.to.replace('$handle', sub.params.handle ?? '')
                       : path === sub.to;
                     return (
                       <Link

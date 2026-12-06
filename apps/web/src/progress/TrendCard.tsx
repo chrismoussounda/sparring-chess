@@ -23,8 +23,8 @@ export function TrendCard({ username }: { username: string }) {
       <div className="flex items-baseline gap-2">
         <h2 className={`${heading} text-xl`}>{t('progress.title')}</h2>
         <Link
-          to="/u/$username/progress"
-          params={{ username }}
+          to="/u/$handle/progress"
+          params={{ handle: username }}
           className="ml-auto text-sm font-semibold text-accent hover:underline"
         >
           {t('progress.open')}

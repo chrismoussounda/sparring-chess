@@ -2,7 +2,7 @@ import { and, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { accounts, emailTokens, type Account } from '../schema/accounts.js';
 import { players, verificationCodes } from '../schema/players.js';
-import type { PlayerRow } from './players.js';
+import { playerColumns, type PlayerRow } from './players.js';
 
 export type AccountProvider = 'google' | 'lichess';
 export type EmailTokenKind = 'verify' | 'reset';
@@ -68,7 +68,6 @@ export interface AccountRepo {
     code: string,
     expiresAt: Date,
   ): Promise<void>;
-  /** The live code this account asked for on this player. */
   verificationCode(playerId: string, accountId: string): Promise<string | null>;
   /** The player now belongs to the account: devices without it can only view. */
   claimPlayer(accountId: string, playerId: string): Promise<void>;
@@ -79,7 +78,6 @@ export interface AccountRepo {
   releasePlayer(accountId: string, playerId: string): Promise<boolean>;
   players(accountId: string): Promise<PlayerRow[]>;
   owns(accountId: string, playerId: string): Promise<boolean>;
-  /** Saves the sealed key and its hint, or clears both with nulls. */
   setCoachKey(accountId: string, sealed: string | null, hint: string | null): Promise<void>;
   remove(accountId: string): Promise<void>;
 }
@@ -304,13 +302,7 @@ export function accountRepo(db: Db): AccountRepo {
     },
     players: (accountId) =>
       db
-        .select({
-          id: players.id,
-          chesscomUsername: players.chesscomUsername,
-          lichessUsername: players.lichessUsername,
-          createdAt: players.createdAt,
-          lastSyncAt: players.lastSyncAt,
-        })
+        .select(playerColumns)
         .from(players)
         .where(eq(players.accountId, accountId))
         .orderBy(players.createdAt),

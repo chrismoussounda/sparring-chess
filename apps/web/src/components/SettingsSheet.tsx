@@ -1,10 +1,21 @@
-import { COACH_LEVELS, COACH_TONES, pickLanguage, STREAK_RULES } from '@sparring/shared';
+import {
+  COACH_LEVELS,
+  COACH_TONES,
+  pickLanguage,
+  PLAYER_LEVELS,
+  STREAK_RULES,
+  type PlayerLevel,
+} from '@sparring/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sheet } from './Sheet.js';
 import { APP_THEMES, appTheme } from '../appearance.js';
 import { ANIMATION_SPEEDS, animationSpeed, COORDINATES, coordinates } from '../boardOptions.js';
+import { setPlayerLevel } from '../players/api.js';
 import { useDevice } from '../players/device.js';
+import { usePlayer } from '../players/usePlayer.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import {
   BOARD_THEME_NAMES,
@@ -280,6 +291,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         />
       </Section>
 
+      <LevelSection onClose={onClose} />
       <StreakRuleSection />
 
       <button type="button" className={primaryButton} onClick={onClose}>
@@ -413,6 +425,35 @@ function BlindfoldChoice() {
         <p className="text-xs text-muted">{t('voice.blind.help')}</p>
       )}
     </div>
+  );
+}
+
+function LevelSection({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const handle = useDevice()?.username;
+  const player = usePlayer(handle);
+  const queryClient = useQueryClient();
+  const save = useMutation({
+    mutationFn: (level: PlayerLevel) => setPlayerLevel(handle!, level),
+    onSuccess: (view) => queryClient.setQueryData(['player', handle], view),
+  });
+  if (!player.data?.canEdit) return null;
+  const level = save.isPending ? save.variables : player.data.level;
+  return (
+    <Section title={t('level.title')}>
+      <Segmented
+        label={t('level.title')}
+        value={level}
+        options={PLAYER_LEVELS.map((value) => ({ value, label: t(`level.choices.${value}`) }))}
+        onChange={(value) => save.mutate(value)}
+      />
+      <p className="text-xs text-muted" role={save.error ? 'alert' : undefined}>
+        {save.error ? t('level.failed') : t(`level.help.${level}`)}
+      </p>
+      <Link to="/start" onClick={onClose} className="self-start text-sm font-semibold underline">
+        {t('placement.retake')}
+      </Link>
+    </Section>
   );
 }
 

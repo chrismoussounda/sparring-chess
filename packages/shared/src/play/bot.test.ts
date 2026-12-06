@@ -3,6 +3,7 @@ import type { AnalysisLine } from '../uci/types.js';
 import {
   engineAcceptsDraw,
   engineThinkTime,
+  OPENING_THINK_MS,
   pickWeakMove,
   playerResult,
   weakPlayParams,
@@ -75,6 +76,18 @@ describe('engineThinkTime', () => {
     const at = (ply: number) =>
       engineThinkTime({ timeControl: tenPlusFive, remainingMs: 600_000, ply, random: () => 0.5 });
     expect(at(4)).toBeLessThan(at(30));
+  });
+
+  it('plays opening moves within a few seconds in a long game', () => {
+    const think = (random: () => number) =>
+      engineThinkTime({
+        timeControl: { initialMs: 900_000, incrementMs: 0 },
+        remainingMs: 900_000,
+        ply: 1,
+        random,
+      });
+    expect(think(() => 1)).toBe(OPENING_THINK_MS * 1.4);
+    expect(think(() => 0)).toBe(OPENING_THINK_MS * 0.6);
   });
 
   it('never spends more than an eighth of the remaining time', () => {

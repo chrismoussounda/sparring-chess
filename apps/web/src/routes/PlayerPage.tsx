@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ChanceStats } from '../components/ChanceStats.js';
 import { ExportSection } from '../components/ExportSection.js';
 import { GameList } from '../components/GameList.js';
+import { LinkSites } from '../components/LinkSites.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ProfileSection } from '../components/ProfileSection.js';
 import { RevengeSection } from '../components/RevengeSection.js';
@@ -29,7 +30,7 @@ const isBusy = (player: PlayerView) =>
 
 export function PlayerPage() {
   const { t } = useTranslation();
-  const { username } = useParams({ from: '/u/$username' });
+  const { handle: username } = useParams({ from: '/u/$handle' });
   const player = useQuery({
     queryKey: ['player', username],
     queryFn: () => fetchPlayer(username),
@@ -60,28 +61,33 @@ function PlayerContent({ player }: { player: PlayerView }) {
   const { t } = useTranslation();
   const { analysed, failed } = player.games;
   const profile = useQuery({
-    queryKey: ['profile', player.username, analysed],
-    queryFn: () => fetchProfile(player.username),
+    queryKey: ['profile', player.handle, analysed],
+    queryFn: () => fetchProfile(player.handle),
     placeholderData: (previous) => previous,
   });
   const revenge = useQuery({
-    queryKey: ['revenge', player.username, analysed],
-    queryFn: () => fetchRevenge(player.username),
+    queryKey: ['revenge', player.handle, analysed],
+    queryFn: () => fetchRevenge(player.handle),
     placeholderData: (previous) => previous,
     refetchInterval: (query) =>
       query.state.data?.pitfalls.scanning ? PITFALL_SCAN_REFRESH_MS : false,
   });
   const chances = useQuery({
-    queryKey: ['chances', player.username],
-    queryFn: () => fetchChances(player.username),
+    queryKey: ['chances', player.handle],
+    queryFn: () => fetchChances(player.handle),
   });
 
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
       <div className="contents flex-col gap-4 lg:flex lg:min-w-0">
         <Progress player={player} />
+        {player.canEdit && (
+          <div className="order-1 empty:hidden lg:order-none">
+            <LinkSites player={player} />
+          </div>
+        )}
         <div className="order-6 lg:order-none">
-          <GameList username={player.username} refreshKey={analysed + failed} />
+          <GameList username={player.handle} refreshKey={analysed + failed} />
         </div>
       </div>
       <div className="contents flex-col gap-4 lg:flex lg:min-w-0">
@@ -102,8 +108,8 @@ function PlayerContent({ player }: { player: PlayerView }) {
             )}
             {analysed > 0 && (
               <Link
-                to="/u/$username/progress"
-                params={{ username: player.username }}
+                to="/u/$handle/progress"
+                params={{ handle: player.handle }}
                 className={`${button} text-center`}
               >
                 {t('progress.open')}
@@ -113,7 +119,7 @@ function PlayerContent({ player }: { player: PlayerView }) {
         )}
         {profile.data && (
           <div className="order-3 lg:order-none">
-            <ProfileSection username={player.username} profile={profile.data.profile} />
+            <ProfileSection username={player.handle} profile={profile.data.profile} />
           </div>
         )}
         {revenge.data && (
@@ -128,7 +134,7 @@ function PlayerContent({ player }: { player: PlayerView }) {
         )}
         {player.canEdit && (
           <div className="order-7 lg:order-none">
-            <ExportSection username={player.username} />
+            <ExportSection username={player.handle} />
           </div>
         )}
       </div>
@@ -141,19 +147,23 @@ function Progress({ player }: { player: PlayerView }) {
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
   const sync = useMutation({
-    mutationFn: () => syncPlayer(player.username),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['player', player.username] }),
+    mutationFn: () => syncPlayer(player.handle),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['player', player.handle] }),
   });
   const { total, analysed, failed } = player.games;
   const importing = player.imports.some((i) => i.status === 'running');
   const importFailed = player.imports.find((i) => i.status === 'failed');
+  const linked = Boolean(player.chesscomUsername ?? player.lichessUsername);
   const done = total === 0 ? 0 : Math.round(((analysed + failed) / total) * 100);
 
   return (
     <section aria-labelledby="progress-title" className={`${card} order-1 lg:order-none`}>
       <h1 id="progress-title" className={`${heading} truncate text-2xl md:text-3xl`}>
-        {player.username}
+        {player.displayName}
       </h1>
+      {player.displayName.toLowerCase() !== player.handle && (
+        <p className="-mt-2 font-mono text-xs text-muted">{player.handle}</p>
+      )}
       <p aria-live="polite" className="text-sm text-muted">
         {importing
           ? t('player.importing')
@@ -190,15 +200,17 @@ function Progress({ player }: { player: PlayerView }) {
         </p>
       )}
       {player.canEdit ? (
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            className={button}
-            disabled={importing || sync.isPending}
-            onClick={() => sync.mutate()}
-          >
-            {t('player.sync')}
-          </button>
+        <div className={`grid gap-2 ${linked ? 'grid-cols-2' : ''}`}>
+          {linked && (
+            <button
+              type="button"
+              className={button}
+              disabled={importing || sync.isPending}
+              onClick={() => sync.mutate()}
+            >
+              {t('player.sync')}
+            </button>
+          )}
           <button type="button" className={button} onClick={() => setUploading(true)}>
             {t('upload.open')}
           </button>
@@ -206,7 +218,7 @@ function Progress({ player }: { player: PlayerView }) {
       ) : (
         <p className="text-xs text-muted">{t('player.viewOnly')}</p>
       )}
-      {uploading && <UploadSheet username={player.username} onClose={() => setUploading(false)} />}
+      {uploading && <UploadSheet username={player.handle} onClose={() => setUploading(false)} />}
     </section>
   );
 }

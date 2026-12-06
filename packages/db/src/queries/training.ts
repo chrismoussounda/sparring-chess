@@ -52,6 +52,7 @@ export interface TrainingRepo {
   setStreakRule(playerId: string, rule: StreakRuleValue): Promise<void>;
   /** Keeps the first plan saved for the day and returns the stored items. */
   savePlan(playerId: string, day: string, items: unknown): Promise<unknown>;
+  replacePlan(playerId: string, day: string, items: unknown): Promise<void>;
   plan(playerId: string, day: string): Promise<unknown | null>;
   plansSince(playerId: string, day: string): Promise<{ day: string; items: unknown }[]>;
   newestUnreviewed(
@@ -59,10 +60,7 @@ export interface TrainingRepo {
   ): Promise<{ id: string; opponent: string; playedAt: Date } | null>;
   /** False when the game is not the player's. */
   markReviewed(playerId: string, gameId: string): Promise<boolean>;
-  /**
-   * With `replace`, the game takes the place of a timeout already recorded under its session: a
-   * game finished offline wins over the flag the server saw once the player was cut off.
-   */
+  /** With `replace`, a game finished offline takes the place of the timeout the server recorded. */
   recordBotGame(
     playerId: string,
     game: BotGameRecord,
@@ -70,7 +68,6 @@ export interface TrainingRepo {
   ): Promise<void>;
   /** The player's activity per local day, keyed YYYY-MM-DD. */
   activity(playerId: string, range: ActivityRange): Promise<Map<string, ActivityRow>>;
-  /** When the player first did anything that counts as training. */
   firstActivity(playerId: string): Promise<Date | null>;
   days(playerId: string): Promise<TrainingDayRow[]>;
   saveDays(playerId: string, days: TrainingDayRow[]): Promise<void>;
@@ -114,6 +111,12 @@ export function trainingRepo(db: Db): TrainingRepo {
     async savePlan(playerId, day, items) {
       await db.insert(dailyPlans).values({ playerId, day, items }).onConflictDoNothing();
       return (await plan(playerId, day))!;
+    },
+    async replacePlan(playerId, day, items) {
+      await db
+        .insert(dailyPlans)
+        .values({ playerId, day, items })
+        .onConflictDoUpdate({ target: [dailyPlans.playerId, dailyPlans.day], set: { items } });
     },
     plan,
     plansSince: (playerId, day) =>

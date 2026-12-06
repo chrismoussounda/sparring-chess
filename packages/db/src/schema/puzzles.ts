@@ -34,7 +34,6 @@ export const lichessPuzzles = pgTable(
   ],
 );
 
-/** The player's Glicko-2 rating on Lichess puzzles. */
 export const puzzleRatings = pgTable('puzzle_ratings', {
   playerId: uuid()
     .primaryKey()
@@ -46,7 +45,6 @@ export const puzzleRatings = pgTable('puzzle_ratings', {
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
-/** The Lichess puzzles a player has tried; a failed one comes back on its FSRS card. */
 export const lichessPuzzleReviews = pgTable(
   'lichess_puzzle_reviews',
   {

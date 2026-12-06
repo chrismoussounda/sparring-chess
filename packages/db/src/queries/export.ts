@@ -17,6 +17,8 @@ import {
   thinkingRuns,
 } from '../schema/games.js';
 import { goals } from '../schema/goals.js';
+import { adaptiveLevels } from '../schema/adaptive.js';
+import { placements } from '../schema/placements.js';
 import { playerProfiles, players } from '../schema/players.js';
 import { lichessPuzzleReviews, puzzleRatings } from '../schema/puzzles.js';
 import { botGames, dailyPlans, trainingDays } from '../schema/training.js';
@@ -33,7 +35,6 @@ export interface PlayerExport {
 }
 
 export interface ExportRepo {
-  /** Every game's PGN, oldest first, as one file. */
   pgn(playerId: string): Promise<string>;
   /** Everything else the player owns; the games without their PGN, which `pgn` gives. */
   json(playerId: string): Promise<PlayerExport>;
@@ -41,7 +42,7 @@ export interface ExportRepo {
 
 type PlayerTable = PgTable & { playerId: PgColumn };
 
-const PLAYER_TABLES: Record<string, PlayerTable> = {
+export const PLAYER_TABLES = {
   player_profiles: playerProfiles,
   imports,
   puzzle_ratings: puzzleRatings,
@@ -60,7 +61,16 @@ const PLAYER_TABLES: Record<string, PlayerTable> = {
   revenge_encounters: revengeEncounters,
   thinking_runs: thinkingRuns,
   coach_messages: coachMessages,
-};
+  placements,
+  adaptive_levels: adaptiveLevels,
+} satisfies Record<string, PlayerTable>;
+
+// Secrets, and positions rebuilt from the games.
+export const PRIVATE_PLAYER_TABLES = [
+  'device_tokens',
+  'verification_codes',
+  'game_positions',
+] as const;
 
 function without<T extends object, K extends keyof T>(columns: T, key: K): Omit<T, K> {
   const rest = { ...columns };

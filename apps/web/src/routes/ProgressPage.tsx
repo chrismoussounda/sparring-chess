@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { usePlayer } from '../players/usePlayer.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
 import { Select } from '../components/controls/Select.js';
@@ -30,7 +31,7 @@ const seriesKey = (s: RatingSeries) => `${s.source}|${s.timeClass}`;
 
 export function ProgressPage() {
   const { t } = useTranslation();
-  const { username } = useParams({ from: '/u/$username/progress' });
+  const { handle: username } = useParams({ from: '/u/$handle/progress' });
   const progress = useQuery({
     queryKey: ['progress', username],
     queryFn: () => fetchProgress(username),
@@ -57,6 +58,7 @@ export function ProgressPage() {
 
 function ProgressContent({ username, data }: { username: string; data: ProgressResponse }) {
   const { t, i18n } = useTranslation();
+  const name = usePlayer(username).data?.displayName ?? username;
   const series = ratingSeries(data.games);
   const [picked, setPicked] = useState<string | null>(null);
   const current = series.find((s) => seriesKey(s) === picked) ?? series[0] ?? null;
@@ -94,7 +96,7 @@ function ProgressContent({ username, data }: { username: string; data: ProgressR
     <>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <p className={eyebrow}>{username}</p>
+          <p className={eyebrow}>{name}</p>
           <h1 className={`${heading} text-2xl md:text-3xl`}>
             {t('progress.gameCount', { count: games.length })}
           </h1>
@@ -196,8 +198,8 @@ function ProgressContent({ username, data }: { username: string; data: ProgressR
         <div className="flex min-w-0 flex-col gap-4">
           <Openings openings={data.openings} />
           <Link
-            to="/u/$username"
-            params={{ username }}
+            to="/u/$handle"
+            params={{ handle: username }}
             className={`${card} flex-row items-center gap-3 p-4 hover:bg-soft`}
           >
             <span className="flex min-w-0 flex-1 flex-col">

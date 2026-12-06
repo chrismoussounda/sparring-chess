@@ -47,6 +47,7 @@ export interface NewGameSettings {
   revenge: RevengeChoice;
   /** The opponent plays like this scouted player; never saved as a default. */
   imitate: { scoutId: string } | null;
+  adaptive: boolean;
 }
 
 export const DEFAULT_SETTINGS: NewGameSettings = {
@@ -63,6 +64,7 @@ export const DEFAULT_SETTINGS: NewGameSettings = {
   blunderCheck: false,
   revenge: { kind: 'off' },
   imitate: null,
+  adaptive: false,
 };
 
 const STORAGE_KEY = 'sparring.newGame';
@@ -135,8 +137,8 @@ export function timeControlOf(settings: NewGameSettings): TimeControl {
 
 /** The game.start message for these settings, or null when the chosen position is not usable. */
 export function toGameStart(settings: NewGameSettings, coach?: CoachSettings): GameStart | null {
-  const base = {
-    type: 'game.start' as const,
+  const base: GameStart = {
+    type: 'game.start',
     ...(coach && { coach }),
     color: settings.color,
     rating: clampRating(settings.rating),
@@ -149,6 +151,7 @@ export function toGameStart(settings: NewGameSettings, coach?: CoachSettings): G
   };
   const { start, revenge, imitate } = settings;
   if (imitate) return withStart({ ...base, personality: 'human', imitate }, start);
+  if (settings.adaptive && settings.personality !== 'full') base.mode = 'adaptive';
   // The server plays the past game's line and colour, so the start and colour choices do not apply.
   if (revenge.kind !== 'off') {
     return {
@@ -171,7 +174,10 @@ function withStart(base: GameStart, start: StartPosition): GameStart | null {
 
 /** Restarts on the revenge target itself; the server sets the position, colour and clocks. */
 export function toRevengeJump(
-  game: Pick<GameSnapshot, 'color' | 'rating' | 'personality' | 'opportunity' | 'timeControl'>,
+  game: Pick<
+    GameSnapshot,
+    'color' | 'rating' | 'personality' | 'opportunity' | 'timeControl' | 'adaptive'
+  >,
   target: RevengePick,
   opportunityLevel: OpportunityLevel,
   coach?: CoachSettings,
@@ -179,6 +185,7 @@ export function toRevengeJump(
   return {
     type: 'game.start',
     ...(coach && { coach }),
+    ...(game.adaptive && { mode: 'adaptive' as const }),
     color: game.color,
     rating: clampRating(game.rating),
     personality: game.personality,

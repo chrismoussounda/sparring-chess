@@ -50,7 +50,6 @@ export const dailyPlans = pgTable(
   (t) => [primaryKey({ columns: [t.playerId, t.day] })],
 );
 
-/** One row per day since the player first trained, rebuilt from their activity. */
 export const trainingDays = pgTable(
   'training_days',
   {

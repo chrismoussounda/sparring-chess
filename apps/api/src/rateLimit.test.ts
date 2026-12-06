@@ -76,8 +76,8 @@ describe('rate limits', () => {
     expect(ruleFor('DELETE', '/account/coach-key')).toBeUndefined();
     expect(ruleFor('PUT', '/account/password')).toMatchObject({ max: 10, perAccount: true });
     expect(ruleFor('PUT', '/account/email')).toMatchObject({ max: 5, perAccount: true });
-    expect(ruleFor('GET', '/players/:username/export.json')).toMatchObject({ max: 10 });
-    expect(ruleFor('GET', '/players/:username/progress')).toBeUndefined();
+    expect(ruleFor('GET', '/players/:handle/export.json')).toMatchObject({ max: 10 });
+    expect(ruleFor('GET', '/players/:handle/progress')).toBeUndefined();
   });
 });
 

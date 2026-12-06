@@ -18,7 +18,7 @@ import { importLichessPuzzles } from './jobs/lichessPuzzles.js';
 import { extractMistakes } from './jobs/mistakes.js';
 import { withPuzzles } from './jobs/puzzles.js';
 import { indexPositions } from './jobs/positions.js';
-import { PROFILE_EVERY_GAMES, rebuildProfile } from './jobs/profile.js';
+import { profileDue, rebuildProfile } from './jobs/profile.js';
 import { analyseScoutGame, fetchScout, type ScoutStep } from './jobs/scout.js';
 import { syncPlayer } from './jobs/sync.js';
 import { processSystemJob } from './jobs/system.js';
@@ -223,7 +223,7 @@ async function afterAnalysis(playerId: string, result: { gameId: string | null; 
   if (result.more) await enqueueAnalysis(playerId);
   if (!result.gameId) return;
   await enqueueEndgameScan(playerId);
-  if (!result.more || (await analyses.analysedCount(playerId)) % PROFILE_EVERY_GAMES === 0) {
+  if (profileDue(await analyses.analysedCount(playerId), result.more)) {
     await enqueueProfile(playerId);
   }
 }

@@ -15,9 +15,16 @@ export const players = pgTable(
   'players',
   {
     id: uuid().primaryKey().defaultRandom(),
-    /** chess.com username, always stored lowercase. */
-    chesscomUsername: text().notNull(),
+    handle: text().notNull(),
+    chesscomUsername: text(),
     lichessUsername: text(),
+    origin: text({ enum: ['chesscom', 'sparring'] })
+      .notNull()
+      .default('chesscom'),
+    displayName: text().notNull(),
+    level: text({ enum: ['new', 'standard'] })
+      .notNull()
+      .default('standard'),
     language: text().notNull().default('en'),
     /** The device's IANA zone: training days follow the player's own calendar. */
     timeZone: text(),
@@ -27,7 +34,6 @@ export const players = pgTable(
     lastSyncAt: timestamp({ withTimezone: true }),
     /** Once set, only this account can change the player; devices can only view. */
     accountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
-    /** When the chess.com profile showed the account's code. */
     verifiedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
@@ -36,6 +42,7 @@ export const players = pgTable(
       .$onUpdate(() => sql`now()`),
   },
   (t) => [
+    uniqueIndex('players_handle_key').on(t.handle),
     uniqueIndex('players_chesscom_username_key').on(t.chesscomUsername),
     index('players_account_id_idx').on(t.accountId),
   ],
@@ -63,7 +70,6 @@ export const playerProfiles = pgTable('player_profiles', {
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
-/** The code an account asks the player to put in their chess.com Location field. */
 // One code per account and player, so a second account asking cannot wipe the first one's code.
 export const verificationCodes = pgTable(
   'verification_codes',

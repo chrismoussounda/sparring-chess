@@ -154,7 +154,11 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
       const [player] = await db
         .insert(players)
-        .values({ chesscomUsername: 'rollback-ann' })
+        .values({
+          handle: 'rollback-ann',
+          chesscomUsername: 'rollback-ann',
+          displayName: 'rollback-ann',
+        })
         .returning();
       await db.insert(deviceTokens).values({ tokenHash: 'device', playerId: player!.id });
       expect(await playersRepo.tokenOwner('device')).toBe(player!.id);
@@ -190,7 +194,11 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       const bob = (await repo.createWithPassword('bob@example.com', 'hash'))!;
       const [player] = await db
         .insert(players)
-        .values({ chesscomUsername: 'rollback-ann' })
+        .values({
+          handle: 'rollback-ann',
+          chesscomUsername: 'rollback-ann',
+          displayName: 'rollback-ann',
+        })
         .returning();
       await db.insert(deviceTokens).values({ tokenHash: 'device', playerId: player!.id });
       await repo.claimPlayer(ann.id, player!.id);
@@ -201,7 +209,7 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       expect(await repo.owns(ann.id, player!.id)).toBe(false);
       expect(await repo.players(ann.id)).toEqual([]);
       expect(await playersRepo.tokenOwner('device')).toBe(player!.id);
-      expect(await playersRepo.findByUsername('rollback-ann')).toMatchObject({ id: player!.id });
+      expect(await playersRepo.findByHandle('rollback-ann')).toMatchObject({ id: player!.id });
       expect(await repo.releasePlayer(ann.id, player!.id)).toBe(false);
     }));
 

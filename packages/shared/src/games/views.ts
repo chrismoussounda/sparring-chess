@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Side } from '../chess/game.js';
+import { GAME_SOURCES } from './record.js';
 import type { Suggestion } from '../coach/human.js';
 import { coachToneSchema } from '../coach/settings.js';
 import type { Phase } from '../chess/structure.js';
@@ -22,12 +23,12 @@ export const uploadGamesSchema = z.object({
 export interface UploadGamesResponse {
   found: number;
   added: number;
-  /** Games that could not be read, or where the player's color is unknown. */
   skipped: number;
 }
 
 export const gamesQuerySchema = z.object({
   player: z.string(),
+  source: z.enum(GAME_SOURCES).optional(),
   before: z.iso.datetime().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
@@ -119,8 +120,8 @@ export interface MistakeView {
 }
 
 export interface GameDetail extends Omit<GameListItem, 'mistakes'> {
-  /** Username of the player whose game this is. */
   player: string;
+  playerName: string;
   canEdit: boolean;
   pgn: string;
   moves: MoveView[];
@@ -133,7 +134,6 @@ export type PuzzleSource = 'mistake' | 'chance' | 'lichess';
 export interface LichessPuzzleInfo {
   rating: number;
   plays: number;
-  /** The player's puzzle rating before this puzzle. */
   playerRating: number;
 }
 
@@ -157,7 +157,6 @@ export interface PuzzleView {
   motifs: string[];
   /** Ideas the played move let the opponent use, so a filtered session can say why a puzzle is in it. */
   allowed: string[];
-  /** Why the game move was bad, from the review. */
   explanation: MoveExplanation | null;
   status: MistakeStatus;
   timesSeen: number;
@@ -209,7 +208,6 @@ export interface ChanceCount {
   taken: number;
 }
 
-/** How often the player takes the chances the sparring opponent gives, per theme. */
 export interface ChanceThemeStats extends ChanceCount {
   theme: string;
   /** The last {@link CHANCE_RECENT_DAYS} days. */
@@ -234,7 +232,6 @@ export type WeaknessRef = z.infer<typeof weaknessRefSchema>;
 export const puzzleNextQuerySchema = z.object({
   kind: z.enum(WEAKNESS_KINDS).optional(),
   key: z.string().max(300).default(''),
-  /** Only Lichess puzzles of this theme. */
   theme: z.enum(PUZZLE_THEMES as [PuzzleTheme, ...PuzzleTheme[]]).optional(),
 });
 

@@ -15,7 +15,6 @@ export interface Prefs {
   pieceSet: string;
   coordinates: string;
   animation: string;
-  /** Dots on the squares the picked piece can go to. */
   moveDots: boolean;
   coachLevel: string;
   coachTone: string;

@@ -1,5 +1,5 @@
 import type { PlayerRepo, RevengeRepo } from '@sparring/db';
-import { chessUsernameSchema, type RevengeOverview } from '@sparring/shared';
+import { playerHandleSchema, type RevengeOverview } from '@sparring/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { revengeTarget } from '../play/routes.js';
 import { editorOf } from '../auth/editor.js';
@@ -7,7 +7,7 @@ import type { PitfallDeps, PitfallFinder } from './pitfalls.js';
 
 export interface RevengeDeps {
   repo: Pick<RevengeRepo, 'candidates' | 'statusCounts'>;
-  players: Pick<PlayerRepo, 'findByUsername' | 'tokenOwner'>;
+  players: Pick<PlayerRepo, 'findByHandle' | 'tokenOwner'>;
   pitfalls?: { finder: Pick<PitfallFinder, 'forPlayer'>; rating: PitfallDeps['rating'] } | null;
 }
 
@@ -43,11 +43,9 @@ export const revengeRoutes: FastifyPluginAsync<RevengeDeps> = async (
     }
   };
 
-  app.get('/players/:username/revenge', async (request, reply) => {
-    const username = chessUsernameSchema.safeParse(
-      (request.params as { username: string }).username,
-    );
-    const player = username.success ? await players.findByUsername(username.data) : null;
+  app.get('/players/:handle/revenge', async (request, reply) => {
+    const handle = playerHandleSchema.safeParse((request.params as { handle: string }).handle);
+    const player = handle.success ? await players.findByHandle(handle.data) : null;
     if (!player) return reply.code(404).send({ error: 'unknown player' });
     const [counts, rows, pitfallList] = await Promise.all([
       repo.statusCounts(player.id),

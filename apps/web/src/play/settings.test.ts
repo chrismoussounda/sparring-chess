@@ -21,6 +21,17 @@ describe('toGameStart', () => {
     });
   });
 
+  it('lets the server pick the rating of a "Grows with me" game', () => {
+    expect(toGameStart({ ...DEFAULT_SETTINGS, adaptive: true })?.mode).toBe('adaptive');
+    expect(
+      toGameStart({ ...DEFAULT_SETTINGS, adaptive: true, personality: 'full' }),
+    ).not.toHaveProperty('mode');
+    const scout = { scoutId: crypto.randomUUID() };
+    expect(toGameStart({ ...DEFAULT_SETTINGS, adaptive: true, imitate: scout })).not.toHaveProperty(
+      'mode',
+    );
+  });
+
   it('plays the opening moves first', () => {
     const start = toGameStart({ ...DEFAULT_SETTINGS, start: { kind: 'opening', id: 'london' } });
     expect(start?.moves).toEqual(['d2d4', 'd7d5', 'g1f3', 'g8f6', 'c1f4']);
@@ -83,6 +94,12 @@ describe('toRevengeJump', () => {
       timeControl: { initialMs: 180_000, incrementMs: 0 },
       revenge: { mistakeId: id, jump: true },
     });
+  });
+
+  it('keeps a "Grows with me" game in that mode', () => {
+    expect(toRevengeJump({ ...game, adaptive: true }, { kind: 'mistake', id }, 'normal').mode).toBe(
+      'adaptive',
+    );
   });
 
   it('jumps to a common mistake at the player level by its id', () => {

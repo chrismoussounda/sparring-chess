@@ -34,7 +34,6 @@ function play(fen: string, uci: string) {
   return { fen: chess.fen(), lastMove: [move.from, move.to] as const, mate: chess.isCheckmate() };
 }
 
-/** The UCI of a board move, taking the expected promotion piece, or a queen. */
 /** A tap on a promotion square plays the expected piece (else a queen); a spoken one is kept. */
 export function boardUci(
   fen: string,

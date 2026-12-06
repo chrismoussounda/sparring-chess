@@ -10,7 +10,7 @@ const noteFor = (context: MoveContext) => {
 
 const line = (moves: string, cp: number) => ({ moves: moves.split(' '), score: { cp } });
 
-// A real rapid game, Black to move, with its stored depth-18 lines.
+// A rapid game, Black to move, with its stored depth-18 lines.
 const h4 = {
   fen: '8/8/2p3p1/P3Pk1p/1P3P2/1bN1K3/6PP/8 b - - 0 33',
   played: 'h5h4',

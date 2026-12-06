@@ -80,6 +80,8 @@ export const requestChesscomCode = async (username: string) =>
 export const releasePlayer = (username: string) =>
   apiFetch(playerPath(username), { method: 'DELETE' });
 
+export const claimPlayer = (handle: string) => post(`${playerPath(handle)}/claim`);
+
 export const verifyChesscom = (username: string) => post(`${playerPath(username)}/verify`);
 
 export const setLichessUsername = async (username: string, lichessUsername: string) =>

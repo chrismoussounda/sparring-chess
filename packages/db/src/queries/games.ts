@@ -109,7 +109,6 @@ export interface WeaknessPositionRow extends PuzzleRow {
   nextDueAt: Date | null;
 }
 
-/** A profile weakness: `kind` and `key` as the profile stores them. */
 export interface WeaknessFilter {
   kind: string;
   key: string;
@@ -132,10 +131,14 @@ export interface PlayerRatingRow {
 }
 
 export interface GameRepo {
-  list(playerId: string, options: { limit: number; before?: Date }): Promise<GameListRow[]>;
+  list(
+    playerId: string,
+    options: { limit: number; before?: Date; source?: NewGame['source'] },
+  ): Promise<GameListRow[]>;
   detail(gameId: string): Promise<GameDetailRow | null>;
   /** Returns how many rows were new. */
   insertGames(rows: NewGame[]): Promise<number>;
+  replaceGame(row: NewGame): Promise<boolean>;
   profile(playerId: string): Promise<unknown>;
   /** The player's rating in their latest rated game, of this time class when they have one. */
   playerRating(playerId: string, timeClass: string | null): Promise<PlayerRatingRow | null>;
@@ -283,7 +286,7 @@ export function gameRepo(db: Db): GameRepo {
       .leftJoin(analyses, playedMove);
 
   return {
-    async list(playerId, { limit, before }) {
+    async list(playerId, { limit, before, source }) {
       const mistakeCount = db
         .select({ gameId: mistakes.gameId, n: count().as('n') })
         .from(mistakes)
@@ -294,7 +297,13 @@ export function gameRepo(db: Db): GameRepo {
         .select({ ...listColumns, mistakeCount: sql<number>`coalesce(${mistakeCount.n}, 0)::int` })
         .from(games)
         .leftJoin(mistakeCount, eq(mistakeCount.gameId, games.id))
-        .where(and(eq(games.playerId, playerId), before ? lt(games.playedAt, before) : undefined))
+        .where(
+          and(
+            eq(games.playerId, playerId),
+            before ? lt(games.playedAt, before) : undefined,
+            source ? eq(games.source, source) : undefined,
+          ),
+        )
         .orderBy(desc(games.playedAt))
         .limit(limit);
     },
@@ -318,6 +327,25 @@ export function gameRepo(db: Db): GameRepo {
       return { ...game, analyses: moves, mistakes: gameMistakes };
     },
     insertGames: (rows) => insertGames(db, rows),
+    replaceGame: (row) =>
+      db.transaction(async (tx) => {
+        await tx
+          .delete(games)
+          .where(
+            and(
+              eq(games.playerId, row.playerId),
+              eq(games.source, row.source),
+              eq(games.externalId, row.externalId),
+              ne(games.pgn, row.pgn),
+            ),
+          );
+        const inserted = await tx
+          .insert(games)
+          .values(row)
+          .onConflictDoNothing()
+          .returning({ id: games.id });
+        return inserted.length > 0;
+      }),
     async profile(playerId) {
       const [row] = await db
         .select({ data: playerProfiles.data })

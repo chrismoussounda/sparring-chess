@@ -1,10 +1,12 @@
 import type { Opportunity } from '@sparring/coach';
 import type { OfferedOpportunity, RevengeTargetRow, ScoutRow } from '@sparring/db';
-import { toLichess, type PlayerProfile, type ServerMessage } from '@sparring/shared';
+import { parsePgn, toLichess, type PlayerProfile, type ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
+import type { GameRepo } from '@sparring/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { buildApp, type AppDeps } from '../app.js';
+import { memoryAdaptive } from '../adaptive/memory.js';
 import { memoryAccountRepo, ownedTokens } from '../auth/memory.js';
 import { SESSION_COOKIE } from '../auth/sessions.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
@@ -38,6 +40,8 @@ async function connect(
   scouts: AppDeps['scouts'] = null,
   training: AppDeps['training'] = null,
   auth: AppDeps['auth'] = null,
+  games: AppDeps['games'] = null,
+  more: Partial<AppDeps> = {},
 ) {
   const app = await buildApp({
     webOrigin: WEB,
@@ -51,6 +55,8 @@ async function connect(
     scouts,
     training,
     auth,
+    games,
+    ...more,
   });
   const address = await app.listen({ host: '127.0.0.1', port: 0 });
   close = () => app.close();
@@ -262,7 +268,7 @@ describe('WS /ws/play', () => {
 
   it("plays for the signed-in account's player without a device token", async () => {
     const players = memoryPlayerRepo();
-    const bob = await players.create('bob');
+    const bob = await players.createChesscom('bob');
     const accounts = memoryAccountRepo(players);
     const repo: ChancesRepo = {
       offered: async () => {},
@@ -322,7 +328,7 @@ describe('WS /ws/play', () => {
     expect(rating).toHaveBeenCalledWith(bob.id, null);
     client.ws.terminate();
 
-    const carl = await players.create('carl');
+    const carl = await players.createChesscom('carl');
     accounts.owners.set(carl.id, accounts.accounts[0]!.id);
     rating.mockClear();
     const named = await open({ cookie: `${cookie.name}=${cookie.value}`, origin: WEB });
@@ -378,6 +384,69 @@ describe('WS /ws/play', () => {
     expect(recordBotGame).toHaveBeenCalledOnce();
     client.ws.terminate();
     guest.ws.terminate();
+  });
+
+  it("stores a known player's finished game under their name and queues its analysis", async () => {
+    const players = memoryPlayerRepo();
+    const alice = (await players.createSparring('Alice', 'alice.k7'))!;
+    await players.addToken(alice.id, hashToken('secret'));
+    const insertGames = vi.fn<GameRepo['insertGames']>(async (rows) => rows.length);
+    const analyse = vi.fn(async () => {});
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history: async () => [],
+    };
+    const games = {
+      games: { insertGames } as unknown as GameRepo,
+      players,
+      chances: {} as NonNullable<AppDeps['games']>['chances'],
+      jobs: { analyse },
+    };
+    const { open } = await connect(
+      engine,
+      new SessionStore(),
+      { players, repo, profile: async () => null },
+      null,
+      null,
+      null,
+      null,
+      null,
+      games,
+    );
+    const client = await open();
+    client.send({ ...start, moves: ['d2d4', 'd7d5'], token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    while ((await client.next()).type !== 'engine.move');
+    client.send({ type: 'resign' });
+    while ((await client.next()).type !== 'game.over');
+    await vi.waitFor(() => expect(analyse).toHaveBeenCalledWith(alice.id));
+    const [row] = insertGames.mock.calls[0]![0];
+    expect(row).toMatchObject({
+      playerId: alice.id,
+      source: 'app',
+      white: 'Alice',
+      black: 'Sparring',
+      blackRating: 1500,
+      result: '0-1',
+      myColor: 'white',
+    });
+    const pgn = parsePgn(row!.pgn);
+    expect(pgn?.headers.Event).toBe('Sparring game');
+    expect(pgn?.moves).toEqual(['e2e4', 'e7e5']);
+    expect(pgn?.startFen).toBe('rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2');
+
+    const short = await open();
+    short.send({ ...start, token: 'secret' });
+    await short.next();
+    short.send({ type: 'resign' });
+    while ((await short.next()).type !== 'game.over');
+    expect(insertGames).toHaveBeenCalledOnce();
+    client.ws.terminate();
+    short.ws.terminate();
   });
 
   it('keeps only the latest game when starts overlap or the socket closes first', async () => {
@@ -500,6 +569,110 @@ describe('WS /ws/play', () => {
     expect(setPuzzle.mock.calls[0]?.[1]).toBe(2);
     expect(setPuzzle.mock.calls[0]?.[2]).toMatchObject({ line: ['e4d5'] });
     client.ws.terminate();
+  });
+
+  describe('"Grows with me" games', () => {
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history: async () => [],
+    };
+
+    async function adaptiveSetup(placed: number, reply = 'e7e5') {
+      const players = memoryPlayerRepo();
+      await players.addToken('p1', hashToken('secret'));
+      const adaptive = memoryAdaptive({ p1: placed });
+      const play = vi.fn<PlayEngine['play']>(async () => ({ uci: reply }));
+      const { open } = await connect(
+        { ...engine, play },
+        new SessionStore(),
+        { players, repo, profile: async () => null },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        { adaptive: { ...adaptive.deps, players } },
+      );
+      return { open, play, ...adaptive };
+    }
+
+    it('reports the mode as unavailable without a player', async () => {
+      const { open } = await adaptiveSetup(600);
+      const client = await open();
+      client.send({ ...start, mode: 'adaptive' });
+      expect(await client.next()).toEqual({ type: 'error', code: 'adaptive-unavailable' });
+      client.ws.terminate();
+    });
+
+    it("plays at the player's level and moves it after the game", async () => {
+      const { open, play, levels } = await adaptiveSetup(600);
+      levels.set('p1', { rating: 600, wins: 0, losses: 0, streak: 1 });
+      const client = await open();
+      client.send({ ...start, mode: 'adaptive', token: 'secret' });
+      const first = await client.next();
+      expect(first).toMatchObject({ type: 'game.started', game: { rating: 600, adaptive: true } });
+      client.send({ type: 'move', uci: 'e2e4' });
+      while ((await client.next()).type !== 'engine.move');
+      expect(play.mock.calls[0]?.[1].elo).toBe(600);
+      client.send({ type: 'resign' });
+      let message = await client.next();
+      while (message.type !== 'adaptive.level') message = await client.next();
+      expect(message).toEqual({
+        type: 'adaptive.level',
+        previous: 600,
+        level: { rating: 600, wins: 0, losses: 1, streak: -1 },
+      });
+      client.ws.terminate();
+    });
+
+    it('sends the new level to the connection that resumed the game', async () => {
+      const { open, levels } = await adaptiveSetup(600);
+      levels.set('p1', { rating: 600, wins: 0, losses: 0, streak: 1 });
+      const first = await open();
+      first.send({ ...start, mode: 'adaptive', token: 'secret' });
+      const started = await first.next();
+      if (started.type !== 'game.started') throw new Error(started.type);
+      first.send({ type: 'move', uci: 'e2e4' });
+      while ((await first.next()).type !== 'engine.move');
+      first.ws.close();
+      await new Promise((resolve) => first.ws.once('close', resolve));
+
+      const second = await open();
+      second.send({ type: 'game.resume', gameId: started.game.gameId });
+      expect(await second.next()).toMatchObject({ type: 'game.started' });
+      second.send({ type: 'resign' });
+      let message = await second.next();
+      while (message.type !== 'adaptive.level') message = await second.next();
+      expect(message).toMatchObject({ level: { rating: 600, losses: 1 } });
+      second.ws.terminate();
+    });
+
+    it('starts from the placement and steps up after two wins in a row', async () => {
+      const { open, levels } = await adaptiveSetup(550, 'g2g4');
+      const client = await open();
+      client.send({ ...start, mode: 'adaptive', token: 'secret' });
+      expect(await client.next()).toMatchObject({ game: { rating: 550 } });
+      client.ws.terminate();
+      levels.set('p1', { rating: 550, wins: 1, losses: 0, streak: 1 });
+      const again = await open();
+      // Fool's mate with the player as Black.
+      again.send({ ...start, color: 'black', mode: 'adaptive', token: 'secret', moves: ['f2f3'] });
+      await again.next();
+      again.send({ type: 'move', uci: 'e7e5' });
+      while ((await again.next()).type !== 'engine.move');
+      again.send({ type: 'move', uci: 'd8h4' });
+      let message = await again.next();
+      while (message.type !== 'adaptive.level') message = await again.next();
+      expect(message).toMatchObject({
+        previous: 550,
+        level: { rating: 600, wins: 2, streak: 0 },
+      });
+      again.ws.terminate();
+    });
   });
 
   describe('revenge games', () => {

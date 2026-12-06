@@ -1,6 +1,6 @@
 import type { ProfileGame, ProfileMistake } from '@sparring/db';
 import { describe, expect, it } from 'vitest';
-import { buildProfile, outcomeOf } from './profile.js';
+import { buildProfile, outcomeOf, profileDue } from './profile.js';
 
 function game(id: string, over: Partial<ProfileGame> = {}): ProfileGame {
   return {
@@ -33,6 +33,14 @@ function mistake(gameId: string, over: Partial<ProfileMistake> = {}): ProfileMis
 }
 
 const NOW = new Date('2026-12-01T00:00:00Z');
+
+describe('profileDue', () => {
+  it('rebuilds after each of the first ten games, then every ten and at the end', () => {
+    const due = Array.from({ length: 25 }, (_, i) => i + 1).filter((n) => profileDue(n, true));
+    expect(due).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20]);
+    expect(profileDue(23, false)).toBe(true);
+  });
+});
 
 describe('outcomeOf', () => {
   it('reads the result from the player’s side', () => {

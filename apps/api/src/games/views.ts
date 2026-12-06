@@ -131,7 +131,7 @@ export function mistakeView(row: MistakeRow): MistakeView {
 
 export function gameDetail(
   row: GameDetailRow,
-  owner: Pick<GameDetail, 'player' | 'canEdit'>,
+  owner: Pick<GameDetail, 'player' | 'playerName' | 'canEdit'>,
 ): GameDetail {
   return {
     ...gameView(row),
@@ -295,7 +295,6 @@ export function summaryGame(game: GameDetailRow): SummaryGame {
   };
 }
 
-/** The report of a stored move, from the lines saved before and after it. */
 export function moveReport(game: GameDetailRow, ply: number): MoveReport | null {
   const row = game.analyses.find((a) => a.ply === ply);
   if (!row) return null;

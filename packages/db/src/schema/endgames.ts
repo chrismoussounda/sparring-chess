@@ -23,7 +23,6 @@ const reviewColumns = {
   nextDueAt: timestamp({ withTimezone: true }),
 };
 
-/** A move in the player's own game that threw away the tablebase result. */
 export const endgameMistakes = pgTable(
   'endgame_mistakes',
   {
@@ -38,7 +37,6 @@ export const endgameMistakes = pgTable(
     fen: text().notNull(),
     played: text().notNull(),
     best: text().notNull(),
-    /** The tablebase result for the player before the move, and after it. */
     before: text({ enum: ['win', 'draw'] }).notNull(),
     after: text({ enum: ['draw', 'loss'] }).notNull(),
     pieces: integer().notNull(),
@@ -51,7 +49,6 @@ export const endgameMistakes = pgTable(
   ],
 );
 
-/** The curriculum lessons a player has played. */
 export const endgameLessons = pgTable(
   'endgame_lessons',
   {

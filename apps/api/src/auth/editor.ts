@@ -1,10 +1,10 @@
 import type { PlayerRepo } from '@sparring/db';
-import { chessUsernameSchema } from '@sparring/shared';
+import { playerHandleSchema } from '@sparring/shared';
 import type { FastifyRequest } from 'fastify';
 import { hashToken } from '../players/repo.js';
 import type { SessionAccount } from './sessions.js';
 
-/** Names the player when an account owns several; the chess.com username. */
+/** Names the player when an account owns several; the player's handle. */
 export const PLAYER_HEADER = 'x-sparring-player';
 
 type Request = Pick<FastifyRequest, 'headers'> & { account?: SessionAccount | null };
@@ -18,8 +18,8 @@ function bearer(request: Request): string | null {
 async function accountPlayer(account: SessionAccount, request: Request) {
   const owned = await account.players();
   const header = request.headers[PLAYER_HEADER];
-  const named = typeof header === 'string' ? chessUsernameSchema.safeParse(header) : null;
-  if (named?.success) return owned.find((p) => p.chesscomUsername === named.data)?.id ?? null;
+  const named = typeof header === 'string' ? playerHandleSchema.safeParse(header) : null;
+  if (named?.success) return owned.find((p) => p.handle === named.data)?.id ?? null;
   return owned.length === 1 ? owned[0]!.id : null;
 }
 

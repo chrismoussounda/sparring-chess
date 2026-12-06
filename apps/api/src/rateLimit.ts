@@ -51,13 +51,13 @@ export const RULES: Rule[] = [
   },
   {
     method: 'POST',
-    url: '/account/players/:username/code',
+    url: '/account/players/:handle/code',
     limit: { max: 10, timeWindow: HOUR, perAccount: true },
   },
   // Each check asks chess.com, which limits Sparring as a whole.
   {
     method: 'POST',
-    url: '/account/players/:username/verify',
+    url: '/account/players/:handle/verify',
     limit: { max: 10, timeWindow: 10 * MINUTE, perAccount: true },
   },
   // Each save asks Anthropic whether the key works.
@@ -69,7 +69,7 @@ export const RULES: Rule[] = [
   // Each export reads every row the player has.
   {
     method: 'GET',
-    url: /^\/players\/:username\/export\.(pgn|json)$/,
+    url: /^\/players\/:handle\/export\.(pgn|json)$/,
     limit: { max: 10, timeWindow: 10 * MINUTE },
   },
   { method: 'POST', url: '/coach/ask', limit: { max: 20, timeWindow: MINUTE } },

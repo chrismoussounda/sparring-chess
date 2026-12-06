@@ -5,7 +5,6 @@ export interface AccountView {
   google: boolean;
   /** The linked Lichess username, lowercase. */
   lichess: string | null;
-  /** The chess.com usernames this account owns. */
   players: string[];
   coachKey: CoachKeyView;
 }

@@ -5,7 +5,7 @@
     "play": "Jouer",
     "board": "Échiquier libre",
     "myGames": "Mes parties",
-    "forget": "Utiliser un autre pseudo",
+    "forget": "Changer de joueur",
     "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?",
     "openings": "Mes ouvertures",
     "puzzles": "Exercices",
@@ -41,7 +41,11 @@
     "playEyebrow": "Partenaire d’entraînement",
     "playTitle": "Joue une partie contre le bot",
     "playBody": "Choisis un niveau et une cadence : il commente la partie et joue les habitudes que tu dois apprendre à battre.",
-    "shortcuts": "Raccourcis"
+    "shortcuts": "Raccourcis",
+    "doors": {
+      "chesscom": "Je joue sur chess.com",
+      "new": "Je débute aux échecs"
+    }
   },
   "server": {
     "status": "Serveur : {{status}}",
@@ -183,7 +187,17 @@
     "imitateStop": "Jouer contre le bot habituel",
     "imitateLoading": "Chargement de l’étude…",
     "imitateFailed": "Impossible de charger cette étude.",
-    "imitateNotReady": "Cette étude n’est pas encore prête."
+    "imitateNotReady": "Cette étude n’est pas encore prête.",
+    "levelModes": {
+      "fixed": "Niveau fixe",
+      "adaptive": "Évolue avec moi"
+    },
+    "adaptiveHint": "Ton adversaire joue à {{rating}} Elo. Deux victoires de suite le font monter de 50, deux défaites de suite le font descendre.",
+    "adaptiveLoading": "Chargement de ton niveau…",
+    "adaptiveFailed": "Impossible de charger ton niveau.",
+    "adaptiveSet": "Le régler moi-même",
+    "adaptiveSave": "Garder ce niveau",
+    "adaptiveSaveFailed": "Le niveau n’a pas été enregistré. Réessaie."
   },
   "openings": {
     "italian": "Partie italienne",
@@ -212,7 +226,8 @@
       "full": "Stockfish"
     },
     "thinking": "Le moteur réfléchit…",
-    "imitate": "Bot {{name}}"
+    "imitate": "Bot {{name}}",
+    "adaptive": "Évolue avec moi · {{rating}}"
   },
   "game": {
     "you": "Toi",
@@ -263,7 +278,15 @@
       "game-taken": "Cette partie est maintenant ouverte dans un autre onglet.",
       "generic": "Une erreur s’est produite.",
       "revenge-unavailable": "Aucune erreur passée à venger : analyse d’abord tes parties, ou choisis une autre erreur.",
-      "imitate-unavailable": "Cette étude n’est pas encore prête : attends qu’elle se termine, puis réessaie."
+      "imitate-unavailable": "Cette étude n’est pas encore prête : attends qu’elle se termine, puis réessaie.",
+      "adaptive-unavailable": "« Évolue avec moi » demande un joueur sur cet appareil et le serveur. Réessaie dans un instant."
+    },
+    "adaptive": {
+      "up": "Bien joué : ton adversaire monte à {{rating}} Elo.",
+      "down": "Ton adversaire descend à {{rating}} Elo.",
+      "same": "Ton adversaire reste à {{rating}} Elo.",
+      "oneMoreWin": "Gagne la prochaine partie et il monte.",
+      "oneMoreLoss": "Si tu perds aussi la prochaine, il descend."
     }
   },
   "hints": {
@@ -396,6 +419,24 @@
   "sources": {
     "chesscom": "chess.com",
     "lichess": "Lichess"
+  },
+  "link": {
+    "title": "Tes parties chess.com et Lichess",
+    "intro": "Lie ton compte sur l’un de ces sites : Sparring importe tes parties et t’entraîne dessus. Si tu avais déjà ajouté ce pseudo sur Sparring, les deux joueurs n’en font plus qu’un.",
+    "site": "Site",
+    "label": "Ton pseudo {{source}}",
+    "submit": "Lier",
+    "checking": "Vérification…",
+    "done": "Lié à {{source}}. L’import de tes parties a commencé.",
+    "merged": "Lié à {{source}} : ce joueur et celui que tu avais déjà ajouté ne font plus qu’un.",
+    "linked": "Ce joueur est déjà lié à un autre compte {{source}}.",
+    "conflict": "Ce pseudo {{source}} appartient à un joueur lié à un autre compte {{other}} : impossible de les réunir.",
+    "taken": "Un autre joueur, {{handle}}, utilise déjà ce pseudo {{source}}. Connecte-toi avec le compte auquel il appartient pour réunir les deux.",
+    "signIn": "Se connecter",
+    "invalid": "Ce n’est pas un pseudo {{source}} valide.",
+    "unknown": "Aucun joueur chess.com n’a ce pseudo.",
+    "busy": "chess.com ne répond pas. Réessaie dans une minute.",
+    "failed": "Un problème est survenu. Réessaie."
   },
   "player": {
     "loading": "Chargement…",
@@ -1690,8 +1731,8 @@
     "notVerified": "Non vérifié",
     "resend": "Renvoyer le lien de vérification",
     "resent": "C’est envoyé. Regarde ta boîte mail.",
-    "players": "Tes joueurs chess.com",
-    "noPlayers": "Aucun joueur pour l’instant : prouve un pseudo chess.com ci-dessous pour l’ajouter.",
+    "players": "Tes joueurs",
+    "noPlayers": "Aucun joueur pour l’instant.",
     "release": "Libérer",
     "releaseLabel": "Libérer {{username}}",
     "releaseConfirm": "Libérer {{username}} de ton compte ?",
@@ -1794,6 +1835,10 @@
       "emailInUse": "Cet e-mail a déjà un compte.",
       "signInAgain": "Pour protéger ton compte, reconnecte-toi avant de faire ce changement.",
       "emailNotSent": "Impossible d’envoyer le lien à cette adresse. Vérifie-la, ou réessaie dans quelques minutes."
+    },
+    "claimDevice": {
+      "body": "{{name}} n’existe que sur cet appareil. Ajoute ce joueur à ton compte pour garder ses parties et ses leçons partout où tu te connectes.",
+      "button": "Ajouter {{name}} à mon compte"
     }
   },
   "privacy": {
@@ -1851,5 +1896,90 @@
     "json": "Données (JSON)",
     "preparing": "Préparation…",
     "failed": "Le téléchargement a échoué. Réessaie."
+  },
+  "newPlayer": {
+    "label": "Ton prénom",
+    "placeholder": "Ana",
+    "help": "Pas besoin de compte. On part des tout premiers coups, à ton rythme.",
+    "start": "Apprendre",
+    "creating": "Préparation…",
+    "invalid": "Utilise seulement des lettres, des chiffres et des espaces."
+  },
+  "level": {
+    "title": "Mon niveau",
+    "choices": {
+      "new": "J’apprends",
+      "standard": "Je connais les règles"
+    },
+    "help": {
+      "new": "Un coach pour débutants, un petit plan du jour et une progression simple.",
+      "standard": "Le coach complet, le plan et les graphiques."
+    },
+    "failed": "Impossible d’enregistrer le niveau. Réessaie."
+  },
+  "placement": {
+    "title": "Test de niveau",
+    "noPlayer": "Crée d’abord un joueur, puis reviens faire le test de niveau.",
+    "home": "Aller à l’accueil",
+    "skip": "Passer",
+    "introTitle": "Par où commencer ?",
+    "retakeTitle": "Refaire le test de niveau",
+    "intro": "Quelques positions rapides, environ trois minutes. Elles deviennent plus difficiles au fil du test, qui s’arrête à la première erreur. Tes réponses règlent la force du moteur, ton niveau de problèmes, ce que dit le coach et le début de ton parcours.",
+    "loadFailed": "Impossible de charger le test. Réessaie plus tard.",
+    "start": "Commencer",
+    "knowsMoves": "Je sais déjà comment bougent les pièces",
+    "progress": "{{current}} sur {{total}}",
+    "questions": {
+      "rook-move": "Amène la tour sur la case verte.",
+      "knight-move": "Amène le cavalier sur la case verte.",
+      "pawn-capture": "Prends le cavalier avec le pion.",
+      "bishop-capture": "Prends la tour avec le fou.",
+      "queen-check": "Fais échec avec la dame.",
+      "knight-check": "Fais échec avec le cavalier.",
+      "back-rank-mate": "Fais échec et mat en un coup.",
+      "queen-mate": "Fais échec et mat en un coup avec la dame.",
+      "free-bishop": "Une pièce n’est pas défendue. Gagne-la.",
+      "free-bishop-file": "Une pièce n’est pas défendue. Gagne-la.",
+      "knight-fork": "Attaque deux pièces à la fois avec le cavalier.",
+      "pawn-fork": "Attaque deux pièces à la fois avec un pion."
+    },
+    "skills": {
+      "moves": "Le déplacement des pièces",
+      "captures": "Les prises",
+      "check": "L’échec",
+      "mate": "L’échec et mat",
+      "free-piece": "Les pièces en prise",
+      "fork": "Les fourchettes"
+    },
+    "right": "Bravo !",
+    "missed": "Pas cette fois. La flèche verte montre un coup qui marche.",
+    "saveFailed": "Impossible d’enregistrer ton résultat.",
+    "retry": "Réessayer",
+    "saving": "Enregistrement de ton résultat…",
+    "dontKnow": "Je ne sais pas",
+    "done": "Voici ton point de départ",
+    "known": "acquis",
+    "toLearn": "à apprendre",
+    "engine": "Moteur",
+    "puzzles": "Problèmes",
+    "coach": "Coach",
+    "path": "Ton parcours commence par",
+    "rating": "{{rating}}",
+    "coachLevels": {
+      "every": "Parle après chaque coup",
+      "mistakes": "Parle après les erreurs"
+    },
+    "units": {
+      "pieces": "Les pièces",
+      "checkmate": "L’échec et mat",
+      "mate-patterns": "Les mats types",
+      "hanging": "Les pièces en prise",
+      "forks": "Les fourchettes",
+      "pins": "Les clouages"
+    },
+    "changeLater": "Tu peux tout changer dans les réglages, ou refaire le test.",
+    "continue": "Continuer",
+    "retake": "Refaire le test de niveau",
+    "seeResult": "Voir mon résultat"
   }
 }

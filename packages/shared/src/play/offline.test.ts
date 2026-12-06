@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { START_FEN } from '../chess/index.js';
 import { parsePgn } from '../games/pgn.js';
 import {
+  appGameRecord,
   offlineGameEnd,
   offlineGameRecord,
   offlineGameSchema,
@@ -88,5 +89,34 @@ describe('offlineGameRecord', () => {
 
   it('is refused by the schema without an id', () => {
     expect(offlineGameSchema.safeParse({ ...game({}), id: 'x' }).success).toBe(false);
+  });
+});
+
+describe('appGameRecord', () => {
+  const live = {
+    id: '0b6c2f0e-4f7d-4f0e-9d0c-3f0f3b1f2a11',
+    color: 'white' as const,
+    rating: 1500,
+    timeControl: { initialMs: 180_000, incrementMs: 2_000 },
+    startFen: START_FEN,
+    moves: ['e2e4', 'e7e5', 'g1f3'],
+    clocksMs: [180_000, 180_000, 3_723_400],
+    over: { result: '0-1' as const, reason: 'resign' as const },
+    startedAt: new Date('2026-12-06T09:00:00.000Z'),
+    event: 'Sparring game',
+  };
+
+  it('writes every clock into the PGN so the analysis reads them back', () => {
+    const record = appGameRecord(live, 'me');
+    expect(record.pgn).toContain('[Event "Sparring game"]');
+    expect(record.pgn).toContain('[%clk 1:02:03.4]');
+    expect(parsePgn(record.pgn)?.clocksMs).toEqual(live.clocksMs);
+    expect(record).toMatchObject({ white: 'me', black: 'Sparring', blackRating: 1500 });
+  });
+
+  it('leaves the clocks out when a move has none', () => {
+    const record = appGameRecord({ ...live, clocksMs: [null, 180_000, 180_000] }, 'me');
+    expect(record.pgn).not.toContain('%clk');
+    expect(record.clocksMs).toEqual([null, null, null]);
   });
 });

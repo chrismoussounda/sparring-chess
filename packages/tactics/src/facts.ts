@@ -38,7 +38,7 @@ export interface PositionFacts {
   hanging: PlacedPiece[];
   /** Pieces (not pawns or kings) that nothing defends. */
   loose: PlacedPiece[];
-  /** Forcing moves for the side to move, in SAN. */
+  /** In SAN. */
   checks: string[];
   captures: string[];
   /** Moves that attack an enemy piece that would then be in a bad spot. */

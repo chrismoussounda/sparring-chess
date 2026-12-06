@@ -5,7 +5,7 @@
     "play": "Play",
     "board": "Free board",
     "myGames": "My games",
-    "forget": "Use another username",
+    "forget": "Use another player",
     "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?",
     "openings": "My openings",
     "puzzles": "Puzzles",
@@ -41,7 +41,11 @@
     "playEyebrow": "Sparring partner",
     "playTitle": "Play a game against the bot",
     "playBody": "Pick a level and a clock: it comments as you go and plays the habits you need to beat.",
-    "shortcuts": "Shortcuts"
+    "shortcuts": "Shortcuts",
+    "doors": {
+      "chesscom": "I play on chess.com",
+      "new": "I’m new to chess"
+    }
   },
   "server": {
     "status": "Server: {{status}}",
@@ -183,7 +187,17 @@
     "imitateStop": "Play the usual bot",
     "imitateLoading": "Loading the scout…",
     "imitateFailed": "Could not load this scout.",
-    "imitateNotReady": "This scout is not ready yet."
+    "imitateNotReady": "This scout is not ready yet.",
+    "levelModes": {
+      "fixed": "Fixed level",
+      "adaptive": "Grows with me"
+    },
+    "adaptiveHint": "Your opponent plays at {{rating}} Elo. Two wins in a row move it up 50, two losses in a row move it down.",
+    "adaptiveLoading": "Loading your level…",
+    "adaptiveFailed": "Your level could not be loaded.",
+    "adaptiveSet": "Set it by hand",
+    "adaptiveSave": "Save this level",
+    "adaptiveSaveFailed": "The level was not saved. Try again."
   },
   "openings": {
     "italian": "Italian Game",
@@ -212,7 +226,8 @@
       "full": "Stockfish"
     },
     "thinking": "The engine is thinking…",
-    "imitate": "{{name}} bot"
+    "imitate": "{{name}} bot",
+    "adaptive": "Grows with me · {{rating}}"
   },
   "game": {
     "you": "You",
@@ -263,7 +278,15 @@
       "game-taken": "This game is now open in another tab.",
       "generic": "Something went wrong.",
       "revenge-unavailable": "No past mistake to take revenge on: analyse your games first, or pick another mistake.",
-      "imitate-unavailable": "This scout is not ready yet: wait for it to finish, then try again."
+      "imitate-unavailable": "This scout is not ready yet: wait for it to finish, then try again.",
+      "adaptive-unavailable": "“Grows with me” needs a player on this device and the server. Try again in a moment."
+    },
+    "adaptive": {
+      "up": "Well played: your opponent moves up to {{rating}} Elo.",
+      "down": "Your opponent moves down to {{rating}} Elo.",
+      "same": "Your opponent stays at {{rating}} Elo.",
+      "oneMoreWin": "Win the next game and it moves up.",
+      "oneMoreLoss": "Lose the next one too and it moves down."
     }
   },
   "hints": {
@@ -396,6 +419,24 @@
   "sources": {
     "chesscom": "chess.com",
     "lichess": "Lichess"
+  },
+  "link": {
+    "title": "Your chess.com and Lichess games",
+    "intro": "Link your account on one of these sites: Sparring imports your games and trains you on them. If you already added that name to Sparring, the two players become one.",
+    "site": "Site",
+    "label": "Your {{source}} username",
+    "submit": "Link",
+    "checking": "Checking…",
+    "done": "Linked to {{source}}. Your games are being imported.",
+    "merged": "Linked to {{source}}: this player and the one you had already added are now one.",
+    "linked": "This player is already linked to another {{source}} account.",
+    "conflict": "This {{source}} name belongs to a player linked to a different {{other}} account, so the two cannot be merged.",
+    "taken": "Another player, {{handle}}, already uses this {{source}} name. Sign in with the account that owns it to merge the two.",
+    "signIn": "Sign in",
+    "invalid": "That is not a valid {{source}} username.",
+    "unknown": "No chess.com player has that username.",
+    "busy": "chess.com is not answering. Try again in a minute.",
+    "failed": "Something went wrong. Try again."
   },
   "player": {
     "loading": "Loading…",
@@ -1690,8 +1731,8 @@
     "notVerified": "Not verified",
     "resend": "Send the verification link again",
     "resent": "Sent. Check your inbox.",
-    "players": "Your chess.com players",
-    "noPlayers": "No player yet: prove a chess.com username below to add it.",
+    "players": "Your players",
+    "noPlayers": "No player yet.",
     "release": "Release",
     "releaseLabel": "Release {{username}}",
     "releaseConfirm": "Release {{username}} from your account?",
@@ -1794,6 +1835,10 @@
       "emailInUse": "This email already has an account.",
       "signInAgain": "To keep your account safe, sign in again before making this change.",
       "emailNotSent": "The link could not be sent to this address. Check it, or try again in a few minutes."
+    },
+    "claimDevice": {
+      "body": "{{name}} lives on this device only. Add it to your account to keep the games and lessons everywhere you sign in.",
+      "button": "Add {{name}} to my account"
     }
   },
   "privacy": {
@@ -1851,5 +1896,90 @@
     "json": "All data (JSON)",
     "preparing": "Preparing…",
     "failed": "The download failed. Try again."
+  },
+  "newPlayer": {
+    "label": "Your first name",
+    "placeholder": "Ana",
+    "help": "No account needed. We start from the very first moves and follow your pace.",
+    "start": "Start learning",
+    "creating": "Getting ready…",
+    "invalid": "Use letters, numbers and spaces only."
+  },
+  "level": {
+    "title": "My level",
+    "choices": {
+      "new": "Learning",
+      "standard": "I know the rules"
+    },
+    "help": {
+      "new": "Beginner coach, a short daily plan and simple progress.",
+      "standard": "The full coach, plan and charts."
+    },
+    "failed": "The level could not be saved. Try again."
+  },
+  "placement": {
+    "title": "Placement check",
+    "noPlayer": "Create a player first, then come back for the placement check.",
+    "home": "Go to the home page",
+    "skip": "Skip",
+    "introTitle": "Where should we start?",
+    "retakeTitle": "Take the placement check again",
+    "intro": "A few quick positions, about three minutes. They get harder as you go and stop at the first miss. Your answers set the engine's strength, your puzzle level, how much the coach says and where your learning path starts.",
+    "loadFailed": "The check could not be loaded. Try again later.",
+    "start": "Start",
+    "knowsMoves": "I already know how the pieces move",
+    "progress": "{{current}} of {{total}}",
+    "questions": {
+      "rook-move": "Move the rook to the green square.",
+      "knight-move": "Move the knight to the green square.",
+      "pawn-capture": "Capture the knight with the pawn.",
+      "bishop-capture": "Capture the rook with the bishop.",
+      "queen-check": "Give check with the queen.",
+      "knight-check": "Give check with the knight.",
+      "back-rank-mate": "Checkmate in one move.",
+      "queen-mate": "Checkmate in one move with the queen.",
+      "free-bishop": "A piece is left undefended. Win it.",
+      "free-bishop-file": "A piece is left undefended. Win it.",
+      "knight-fork": "Attack two pieces at once with the knight.",
+      "pawn-fork": "Attack two pieces at once with a pawn."
+    },
+    "skills": {
+      "moves": "How the pieces move",
+      "captures": "Captures",
+      "check": "Check",
+      "mate": "Checkmate",
+      "free-piece": "Free pieces",
+      "fork": "Forks"
+    },
+    "right": "Right!",
+    "missed": "Not this time. The green arrow shows a move that works.",
+    "saveFailed": "Your result could not be saved.",
+    "retry": "Try again",
+    "saving": "Saving your result…",
+    "dontKnow": "I don't know",
+    "done": "Here's your starting point",
+    "known": "known",
+    "toLearn": "to learn",
+    "engine": "Engine",
+    "puzzles": "Puzzles",
+    "coach": "Coach",
+    "path": "Path starts at",
+    "rating": "{{rating}}",
+    "coachLevels": {
+      "every": "Speaks after every move",
+      "mistakes": "Speaks after mistakes"
+    },
+    "units": {
+      "pieces": "The pieces",
+      "checkmate": "Checkmate",
+      "mate-patterns": "Mating patterns",
+      "hanging": "Hanging pieces",
+      "forks": "Forks",
+      "pins": "Pins"
+    },
+    "changeLater": "You can change all of this in Settings, or take the check again.",
+    "continue": "Continue",
+    "retake": "Retake the placement check",
+    "seeResult": "See my result"
   }
 }
