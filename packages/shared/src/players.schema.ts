@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PLAYER_LEVELS } from './players.js';
+import { PLAYER_LEVELS, PLAYER_NAME_MAX, PLAYER_NAME_PATTERN } from './players.js';
 
 export const chessUsernameSchema = z
   .string()
@@ -21,8 +21,8 @@ export const playerNameSchema = z
   .string()
   .trim()
   .min(1)
-  .max(24)
-  .regex(/^[\p{L}\p{N}][\p{L}\p{N} '_.-]*$/u);
+  .max(PLAYER_NAME_MAX)
+  .regex(PLAYER_NAME_PATTERN);
 
 export const createPlayerSchema = z.union([
   z.object({ username: chessUsernameSchema }),

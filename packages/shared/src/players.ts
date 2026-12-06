@@ -42,6 +42,15 @@ export interface LinkRefused {
   handle?: string;
 }
 
+export const PLAYER_NAME_MAX = 24;
+export const PLAYER_NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} '_.-]*$/u;
+
+// Plain check for the web's first load, which must not pull in zod.
+export function parsePlayerName(name: string): string | null {
+  const trimmed = name.trim();
+  return trimmed.length <= PLAYER_NAME_MAX && PLAYER_NAME_PATTERN.test(trimmed) ? trimmed : null;
+}
+
 const HANDLE_SUFFIX = 'abcdefghjkmnpqrstuvwxyz23456789';
 
 export function handleFromName(

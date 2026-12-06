@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handleFromName } from './players.js';
+import { handleFromName, parsePlayerName } from './players.js';
 import { createPlayerSchema, playerHandleSchema, playerNameSchema } from './players.schema.js';
 
 const fixed = (n: number) => () => n;
@@ -43,6 +43,14 @@ describe('player schemas', () => {
     expect(playerNameSchema.parse('  Léa  ')).toBe('Léa');
     expect(playerNameSchema.safeParse('<b>').success).toBe(false);
     expect(playerNameSchema.safeParse('').success).toBe(false);
+  });
+
+  it('checks a name without zod the same way', () => {
+    expect(parsePlayerName('  Léa  ')).toBe('Léa');
+    expect(parsePlayerName('<b>')).toBeNull();
+    expect(parsePlayerName('   ')).toBeNull();
+    expect(parsePlayerName('a'.repeat(24))).toBe('a'.repeat(24));
+    expect(parsePlayerName('a'.repeat(25))).toBeNull();
   });
 
   it('creates a player from a chess.com username or a name', () => {

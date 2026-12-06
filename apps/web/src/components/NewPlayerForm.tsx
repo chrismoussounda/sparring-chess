@@ -1,4 +1,4 @@
-import { playerNameSchema } from '@sparring/shared';
+import { parsePlayerName, PLAYER_NAME_MAX } from '@sparring/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useId, useState } from 'react';
@@ -19,7 +19,7 @@ export function NewPlayerForm() {
       void navigate({ to: '/start' });
     },
   });
-  const invalid = name.trim() !== '' && !playerNameSchema.safeParse(name).success;
+  const invalid = name.trim() !== '' && parsePlayerName(name) === null;
   const error = invalid ? 'newPlayer.invalid' : start.error ? 'onboarding.failed' : null;
 
   return (
@@ -27,8 +27,8 @@ export function NewPlayerForm() {
       className="@container flex w-full flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const parsed = playerNameSchema.safeParse(name);
-        if (parsed.success) start.mutate(parsed.data);
+        const parsed = parsePlayerName(name);
+        if (parsed !== null) start.mutate(parsed);
       }}
     >
       <label htmlFor={`${id}-name`} className="text-sm font-semibold">
@@ -41,7 +41,7 @@ export function NewPlayerForm() {
           onChange={(event) => setName(event.target.value)}
           placeholder={t('newPlayer.placeholder')}
           autoComplete="given-name"
-          maxLength={24}
+          maxLength={PLAYER_NAME_MAX}
           aria-describedby={`${id}-help`}
           className={`${field} min-w-0 flex-1`}
         />
