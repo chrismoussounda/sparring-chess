@@ -46,6 +46,13 @@ export const requestReset = (email: string, lng: string) =>
 export const resetPassword = (token: string, password: string) =>
   post('/account/reset', { token, password });
 
+/** `current` is needed only when the account already has a password. */
+export const changePassword = (password: string, current?: string) =>
+  apiFetch('/account/password', {
+    method: 'PUT',
+    body: JSON.stringify({ password, ...(current !== undefined && { current }) }),
+  });
+
 export const fetchProviders = async () => (await apiFetch<Provider[]>('/account/providers'))!;
 
 /** A full page load: the provider sends the browser back to `/account`. */

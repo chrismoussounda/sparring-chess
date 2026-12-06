@@ -37,6 +37,9 @@ export const isLinked = (account: AccountView, provider: Provider): boolean =>
 export const canUnlink = (account: AccountView, provider: Provider): boolean =>
   account.hasPassword || isLinked(account, provider === 'google' ? 'lichess' : 'google');
 
+/** A password signs in only with the account's email. */
+export const canSetPassword = (account: AccountView): boolean => !!account.email;
+
 export type ErrorKeys = Partial<Record<number, string>>;
 
 export const SIGN_IN_ERRORS: ErrorKeys = { 400: 'wrongCredentials', 401: 'wrongCredentials' };
@@ -52,6 +55,11 @@ export const CLAIM_ERRORS: ErrorKeys = {
   ...CODE_ERRORS,
   409: 'notYet',
   410: 'codeExpired',
+};
+export const PASSWORD_ERRORS: ErrorKeys = {
+  400: 'invalidPassword',
+  403: 'wrongPassword',
+  409: 'passwordConflict',
 };
 export const COACH_KEY_ERRORS: ErrorKeys = {
   400: 'keyFormat',

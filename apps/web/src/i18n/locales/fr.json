@@ -1705,6 +1705,16 @@
     "verifyAgain": "Demande un nouveau lien depuis ton compte.",
     "resetTitle": "Choisir un nouveau mot de passe",
     "newPassword": "Nouveau mot de passe",
+    "passwordSet": "Mot de passe défini.",
+    "noPassword": "Pas encore de mot de passe.",
+    "changePassword": "Changer le mot de passe",
+    "addPassword": "Ajouter un mot de passe",
+    "currentPassword": "Mot de passe actuel",
+    "passwordChangeHelp_one": "Au moins {{count}} caractère. Tes autres appareils seront déconnectés.",
+    "passwordChangeHelp_other": "Au moins {{count}} caractères. Tes autres appareils seront déconnectés.",
+    "savePassword": "Enregistrer",
+    "savingPassword": "Enregistrement…",
+    "passwordSaved": "Mot de passe enregistré. Tes autres appareils sont déconnectés.",
     "resetSubmit": "Enregistrer et me connecter",
     "resetAgain": "Demander un nouveau lien",
     "claim": {
@@ -1758,7 +1768,10 @@
       "keyRefused": "Anthropic a refusé cette clé. Vérifie-la dans la console, ou crées-en une nouvelle.",
       "keyUnchecked": "Anthropic ne répond pas : impossible de vérifier la clé. Réessaie dans une minute.",
       "notYours": "Cet appareil ne peut pas supprimer ce joueur : connecte-toi avec le compte qui le possède, ou utilise l’appareil qui l’a ajouté.",
-      "lastSignIn": "C’est ta dernière façon de te connecter : il reste associé."
+      "lastSignIn": "C’est ta dernière façon de te connecter : il reste associé.",
+      "invalidPassword": "Choisis un mot de passe d’au moins 8 caractères.",
+      "wrongPassword": "Le mot de passe actuel est incorrect.",
+      "passwordConflict": "Ton mot de passe vient d’être changé ailleurs. Recharge la page et réessaie."
     }
   },
   "privacy": {

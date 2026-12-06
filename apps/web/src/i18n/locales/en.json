@@ -1705,6 +1705,16 @@
     "verifyAgain": "Ask for a new link from your account.",
     "resetTitle": "Choose a new password",
     "newPassword": "New password",
+    "passwordSet": "Password set.",
+    "noPassword": "No password yet.",
+    "changePassword": "Change password",
+    "addPassword": "Add a password",
+    "currentPassword": "Current password",
+    "passwordChangeHelp_one": "At least {{count}} character. Your other devices will be signed out.",
+    "passwordChangeHelp_other": "At least {{count}} characters. Your other devices will be signed out.",
+    "savePassword": "Save password",
+    "savingPassword": "Saving…",
+    "passwordSaved": "Password saved. Your other devices are signed out.",
     "resetSubmit": "Save and sign in",
     "resetAgain": "Ask for a new link",
     "claim": {
@@ -1758,7 +1768,10 @@
       "keyRefused": "Anthropic refused this key. Check it in the console, or create a new one.",
       "keyUnchecked": "Anthropic is not answering, so the key could not be checked. Try again in a minute.",
       "notYours": "This device cannot delete this player: sign in with the account that owns it, or use the device that added it.",
-      "lastSignIn": "This is your last way to sign in, so it stays linked."
+      "lastSignIn": "This is your last way to sign in, so it stays linked.",
+      "invalidPassword": "Use a password of at least 8 characters.",
+      "wrongPassword": "The current password is wrong.",
+      "passwordConflict": "Your password was just changed elsewhere. Reload the page and try again."
     }
   },
   "privacy": {

@@ -7,8 +7,10 @@ import {
   deviceAfterSignOut,
   deviceForAccount,
   canLinkProviders,
+  canSetPassword,
   canUnlink,
   errorKey,
+  PASSWORD_ERRORS,
   oauthNotice,
   parseAccountSearch,
   SIGN_IN_ERRORS,
@@ -72,6 +74,13 @@ describe('canLinkProviders', () => {
   });
 });
 
+describe('canSetPassword', () => {
+  it('needs an email to sign in with', () => {
+    expect(canSetPassword(account([]))).toBe(true);
+    expect(canSetPassword({ ...account([]), email: null })).toBe(false);
+  });
+});
+
 describe('canUnlink', () => {
   it('keeps the last way to sign in', () => {
     const lichessOnly = { ...account([]), hasPassword: false, lichess: 'ann' };
@@ -92,6 +101,7 @@ describe('errorKey', () => {
     expect(errorKey(new ApiError(422), COACH_KEY_ERRORS)).toBe('account.errors.keyRefused');
     expect(errorKey(new ApiError(502), COACH_KEY_ERRORS)).toBe('account.errors.keyUnchecked');
     expect(errorKey(new ApiError(429), COACH_KEY_ERRORS)).toBe('account.errors.busy');
+    expect(errorKey(new ApiError(403), PASSWORD_ERRORS)).toBe('account.errors.wrongPassword');
     expect(errorKey(new TypeError('Failed to fetch'), SIGN_IN_ERRORS)).toBe(
       'account.errors.failed',
     );

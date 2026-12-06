@@ -7,7 +7,7 @@ import { button, card, dangerButton, field, heading, primaryButton } from '../co
 import { fetchPlayer } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { forgetPlan } from '../training/usePlan.js';
-import { COACH_KEY_ERRORS, errorKey } from './account.js';
+import { canSetPassword, COACH_KEY_ERRORS, errorKey } from './account.js';
 import {
   deleteAccount,
   removeCoachKey,
@@ -17,6 +17,7 @@ import {
   signOut,
 } from './api.js';
 import { ClaimChesscom } from './ClaimChesscom.js';
+import { PasswordChange } from './PasswordChange.js';
 import { ProviderLinks } from './ProviderLinks.js';
 import { ACCOUNT_KEY, useAccount } from './useAccount.js';
 import { useConfirm } from '../components/controls/useConfirm.js';
@@ -41,6 +42,7 @@ export function AccountDetails({ account }: { account: AccountView }) {
             {t('account.signInMethods')}
           </h2>
           {account.email && <EmailLine account={account} />}
+          {canSetPassword(account) && <PasswordChange hasPassword={account.hasPassword} />}
           <ProviderLinks signedIn account={account} />
         </section>
         {account.coachKey.available && <CoachKey hint={account.coachKey.hint} />}
