@@ -66,6 +66,12 @@ export const RULES: Rule[] = [
     url: '/account/coach-key',
     limit: { max: 10, timeWindow: HOUR, perAccount: true },
   },
+  // Each export reads every row the player has.
+  {
+    method: 'GET',
+    url: /^\/players\/:username\/export\.(pgn|json)$/,
+    limit: { max: 10, timeWindow: 10 * MINUTE },
+  },
   { method: 'POST', url: '/coach/ask', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/summary', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/moves/:ply/comment', limit: { max: 20, timeWindow: MINUTE } },
