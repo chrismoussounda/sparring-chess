@@ -17,6 +17,7 @@ import {
   thinkingRuns,
 } from '../schema/games.js';
 import { goals } from '../schema/goals.js';
+import { placements } from '../schema/placements.js';
 import { playerProfiles, players } from '../schema/players.js';
 import { lichessPuzzleReviews, puzzleRatings } from '../schema/puzzles.js';
 import { botGames, dailyPlans, trainingDays } from '../schema/training.js';
@@ -60,6 +61,7 @@ const PLAYER_TABLES: Record<string, PlayerTable> = {
   revenge_encounters: revengeEncounters,
   thinking_runs: thinkingRuns,
   coach_messages: coachMessages,
+  placements,
 };
 
 function without<T extends object, K extends keyof T>(columns: T, key: K): Omit<T, K> {
