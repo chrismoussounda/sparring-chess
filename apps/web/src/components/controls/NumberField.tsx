@@ -70,12 +70,13 @@ export function NumberField({
         }}
         onBlur={() => commit(parseNumber(text) ?? value)}
         onKeyDown={(event) => {
+          const typed = parseNumber(text) ?? value;
           if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
             event.preventDefault();
-            commit(value + (event.key === 'ArrowUp' ? step : -step));
-          }
+            commit(typed + (event.key === 'ArrowUp' ? step : -step));
+          } else if (event.key === 'Enter') commit(typed);
         }}
-        className="w-full min-w-0 bg-transparent text-center tabular-nums text-sm text-ink tabular-nums outline-none"
+        className="w-full min-w-0 bg-transparent text-center text-sm text-ink tabular-nums outline-none"
       />
       <button
         type="button"
