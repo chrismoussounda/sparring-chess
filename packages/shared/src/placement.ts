@@ -127,13 +127,15 @@ export function gradeAnswer(question: PlacementQuestion, uci: string): boolean {
   }
 }
 
+export const PLACEMENT_MAX_MS = 3_600_000;
+
 export const placementAnswerSchema = z.object({
   id: z.string().max(40),
   uci: z
     .string()
     .regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/)
     .nullable(),
-  ms: z.number().int().min(0).max(3_600_000),
+  ms: z.number().int().min(0).max(PLACEMENT_MAX_MS),
 });
 export type PlacementAnswer = z.infer<typeof placementAnswerSchema>;
 

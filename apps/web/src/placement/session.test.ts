@@ -1,4 +1,4 @@
-import { PLACEMENT_QUESTIONS, scorePlacement } from '@sparring/shared';
+import { PLACEMENT_QUESTIONS, placementInputSchema, scorePlacement } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
 import { answer, currentQuestion, sessionOver, startSession, toInput } from './session.js';
 
@@ -22,5 +22,12 @@ describe('placement session', () => {
     session = answer(session, null, 5000);
     expect(sessionOver(session)).toBe(true);
     expect(scorePlacement(toInput(session))?.passed).toBe(2);
+  });
+
+  it('caps the time of an answer left open for hours', () => {
+    let session = startSession(PLACEMENT_QUESTIONS, false);
+    session = answer(session, 'a1a6', 5 * 3_600_000);
+    expect(session.answers[0]?.ms).toBe(3_600_000);
+    expect(placementInputSchema.safeParse(toInput(session)).success).toBe(true);
   });
 });

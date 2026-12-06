@@ -1,6 +1,7 @@
 import {
   BASICS,
   gradeAnswer,
+  PLACEMENT_MAX_MS,
   PLACEMENT_VERSION,
   placementOver,
   type PlacementAnswer,
@@ -38,7 +39,10 @@ export function answer(session: PlacementSession, uci: string | null, ms: number
   if (!question) return session;
   return {
     ...session,
-    answers: [...session.answers, { id: question.id, uci, ms: Math.round(ms) }],
+    answers: [
+      ...session.answers,
+      { id: question.id, uci, ms: Math.min(Math.round(ms), PLACEMENT_MAX_MS) },
+    ],
     right: [...session.right, uci !== null && gradeAnswer(question, uci)],
   };
 }
