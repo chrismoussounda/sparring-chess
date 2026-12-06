@@ -87,6 +87,16 @@ export async function mergePlayers(db: Db, from: string, into: string): Promise<
         from outcome
         where puzzle_attempts.source = 'mistake' and puzzle_attempts.puzzle_id = outcome.loser::text
         returning 1
+      ),
+      revenge as (
+        update revenge_encounters r set mistake_id = outcome.winner
+        from outcome
+        where r.mistake_id = outcome.loser
+          and not exists (
+            select 1 from revenge_encounters w
+            where w.mistake_id = outcome.winner and w.session_id = r.session_id
+          )
+        returning 1
       )
       delete from mistakes where id in (select loser from outcome)`);
     await tx.execute(sql`

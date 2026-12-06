@@ -2,7 +2,13 @@ import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../client.js';
 import { goals } from '../schema/goals.js';
-import { games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
+import {
+  games,
+  mistakeContexts,
+  mistakes,
+  puzzleAttempts,
+  revengeEncounters,
+} from '../schema/games.js';
 import { deviceTokens, players } from '../schema/players.js';
 import { puzzleRatings } from '../schema/puzzles.js';
 import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
@@ -115,6 +121,44 @@ describe.skipIf(!testDatabaseUrl)('mergePlayers', () => {
         .from(deviceTokens)
         .where(eq(deviceTokens.tokenHash, 'merge-token'));
       expect(tokens).toEqual([{ playerId: into }]);
+    }));
+
+  it('keeps the revenge history of the card that goes, once per game', () =>
+    withRollback(async (db) => {
+      const from = await player(db, 'merge.e5');
+      const into = await player(db, 'merge-f', 'merge-f');
+      const fromCard = await mistake(db, from, await game(db, from, 'g'), '2026-11-05T00:00:00Z');
+      const intoCard = await mistake(db, into, await game(db, into, 'g'), '2026-11-02T00:00:00Z');
+      const [s1, s2] = [crypto.randomUUID(), crypto.randomUUID()];
+      const encounter = (playerId: string, mistakeId: string, sessionId: string) => ({
+        playerId,
+        mistakeId,
+        sessionId,
+        ply: 1,
+        fen: 'start',
+        outcome: 'fixed' as const,
+        played: 'd2d4',
+      });
+      await db
+        .insert(revengeEncounters)
+        .values([
+          encounter(into, intoCard, s1),
+          encounter(into, intoCard, s2),
+          encounter(from, fromCard, s2),
+        ]);
+
+      await mergePlayers(db, from, into);
+
+      const kept = await db
+        .select({ mistakeId: revengeEncounters.mistakeId, sessionId: revengeEncounters.sessionId })
+        .from(revengeEncounters)
+        .where(eq(revengeEncounters.playerId, into));
+      expect(kept.sort((a, b) => a.sessionId.localeCompare(b.sessionId))).toEqual(
+        [
+          { mistakeId: fromCard, sessionId: s1 },
+          { mistakeId: fromCard, sessionId: s2 },
+        ].sort((a, b) => a.sessionId.localeCompare(b.sessionId)),
+      );
     }));
 
   it('keeps the newer row where both have one, and takes the links into lacks', () =>
