@@ -1879,5 +1879,70 @@
       "standard": "The full coach, plan and charts."
     },
     "failed": "The level could not be saved. Try again."
+  },
+  "placement": {
+    "title": "Placement check",
+    "noPlayer": "Create a player first, then come back for the placement check.",
+    "home": "Go to the home page",
+    "skip": "Skip",
+    "introTitle": "Where should we start?",
+    "retakeTitle": "Take the placement check again",
+    "intro": "A few quick positions, about three minutes. They get harder as you go and stop at the first miss. Your answers set the engine's strength, your puzzle level, how much the coach says and where your learning path starts.",
+    "loadFailed": "The check could not be loaded. Try again later.",
+    "start": "Start",
+    "knowsMoves": "I already know how the pieces move",
+    "progress": "{{current}} of {{total}}",
+    "questions": {
+      "rook-move": "Move the rook to the green square.",
+      "knight-move": "Move the knight to the green square.",
+      "pawn-capture": "Capture the knight with the pawn.",
+      "bishop-capture": "Capture the rook with the bishop.",
+      "queen-check": "Give check with the queen.",
+      "knight-check": "Give check with the knight.",
+      "back-rank-mate": "Checkmate in one move.",
+      "queen-mate": "Checkmate in one move with the queen.",
+      "free-bishop": "A piece is left undefended. Win it.",
+      "free-bishop-file": "A piece is left undefended. Win it.",
+      "knight-fork": "Attack two pieces at once with the knight.",
+      "pawn-fork": "Attack two pieces at once with a pawn."
+    },
+    "skills": {
+      "moves": "How the pieces move",
+      "captures": "Captures",
+      "check": "Check",
+      "mate": "Checkmate",
+      "free-piece": "Free pieces",
+      "fork": "Forks"
+    },
+    "right": "Right!",
+    "missed": "Not this time. The green arrow shows a move that works.",
+    "saveFailed": "Your result could not be saved.",
+    "retry": "Try again",
+    "saving": "Saving your result…",
+    "dontKnow": "I don't know",
+    "done": "Here's your starting point",
+    "known": "known",
+    "toLearn": "to learn",
+    "engine": "Engine",
+    "puzzles": "Puzzles",
+    "coach": "Coach",
+    "path": "Path starts at",
+    "rating": "{{rating}}",
+    "coachLevels": {
+      "every": "Speaks after every move",
+      "mistakes": "Speaks after mistakes"
+    },
+    "units": {
+      "pieces": "The pieces",
+      "checkmate": "Checkmate",
+      "mate-patterns": "Mating patterns",
+      "hanging": "Hanging pieces",
+      "forks": "Forks",
+      "pins": "Pins"
+    },
+    "changeLater": "You can change all of this in Settings, or take the check again.",
+    "continue": "Continue",
+    "retake": "Retake the placement check",
+    "seeResult": "See my result"
   }
 }

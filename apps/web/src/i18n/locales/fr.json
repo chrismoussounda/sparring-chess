@@ -1879,5 +1879,70 @@
       "standard": "Le coach complet, le plan et les graphiques."
     },
     "failed": "Impossible d’enregistrer le niveau. Réessaie."
+  },
+  "placement": {
+    "title": "Test de niveau",
+    "noPlayer": "Crée d’abord un joueur, puis reviens faire le test de niveau.",
+    "home": "Aller à l’accueil",
+    "skip": "Passer",
+    "introTitle": "Par où commencer ?",
+    "retakeTitle": "Refaire le test de niveau",
+    "intro": "Quelques positions rapides, environ trois minutes. Elles deviennent plus difficiles au fil du test, qui s’arrête à la première erreur. Tes réponses règlent la force du moteur, ton niveau de problèmes, ce que dit le coach et le début de ton parcours.",
+    "loadFailed": "Impossible de charger le test. Réessaie plus tard.",
+    "start": "Commencer",
+    "knowsMoves": "Je sais déjà comment bougent les pièces",
+    "progress": "{{current}} sur {{total}}",
+    "questions": {
+      "rook-move": "Amène la tour sur la case verte.",
+      "knight-move": "Amène le cavalier sur la case verte.",
+      "pawn-capture": "Prends le cavalier avec le pion.",
+      "bishop-capture": "Prends la tour avec le fou.",
+      "queen-check": "Fais échec avec la dame.",
+      "knight-check": "Fais échec avec le cavalier.",
+      "back-rank-mate": "Fais échec et mat en un coup.",
+      "queen-mate": "Fais échec et mat en un coup avec la dame.",
+      "free-bishop": "Une pièce n’est pas défendue. Gagne-la.",
+      "free-bishop-file": "Une pièce n’est pas défendue. Gagne-la.",
+      "knight-fork": "Attaque deux pièces à la fois avec le cavalier.",
+      "pawn-fork": "Attaque deux pièces à la fois avec un pion."
+    },
+    "skills": {
+      "moves": "Le déplacement des pièces",
+      "captures": "Les prises",
+      "check": "L’échec",
+      "mate": "L’échec et mat",
+      "free-piece": "Les pièces en prise",
+      "fork": "Les fourchettes"
+    },
+    "right": "Bravo !",
+    "missed": "Pas cette fois. La flèche verte montre un coup qui marche.",
+    "saveFailed": "Impossible d’enregistrer ton résultat.",
+    "retry": "Réessayer",
+    "saving": "Enregistrement de ton résultat…",
+    "dontKnow": "Je ne sais pas",
+    "done": "Voici ton point de départ",
+    "known": "acquis",
+    "toLearn": "à apprendre",
+    "engine": "Moteur",
+    "puzzles": "Problèmes",
+    "coach": "Coach",
+    "path": "Ton parcours commence par",
+    "rating": "{{rating}}",
+    "coachLevels": {
+      "every": "Parle après chaque coup",
+      "mistakes": "Parle après les erreurs"
+    },
+    "units": {
+      "pieces": "Les pièces",
+      "checkmate": "L’échec et mat",
+      "mate-patterns": "Les mats types",
+      "hanging": "Les pièces en prise",
+      "forks": "Les fourchettes",
+      "pins": "Les clouages"
+    },
+    "changeLater": "Tu peux tout changer dans les réglages, ou refaire le test.",
+    "continue": "Continuer",
+    "retake": "Refaire le test de niveau",
+    "seeResult": "Voir mon résultat"
   }
 }

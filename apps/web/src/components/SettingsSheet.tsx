@@ -7,6 +7,7 @@ import {
   type PlayerLevel,
 } from '@sparring/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sheet } from './Sheet.js';
@@ -290,7 +291,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         />
       </Section>
 
-      <LevelSection />
+      <LevelSection onClose={onClose} />
       <StreakRuleSection />
 
       <button type="button" className={primaryButton} onClick={onClose}>
@@ -427,7 +428,7 @@ function BlindfoldChoice() {
   );
 }
 
-function LevelSection() {
+function LevelSection({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const handle = useDevice()?.username;
   const player = usePlayer(handle);
@@ -449,6 +450,9 @@ function LevelSection() {
       <p className="text-xs text-muted" role={save.error ? 'alert' : undefined}>
         {save.error ? t('level.failed') : t(`level.help.${level}`)}
       </p>
+      <Link to="/start" onClick={onClose} className="self-start text-sm font-semibold underline">
+        {t('placement.retake')}
+      </Link>
     </Section>
   );
 }

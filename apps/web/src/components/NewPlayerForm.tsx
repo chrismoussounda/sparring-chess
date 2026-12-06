@@ -17,7 +17,7 @@ export function NewPlayerForm() {
     mutationFn: (value: string) => createPlayer({ name: value, new: true }),
     onSuccess: ({ player, token }) => {
       if (token) setDevice({ username: player.handle, token });
-      void navigate({ to: '/' });
+      void navigate({ to: '/start' });
     },
   });
   const invalid = name.trim() !== '' && !playerNameSchema.safeParse(name).success;

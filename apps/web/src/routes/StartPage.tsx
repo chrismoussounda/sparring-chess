@@ -1,0 +1,395 @@
+import {
+  gradeAnswer,
+  legalDests,
+  PLACEMENT_SKILLS,
+  type PlacementQuestion,
+  type PlacementResult,
+  type Side,
+} from '@sparring/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { Chess } from 'chess.js';
+import type { DrawShape } from 'chessground/draw';
+import type { Key } from 'chessground/types';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { BoardLayout, BoardScreen } from '../components/BoardLayout.js';
+import { Board } from '../components/board/Board.js';
+import { button, card, eyebrow, heading, primaryButton } from '../components/ui.js';
+import { applyPlacement, fetchPlacement, savePlacement } from '../placement/api.js';
+import {
+  answer,
+  currentQuestion,
+  sessionOver,
+  startSession,
+  toInput,
+  type PlacementSession,
+} from '../placement/session.js';
+import { useDevice } from '../players/device.js';
+import { useMoveSound } from '../useMoveSound.js';
+
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const NEXT_DELAY_MS = 700;
+
+const sideOf = (fen: string): Side => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
+
+/** One move that answers the question, to show after a miss. */
+function shownAnswer(question: PlacementQuestion): string | null {
+  return (
+    new Chess(question.fen)
+      .moves({ verbose: true })
+      .map((m) => m.from + m.to)
+      .find((uci) => gradeAnswer(question, uci)) ?? null
+  );
+}
+
+interface Played {
+  fen: string;
+  move: readonly [string, string];
+  right: boolean;
+}
+
+export function StartPage() {
+  const { t } = useTranslation();
+  const handle = useDevice()?.username;
+  const view = useQuery({
+    queryKey: ['placement', handle],
+    queryFn: fetchPlacement,
+    enabled: !!handle,
+  });
+  const [session, setSession] = useState<PlacementSession | null>(null);
+
+  if (!handle) {
+    return (
+      <BoardScreen title={t('placement.title')}>
+        <p className="text-muted">{t('placement.noPlayer')}</p>
+        <Link to="/" className={`${primaryButton} self-start`}>
+          {t('placement.home')}
+        </Link>
+      </BoardScreen>
+    );
+  }
+  if (!session) {
+    return (
+      <Intro
+        handle={handle}
+        retake={!!view.data?.last}
+        ready={!!view.data}
+        failed={view.isError}
+        onStart={(knowsMoves) => setSession(startSession(view.data!.questions, knowsMoves))}
+      />
+    );
+  }
+  return <Check handle={handle} session={session} onAnswer={setSession} />;
+}
+
+function SkipLink({ handle }: { handle: string }) {
+  const { t } = useTranslation();
+  return (
+    <Link
+      to="/u/$handle"
+      params={{ handle }}
+      className="text-sm font-semibold text-muted underline"
+    >
+      {t('placement.skip')}
+    </Link>
+  );
+}
+
+function Intro({
+  handle,
+  retake,
+  ready,
+  failed,
+  onStart,
+}: {
+  handle: string;
+  retake: boolean;
+  ready: boolean;
+  failed: boolean;
+  onStart: (knowsMoves: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <BoardLayout
+      title={t('placement.title')}
+      barLabel={t('placement.title')}
+      board={
+        <Board
+          fen={START_FEN}
+          orientation="white"
+          turn="white"
+          dests={new Map()}
+          check={false}
+          onMove={() => {}}
+        />
+      }
+    >
+      <section className={card} aria-labelledby="placement-intro">
+        <div className="flex items-start justify-between gap-3">
+          <h2 id="placement-intro" className={`${heading} text-lg`}>
+            {t(retake ? 'placement.retakeTitle' : 'placement.introTitle')}
+          </h2>
+          <SkipLink handle={handle} />
+        </div>
+        <p className="text-sm text-muted">{t('placement.intro')}</p>
+        {failed && (
+          <p role="alert" className="text-sm text-danger">
+            {t('placement.loadFailed')}
+          </p>
+        )}
+        <button
+          type="button"
+          className={primaryButton}
+          disabled={!ready}
+          onClick={() => onStart(false)}
+        >
+          {t('placement.start')}
+        </button>
+        <button type="button" className={button} disabled={!ready} onClick={() => onStart(true)}>
+          {t('placement.knowsMoves')}
+        </button>
+      </section>
+    </BoardLayout>
+  );
+}
+
+function Progress({ session }: { session: PlacementSession }) {
+  const { t } = useTranslation();
+  const index = session.answers.length;
+  return (
+    <div className="flex items-center gap-2 text-sm text-muted">
+      <span className="shrink-0">
+        {t('placement.progress', {
+          current: Math.min(index + 1, session.asked.length),
+          total: session.asked.length,
+        })}
+      </span>
+      <ol className="flex min-w-0 flex-1 gap-1" aria-hidden>
+        {session.asked.map((q, i) => (
+          <li
+            key={q.id}
+            className={`h-1.5 flex-1 rounded-full ${
+              i < index
+                ? session.right[i]
+                  ? 'bg-accent'
+                  : 'bg-danger'
+                : i === index
+                  ? 'bg-muted'
+                  : 'bg-line'
+            }`}
+          />
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function Check({
+  handle,
+  session,
+  onAnswer,
+}: {
+  handle: string;
+  session: PlacementSession;
+  onAnswer: (session: PlacementSession) => void;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const question = currentQuestion(session);
+  const [shown, setShown] = useState<PlacementQuestion>(question ?? session.asked[0]!);
+  const [played, setPlayed] = useState<Played | null>(null);
+  const [showResult, setShowResult] = useState(false);
+  const askedAt = useRef(0);
+  const over = sessionOver(session);
+  const save = useMutation({
+    mutationFn: savePlacement,
+    onSuccess: (last) => {
+      applyPlacement(last.result);
+      queryClient.setQueryData(['placement', handle], (old: unknown) =>
+        old && typeof old === 'object' ? { ...old, last } : old,
+      );
+      void queryClient.invalidateQueries({ queryKey: ['puzzles'] });
+    },
+  });
+  const { mutate } = save;
+
+  useEffect(() => {
+    askedAt.current = performance.now();
+  }, []);
+
+  useEffect(() => {
+    if (over) mutate(toInput(session));
+  }, [over, session, mutate]);
+
+  useEffect(() => {
+    if (!question || question.id === shown.id) return;
+    const timer = setTimeout(() => {
+      setShown(question);
+      setPlayed(null);
+      askedAt.current = performance.now();
+    }, NEXT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [question, shown.id]);
+
+  const fen = played?.fen ?? shown.fen;
+  useMoveSound(fen);
+  const turn = sideOf(shown.fen);
+  const waiting = played !== null || over;
+  const chess = new Chess(shown.fen);
+
+  const respond = (uci: string | null) => {
+    if (waiting) return;
+    const ms = performance.now() - askedAt.current;
+    if (uci) {
+      const after = new Chess(shown.fen);
+      after.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: 'q' });
+      setPlayed({
+        fen: after.fen(),
+        move: [uci.slice(0, 2), uci.slice(2, 4)],
+        right: gradeAnswer(shown, uci),
+      });
+    }
+    onAnswer(answer(session, uci, ms));
+  };
+
+  const missed = over && session.right.at(-1) === false;
+  const solution = missed ? shownAnswer(shown) : null;
+  const shapes: DrawShape[] = [];
+  if (shown.target && !played) shapes.push({ orig: shown.target as Key, brush: 'green' });
+  if (played && !played.right)
+    shapes.push({ orig: played.move[0] as Key, dest: played.move[1] as Key, brush: 'red' });
+  if (solution)
+    shapes.push({
+      orig: solution.slice(0, 2) as Key,
+      dest: solution.slice(2, 4) as Key,
+      brush: 'green',
+    });
+
+  const result = save.data?.result ?? null;
+  if (showResult && result) {
+    return (
+      <BoardScreen title={t('placement.title')}>
+        <div className="mx-auto flex w-full max-w-md flex-col overflow-y-auto">
+          <ResultCard handle={handle} result={result} />
+        </div>
+      </BoardScreen>
+    );
+  }
+  const prompt = t(`placement.questions.${shown.id}`);
+  const feedback = played?.right ? t('placement.right') : missed ? t('placement.missed') : null;
+
+  return (
+    <BoardLayout
+      title={t('placement.title')}
+      barLabel={t('placement.title')}
+      board={
+        <Board
+          fen={played && !played.right ? shown.fen : fen}
+          orientation={turn}
+          turn={turn}
+          movable={waiting ? undefined : turn}
+          dests={waiting ? new Map() : legalDests(chess)}
+          lastMove={played?.right ? played.move : undefined}
+          check={false}
+          shapes={shapes}
+          onMove={(from, to) => respond(from + to)}
+        />
+      }
+      strip={
+        <p className="text-sm font-semibold" aria-live="polite">
+          {feedback ?? prompt}
+        </p>
+      }
+    >
+      <section className={card} aria-labelledby="placement-question">
+        <div className="flex items-start justify-between gap-3">
+          <h2 id="placement-question" className={eyebrow}>
+            {t(`placement.skills.${shown.skill}`)}
+          </h2>
+          <SkipLink handle={handle} />
+        </div>
+        <p className="hidden text-lg font-semibold md:block">{prompt}</p>
+        <Progress session={session} />
+        {feedback && (
+          <p
+            className={`hidden text-sm font-semibold md:block ${played?.right ? 'text-accent' : 'text-danger'}`}
+            aria-live="polite"
+          >
+            {feedback}
+          </p>
+        )}
+        {save.isError ? (
+          <>
+            <p role="alert" className="text-sm text-danger">
+              {t('placement.saveFailed')}
+            </p>
+            <button
+              type="button"
+              className={primaryButton}
+              onClick={() => mutate(toInput(session))}
+            >
+              {t('placement.retry')}
+            </button>
+          </>
+        ) : result ? (
+          <button type="button" className={primaryButton} onClick={() => setShowResult(true)}>
+            {t('placement.seeResult')}
+          </button>
+        ) : over ? (
+          <p className="text-sm text-muted">{t('placement.saving')}</p>
+        ) : (
+          <button type="button" className={button} disabled={waiting} onClick={() => respond(null)}>
+            {t('placement.dontKnow')}
+          </button>
+        )}
+      </section>
+    </BoardLayout>
+  );
+}
+
+function ResultCard({ handle, result }: { handle: string; result: PlacementResult }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <section className={card} aria-labelledby="placement-result">
+      <h2 id="placement-result" className={`${heading} text-lg`}>
+        {t('placement.done')}
+      </h2>
+      <ul className="flex flex-col gap-1 text-sm">
+        {PLACEMENT_SKILLS.map((skill, i) => (
+          <li key={skill} className="flex items-center gap-2">
+            <span aria-hidden className={i < result.passed ? 'text-accent' : 'text-muted'}>
+              {i < result.passed ? '✓' : '○'}
+            </span>
+            <span className={i < result.passed ? 'text-ink' : 'text-muted'}>
+              {t(`placement.skills.${skill}`)}
+              <span className="sr-only">
+                {' '}
+                {t(i < result.passed ? 'placement.known' : 'placement.toLearn')}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+        <dt className="text-muted">{t('placement.engine')}</dt>
+        <dd className="font-semibold">{t('placement.rating', { rating: result.engineRating })}</dd>
+        <dt className="text-muted">{t('placement.puzzles')}</dt>
+        <dd className="font-semibold">{t('placement.rating', { rating: result.puzzleRating })}</dd>
+        <dt className="text-muted">{t('placement.coach')}</dt>
+        <dd className="font-semibold">{t(`placement.coachLevels.${result.coachLevel}`)}</dd>
+        <dt className="text-muted">{t('placement.path')}</dt>
+        <dd className="font-semibold">{t(`placement.units.${result.startUnit}`)}</dd>
+      </dl>
+      <p className="text-xs text-muted">{t('placement.changeLater')}</p>
+      <button
+        type="button"
+        className={primaryButton}
+        onClick={() => void navigate({ to: '/u/$handle', params: { handle } })}
+      >
+        {t('placement.continue')}
+      </button>
+    </section>
+  );
+}
