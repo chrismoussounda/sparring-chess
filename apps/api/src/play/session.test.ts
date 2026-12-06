@@ -364,6 +364,32 @@ describe('PlaySession', () => {
     });
   });
 
+  it('tells whether a device was connected when the clock ran out', async () => {
+    const attended = async (detach: boolean) => {
+      const ended = vi.fn();
+      const session = PlaySession.create(
+        {
+          mode: 'normal',
+          color: 'white',
+          rating: 1500,
+          personality: 'human',
+          timeControl: tenMinutes,
+          moves: [],
+        },
+        { engine: fakeEngine(['e7e5']), random: () => 0.5, ended },
+      );
+      if (typeof session === 'string') throw new Error(session);
+      session.attach(() => {});
+      session.handle({ type: 'move', uci: 'e2e4' });
+      await engineThinks();
+      if (detach) session.detach();
+      await vi.advanceTimersByTimeAsync(600_000);
+      return ended.mock.calls[0]?.[0].attended;
+    };
+    expect(await attended(false)).toBe(true);
+    expect(await attended(true)).toBe(false);
+  });
+
   it('keeps news for a device that comes back', () => {
     const { session, messages } = setup();
     session.detach();

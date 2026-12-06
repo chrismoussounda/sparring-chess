@@ -503,7 +503,9 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
               storeGame(playerId, game).catch((err: unknown) =>
                 app.log.warn({ err }, 'game not stored'),
               );
-              if (level && adaptive && game.plies >= MIN_STORED_PLIES) {
+              // A flag with no device connected may be a handover: the page plays on offline.
+              const handedOver = !game.attended && game.over.reason.startsWith('timeout');
+              if (level && adaptive && game.plies >= MIN_STORED_PLIES && !handedOver) {
                 recordResult(adaptive, playerId, playerResult(game.over, game.color))
                   .then(({ previous, level: next }) =>
                     live?.notify({

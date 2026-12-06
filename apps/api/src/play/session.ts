@@ -153,6 +153,8 @@ export interface EndedGame {
   moves: string[];
   clocksMs: (number | null)[];
   startedAt: Date;
+  /** False when no device was connected, as when the page plays on offline after a handover. */
+  attended: boolean;
 }
 
 export interface SessionDeps {
@@ -535,6 +537,7 @@ export class PlaySession {
       moves: this.moves.slice(this.setupPlies),
       clocksMs: [...this.clocksMs],
       startedAt: this.startedAt,
+      attended: this.listener !== null,
     });
   }
 
