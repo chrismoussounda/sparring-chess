@@ -225,6 +225,13 @@
       "when": 1796566818109,
       "tag": "0031_placements",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796568248482,
+      "tag": "0032_adaptive_levels",
+      "breakpoints": true
     }
   ]
 }

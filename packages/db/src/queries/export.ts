@@ -17,6 +17,7 @@ import {
   thinkingRuns,
 } from '../schema/games.js';
 import { goals } from '../schema/goals.js';
+import { adaptiveLevels } from '../schema/adaptive.js';
 import { placements } from '../schema/placements.js';
 import { playerProfiles, players } from '../schema/players.js';
 import { lichessPuzzleReviews, puzzleRatings } from '../schema/puzzles.js';
@@ -62,6 +63,7 @@ const PLAYER_TABLES: Record<string, PlayerTable> = {
   thinking_runs: thinkingRuns,
   coach_messages: coachMessages,
   placements,
+  adaptive_levels: adaptiveLevels,
 };
 
 function without<T extends object, K extends keyof T>(columns: T, key: K): Omit<T, K> {

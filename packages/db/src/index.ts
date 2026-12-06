@@ -20,3 +20,4 @@ export * from './queries/progress.js';
 export * from './queries/endgames.js';
 export * from './queries/export.js';
 export * from './queries/placements.js';
+export * from './queries/adaptive.js';
