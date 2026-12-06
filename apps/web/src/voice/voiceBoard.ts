@@ -39,14 +39,21 @@ export function activeVoiceBoard(): VoiceBoard | null {
 }
 
 let snapshot: VoiceBoard | null = null;
+let inModal = false;
 const getSnapshot = () => snapshot;
 function update() {
   snapshot = activeVoiceBoard();
+  inModal = boards.some((entry) => entry.modal);
   notify();
 }
 
 export function useActiveVoiceBoard(): VoiceBoard | null {
   return useSyncExternalStore(subscribe, getSnapshot);
+}
+
+/** Whether the voice goes to a board in a modal dialog, which covers the page's action bar. */
+export function useVoiceInModal(): boolean {
+  return useSyncExternalStore(subscribe, () => inModal);
 }
 
 /**

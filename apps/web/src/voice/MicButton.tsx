@@ -31,7 +31,7 @@ import {
 import { playTone } from './tones.js';
 import { repeatSpeech, speak, stopSpeaking, useSpeaking } from './useSpeech.js';
 import { useMicSlot } from './micSlot.js';
-import { activeVoiceBoard, useActiveVoiceBoard } from './voiceBoard.js';
+import { activeVoiceBoard, useActiveVoiceBoard, useVoiceInModal } from './voiceBoard.js';
 
 const recognizer = recognitionCtor();
 
@@ -72,7 +72,8 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
   const board = useActiveVoiceBoard();
   const slot = useMicSlot();
   const desktop = useDesktop();
-  const dock = desktop ? null : slot;
+  const inModal = useVoiceInModal();
+  const dock = desktop || inModal ? null : slot;
   const san = useSan();
   const [listening, setListening] = useState<Session | null>(null);
   const [paused, setPaused] = useState(false);
