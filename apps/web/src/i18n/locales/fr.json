@@ -1681,6 +1681,9 @@
     "link": "Associer {{provider}}",
     "linkAfterVerify": "Une fois ton e-mail confirmé, tu pourras associer {{providers}} ici.",
     "linked": "{{provider}} est associé.",
+    "unlink": "Dissocier",
+    "unlinkConfirm": "Dissocier {{provider}} ? Tu ne pourras plus te connecter avec.",
+    "onlySignIn": "C’est ta seule façon de te connecter : ajoute un mot de passe ou un autre service avant de le dissocier.",
     "linkedLichess": "Lichess est associé : {{username}}.",
     "signInMethods": "Tes moyens de connexion",
     "verified": "Vérifié",
@@ -1754,7 +1757,8 @@
       "keyFormat": "Ce n’est pas une clé d’API Anthropic : elle commence par sk-ant-.",
       "keyRefused": "Anthropic a refusé cette clé. Vérifie-la dans la console, ou crées-en une nouvelle.",
       "keyUnchecked": "Anthropic ne répond pas : impossible de vérifier la clé. Réessaie dans une minute.",
-      "notYours": "Cet appareil ne peut pas supprimer ce joueur : connecte-toi avec le compte qui le possède, ou utilise l’appareil qui l’a ajouté."
+      "notYours": "Cet appareil ne peut pas supprimer ce joueur : connecte-toi avec le compte qui le possède, ou utilise l’appareil qui l’a ajouté.",
+      "lastSignIn": "C’est ta dernière façon de te connecter : il reste associé."
     }
   },
   "privacy": {

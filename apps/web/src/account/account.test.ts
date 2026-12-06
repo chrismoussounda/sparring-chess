@@ -7,6 +7,7 @@ import {
   deviceAfterSignOut,
   deviceForAccount,
   canLinkProviders,
+  canUnlink,
   errorKey,
   oauthNotice,
   parseAccountSearch,
@@ -68,6 +69,16 @@ describe('canLinkProviders', () => {
     expect(canLinkProviders(account([]))).toBe(true);
     expect(canLinkProviders({ ...account([]), emailVerified: false })).toBe(false);
     expect(canLinkProviders({ ...account([]), email: null, emailVerified: false })).toBe(true);
+  });
+});
+
+describe('canUnlink', () => {
+  it('keeps the last way to sign in', () => {
+    const lichessOnly = { ...account([]), hasPassword: false, lichess: 'ann' };
+    expect(canUnlink(lichessOnly, 'lichess')).toBe(false);
+    expect(canUnlink({ ...lichessOnly, google: true }, 'lichess')).toBe(true);
+    expect(canUnlink({ ...lichessOnly, google: true }, 'google')).toBe(true);
+    expect(canUnlink({ ...account([]), google: true }, 'google')).toBe(true);
   });
 });
 

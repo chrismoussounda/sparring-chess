@@ -30,6 +30,13 @@ export function deviceAfterSignOut(device: Device | null, players: string[] = []
 export const canLinkProviders = (account: AccountView): boolean =>
   !account.email || account.emailVerified;
 
+export const isLinked = (account: AccountView, provider: Provider): boolean =>
+  provider === 'google' ? account.google : !!account.lichess;
+
+/** The server keeps at least one way to sign in: a password or another provider. */
+export const canUnlink = (account: AccountView, provider: Provider): boolean =>
+  account.hasPassword || isLinked(account, provider === 'google' ? 'lichess' : 'google');
+
 export type ErrorKeys = Partial<Record<number, string>>;
 
 export const SIGN_IN_ERRORS: ErrorKeys = { 400: 'wrongCredentials', 401: 'wrongCredentials' };

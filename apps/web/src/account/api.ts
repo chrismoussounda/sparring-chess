@@ -49,6 +49,9 @@ export const resetPassword = (token: string, password: string) =>
 export const fetchProviders = async () => (await apiFetch<Provider[]>('/account/providers'))!;
 
 /** A full page load: the provider sends the browser back to `/account`. */
+export const unlinkProvider = (provider: Provider) =>
+  apiFetch(`/account/${provider}`, { method: 'DELETE' });
+
 export const providerStartUrl = (provider: Provider) => `${API_BASE}/account/${provider}/start`;
 
 export const requestChesscomCode = async (username: string) =>

@@ -1681,6 +1681,9 @@
     "link": "Link {{provider}}",
     "linkAfterVerify": "Once your email is confirmed, you can link {{providers}} here.",
     "linked": "{{provider}} is linked.",
+    "unlink": "Unlink",
+    "unlinkConfirm": "Unlink {{provider}}? You will no longer sign in with it.",
+    "onlySignIn": "It is your only way to sign in: add a password or another provider before unlinking it.",
     "linkedLichess": "Lichess is linked: {{username}}.",
     "signInMethods": "How you sign in",
     "verified": "Verified",
@@ -1754,7 +1757,8 @@
       "keyFormat": "This is not an Anthropic API key: it starts with sk-ant-.",
       "keyRefused": "Anthropic refused this key. Check it in the console, or create a new one.",
       "keyUnchecked": "Anthropic is not answering, so the key could not be checked. Try again in a minute.",
-      "notYours": "This device cannot delete this player: sign in with the account that owns it, or use the device that added it."
+      "notYours": "This device cannot delete this player: sign in with the account that owns it, or use the device that added it.",
+      "lastSignIn": "This is your last way to sign in, so it stays linked."
     }
   },
   "privacy": {
