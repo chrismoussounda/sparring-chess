@@ -1022,7 +1022,14 @@
     "engineThinking": "Le moteur réfléchit…",
     "engineFailed": "Le moteur n’est pas disponible dans ce navigateur.",
     "triedOver": "La partie est terminée dans cette ligne.",
-    "backToLine": "Revenir à la ligne"
+    "backToLine": "Revenir à la ligne",
+    "bar": {
+      "all": "Pièges",
+      "safe": "Coup sûr",
+      "another": "Essayer",
+      "again": "Rejouer",
+      "line": "La ligne"
+    }
   },
   "book": {
     "title": "Préparation de l’ouverture",

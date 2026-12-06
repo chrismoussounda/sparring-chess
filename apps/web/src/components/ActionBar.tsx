@@ -30,8 +30,8 @@ export function BarButton({
     tone === 'primary'
       ? 'bg-accent text-accent-ink'
       : tone === 'danger'
-        ? 'text-danger hover:bg-soft'
-        : 'text-ink hover:bg-soft';
+        ? 'text-danger enabled:hover:bg-soft'
+        : 'text-ink enabled:hover:bg-soft';
   return (
     <button
       type="button"

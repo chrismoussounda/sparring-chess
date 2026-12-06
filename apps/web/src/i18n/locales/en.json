@@ -1022,7 +1022,14 @@
     "engineThinking": "The engine is thinking…",
     "engineFailed": "The engine is not available in this browser.",
     "triedOver": "The game is over in this line.",
-    "backToLine": "Back to the line"
+    "backToLine": "Back to the line",
+    "bar": {
+      "all": "Traps",
+      "safe": "Safe move",
+      "another": "Try a move",
+      "again": "Again",
+      "line": "The line"
+    }
   },
   "book": {
     "title": "Opening preparation",

@@ -10,7 +10,10 @@ import { Chess } from 'chess.js';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AskCoach } from '../components/AskCoach.js';
+import { BarButton } from '../components/ActionBar.js';
+import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
+import { BoardLayout } from '../components/BoardLayout.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Segmented } from '../components/controls/Segmented.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
@@ -197,120 +200,156 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
   })();
   const feedback = !tried && (state.outcome !== 'playing' || (critical && !auto)) ? message : null;
   useSpeak(feedback, { channel: 'feedback' });
+  const backToLine = () => {
+    setTried(null);
+    setEngineFailed(false);
+  };
+  const again = () => {
+    setState(START);
+    setRefused(0);
+    setShowSafe(false);
+  };
 
   return (
-    <main className="flex grow flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
-      <PageHeader title={t('traps.title')} />
-      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
-        <div className="w-full md:w-[min(calc(100dvh-7rem),calc(100%-24rem))] md:shrink-0">
-          <Board
-            fen={fen}
-            orientation={color}
-            turn={sideOf(chess.turn())}
-            movable={
-              tried ? (engineTurn ? undefined : triedSide) : over || auto ? undefined : color
-            }
-            dests={legalDests(chess)}
-            lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
-            check={chess.inCheck()}
-            shapes={
-              arrow && !tried
-                ? [
-                    {
-                      orig: arrow.slice(0, 2) as never,
-                      dest: arrow.slice(2, 4) as never,
-                      brush: 'green',
-                    },
-                  ]
-                : []
-            }
-            onMove={onMove}
+    <BoardLayout
+      title={t('traps.title')}
+      barLabel={text.name}
+      bar={
+        <>
+          <BarButton
+            icon={BAR_ICONS.back}
+            label={t('traps.bar.all')}
+            onClick={() => void navigate({ to: '/openings/traps', search: { side: 'set' } })}
           />
+          {!over ? (
+            <BarButton
+              icon={BAR_ICONS.hint}
+              label={t('traps.bar.safe')}
+              onClick={() => setShowSafe(true)}
+              disabled={!critical || showSafe}
+            />
+          ) : tried ? (
+            <BarButton
+              icon={BAR_ICONS.takeback}
+              tone="primary"
+              label={t('traps.bar.line')}
+              onClick={backToLine}
+            />
+          ) : (
+            <>
+              <BarButton
+                icon={BAR_ICONS.think}
+                label={t('traps.bar.another')}
+                onClick={() => setTried([])}
+              />
+              <BarButton
+                icon={BAR_ICONS.rematch}
+                tone="primary"
+                label={t('traps.bar.again')}
+                onClick={again}
+              />
+            </>
+          )}
+        </>
+      }
+      board={
+        <Board
+          fen={fen}
+          orientation={color}
+          turn={sideOf(chess.turn())}
+          movable={tried ? (engineTurn ? undefined : triedSide) : over || auto ? undefined : color}
+          dests={legalDests(chess)}
+          lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
+          check={chess.inCheck()}
+          shapes={
+            arrow && !tried
+              ? [
+                  {
+                    orig: arrow.slice(0, 2) as never,
+                    dest: arrow.slice(2, 4) as never,
+                    brush: 'green',
+                  },
+                ]
+              : []
+          }
+          onMove={onMove}
+        />
+      }
+    >
+      <h1 className={`${heading} text-2xl`}>{text.name}</h1>
+      <Segmented
+        label={t('traps.side')}
+        value={side}
+        options={SIDES.map((value) => ({ value, label: t(`traps.sides.${value}`) }))}
+        onChange={(value) =>
+          void navigate({ to: '/openings/traps', search: { id: trap.id, side: value } })
+        }
+      />
+      <p className="min-h-[1.5rem] text-sm tabular-nums">
+        {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
+      </p>
+      <p
+        aria-live="polite"
+        className={`rounded-2xl border px-4 py-3 text-sm ${
+          tried
+            ? 'border-line bg-surface'
+            : state.outcome === 'fell'
+              ? 'border-danger/40 bg-danger/10'
+              : state.outcome === 'avoided' || state.outcome === 'done'
+                ? 'border-accent/50 bg-accent/10'
+                : 'border-line bg-surface'
+        }`}
+      >
+        {message}
+      </p>
+      {critical && !showSafe && (
+        <button
+          type="button"
+          className={`${button} max-md:hidden`}
+          onClick={() => setShowSafe(true)}
+        >
+          {t('traps.showSafe')}
+        </button>
+      )}
+      {over && (
+        <section className={`${card} gap-1 text-sm`}>
+          <p>
+            <span className="font-medium">{t('traps.idea')}</span> {text.idea}
+          </p>
+          <p>
+            <span className="font-medium">{t('traps.lesson')}</span> {text.lesson}
+          </p>
+        </section>
+      )}
+      {over && (
+        <div className="flex flex-col gap-2">
+          <h2 className={`${heading} text-sm`}>{t('traps.askTitle')}</h2>
+          <AskCoach answers={answers} onAsk={(question) => ask(question, fen, history)} />
         </div>
-        <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
-          <h1 className={`${heading} text-2xl`}>{text.name}</h1>
-          <Segmented
-            label={t('traps.side')}
-            value={side}
-            options={SIDES.map((value) => ({ value, label: t(`traps.sides.${value}`) }))}
-            onChange={(value) =>
-              void navigate({ to: '/openings/traps', search: { id: trap.id, side: value } })
-            }
-          />
-          <p className="min-h-[1.5rem] text-sm tabular-nums">
-            {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
-          </p>
-          <p
-            aria-live="polite"
-            className={`rounded-2xl border px-4 py-3 text-sm ${
-              tried
-                ? 'border-line bg-surface'
-                : state.outcome === 'fell'
-                  ? 'border-danger/40 bg-danger/10'
-                  : state.outcome === 'avoided' || state.outcome === 'done'
-                    ? 'border-accent/50 bg-accent/10'
-                    : 'border-line bg-surface'
-            }`}
-          >
-            {message}
-          </p>
-          {critical && !showSafe && (
-            <button type="button" className={button} onClick={() => setShowSafe(true)}>
-              {t('traps.showSafe')}
+      )}
+      {over &&
+        (tried ? (
+          <button type="button" className={`${primaryButton} max-md:hidden`} onClick={backToLine}>
+            {t('traps.backToLine')}
+          </button>
+        ) : (
+          <div className="hidden grid-cols-2 gap-2 md:grid">
+            <button type="button" className={button} onClick={() => setTried([])}>
+              {t('traps.tryAnother')}
             </button>
-          )}
-          {over && (
-            <section className={`${card} gap-1 text-sm`}>
-              <p>
-                <span className="font-medium">{t('traps.idea')}</span> {text.idea}
-              </p>
-              <p>
-                <span className="font-medium">{t('traps.lesson')}</span> {text.lesson}
-              </p>
-            </section>
-          )}
-          {over && (
-            <div className="flex flex-col gap-2">
-              <h2 className={`${heading} text-sm`}>{t('traps.askTitle')}</h2>
-              <AskCoach answers={answers} onAsk={(question) => ask(question, fen, history)} />
-            </div>
-          )}
-          {over &&
-            (tried ? (
-              <button
-                type="button"
-                className={primaryButton}
-                onClick={() => {
-                  setTried(null);
-                  setEngineFailed(false);
-                }}
-              >
-                {t('traps.backToLine')}
-              </button>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" className={button} onClick={() => setTried([])}>
-                  {t('traps.tryAnother')}
-                </button>
-                <button
-                  type="button"
-                  className={primaryButton}
-                  onClick={() => {
-                    setState(START);
-                    setRefused(0);
-                    setShowSafe(false);
-                  }}
-                >
-                  {t('traps.again')}
-                </button>
-              </div>
-            ))}
-          <Link to="/openings/traps" search={{ side: 'set' }} className={`${button} text-center`}>
-            {t('traps.all')}
-          </Link>
-        </aside>
-      </div>
-    </main>
+            <button type="button" className={primaryButton} onClick={again}>
+              {t('traps.again')}
+            </button>
+          </div>
+        ))}
+      <Link
+        to="/openings/traps"
+        search={{ side: 'set' }}
+        className={`${button} text-center max-md:hidden`}
+      >
+        {t('traps.all')}
+      </Link>
+    </BoardLayout>
   );
 }
 
