@@ -6,7 +6,9 @@ import {
 } from '@sparring/shared';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { choice } from '../components/ui.js';
+import { Select } from '../components/controls/Select.js';
+import { Segmented } from '../components/controls/Segmented.js';
+import { eyebrow } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { ApiError } from '../players/api.js';
 import { fetchExplorer, type ExplorerSource } from './api.js';
@@ -56,53 +58,46 @@ export function ExplorerPanel({ fen, color, player, rating, onRating, prepared, 
   return (
     <section
       aria-label={t('repertoire.explorer.title')}
-      className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700"
+      className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-semibold">{t('repertoire.explorer.title')}</h2>
+        <h2 className={eyebrow}>{t('repertoire.explorer.title')}</h2>
         {source === 'lichess' && (
-          <label className="ml-auto flex items-center gap-1 text-xs text-stone-500">
+          <div className="ml-auto flex items-center gap-1.5 text-xs text-muted">
             {t('repertoire.explorer.rating')}
-            <select
+            <Select
+              size="sm"
+              label={t('repertoire.explorer.rating')}
               value={rating}
-              onChange={(event) => onRating(Number(event.target.value))}
-              className="rounded border border-stone-300 bg-transparent px-1 py-0.5 dark:border-stone-700"
-            >
-              {RATING_BUCKETS.map((bucket) => (
-                <option key={bucket} value={bucket}>
-                  {bucket === 0 ? '< 1000' : `${bucket}+`}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={RATING_BUCKETS.map((bucket) => ({
+                value: bucket,
+                label: bucket === 0 ? '< 1000' : `${bucket}+`,
+              }))}
+              onChange={onRating}
+            />
+          </div>
         )}
       </div>
-      <div className="grid grid-cols-3 gap-1" role="group">
-        {SOURCES.map((value) => (
-          <button
-            key={value}
-            type="button"
-            className={`${choice} px-1 py-1 text-xs`}
-            aria-pressed={source === value}
-            onClick={() => setSource(value)}
-          >
-            {t(`repertoire.explorer.${value}`)}
-          </button>
-        ))}
-      </div>
-      {state.kind === 'loading' && <p className="text-sm text-stone-500">…</p>}
+      <Segmented
+        label={t('repertoire.explorer.title')}
+        size="sm"
+        value={source}
+        options={SOURCES.map((value) => ({ value, label: t(`repertoire.explorer.${value}`) }))}
+        onChange={setSource}
+      />
+      {state.kind === 'loading' && <p className="text-sm text-muted">…</p>}
       {state.kind === 'error' && (
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-muted">
           {t(state.busy ? 'repertoire.explorer.busy' : 'repertoire.explorer.unavailable')}
         </p>
       )}
       {state.kind === 'ready' && state.position.opening && (
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-muted">
           {state.position.opening.eco} · {state.position.opening.name}
         </p>
       )}
       {state.kind === 'ready' && total === 0 && (
-        <p className="text-sm text-stone-500">{t('repertoire.explorer.empty')}</p>
+        <p className="text-sm text-muted">{t('repertoire.explorer.empty')}</p>
       )}
       {state.kind === 'ready' && total > 0 && (
         <ul className="flex flex-col">
@@ -117,29 +112,29 @@ export function ExplorerPanel({ fen, color, player, rating, onRating, prepared, 
                   <button
                     type="button"
                     onClick={() => onPlay(move.uci)}
-                    className="grid w-full grid-cols-[3.5rem_3rem_1fr] items-center gap-2 rounded px-1 py-1 text-left text-sm hover:bg-stone-200 dark:hover:bg-stone-800"
+                    className="grid w-full grid-cols-[3.5rem_3rem_1fr] items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-soft"
                   >
-                    <span className="font-mono">
+                    <span className="tabular-nums">
                       {san(move.san)}
                       {prepared.has(move.uci) && (
                         <span
-                          className="ml-1 text-emerald-600"
+                          className="ml-1 text-accent"
                           title={t('repertoire.explorer.inRepertoire')}
                         >
                           ✓
                         </span>
                       )}
                     </span>
-                    <span className="text-right text-xs text-stone-500">
+                    <span className="text-right text-xs text-muted">
                       {Math.round((100 * games) / total)} %
                     </span>
                     <span
-                      className="flex h-3 overflow-hidden rounded-sm border border-stone-300 dark:border-stone-600"
+                      className="flex h-3 overflow-hidden rounded-sm border border-line"
                       title={t('repertoire.explorer.games', { count: games })}
                     >
-                      <span className="bg-white" style={{ width: pct(move.white) }} />
-                      <span className="bg-stone-400" style={{ width: pct(move.draws) }} />
-                      <span className="bg-stone-800" style={{ width: pct(move.black) }} />
+                      <span className="bg-white-side" style={{ width: pct(move.white) }} />
+                      <span className="bg-draw-side" style={{ width: pct(move.draws) }} />
+                      <span className="bg-black-side" style={{ width: pct(move.black) }} />
                     </span>
                   </button>
                 </li>

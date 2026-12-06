@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { setPrefs, usePrefs } from '../prefs.js';
 
@@ -7,17 +7,41 @@ const SettingsSheet = lazy(() =>
   import('./SettingsSheet.js').then((m) => ({ default: m.SettingsSheet })),
 );
 
-export function PageHeader({ title }: { title: string }) {
+const GEAR =
+  'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1';
+const SPEAKER = 'M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13';
+const MUTED = 'M11 5 6 9H3v6h3l5 4zM16 9l6 6M22 9l-6 6';
+
+function Glyph({ path }: { path: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
+export function PageHeader({ title }: { title: ReactNode }) {
   const { t } = useTranslation();
   const { sound } = usePrefs();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const iconButton = 'rounded-md p-1 text-lg leading-none hover:bg-soft';
+  const iconButton =
+    'grid size-10 place-items-center rounded-xl text-muted hover:bg-soft hover:text-ink';
   return (
     <div className="flex items-center gap-3">
-      <Link to="/" className="font-serif text-xl font-semibold md:hidden">
+      <Link to="/" className="text-xl font-semibold md:hidden">
         Sparring
       </Link>
-      <span className="ml-auto truncate text-sm text-muted md:mr-auto md:ml-0 md:font-serif md:text-2xl md:font-medium md:text-ink">
+      <span className="ml-auto truncate text-sm text-muted md:mr-auto md:ml-0 md:text-2xl md:font-semibold md:text-ink">
         {title}
       </span>
       <button
@@ -28,7 +52,7 @@ export function PageHeader({ title }: { title: string }) {
         title={t('settings.mute')}
         onClick={() => setPrefs({ sound: !sound })}
       >
-        <span aria-hidden>{sound ? '🔊' : '🔇'}</span>
+        <Glyph path={sound ? SPEAKER : MUTED} />
       </button>
       <button
         type="button"
@@ -37,7 +61,7 @@ export function PageHeader({ title }: { title: string }) {
         title={t('settings.open')}
         onClick={() => setSettingsOpen(true)}
       >
-        <span aria-hidden>⚙️</span>
+        <Glyph path={GEAR} />
       </button>
       {settingsOpen && (
         <Suspense fallback={null}>

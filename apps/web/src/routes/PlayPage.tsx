@@ -15,6 +15,8 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { Board } from '../components/board/Board.js';
+import { ActionBar, BarButton } from '../components/ActionBar.js';
+import { BAR_ICONS } from '../components/barIcons.js';
 import { BlunderCheck } from '../components/BlunderCheck.js';
 import { ChanceTracker } from '../components/ChanceTracker.js';
 import { CoachPanel } from '../components/CoachPanel.js';
@@ -25,16 +27,20 @@ import { GameSummary } from '../components/GameSummary.js';
 import { HintPanel } from '../components/HintPanel.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
+import { MoveStrip } from '../components/MoveStrip.js';
 import { NewGameDialog } from '../components/NewGameDialog.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { PlayerBar } from '../components/PlayerBar.js';
 import { RevengePanel } from '../components/RevengePanel.js';
-import { button, primaryButton } from '../components/ui.js';
+import { Sheet } from '../components/Sheet.js';
+import { Switch } from '../components/controls/Toggle.js';
+import { button, dangerButton, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
+import { materialDiff } from '../game/material.js';
 import { clockTime, hasPlayerMove } from '../play/engineGame.js';
 import { offlineGameStatus, subscribeOutbox } from '../play/outbox.js';
 import { gameOverText } from '../play/gameOver.js';
@@ -61,8 +67,7 @@ import { useBlindfold } from '../voice/blindfold.js';
 import type { VoiceCommands } from '../voice/voiceBoard.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
-const localNote =
-  'rounded-md border border-sky-400 px-3 py-2 text-sm text-sky-900 dark:border-sky-700 dark:text-sky-200';
+const localNote = 'rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink';
 
 function opponentPgnName({ personality, rating, imitate }: GameSnapshot): string {
   if (imitate) return `${imitate.displayName} (Maia ${rating})`;
@@ -97,6 +102,7 @@ export function PlayPage() {
   const [playedFrom, setPlayedFrom] = useState<string | null>(fromFen ?? null);
   const [flipped, setFlipped] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [held, setHeld] = useState<{ fen: string; uci: string } | null>(null);
   const [hintCounter, setHintCounter] = useState(initialHints);
@@ -154,10 +160,10 @@ export function PlayPage() {
     const restoring =
       state.connection !== 'open' && !state.unreachable && !state.error && !state.starting;
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 py-4">
+      <main className="mx-auto flex w-full grow max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
         <PageHeader title={t('play.title')} />
         {restoring ? (
-          <p className="text-sm text-stone-500">{t('game.connecting')}</p>
+          <p className="text-sm text-muted">{t('game.connecting')}</p>
         ) : (
           <>
             {state.connection !== 'open' && state.unreachable && (
@@ -215,6 +221,7 @@ export function PlayPage() {
   const evalScore = topScore ? whiteScore(topScore, derived.shownTurn) : null;
   const shownResult = resultOf(gameStatus(new Chess(derived.fen)));
 
+  const material = materialDiff(derived.fen);
   const pickPromotion = (piece: PromotionPiece) => {
     if (promotion) submit(promotion.from + promotion.to + piece);
     setPromotion(null);
@@ -227,10 +234,20 @@ export function PlayPage() {
       running={state.clocks?.running === side}
       active={!over && derived.turn === side}
       lowTimeMs={lowTimeMs}
+      material={material[side]}
       onLowTime={side === color ? () => playSound('lowTime') : undefined}
     />
   );
 
+  const resign = () => {
+    if (!confirmResign) {
+      setConfirmResign(true);
+      setTimeout(() => setConfirmResign(false), 3000);
+      return;
+    }
+    setConfirmResign(false);
+    actions.resign();
+  };
   const askHint = () => setHintCounter(nextHint(hints, game.gameId, livePly));
   const canHint = hints.level < 3 && playerToMove && derived.isLive;
   const canTakeback =
@@ -263,6 +280,7 @@ export function PlayPage() {
     );
 
   // After the engine answers, the player's own last move is still the one worth reviewing.
+  const grades = Object.fromEntries(Object.values(state.reviews).map((r) => [r.ply, r.class]));
   const selectedReview = state.reviews[derived.ply] ?? state.reviews[derived.ply - 1];
   const openChance = state.opportunities.at(-1);
   const cue =
@@ -272,257 +290,360 @@ export function PlayPage() {
     openChance?.taken === null &&
     openChance.ply === state.moves.length;
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-2 px-4 py-3">
+    <main className="flex h-[calc(100dvh-5rem)] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:px-8 md:py-4">
       <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4">
-        <div className="w-full md:max-w-[min(80vh,640px)]">
-          {bar(other(orientation))}
-          <div className="flex gap-1.5">
-            {showEval && (
-              <EvalBar
-                score={evalScore}
-                result={shownResult === '*' ? undefined : shownResult}
-                orientation={orientation}
-              />
-            )}
-            <div className="relative min-w-0 flex-1">
-              <Board
-                fen={derived.fen}
-                orientation={orientation}
-                turn={derived.shownTurn}
-                movable={canMove && !checking ? color : undefined}
-                dests={derived.dests}
-                lastMove={derived.lastMove}
-                check={derived.inCheck}
-                shapes={shapes}
-                onMove={play}
-                voiceCommands={voiceCommands}
-                handsFree={!over}
-                player={color}
-                blindfold={over ? 'off' : blindfold}
-              />
-              {promotion && (
-                <PromotionDialog
-                  color={color}
-                  onPick={pickPromotion}
-                  onCancel={() => setPromotion(null)}
+      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6">
+        {/* On phones the board takes what the panel leaves, as a square that fits both ways. */}
+        <div className="flex min-h-0 shrink basis-[calc(100vw+2.5rem)] justify-center [container-type:size] md:block md:shrink-0 md:basis-auto md:w-[min(calc(100dvh-9.5rem),calc(100%-22rem))] md:[container-type:normal]">
+          <div className="w-[min(100cqw,calc(100cqh-4.5rem))] md:w-full">
+            {bar(other(orientation))}
+            <div className="flex gap-1.5">
+              {showEval && (
+                <EvalBar
+                  score={evalScore}
+                  result={shownResult === '*' ? undefined : shownResult}
+                  orientation={orientation}
                 />
               )}
+              <div className="relative min-w-0 flex-1">
+                <Board
+                  fen={derived.fen}
+                  orientation={orientation}
+                  turn={derived.shownTurn}
+                  movable={canMove && !checking ? color : undefined}
+                  dests={derived.dests}
+                  lastMove={derived.lastMove}
+                  check={derived.inCheck}
+                  shapes={shapes}
+                  onMove={play}
+                  voiceCommands={voiceCommands}
+                  handsFree={!over}
+                  player={color}
+                  blindfold={over ? 'off' : blindfold}
+                />
+                {promotion && (
+                  <PromotionDialog
+                    color={color}
+                    onPick={pickPromotion}
+                    onCancel={() => setPromotion(null)}
+                  />
+                )}
+              </div>
             </div>
+            {bar(orientation)}
           </div>
-          {bar(orientation)}
         </div>
 
-        <aside className="flex w-full flex-col gap-3 md:w-72">
-          <p
-            className="rounded-md bg-stone-200 px-3 py-2 text-sm dark:bg-stone-800"
-            aria-live="polite"
-          >
-            {!state.local && state.connection !== 'open' ? (
-              t('game.offline')
-            ) : over ? (
-              <GameOverLine over={over} color={color} />
-            ) : state.drawPending ? (
-              t('game.drawOffered')
-            ) : state.drawDeclined ? (
-              t('game.drawDeclined')
-            ) : playerToMove ? (
-              t('game.yourMove')
-            ) : (
-              t('engine.thinking')
-            )}
-          </p>
-          {state.local && (!over || device) && (
-            <p className={localNote}>
-              {!over
-                ? t('game.local.banner')
-                : sending === 'queued'
-                  ? t('game.local.sendLater')
-                  : sending === 'refused'
-                    ? t('game.local.refused')
-                    : sending === 'recorded'
-                      ? t('game.local.recorded')
-                      : t('game.local.sent')}
-            </p>
-          )}
-          {checking && (
-            <BlunderCheck
-              key={checking.fen + checking.uci}
-              fen={checking.fen}
-              uci={checking.uci}
-              onPlay={() => {
-                setHeld(null);
-                actions.move(checking.uci);
-              }}
-              onCancel={() => setHeld(null)}
-            />
-          )}
-          {cue && (
-            <p className="rounded-md border border-amber-400 px-3 py-2 text-sm text-amber-800 dark:border-amber-600 dark:text-amber-300">
-              {t('chances.cue')}
-            </p>
-          )}
-          {state.revenge?.target && (
-            <RevengePanel
-              revenge={state.revenge}
-              over={!!over}
-              startFen={game.startFen}
-              moves={state.moves}
-              onJump={() =>
-                actions.start(
-                  toRevengeJump(
-                    game,
-                    revengePickOf(state.revenge!.target!),
-                    settings.opportunityLevel,
-                    coach,
-                  ),
-                )
-              }
-              onThink={(start, help) => {
-                if (help) actions.revengeHelp();
-                setRoutine({ ...start, source: help ? 'revenge' : 'repeat' });
-              }}
-            />
-          )}
-          {state.standIn && !over && (
-            <p className="rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-600 dark:border-stone-700 dark:text-stone-300">
-              {t('play.standIn')}
-            </p>
-          )}
-          {errorText && (
-            <p role="alert" className="text-sm text-red-600">
-              {errorText}
-            </p>
-          )}
-
-          {!over && (
-            <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
-          )}
-          {over && (
-            <GameSummary
-              reviews={Object.values(state.reviews)}
-              result={gameOverText(t, over, color)}
-            />
-          )}
-          {over && game.opportunity !== 'off' && (
-            <ChanceTracker
-              chances={state.opportunities}
-              startFen={game.startFen}
-              moves={state.moves}
-              onPlayFrom={(fen) => {
-                setSettings(playFrom(settings, fen));
-                setPlayedFrom(fen);
-                setDialogOpen(true);
-              }}
-              onThink={(start) => setRoutine({ ...start, source: 'chance' })}
-            />
-          )}
-          {over && hints.used > 0 && (
-            <p className="text-sm text-stone-500">{t('hints.used', { count: hints.used })}</p>
-          )}
-
-          {selectedReview && (
-            <Suggestions
-              key={selectedReview.ply}
-              suggestions={selectedReview.suggestions}
-              played={state.moves[selectedReview.ply - 1]!}
-              className="rounded-md border border-stone-300 px-3 py-2 text-sm dark:border-stone-700"
-            />
-          )}
-          <CoachPanel
-            level={coach.level}
-            comments={state.comments}
-            drafts={state.drafts}
-            moves={derived.moves}
-            startFen={game.startFen}
-            ply={derived.ply}
-            onAsk={actions.ask}
-            askDisabled={state.local || state.connection !== 'open'}
-          />
-
-          <MoveList
+        <aside className="flex w-full flex-1 flex-col gap-2 md:min-h-0 md:min-w-0">
+          <MoveStrip
             moves={derived.moves}
             ply={derived.ply}
             onSelect={navigate}
-            grades={Object.fromEntries(Object.values(state.reviews).map((r) => [r.ply, r.class]))}
+            grades={grades}
+            className="md:hidden"
           />
-          <MoveNavigation ply={derived.ply} last={derived.moves.length} onNavigate={navigate} />
+          <div className="flex h-20 grow flex-col gap-3 overflow-y-auto overscroll-contain md:h-auto md:min-h-0 md:flex-1">
+            <p
+              className="text-lg font-semibold tracking-tight text-ink md:text-xl"
+              aria-live="polite"
+            >
+              {!state.local && state.connection !== 'open' ? (
+                t('game.offline')
+              ) : over ? (
+                <GameOverLine over={over} color={color} />
+              ) : state.drawPending ? (
+                t('game.drawOffered')
+              ) : state.drawDeclined ? (
+                t('game.drawDeclined')
+              ) : playerToMove ? (
+                t('game.yourMove')
+              ) : (
+                t('engine.thinking')
+              )}
+            </p>
+            {state.local && (!over || device) && (
+              <p className={localNote}>
+                {!over
+                  ? t('game.local.banner')
+                  : sending === 'queued'
+                    ? t('game.local.sendLater')
+                    : sending === 'refused'
+                      ? t('game.local.refused')
+                      : sending === 'recorded'
+                        ? t('game.local.recorded')
+                        : t('game.local.sent')}
+              </p>
+            )}
+            {checking && (
+              <BlunderCheck
+                key={checking.fen + checking.uci}
+                fen={checking.fen}
+                uci={checking.uci}
+                onPlay={() => {
+                  setHeld(null);
+                  actions.move(checking.uci);
+                }}
+                onCancel={() => setHeld(null)}
+              />
+            )}
+            {cue && (
+              <p className="rounded-xl bg-warn px-3 py-2 text-sm text-warn-ink">
+                {t('chances.cue')}
+              </p>
+            )}
+            {state.revenge?.target && (
+              <RevengePanel
+                revenge={state.revenge}
+                over={!!over}
+                startFen={game.startFen}
+                moves={state.moves}
+                onJump={() =>
+                  actions.start(
+                    toRevengeJump(
+                      game,
+                      revengePickOf(state.revenge!.target!),
+                      settings.opportunityLevel,
+                      coach,
+                    ),
+                  )
+                }
+                onThink={(start, help) => {
+                  if (help) actions.revengeHelp();
+                  setRoutine({ ...start, source: help ? 'revenge' : 'repeat' });
+                }}
+              />
+            )}
+            {state.standIn && !over && (
+              <p className="rounded-xl border border-line px-3 py-2 text-sm text-muted">
+                {t('play.standIn')}
+              </p>
+            )}
+            {errorText && (
+              <p role="alert" className="text-sm text-danger">
+                {errorText}
+              </p>
+            )}
 
-          {over ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" className={primaryButton} onClick={() => start(settings)}>
-                {t('game.rematch')}
-              </button>
-              <button type="button" className={button} onClick={() => setDialogOpen(true)}>
-                {t('play.newGame')}
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-2 [&>button]:px-1">
-              {settings.takebacks && (
+            {!over && (
+              <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
+            )}
+            {over && (
+              <GameSummary
+                reviews={Object.values(state.reviews)}
+                result={gameOverText(t, over, color)}
+              />
+            )}
+            {over && game.opportunity !== 'off' && (
+              <ChanceTracker
+                chances={state.opportunities}
+                startFen={game.startFen}
+                moves={state.moves}
+                onPlayFrom={(fen) => {
+                  setSettings(playFrom(settings, fen));
+                  setPlayedFrom(fen);
+                  setDialogOpen(true);
+                }}
+                onThink={(start) => setRoutine({ ...start, source: 'chance' })}
+              />
+            )}
+            {over && hints.used > 0 && (
+              <p className="text-sm text-muted">{t('hints.used', { count: hints.used })}</p>
+            )}
+
+            {selectedReview && (
+              <Suggestions
+                key={selectedReview.ply}
+                suggestions={selectedReview.suggestions}
+                played={state.moves[selectedReview.ply - 1]!}
+                className="rounded-xl border border-line px-3 py-2 text-sm"
+              />
+            )}
+            <CoachPanel
+              level={coach.level}
+              comments={state.comments}
+              drafts={state.drafts}
+              moves={derived.moves}
+              startFen={game.startFen}
+              ply={derived.ply}
+              onAsk={actions.ask}
+              askDisabled={state.local || state.connection !== 'open'}
+            />
+
+            <section
+              aria-label={t('play.moves')}
+              className={`flex-col gap-2 rounded-2xl border border-line bg-surface p-3 md:flex md:min-h-44 md:flex-1 ${over ? 'flex' : 'hidden'}`}
+            >
+              <MoveList
+                moves={derived.moves}
+                ply={derived.ply}
+                onSelect={navigate}
+                grades={grades}
+                className="md:min-h-0 md:flex-1"
+              />
+              <div className="hidden md:block">
+                <MoveNavigation
+                  ply={derived.ply}
+                  last={derived.moves.length}
+                  onNavigate={navigate}
+                />
+              </div>
+            </section>
+
+            {over ? (
+              <div className="hidden grid-cols-2 gap-2 md:grid">
+                <button type="button" className={primaryButton} onClick={() => start(settings)}>
+                  {t('game.rematch')}
+                </button>
+                <button type="button" className={button} onClick={() => setDialogOpen(true)}>
+                  {t('play.newGame')}
+                </button>
+              </div>
+            ) : (
+              <div className="hidden grid-cols-3 gap-2 md:grid [&>button]:px-1">
+                {settings.takebacks && (
+                  <button
+                    type="button"
+                    className={button}
+                    onClick={actions.takeback}
+                    disabled={!canTakeback}
+                  >
+                    {t('play.takeback')}
+                  </button>
+                )}
                 <button
                   type="button"
                   className={button}
-                  onClick={actions.takeback}
-                  disabled={!canTakeback}
+                  onClick={actions.offerDraw}
+                  disabled={state.drawPending || gamePlies < 2}
                 >
-                  {t('play.takeback')}
+                  {t('game.offerDraw')}
+                </button>
+                <button
+                  type="button"
+                  className={`${dangerButton} ${confirmResign ? 'border-danger' : ''}`}
+                  onClick={resign}
+                >
+                  {confirmResign ? t('game.confirmResign') : t('game.resign')}
+                </button>
+              </div>
+            )}
+
+            <div className="hidden grid-cols-3 gap-2 md:grid [&>button]:px-2 [&>button]:text-xs">
+              {!over && (
+                <button type="button" className={button} onClick={askHint} disabled={!canHint}>
+                  {hints.level === 0 ? t('hints.button') : t('hints.more')}
                 </button>
               )}
-              <button
-                type="button"
-                className={button}
-                onClick={actions.offerDraw}
-                disabled={state.drawPending || gamePlies < 2}
-              >
-                {t('game.offerDraw')}
+              {!over && (
+                <button
+                  type="button"
+                  className={button}
+                  aria-pressed={prefs.evalBar}
+                  onClick={() => setPrefs({ evalBar: !prefs.evalBar })}
+                >
+                  {prefs.evalBar ? t('play.hideEval') : t('play.showEval')}
+                </button>
+              )}
+              <button type="button" className={button} onClick={flip}>
+                {t('play.flip')}
               </button>
-              <button
-                type="button"
-                className={`${button} ${confirmResign ? 'border-red-600 text-red-600' : ''}`}
-                onClick={() => {
-                  if (!confirmResign) {
-                    setConfirmResign(true);
-                    setTimeout(() => setConfirmResign(false), 3000);
-                    return;
-                  }
-                  setConfirmResign(false);
-                  actions.resign();
-                }}
-              >
-                {confirmResign ? t('game.confirmResign') : t('game.resign')}
-              </button>
+              {!over && (
+                <button type="button" className={button} onClick={() => setDialogOpen(true)}>
+                  {t('play.newGame')}
+                </button>
+              )}
+              <PgnButtons pgn={pgn} disabled={derived.moves.length === 0} />
             </div>
-          )}
+          </div>
 
+          <ActionBar label={t('play.options')} mic>
+            {over ? (
+              <>
+                <BarButton
+                  tone="primary"
+                  icon={BAR_ICONS.rematch}
+                  label={t('game.rematch')}
+                  onClick={() => start(settings)}
+                />
+                <BarButton
+                  icon={BAR_ICONS.newGame}
+                  label={t('play.newGame')}
+                  onClick={() => setDialogOpen(true)}
+                />
+                <BarButton icon={BAR_ICONS.flip} label={t('play.bar.flip')} onClick={flip} />
+              </>
+            ) : (
+              <>
+                <BarButton
+                  icon={BAR_ICONS.hint}
+                  label={hints.level === 0 ? t('hints.button') : t('hints.more')}
+                  onClick={askHint}
+                  disabled={!canHint}
+                />
+                {settings.takebacks && (
+                  <BarButton
+                    icon={BAR_ICONS.takeback}
+                    label={t('play.bar.takeback')}
+                    onClick={actions.takeback}
+                    disabled={!canTakeback}
+                  />
+                )}
+                <BarButton
+                  glyph
+                  icon="½"
+                  label={t('play.bar.draw')}
+                  onClick={actions.offerDraw}
+                  disabled={state.drawPending || gamePlies < 2}
+                />
+                <BarButton
+                  tone="danger"
+                  icon={BAR_ICONS.resign}
+                  label={confirmResign ? t('play.bar.confirm') : t('play.bar.resign')}
+                  pressed={confirmResign}
+                  onClick={resign}
+                />
+              </>
+            )}
+            <BarButton
+              icon={BAR_ICONS.more}
+              label={t('play.bar.more')}
+              onClick={() => setMoreOpen(true)}
+            />
+          </ActionBar>
+        </aside>
+      </div>
+
+      {moreOpen && (
+        <Sheet title={t('play.options')} onClose={() => setMoreOpen(false)}>
+          {!over && (
+            <Switch
+              label={t('play.evaluation')}
+              checked={prefs.evalBar}
+              onChange={(evalBar) => setPrefs({ evalBar })}
+            />
+          )}
           <div className="grid grid-cols-2 gap-2">
             {!over && (
-              <button type="button" className={button} onClick={askHint} disabled={!canHint}>
-                {hints.level === 0 ? t('hints.button') : t('hints.more')}
+              <button type="button" className={button} onClick={flip}>
+                {t('play.flip')}
               </button>
             )}
             {!over && (
               <button
                 type="button"
                 className={button}
-                aria-pressed={prefs.evalBar}
-                onClick={() => setPrefs({ evalBar: !prefs.evalBar })}
+                onClick={() => {
+                  setMoreOpen(false);
+                  setDialogOpen(true);
+                }}
               >
-                {prefs.evalBar ? t('play.hideEval') : t('play.showEval')}
-              </button>
-            )}
-            <button type="button" className={button} onClick={flip}>
-              {t('play.flip')}
-            </button>
-            {!over && (
-              <button type="button" className={button} onClick={() => setDialogOpen(true)}>
                 {t('play.newGame')}
               </button>
             )}
             <PgnButtons pgn={pgn} disabled={derived.moves.length === 0} />
           </div>
-        </aside>
-      </div>
+        </Sheet>
+      )}
 
       {dialogOpen && (
         <NewGameDialog

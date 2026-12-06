@@ -1,5 +1,15 @@
 import { formatClock } from '@sparring/shared';
 import { useEffect, useRef, useState } from 'react';
+import type { MaterialPiece, SideMaterial } from '../game/material.js';
+
+// U+FE0E keeps phones from drawing the pawn as an emoji.
+const GLYPHS: Record<MaterialPiece, string> = {
+  q: '\u265B\uFE0E',
+  r: '\u265C\uFE0E',
+  b: '\u265D\uFE0E',
+  n: '\u265E\uFE0E',
+  p: '\u265F\uFE0E',
+};
 
 interface Props {
   name: string;
@@ -8,6 +18,7 @@ interface Props {
   running: boolean;
   active: boolean;
   lowTimeMs: number;
+  material?: SideMaterial;
   /** Called once each time the running clock drops under `lowTimeMs`. */
   onLowTime?: () => void;
 }
@@ -24,7 +35,15 @@ function useNow(enabled: boolean) {
   return now;
 }
 
-export function PlayerBar({ name, timeAt, running, active, lowTimeMs, onLowTime }: Props) {
+export function PlayerBar({
+  name,
+  timeAt,
+  running,
+  active,
+  lowTimeMs,
+  material,
+  onLowTime,
+}: Props) {
   const now = useNow(running);
   const time = timeAt?.(now);
   const low = time !== undefined && time < lowTimeMs;
@@ -36,19 +55,29 @@ export function PlayerBar({ name, timeAt, running, active, lowTimeMs, onLowTime 
   }, [low, running, onLowTime]);
 
   return (
-    <div className="flex items-center justify-between gap-2 py-1">
-      <span className={`truncate text-sm ${active ? 'font-semibold' : 'text-stone-500'}`}>
+    <div className="flex h-9 items-center gap-2">
+      <span className={`truncate text-sm font-semibold ${active ? 'text-ink' : 'text-muted'}`}>
         {name}
       </span>
+      {material && material.extra.length > 0 && (
+        <span className="flex min-w-0 items-baseline truncate text-sm leading-none text-muted">
+          <span aria-hidden className="text-lg tracking-[-0.1em]">
+            {material.extra.map((p) => GLYPHS[p]).join('')}
+          </span>
+          {material.lead > 0 && (
+            <span className="ml-1.5 text-xs font-semibold tabular-nums">+{material.lead}</span>
+          )}
+        </span>
+      )}
       {time !== undefined && (
         <span
           role="timer"
-          className={`rounded px-2 py-0.5 font-mono text-lg tabular-nums ${
+          className={`ml-auto rounded-lg border px-2 py-0.5 text-base font-semibold tabular-nums ${
             running
               ? low
-                ? 'bg-red-600 text-white'
-                : 'bg-stone-900 text-stone-50 dark:bg-stone-100 dark:text-stone-900'
-              : 'bg-stone-200 text-stone-600 dark:bg-stone-800 dark:text-stone-400'
+                ? 'border-danger bg-danger text-white'
+                : 'border-accent bg-accent text-accent-ink'
+              : 'border-line bg-surface text-muted'
           }`}
         >
           {formatClock(time)}

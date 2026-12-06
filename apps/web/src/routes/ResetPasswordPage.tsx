@@ -7,7 +7,7 @@ import { errorKey, LINK_ERRORS } from '../account/account.js';
 import { resetPassword } from '../account/api.js';
 import { ACCOUNT_KEY } from '../account/useAccount.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { field, primaryButton } from '../components/ui.js';
+import { card, field, heading, primaryButton } from '../components/ui.js';
 
 export function ResetPasswordPage() {
   const { t } = useTranslation();
@@ -30,46 +30,50 @@ export function ResetPasswordPage() {
       : null;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 py-4">
+    <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('account.title')} />
-      <h1 className="text-xl font-bold">{t('account.resetTitle')}</h1>
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (token) reset.mutate();
-        }}
-      >
-        <label className="text-sm font-semibold" htmlFor={`${id}-password`}>
-          {t('account.newPassword')}
-        </label>
-        <input
-          id={`${id}-password`}
-          type="password"
-          required
-          minLength={PASSWORD_MIN}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          autoComplete="new-password"
-          aria-describedby={`${id}-help`}
-          className={field}
-        />
-        <p id={`${id}-help`} className="text-sm text-stone-500" role={error ? 'alert' : undefined}>
-          {error ? (
-            <span className="text-red-600 dark:text-red-400">{t(error)}</span>
-          ) : (
-            t('account.passwordHelp', { count: PASSWORD_MIN })
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
+        <h1 className={`${heading} text-2xl md:text-3xl`}>{t('account.resetTitle')}</h1>
+        <div className="flex flex-col gap-3">
+          <form
+            className={`${card} p-5`}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (token) reset.mutate();
+            }}
+          >
+            <label className="text-sm font-semibold" htmlFor={`${id}-password`}>
+              {t('account.newPassword')}
+            </label>
+            <input
+              id={`${id}-password`}
+              type="password"
+              required
+              minLength={PASSWORD_MIN}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="new-password"
+              aria-describedby={`${id}-help`}
+              className={field}
+            />
+            <p id={`${id}-help`} className="text-sm text-muted" role={error ? 'alert' : undefined}>
+              {error ? (
+                <span className="text-danger">{t(error)}</span>
+              ) : (
+                t('account.passwordHelp', { count: PASSWORD_MIN })
+              )}
+            </p>
+            <button type="submit" className={primaryButton} disabled={!token || reset.isPending}>
+              {reset.isPending ? t('account.sending') : t('account.resetSubmit')}
+            </button>
+          </form>
+          {error && (
+            <Link to="/account" className="self-center text-sm underline underline-offset-4">
+              {t('account.resetAgain')}
+            </Link>
           )}
-        </p>
-        <button type="submit" className={primaryButton} disabled={!token || reset.isPending}>
-          {reset.isPending ? t('account.sending') : t('account.resetSubmit')}
-        </button>
-      </form>
-      {error && (
-        <Link to="/account" className="self-center text-sm underline underline-offset-4">
-          {t('account.resetAgain')}
-        </Link>
-      )}
+        </div>
+      </div>
     </main>
   );
 }

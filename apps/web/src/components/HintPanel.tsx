@@ -23,7 +23,7 @@ export function HintPanel({ level, hint, used }: Props) {
   if (level === 0) return null;
   return (
     <div
-      className="flex flex-col gap-1 rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-sm dark:border-amber-700 dark:bg-amber-950"
+      className="flex flex-col gap-1 rounded-2xl bg-warn px-4 py-3 text-sm text-warn-ink"
       aria-live="polite"
     >
       {hint ? (
@@ -33,9 +33,9 @@ export function HintPanel({ level, hint, used }: Props) {
           {level >= 3 && <p className="font-semibold">{lines[2]}</p>}
         </>
       ) : (
-        <p className="text-stone-500">{t('hints.thinking')}</p>
+        <p className="text-muted">{t('hints.thinking')}</p>
       )}
-      <p className="text-xs text-stone-500">{t('hints.used', { count: used })}</p>
+      <p className="text-xs text-muted">{t('hints.used', { count: used })}</p>
     </div>
   );
 }

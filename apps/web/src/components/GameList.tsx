@@ -4,12 +4,12 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { outcomeOf, type Outcome } from '../games/outcome.js';
 import { fetchGames, GAMES_PAGE } from '../players/api.js';
-import { button } from './ui.js';
+import { button, card, heading } from './ui.js';
 
 const OUTCOME_STYLE: Record<Outcome, string> = {
-  win: 'bg-emerald-600 text-white',
-  loss: 'bg-red-600 text-white',
-  draw: 'bg-stone-400 text-white dark:bg-stone-600',
+  win: 'bg-accent text-accent-ink',
+  loss: 'bg-danger text-surface',
+  draw: 'bg-line text-ink',
 };
 
 export function GameList({ username, refreshKey }: { username: string; refreshKey: number }) {
@@ -23,14 +23,14 @@ export function GameList({ username, refreshKey }: { username: string; refreshKe
   const list = games.data?.pages.flat() ?? [];
 
   return (
-    <section aria-labelledby="games-title" className="flex flex-col gap-2">
-      <h2 id="games-title" className="font-semibold">
+    <section aria-labelledby="games-title" className={card}>
+      <h2 id="games-title" className={heading}>
         {t('games.title')}
       </h2>
       {games.isSuccess && list.length === 0 && (
-        <p className="text-sm text-stone-500">{t('games.empty')}</p>
+        <p className="text-sm text-muted">{t('games.empty')}</p>
       )}
-      <ul className="flex flex-col divide-y divide-stone-200 dark:divide-stone-800">
+      <ul className="-mx-2 flex flex-col divide-y divide-line">
         {list.map((game) => (
           <li key={game.id}>
             <GameRow game={game} />
@@ -63,11 +63,11 @@ function GameRow({ game }: { game: GameListItem }) {
     <Link
       to="/games/$id"
       params={{ id: game.id }}
-      className="flex items-center gap-3 py-2 hover:bg-stone-100 dark:hover:bg-stone-900"
+      className="flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-soft"
     >
       <abbr
         title={t(`games.${outcome}`)}
-        className={`flex size-7 shrink-0 items-center justify-center rounded text-xs font-bold no-underline ${OUTCOME_STYLE[outcome]}`}
+        className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold no-underline ${OUTCOME_STYLE[outcome]}`}
       >
         {t(`games.${outcome}`).charAt(0)}
       </abbr>
@@ -75,10 +75,10 @@ function GameRow({ game }: { game: GameListItem }) {
         <p className="truncate text-sm font-medium">
           {t('games.vs', { opponent: game[opponentColor] })}
           {opponentRating !== null && (
-            <span className="font-normal text-stone-500"> ({opponentRating})</span>
+            <span className="font-normal text-muted"> ({opponentRating})</span>
           )}
         </p>
-        <p className="truncate text-xs text-stone-500">
+        <p className="truncate text-xs text-muted">
           {new Date(game.playedAt).toLocaleDateString(i18n.language, { dateStyle: 'medium' })}
           {game.timeClass && ` · ${t(`timeClasses.${game.timeClass}`)}`}
           {game.openingName && ` · ${game.openingName}`}
@@ -92,10 +92,10 @@ function GameRow({ game }: { game: GameListItem }) {
                 {t('games.accuracy', { value: Math.round(accuracy) })}
               </p>
             )}
-            <p className="text-stone-500">{t('games.mistakes', { count: game.mistakes })}</p>
+            <p className="text-muted">{t('games.mistakes', { count: game.mistakes })}</p>
           </>
         ) : (
-          <p className="text-stone-500">{t(`games.status.${game.analysisStatus}`)}</p>
+          <p className="text-muted">{t(`games.status.${game.analysisStatus}`)}</p>
         )}
       </div>
     </Link>

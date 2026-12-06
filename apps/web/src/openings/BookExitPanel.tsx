@@ -45,7 +45,7 @@ export function BookExitPanel({ gameId, username }: { gameId: string; username: 
   return (
     <section
       aria-labelledby="book-title"
-      className="flex flex-col gap-2 rounded-md border border-stone-300 px-3 py-2 dark:border-stone-700"
+      className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
     >
       <h2 id="book-title" className="text-sm font-semibold">
         {t('book.title')}
@@ -56,7 +56,7 @@ export function BookExitPanel({ gameId, username }: { gameId: string; username: 
           : t(`book.${exit.kind}`, { move: label(exit.played), prepared })}
       </p>
       {exit.played && theory && (
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-muted">
           {theory.games === 0 || theory.share < RARE_SHARE
             ? t('book.rare', { move: label(exit.played) })
             : t('book.theory', {
@@ -67,7 +67,7 @@ export function BookExitPanel({ gameId, username }: { gameId: string; username: 
       )}
       {exit.kind === 'you' &&
         (drill.isSuccess ? (
-          <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+          <p role="status" className="text-sm text-soft-ink">
             {t('book.drilled')}
           </p>
         ) : (
@@ -81,7 +81,7 @@ export function BookExitPanel({ gameId, username }: { gameId: string; username: 
           </button>
         ))}
       {drill.isError && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger">
           {t('book.drillFailed')}
         </p>
       )}

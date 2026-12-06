@@ -24,7 +24,7 @@ export function PreviewBoard({ shown, orientation }: { shown: Shown; orientation
     <div
       aria-hidden="true"
       style={{ ...style, width: SIZE }}
-      className="pointer-events-none fixed z-50 flex flex-col gap-1 rounded-md border border-stone-300 bg-stone-50 p-1 shadow-lg dark:border-stone-700 dark:bg-stone-900"
+      className="pointer-events-none fixed z-50 flex flex-col gap-1 rounded-md border border-line bg-surface p-1 shadow-lg"
     >
       <Board
         fen={move.fenAfter}
@@ -36,9 +36,7 @@ export function PreviewBoard({ shown, orientation }: { shown: Shown; orientation
         onMove={() => {}}
       />
       {shown.touch && (
-        <p className="px-1 text-center text-xs text-stone-600 dark:text-stone-300">
-          {t('review.preview.tapAgain')}
-        </p>
+        <p className="px-1 text-center text-xs text-muted">{t('review.preview.tapAgain')}</p>
       )}
     </div>
   );

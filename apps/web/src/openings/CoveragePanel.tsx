@@ -1,6 +1,6 @@
 import type { Coverage, CoverageGap } from '@sparring/shared';
 import { useTranslation } from 'react-i18next';
-import { button } from '../components/ui.js';
+import { button, eyebrow } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { gapLine, lineText, walkLine } from './tree.js';
 
@@ -37,10 +37,10 @@ export function CoveragePanel({ state, gaps, onCheck, onPrepare }: Props) {
   return (
     <section
       aria-label={t('repertoire.coverage.title')}
-      className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700"
+      className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
     >
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-semibold">{t('repertoire.coverage.title')}</h2>
+        <h2 className={eyebrow}>{t('repertoire.coverage.title')}</h2>
         <button
           type="button"
           className={`${button} ml-auto py-1 text-xs`}
@@ -51,10 +51,10 @@ export function CoveragePanel({ state, gaps, onCheck, onPrepare }: Props) {
         </button>
       </div>
       {state.kind === 'loading' && (
-        <p className="text-sm text-stone-500">{t('repertoire.coverage.checking')}</p>
+        <p className="text-sm text-muted">{t('repertoire.coverage.checking')}</p>
       )}
       {state.kind === 'error' && (
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-muted">
           {t(state.busy ? 'repertoire.explorer.busy' : 'repertoire.coverage.failed')}
         </p>
       )}
@@ -64,7 +64,7 @@ export function CoveragePanel({ state, gaps, onCheck, onPrepare }: Props) {
             {t('repertoire.coverage.covered', { percent: percent(state.coverage.covered) })}
           </p>
           {gaps.length === 0 ? (
-            <p className="text-sm text-stone-500">{t('repertoire.coverage.none')}</p>
+            <p className="text-sm text-muted">{t('repertoire.coverage.none')}</p>
           ) : (
             <ul className="flex flex-col gap-1">
               {gaps.map((gap) => (
@@ -74,7 +74,7 @@ export function CoveragePanel({ state, gaps, onCheck, onPrepare }: Props) {
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block">{describe(gap)}</span>
-                    <span className="text-xs text-stone-500">
+                    <span className="text-xs text-muted">
                       {t('repertoire.coverage.share', { percent: percent(gap.share) })}
                     </span>
                   </span>

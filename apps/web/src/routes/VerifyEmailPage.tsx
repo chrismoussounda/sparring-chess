@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { verifyEmail } from '../account/api.js';
 import { ACCOUNT_KEY } from '../account/useAccount.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { primaryButton } from '../components/ui.js';
+import { card, heading, primaryButton } from '../components/ui.js';
 
 export function VerifyEmailPage() {
   const { t } = useTranslation();
@@ -26,20 +26,24 @@ export function VerifyEmailPage() {
   const failed = !token || verify.isError;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 py-4">
+    <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('account.title')} />
-      <h1 className="text-xl font-bold">{t('account.verifyTitle')}</h1>
-      <p role={failed ? 'alert' : 'status'}>
-        {failed
-          ? t('account.errors.linkExpired')
-          : verify.isSuccess
-            ? t('account.verifyDone')
-            : t('account.verifying')}
-      </p>
-      {failed && <p className="text-sm text-stone-500">{t('account.verifyAgain')}</p>}
-      <Link to="/account" className={`${primaryButton} text-center`}>
-        {t('account.open')}
-      </Link>
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
+        <h1 className={`${heading} text-2xl md:text-3xl`}>{t('account.verifyTitle')}</h1>
+        <section className={`${card} p-5`}>
+          <p role={failed ? 'alert' : 'status'} className={failed ? 'text-danger' : undefined}>
+            {failed
+              ? t('account.errors.linkExpired')
+              : verify.isSuccess
+                ? t('account.verifyDone')
+                : t('account.verifying')}
+          </p>
+          {failed && <p className="text-sm text-muted">{t('account.verifyAgain')}</p>}
+          <Link to="/account" className={`${primaryButton} text-center`}>
+            {t('account.open')}
+          </Link>
+        </section>
+      </div>
     </main>
   );
 }

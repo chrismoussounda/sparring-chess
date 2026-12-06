@@ -80,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <Link
           to="/"
-          className={`hidden pb-4 font-serif text-2xl font-semibold text-ink md:block ${rail ? '' : 'px-3'}`}
+          className={`hidden pb-4 text-2xl font-semibold text-ink md:block ${rail ? '' : 'px-3'}`}
         >
           {rail ? 'S' : 'Sparring'}
         </Link>
@@ -128,7 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
-      <div className="min-w-0 flex-1 pb-20 md:pb-0">{children}</div>
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col pb-20 md:pb-0">{children}</div>
     </div>
   );
 }

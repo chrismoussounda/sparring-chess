@@ -19,7 +19,7 @@ export function ChanceTracker({ chances, startFen, moves, onPlayFrom, onThink }:
   const { t } = useTranslation();
   const san = useSan();
   if (chances.length === 0) {
-    return <p className="text-sm text-stone-500">{t('chances.none')}</p>;
+    return <p className="text-sm text-muted">{t('chances.none')}</p>;
   }
   const taken = chances.filter((c) => c.taken).length;
   const themes = new Map<string, { offered: number; taken: number }>();
@@ -31,7 +31,7 @@ export function ChanceTracker({ chances, startFen, moves, onPlayFrom, onThink }:
   }
   const missed = chances.filter((c) => c.taken === false);
   return (
-    <div className="flex flex-col gap-1 rounded-md bg-stone-200 px-3 py-2 text-sm dark:bg-stone-800">
+    <div className="flex flex-col gap-1 rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink">
       <p className="font-semibold">{t('chances.total', { count: chances.length, taken })}</p>
       <p>
         {[...themes]
@@ -40,7 +40,7 @@ export function ChanceTracker({ chances, startFen, moves, onPlayFrom, onThink }:
       </p>
       {missed.map((c) => (
         <div key={c.ply} className="flex flex-col gap-1">
-          <p className="text-stone-600 dark:text-stone-400">
+          <p className="text-muted">
             {t('chances.missed', { move: san(c.move), reply: san(c.reply) })}
           </p>
           <div className="grid grid-cols-2 gap-2">

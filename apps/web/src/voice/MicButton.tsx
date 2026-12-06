@@ -1,8 +1,10 @@
 import { pickLanguage, type Language } from '@sparring/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Drawer } from 'vaul';
-import { button, primaryButton } from '../components/ui.js';
+import { Sheet } from '../components/Sheet.js';
+import { useDesktop } from '../components/useMedia.js';
+import { button, dangerButton, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { getPrefs, setPrefs, usePrefs } from '../prefs.js';
 import { activeAsker, setListeningForQuestion, setQuestionListener, type Ask } from './asker.js';
@@ -28,7 +30,8 @@ import {
 } from './recognition.js';
 import { playTone } from './tones.js';
 import { repeatSpeech, speak, stopSpeaking, useSpeaking } from './useSpeech.js';
-import { activeVoiceBoard, useActiveVoiceBoard } from './voiceBoard.js';
+import { useMicSlot } from './micSlot.js';
+import { activeVoiceBoard, useActiveVoiceBoard, useVoiceInModal } from './voiceBoard.js';
 
 const recognizer = recognitionCtor();
 
@@ -67,6 +70,10 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
   const lang = pickLanguage([i18n.language]);
   const prefs = usePrefs();
   const board = useActiveVoiceBoard();
+  const slot = useMicSlot();
+  const desktop = useDesktop();
+  const inModal = useVoiceInModal();
+  const dock = desktop || inModal ? null : slot;
   const san = useSan();
   const [listening, setListening] = useState<Session | null>(null);
   const [paused, setPaused] = useState(false);
@@ -389,16 +396,67 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
 
   if (!prefs.mic) return null;
 
+  const micButton = (
+    <button
+      ref={micRef}
+      type="button"
+      aria-label={
+        handsFree && paused
+          ? t('voice.mic.resumeHandsFree')
+          : handsFreeTurn
+            ? t('voice.mic.pauseHandsFree')
+            : moveListening
+              ? t('voice.mic.stopListening')
+              : t('voice.mic.say')
+      }
+      aria-pressed={moveListening}
+      // Not `disabled`: that would drop a keyboard player's focus after each move.
+      aria-disabled={!usable}
+      onClick={() => {
+        if (usable) tap();
+      }}
+      className={`relative flex items-center justify-center rounded-full bg-ink text-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:opacity-40 aria-pressed:bg-danger aria-pressed:text-white ${dock ? 'size-11' : 'size-14 shadow-lg'}`}
+    >
+      {moveListening && (
+        <span
+          aria-hidden
+          className="absolute inset-0 animate-ping rounded-full bg-danger/40 motion-reduce:hidden"
+        />
+      )}
+      <svg
+        aria-hidden
+        viewBox="0 0 24 24"
+        className="size-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect x="9" y="3" width="6" height="11" rx="3" />
+        <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+      </svg>
+    </button>
+  );
+
   return (
     <>
-      {board && <div aria-hidden className="h-20 md:hidden" />}
-      <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 md:bottom-4 z-45 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2">
+      {dock &&
+        createPortal(
+          // Holds the bar's layout still until the board first lets the player move.
+          board ? micButton : <span aria-hidden className="block size-11" />,
+          dock,
+        )}
+      {board && !dock && <div aria-hidden className="h-20 md:hidden" />}
+      <div
+        className={`fixed left-4 z-45 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 md:bottom-4 ${dock ? 'bottom-[calc(8.75rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'}`}
+      >
         <div aria-live="polite" className="contents">
           {shownChoices && (
             <div
               role="group"
               aria-label={t('voice.mic.which')}
-              className="flex w-80 max-w-full flex-col gap-2 rounded-lg border border-stone-300 bg-stone-50 p-3 shadow-lg dark:border-stone-700 dark:bg-stone-900"
+              className="flex w-80 max-w-full flex-col gap-2 rounded-2xl border border-line bg-surface p-3 text-ink shadow-lg"
               onKeyDown={(e) => {
                 if (e.key === 'Escape') closeChoices();
               }}
@@ -426,19 +484,14 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
             <div
               role="group"
               aria-label={t('voice.mic.confirmResign')}
-              className="flex w-80 max-w-full flex-col gap-2 rounded-lg border border-red-300 bg-stone-50 p-3 shadow-lg dark:border-red-800 dark:bg-stone-900"
+              className="flex w-80 max-w-full flex-col gap-2 rounded-2xl border border-danger bg-surface p-3 text-ink shadow-lg"
               onKeyDown={(e) => {
                 if (e.key === 'Escape') closeChoices();
               }}
             >
               <p className="text-sm font-semibold">{t('voice.mic.confirmResign')}</p>
               <div className="flex flex-wrap gap-2">
-                <button
-                  ref={firstChoice}
-                  type="button"
-                  className={`${button} border-red-600 text-red-600 dark:border-red-500 dark:text-red-400`}
-                  onClick={resign}
-                >
+                <button ref={firstChoice} type="button" className={dangerButton} onClick={resign}>
                   {t('voice.mic.resign')}
                 </button>
                 <button type="button" className={button} onClick={closeChoices}>
@@ -448,55 +501,16 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
             </div>
           )}
           {message && !shownChoices && (
-            <p className="w-80 max-w-full rounded-lg bg-stone-900 px-3 py-2 text-sm text-stone-50 shadow-lg dark:bg-stone-100 dark:text-stone-900">
+            <p className="w-80 max-w-full rounded-xl bg-ink px-3 py-2 text-sm text-page shadow-lg">
               {message}
             </p>
           )}
         </div>
         {board && (
           <div className="flex items-center gap-2">
-            <button
-              ref={micRef}
-              type="button"
-              aria-label={
-                handsFree && paused
-                  ? t('voice.mic.resumeHandsFree')
-                  : handsFreeTurn
-                    ? t('voice.mic.pauseHandsFree')
-                    : moveListening
-                      ? t('voice.mic.stopListening')
-                      : t('voice.mic.say')
-              }
-              aria-pressed={moveListening}
-              // Not `disabled`: that would drop a keyboard player's focus after each move.
-              aria-disabled={!usable}
-              onClick={() => {
-                if (usable) tap();
-              }}
-              className="relative flex size-14 items-center justify-center rounded-full bg-stone-900 text-stone-50 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-disabled:opacity-40 aria-pressed:bg-red-600 dark:bg-stone-100 dark:text-stone-900 dark:aria-pressed:bg-red-500 dark:aria-pressed:text-stone-50"
-            >
-              {moveListening && (
-                <span
-                  aria-hidden
-                  className="absolute inset-0 animate-ping rounded-full bg-red-500/40 motion-reduce:hidden"
-                />
-              )}
-              <svg
-                aria-hidden
-                viewBox="0 0 24 24"
-                className="size-6"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-              </svg>
-            </button>
+            {!dock && micButton}
             {(handsFreeTurn || (handsFree && paused)) && (
-              <span className="rounded-full bg-stone-900 px-3 py-1.5 text-sm font-medium text-stone-50 shadow-lg dark:bg-stone-100 dark:text-stone-900">
+              <span className="rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-page shadow-lg">
                 {paused ? t('voice.mic.handsFreePaused') : t('voice.mic.handsFreeOn')}
               </span>
             )}
@@ -505,59 +519,38 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
         {listening && <span className="sr-only">{t('voice.mic.listening')}</span>}
       </div>
       {setup && (
-        <Drawer.Root
-          open
-          onOpenChange={(open) => {
-            if (!open) cancelSetup();
-          }}
-        >
-          <Drawer.Portal>
-            <Drawer.Overlay className="fixed inset-0 z-50 bg-black/50" />
-            <Drawer.Content
-              aria-describedby={undefined}
-              className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
-            >
-              <Drawer.Handle className="mt-3 mb-1 !bg-stone-300 dark:!bg-stone-700" />
-              <div className="flex flex-col gap-4 overflow-y-auto p-5 pt-2">
-                <Drawer.Title className="text-xl font-bold">
-                  {t('voice.mic.setupTitle')}
-                </Drawer.Title>
-                {setup.download && (
-                  <>
-                    <p className="text-sm">
-                      {t('voice.mic.localText', { language: t(`voice.mic.languages.${lang}`) })}
-                    </p>
-                    {setup.failed && (
-                      <p className="text-sm text-red-700 dark:text-red-400">
-                        {t('voice.mic.downloadFailed')}
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      className={primaryButton}
-                      disabled={setup.installing}
-                      onClick={() => void download()}
-                    >
-                      {setup.installing ? t('voice.mic.downloading') : t('voice.mic.download')}
-                    </button>
-                  </>
-                )}
-                <p className="text-sm">{t('voice.mic.onlineText')}</p>
-                <button
-                  type="button"
-                  className={setup.download ? button : primaryButton}
-                  disabled={setup.installing}
-                  onClick={allowOnline}
-                >
-                  {t('voice.mic.useOnline')}
-                </button>
-                <button type="button" className={button} onClick={cancelSetup}>
-                  {t('voice.mic.cancel')}
-                </button>
-              </div>
-            </Drawer.Content>
-          </Drawer.Portal>
-        </Drawer.Root>
+        <Sheet title={t('voice.mic.setupTitle')} onClose={cancelSetup}>
+          {setup.download && (
+            <>
+              <p className="text-sm">
+                {t('voice.mic.localText', { language: t(`voice.mic.languages.${lang}`) })}
+              </p>
+              {setup.failed && (
+                <p className="text-sm text-danger">{t('voice.mic.downloadFailed')}</p>
+              )}
+              <button
+                type="button"
+                className={primaryButton}
+                disabled={setup.installing}
+                onClick={() => void download()}
+              >
+                {setup.installing ? t('voice.mic.downloading') : t('voice.mic.download')}
+              </button>
+            </>
+          )}
+          <p className="text-sm">{t('voice.mic.onlineText')}</p>
+          <button
+            type="button"
+            className={setup.download ? button : primaryButton}
+            disabled={setup.installing}
+            onClick={allowOnline}
+          >
+            {t('voice.mic.useOnline')}
+          </button>
+          <button type="button" className={button} onClick={cancelSetup}>
+            {t('voice.mic.cancel')}
+          </button>
+        </Sheet>
       )}
     </>
   );

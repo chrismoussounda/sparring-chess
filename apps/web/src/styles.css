@@ -4,8 +4,10 @@
 
 @theme {
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-serif: 'Fraunces Variable', Georgia, serif;
-  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  /* The two sides' colours stay the same in both schemes, like the pieces. */
+  --color-white-side: #f4f1ea;
+  --color-black-side: #2e2b27;
+  --color-draw-side: #948d84;
 }
 
 /* Light is the Study direction, dark the Night room one; components read these, never raw palettes. */
@@ -109,15 +111,14 @@ html {
   text-align: right;
 }
 
-/* Chart colors, checked with the dataviz palette validator in both schemes. */
+/* Chart colors, checked with the dataviz palette validator against --surface in both schemes;
+   draw is the neutral midpoint between the win and loss poles, so it is grey on purpose. */
 :root {
   --viz-line: #257de0;
   --viz-win: #257de0;
-  --viz-draw: #a8a29e;
+  --viz-draw: #948d84;
   --viz-loss: #ec4647;
-  --viz-dot: #d6d3d1;
-  --viz-grid: #e7e5e4;
-  --viz-surface: #fafaf9;
+  --viz-dot: #cfc6b8;
 }
 
 html.dark {
@@ -137,9 +138,7 @@ html.dark {
   --danger: #ff8a80;
   --viz-line: #338ced;
   --viz-win: #338ced;
-  --viz-draw: #b5b5b5;
+  --viz-draw: #8a949b;
   --viz-loss: #eb6263;
-  --viz-dot: #57534e;
-  --viz-grid: #292524;
-  --viz-surface: #0c0a09;
+  --viz-dot: #4a545b;
 }

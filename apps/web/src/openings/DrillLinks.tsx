@@ -3,22 +3,31 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { button, primaryButton } from '../components/ui.js';
 
-export function DrillLinks({ color, counts }: { color: RepertoireColor; counts: DrillCounts }) {
+export function DrillLinks({
+  color,
+  counts,
+  size = 'md',
+}: {
+  color: RepertoireColor;
+  counts: DrillCounts;
+  size?: 'md' | 'sm';
+}) {
   const { t } = useTranslation();
   if (counts.total === 0) return null;
+  const pad = size === 'sm' ? 'py-1.5 text-xs' : 'text-sm';
   return (
     <div className="grid grid-cols-2 gap-2">
       <Link
         to="/openings/drill"
         search={{ color, mode: 'review' }}
-        className={`${counts.due > 0 ? primaryButton : button} flex items-center justify-center px-2 text-center text-sm`}
+        className={`${counts.due > 0 ? primaryButton : button} flex items-center justify-center px-2 text-center ${pad}`}
       >
         {t('drill.reviewCount', { count: counts.due })}
       </Link>
       <Link
         to="/openings/drill"
         search={{ color, mode: 'learn' }}
-        className={`${counts.new > 0 && counts.due === 0 ? primaryButton : button} flex items-center justify-center px-2 text-center text-sm`}
+        className={`${counts.new > 0 && counts.due === 0 ? primaryButton : button} flex items-center justify-center px-2 text-center ${pad}`}
       >
         {t('drill.learnCount', { count: counts.new })}
       </Link>

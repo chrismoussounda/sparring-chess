@@ -4,7 +4,6 @@
   "home": {
     "play": "Jouer",
     "board": "Échiquier libre",
-    "signedAs": "Sur cet appareil : {{username}}",
     "myGames": "Mes parties",
     "forget": "Utiliser un autre pseudo",
     "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?",
@@ -33,7 +32,16 @@
         "body": "Affronte un moteur au jeu humain, de 400 à 2800, qui commente la partie, avec des indices quand tu en veux."
       },
       "source": "Gratuit et open source"
-    }
+    },
+    "greeting": {
+      "morning": "Bonjour, {{username}}",
+      "afternoon": "Bon après-midi, {{username}}",
+      "evening": "Bonsoir, {{username}}"
+    },
+    "playEyebrow": "Partenaire d’entraînement",
+    "playTitle": "Joue une partie contre le bot",
+    "playBody": "Choisis un niveau et une cadence : il commente la partie et joue les habitudes que tu dois apprendre à battre.",
+    "shortcuts": "Raccourcis"
   },
   "server": {
     "status": "Serveur : {{status}}",
@@ -81,7 +89,20 @@
     "newGame": "Nouvelle partie",
     "showEval": "Afficher l’évaluation",
     "hideEval": "Masquer l’évaluation",
-    "fromHere": "Jouer à partir d’ici"
+    "fromHere": "Jouer à partir d’ici",
+    "moves": "Coups",
+    "noMoves": "Aucun coup pour l’instant.",
+    "evaluation": "Barre d’évaluation",
+    "options": "Options de la partie",
+    "bar": {
+      "flip": "Retourner",
+      "draw": "Nulle",
+      "resign": "Abandon",
+      "confirm": "Confirmer ?",
+      "more": "Plus",
+      "takeback": "Reprendre",
+      "back": "Retour"
+    }
   },
   "board": {
     "title": "Partie libre"
@@ -390,7 +411,9 @@
     "lastSync": "Dernière synchronisation : {{date}}",
     "sync": "Synchroniser",
     "viewOnly": "Ajouté depuis un autre appareil : tu peux consulter ce joueur ici.",
-    "scout": "Étudier un adversaire"
+    "scout": "Étudier un adversaire",
+    "title": "Joueur",
+    "actions": "Raccourcis du joueur"
   },
   "motifs": {
     "mate": "Mat",
@@ -616,7 +639,9 @@
     "tooMany": "500 parties au plus à la fois.",
     "failed": "Les parties n’ont pas pu être ajoutées.",
     "tooBig": "Le PGN dépasse 5 Mo.",
-    "close": "Fermer"
+    "close": "Fermer",
+    "pick": "Choisir un fichier",
+    "noFile": "Aucun fichier choisi"
   },
   "timeClasses": {
     "bullet": "bullet",
@@ -831,7 +856,12 @@
     "lichess": "Exercice Lichess {{id}} · niveau {{rating}}",
     "yourRating": "Ton niveau en exercices : {{rating}}",
     "rating": "Niveau en exercices : {{before}} → {{after}} ({{change}})",
-    "notBack": "Trouvé du premier coup : celui-ci ne reviendra pas."
+    "notBack": "Trouvé du premier coup : celui-ci ne reviendra pas.",
+    "bar": {
+      "think": "Réfléchir",
+      "next": "Suivant",
+      "summary": "Bilan"
+    }
   },
   "repertoire": {
     "title": "Ouvertures",
@@ -859,6 +889,12 @@
     "theirs": "son coup",
     "remove": "Retirer {{move}} et la suite",
     "failed": "Ton répertoire n’a pas pu être chargé ou enregistré.",
+    "bar": {
+      "review": "Réviser",
+      "learn": "Apprendre",
+      "add": "Ajouter",
+      "saved": "Enregistrée"
+    },
     "explorer": {
       "title": "Explorateur",
       "lichess": "Lichess",
@@ -947,7 +983,10 @@
     "ask": "À toi : que joue ton répertoire ici ?",
     "hint": "Montrer le coup",
     "progress": "Ligne {{current}} sur {{total}}",
-    "saveFailed": "Une réponse n’a pas pu être enregistrée."
+    "saveFailed": "Une réponse n’a pas pu être enregistrée.",
+    "bar": {
+      "back": "Répertoire"
+    }
   },
   "openingIdea": {
     "title": "L’idée",
@@ -989,7 +1028,14 @@
     "engineThinking": "Le moteur réfléchit…",
     "engineFailed": "Le moteur n’est pas disponible dans ce navigateur.",
     "triedOver": "La partie est terminée dans cette ligne.",
-    "backToLine": "Revenir à la ligne"
+    "backToLine": "Revenir à la ligne",
+    "bar": {
+      "all": "Pièges",
+      "safe": "Coup sûr",
+      "another": "Essayer",
+      "again": "Rejouer",
+      "line": "La ligne"
+    }
   },
   "book": {
     "title": "Préparation de l’ouverture",
@@ -1372,6 +1418,8 @@
     "title": "Progression",
     "open": "Voir ta progression",
     "games": "Tes parties",
+    "gameCount_one": "{{count}} partie",
+    "gameCount_other": "{{count}} parties",
     "loading": "Chargement de ta progression…",
     "failed": "Impossible de charger ta progression.",
     "empty": "Importe ou joue des parties pour suivre ta progression.",
@@ -1422,7 +1470,6 @@
     "intro": "Joue les finales essentielles contre une défense qui ne se trompe jamais : les tables de finales connaissent le résultat de chaque coup.",
     "loading": "Chargement de tes finales…",
     "failed": "Impossible de charger tes finales.",
-    "home": "Accueil",
     "own": "Tirées de tes parties",
     "ownIntro": "Des positions où ton coup a laissé filer un gain ou une nulle. Rejoue-les jusqu’à garder le résultat.",
     "ownItem": "Contre {{opponent}}, {{date}}",
@@ -1483,7 +1530,14 @@
     "next": "Leçon suivante",
     "all": "Toutes les finales",
     "showAll": "Les voir toutes ({{count}})",
-    "nextReviewToday": "Elle reviendra plus tard dans la journée."
+    "nextReviewToday": "Elle reviendra plus tard dans la journée.",
+    "bar": {
+      "all": "Finales",
+      "hint": "Indice",
+      "takeBack": "Reprendre",
+      "again": "Rejouer",
+      "next": "Suivante"
+    }
   },
   "voice": {
     "title": "Voix",
@@ -1746,5 +1800,9 @@
     "endgames": "Finales",
     "overview": "Vue d’ensemble",
     "myGames": "Mes parties"
+  },
+  "dialog": {
+    "cancel": "Annuler",
+    "continue": "Continuer"
   }
 }

@@ -1,7 +1,7 @@
 import { COACH_LEVELS, COACH_TONES, pickLanguage, STREAK_RULES } from '@sparring/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Drawer } from 'vaul';
+import { Sheet } from './Sheet.js';
 import { APP_THEMES, appTheme } from '../appearance.js';
 import { ANIMATION_SPEEDS, animationSpeed, COORDINATES, coordinates } from '../boardOptions.js';
 import { useDevice } from '../players/device.js';
@@ -27,10 +27,14 @@ import {
   useSpeaking,
   useVoices,
 } from '../voice/useSpeech.js';
-import { button, choice, primaryButton } from './ui.js';
+import { Segmented } from './controls/Segmented.js';
+import { Select } from './controls/Select.js';
+import { Slider } from './controls/Slider.js';
+import { Switch } from './controls/Toggle.js';
+import { button, primaryButton } from './ui.js';
 
 const swatch =
-  'flex flex-col items-center gap-1 rounded-md border-2 border-transparent p-1 text-xs aria-pressed:border-stone-900 dark:aria-pressed:border-stone-100';
+  'flex flex-col items-center gap-1 rounded-md border-2 border-transparent p-1 text-xs aria-pressed:border-accent';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -70,28 +74,6 @@ function BoardPreview({ theme, pieces }: { theme: BoardTheme; pieces: PieceSet }
   );
 }
 
-function Toggle({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label className="flex items-center justify-between gap-3 text-sm">
-      {label}
-      <input
-        type="checkbox"
-        className="size-5 accent-stone-900 dark:accent-stone-100"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-    </label>
-  );
-}
-
 function Volume({
   label,
   value,
@@ -103,19 +85,19 @@ function Volume({
 }) {
   const percent = Math.round(value * 100);
   return (
-    <label className="flex items-center justify-between gap-3 text-sm">
+    <div className="flex items-center justify-between gap-3 text-sm">
       {label}
-      <input
-        type="range"
+      <Slider
+        label={label}
         min={0}
         max={100}
         step={5}
         value={percent}
-        aria-valuetext={`${percent} %`}
-        className="w-1/2 accent-stone-900 dark:accent-stone-100"
-        onChange={(e) => onChange(Number(e.target.value) / 100)}
+        valueText={`${percent} %`}
+        className="w-1/2"
+        onChange={(next) => onChange(next / 100)}
       />
-    </label>
+    </div>
   );
 }
 
@@ -134,29 +116,27 @@ function SoundSection() {
   const chosen = soundSet(prefs.soundSet);
   return (
     <Section title={t('settings.sound')}>
-      <Toggle
+      <Switch
         label={t('settings.soundOn')}
         checked={prefs.sound}
         onChange={(sound) => setPrefs({ sound })}
       />
       {prefs.sound && (
         <>
-          <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-4">
-            {SOUND_SETS.map((name) => (
-              <button
-                key={name}
-                type="button"
-                className={choice}
-                aria-pressed={chosen === name}
-                onClick={() => {
-                  setPrefs({ soundSet: name });
-                  playSound('move', false);
-                }}
-              >
-                {t(`settings.soundSets.${name}`)}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label={t('settings.sound')}
+            value={chosen}
+            columns={2}
+            className="min-[400px]:grid-cols-4!"
+            options={SOUND_SETS.map((name) => ({
+              value: name,
+              label: t(`settings.soundSets.${name}`),
+            }))}
+            onChange={(name) => {
+              setPrefs({ soundSet: name });
+              playSound('move', false);
+            }}
+          />
           <Volume
             label={t('settings.volume')}
             value={prefs.soundVolume}
@@ -168,7 +148,7 @@ function SoundSection() {
         </>
       )}
       {hapticsSupported && (
-        <Toggle
+        <Switch
           label={t('settings.haptics')}
           checked={prefs.haptics}
           onChange={(haptics) => setPrefs({ haptics })}
@@ -185,175 +165,132 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const pieces = pieceSet(prefs.pieceSet);
 
   return (
-    <Drawer.Root
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Drawer.Content
-          aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[96dvh] w-full max-w-md flex-col rounded-t-xl bg-stone-50 outline-none dark:bg-stone-900"
-        >
-          <Drawer.Handle className="mt-3 mb-1 !bg-stone-300 dark:!bg-stone-700" />
-          <div className="flex flex-col gap-5 overflow-y-auto p-5 pt-2">
-            <Drawer.Title className="text-xl font-bold">{t('settings.title')}</Drawer.Title>
+    <Sheet title={t('settings.title')} onClose={onClose}>
+      <Section title={t('settings.appearance')}>
+        <Segmented
+          label={t('settings.appearance')}
+          value={appTheme(prefs.appTheme)}
+          options={APP_THEMES.map((name) => ({
+            value: name,
+            label: t(`settings.appThemes.${name}`),
+          }))}
+          onChange={(appTheme) => setPrefs({ appTheme })}
+        />
+      </Section>
 
-            <Section title={t('settings.appearance')}>
-              <div className="grid grid-cols-3 gap-2">
-                {APP_THEMES.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className={choice}
-                    aria-pressed={appTheme(prefs.appTheme) === name}
-                    onClick={() => setPrefs({ appTheme: name })}
-                  >
-                    {t(`settings.appThemes.${name}`)}
-                  </button>
-                ))}
-              </div>
-            </Section>
-
-            <Section title={t('settings.board')}>
-              <BoardPreview theme={theme} pieces={pieces} />
-              <div className="grid grid-cols-6 gap-1">
-                {BOARD_THEME_NAMES.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className={swatch}
-                    aria-pressed={theme === name}
-                    onClick={() => setPrefs({ boardTheme: name })}
-                  >
-                    <span
-                      className="size-10 rounded-sm"
-                      style={{ background: boardBackground(name, 2, 2) }}
-                      aria-hidden
-                    />
-                    {t(`settings.boardThemes.${name}`)}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-stone-500">{t('settings.coordinates')}</p>
-              <div className="grid grid-cols-3 gap-2">
-                {COORDINATES.map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={choice}
-                    aria-pressed={coordinates(prefs.coordinates) === mode}
-                    onClick={() => setPrefs({ coordinates: mode })}
-                  >
-                    {t(`settings.coordinateModes.${mode}`)}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-stone-500">{t('settings.animation')}</p>
-              <div className="grid grid-cols-2 gap-2">
-                {(Object.keys(ANIMATION_SPEEDS) as (keyof typeof ANIMATION_SPEEDS)[]).map(
-                  (speed) => (
-                    <button
-                      key={speed}
-                      type="button"
-                      className={choice}
-                      aria-pressed={animationSpeed(prefs.animation) === speed}
-                      onClick={() => setPrefs({ animation: speed })}
-                    >
-                      {t(`settings.animationSpeeds.${speed}`)}
-                    </button>
-                  ),
-                )}
-              </div>
-              <Toggle
-                label={t('settings.moveDots')}
-                checked={prefs.moveDots}
-                onChange={(moveDots) => setPrefs({ moveDots })}
+      <Section title={t('settings.board')}>
+        <BoardPreview theme={theme} pieces={pieces} />
+        <div className="grid grid-cols-6 gap-1">
+          {BOARD_THEME_NAMES.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className={swatch}
+              aria-pressed={theme === name}
+              onClick={() => setPrefs({ boardTheme: name })}
+            >
+              <span
+                className="size-10 rounded-sm"
+                style={{ background: boardBackground(name, 2, 2) }}
+                aria-hidden
               />
-            </Section>
-
-            <Section title={t('settings.pieces')}>
-              <div className="grid grid-cols-3 gap-2">
-                {PIECE_SETS.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className={swatch}
-                    aria-pressed={pieces === name}
-                    onClick={() => setPrefs({ pieceSet: name })}
-                  >
-                    <span
-                      className="flex overflow-hidden rounded-sm"
-                      style={{ background: boardBackground(theme, 2, 1) }}
-                      aria-hidden
-                    >
-                      <img src={pieceUrl(name, 'white', 'knight')} alt="" className="size-9" />
-                      <img src={pieceUrl(name, 'black', 'queen')} alt="" className="size-9" />
-                    </span>
-                    <span className="capitalize">{name}</span>
-                  </button>
-                ))}
-              </div>
-            </Section>
-
-            <Section title={t('coach.title')}>
-              <p className="text-xs text-stone-500">{t('coach.level')}</p>
-              <div className="grid grid-cols-2 gap-2">
-                {COACH_LEVELS.map((level) => (
-                  <button
-                    key={level}
-                    type="button"
-                    className={choice}
-                    aria-pressed={prefs.coachLevel === level}
-                    onClick={() => setPrefs({ coachLevel: level })}
-                  >
-                    {t(`coach.levels.${level}`)}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-stone-500">{t('coach.tone')}</p>
-              <div className="grid grid-cols-3 gap-2">
-                {COACH_TONES.map((tone) => (
-                  <button
-                    key={tone}
-                    type="button"
-                    className={choice}
-                    aria-pressed={prefs.coachTone === tone}
-                    onClick={() => setPrefs({ coachTone: tone })}
-                  >
-                    {t(`coach.tones.${tone}`)}
-                  </button>
-                ))}
-              </div>
-            </Section>
-
-            <VoiceSection />
-
-            <SoundSection />
-
-            <Section title={t('settings.game')}>
-              <Toggle
-                label={t('settings.evalBar')}
-                checked={prefs.evalBar}
-                onChange={(evalBar) => setPrefs({ evalBar })}
-              />
-            </Section>
-
-            <StreakRuleSection />
-
-            <button type="button" className={primaryButton} onClick={onClose}>
-              {t('settings.close')}
+              {t(`settings.boardThemes.${name}`)}
             </button>
-          </div>
-        </Drawer.Content>
-      </Drawer.Portal>
-    </Drawer.Root>
+          ))}
+        </div>
+        <p className="text-xs text-muted">{t('settings.coordinates')}</p>
+        <Segmented
+          label={t('settings.coordinates')}
+          value={coordinates(prefs.coordinates)}
+          options={COORDINATES.map((mode) => ({
+            value: mode,
+            label: t(`settings.coordinateModes.${mode}`),
+          }))}
+          onChange={(mode) => setPrefs({ coordinates: mode })}
+        />
+        <p className="text-xs text-muted">{t('settings.animation')}</p>
+        <Segmented
+          label={t('settings.animation')}
+          value={animationSpeed(prefs.animation)}
+          options={(Object.keys(ANIMATION_SPEEDS) as (keyof typeof ANIMATION_SPEEDS)[]).map(
+            (speed) => ({ value: speed, label: t(`settings.animationSpeeds.${speed}`) }),
+          )}
+          onChange={(animation) => setPrefs({ animation })}
+        />
+        <Switch
+          label={t('settings.moveDots')}
+          checked={prefs.moveDots}
+          onChange={(moveDots) => setPrefs({ moveDots })}
+        />
+      </Section>
+
+      <Section title={t('settings.pieces')}>
+        <div className="grid grid-cols-3 gap-2">
+          {PIECE_SETS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className={swatch}
+              aria-pressed={pieces === name}
+              onClick={() => setPrefs({ pieceSet: name })}
+            >
+              <span
+                className="flex overflow-hidden rounded-sm"
+                style={{ background: boardBackground(theme, 2, 1) }}
+                aria-hidden
+              >
+                <img src={pieceUrl(name, 'white', 'knight')} alt="" className="size-9" />
+                <img src={pieceUrl(name, 'black', 'queen')} alt="" className="size-9" />
+              </span>
+              <span className="capitalize">{name}</span>
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section title={t('coach.title')}>
+        <p className="text-xs text-muted">{t('coach.level')}</p>
+        <Segmented
+          label={t('coach.level')}
+          value={prefs.coachLevel}
+          options={COACH_LEVELS.map((level) => ({
+            value: level,
+            label: t(`coach.levels.${level}`),
+          }))}
+          onChange={(coachLevel) => setPrefs({ coachLevel })}
+        />
+        <p className="text-xs text-muted">{t('coach.tone')}</p>
+        <Segmented
+          label={t('coach.tone')}
+          value={prefs.coachTone}
+          options={COACH_TONES.map((tone) => ({ value: tone, label: t(`coach.tones.${tone}`) }))}
+          onChange={(coachTone) => setPrefs({ coachTone })}
+        />
+      </Section>
+
+      <VoiceSection />
+
+      <SoundSection />
+
+      <Section title={t('settings.game')}>
+        <Switch
+          label={t('settings.evalBar')}
+          checked={prefs.evalBar}
+          onChange={(evalBar) => setPrefs({ evalBar })}
+        />
+      </Section>
+
+      <StreakRuleSection />
+
+      <button type="button" className={primaryButton} onClick={onClose}>
+        {t('settings.close')}
+      </button>
+    </Sheet>
   );
 }
 
 const RATES = { slow: 0.85, normal: 1, fast: 1.25 } as const;
+const rateNames = Object.keys(RATES) as (keyof typeof RATES)[];
 
 function VoiceSection() {
   const { t, i18n } = useTranslation();
@@ -368,7 +305,7 @@ function VoiceSection() {
     <Section title={t('voice.title')}>
       {speechSupported ? (
         <>
-          <Toggle
+          <Switch
             label={t('voice.read')}
             checked={prefs.voice}
             onChange={(voice) => {
@@ -378,35 +315,29 @@ function VoiceSection() {
           />
           {prefs.voice && (
             <>
-              <label className="flex items-center justify-between gap-3 text-sm">
+              <div className="flex items-center justify-between gap-3 text-sm">
                 {t('voice.voice')}
-                <select
+                <Select
+                  label={t('voice.voice')}
                   value={voices.some((v) => v.voiceURI === chosen) ? chosen : ''}
-                  onChange={(e) => choose(e.target.value)}
-                  className="max-w-[60%] min-w-0 rounded-md border border-stone-300 bg-transparent px-2 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-900"
-                >
-                  <option value="">{t('voice.automatic')}</option>
-                  {voices.map((v) => (
-                    <option key={v.voiceURI} value={v.voiceURI}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className="text-xs text-stone-500">{t('voice.speed')}</p>
-              <div className="grid grid-cols-3 gap-2">
-                {(Object.keys(RATES) as (keyof typeof RATES)[]).map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className={choice}
-                    aria-pressed={prefs.voiceRate === RATES[name]}
-                    onClick={() => setPrefs({ voiceRate: RATES[name] })}
-                  >
-                    {t(`voice.speeds.${name}`)}
-                  </button>
-                ))}
+                  options={[
+                    { value: '', label: t('voice.automatic') },
+                    ...voices.map((v) => ({ value: v.voiceURI, label: v.name })),
+                  ]}
+                  onChange={choose}
+                  className="max-w-[60%]"
+                />
               </div>
+              <p className="text-xs text-muted">{t('voice.speed')}</p>
+              <Segmented
+                label={t('voice.speed')}
+                value={rateNames.find((name) => RATES[name] === prefs.voiceRate) ?? null}
+                options={rateNames.map((name) => ({
+                  value: name,
+                  label: t(`voice.speeds.${name}`),
+                }))}
+                onChange={(name) => setPrefs({ voiceRate: RATES[name] })}
+              />
               <Volume
                 label={t('voice.volume')}
                 value={prefs.voiceVolume}
@@ -428,23 +359,23 @@ function VoiceSection() {
           )}
         </>
       ) : (
-        <p className="text-sm text-stone-500">{t('voice.unsupported')}</p>
+        <p className="text-sm text-muted">{t('voice.unsupported')}</p>
       )}
       {recognitionCtor() && (
         <>
-          <Toggle
+          <Switch
             label={t('voice.mic.setting')}
             checked={prefs.mic}
             onChange={(mic) => setPrefs({ mic })}
           />
           {prefs.mic && (
             <>
-              <Toggle
+              <Switch
                 label={t('voice.mic.settingOnline')}
                 checked={prefs.micOnline}
                 onChange={(micOnline) => setPrefs({ micOnline })}
               />
-              <Toggle
+              <Switch
                 label={t('voice.mic.settingHandsFree')}
                 checked={prefs.handsFree}
                 onChange={(handsFree) => setPrefs({ handsFree })}
@@ -467,25 +398,19 @@ function BlindfoldChoice() {
   );
   const chosen = effectiveBlindfold(prefs.blindfold, prefs.mic);
   return (
-    <div role="group" aria-labelledby="blindfold-label" className="flex flex-col gap-2">
-      <p id="blindfold-label" className="text-sm">
-        {t('voice.blind.setting')}
-      </p>
-      <div className={`grid gap-2 ${options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-        {options.map((option) => (
-          <button
-            key={option}
-            type="button"
-            className={choice}
-            aria-pressed={chosen === option}
-            onClick={() => setPrefs({ blindfold: option })}
-          >
-            {t(`voice.blind.choices.${option}`)}
-          </button>
-        ))}
-      </div>
+    <div className="flex flex-col gap-2">
+      <p className="text-sm">{t('voice.blind.setting')}</p>
+      <Segmented
+        label={t('voice.blind.setting')}
+        value={chosen}
+        options={options.map((option) => ({
+          value: option,
+          label: t(`voice.blind.choices.${option}`),
+        }))}
+        onChange={(blindfold) => setPrefs({ blindfold })}
+      />
       {prefs.mic && recognitionCtor() && (
-        <p className="text-xs text-stone-500">{t('voice.blind.help')}</p>
+        <p className="text-xs text-muted">{t('voice.blind.help')}</p>
       )}
     </div>
   );
@@ -498,20 +423,16 @@ function StreakRuleSection() {
   if (!plan) return null;
   return (
     <Section title={t('streak.rule')}>
-      <div className="grid grid-cols-2 gap-2">
-        {STREAK_RULES.map((rule) => (
-          <button
-            key={rule}
-            type="button"
-            className={choice}
-            aria-pressed={plan.streak.rule === rule}
-            onClick={() => void setStreakRule(rule).catch(() => undefined)}
-          >
-            {t(`streak.ruleChoices.${rule}`)}
-          </button>
-        ))}
-      </div>
-      <p className="text-xs text-stone-500">{t(`streak.rules.${plan.streak.rule}`)}</p>
+      <Segmented
+        label={t('streak.rule')}
+        value={plan.streak.rule}
+        options={STREAK_RULES.map((rule) => ({
+          value: rule,
+          label: t(`streak.ruleChoices.${rule}`),
+        }))}
+        onChange={(rule) => void setStreakRule(rule).catch(() => undefined)}
+      />
+      <p className="text-xs text-muted">{t(`streak.rules.${plan.streak.rule}`)}</p>
     </Section>
   );
 }

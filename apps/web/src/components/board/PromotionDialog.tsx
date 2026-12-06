@@ -40,7 +40,7 @@ export function PromotionDialog({ color, onPick, onCancel }: Props) {
       <div
         role="dialog"
         aria-label={t('play.promoteTo')}
-        className="cg-wrap flex gap-2 rounded-lg bg-stone-100 p-2 shadow-lg dark:bg-stone-800"
+        className="cg-wrap flex gap-2 rounded-xl border border-line bg-surface p-2 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
         {PIECES.map(({ code, role }) => (
@@ -49,7 +49,7 @@ export function PromotionDialog({ color, onPick, onCancel }: Props) {
             type="button"
             onClick={() => onPick(code)}
             aria-label={t(`pieces.${role}`)}
-            className="relative size-16 rounded-md hover:bg-stone-300 dark:hover:bg-stone-600"
+            className="relative size-16 rounded-md hover:bg-soft"
           >
             <PieceIcon color={color} role={role} />
           </button>

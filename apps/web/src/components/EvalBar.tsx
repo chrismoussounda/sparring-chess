@@ -31,18 +31,18 @@ export function EvalBar({ score, result, orientation }: Props) {
       aria-valuemax={100}
       aria-valuenow={Math.round(white)}
       aria-valuetext={label}
-      className={`relative flex w-4 shrink-0 overflow-hidden rounded-sm bg-stone-800 ${
+      className={`relative flex w-4 shrink-0 overflow-hidden rounded-sm bg-black-side ${
         whiteBottom ? 'flex-col-reverse' : 'flex-col'
       }`}
     >
       <div
-        className="bg-stone-100 transition-[height] duration-500"
+        className="bg-white-side transition-[height] duration-500"
         style={{ height: `${white}%` }}
       />
       <span
         className={`absolute inset-x-0 text-[9px] leading-4 font-semibold [writing-mode:vertical-rl] ${
           whiteLeads === whiteBottom ? 'bottom-1 text-end' : 'top-1 text-start'
-        } ${whiteLeads ? 'text-stone-800' : 'text-stone-100'}`}
+        } ${whiteLeads ? 'text-black-side' : 'text-white-side'}`}
       >
         {label}
       </span>

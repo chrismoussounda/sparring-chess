@@ -54,7 +54,7 @@ export function AskCoach({ answers, onAsk, disabled, placeholder }: Props) {
             onChange={(e) => setQuestion(e.target.value)}
             placeholder={placeholder ?? t('coach.askPlaceholder')}
             aria-label={placeholder ?? t('coach.askPlaceholder')}
-            className={`min-w-0 flex-1 rounded-md border border-stone-300 bg-transparent py-2 pl-3 text-sm dark:border-stone-700 ${voice.canListen ? 'pr-9' : 'pr-3'}`}
+            className={`min-w-0 flex-1 rounded-xl border border-line bg-page py-2 pl-3 text-sm text-ink placeholder:text-muted ${voice.canListen ? 'pr-9' : 'pr-3'}`}
           />
           {voice.canListen && (
             <button
@@ -63,12 +63,12 @@ export function AskCoach({ answers, onAsk, disabled, placeholder }: Props) {
               aria-pressed={listening}
               disabled={closed && !listening}
               onClick={() => listenForQuestion(ask)}
-              className="absolute inset-y-1 right-0.5 flex w-8 items-center justify-center rounded text-stone-600 hover:bg-stone-200 focus-visible:outline-2 focus-visible:outline-sky-500 disabled:opacity-40 aria-pressed:bg-red-600 aria-pressed:text-stone-50 dark:text-stone-300 dark:hover:bg-stone-800 dark:aria-pressed:bg-red-500 dark:aria-pressed:text-stone-50"
+              className="absolute inset-y-1 right-1 flex w-8 items-center justify-center rounded-lg text-muted hover:bg-soft focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 aria-pressed:bg-danger aria-pressed:text-white"
             >
               {listening && (
                 <span
                   aria-hidden
-                  className="absolute inset-0 animate-ping rounded bg-red-500/30 motion-reduce:hidden"
+                  className="absolute inset-0 animate-ping rounded-lg bg-danger/30 motion-reduce:hidden"
                 />
               )}
               <svg

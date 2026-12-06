@@ -4,7 +4,6 @@
   "home": {
     "play": "Play",
     "board": "Free board",
-    "signedAs": "On this device: {{username}}",
     "myGames": "My games",
     "forget": "Use another username",
     "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?",
@@ -33,7 +32,16 @@
         "body": "Play a human-like engine from 400 to 2800 that comments as you go, with hints when you want them."
       },
       "source": "Free and open source"
-    }
+    },
+    "greeting": {
+      "morning": "Good morning, {{username}}",
+      "afternoon": "Good afternoon, {{username}}",
+      "evening": "Good evening, {{username}}"
+    },
+    "playEyebrow": "Sparring partner",
+    "playTitle": "Play a game against the bot",
+    "playBody": "Pick a level and a clock: it comments as you go and plays the habits you need to beat.",
+    "shortcuts": "Shortcuts"
   },
   "server": {
     "status": "Server: {{status}}",
@@ -81,7 +89,20 @@
     "newGame": "New game",
     "showEval": "Show evaluation",
     "hideEval": "Hide evaluation",
-    "fromHere": "Play from here"
+    "fromHere": "Play from here",
+    "moves": "Moves",
+    "noMoves": "No moves yet.",
+    "evaluation": "Evaluation bar",
+    "options": "Game options",
+    "bar": {
+      "flip": "Flip",
+      "draw": "Draw",
+      "resign": "Resign",
+      "confirm": "Confirm?",
+      "more": "More",
+      "takeback": "Undo",
+      "back": "Back"
+    }
   },
   "board": {
     "title": "Free play"
@@ -390,7 +411,9 @@
     "lastSync": "Last sync: {{date}}",
     "sync": "Sync now",
     "viewOnly": "Added from another device: you can view this player here.",
-    "scout": "Scout an opponent"
+    "scout": "Scout an opponent",
+    "title": "Player",
+    "actions": "Player shortcuts"
   },
   "motifs": {
     "mate": "Checkmate",
@@ -616,7 +639,9 @@
     "tooMany": "At most 500 games at once.",
     "failed": "The games could not be added.",
     "tooBig": "The PGN is over 5 MB.",
-    "close": "Close"
+    "close": "Close",
+    "pick": "Choose a file",
+    "noFile": "No file chosen"
   },
   "timeClasses": {
     "bullet": "bullet",
@@ -831,7 +856,12 @@
     "lichess": "Lichess puzzle {{id}} · rated {{rating}}",
     "yourRating": "Your puzzle rating: {{rating}}",
     "rating": "Puzzle rating: {{before}} → {{after}} ({{change}})",
-    "notBack": "Solved first try: this one will not come back."
+    "notBack": "Solved first try: this one will not come back.",
+    "bar": {
+      "think": "Think",
+      "next": "Next",
+      "summary": "Summary"
+    }
   },
   "repertoire": {
     "title": "Openings",
@@ -859,6 +889,12 @@
     "theirs": "their move",
     "remove": "Remove {{move}} and what follows",
     "failed": "Your repertoire could not be loaded or saved.",
+    "bar": {
+      "review": "Review",
+      "learn": "Learn",
+      "add": "Add line",
+      "saved": "Saved"
+    },
     "explorer": {
       "title": "Explorer",
       "lichess": "Lichess",
@@ -947,7 +983,10 @@
     "ask": "Your move: what does your repertoire play here?",
     "hint": "Show the move",
     "progress": "Line {{current}} of {{total}}",
-    "saveFailed": "An answer could not be saved."
+    "saveFailed": "An answer could not be saved.",
+    "bar": {
+      "back": "Repertoire"
+    }
   },
   "openingIdea": {
     "title": "The idea",
@@ -989,7 +1028,14 @@
     "engineThinking": "The engine is thinking…",
     "engineFailed": "The engine is not available in this browser.",
     "triedOver": "The game is over in this line.",
-    "backToLine": "Back to the line"
+    "backToLine": "Back to the line",
+    "bar": {
+      "all": "Traps",
+      "safe": "Safe move",
+      "another": "Try a move",
+      "again": "Again",
+      "line": "The line"
+    }
   },
   "book": {
     "title": "Opening preparation",
@@ -1372,6 +1418,8 @@
     "title": "Progress",
     "open": "See your progress",
     "games": "Your games",
+    "gameCount_one": "{{count}} game",
+    "gameCount_other": "{{count}} games",
     "loading": "Loading your progress…",
     "failed": "Your progress could not be loaded.",
     "empty": "Import or play games to follow your progress.",
@@ -1422,7 +1470,6 @@
     "intro": "Play the key endgames against a defender who never errs: the endgame tablebase knows the result of every move.",
     "loading": "Loading your endgames…",
     "failed": "Could not load your endgames.",
-    "home": "Home",
     "own": "From your games",
     "ownIntro": "Positions where your move threw away a win or a draw. Play them again until you keep the result.",
     "ownItem": "Against {{opponent}}, {{date}}",
@@ -1483,7 +1530,14 @@
     "next": "Next lesson",
     "all": "All endgames",
     "showAll": "Show all {{count}}",
-    "nextReviewToday": "It comes back later today."
+    "nextReviewToday": "It comes back later today.",
+    "bar": {
+      "all": "Endgames",
+      "hint": "Hint",
+      "takeBack": "Undo",
+      "again": "Again",
+      "next": "Next"
+    }
   },
   "voice": {
     "title": "Voice",
@@ -1746,5 +1800,9 @@
     "endgames": "Endgames",
     "overview": "Overview",
     "myGames": "My games"
+  },
+  "dialog": {
+    "cancel": "Cancel",
+    "continue": "Continue"
   }
 }

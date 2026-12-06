@@ -34,10 +34,20 @@ export function MoveNavigation({ ply, last, onNavigate }: Props) {
   }, [ply, last, onNavigate]);
 
   const buttons = [
-    { label: t('play.first'), icon: '⏮', target: 0, disabled: ply === 0 },
-    { label: t('play.previous'), icon: '◀', target: ply - 1, disabled: ply === 0 },
-    { label: t('play.next'), icon: '▶', target: ply + 1, disabled: ply === last },
-    { label: t('play.last'), icon: '⏭', target: last, disabled: ply === last },
+    {
+      label: t('play.first'),
+      icon: 'M11 17l-5-5 5-5M18 17l-5-5 5-5',
+      target: 0,
+      disabled: ply === 0,
+    },
+    { label: t('play.previous'), icon: 'M15 18l-6-6 6-6', target: ply - 1, disabled: ply === 0 },
+    { label: t('play.next'), icon: 'M9 18l6-6-6-6', target: ply + 1, disabled: ply === last },
+    {
+      label: t('play.last'),
+      icon: 'M13 17l5-5-5-5M6 17l5-5-5-5',
+      target: last,
+      disabled: ply === last,
+    },
   ];
 
   return (
@@ -46,12 +56,23 @@ export function MoveNavigation({ ply, last, onNavigate }: Props) {
         <button
           key={label}
           type="button"
-          className={button}
+          className={`${button} flex h-10 items-center justify-center px-0`}
           onClick={() => onNavigate(target)}
           disabled={disabled}
           aria-label={label}
         >
-          {icon}
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden
+            className="size-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d={icon} />
+          </svg>
         </button>
       ))}
     </div>

@@ -25,7 +25,7 @@ import { forcingChips, passTurn, routineSteps, type Chip } from '../thinking/rou
 import { Board } from './board/Board.js';
 import { Say } from '../voice/Say.js';
 import { sentences } from '../voice/spoken.js';
-import { button, choice, primaryButton } from './ui.js';
+import { button, chip as chipButton, primaryButton } from './ui.js';
 
 const DEPTH = 14;
 const MAX_CANDIDATES = 3;
@@ -79,12 +79,12 @@ export function ThinkingRoutine({ source, fen, last = null, onClose }: ThinkingR
       role="dialog"
       aria-modal="true"
       aria-label={t('thinking.title')}
-      className="fixed inset-0 z-40 overflow-y-auto bg-stone-100 dark:bg-stone-950"
+      className="fixed inset-0 z-40 overflow-y-auto bg-page"
     >
       {/* Room under the last buttons for the floating microphone and stop button. */}
-      <div className="mx-auto flex max-w-md flex-col gap-3 px-4 pt-3 pb-24 md:pb-3">
+      <div className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-3 px-4 pt-3 pb-24 md:pb-3">
         {profile.isPending ? (
-          <p className="text-sm text-stone-500">{t('player.loading')}</p>
+          <p className="text-sm text-muted">{t('player.loading')}</p>
         ) : plan.kind === 'reminder' ? (
           <Reminder onClose={onClose} onFull={() => setFull(true)} />
         ) : (
@@ -110,7 +110,7 @@ function Header({ step, onClose }: { step: string | null; onClose: () => void })
     <div className="flex items-center justify-between gap-2">
       <div>
         <h2 className="text-lg font-semibold">{t('thinking.title')}</h2>
-        {step && <p className="text-sm text-stone-500">{step}</p>}
+        {step && <p className="text-sm text-muted">{step}</p>}
       </div>
       <button type="button" className={button} onClick={onClose}>
         {t('thinking.close')}
@@ -124,14 +124,14 @@ function Reminder({ onClose, onFull }: { onClose: () => void; onFull: () => void
   return (
     <>
       <Header step={null} onClose={onClose} />
-      <section className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 text-sm dark:border-stone-700">
+      <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 text-sm">
         <p className="font-semibold">{t('thinking.reminder.title')}</p>
         <ol className="list-decimal pl-5">
           {(['change', 'forcing', 'loose', 'plan', 'candidates'] as const).map((step) => (
             <li key={step}>{t(`thinking.steps.${step}.title`)}</li>
           ))}
         </ol>
-        <p className="text-stone-500">{t('thinking.reminder.text')}</p>
+        <p className="text-muted">{t('thinking.reminder.text')}</p>
       </section>
       <button type="button" className={primaryButton} onClick={onClose}>
         {t('thinking.reminder.ok')}
@@ -327,7 +327,7 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
       />
       <section
         aria-live="polite"
-        className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 text-sm dark:border-stone-700"
+        className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 text-sm"
       >
         <Say
           channel="feedback"
@@ -374,7 +374,7 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
               <li key={c.uci}>
                 {san(sanOf(fen, c.uci))}
                 {' · '}
-                <span className="text-stone-500">
+                <span className="text-muted">
                   {c.win === undefined
                     ? t('thinking.candidates.checking')
                     : checked
@@ -386,7 +386,7 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
           </ul>
         )}
         {checked && <p className="font-semibold">{verdictText}</p>}
-        {checked && step === 'plan' && <p className="text-stone-500">{t('thinking.plan.next')}</p>}
+        {checked && step === 'plan' && <p className="text-muted">{t('thinking.plan.next')}</p>}
       </section>
       {checked ? (
         <button type="button" className={primaryButton} onClick={() => advance(score())}>
@@ -438,21 +438,21 @@ export function ChipGroup({
   const san = useSan();
   return (
     <div className="flex flex-col gap-1">
-      {label && <p className="text-stone-500">{label}</p>}
+      {label && <p className="text-muted">{label}</p>}
       <div className="flex flex-wrap gap-1">
         {chips.map((chip) => {
           const picked = picks.includes(chip.key);
           // Once checked the pressed colours would hide the marks, so the chip drops them.
           const style = !checked
-            ? choice
-            : `rounded-md border text-sm ${
+            ? chipButton
+            : `rounded-lg border text-sm ${
                 chip.answer
                   ? picked
-                    ? 'border-emerald-600 font-semibold text-emerald-700 dark:text-emerald-400'
-                    : 'border-dashed border-amber-500'
+                    ? 'border-accent font-semibold text-accent'
+                    : 'border-dashed border-warn-ink'
                   : picked
-                    ? 'border-red-500 text-red-600 line-through dark:text-red-400'
-                    : 'border-stone-300 opacity-50 dark:border-stone-700'
+                    ? 'border-danger text-danger line-through'
+                    : 'border-line opacity-50'
               }`;
           return (
             <button
@@ -498,17 +498,17 @@ function Summary({
           t('thinking.summary.text'),
         ])}
       />
-      <section className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 text-sm dark:border-stone-700">
+      <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 text-sm">
         <p className="font-semibold">{t('thinking.summary.title')}</p>
         <ul className="flex flex-col gap-1">
           {steps.map((step) => (
             <li key={step} className="flex justify-between gap-2">
               <span>{t(`thinking.steps.${step}.title`)}</span>
-              <span className="text-stone-500">{scoreText(step)}</span>
+              <span className="text-muted">{scoreText(step)}</span>
             </li>
           ))}
         </ul>
-        <p className="text-stone-500">{t('thinking.summary.text')}</p>
+        <p className="text-muted">{t('thinking.summary.text')}</p>
       </section>
       <button type="button" className={primaryButton} onClick={onClose}>
         {t('thinking.back')}

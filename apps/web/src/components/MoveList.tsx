@@ -13,24 +13,45 @@ interface Props {
   notes?: Record<number, MoveNote>;
   clocks?: Record<number, number>;
   troubleBelowMs?: number | null;
+  className?: string;
 }
 
-export function MoveList({ moves, ply, onSelect, grades, notes, clocks, troubleBelowMs }: Props) {
+export function MoveList({
+  moves,
+  ply,
+  onSelect,
+  grades,
+  notes,
+  clocks,
+  troubleBelowMs,
+  className = 'max-h-64 md:max-h-96',
+}: Props) {
   const { t } = useTranslation();
   const san = useSan();
+  const list = useRef<HTMLOListElement>(null);
   const current = useRef<HTMLButtonElement>(null);
+  // Scrolls the list only: scrollIntoView would also scroll the page on phones.
   useEffect(() => {
-    current.current?.scrollIntoView({ block: 'nearest' });
+    const box = list.current;
+    const item = current.current;
+    if (!box || !item) return;
+    const top = item.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    if (top < box.scrollTop) box.scrollTop = top;
+    else if (top + item.offsetHeight > box.scrollTop + box.clientHeight)
+      box.scrollTop = top + item.offsetHeight - box.clientHeight;
   }, [ply]);
 
   const rows = [];
   for (let i = 0; i < moves.length; i += 2) rows.push(moves.slice(i, i + 2));
 
   return (
-    <ol className="grid max-h-64 grid-cols-[2.5rem_1fr_1fr] overflow-y-auto font-mono text-sm md:max-h-96">
+    <ol
+      ref={list}
+      className={`grid auto-rows-min grid-cols-[2.5rem_1fr_1fr] overflow-y-auto text-sm tabular-nums ${className}`}
+    >
       {rows.map((pair, row) => (
         <li key={row} className="contents">
-          <span className="px-2 py-1 text-stone-500">{row + 1}.</span>
+          <span className="px-2 py-1 text-muted">{row + 1}.</span>
           {pair.map((move, col) => {
             const movePly = row * 2 + col + 1;
             const active = movePly === ply;
@@ -41,7 +62,7 @@ export function MoveList({ moves, ply, onSelect, grades, notes, clocks, troubleB
                 type="button"
                 onClick={() => onSelect(movePly)}
                 aria-current={active ? 'step' : undefined}
-                className="flex items-baseline gap-1 rounded px-2 py-1 text-left hover:bg-stone-200 aria-[current=step]:bg-stone-800 aria-[current=step]:text-stone-50 dark:hover:bg-stone-800 dark:aria-[current=step]:bg-stone-200 dark:aria-[current=step]:text-stone-900"
+                className="flex items-baseline gap-1 rounded-md px-2 py-1 text-left font-medium text-ink hover:bg-soft aria-[current=step]:bg-accent aria-[current=step]:text-accent-ink"
               >
                 <span>
                   {san(move.san)}
@@ -56,7 +77,7 @@ export function MoveList({ moves, ply, onSelect, grades, notes, clocks, troubleB
                   {notes?.[movePly] && (
                     <abbr
                       title={t(`review.note.${notes[movePly].position}`)}
-                      className="ml-0.5 align-super text-[0.6rem] text-sky-600 no-underline dark:text-sky-400"
+                      className="ml-0.5 align-super text-[0.6rem] text-accent no-underline"
                     >
                       ●
                     </abbr>
@@ -66,7 +87,7 @@ export function MoveList({ moves, ply, onSelect, grades, notes, clocks, troubleB
                   <span
                     className={`ml-auto text-xs tabular-nums ${
                       troubleBelowMs && clocks[movePly] < troubleBelowMs
-                        ? 'text-red-600 dark:text-red-400'
+                        ? 'text-danger'
                         : 'opacity-60'
                     }`}
                   >

@@ -1,19 +1,17 @@
 import type { DailyPlanView, PlanItemView, RepertoireDue } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { card, heading } from '../components/ui.js';
 import { motifName } from '../i18n/motifs.js';
 
-const row =
-  'flex items-center gap-3 rounded-md border border-stone-300 px-3 py-2.5 hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-900';
+const row = 'flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-soft';
 
 function Tick({ done }: { done: boolean }) {
   return (
     <span
       aria-hidden
       className={`grid size-6 shrink-0 place-items-center rounded-full border-2 text-xs font-bold ${
-        done
-          ? 'border-emerald-600 bg-emerald-600 text-white'
-          : 'border-stone-400 dark:border-stone-600'
+        done ? 'border-accent bg-accent text-accent-ink' : 'border-line'
       }`}
     >
       {done ? '✓' : ''}
@@ -63,11 +61,11 @@ function ItemLink({ item, due }: { item: PlanItemView; due: RepertoireDue | null
   const body = (
     <>
       <Tick done={item.done} />
-      <span className={`min-w-0 flex-1 text-sm ${item.done ? 'text-stone-500 line-through' : ''}`}>
+      <span className={`min-w-0 flex-1 text-sm ${item.done ? 'text-muted line-through' : ''}`}>
         <ItemText item={item} />
       </span>
       {target(item) > 1 && (
-        <span className="shrink-0 text-xs text-stone-500 tabular-nums">
+        <span className="shrink-0 tabular-nums text-xs text-muted">
           {t('plan.progress', { done: item.progress, target: target(item) })}
         </span>
       )}
@@ -128,14 +126,14 @@ export function PlanCard({ plan, due }: { plan: DailyPlanView; due: RepertoireDu
   const { t } = useTranslation();
   const left = plan.items.filter((item) => !item.done).length;
   return (
-    <section className="flex flex-col gap-2">
+    <section className={`${card} gap-2 p-5`}>
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-semibold">{t('plan.title')}</h2>
-        <span className="text-xs text-stone-500">
+        <h2 className={`${heading} text-xl`}>{t('plan.title')}</h2>
+        <span className="text-xs text-muted">
           {plan.done ? t('plan.allDone') : t('plan.left', { count: left })}
         </span>
       </div>
-      <ul className="flex flex-col gap-2">
+      <ul className="-mx-2 flex flex-col divide-y divide-line">
         {plan.items.map((item) => (
           <li key={item.kind}>
             <ItemLink item={item} due={due} />

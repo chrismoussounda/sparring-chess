@@ -1,0 +1,56 @@
+import type { ReactNode } from 'react';
+import { ActionBar } from './ActionBar.js';
+import { PageHeader } from './PageHeader.js';
+
+interface PanesProps {
+  board: ReactNode;
+  /** Desktop only: controls under the board that the phone bar replaces. */
+  under?: ReactNode;
+  /** Phones only: one line kept in view between the board and the scrolling panel. */
+  strip?: ReactNode;
+  bar?: ReactNode;
+  barLabel: string;
+  children: ReactNode;
+}
+
+/** A screen that fits the viewport, for a board screen's panes or what stands in for them. */
+export function BoardScreen({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <main className="flex h-[calc(100dvh-5rem)] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:gap-3 md:px-8 md:py-4">
+      <PageHeader title={title} />
+      {children}
+    </main>
+  );
+}
+
+/**
+ * On phones the board stays in view, the panel scrolls beneath it and the actions sit in a bar
+ * holding the microphone; on desktop the panel sits beside the board.
+ */
+export function BoardPanes({ board, under, strip, bar, barLabel, children }: PanesProps) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6">
+      <div className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),calc(100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal]">
+        <div className="flex w-[min(100cqw,100cqh)] flex-col gap-2 md:w-full">
+          <div className="relative">{board}</div>
+          {under && <div className="hidden flex-col gap-2 md:flex">{under}</div>}
+        </div>
+      </div>
+      {strip && <div className="shrink-0 md:hidden">{strip}</div>}
+      <aside className="flex h-32 w-full grow flex-col gap-3 overflow-y-auto overscroll-contain md:h-auto md:min-h-0 md:min-w-0 md:flex-1 [&>*]:shrink-0">
+        {children}
+      </aside>
+      <ActionBar label={barLabel} mic>
+        {bar}
+      </ActionBar>
+    </div>
+  );
+}
+
+export function BoardLayout({ title, ...panes }: PanesProps & { title: string }) {
+  return (
+    <BoardScreen title={title}>
+      <BoardPanes {...panes} />
+    </BoardScreen>
+  );
+}

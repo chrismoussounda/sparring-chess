@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, createPlayer } from '../players/api.js';
 import { setDevice } from '../players/device.js';
-import { primaryButton } from './ui.js';
+import { field, primaryButton } from './ui.js';
 
 const ERRORS: Record<number, string> = {
   400: 'onboarding.invalid',
@@ -30,7 +30,7 @@ export function UsernameForm() {
 
   return (
     <form
-      className="flex w-full max-w-sm flex-col gap-2"
+      className="flex w-full flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (username.trim()) start.mutate(username.trim());
@@ -49,13 +49,13 @@ export function UsernameForm() {
           autoComplete="username"
           spellCheck={false}
           aria-describedby="username-help"
-          className="min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-3 py-2 dark:border-stone-700 dark:bg-stone-900"
+          className={`${field} flex-1`}
         />
         <button type="submit" className={primaryButton} disabled={start.isPending}>
           {start.isPending ? t('onboarding.checking') : t('onboarding.start')}
         </button>
       </div>
-      <p id="username-help" className="text-sm text-stone-500" role={error ? 'alert' : undefined}>
+      <p id="username-help" className="text-sm text-muted" role={error ? 'alert' : undefined}>
         {error ? t(error) : t('onboarding.help')}
       </p>
     </form>

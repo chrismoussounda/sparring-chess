@@ -5,8 +5,8 @@ import { useSan } from '../i18n/useSan.js';
 
 const DIFFICULTY_COLORS = {
   easy: 'text-green-700 dark:text-green-400',
-  medium: 'text-amber-700 dark:text-amber-300',
-  advanced: 'text-red-600 dark:text-red-400',
+  medium: 'text-warn-ink',
+  advanced: 'text-danger',
 } as const;
 
 function Label({ suggestion }: { suggestion: Suggestion }) {
@@ -16,7 +16,7 @@ function Label({ suggestion }: { suggestion: Suggestion }) {
       ? t(`suggest.principle.${suggestion.principle ?? 'natural'}`)
       : t(`suggest.kind.${suggestion.kind}`);
   return (
-    <span className="text-stone-500">
+    <span className="text-muted">
       {idea}
       {suggestion.difficulty && (
         <>
@@ -61,7 +61,7 @@ export function Suggestions({
       ))}
       {engine.length > 0 &&
         (showEngine ? (
-          <p className="text-stone-500">
+          <p className="text-muted">
             {human[0]
               ? t('suggest.engineNote', {
                   move: san(engine[0]!.san),
@@ -72,7 +72,7 @@ export function Suggestions({
         ) : (
           <button
             type="button"
-            className="self-start text-sky-700 underline dark:text-sky-300"
+            className="self-start text-accent underline"
             onClick={() => setShowEngine(true)}
           >
             {t('suggest.showEngine')}

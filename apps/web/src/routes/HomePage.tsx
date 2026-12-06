@@ -7,7 +7,8 @@ import { fetchHealth } from '../api.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { UsernameForm } from '../components/UsernameForm.js';
 import { changeLanguage } from '../i18n/index.js';
-import { button, card, primaryButton } from '../components/ui.js';
+import { button, card, eyebrow, heading, primaryButton } from '../components/ui.js';
+import { Segmented } from '../components/controls/Segmented.js';
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
 import { setDevice, useDevice } from '../players/device.js';
@@ -16,14 +17,15 @@ import { GoalsCard } from '../training/GoalsCard.js';
 import { PlanCard } from '../training/PlanCard.js';
 import { StreakCard } from '../training/StreakCard.js';
 import { forgetPlan, usePlan } from '../training/usePlan.js';
+import { useConfirm } from '../components/controls/useConfirm.js';
 
 type ServerState = 'checking' | 'ok' | 'degraded' | 'offline';
 
 const dotColor: Record<ServerState, string> = {
-  checking: 'bg-stone-400',
-  ok: 'bg-emerald-500',
-  degraded: 'bg-amber-500',
-  offline: 'bg-red-500',
+  checking: 'bg-muted',
+  ok: 'bg-accent',
+  degraded: 'bg-warn-ink',
+  offline: 'bg-danger',
 };
 
 function useServerState(): ServerState {
@@ -49,24 +51,28 @@ export function HomePage() {
 function Landing() {
   const { t } = useTranslation();
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center gap-6 px-4 py-16">
-      <h1 className="text-4xl font-bold tracking-tight">Sparring</h1>
-      <p className="text-center text-lg text-stone-600 dark:text-stone-400">{t('tagline')}</p>
-      <UsernameForm />
-      <Link
-        to="/play"
-        className="rounded-lg bg-stone-900 px-6 py-3 font-semibold text-stone-50 hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300"
-      >
-        {t('home.play')}
-      </Link>
-      <Link to="/board" className="text-sm underline underline-offset-4">
-        {t('home.board')}
-      </Link>
-      <Link to="/account" className="text-sm underline underline-offset-4">
-        {t('home.signIn')}
-      </Link>
+    <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-4 py-10 md:grid md:h-dvh md:max-w-none md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-12 md:overflow-y-auto md:px-12 md:py-8">
+      <div className="flex flex-col gap-6">
+        <p className="text-2xl font-semibold md:hidden">Sparring</p>
+        <h1 className={`${heading} text-3xl md:text-5xl`}>{t('tagline')}</h1>
+        <div className={`${card} gap-4 p-5`}>
+          <UsernameForm />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Link to="/play" className={primaryButton}>
+            {t('home.play')}
+          </Link>
+          <Link to="/board" className={button}>
+            {t('home.board')}
+          </Link>
+          <Link to="/account" className="text-sm font-semibold text-accent hover:underline">
+            {t('home.signIn')}
+          </Link>
+        </div>
+        <HomeFooter className="hidden md:flex md:justify-start" />
+      </div>
       <Features />
-      <HomeFooter />
+      <HomeFooter className="md:hidden" />
     </main>
   );
 }
@@ -77,17 +83,15 @@ const FEATURES = ['plan', 'coach', 'train', 'play'] as const;
 function Features() {
   const { t } = useTranslation();
   return (
-    <section aria-labelledby="features" className="mt-6 flex w-full flex-col gap-3">
-      <h2 id="features" className="text-center text-lg font-semibold">
+    <section aria-labelledby="features" className="flex flex-col">
+      <h2 id="features" className={`${eyebrow} pb-3`}>
         {t('home.features.title')}
       </h2>
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="flex flex-col">
         {FEATURES.map((feature) => (
-          <li key={feature} className={card}>
-            <h3 className="font-semibold">{t(`home.features.${feature}.title`)}</h3>
-            <p className="text-sm text-stone-600 dark:text-stone-400">
-              {t(`home.features.${feature}.body`)}
-            </p>
+          <li key={feature} className="flex flex-col gap-1 border-t border-line py-4">
+            <h3 className={`${heading} text-lg`}>{t(`home.features.${feature}.title`)}</h3>
+            <p className="text-sm text-muted">{t(`home.features.${feature}.body`)}</p>
           </li>
         ))}
       </ul>
@@ -95,100 +99,148 @@ function Features() {
   );
 }
 
+function greetingKey(hour: number) {
+  if (hour < 12) return 'morning';
+  if (hour < 18) return 'afternoon';
+  return 'evening';
+}
+
 function Dashboard({ username }: { username: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { confirm, dialog } = useConfirm();
   const { account } = useAccount();
   const { plan, failed } = usePlan(true);
   const due = useDue();
+  const now = new Date();
+  const greeting = t(`home.greeting.${greetingKey(now.getHours())}`, { username });
+  const day = now.toLocaleDateString(i18n.language, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  const date = day.charAt(0).toUpperCase() + day.slice(1);
+  const forget = () =>
+    void confirm({
+      title: t('home.forgetConfirm', { username }),
+      confirmLabel: t('home.forget'),
+    }).then((ok) => {
+      if (!ok) return;
+      forgetPlan();
+      setDevice(null);
+    });
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-4 py-4">
-      <PageHeader title={t('home.signedAs', { username })} />
-      {plan ? (
-        <>
-          <StreakCard streak={plan.streak} />
-          <PlanCard plan={plan} due={due} />
-        </>
-      ) : failed ? (
-        <p className="text-sm text-red-600">{t('plan.failed')}</p>
-      ) : (
-        <p className="text-sm text-stone-500">{t('plan.loading')}</p>
-      )}
-      <GoalsCard />
-      <TrendCard username={username} />
-      <nav className="grid grid-cols-2 gap-2">
-        <Link to="/u/$username" params={{ username }} className={`${button} text-center`}>
-          {t('home.myGames')}
-        </Link>
-        <Link to="/openings" search={{ color: 'white' }} className={`${button} text-center`}>
-          {t('home.openings')}
-        </Link>
-        <Link to="/puzzles" className={`${button} text-center`}>
-          {t('home.puzzles')}
-        </Link>
-        <Link to="/endgames" className={`${button} text-center`}>
-          {t('home.endgames')}
-        </Link>
-        <Link to="/board" className={`${button} text-center`}>
-          {t('home.board')}
-        </Link>
-      </nav>
-      <HomeDrills due={due} />
-      {account !== undefined && (
-        <Link to="/account" className={`${button} text-center`}>
-          {account ? t('home.account') : t('home.saveData')}
-        </Link>
-      )}
-      <Link to="/play" className={`${primaryButton} text-center`}>
-        {t('home.play')}
-      </Link>
-      <button
-        type="button"
-        className="self-center text-xs text-stone-500 underline underline-offset-4"
-        onClick={() => {
-          if (window.confirm(t('home.forgetConfirm', { username }))) {
-            forgetPlan();
-            setDevice(null);
-          }
-        }}
-      >
-        {t('home.forget')}
-      </button>
-      <HomeFooter />
+    <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-4 md:grid md:h-dvh md:max-w-none md:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] md:gap-6 md:overflow-hidden md:px-8 md:py-6">
+      <div className="contents min-h-0 flex-col gap-4 md:flex md:overflow-y-auto">
+        <div className="order-1 flex flex-col gap-1 md:order-none">
+          <PageHeader
+            title={
+              <>
+                <span className="md:hidden">{date}</span>
+                <span className="hidden md:inline">{greeting}</span>
+              </>
+            }
+          />
+          <h1 className={`${heading} text-2xl md:hidden`}>{greeting}</h1>
+          <p className="hidden text-sm text-muted md:block">{date}</p>
+        </div>
+        <div className="order-2 flex flex-col gap-4 md:order-none">
+          {plan ? (
+            <>
+              <StreakCard streak={plan.streak} />
+              <PlanCard plan={plan} due={due} />
+            </>
+          ) : failed ? (
+            <p className="text-sm text-danger">{t('plan.failed')}</p>
+          ) : (
+            <p className="text-sm text-muted">{t('plan.loading')}</p>
+          )}
+        </div>
+        <GoalsCard className="order-7 md:order-none md:min-h-0 md:flex-1" />
+      </div>
+      <div className="contents min-h-0 flex-col gap-4 md:flex md:overflow-y-auto">
+        <div className="order-6 md:order-none">
+          <TrendCard username={username} />
+        </div>
+        <div className="order-3 md:order-none">
+          <HomeDrills due={due} />
+        </div>
+        <section className={`${card} order-5 p-5 md:order-none`}>
+          <div className="flex flex-col gap-1.5">
+            <span className={eyebrow}>{t('home.playEyebrow')}</span>
+            <h2 className={`${heading} text-xl`}>{t('home.playTitle')}</h2>
+            <p className="text-sm text-muted md:hidden">{t('home.playBody')}</p>
+          </div>
+          <div className="flex gap-2">
+            <Link to="/play" className={`${primaryButton} flex-1 text-center`}>
+              {t('home.play')}
+            </Link>
+            <Link to="/board" className={`${button} flex-1 text-center`}>
+              {t('home.board')}
+            </Link>
+          </div>
+        </section>
+
+        <nav aria-label={t('home.shortcuts')} className="order-8 grid grid-cols-2 gap-2 md:hidden">
+          <Link to="/u/$username" params={{ username }} className={`${button} text-center`}>
+            {t('home.myGames')}
+          </Link>
+          <Link to="/openings" search={{ color: 'white' }} className={`${button} text-center`}>
+            {t('home.openings')}
+          </Link>
+          <Link to="/puzzles" className={`${button} text-center`}>
+            {t('home.puzzles')}
+          </Link>
+          <Link to="/endgames" className={`${button} text-center`}>
+            {t('home.endgames')}
+          </Link>
+        </nav>
+        <div className="order-9 mt-auto flex flex-col gap-3 pt-2 md:order-none">
+          {account !== undefined && (
+            <Link to="/account" className={`${button} text-center`}>
+              {account ? t('home.account') : t('home.saveData')}
+            </Link>
+          )}
+          <button
+            type="button"
+            className="self-center text-xs text-muted underline underline-offset-4 hover:text-ink"
+            onClick={forget}
+          >
+            {t('home.forget')}
+          </button>
+          <HomeFooter />
+        </div>
+      </div>
+      {dialog}
     </main>
   );
 }
 
-function HomeFooter() {
+function HomeFooter({ className = '' }: { className?: string }) {
   const { t, i18n } = useTranslation();
   const server = useServerState();
   return (
-    <div className="flex flex-col items-center gap-3">
-      <div className="flex gap-2" role="group" aria-label={t('language')}>
-        {SUPPORTED_LANGUAGES.map((lng) => (
-          <button
-            key={lng}
-            type="button"
-            onClick={() => void changeLanguage(lng)}
-            aria-pressed={i18n.language === lng}
-            className="rounded-md border border-stone-300 px-3 py-1 text-sm uppercase aria-pressed:bg-stone-900 aria-pressed:text-stone-50 dark:border-stone-700 dark:aria-pressed:bg-stone-100 dark:aria-pressed:text-stone-900"
-          >
-            {lng}
-          </button>
-        ))}
-      </div>
-      <p className="flex items-center gap-2 text-sm text-stone-500" aria-live="polite">
+    <div className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-3 ${className}`}>
+      <Segmented
+        label={t('language')}
+        size="sm"
+        className="w-24"
+        value={SUPPORTED_LANGUAGES.find((lng) => lng === i18n.language) ?? null}
+        options={SUPPORTED_LANGUAGES.map((lng) => ({ value: lng, label: lng.toUpperCase() }))}
+        onChange={(lng) => void changeLanguage(lng)}
+      />
+      <p className="flex items-center gap-2 text-xs text-muted" aria-live="polite">
         <span className={`size-2 rounded-full ${dotColor[server]}`} aria-hidden="true" />
         {t('server.status', { status: t(`server.${server}`) })}
       </p>
-      <p className="flex gap-4 text-sm text-stone-500">
-        <Link to="/privacy" className="underline underline-offset-4">
+      <p className="flex gap-4 text-xs text-muted">
+        <Link to="/privacy" className="underline underline-offset-4 hover:text-ink">
           {t('privacy.link')}
         </Link>
         <a
           href={SOURCE_URL}
           target="_blank"
           rel="noreferrer"
-          className="underline underline-offset-4"
+          className="underline underline-offset-4 hover:text-ink"
         >
           {t('home.features.source')}
         </a>
@@ -200,12 +252,17 @@ function HomeFooter() {
 function HomeDrills({ due }: { due: RepertoireDue | null }) {
   const { t } = useTranslation();
   if (!due) return null;
-  return (['white', 'black'] as const)
-    .filter((color) => due[color].total > 0)
-    .map((color) => (
-      <div key={color} className="flex w-full flex-col gap-1">
-        <p className="text-xs text-stone-500">{t(`repertoire.colors.${color}`)}</p>
-        <DrillLinks color={color} counts={due[color]} />
-      </div>
-    ));
+  const colors = (['white', 'black'] as const).filter((color) => due[color].total > 0);
+  if (colors.length === 0) return null;
+  return (
+    <section className={`${card} p-5`}>
+      <span className={eyebrow}>{t('home.openings')}</span>
+      {colors.map((color) => (
+        <div key={color} className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-2">
+          <p className="text-xs text-muted">{t(`repertoire.colors.${color}`)}</p>
+          <DrillLinks color={color} counts={due[color]} size="sm" />
+        </div>
+      ))}
+    </section>
+  );
 }

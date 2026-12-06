@@ -17,11 +17,15 @@ import type { Key } from 'chessground/types';
 import type { Square } from 'chess.js';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Select } from '../components/controls/Select.js';
 import { Board } from '../components/board/Board.js';
+import { BarButton } from '../components/ActionBar.js';
+import { BAR_ICONS } from '../components/barIcons.js';
+import { BoardPanes, BoardScreen } from '../components/BoardLayout.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SessionStrip, SessionSummary } from '../components/PuzzleSession.js';
-import { button, choice, primaryButton } from '../components/ui.js';
+import { button, chip, primaryButton } from '../components/ui.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { useMoveCheck } from '../engine/useMoveCheck.js';
 import { explanationText } from '../games/explain.js';
@@ -129,21 +133,10 @@ export function PuzzlesPage() {
     setEnded(false);
     void queryClient.resetQueries({ queryKey: ['puzzle', 'next'] });
   };
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 px-4 py-4 md:flex-row md:items-start">
-      {device && attempts.data && (ended || (nothingDue && done.length > 0)) ? (
-        <div className="flex w-full flex-col gap-4 md:mx-auto md:max-w-md">
-          <PageHeader title={t('puzzles.title')} />
-          {training}
-          <SessionSummary
-            attempts={done}
-            waiting={attempts.data.waiting}
-            lichess={attempts.data.lichess}
-            username={device.username}
-            onMore={more}
-          />
-        </div>
-      ) : puzzle.data ? (
+  const summary = !!device && !!attempts.data && (ended || (nothingDue && done.length > 0));
+  if (!summary && puzzle.data)
+    return (
+      <BoardScreen title={t('puzzles.title')}>
         <Trainer
           key={puzzle.data.id}
           puzzle={puzzle.data}
@@ -153,9 +146,24 @@ export function PuzzlesPage() {
           onAttempt={onAttempt}
           onEnd={() => setEnded(true)}
         />
+      </BoardScreen>
+    );
+  return (
+    <main className="flex grow flex-col gap-3 px-4 py-3 md:px-8 md:py-4">
+      <PageHeader title={t('puzzles.title')} />
+      {device && attempts.data && summary ? (
+        <>
+          {training}
+          <SessionSummary
+            attempts={done}
+            waiting={attempts.data.waiting}
+            lichess={attempts.data.lichess}
+            username={device.username}
+            onMore={more}
+          />
+        </>
       ) : (
         <div className="flex w-full flex-col gap-4">
-          <PageHeader title={t('puzzles.title')} />
           {training}
           {!device || unauthorized ? (
             <p>
@@ -165,7 +173,7 @@ export function PuzzlesPage() {
               </Link>
             </p>
           ) : puzzle.isPending ? (
-            <p className="text-stone-500">{t('player.loading')}</p>
+            <p className="text-muted">{t('player.loading')}</p>
           ) : puzzle.isError ? (
             <p role="alert">{t('puzzles.loadFailed')}</p>
           ) : (
@@ -190,7 +198,7 @@ function FocusLine({ focus }: { focus: WeaknessRef }) {
         {t('puzzles.focus', { name: weaknessTitle(t, focus.kind, focus.key) })}
       </span>{' '}
       ·{' '}
-      <Link to="/puzzles" className="text-stone-500 underline">
+      <Link to="/puzzles" className="text-muted underline">
         {t('puzzles.all')}
       </Link>
     </p>
@@ -201,28 +209,27 @@ function ThemePicker({ theme }: { theme: PuzzleTheme | null }) {
   const { t } = useTranslation();
   const navigate = useNavigate({ from: '/puzzles' });
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <div className="flex items-center gap-2 text-sm">
       <span className="shrink-0 font-semibold">{t('puzzles.theme.label')}</span>
-      <select
+      <Select
+        label={t('puzzles.theme.label')}
         value={theme ?? ''}
-        onChange={(event) => {
-          const value = event.target.value;
-          void navigate({ search: isPuzzleTheme(value) ? { theme: value } : {} });
-        }}
-        className="min-w-0 flex-1 rounded-md border border-stone-300 bg-transparent px-2 py-1.5 dark:border-stone-700"
-      >
-        <option value="">{t('puzzles.theme.all')}</option>
-        {Object.entries(PUZZLE_THEME_GROUPS).map(([group, themes]) => (
-          <optgroup key={group} label={t(`puzzles.theme.groups.${group}`)}>
-            {themes.map((name) => (
-              <option key={name} value={name}>
-                {motifName(t, name)}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </label>
+        options={[
+          { value: '', label: t('puzzles.theme.all') },
+          ...Object.entries(PUZZLE_THEME_GROUPS).flatMap(([group, themes]) =>
+            themes.map((name) => ({
+              value: name,
+              label: motifName(t, name),
+              group: t(`puzzles.theme.groups.${group}`),
+            })),
+          ),
+        ]}
+        onChange={(value) =>
+          void navigate({ search: isPuzzleTheme(value) ? { theme: value } : {} })
+        }
+        className="flex-1 md:max-w-sm"
+      />
+    </div>
   );
 }
 
@@ -390,9 +397,43 @@ function Trainer({
           : null;
   useSpeak(spoken, { channel: 'feedback' });
 
+  const next = full
+    ? onEnd
+    : () => void queryClient.invalidateQueries({ queryKey: ['puzzle', 'next'] });
+
   return (
-    <>
-      <div className="w-full md:max-w-[min(80vh,640px)]">
+    <BoardPanes
+      barLabel={t('puzzles.title')}
+      bar={
+        finished ? (
+          <>
+            <BarButton icon={BAR_ICONS.rematch} label={t('puzzles.retry')} onClick={retry} />
+            <BarButton
+              icon={BAR_ICONS.next}
+              tone="primary"
+              label={t(full ? 'puzzles.bar.summary' : 'puzzles.bar.next')}
+              onClick={next}
+              disabled={attempt.isPending}
+            />
+          </>
+        ) : (
+          <>
+            <BarButton
+              icon={BAR_ICONS.think}
+              label={t('puzzles.bar.think')}
+              onClick={() => setThinking(true)}
+              disabled={!(state.outcome === 'playing' && state.index === 0 && tries === 0)}
+            />
+            <BarButton
+              icon={BAR_ICONS.hint}
+              label={t(level === 0 ? 'hints.button' : 'hints.more')}
+              onClick={askHint}
+              disabled={!canHint}
+            />
+          </>
+        )
+      }
+      board={
         <Board
           fen={boardFen}
           orientation={color}
@@ -405,239 +446,226 @@ function Trainer({
           onMove={onMove}
           voiceCommands={{ hint: canHint ? askHint : undefined }}
         />
-      </div>
-
-      <aside className="flex w-full flex-col gap-3 md:w-80">
-        <PageHeader title={t('puzzles.title')} />
-        {training}
-        <SessionStrip attempts={attempts} current={puzzle.id} onEnd={onEnd} />
-        <p className="text-sm text-stone-500">
-          {puzzle.lichess ? (
-            <>
-              <a
-                href={`https://lichess.org/training/${puzzle.id}`}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:underline"
-              >
-                {t('puzzles.lichess', { id: puzzle.id, rating: puzzle.lichess.rating })}
-              </a>
-              {' · '}
-              {t('puzzles.yourRating', { rating: puzzle.lichess.playerRating })}
-            </>
-          ) : puzzle.gameId === null ? (
-            t('puzzles.fromChance', { date: shortDate(puzzle.playedAt, i18n.language) })
-          ) : (
-            <Link
-              to="/games/$id"
-              params={{ id: puzzle.gameId }}
-              search={{ ply: puzzle.ply }}
+      }
+    >
+      {training}
+      <SessionStrip attempts={attempts} current={puzzle.id} onEnd={onEnd} />
+      <p className="text-sm text-muted">
+        {puzzle.lichess ? (
+          <>
+            <a
+              href={`https://lichess.org/training/${puzzle.id}`}
+              target="_blank"
+              rel="noreferrer"
               className="hover:underline"
             >
-              {t('puzzles.from', {
-                opponent: puzzle.opponent,
-                date: shortDate(puzzle.playedAt, i18n.language),
-              })}
-            </Link>
-          )}
-          {puzzle.timesSeen > 1 && ` · ${t('puzzles.seen', { count: puzzle.timesSeen })}`}
-        </p>
-
-        <section
-          aria-live="polite"
-          className="flex flex-col gap-2 rounded-md border border-stone-300 p-3 dark:border-stone-700"
-        >
-          {state.outcome === 'playing' ? (
-            <>
-              <p className="font-semibold">{task}</p>
-              {state.unchecked && (
-                <p className="text-sm text-amber-700 dark:text-amber-400">
-                  {t('puzzles.unchecked')}
-                </p>
-              )}
-              {puzzle.lost && (
-                <p className="text-sm text-amber-700 dark:text-amber-400">{t('puzzles.lost')}</p>
-              )}
-              {puzzle.source === 'lichess' ? (
-                toPlay && <p className="text-sm text-stone-500">{toPlay}</p>
-              ) : (
-                <p className="text-sm text-stone-500">
-                  {toPlay && `${toPlay} `}
-                  {t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}
-                  {why && ` ${why}`}
-                </p>
-              )}
-              {playerTurn(state) &&
-                expected &&
-                shown.map((step) => (
-                  <p key={step} className="text-sm">
-                    {hintText(step)}
-                  </p>
-                ))}
-              <div className="flex flex-wrap gap-2">
-                {state.index === 0 && tries === 0 && (
-                  <button type="button" className={button} onClick={() => setThinking(true)}>
-                    {t('puzzles.think')}
-                  </button>
-                )}
-                {canHint && (
-                  <button type="button" className={button} onClick={askHint}>
-                    {t(level === 0 ? 'hints.button' : 'hints.more')}
-                  </button>
-                )}
-              </div>
-            </>
-          ) : state.outcome === 'checking' ? (
-            <p className="text-stone-500">{t('puzzles.checking')}</p>
-          ) : state.outcome === 'solved' ? (
-            <>
-              <p className="font-semibold text-emerald-700 dark:text-emerald-400">
-                {t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved')}
-              </p>
-              {state.preferred && (
-                <>
-                  <p className="text-sm">
-                    {t('puzzles.preferred', {
-                      move: san(sanOf(state.preferred.fen, state.preferred.uci)),
-                    })}
-                  </p>
-                  {!walk && (
-                    <button
-                      type="button"
-                      aria-pressed={engineMove}
-                      className={`${button} self-start`}
-                      onClick={() => setEngineMove((on) => !on)}
-                    >
-                      {t(engineMove ? 'puzzles.hideEngineMove' : 'puzzles.showEngineMove')}
-                    </button>
-                  )}
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="font-semibold text-red-600 dark:text-red-400">{t('puzzles.failed')}</p>
-              <p className="text-sm">{t(repeated ? 'puzzles.sameMove' : 'puzzles.otherMove')}</p>
-              {expected && (
-                <p className="text-sm">
-                  {t('puzzles.solution', { move: san(sanOf(state.fen, expected)) })}
-                </p>
-              )}
-            </>
-          )}
-          {ideasText && <p className="text-sm text-stone-500">{ideasText}</p>}
-          {finished && hint.used > 0 && (
-            <p className="text-sm text-stone-500">{t('hints.used', { count: hint.used })}</p>
-          )}
-          {finished && tries > 0 && (
-            <p className="text-sm text-stone-500">{t('puzzles.practice')}</p>
-          )}
-          {finished && attempt.data && (
-            <p className="text-sm text-stone-500">
-              {attempt.data.status === 'fixed'
-                ? t('puzzles.fixed')
-                : nextIn
-                  ? t('puzzles.next', { when: nextIn })
-                  : t('puzzles.notBack')}
-            </p>
-          )}
-          {finished && rating && (
-            <p className="text-sm">
-              {t('puzzles.rating', {
-                before: rating.before,
-                after: rating.after,
-                change: new Intl.NumberFormat(i18n.language, { signDisplay: 'exceptZero' }).format(
-                  rating.after - rating.before,
-                ),
-              })}
-            </p>
-          )}
-          {attempt.isError && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-              {t('puzzles.saveFailed')}
-            </p>
-          )}
-        </section>
-
-        {finished && walk && (
-          <section className="flex flex-col gap-2">
-            <div className="flex flex-wrap gap-1">
-              {walk.steps.map((step, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-pressed={walk.at === i + 1}
-                  className={`${choice} px-2 py-1 text-sm`}
-                  onClick={() => setWalk({ ...walk, at: i + 1 })}
-                >
-                  {san(sanOf(i === 0 ? walk.base : walk.steps[i - 1]!.fen, step.uci))}
-                </button>
-              ))}
-            </div>
-            {walk.text && <p className="text-sm">{walk.text}</p>}
-            {(gain !== 0 || !walk.text) && (
-              <p className="text-sm">
-                {gain === 0
-                  ? t('puzzles.material.even')
-                  : t(gain > 0 ? 'puzzles.material.up' : 'puzzles.material.down', {
-                      count: Math.abs(gain),
-                    })}
-              </p>
-            )}
-            <button type="button" className={`${button} self-start`} onClick={() => setWalk(null)}>
-              {t('puzzles.backToPuzzle')}
-            </button>
-          </section>
-        )}
-        {finished && !walk && state.wrong && replyLine.length > 0 && (
-          <button
-            type="button"
-            className={button}
-            onClick={() =>
-              startWalk(
-                state.fen,
-                [state.wrong!, ...replyLine],
-                state.wrong === puzzle.played && state.index === 0 ? gameMoveText : null,
-              )
-            }
+              {t('puzzles.lichess', { id: puzzle.id, rating: puzzle.lichess.rating })}
+            </a>
+            {' · '}
+            {t('puzzles.yourRating', { rating: puzzle.lichess.playerRating })}
+          </>
+        ) : puzzle.gameId === null ? (
+          t('puzzles.fromChance', { date: shortDate(puzzle.playedAt, i18n.language) })
+        ) : (
+          <Link
+            to="/games/$id"
+            params={{ id: puzzle.gameId }}
+            search={{ ply: puzzle.ply }}
+            className="hover:underline"
           >
-            {t('puzzles.whyFails', { move: san(sanOf(state.fen, state.wrong)) })}
-          </button>
-        )}
-        {finished && !walk && (
-          <button
-            type="button"
-            className={button}
-            onClick={() => startWalk(puzzle.fen, puzzle.line, solutionText)}
-          >
-            {t('puzzles.whyWorks', { move: san(sanOf(puzzle.fen, puzzle.line[0]!)) })}
-          </button>
-        )}
-        {finished && (
-          <button type="button" className={button} onClick={retry}>
-            {t('puzzles.retry')}
-          </button>
-        )}
-        {finished && puzzle.source === 'chance' && (
-          <Link to="/play" search={{ fen: puzzle.fen }} className={`${button} text-center`}>
-            {t('play.fromHere')}
+            {t('puzzles.from', {
+              opponent: puzzle.opponent,
+              date: shortDate(puzzle.playedAt, i18n.language),
+            })}
           </Link>
         )}
-        {finished && (
-          <button
-            type="button"
-            className={primaryButton}
-            disabled={attempt.isPending}
-            onClick={
-              full
-                ? onEnd
-                : () => void queryClient.invalidateQueries({ queryKey: ['puzzle', 'next'] })
-            }
-          >
-            {t(full ? 'puzzles.session.show' : 'puzzles.nextPuzzle')}
-          </button>
+        {puzzle.timesSeen > 1 && ` · ${t('puzzles.seen', { count: puzzle.timesSeen })}`}
+      </p>
+
+      <section
+        aria-live="polite"
+        className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 max-md:-order-1"
+      >
+        {state.outcome === 'playing' ? (
+          <>
+            <p className="text-xl font-semibold tracking-tight">{task}</p>
+            {state.unchecked && <p className="text-sm text-warn-ink">{t('puzzles.unchecked')}</p>}
+            {puzzle.lost && <p className="text-sm text-warn-ink">{t('puzzles.lost')}</p>}
+            {puzzle.source === 'lichess' ? (
+              toPlay && <p className="text-sm text-muted">{toPlay}</p>
+            ) : (
+              <p className="text-sm text-muted">
+                {toPlay && `${toPlay} `}
+                {t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}
+                {why && ` ${why}`}
+              </p>
+            )}
+            {playerTurn(state) &&
+              expected &&
+              shown.map((step) => (
+                <p key={step} className="text-sm">
+                  {hintText(step)}
+                </p>
+              ))}
+            <div className="hidden flex-wrap gap-2 md:flex">
+              {state.index === 0 && tries === 0 && (
+                <button type="button" className={button} onClick={() => setThinking(true)}>
+                  {t('puzzles.think')}
+                </button>
+              )}
+              {canHint && (
+                <button type="button" className={button} onClick={askHint}>
+                  {t(level === 0 ? 'hints.button' : 'hints.more')}
+                </button>
+              )}
+            </div>
+          </>
+        ) : state.outcome === 'checking' ? (
+          <p className="text-muted">{t('puzzles.checking')}</p>
+        ) : state.outcome === 'solved' ? (
+          <>
+            <p className="text-xl font-semibold tracking-tight text-accent">
+              {t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved')}
+            </p>
+            {state.preferred && (
+              <>
+                <p className="text-sm">
+                  {t('puzzles.preferred', {
+                    move: san(sanOf(state.preferred.fen, state.preferred.uci)),
+                  })}
+                </p>
+                {!walk && (
+                  <button
+                    type="button"
+                    aria-pressed={engineMove}
+                    className={`${button} self-start`}
+                    onClick={() => setEngineMove((on) => !on)}
+                  >
+                    {t(engineMove ? 'puzzles.hideEngineMove' : 'puzzles.showEngineMove')}
+                  </button>
+                )}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="text-xl font-semibold tracking-tight text-danger">
+              {t('puzzles.failed')}
+            </p>
+            <p className="text-sm">{t(repeated ? 'puzzles.sameMove' : 'puzzles.otherMove')}</p>
+            {expected && (
+              <p className="text-sm">
+                {t('puzzles.solution', { move: san(sanOf(state.fen, expected)) })}
+              </p>
+            )}
+          </>
         )}
-      </aside>
+        {ideasText && <p className="text-sm text-muted">{ideasText}</p>}
+        {finished && hint.used > 0 && (
+          <p className="text-sm text-muted">{t('hints.used', { count: hint.used })}</p>
+        )}
+        {finished && tries > 0 && <p className="text-sm text-muted">{t('puzzles.practice')}</p>}
+        {finished && attempt.data && (
+          <p className="text-sm text-muted">
+            {attempt.data.status === 'fixed'
+              ? t('puzzles.fixed')
+              : nextIn
+                ? t('puzzles.next', { when: nextIn })
+                : t('puzzles.notBack')}
+          </p>
+        )}
+        {finished && rating && (
+          <p className="text-sm">
+            {t('puzzles.rating', {
+              before: rating.before,
+              after: rating.after,
+              change: new Intl.NumberFormat(i18n.language, { signDisplay: 'exceptZero' }).format(
+                rating.after - rating.before,
+              ),
+            })}
+          </p>
+        )}
+        {attempt.isError && (
+          <p role="alert" className="text-sm text-danger">
+            {t('puzzles.saveFailed')}
+          </p>
+        )}
+      </section>
+
+      {finished && walk && (
+        <section className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-1">
+            {walk.steps.map((step, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-current={walk.at === i + 1 ? 'step' : undefined}
+                className={chip}
+                onClick={() => setWalk({ ...walk, at: i + 1 })}
+              >
+                {san(sanOf(i === 0 ? walk.base : walk.steps[i - 1]!.fen, step.uci))}
+              </button>
+            ))}
+          </div>
+          {walk.text && <p className="text-sm">{walk.text}</p>}
+          {(gain !== 0 || !walk.text) && (
+            <p className="text-sm">
+              {gain === 0
+                ? t('puzzles.material.even')
+                : t(gain > 0 ? 'puzzles.material.up' : 'puzzles.material.down', {
+                    count: Math.abs(gain),
+                  })}
+            </p>
+          )}
+          <button type="button" className={`${button} self-start`} onClick={() => setWalk(null)}>
+            {t('puzzles.backToPuzzle')}
+          </button>
+        </section>
+      )}
+      {finished && !walk && state.wrong && replyLine.length > 0 && (
+        <button
+          type="button"
+          className={button}
+          onClick={() =>
+            startWalk(
+              state.fen,
+              [state.wrong!, ...replyLine],
+              state.wrong === puzzle.played && state.index === 0 ? gameMoveText : null,
+            )
+          }
+        >
+          {t('puzzles.whyFails', { move: san(sanOf(state.fen, state.wrong)) })}
+        </button>
+      )}
+      {finished && !walk && (
+        <button
+          type="button"
+          className={button}
+          onClick={() => startWalk(puzzle.fen, puzzle.line, solutionText)}
+        >
+          {t('puzzles.whyWorks', { move: san(sanOf(puzzle.fen, puzzle.line[0]!)) })}
+        </button>
+      )}
+      {finished && (
+        <button type="button" className={`${button} max-md:hidden`} onClick={retry}>
+          {t('puzzles.retry')}
+        </button>
+      )}
+      {finished && puzzle.source === 'chance' && (
+        <Link to="/play" search={{ fen: puzzle.fen }} className={`${button} text-center`}>
+          {t('play.fromHere')}
+        </Link>
+      )}
+      {finished && (
+        <button
+          type="button"
+          className={`${primaryButton} max-md:hidden`}
+          disabled={attempt.isPending}
+          onClick={next}
+        >
+          {t(full ? 'puzzles.session.show' : 'puzzles.nextPuzzle')}
+        </button>
+      )}
       {thinking && (
         <ThinkingRoutine
           source={puzzle.source === 'chance' ? 'chance' : 'puzzle'}
@@ -645,6 +673,6 @@ function Trainer({
           onClose={() => setThinking(false)}
         />
       )}
-    </>
+    </BoardPanes>
   );
 }
