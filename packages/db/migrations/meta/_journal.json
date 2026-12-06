@@ -232,6 +232,13 @@
       "when": 1796568248482,
       "tag": "0032_adaptive_levels",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796588878217,
+      "tag": "0033_lessons",
+      "breakpoints": true
     }
   ]
 }

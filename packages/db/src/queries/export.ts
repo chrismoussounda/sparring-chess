@@ -17,6 +17,7 @@ import {
   thinkingRuns,
 } from '../schema/games.js';
 import { goals } from '../schema/goals.js';
+import { lessonPositions, lessonProgress } from '../schema/lessons.js';
 import { adaptiveLevels } from '../schema/adaptive.js';
 import { placements } from '../schema/placements.js';
 import { playerProfiles, players } from '../schema/players.js';
@@ -63,6 +64,8 @@ export const PLAYER_TABLES = {
   coach_messages: coachMessages,
   placements,
   adaptive_levels: adaptiveLevels,
+  lesson_progress: lessonProgress,
+  lesson_positions: lessonPositions,
 } satisfies Record<string, PlayerTable>;
 
 // Secrets, and positions rebuilt from the games.

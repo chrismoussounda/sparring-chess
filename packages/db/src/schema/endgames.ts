@@ -12,7 +12,7 @@ import {
 import { games } from './games.js';
 import { players } from './players.js';
 
-const reviewColumns = {
+export const reviewColumns = {
   status: text({ enum: ['new', 'repeated', 'improving', 'fixed'] })
     .notNull()
     .default('new'),
