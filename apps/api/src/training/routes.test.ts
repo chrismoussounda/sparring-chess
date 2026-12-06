@@ -161,6 +161,7 @@ describe('training routes', () => {
     due(2);
     const rebuilt = await plan();
     expect(rebuilt.items[2]).toMatchObject({ kind: 'game', revenge: true });
+    expect(training.stored.get('2026-12-03')?.planDone).toBe(false);
     expect(training.plans.get('2026-12-03')).toEqual(
       rebuilt.items.map(({ done: _, progress: __, ...item }) => item),
     );
