@@ -6,6 +6,7 @@ import {
   analyses,
   coachMessages,
   games,
+  imports,
   mistakeContexts,
   mistakes,
   opportunities,
@@ -18,7 +19,7 @@ import {
 import { goals } from '../schema/goals.js';
 import { playerProfiles, players } from '../schema/players.js';
 import { lichessPuzzleReviews, puzzleRatings } from '../schema/puzzles.js';
-import { botGames, trainingDays } from '../schema/training.js';
+import { botGames, dailyPlans, trainingDays } from '../schema/training.js';
 
 export const EXPORT_FORMAT = 'sparring-export';
 export const EXPORT_VERSION = 1;
@@ -42,6 +43,7 @@ type PlayerTable = PgTable & { playerId: PgColumn };
 
 const PLAYER_TABLES: Record<string, PlayerTable> = {
   player_profiles: playerProfiles,
+  imports,
   puzzle_ratings: puzzleRatings,
   mistakes,
   repertoire_moves: repertoireMoves,
@@ -49,6 +51,7 @@ const PLAYER_TABLES: Record<string, PlayerTable> = {
   lichess_puzzle_reviews: lichessPuzzleReviews,
   bot_games: botGames,
   training_days: trainingDays,
+  daily_plans: dailyPlans,
   goals,
   endgame_mistakes: endgameMistakes,
   endgame_lessons: endgameLessons,

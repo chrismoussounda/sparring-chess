@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../client.js';
-import { analyses, games, mistakeContexts, mistakes } from '../schema/games.js';
+import { analyses, games, imports, mistakeContexts, mistakes } from '../schema/games.js';
 import { players } from '../schema/players.js';
+import { dailyPlans } from '../schema/training.js';
 import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
 import { exportRepo } from './export.js';
 
@@ -63,6 +64,8 @@ async function seed(db: Db, username: string) {
     phase: 'opening',
     familyId: 'f',
   });
+  await db.insert(imports).values({ playerId: player!.id, source: 'chesscom', username });
+  await db.insert(dailyPlans).values({ playerId: player!.id, day: '2026-11-02', items: [] });
   return player!.id;
 }
 
@@ -90,6 +93,8 @@ describe.skipIf(!testDatabaseUrl)('exportRepo', () => {
       expect(tables.analyses).toMatchObject([{ moveUci: 'e2e4' }]);
       expect(tables.mistakes).toMatchObject([{ playerId: id, played: 'd2d4' }]);
       expect(tables.mistake_contexts).toMatchObject([{ familyId: 'f' }]);
+      expect(tables.imports).toMatchObject([{ source: 'chesscom', username: 'export-test-a' }]);
+      expect(tables.daily_plans).toMatchObject([{ day: '2026-11-02' }]);
       expect(tables.goals).toEqual([]);
       expect(Object.keys(tables)).not.toContain('device_tokens');
     }));
