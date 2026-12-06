@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { button, dangerButton, heading, primaryButton } from '../ui';
+import { useModalDialog } from './useModalDialog';
 
 export interface ConfirmOptions {
   title: string;
@@ -23,10 +24,7 @@ export function ConfirmDialog({
   const titleId = useId();
   const bodyId = useId();
 
-  useEffect(() => {
-    const el = ref.current;
-    if (el && !el.open) el.showModal();
-  }, []);
+  const dialog = useModalDialog(ref, () => onClose(false));
 
   return (
     <dialog
@@ -34,13 +32,7 @@ export function ConfirmDialog({
       role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={body ? bodyId : undefined}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose(false);
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose(false);
-      }}
+      {...dialog}
       className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/50"
     >
       <div className="flex flex-col gap-3 p-5">

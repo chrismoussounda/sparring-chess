@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { Drawer } from 'vaul';
+import { useModalDialog } from './controls/useModalDialog';
 import { heading } from './ui';
 import { useDesktop } from './useMedia';
 
@@ -52,26 +53,17 @@ function Modal({ title, onClose, children, footer, className }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || el.open) return;
-    el.showModal();
+  const dialog = useModalDialog(ref, onClose, (el) => {
     // Chrome would focus the scrolling body and draw its ring around the whole content.
     el.focus();
-  }, []);
+  });
 
   return (
     <dialog
       ref={ref}
       tabIndex={-1}
       aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose?.();
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose?.();
-      }}
+      {...dialog}
       className="m-auto flex max-h-[90dvh] w-[min(36rem,calc(100%-4rem))] flex-col rounded-2xl border border-line bg-surface p-0 text-ink shadow-xl outline-none backdrop:bg-black/50"
     >
       <div className={`flex flex-col gap-5 overflow-y-auto p-6 ${className}`}>
