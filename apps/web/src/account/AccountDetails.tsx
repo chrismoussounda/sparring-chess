@@ -1,6 +1,5 @@
 import type { AccountView } from '@sparring/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { button, card, dangerButton, field, heading, primaryButton } from '../components/ui.js';
@@ -16,6 +15,7 @@ import {
   setLichessUsername,
   signOut,
 } from './api.js';
+import { AccountPlayers } from './AccountPlayers.js';
 import { ClaimChesscom } from './ClaimChesscom.js';
 import { EmailChange } from './EmailChange.js';
 import { PasswordChange } from './PasswordChange.js';
@@ -62,26 +62,7 @@ export function AccountDetails({ account }: { account: AccountView }) {
           <h2 id="account-players" className={`${heading} text-lg`}>
             {t('account.players')}
           </h2>
-          {account.players.length ? (
-            <ul className="flex flex-col">
-              {account.players.map((username) => (
-                <li key={username} className="border-t border-line first:border-t-0">
-                  <Link
-                    to="/u/$username"
-                    params={{ username }}
-                    className="flex items-center gap-3 rounded-lg py-2 font-semibold hover:text-accent"
-                  >
-                    <span className="min-w-0 flex-1 truncate">{username}</span>
-                    <span aria-hidden="true" className="text-muted">
-                      →
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">{t('account.noPlayers')}</p>
-          )}
+          <AccountPlayers players={account.players} />
           <LichessOffer lichess={account.lichess} players={account.players} />
           <ClaimChesscom owned={account.players} />
         </section>

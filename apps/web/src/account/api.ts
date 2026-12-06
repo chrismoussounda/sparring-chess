@@ -77,6 +77,9 @@ export const providerStartUrl = (provider: Provider) => `${API_BASE}/account/${p
 export const requestChesscomCode = async (username: string) =>
   (await post<ChesscomCode>(`${playerPath(username)}/code`))!;
 
+export const releasePlayer = (username: string) =>
+  apiFetch(playerPath(username), { method: 'DELETE' });
+
 export const verifyChesscom = (username: string) => post(`${playerPath(username)}/verify`);
 
 export const setLichessUsername = async (username: string, lichessUsername: string) =>
