@@ -6,6 +6,7 @@ import type { PlayerRow } from './players.js';
 
 export type AccountProvider = 'google' | 'lichess';
 export type EmailTokenKind = 'verify' | 'reset';
+export type EmailChange = { accountId: string; email: string } | 'taken' | null;
 
 export interface AccountRepo {
   /** Null when the email already has an account. */
@@ -49,6 +50,18 @@ export interface AccountRepo {
   link(accountId: string, provider: AccountProvider, subject: string): Promise<boolean>;
   /** False when the provider is the account's last way to sign in, so it stays linked. */
   unlink(accountId: string, provider: AccountProvider): Promise<boolean>;
+  /** Keeps only this request's link live: the address it confirms is the last one asked for. */
+  requestEmailChange(
+    accountId: string,
+    email: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void>;
+  /**
+   * Moves the account to the token's address, now verified, and voids its other mail links,
+   * which went to the old one. 'taken' when another account has the address by then.
+   */
+  confirmEmailChange(tokenHash: string): Promise<EmailChange>;
   setVerificationCode(
     playerId: string,
     accountId: string,
@@ -203,6 +216,38 @@ export function accountRepo(db: Db): AccountRepo {
         )
         .returning({ id: accounts.id });
       return unlinked.length > 0;
+    },
+    async requestEmailChange(accountId, email, tokenHash, expiresAt) {
+      await db.transaction(async (tx) => {
+        await tx
+          .delete(emailTokens)
+          .where(and(eq(emailTokens.accountId, accountId), eq(emailTokens.kind, 'email')));
+        await tx
+          .insert(emailTokens)
+          .values({ tokenHash, accountId, kind: 'email', email: email.toLowerCase(), expiresAt });
+      });
+    },
+    async confirmEmailChange(tokenHash) {
+      const [row] = await db
+        .delete(emailTokens)
+        .where(and(eq(emailTokens.tokenHash, tokenHash), eq(emailTokens.kind, 'email')))
+        .returning();
+      if (!row?.email || row.expiresAt <= new Date()) return null;
+      const email = row.email;
+      try {
+        // Its own transaction, so a taken address rolls back only this update.
+        await db.transaction((tx) =>
+          tx
+            .update(accounts)
+            .set({ email, emailVerifiedAt: sql`now()` })
+            .where(eq(accounts.id, row.accountId)),
+        );
+      } catch (err) {
+        if (isUniqueViolation(err)) return 'taken';
+        throw err;
+      }
+      await db.delete(emailTokens).where(eq(emailTokens.accountId, row.accountId));
+      return { accountId: row.accountId, email };
     },
     async setVerificationCode(playerId, accountId, code, expiresAt) {
       await db

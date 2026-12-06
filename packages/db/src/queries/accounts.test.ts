@@ -36,6 +36,36 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       expect(await repo.takeEmailToken('v3', 'verify')).toBe(ann.id);
     }));
 
+  it('changes the email through the last link sent, voiding the links sent before', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      const later = new Date(Date.now() + 60_000);
+      await repo.addEmailToken(ann.id, 'reset', 'reset', later);
+      await repo.requestEmailChange(ann.id, 'old-ask@example.com', 'first', later);
+      await repo.requestEmailChange(ann.id, 'Ann@New.example', 'second', later);
+      expect(await repo.confirmEmailChange('first')).toBeNull();
+      expect(await repo.takeEmailToken('second', 'verify')).toBeNull();
+      expect(await repo.confirmEmailChange('second')).toEqual({
+        accountId: ann.id,
+        email: 'ann@new.example',
+      });
+      expect(await repo.byId(ann.id)).toMatchObject({
+        email: 'ann@new.example',
+        emailVerifiedAt: expect.any(Date),
+      });
+      expect(await repo.takeEmailToken('reset', 'reset')).toBeNull();
+      expect(await repo.confirmEmailChange('second')).toBeNull();
+
+      await repo.requestEmailChange(ann.id, 'late@example.com', 'late', new Date(Date.now() - 1));
+      expect(await repo.confirmEmailChange('late')).toBeNull();
+
+      const bob = (await repo.createWithPassword('bob@example.com', 'hash'))!;
+      await repo.requestEmailChange(bob.id, 'ann@new.example', 'clash', later);
+      expect(await repo.confirmEmailChange('clash')).toBe('taken');
+      expect((await repo.byId(bob.id))?.email).toBe('bob@example.com');
+    }));
+
   it('joins a provider to an account only through a verified email', () =>
     withRollback(async (db) => {
       const repo = accountRepo(db);
