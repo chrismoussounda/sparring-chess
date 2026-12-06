@@ -1,7 +1,8 @@
-import { and, count, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, imports } from '../schema/games.js';
 import { deviceTokens, players } from '../schema/players.js';
+import { mergePlayers } from './merge.js';
 
 export interface PlayerRow {
   id: string;
@@ -29,12 +30,17 @@ export interface PlayerSummary {
 export interface PlayerRepo {
   findByHandle(handle: string): Promise<PlayerRow | null>;
   findByChesscom(username: string): Promise<PlayerRow | null>;
+  /** Lichess usernames are not unique: the oldest other player with it. */
+  findByLichess(username: string, except: string): Promise<PlayerRow | null>;
   findById(playerId: string): Promise<PlayerRow | null>;
   /** The chess.com username is the handle and the display name. */
   createChesscom(username: string): Promise<PlayerRow>;
   /** Null when the handle is taken. */
   createSparring(name: string, handle: string): Promise<PlayerRow | null>;
   setLichess(playerId: string, username: string | null): Promise<void>;
+  setChesscom(playerId: string, username: string): Promise<void>;
+  /** See `mergePlayers`. */
+  merge(from: string, into: string): Promise<void>;
   setLevel(playerId: string, level: PlayerRow['level']): Promise<void>;
   remove(playerId: string): Promise<void>;
   addToken(playerId: string, tokenHash: string): Promise<void>;
@@ -69,6 +75,15 @@ export function playerRepo(db: Db): PlayerRepo {
         .where(eq(players.chesscomUsername, username));
       return row ?? null;
     },
+    async findByLichess(username, except) {
+      const [row] = await db
+        .select(columns)
+        .from(players)
+        .where(and(eq(players.lichessUsername, username), ne(players.id, except)))
+        .orderBy(asc(players.createdAt))
+        .limit(1);
+      return row ?? null;
+    },
     async findById(playerId) {
       const [row] = await db.select(columns).from(players).where(eq(players.id, playerId));
       return row ?? null;
@@ -92,6 +107,10 @@ export function playerRepo(db: Db): PlayerRepo {
     async setLichess(playerId, username) {
       await db.update(players).set({ lichessUsername: username }).where(eq(players.id, playerId));
     },
+    async setChesscom(playerId, username) {
+      await db.update(players).set({ chesscomUsername: username }).where(eq(players.id, playerId));
+    },
+    merge: (from, into) => mergePlayers(db, from, into),
     async setLevel(playerId, level) {
       await db.update(players).set({ level }).where(eq(players.id, playerId));
     },

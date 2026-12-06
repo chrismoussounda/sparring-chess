@@ -36,3 +36,10 @@ export const updatePlayerSchema = z
     level: z.enum(PLAYER_LEVELS).optional(),
   })
   .refine((u) => u.lichessUsername !== undefined || u.level !== undefined);
+
+export const LINK_SOURCES = ['chesscom', 'lichess'] as const;
+
+export const linkPlayerSchema = z.object({
+  source: z.enum(LINK_SOURCES),
+  username: chessUsernameSchema,
+});

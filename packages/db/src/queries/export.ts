@@ -43,7 +43,7 @@ export interface ExportRepo {
 
 type PlayerTable = PgTable & { playerId: PgColumn };
 
-const PLAYER_TABLES: Record<string, PlayerTable> = {
+export const PLAYER_TABLES = {
   player_profiles: playerProfiles,
   imports,
   puzzle_ratings: puzzleRatings,
@@ -64,7 +64,14 @@ const PLAYER_TABLES: Record<string, PlayerTable> = {
   coach_messages: coachMessages,
   placements,
   adaptive_levels: adaptiveLevels,
-};
+} satisfies Record<string, PlayerTable>;
+
+/** Tables with a `player_id` that the export leaves out: secrets, and positions rebuilt from the games. */
+export const PRIVATE_PLAYER_TABLES = [
+  'device_tokens',
+  'verification_codes',
+  'game_positions',
+] as const;
 
 function without<T extends object, K extends keyof T>(columns: T, key: K): Omit<T, K> {
   const rest = { ...columns };
