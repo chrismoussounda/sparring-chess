@@ -66,6 +66,7 @@ describe('LocalGame', () => {
     expect(LocalGame.start({ ...start, imitate: { scoutId: crypto.randomUUID() } }, deps)).toBe(
       'imitate-unavailable',
     );
+    expect(LocalGame.start({ ...start, mode: 'adaptive' }, deps)).toBe('adaptive-unavailable');
     expect(LocalGame.start({ ...start, moves: ['e2e5'] }, deps)).toBe('invalid-position');
 
     const game = LocalGame.start({ ...start, personality: 'human', opportunity: 'on' }, deps);

@@ -187,7 +187,17 @@
     "imitateStop": "Jouer contre le bot habituel",
     "imitateLoading": "Chargement de l’étude…",
     "imitateFailed": "Impossible de charger cette étude.",
-    "imitateNotReady": "Cette étude n’est pas encore prête."
+    "imitateNotReady": "Cette étude n’est pas encore prête.",
+    "levelModes": {
+      "fixed": "Niveau fixe",
+      "adaptive": "Évolue avec moi"
+    },
+    "adaptiveHint": "Ton adversaire joue à {{rating}} Elo. Deux victoires de suite le font monter de 50, deux défaites de suite le font descendre.",
+    "adaptiveLoading": "Chargement de ton niveau…",
+    "adaptiveFailed": "Impossible de charger ton niveau.",
+    "adaptiveSet": "Le régler moi-même",
+    "adaptiveSave": "Garder ce niveau",
+    "adaptiveSaveFailed": "Le niveau n’a pas été enregistré. Réessaie."
   },
   "openings": {
     "italian": "Partie italienne",
@@ -216,7 +226,8 @@
       "full": "Stockfish"
     },
     "thinking": "Le moteur réfléchit…",
-    "imitate": "Bot {{name}}"
+    "imitate": "Bot {{name}}",
+    "adaptive": "Évolue avec moi · {{rating}}"
   },
   "game": {
     "you": "Toi",
@@ -267,7 +278,15 @@
       "game-taken": "Cette partie est maintenant ouverte dans un autre onglet.",
       "generic": "Une erreur s’est produite.",
       "revenge-unavailable": "Aucune erreur passée à venger : analyse d’abord tes parties, ou choisis une autre erreur.",
-      "imitate-unavailable": "Cette étude n’est pas encore prête : attends qu’elle se termine, puis réessaie."
+      "imitate-unavailable": "Cette étude n’est pas encore prête : attends qu’elle se termine, puis réessaie.",
+      "adaptive-unavailable": "« Évolue avec moi » demande un joueur sur cet appareil et le serveur. Réessaie dans un instant."
+    },
+    "adaptive": {
+      "up": "Bien joué : ton adversaire monte à {{rating}} Elo.",
+      "down": "Ton adversaire descend à {{rating}} Elo.",
+      "same": "Ton adversaire reste à {{rating}} Elo.",
+      "oneMoreWin": "Gagne la prochaine partie et il monte.",
+      "oneMoreLoss": "Si tu perds aussi la prochaine, il descend."
     }
   },
   "hints": {

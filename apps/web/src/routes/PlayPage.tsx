@@ -41,7 +41,7 @@ import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { materialDiff } from '../game/material.js';
-import { clockTime, hasPlayerMove } from '../play/engineGame.js';
+import { clockTime, hasPlayerMove, type EngineGameState } from '../play/engineGame.js';
 import { offlineGameStatus, subscribeOutbox } from '../play/outbox.js';
 import { gameOverText } from '../play/gameOver.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
@@ -68,6 +68,19 @@ import type { VoiceCommands } from '../voice/voiceBoard.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 const localNote = 'rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink';
+
+function AdaptiveChange({ change }: { change: NonNullable<EngineGameState['adaptive']> }) {
+  const { t } = useTranslation();
+  const { rating, streak } = change.level;
+  const move = rating > change.previous ? 'up' : rating < change.previous ? 'down' : 'same';
+  return (
+    <p className="text-sm text-muted">
+      {t(`game.adaptive.${move}`, { rating })}
+      {streak === 1 && ` ${t('game.adaptive.oneMoreWin')}`}
+      {streak === -1 && ` ${t('game.adaptive.oneMoreLoss')}`}
+    </p>
+  );
+}
 
 function opponentPgnName({ personality, rating, imitate }: GameSnapshot): string {
   if (imitate) return `${imitate.displayName} (Maia ${rating})`;
@@ -149,7 +162,9 @@ export function PlayPage() {
 
   const needsServer =
     state.unreachable &&
-    (state.error === 'revenge-unavailable' || state.error === 'imitate-unavailable');
+    (state.error === 'revenge-unavailable' ||
+      state.error === 'imitate-unavailable' ||
+      state.error === 'adaptive-unavailable');
   const errorText = needsServer
     ? t('game.local.needsServer')
     : state.error && !['invalid-move', 'not-your-turn', 'game-over'].includes(state.error)
@@ -187,7 +202,9 @@ export function PlayPage() {
   const canMove = !over && derived.isLive && playerToMove;
   const engineName = game.imitate
     ? t('engine.imitate', { name: game.imitate.displayName })
-    : t(`engine.names.${game.personality}`, { rating: game.rating });
+    : game.adaptive
+      ? t('engine.adaptive', { rating: game.rating })
+      : t(`engine.names.${game.personality}`, { rating: game.rating });
   const gamePlies = state.moves.length - game.setupPlies;
   const lowTimeMs = game.timeControl ? Math.min(20_000, game.timeControl.initialMs / 10) : 0;
   const submit = (uci: string) => {
@@ -361,6 +378,7 @@ export function PlayPage() {
                 t('engine.thinking')
               )}
             </p>
+            {over && state.adaptive && <AdaptiveChange change={state.adaptive} />}
             {state.local && (!over || device) && (
               <p className={localNote}>
                 {!over

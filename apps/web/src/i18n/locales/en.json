@@ -187,7 +187,17 @@
     "imitateStop": "Play the usual bot",
     "imitateLoading": "Loading the scout…",
     "imitateFailed": "Could not load this scout.",
-    "imitateNotReady": "This scout is not ready yet."
+    "imitateNotReady": "This scout is not ready yet.",
+    "levelModes": {
+      "fixed": "Fixed level",
+      "adaptive": "Grows with me"
+    },
+    "adaptiveHint": "Your opponent plays at {{rating}} Elo. Two wins in a row move it up 50, two losses in a row move it down.",
+    "adaptiveLoading": "Loading your level…",
+    "adaptiveFailed": "Your level could not be loaded.",
+    "adaptiveSet": "Set it by hand",
+    "adaptiveSave": "Save this level",
+    "adaptiveSaveFailed": "The level was not saved. Try again."
   },
   "openings": {
     "italian": "Italian Game",
@@ -216,7 +226,8 @@
       "full": "Stockfish"
     },
     "thinking": "The engine is thinking…",
-    "imitate": "{{name}} bot"
+    "imitate": "{{name}} bot",
+    "adaptive": "Grows with me · {{rating}}"
   },
   "game": {
     "you": "You",
@@ -267,7 +278,15 @@
       "game-taken": "This game is now open in another tab.",
       "generic": "Something went wrong.",
       "revenge-unavailable": "No past mistake to take revenge on: analyse your games first, or pick another mistake.",
-      "imitate-unavailable": "This scout is not ready yet: wait for it to finish, then try again."
+      "imitate-unavailable": "This scout is not ready yet: wait for it to finish, then try again.",
+      "adaptive-unavailable": "“Grows with me” needs a player on this device and the server. Try again in a moment."
+    },
+    "adaptive": {
+      "up": "Well played: your opponent moves up to {{rating}} Elo.",
+      "down": "Your opponent moves down to {{rating}} Elo.",
+      "same": "Your opponent stays at {{rating}} Elo.",
+      "oneMoreWin": "Win the next game and it moves up.",
+      "oneMoreLoss": "Lose the next one too and it moves down."
     }
   },
   "hints": {

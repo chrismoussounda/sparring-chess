@@ -1,5 +1,6 @@
 import {
   sideOf,
+  type AdaptiveView,
   type Clocks,
   type CoachMessage,
   type MoveReview,
@@ -38,6 +39,8 @@ export interface EngineGameState {
   /** Stockfish is playing in place of Maia. */
   standIn: boolean;
   revenge: RevengeView | null;
+  /** The "Grows with me" level before and after the game that just ended. */
+  adaptive: { previous: number; level: AdaptiveView } | null;
   /** The game runs in the browser because the server is out of reach. */
   local: boolean;
   /** The socket failed to open since it was last open. */
@@ -68,6 +71,7 @@ export const initialEngineGame: EngineGameState = {
   drawPending: false,
   drawDeclined: false,
   error: null,
+  adaptive: null,
   viewPly: null,
   reviews: {},
   opportunities: [],
@@ -146,6 +150,7 @@ function serverReducer(
         drafts: {},
         standIn: game.standIn ?? false,
         revenge: game.revenge,
+        adaptive: null,
       };
     }
     case 'move.ack':
@@ -231,6 +236,8 @@ function serverReducer(
       return { ...state, revenge: { ...(state.revenge ?? noRevenge), result: message.result } };
     case 'revenge.left':
       return { ...state, revenge: { ...(state.revenge ?? noRevenge), left: message.ply } };
+    case 'adaptive.level':
+      return { ...state, adaptive: { previous: message.previous, level: message.level } };
   }
 }
 

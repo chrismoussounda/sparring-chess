@@ -89,6 +89,7 @@ export class LocalGame {
     const options = parsed.data;
     if (options.revenge) return 'revenge-unavailable';
     if (options.imitate) return 'imitate-unavailable';
+    if (options.mode === 'adaptive') return 'adaptive-unavailable';
     const startFen = options.startFen ?? START_FEN;
     if (!isValidFen(startFen)) return 'invalid-position';
     try {
