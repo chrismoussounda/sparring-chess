@@ -5,7 +5,7 @@ import type { GameRecord } from '../games/record.js';
 import { namedOpening } from '../games/sources.js';
 import { gameOverSchema, gameSnapshotSchema, type GameOver } from './protocol.js';
 import { MAX_RATING, MIN_RATING } from './strength.js';
-import { timeClassOfControl } from './time-control.js';
+import { timeClassOfControl, type TimeControl } from './time-control.js';
 import { timeControlSchema } from './time-control.schema.js';
 
 const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
@@ -89,19 +89,44 @@ function fitsPosition(chess: Chess, over: GameOver): boolean {
 const winnerOf = (result: '1-0' | '0-1'): Side => (result === '1-0' ? 'white' : 'black');
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 
-/** The game as one of the player's own, to be analysed like an imported game. */
-export function offlineGameRecord(game: OfflineGame, username: string): GameRecord | null {
-  const chess = offlineGameEnd(game);
-  if (!chess) return null;
+export interface AppGame {
+  id: string;
+  color: Side;
+  /** The engine's rating, the opponent's rating in the record. */
+  rating: number;
+  timeControl: TimeControl;
+  startFen: string;
+  moves: string[];
+  /** Clock left after each move; written to the PGN only when every move has one. */
+  clocksMs: (number | null)[];
+  over: GameOver;
+  startedAt: Date;
+  event: string;
+}
+
+const clockTag = (ms: number) => {
+  const tenths = Math.max(0, Math.round(ms / 100));
+  const h = Math.floor(tenths / 36_000);
+  const m = Math.floor(tenths / 600) % 60;
+  const s = ((tenths % 600) / 10).toFixed(1).padStart(4, '0');
+  return `[%clk ${h}:${String(m).padStart(2, '0')}:${s}]`;
+};
+
+/** A game played in Sparring, as one of the player's own, to be analysed like an imported game. */
+export function appGameRecord(game: AppGame, username: string): GameRecord {
   const tc = game.timeControl;
   const timeControl = tc ? `${tc.initialMs / 1000}+${tc.incrementMs / 1000}` : null;
   const white = game.color === 'white' ? username : BOT_NAME;
   const black = game.color === 'black' ? username : BOT_NAME;
-  const played = new Date(game.startedAt);
+  const withClocks =
+    game.clocksMs.length === game.moves.length && game.clocksMs.every((ms) => ms !== null);
   const pgn = new Chess(game.startFen);
-  for (const move of game.moves) pgn.move(parseUci(move));
-  const iso = played.toISOString();
-  pgn.setHeader('Event', 'Sparring offline game');
+  game.moves.forEach((move, i) => {
+    pgn.move(parseUci(move));
+    if (withClocks) pgn.setComment(clockTag(game.clocksMs[i]!));
+  });
+  const iso = game.startedAt.toISOString();
+  pgn.setHeader('Event', game.event);
   pgn.setHeader('Site', 'Sparring');
   pgn.setHeader('Date', iso.slice(0, 10).replaceAll('-', '.'));
   pgn.setHeader('UTCDate', iso.slice(0, 10).replaceAll('-', '.'));
@@ -122,11 +147,25 @@ export function offlineGameRecord(game: OfflineGame, username: string): GameReco
     result: game.over.result,
     timeControl,
     timeClass: timeClassOfControl(tc),
-    playedAt: played,
+    playedAt: game.startedAt,
     ...namedOpening(game.startFen, game.moves),
     myColor: game.color,
     startFen: game.startFen,
     moves: game.moves,
-    clocksMs: game.moves.map(() => null),
+    clocksMs: withClocks ? game.clocksMs : game.moves.map(() => null),
   };
+}
+
+/** The game as one of the player's own, to be analysed like an imported game. */
+export function offlineGameRecord(game: OfflineGame, username: string): GameRecord | null {
+  if (!offlineGameEnd(game)) return null;
+  return appGameRecord(
+    {
+      ...game,
+      clocksMs: game.moves.map(() => null),
+      startedAt: new Date(game.startedAt),
+      event: 'Sparring offline game',
+    },
+    username,
+  );
 }
