@@ -164,6 +164,29 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       expect(await playersRepo.tokenOwner('device')).toBe(player!.id);
     }));
 
+  it('releases a player back to its device tokens, for its own account only', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const playersRepo = playerRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      const bob = (await repo.createWithPassword('bob@example.com', 'hash'))!;
+      const [player] = await db
+        .insert(players)
+        .values({ chesscomUsername: 'rollback-ann' })
+        .returning();
+      await db.insert(deviceTokens).values({ tokenHash: 'device', playerId: player!.id });
+      await repo.claimPlayer(ann.id, player!.id);
+
+      expect(await repo.releasePlayer(bob.id, player!.id)).toBe(false);
+      expect(await repo.owns(ann.id, player!.id)).toBe(true);
+      expect(await repo.releasePlayer(ann.id, player!.id)).toBe(true);
+      expect(await repo.owns(ann.id, player!.id)).toBe(false);
+      expect(await repo.players(ann.id)).toEqual([]);
+      expect(await playersRepo.tokenOwner('device')).toBe(player!.id);
+      expect(await playersRepo.findByUsername('rollback-ann')).toMatchObject({ id: player!.id });
+      expect(await repo.releasePlayer(ann.id, player!.id)).toBe(false);
+    }));
+
   it('saves a sealed coach key with its hint and clears both', () =>
     withRollback(async (db) => {
       const repo = accountRepo(db);

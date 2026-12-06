@@ -72,6 +72,11 @@ export interface AccountRepo {
   verificationCode(playerId: string, accountId: string): Promise<string | null>;
   /** The player now belongs to the account: devices without it can only view. */
   claimPlayer(accountId: string, playerId: string): Promise<void>;
+  /**
+   * The player and its data stay, and its device tokens can edit again. False when the account
+   * does not own it.
+   */
+  releasePlayer(accountId: string, playerId: string): Promise<boolean>;
   players(accountId: string): Promise<PlayerRow[]>;
   owns(accountId: string, playerId: string): Promise<boolean>;
   /** Saves the sealed key and its hint, or clears both with nulls. */
@@ -279,6 +284,14 @@ export function accountRepo(db: Db): AccountRepo {
           .where(eq(players.id, playerId));
         await tx.delete(verificationCodes).where(eq(verificationCodes.playerId, playerId));
       });
+    },
+    async releasePlayer(accountId, playerId) {
+      const rows = await db
+        .update(players)
+        .set({ accountId: null, verifiedAt: null })
+        .where(and(eq(players.id, playerId), eq(players.accountId, accountId)))
+        .returning({ id: players.id });
+      return rows.length > 0;
     },
     players: (accountId) =>
       db
