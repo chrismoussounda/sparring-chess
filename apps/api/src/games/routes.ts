@@ -116,10 +116,11 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     if (!query.success) return reply.code(400).send({ error: 'invalid query' });
     const player = await byUsername(query.data.player, reply);
     if (!player) return;
-    const { before, limit } = query.data;
+    const { before, limit, source } = query.data;
     const rows = await games.list(player.id, {
       limit,
       ...(before && { before: new Date(before) }),
+      ...(source && { source }),
     });
     return rows.map(listItem);
   });

@@ -132,7 +132,10 @@ export interface PlayerRatingRow {
 }
 
 export interface GameRepo {
-  list(playerId: string, options: { limit: number; before?: Date }): Promise<GameListRow[]>;
+  list(
+    playerId: string,
+    options: { limit: number; before?: Date; source?: NewGame['source'] },
+  ): Promise<GameListRow[]>;
   detail(gameId: string): Promise<GameDetailRow | null>;
   /** Returns how many rows were new. */
   insertGames(rows: NewGame[]): Promise<number>;
@@ -288,7 +291,7 @@ export function gameRepo(db: Db): GameRepo {
       .leftJoin(analyses, playedMove);
 
   return {
-    async list(playerId, { limit, before }) {
+    async list(playerId, { limit, before, source }) {
       const mistakeCount = db
         .select({ gameId: mistakes.gameId, n: count().as('n') })
         .from(mistakes)
@@ -299,7 +302,13 @@ export function gameRepo(db: Db): GameRepo {
         .select({ ...listColumns, mistakeCount: sql<number>`coalesce(${mistakeCount.n}, 0)::int` })
         .from(games)
         .leftJoin(mistakeCount, eq(mistakeCount.gameId, games.id))
-        .where(and(eq(games.playerId, playerId), before ? lt(games.playedAt, before) : undefined))
+        .where(
+          and(
+            eq(games.playerId, playerId),
+            before ? lt(games.playedAt, before) : undefined,
+            source ? eq(games.source, source) : undefined,
+          ),
+        )
         .orderBy(desc(games.playedAt))
         .limit(limit);
     },

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Side } from '../chess/game.js';
+import { GAME_SOURCES } from './record.js';
 import type { Suggestion } from '../coach/human.js';
 import { coachToneSchema } from '../coach/settings.js';
 import type { Phase } from '../chess/structure.js';
@@ -28,6 +29,7 @@ export interface UploadGamesResponse {
 
 export const gamesQuerySchema = z.object({
   player: z.string(),
+  source: z.enum(GAME_SOURCES).optional(),
   before: z.iso.datetime().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });

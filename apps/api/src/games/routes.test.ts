@@ -68,9 +68,14 @@ function memoryGameRepo() {
       (p.missedMotifs.includes(weakness.key) || p.allowedMotifs.includes(weakness.key)));
 
   const repo: GameRepo = {
-    async list(playerId, { limit, before }) {
+    async list(playerId, { limit, before, source }) {
       return rows
-        .filter((g) => g.playerId === playerId && (!before || g.playedAt < before))
+        .filter(
+          (g) =>
+            g.playerId === playerId &&
+            (!before || g.playedAt < before) &&
+            (!source || g.source === source),
+        )
         .sort((a, b) => b.playedAt.getTime() - a.playedAt.getTime())
         .slice(0, limit)
         .map(listRow);
@@ -523,6 +528,11 @@ describe('GET /games', () => {
       url: `/games?player=bob&limit=1&before=${encodeURIComponent(list[0]!.playedAt)}`,
     });
     expect(next.json<GameListItem[]>().map((g) => g.white)).toEqual(['Carol']);
+
+    const own = await app.inject({ url: '/games?player=bob&source=app' });
+    expect(own.json<GameListItem[]>()).toEqual([]);
+    expect((await app.inject({ url: '/games?player=bob&source=pgn' })).json()).toHaveLength(2);
+    expect((await app.inject({ url: '/games?player=bob&source=x' })).statusCode).toBe(400);
 
     expect((await app.inject({ url: '/games?player=nobody' })).statusCode).toBe(404);
     expect((await app.inject({ url: '/games?player=bob&limit=500' })).statusCode).toBe(400);
