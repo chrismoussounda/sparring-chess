@@ -137,6 +137,71 @@ describe('account routes', () => {
     ).toBe(401);
   });
 
+  it('changes the password with the current one and signs the other sessions out', async () => {
+    const { app } = await setup();
+    const { cookie } = await signUp(app);
+    const other = cookieOf(
+      await post(app, '/account/signin', { email: 'ann@example.com', password: 'correct horse' }),
+    )!;
+    const change = (payload: object, session?: string) =>
+      app.inject({
+        method: 'PUT',
+        url: '/account/password',
+        payload,
+        cookies: session ? { [SESSION_COOKIE]: session } : {},
+      });
+    expect(
+      (await change({ current: 'correct horse', password: 'new horse pass' })).statusCode,
+    ).toBe(401);
+    expect((await change({ password: 'new horse pass' }, cookie)).statusCode).toBe(403);
+    expect(
+      (await change({ current: 'wrong horse', password: 'new horse pass' }, cookie)).statusCode,
+    ).toBe(403);
+    expect((await change({ current: 'correct horse', password: 'short' }, cookie)).statusCode).toBe(
+      400,
+    );
+
+    const done = await change({ current: 'correct horse', password: 'new horse pass' }, cookie);
+    expect(done.statusCode).toBe(204);
+    const me = await app.inject({
+      url: '/account',
+      cookies: { [SESSION_COOKIE]: cookieOf(done)! },
+    });
+    expect(me.statusCode).toBe(200);
+    expect(
+      (await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: other } })).statusCode,
+    ).toBe(401);
+    expect(
+      (await post(app, '/account/signin', { email: 'ann@example.com', password: 'new horse pass' }))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await post(app, '/account/signin', { email: 'ann@example.com', password: 'correct horse' }))
+        .statusCode,
+    ).toBe(401);
+  });
+
+  it('adds a password to an account that signs in with a provider only', async () => {
+    const { app, accounts } = await setup();
+    const { cookie } = await signUp(app);
+    accounts.accounts[0]!.passwordHash = null;
+    const add = (session: string) =>
+      app.inject({
+        method: 'PUT',
+        url: '/account/password',
+        payload: { password: 'first horse pass' },
+        cookies: { [SESSION_COOKIE]: session },
+      });
+    const done = await add(cookie);
+    expect(done.statusCode).toBe(204);
+    expect(accounts.accounts[0]!.passwordHash).toBe('hash:first horse pass');
+    expect((await add(cookieOf(done)!)).statusCode).toBe(403);
+
+    accounts.accounts[0]!.email = null;
+    accounts.accounts[0]!.passwordHash = null;
+    expect((await add(cookieOf(done)!)).statusCode).toBe(409);
+  });
+
   it('drops what an unverified account linked when the inbox resets its password', async () => {
     const { app, accounts, mails } = await setup();
     await signUp(app);

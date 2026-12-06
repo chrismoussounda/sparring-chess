@@ -1,5 +1,6 @@
 import type { Account, AccountRepo } from '@sparring/db';
 import {
+  changePasswordSchema,
   resendVerificationSchema,
   resetPasswordSchema,
   resetRequestSchema,
@@ -22,6 +23,7 @@ export interface AccountDeps {
     | 'byEmail'
     | 'byId'
     | 'setPassword'
+    | 'replacePassword'
     | 'markEmailVerified'
     | 'takeOver'
     | 'addEmailToken'
@@ -110,6 +112,25 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     await accounts.remove(account.id);
     await request.server.sessionEpochs.bump(account.id);
     await request.session.destroy();
+    return reply.code(204).send();
+  });
+
+  // Signs the other sessions out, as a reset does: whoever had the old password may be one.
+  app.put('/account/password', async (request, reply) => {
+    const account = await current(request);
+    if (!account) return reply.code(401).send({ error: 'not signed in' });
+    const body = changePasswordSchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid password' });
+    if (!account.email) return reply.code(409).send({ error: 'the account has no email' });
+    const stored = account.passwordHash;
+    if (stored !== null && !(await passwords.verify(stored, body.data.current ?? ''))) {
+      return reply.code(403).send({ error: 'wrong password' });
+    }
+    const hash = await passwords.hash(body.data.password);
+    if (!(await accounts.replacePassword(account.id, stored, hash))) {
+      return reply.code(409).send({ error: 'the password changed meanwhile' });
+    }
+    await restartSessions(request, account.id);
     return reply.code(204).send();
   });
 

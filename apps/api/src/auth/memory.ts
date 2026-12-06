@@ -41,6 +41,12 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       const account = byId(accountId);
       if (account) account.passwordHash = passwordHash;
     },
+    async replacePassword(accountId, current, passwordHash) {
+      const account = byId(accountId);
+      if (!account || account.passwordHash !== current) return false;
+      account.passwordHash = passwordHash;
+      return true;
+    },
     async markEmailVerified(accountId) {
       const account = byId(accountId);
       if (account) account.emailVerifiedAt ??= new Date(0);

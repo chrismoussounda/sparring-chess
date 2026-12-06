@@ -25,6 +25,12 @@ export const resetRequestSchema = z.object({ email: emailSchema, language: langu
 
 export const resetPasswordSchema = z.object({ token: mailTokenSchema, password: passwordSchema });
 
+// `current` is required, and checked, only when the account already has a password.
+export const changePasswordSchema = z.object({
+  current: z.string().max(256).optional(),
+  password: passwordSchema,
+});
+
 export const coachKeySchema = z.object({
   key: z
     .string()

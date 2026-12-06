@@ -30,6 +30,11 @@ export const RULES: Rule[] = [
   { method: 'POST', url: '/account/verify', limit: { max: 10, timeWindow: 10 * MINUTE } },
   { method: 'POST', url: '/account/reset', limit: { max: 10, timeWindow: 10 * MINUTE } },
   {
+    method: 'PUT',
+    url: '/account/password',
+    limit: { max: 10, timeWindow: 10 * MINUTE, perAccount: true },
+  },
+  {
     method: 'GET',
     url: /^\/account\/[a-z]+\/(start|callback)$/,
     limit: { max: 20, timeWindow: 10 * MINUTE },
