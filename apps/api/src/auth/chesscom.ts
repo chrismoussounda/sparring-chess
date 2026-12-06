@@ -1,15 +1,16 @@
 import { randomInt } from 'node:crypto';
 import type { AccountRepo, PlayerRepo } from '@sparring/db';
 import { RateLimited } from '@sparring/import';
-import { chessUsernameSchema, type ChesscomCode } from '@sparring/shared';
+import { playerHandleSchema, type ChesscomCode } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import { editorOf } from './editor.js';
 
 export interface ChesscomClaimDeps {
   accounts: Pick<
     AccountRepo,
     'setVerificationCode' | 'verificationCode' | 'claimPlayer' | 'releasePlayer' | 'owns'
   >;
-  players: Pick<PlayerRepo, 'findByUsername'>;
+  players: Pick<PlayerRepo, 'findByHandle' | 'tokenOwner'>;
   /** The profile's Location field; undefined when chess.com has no such player. */
   location: (username: string) => Promise<string | null | undefined>;
   now?: () => Date;
@@ -35,10 +36,8 @@ export const chesscomClaimRoutes: FastifyPluginAsync<ChesscomClaimDeps> = async 
       await reply.code(401).send({ error: 'not signed in' });
       return null;
     }
-    const username = chessUsernameSchema.safeParse(
-      (request.params as { username: string }).username,
-    );
-    const player = username.success ? await players.findByUsername(username.data) : null;
+    const handle = playerHandleSchema.safeParse((request.params as { handle: string }).handle);
+    const player = handle.success ? await players.findByHandle(handle.data) : null;
     if (!player) {
       await reply.code(404).send({ error: 'unknown player' });
       return null;
@@ -47,11 +46,14 @@ export const chesscomClaimRoutes: FastifyPluginAsync<ChesscomClaimDeps> = async 
   }
 
   // Asking again keeps the live code, which may already be in the profile, and extends it.
-  app.post('/account/players/:username/code', async (request, reply) => {
+  app.post('/account/players/:handle/code', async (request, reply) => {
     const found = await target(request, reply);
     if (!found) return;
     const { accountId, player, owned } = found;
     if (owned) return reply.code(409).send({ error: 'this account already owns the player' });
+    if (!player.chesscomUsername) {
+      return reply.code(409).send({ error: 'this player has no chess.com account' });
+    }
     const code = (await accounts.verificationCode(player.id, accountId)) ?? newVerificationCode();
     const expiresAt = new Date(now().getTime() + CODE_TTL_MS);
     await accounts.setVerificationCode(player.id, accountId, code, expiresAt);
@@ -61,11 +63,14 @@ export const chesscomClaimRoutes: FastifyPluginAsync<ChesscomClaimDeps> = async 
 
   // Whoever controls the chess.com profile owns the username, so a match also takes it from
   // another account.
-  app.post('/account/players/:username/verify', async (request, reply) => {
+  app.post('/account/players/:handle/verify', async (request, reply) => {
     const found = await target(request, reply);
     if (!found) return;
     const { accountId, player, owned } = found;
     if (owned) return reply.code(204).send();
+    if (!player.chesscomUsername) {
+      return reply.code(409).send({ error: 'this player has no chess.com account' });
+    }
     const code = await accounts.verificationCode(player.id, accountId);
     if (!code) return reply.code(410).send({ error: 'no live code: ask for a new one' });
 
@@ -87,8 +92,20 @@ export const chesscomClaimRoutes: FastifyPluginAsync<ChesscomClaimDeps> = async 
     return reply.code(204).send();
   });
 
+  // A player with no chess.com account is proved by the device that created it.
+  app.post('/account/players/:handle/claim', async (request, reply) => {
+    const found = await target(request, reply);
+    if (!found) return;
+    const { accountId, player, owned } = found;
+    if (owned) return reply.code(204).send();
+    const device = await editorOf(players, { headers: request.headers, account: null }, player.id);
+    if (!device) return reply.code(403).send({ error: 'this device cannot claim this player' });
+    await accounts.claimPlayer(accountId, player.id);
+    return reply.code(204).send();
+  });
+
   // Like deleting the account, it keeps the player's data and gives it back to its devices.
-  app.delete('/account/players/:username', async (request, reply) => {
+  app.delete('/account/players/:handle', async (request, reply) => {
     const found = await target(request, reply);
     if (!found) return;
     if (!(await accounts.releasePlayer(found.accountId, found.player.id))) {

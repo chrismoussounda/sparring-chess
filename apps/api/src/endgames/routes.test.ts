@@ -16,7 +16,7 @@ const MISTAKE_ID = '6f1c2b0e-8f4a-4c3e-9d2a-1b2c3d4e5f60';
 
 async function setup() {
   const players = memoryPlayerRepo();
-  const bob = await players.create('bob');
+  const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
   const lessons: (EndgameLessonRow & { playerId: string })[] = [
     {

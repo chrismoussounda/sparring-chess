@@ -1,6 +1,6 @@
 import type { PlayerRepo, PositionIndex } from '@sparring/db';
 import {
-  chessUsernameSchema,
+  playerHandleSchema,
   lichessExplorerQuerySchema,
   mastersExplorerQuerySchema,
   playerExplorerQuerySchema,
@@ -14,7 +14,7 @@ import type { ExplorerRequest, LichessExplorer } from './lichess.js';
 export interface ExplorerDeps {
   lichess: LichessExplorer | null;
   positions: Pick<PositionIndex, 'playerMoves'>;
-  players: Pick<PlayerRepo, 'findByUsername'>;
+  players: Pick<PlayerRepo, 'findByHandle'>;
 }
 
 export const explorerRoutes: FastifyPluginAsync<ExplorerDeps> = async (app, deps) => {
@@ -46,8 +46,8 @@ export const explorerRoutes: FastifyPluginAsync<ExplorerDeps> = async (app, deps
   app.get('/explorer/player', async (request, reply) => {
     const query = playerExplorerQuerySchema.safeParse(request.query);
     if (!query.success) return reply.code(400).send({ error: 'invalid query' });
-    const username = chessUsernameSchema.safeParse(query.data.player);
-    const player = username.success ? await deps.players.findByUsername(username.data) : null;
+    const handle = playerHandleSchema.safeParse(query.data.player);
+    const player = handle.success ? await deps.players.findByHandle(handle.data) : null;
     if (!player) return reply.code(404).send({ error: 'unknown player' });
 
     const rows = await deps.positions.playerMoves(

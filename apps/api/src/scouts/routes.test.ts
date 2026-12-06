@@ -30,7 +30,7 @@ const row = (over: Partial<ScoutRow> = {}): ScoutRow => ({
 
 async function setup(current: ScoutRow | null) {
   const players = memoryPlayerRepo();
-  const bob = await players.create('bob');
+  const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-device'));
   const store = {
     request: vi.fn<ScoutsDeps['store']['request']>(async (_s, _u, depth, decide) => {

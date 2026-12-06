@@ -53,7 +53,7 @@ const pitfallOption = {
 
 async function setup(pitfalls: RevengeDeps['pitfalls'] = null) {
   const players = memoryPlayerRepo();
-  const bob = await players.create('bob');
+  const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-device'));
   const repo = {
     candidates: vi.fn(async () => [row, { ...row, mistakeId: 'm2', nextDueAt: null }]),

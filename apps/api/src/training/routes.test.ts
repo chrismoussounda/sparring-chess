@@ -79,7 +79,7 @@ function memoryTraining() {
 
 async function setup(start = '2026-12-03T12:00:00Z') {
   const players = memoryPlayerRepo();
-  const bob = await players.create('bob');
+  const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
   const training = memoryTraining();
   let mistakesDue = 0;

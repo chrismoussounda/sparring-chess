@@ -1,6 +1,6 @@
 import type { GameRepo, PlayerRepo, ProgressRepo } from '@sparring/db';
 import {
-  chessUsernameSchema,
+  playerHandleSchema,
   PROGRESS_GAMES,
   type PlayerProfile,
   type ProgressResponse,
@@ -16,11 +16,9 @@ export interface ProgressDeps {
 export const progressRoutes: FastifyPluginAsync<ProgressDeps> = async (app, deps) => {
   const { repo, players, games } = deps;
 
-  app.get('/players/:username/progress', async (request, reply) => {
-    const username = chessUsernameSchema.safeParse(
-      (request.params as { username: string }).username,
-    );
-    const player = username.success ? await players.findByUsername(username.data) : null;
+  app.get('/players/:handle/progress', async (request, reply) => {
+    const handle = playerHandleSchema.safeParse((request.params as { handle: string }).handle);
+    const player = handle.success ? await players.findByHandle(handle.data) : null;
     if (!player) return reply.code(404).send({ error: 'unknown player' });
     const [rows, profile, puzzleRating] = await Promise.all([
       repo.games(player.id, PROGRESS_GAMES),

@@ -272,7 +272,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
               params={{ username: game.player }}
               className="text-sm text-muted hover:underline"
             >
-              ← {t('review.back', { player: game.player })}
+              ← {t('review.back', { player: game.playerName })}
             </Link>
             {(['white', 'black'] as const).map((side) => (
               <p key={side} className="flex items-center gap-2">

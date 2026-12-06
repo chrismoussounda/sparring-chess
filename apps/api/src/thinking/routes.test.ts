@@ -9,7 +9,7 @@ const FEN = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 
 async function setup() {
   const players = memoryPlayerRepo();
-  const bob = await players.create('bob');
+  const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
   const runs: (ThinkingRunRow & { playerId: string })[] = [];
   const repo: ThinkingRepo = {

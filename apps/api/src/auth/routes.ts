@@ -58,7 +58,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     hasPassword: account.passwordHash !== null,
     google: account.googleSub !== null,
     lichess: account.lichessId,
-    players: (await accounts.players(account.id)).map((p) => p.chesscomUsername),
+    players: (await accounts.players(account.id)).map((p) => p.handle),
     coachKey: { available: deps.coachKeys, hint: account.coachKey ? account.coachKeyHint : null },
   });
 

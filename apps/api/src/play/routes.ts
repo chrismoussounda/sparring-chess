@@ -295,7 +295,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     if (!player) return;
     const record = appGameRecord(
       { ...game, id: game.sessionId, event: 'Sparring game' },
-      player.chesscomUsername,
+      player.displayName,
     );
     if ((await games.repo.insertGames([gameRow(playerId, record)])) > 0) {
       await games.analyse(playerId);

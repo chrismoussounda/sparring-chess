@@ -334,10 +334,12 @@ async function setup(
   };
   const lichess = memoryLichessRepo(sources);
   const analysed: string[] = [];
-  const bob = await players.create('bob');
+  const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
-  const eve = await players.create('eve');
+  const eve = await players.createChesscom('eve');
   await players.addToken(eve.id, hashToken('eve-token'));
+  const ana = (await players.createSparring('Ana', 'ana.k7'))!;
+  await players.addToken(ana.id, hashToken('ana-token'));
   const conversion = vi.fn<GamesDeps['chances']['conversion']>(async () => []);
   const chanceRows: ChancePuzzleRow[] = [];
   const chanceAttempts: { id: string; update: PuzzleUpdate }[] = [];
@@ -379,6 +381,7 @@ async function setup(
     analysed,
     bob,
     eve,
+    ana,
     conversion,
     chanceRows,
     chanceAttempts,
@@ -474,6 +477,18 @@ describe('POST /games/offline', () => {
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ result: '1-0' });
     expect(analysed).toEqual([bob.id, bob.id]);
+  });
+
+  it("stores a Sparring player's game under their name and links the review to their handle", async () => {
+    const { app, games, ana } = await setup();
+    expect((await send(app, offline, 'ana-token')).json()).toEqual({ added: true });
+    const [stored] = await games.repo.list(ana.id, { limit: 10 });
+    expect(stored).toMatchObject({ white: 'Ana', black: 'Sparring', myColor: 'white' });
+
+    const detail = await app.inject({ url: `/games/${stored!.id}`, headers: auth('ana-token') });
+    expect(detail.json()).toMatchObject({ player: 'ana.k7', playerName: 'Ana', canEdit: true });
+    const list = await app.inject({ url: '/games?player=Ana.K7&source=app' });
+    expect(list.json()).toHaveLength(1);
   });
 
   it('counts a game resigned at once without storing it', async () => {

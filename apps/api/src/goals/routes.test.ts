@@ -57,7 +57,7 @@ function memoryGoals() {
 
 async function setup() {
   const players = memoryPlayerRepo();
-  const bob = await players.create('bob');
+  const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
   const goals = memoryGoals();
   let profile: unknown = null;

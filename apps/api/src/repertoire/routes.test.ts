@@ -46,7 +46,7 @@ const GAME_ID = '00000000-0000-4000-8000-000000000001';
 
 async function setup(options: { hang?: boolean } = {}) {
   const players = memoryPlayerRepo();
-  const bob = await players.create('bob');
+  const bob = await players.createChesscom('bob');
   const games: GameOpening[] = [
     {
       gameId: GAME_ID,

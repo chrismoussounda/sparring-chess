@@ -131,7 +131,7 @@ export function mistakeView(row: MistakeRow): MistakeView {
 
 export function gameDetail(
   row: GameDetailRow,
-  owner: Pick<GameDetail, 'player' | 'canEdit'>,
+  owner: Pick<GameDetail, 'player' | 'playerName' | 'canEdit'>,
 ): GameDetail {
   return {
     ...gameView(row),

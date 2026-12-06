@@ -265,7 +265,7 @@ describe('WS /ws/play', () => {
 
   it("plays for the signed-in account's player without a device token", async () => {
     const players = memoryPlayerRepo();
-    const bob = await players.create('bob');
+    const bob = await players.createChesscom('bob');
     const accounts = memoryAccountRepo(players);
     const repo: ChancesRepo = {
       offered: async () => {},
@@ -325,7 +325,7 @@ describe('WS /ws/play', () => {
     expect(rating).toHaveBeenCalledWith(bob.id, null);
     client.ws.terminate();
 
-    const carl = await players.create('carl');
+    const carl = await players.createChesscom('carl');
     accounts.owners.set(carl.id, accounts.accounts[0]!.id);
     rating.mockClear();
     const named = await open({ cookie: `${cookie.name}=${cookie.value}`, origin: WEB });
@@ -383,9 +383,9 @@ describe('WS /ws/play', () => {
     guest.ws.terminate();
   });
 
-  it("stores a known player's finished game and queues its analysis", async () => {
+  it("stores a known player's finished game under their name and queues its analysis", async () => {
     const players = memoryPlayerRepo();
-    const alice = await players.create('alice');
+    const alice = (await players.createSparring('Alice', 'alice.k7'))!;
     await players.addToken(alice.id, hashToken('secret'));
     const insertGames = vi.fn<GameRepo['insertGames']>(async (rows) => rows.length);
     const analyse = vi.fn(async () => {});
@@ -425,7 +425,7 @@ describe('WS /ws/play', () => {
     expect(row).toMatchObject({
       playerId: alice.id,
       source: 'app',
-      white: 'alice',
+      white: 'Alice',
       black: 'Sparring',
       blackRating: 1500,
       result: '0-1',

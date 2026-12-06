@@ -12,7 +12,7 @@ import {
 } from '@sparring/db';
 import {
   CHANCE_RECENT_DAYS,
-  chessUsernameSchema,
+  playerHandleSchema,
   fromPgn,
   gamesQuerySchema,
   initialPuzzleRating,
@@ -97,9 +97,9 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
   const { games, players, chances, lichess, jobs, coach, ownCoach } = deps;
   const now = deps.now ?? (() => new Date());
 
-  async function byUsername(value: unknown, reply: FastifyReply): Promise<PlayerRow | null> {
-    const username = chessUsernameSchema.safeParse(value);
-    const player = username.success ? await players.findByUsername(username.data) : null;
+  async function byHandle(value: unknown, reply: FastifyReply): Promise<PlayerRow | null> {
+    const handle = playerHandleSchema.safeParse(value);
+    const player = handle.success ? await players.findByHandle(handle.data) : null;
     if (!player) await reply.code(404).send({ error: 'unknown player' });
     return player;
   }
@@ -114,7 +114,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
   app.get('/games', async (request, reply) => {
     const query = gamesQuerySchema.safeParse(request.query);
     if (!query.success) return reply.code(400).send({ error: 'invalid query' });
-    const player = await byUsername(query.data.player, reply);
+    const player = await byHandle(query.data.player, reply);
     if (!player) return;
     const { before, limit, source } = query.data;
     const rows = await games.list(player.id, {
@@ -131,7 +131,8 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     const player = game && (await players.findById(game.playerId));
     if (!game || !player) return reply.code(404).send({ error: 'unknown game' });
     return gameDetail(game, {
-      player: player.chesscomUsername,
+      player: player.handle,
+      playerName: player.displayName,
       canEdit: !!(await editorOf(players, request, player.id)),
     });
   });
@@ -154,7 +155,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
         .map((pgn) =>
           fromPgn(pgn, {
             externalId: createHash('sha256').update(pgn).digest('hex'),
-            username: player.chesscomUsername,
+            username: player.chesscomUsername ?? player.lichessUsername ?? player.displayName,
             ...(body.data.color && { color: body.data.color }),
           }),
         )
@@ -187,7 +188,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     ) {
       return reply.code(400).send({ error: 'invalid game' });
     }
-    const record = offlineGameRecord(game, player.chesscomUsername);
+    const record = offlineGameRecord(game, player.displayName);
     if (!record) return reply.code(400).send({ error: 'invalid game' });
 
     const plies = game.moves.length - game.setupPlies;
@@ -313,8 +314,8 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     return reply.type('application/x-ndjson').send(stream);
   });
 
-  app.get('/players/:username/profile', async (request, reply) => {
-    const player = await byUsername((request.params as { username: string }).username, reply);
+  app.get('/players/:handle/profile', async (request, reply) => {
+    const player = await byHandle((request.params as { handle: string }).handle, reply);
     if (!player) return;
     const response: ProfileResponse = {
       profile: (await games.profile(player.id)) as PlayerProfile | null,
@@ -322,8 +323,8 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     return response;
   });
 
-  app.get('/players/:username/chances', async (request, reply) => {
-    const player = await byUsername((request.params as { username: string }).username, reply);
+  app.get('/players/:handle/chances', async (request, reply) => {
+    const player = await byHandle((request.params as { handle: string }).handle, reply);
     if (!player) return;
     const since = new Date(now().getTime() - CHANCE_RECENT_DAYS * 86_400_000);
     const rows = await chances.conversion(player.id, since);
@@ -339,11 +340,11 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     return response;
   });
 
-  app.get('/players/:username/weaknesses/:kind', async (request, reply) => {
-    const params = request.params as { username: string; kind: string };
+  app.get('/players/:handle/weaknesses/:kind', async (request, reply) => {
+    const params = request.params as { handle: string; kind: string };
     const ref = weaknessRefSchema.safeParse({ ...(request.query as object), kind: params.kind });
     if (!ref.success) return reply.code(400).send({ error: 'invalid weakness' });
-    const player = await byUsername(params.username, reply);
+    const player = await byHandle(params.handle, reply);
     if (!player) return;
     const [profile, positions] = await Promise.all([
       games.profile(player.id) as Promise<PlayerProfile | null>,

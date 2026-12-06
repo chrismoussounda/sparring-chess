@@ -7,7 +7,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 export interface SessionAccount {
   id: string;
   owns(playerId: string): Promise<boolean>;
-  players(): Promise<{ id: string; chesscomUsername: string }[]>;
+  players(): Promise<{ id: string; handle: string }[]>;
 }
 
 declare module 'fastify' {
