@@ -30,7 +30,8 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   game_positions: [],
   device_tokens: [],
   player_profiles: [{ keys: [], newer: (a) => `${a}.updated_at` }],
-  puzzle_ratings: [{ keys: [], newer: (a) => `${a}.updated_at` }],
+  // A placement seeds a rating with no games, which must not beat one earned over many puzzles.
+  puzzle_ratings: [{ keys: [], newer: (a) => `(${a}.games, ${a}.updated_at)` }],
   adaptive_levels: [{ keys: [], newer: (a) => `${a}.updated_at` }],
   imports: [{ keys: ['source'], newer: (a) => `coalesce(${a}.last_sync_at, '-infinity')` }],
   lichess_puzzle_reviews: [{ keys: ['puzzle_id'], newer: reviewed }],

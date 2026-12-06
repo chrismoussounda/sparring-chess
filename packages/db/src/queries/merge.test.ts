@@ -161,6 +161,32 @@ describe.skipIf(!testDatabaseUrl)('mergePlayers', () => {
       );
     }));
 
+  it('keeps the puzzle rating with more games over a newer placement seed', () =>
+    withRollback(async (db) => {
+      const from = await player(db, 'merge.g7');
+      const into = await player(db, 'merge-h', 'merge-h');
+      await db.insert(puzzleRatings).values([
+        { playerId: from, rating: 800, deviation: 350, volatility: 0.06, games: 0 },
+        {
+          playerId: into,
+          rating: 1400,
+          deviation: 60,
+          volatility: 0.06,
+          games: 300,
+          updatedAt: new Date('2026-10-01T00:00:00Z'),
+        },
+      ]);
+
+      await mergePlayers(db, from, into);
+
+      expect(
+        await db
+          .select({ rating: puzzleRatings.rating })
+          .from(puzzleRatings)
+          .where(eq(puzzleRatings.playerId, into)),
+      ).toEqual([{ rating: 1400 }]);
+    }));
+
   it('keeps the newer row where both have one, and takes the links into lacks', () =>
     withRollback(async (db) => {
       const from = await player(db, 'merge-c', 'merge-c');
