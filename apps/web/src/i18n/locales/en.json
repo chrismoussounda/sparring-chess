@@ -1524,7 +1524,14 @@
     "next": "Next lesson",
     "all": "All endgames",
     "showAll": "Show all {{count}}",
-    "nextReviewToday": "It comes back later today."
+    "nextReviewToday": "It comes back later today.",
+    "bar": {
+      "all": "Endgames",
+      "hint": "Hint",
+      "takeBack": "Undo",
+      "again": "Again",
+      "next": "Next"
+    }
   },
   "voice": {
     "title": "Voice",

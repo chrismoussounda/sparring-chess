@@ -1524,7 +1524,14 @@
     "next": "Leçon suivante",
     "all": "Toutes les finales",
     "showAll": "Les voir toutes ({{count}})",
-    "nextReviewToday": "Elle reviendra plus tard dans la journée."
+    "nextReviewToday": "Elle reviendra plus tard dans la journée.",
+    "bar": {
+      "all": "Finales",
+      "hint": "Indice",
+      "takeBack": "Reprendre",
+      "again": "Rejouer",
+      "next": "Suivante"
+    }
   },
   "voice": {
     "title": "Voix",

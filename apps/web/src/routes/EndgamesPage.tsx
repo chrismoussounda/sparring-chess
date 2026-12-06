@@ -14,11 +14,14 @@ import {
   type EndgamesView,
   type OwnEndgameView,
 } from '@sparring/shared';
-import { Link, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Chess, type Square } from 'chess.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BarButton } from '../components/ActionBar.js';
+import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
+import { BoardLayout } from '../components/BoardLayout.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { StatusChip } from '../components/StatusChip.js';
@@ -306,6 +309,7 @@ function Trainer({
     | null;
   next?: { lesson: string };
 }) {
+  const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const san = useSan();
   const player = sideOf(new Chess(task.fen).turn());
@@ -524,119 +528,175 @@ function Trainer({
         : 'border-line bg-surface';
 
   return (
-    <main className="flex grow flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
-      <PageHeader title={t('endgames.title')} />
-      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
-        <div className="w-full md:w-[min(calc(100dvh-7rem),calc(100%-24rem))] md:shrink-0">
-          <div className="relative">
-            <Board
-              fen={fen}
-              orientation={player}
-              turn={sideOf(chess.turn())}
-              movable={phase === 'player' ? player : undefined}
-              voiceCommands={{
-                hint:
-                  phase === 'player' && hints < MAX_HINTS && hintMove === null ? hint : undefined,
-                takeback: phase === 'wrong' ? takeBack : undefined,
-              }}
-              dests={legalDests(chess)}
-              lastMove={lastMove}
-              check={chess.inCheck()}
-              shapes={
-                hintMove
-                  ? [
-                      {
-                        orig: hintMove.slice(0, 2) as never,
-                        dest: hintMove.slice(2, 4) as never,
-                        brush: 'green',
-                      },
-                    ]
-                  : []
-              }
-              onMove={onMove}
+    <BoardLayout
+      title={t('endgames.title')}
+      barLabel={title}
+      bar={
+        <>
+          <BarButton
+            icon={BAR_ICONS.back}
+            label={t('endgames.bar.all')}
+            onClick={() => void navigate({ to: '/endgames' })}
+          />
+          {phase === 'error' ? (
+            <BarButton
+              icon={BAR_ICONS.rematch}
+              tone="primary"
+              label={t('endgames.retry')}
+              onClick={() => retry.run()}
             />
-            {promotion && (
-              <PromotionDialog
-                color={player}
-                onPick={(piece: PromotionPiece) => {
-                  play(promotion.from + promotion.to + piece);
-                  setPromotion(null);
-                }}
-                onCancel={() => setPromotion(null)}
+          ) : phase === 'wrong' ? (
+            <>
+              <BarButton
+                icon={BAR_ICONS.rematch}
+                label={t('endgames.bar.again')}
+                onClick={restart}
               />
-            )}
-          </div>
-        </div>
-        <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
-          <div>
-            <h1 className={`${heading} text-2xl`}>{title}</h1>
-            <p className="text-sm text-muted">{t(`endgames.youPlay.${player}`)}</p>
-          </div>
-          <p aria-live="polite" className={`rounded-2xl border px-4 py-3 text-sm ${tone}`}>
-            {message}
-          </p>
-          {phase === 'done' && inGame && <p className="text-sm">{inGame}</p>}
-          {result && (
-            <p className="text-sm text-muted">
-              {new Date(result.nextDueAt).toDateString() === new Date().toDateString()
-                ? t('endgames.nextReviewToday')
-                : t('endgames.nextReview', {
-                    date: new Date(result.nextDueAt).toLocaleDateString(i18n.language, {
-                      day: 'numeric',
-                      month: 'long',
-                    }),
-                  })}
-            </p>
-          )}
-          {recordFailed && <p className="text-sm text-danger">{t('endgames.saveFailed')}</p>}
-          {method && (
-            <Disclosure
-              summary={t('endgames.method')}
-              className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm"
-            >
-              <p className="mt-2 text-ink">{method}</p>
-            </Disclosure>
-          )}
-          {phase === 'player' && (
-            <button
-              type="button"
-              className={button}
-              disabled={hints >= MAX_HINTS || hintMove !== null}
+              <BarButton
+                icon={BAR_ICONS.takeback}
+                tone="primary"
+                label={t('endgames.bar.takeBack')}
+                onClick={takeBack}
+              />
+            </>
+          ) : phase === 'done' ? (
+            <>
+              <BarButton
+                icon={BAR_ICONS.rematch}
+                tone={next ? 'plain' : 'primary'}
+                label={t('endgames.bar.again')}
+                onClick={restart}
+              />
+              {next && (
+                <BarButton
+                  icon={BAR_ICONS.next}
+                  tone="primary"
+                  label={t('endgames.bar.next')}
+                  onClick={() => void navigate({ to: '/endgames', search: next })}
+                />
+              )}
+            </>
+          ) : (
+            <BarButton
+              icon={BAR_ICONS.hint}
+              label={t('endgames.bar.hint')}
               onClick={hint}
-            >
-              {t('endgames.hint')}
-            </button>
+              disabled={phase !== 'player' || hints >= MAX_HINTS || hintMove !== null}
+            />
           )}
-          {phase === 'error' && (
-            <button type="button" className={primaryButton} onClick={() => retry.run()}>
-              {t('endgames.retry')}
-            </button>
+        </>
+      }
+      board={
+        <>
+          <Board
+            fen={fen}
+            orientation={player}
+            turn={sideOf(chess.turn())}
+            movable={phase === 'player' ? player : undefined}
+            voiceCommands={{
+              hint: phase === 'player' && hints < MAX_HINTS && hintMove === null ? hint : undefined,
+              takeback: phase === 'wrong' ? takeBack : undefined,
+            }}
+            dests={legalDests(chess)}
+            lastMove={lastMove}
+            check={chess.inCheck()}
+            shapes={
+              hintMove
+                ? [
+                    {
+                      orig: hintMove.slice(0, 2) as never,
+                      dest: hintMove.slice(2, 4) as never,
+                      brush: 'green',
+                    },
+                  ]
+                : []
+            }
+            onMove={onMove}
+          />
+          {promotion && (
+            <PromotionDialog
+              color={player}
+              onPick={(piece: PromotionPiece) => {
+                play(promotion.from + promotion.to + piece);
+                setPromotion(null);
+              }}
+              onCancel={() => setPromotion(null)}
+            />
           )}
-          {phase === 'wrong' && (
-            <button type="button" className={primaryButton} onClick={takeBack}>
-              {t('endgames.takeBack')}
-            </button>
-          )}
-          {(phase === 'wrong' || phase === 'done') && (
-            <button
-              type="button"
-              className={phase === 'done' && !next ? primaryButton : button}
-              onClick={restart}
-            >
-              {t('endgames.again')}
-            </button>
-          )}
-          {phase === 'done' && next && (
-            <Link to="/endgames" search={next} className={`${primaryButton} text-center`}>
-              {t('endgames.next')}
-            </Link>
-          )}
-          <Link to="/endgames" className={`${button} text-center`}>
-            {t('endgames.all')}
-          </Link>
-        </aside>
+        </>
+      }
+    >
+      <div>
+        <h1 className={`${heading} text-2xl`}>{title}</h1>
+        <p className="text-sm text-muted">{t(`endgames.youPlay.${player}`)}</p>
       </div>
-    </main>
+      <p aria-live="polite" className={`rounded-2xl border px-4 py-3 text-sm ${tone}`}>
+        {message}
+      </p>
+      {phase === 'done' && inGame && <p className="text-sm">{inGame}</p>}
+      {result && (
+        <p className="text-sm text-muted">
+          {new Date(result.nextDueAt).toDateString() === new Date().toDateString()
+            ? t('endgames.nextReviewToday')
+            : t('endgames.nextReview', {
+                date: new Date(result.nextDueAt).toLocaleDateString(i18n.language, {
+                  day: 'numeric',
+                  month: 'long',
+                }),
+              })}
+        </p>
+      )}
+      {recordFailed && <p className="text-sm text-danger">{t('endgames.saveFailed')}</p>}
+      {method && (
+        <Disclosure
+          summary={t('endgames.method')}
+          className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm"
+        >
+          <p className="mt-2 text-ink">{method}</p>
+        </Disclosure>
+      )}
+      {phase === 'player' && (
+        <button
+          type="button"
+          className={`${button} max-md:hidden`}
+          disabled={hints >= MAX_HINTS || hintMove !== null}
+          onClick={hint}
+        >
+          {t('endgames.hint')}
+        </button>
+      )}
+      {phase === 'error' && (
+        <button
+          type="button"
+          className={`${primaryButton} max-md:hidden`}
+          onClick={() => retry.run()}
+        >
+          {t('endgames.retry')}
+        </button>
+      )}
+      {phase === 'wrong' && (
+        <button type="button" className={`${primaryButton} max-md:hidden`} onClick={takeBack}>
+          {t('endgames.takeBack')}
+        </button>
+      )}
+      {(phase === 'wrong' || phase === 'done') && (
+        <button
+          type="button"
+          className={`${phase === 'done' && !next ? primaryButton : button} max-md:hidden`}
+          onClick={restart}
+        >
+          {t('endgames.again')}
+        </button>
+      )}
+      {phase === 'done' && next && (
+        <Link to="/endgames" search={next} className={`${primaryButton} text-center max-md:hidden`}>
+          {t('endgames.next')}
+        </Link>
+      )}
+      <Link to="/endgames" className={`${button} text-center max-md:hidden`}>
+        {t('endgames.all')}
+      </Link>
+    </BoardLayout>
   );
 }
 
