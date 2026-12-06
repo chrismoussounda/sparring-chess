@@ -28,6 +28,10 @@ export function outcomeOf(game: Pick<ProfileGame, 'result' | 'myColor'>): Outcom
   return whiteWon === (game.myColor === 'white') ? 'win' : 'loss';
 }
 
+/** After each of the first games too, so a new player's plan finds a weakness early. */
+export const profileDue = (analysed: number, more: boolean) =>
+  !more || analysed <= PROFILE_EVERY_GAMES || analysed % PROFILE_EVERY_GAMES === 0;
+
 const openingName = (g: ProfileGame) => g.openingName ?? g.openingEco ?? '?';
 const openingKey = (g: ProfileGame) => `${g.myColor}|${openingName(g)}`;
 const myAccuracy = (g: ProfileGame) => (g.myColor === 'white' ? g.whiteAccuracy : g.blackAccuracy);
