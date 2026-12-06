@@ -10,6 +10,11 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
   const owners = new Map<string, string>();
   const codes = new Map<string, { code: string; expiresAt: Date }>();
   const byId = (id: string) => accounts.find((a) => a.id === id) ?? null;
+  const dropEmailChange = (accountId: string) => {
+    for (const [hash, token] of tokens) {
+      if (token.accountId === accountId && token.kind === 'email') tokens.delete(hash);
+    }
+  };
   const field = { google: 'googleSub', lichess: 'lichessId' } as const;
   const create = (fields: Partial<Account>) => {
     const account: Account = {
@@ -43,11 +48,13 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
     async setPassword(accountId, passwordHash) {
       const account = byId(accountId);
       if (account) account.passwordHash = passwordHash;
+      dropEmailChange(accountId);
     },
     async replacePassword(accountId, current, passwordHash) {
       const account = byId(accountId);
       if (!account || account.passwordHash !== current) return false;
       account.passwordHash = passwordHash;
+      dropEmailChange(accountId);
       return true;
     },
     async markEmailVerified(accountId) {
@@ -80,9 +87,7 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       return token.accountId;
     },
     async requestEmailChange(accountId, email, tokenHash, expiresAt) {
-      for (const [hash, token] of tokens) {
-        if (token.accountId === accountId && token.kind === 'email') tokens.delete(hash);
-      }
+      dropEmailChange(accountId);
       tokens.set(tokenHash, { accountId, kind: 'email', expiresAt, email: email.toLowerCase() });
     },
     async confirmEmailChange(tokenHash) {

@@ -249,6 +249,36 @@ describe('account routes', () => {
     ).toBe(200);
   });
 
+  it('voids a pending email change once the password is changed or reset', async () => {
+    const { app, mails } = await setup();
+    const { cookie } = await signUp(app);
+    const put = (url: string, payload: object, session: string) =>
+      app.inject({ method: 'PUT', url, payload, cookies: { [SESSION_COOKIE]: session } });
+    const ask = { email: 'thief@example.com', current: 'correct horse', language: 'en' };
+    expect((await put('/account/email', ask, cookie)).statusCode).toBe(202);
+    const stolen = tokenIn(mails.at(-2)!);
+    const changed = await put(
+      '/account/password',
+      { current: 'correct horse', password: 'fresh horse pass' },
+      cookie,
+    );
+    expect(changed.statusCode).toBe(204);
+    expect((await post(app, '/account/email/confirm', { token: stolen })).statusCode).toBe(400);
+
+    const session = cookieOf(changed)!;
+    expect(
+      (await put('/account/email', { ...ask, current: 'fresh horse pass' }, session)).statusCode,
+    ).toBe(202);
+    const again = tokenIn(mails.at(-2)!);
+    await post(app, '/account/reset/request', { email: 'ann@example.com' });
+    const reset = await post(app, '/account/reset', {
+      token: tokenIn(mails.at(-1)!),
+      password: 'reset horse pass',
+    });
+    expect(reset.statusCode).toBe(204);
+    expect((await post(app, '/account/email/confirm', { token: again })).statusCode).toBe(400);
+  });
+
   it('adds an email to an account without one, and refuses one taken meanwhile', async () => {
     const { app, accounts, mails } = await setup();
     const { cookie } = await signUp(app);
