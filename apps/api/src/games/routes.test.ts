@@ -499,6 +499,17 @@ describe('POST /games/offline', () => {
     expect(analysed).toEqual([]);
   });
 
+  it('stores a handed-over game resigned before any offline move', async () => {
+    const { app, analysed } = await setup();
+    const handedOver = {
+      ...offline,
+      moves: ['e2e4', 'e7e5'],
+      over: { result: '0-1', reason: 'resign' },
+    };
+    expect((await send(app, handedOver)).json()).toEqual({ added: true });
+    expect(analysed).toHaveLength(1);
+  });
+
   it('refuses unknown devices, impossible games and games out of the time window', async () => {
     const { app, botGames } = await setup();
     expect((await send(app, offline, 'nobody')).statusCode).toBe(401);
