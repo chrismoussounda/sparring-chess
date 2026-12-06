@@ -11,11 +11,11 @@ import {
   type AccountView,
   type Language,
 } from '@sparring/shared';
-import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { hashToken, newToken } from '../players/repo.js';
 import { accountMail, emailChangeNotice, type Mail, type Mailer, type MailKind } from './mailer.js';
 import type { Passwords } from './passwords.js';
-import { restartSessions, startSession } from './sessions.js';
+import { restartSessions, signedInRecently, startSession } from './sessions.js';
 
 export interface AccountDeps {
   accounts: Pick<
@@ -82,9 +82,25 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     );
   }
 
-  /** Checks the current password, when the account has one; false when it is wrong. */
-  const confirmed = async (account: Account, current: string | undefined) =>
-    account.passwordHash === null || passwords.verify(account.passwordHash, current ?? '');
+  /**
+   * Changing how the account signs in takes the current password or, without one, a recent
+   * sign-in; sends the refusal and returns false otherwise.
+   */
+  async function proven(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    account: Account,
+    current: string | undefined,
+  ) {
+    if (account.passwordHash === null) {
+      if (signedInRecently(request)) return true;
+      await reply.code(428).send({ error: 'sign in again first' });
+      return false;
+    }
+    if (await passwords.verify(account.passwordHash, current ?? '')) return true;
+    await reply.code(403).send({ error: 'wrong password' });
+    return false;
+  }
 
   async function current(request: FastifyRequest) {
     const id = request.account?.id;
@@ -141,9 +157,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     const body = changePasswordSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid password' });
     if (!account.email) return reply.code(409).send({ error: 'the account has no email' });
-    if (!(await confirmed(account, body.data.current))) {
-      return reply.code(403).send({ error: 'wrong password' });
-    }
+    if (!(await proven(request, reply, account, body.data.current))) return reply;
     const stored = account.passwordHash;
     const hash = await passwords.hash(body.data.password);
     if (!(await accounts.replacePassword(account.id, stored, hash))) {
@@ -159,9 +173,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     if (!account) return reply.code(401).send({ error: 'not signed in' });
     const body = changeEmailSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid email' });
-    if (!(await confirmed(account, body.data.current))) {
-      return reply.code(403).send({ error: 'wrong password' });
-    }
+    if (!(await proven(request, reply, account, body.data.current))) return reply;
     const email = body.data.email.toLowerCase();
     if (email === account.email || (await accounts.byEmail(email))) {
       return reply.code(409).send({ error: 'this email already has an account' });

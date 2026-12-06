@@ -20,6 +20,8 @@ declare module 'fastify' {
   interface Session {
     accountId?: string;
     epoch?: number;
+    /** When the account last proved itself here: a sign-in, or its own provider again. */
+    signedInAt?: number;
     oauth?: PendingOAuth;
   }
 }
@@ -53,7 +55,14 @@ export async function startSession(request: FastifyRequest, accountId: string) {
   await request.session.regenerate();
   request.session.accountId = accountId;
   request.session.epoch = await request.server.sessionEpochs.current(accountId);
+  request.session.signedInAt = Date.now();
 }
+
+export const RECENT_SIGN_IN_MS = 10 * 60_000;
+
+/** A stolen session alone must not be enough to take over an account that has no password. */
+export const signedInRecently = (request: FastifyRequest) =>
+  Date.now() - (request.session.signedInAt ?? 0) < RECENT_SIGN_IN_MS;
 
 /** Signs the account out everywhere else, then starts this request's session. */
 export async function restartSessions(request: FastifyRequest, accountId: string) {

@@ -1,5 +1,5 @@
 import type { AccountView } from '@sparring/shared';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SESSION_COOKIE } from './sessions.js';
 import { cookieOf, post, setup, signUp, tokenIn, WEB } from './testing.js';
 
@@ -277,6 +277,27 @@ describe('account routes', () => {
     });
     expect(reset.statusCode).toBe(204);
     expect((await post(app, '/account/email/confirm', { token: again })).statusCode).toBe(400);
+  });
+
+  describe('without a password', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('changes the email or adds a password only soon after signing in', async () => {
+      const { app, accounts } = await setup();
+      const { cookie } = await signUp(app);
+      Object.assign(accounts.accounts[0]!, { passwordHash: null, lichessId: 'ann' });
+      const put = (url: string, payload: object) =>
+        app.inject({ method: 'PUT', url, payload, cookies: { [SESSION_COOKIE]: cookie } });
+      const email = { email: 'new@example.com', language: 'en' };
+      const password = { password: 'first horse pass' };
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 11 * 60_000 });
+      expect((await put('/account/email', email)).statusCode).toBe(428);
+      expect((await put('/account/password', password)).statusCode).toBe(428);
+      expect(accounts.accounts[0]!.passwordHash).toBeNull();
+
+      vi.setSystemTime(Date.now() - 2 * 60_000);
+      expect((await put('/account/email', email)).statusCode).toBe(202);
+    });
   });
 
   it('adds an email to an account without one, and refuses one taken meanwhile', async () => {

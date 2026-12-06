@@ -14,6 +14,8 @@ export interface OAuthDeps {
 
 const PENDING_MS = 10 * 60_000;
 
+const SUBJECT = { google: 'googleSub', lichess: 'lichessId' } as const;
+
 export type OAuthError = 'cancelled' | 'expired' | 'failed' | 'taken' | 'unverified';
 
 export const oauthRoutes: FastifyPluginAsync<OAuthDeps> = async (app, deps) => {
@@ -86,9 +88,14 @@ export const oauthRoutes: FastifyPluginAsync<OAuthDeps> = async (app, deps) => {
       }
 
       if (pending.accountId && request.session.accountId === pending.accountId) {
+        const account = await accounts.byId(pending.accountId);
+        // Its own provider again: the account proves itself, as for a sign-in.
+        if (account && account[SUBJECT[provider.name]] === identity.subject) {
+          request.session.signedInAt = Date.now();
+          return back(reply, { confirmed: provider.name });
+        }
         // Anyone can sign up with someone else's email: a provider linked before the address is
         // proven would outlive its owner's password reset.
-        const account = await accounts.byId(pending.accountId);
         if (account?.email && !account.emailVerifiedAt) return fail('unverified');
         const linked = await accounts.link(pending.accountId, provider.name, identity.subject);
         return linked ? back(reply, { linked: provider.name }) : fail('taken');
