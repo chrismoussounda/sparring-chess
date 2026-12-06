@@ -1839,5 +1839,13 @@
   "dialog": {
     "cancel": "Annuler",
     "continue": "Continuer"
+  },
+  "export": {
+    "title": "Tes données",
+    "text": "Télécharge tes parties en PGN, ou tout ce que Sparring garde à leur sujet en JSON.",
+    "pgn": "Parties (PGN)",
+    "json": "Données (JSON)",
+    "preparing": "Préparation…",
+    "failed": "Le téléchargement a échoué. Réessaie."
   }
 }

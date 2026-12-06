@@ -1839,5 +1839,13 @@
   "dialog": {
     "cancel": "Cancel",
     "continue": "Continue"
+  },
+  "export": {
+    "title": "Your data",
+    "text": "Download your games as PGN, or everything Sparring keeps about them as JSON.",
+    "pgn": "Games (PGN)",
+    "json": "All data (JSON)",
+    "preparing": "Preparing…",
+    "failed": "The download failed. Try again."
   }
 }
