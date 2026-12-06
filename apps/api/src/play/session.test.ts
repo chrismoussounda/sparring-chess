@@ -444,6 +444,53 @@ describe('PlaySession', () => {
     expect(done.clocks.black).toBeLessThanOrEqual(60_000);
   });
 
+  it('hands the whole game to the end callback, with the clock after each move', async () => {
+    const ended = vi.fn<NonNullable<SessionDeps['ended']>>();
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'white',
+        rating: 1400,
+        personality: 'human',
+        timeControl: { initialMs: 60_000, incrementMs: 1_000 },
+        moves: ['d2d4', 'd7d5'],
+      },
+      { engine: fakeEngine(['e7e6', 'g8f6', 'b8c6', 'f8e7']), ended },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    session.attach(() => {});
+    session.handle({ type: 'move', uci: 'c2c4' });
+    await engineThinks();
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await engineThinks();
+    await vi.advanceTimersByTimeAsync(3_000);
+    session.handle({ type: 'move', uci: 'b1c3' });
+    await engineThinks();
+    session.handle({ type: 'takeback' });
+    session.handle({ type: 'move', uci: 'c1g5' });
+    await engineThinks();
+    session.handle({ type: 'resign' });
+
+    expect(ended).toHaveBeenCalledOnce();
+    const game = ended.mock.calls[0]![0];
+    expect(game).toMatchObject({
+      sessionId: session.id,
+      over: { result: '0-1', reason: 'resign' },
+      color: 'white',
+      plies: 6,
+      rating: 1400,
+      timeControl: { initialMs: 60_000, incrementMs: 1_000 },
+      moves: ['c2c4', 'e7e6', 'g1f3', 'g8f6', 'c1g5', 'f8e7'],
+      startedAt: expect.any(Date),
+    });
+    expect(game.startFen).toBe(replay(START_FEN, ['d2d4', 'd7d5']).chess.fen());
+    expect(game.clocksMs).toHaveLength(6);
+    expect(game.clocksMs.slice(0, 2)).toEqual([60_000, 60_000]);
+    expect(game.clocksMs[2]).toBe(61_000);
+    // The three seconds spent on the undone Nc3 stay spent; its increment goes back.
+    expect(game.clocksMs[4]).toBe(59_000);
+  });
+
   it('retries once when the engine returns no move, then reports it', async () => {
     const retried = fakeEngine();
     vi.mocked(retried.play).mockResolvedValueOnce(null);

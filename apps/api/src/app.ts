@@ -113,6 +113,11 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     scouts: deps.scouts ?? null,
     training: deps.training ?? null,
     ownCoach: deps.ownCoach ?? null,
+    games: deps.games && {
+      players: deps.games.players,
+      repo: deps.games.games,
+      analyse: deps.games.jobs.analyse,
+    },
   });
   await app.register(coachRoutes, {
     coach: deps.coach ?? null,

@@ -1,7 +1,8 @@
 import type { Opportunity } from '@sparring/coach';
 import type { OfferedOpportunity, RevengeTargetRow, ScoutRow } from '@sparring/db';
-import { toLichess, type PlayerProfile, type ServerMessage } from '@sparring/shared';
+import { parsePgn, toLichess, type PlayerProfile, type ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
+import type { GameRepo } from '@sparring/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { buildApp, type AppDeps } from '../app.js';
@@ -38,6 +39,7 @@ async function connect(
   scouts: AppDeps['scouts'] = null,
   training: AppDeps['training'] = null,
   auth: AppDeps['auth'] = null,
+  games: AppDeps['games'] = null,
 ) {
   const app = await buildApp({
     webOrigin: WEB,
@@ -51,6 +53,7 @@ async function connect(
     scouts,
     training,
     auth,
+    games,
   });
   const address = await app.listen({ host: '127.0.0.1', port: 0 });
   close = () => app.close();
@@ -378,6 +381,69 @@ describe('WS /ws/play', () => {
     expect(recordBotGame).toHaveBeenCalledOnce();
     client.ws.terminate();
     guest.ws.terminate();
+  });
+
+  it("stores a known player's finished game and queues its analysis", async () => {
+    const players = memoryPlayerRepo();
+    const alice = await players.create('alice');
+    await players.addToken(alice.id, hashToken('secret'));
+    const insertGames = vi.fn<GameRepo['insertGames']>(async (rows) => rows.length);
+    const analyse = vi.fn(async () => {});
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history: async () => [],
+    };
+    const games = {
+      games: { insertGames } as unknown as GameRepo,
+      players,
+      chances: {} as NonNullable<AppDeps['games']>['chances'],
+      jobs: { analyse },
+    };
+    const { open } = await connect(
+      engine,
+      new SessionStore(),
+      { players, repo, profile: async () => null },
+      null,
+      null,
+      null,
+      null,
+      null,
+      games,
+    );
+    const client = await open();
+    client.send({ ...start, moves: ['d2d4', 'd7d5'], token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'e2e4' });
+    while ((await client.next()).type !== 'engine.move');
+    client.send({ type: 'resign' });
+    while ((await client.next()).type !== 'game.over');
+    await vi.waitFor(() => expect(analyse).toHaveBeenCalledWith(alice.id));
+    const [row] = insertGames.mock.calls[0]![0];
+    expect(row).toMatchObject({
+      playerId: alice.id,
+      source: 'app',
+      white: 'alice',
+      black: 'Sparring',
+      blackRating: 1500,
+      result: '0-1',
+      myColor: 'white',
+    });
+    const pgn = parsePgn(row!.pgn);
+    expect(pgn?.headers.Event).toBe('Sparring game');
+    expect(pgn?.moves).toEqual(['e2e4', 'e7e5']);
+    expect(pgn?.startFen).toBe('rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2');
+
+    const short = await open();
+    short.send({ ...start, token: 'secret' });
+    await short.next();
+    short.send({ type: 'resign' });
+    while ((await short.next()).type !== 'game.over');
+    expect(insertGames).toHaveBeenCalledOnce();
+    client.ws.terminate();
+    short.ws.terminate();
   });
 
   it('keeps only the latest game when starts overlap or the socket closes first', async () => {

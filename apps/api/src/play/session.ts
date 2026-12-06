@@ -149,6 +149,13 @@ export interface EndedGame {
   color: Side;
   /** Moves played in this game, without the ones it started from. */
   plies: number;
+  rating: number;
+  timeControl: TimeControl;
+  /** The position after the moves it started from, so a revenge jump keeps only its own moves. */
+  startFen: string;
+  moves: string[];
+  clocksMs: (number | null)[];
+  startedAt: Date;
 }
 
 export interface SessionDeps {
@@ -171,6 +178,9 @@ export class PlaySession {
   private chess: Chess;
   private moves: string[];
   private clocks: { white: number; black: number } | null;
+  /** Clock left after each move of this game, without the moves it started from. */
+  private clocksMs: (number | null)[] = [];
+  private readonly startedAt = new Date();
   private turnStartedAt = Date.now();
   private over: GameOver | null = null;
   /** Bumped whenever the position changes under a pending engine search, so its result is dropped. */
@@ -448,6 +458,7 @@ export class PlaySession {
     const history = [...this.moves];
     this.chess.move(parseUci(uci));
     this.moves.push(uci);
+    this.clocksMs.push(this.clocks ? this.clocks[side] : null);
     this.coach?.moved({
       fenBefore,
       uci,
@@ -509,7 +520,18 @@ export class PlaySession {
     this.generation++;
     clearTimeout(this.flagTimer);
     this.send({ type: 'game.over', over, clocks: this.clockSnapshot() });
-    this.ended?.({ sessionId: this.id, over, color: this.color, plies: this.gamePlies });
+    this.ended?.({
+      sessionId: this.id,
+      over,
+      color: this.color,
+      plies: this.gamePlies,
+      rating: this.options.rating,
+      timeControl: this.options.timeControl,
+      startFen: replay(this.options.startFen, this.moves.slice(0, this.setupPlies)).chess.fen(),
+      moves: this.moves.slice(this.setupPlies),
+      clocksMs: [...this.clocksMs],
+      startedAt: this.startedAt,
+    });
   }
 
   /** A scouted player takes their own usual time for the phase, held to what their clock allows. */
@@ -799,6 +821,7 @@ export class PlaySession {
     this.pauseTrap = null;
     this.helped = false;
     this.moves = this.moves.slice(0, index);
+    this.clocksMs = this.clocksMs.slice(0, index - this.setupPlies);
     this.coach?.truncate(this.moves.length);
     this.chances = this.chances.filter((c) => c.view.ply <= this.moves.length);
     this.log?.truncate(this.moves.length);

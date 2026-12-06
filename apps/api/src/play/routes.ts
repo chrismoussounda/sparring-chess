@@ -1,16 +1,19 @@
 import { Chess } from 'chess.js';
 import { buildPuzzle, chanceChoice, type OpportunityChoice } from '@sparring/coach';
-import type {
-  OpportunityRepo,
-  PlayerRatingRow,
-  PlayerRepo,
-  RevengeRepo,
-  RevengeTargetRow,
-  ScoutRow,
-  ScoutStore,
-  TrainingRepo,
+import {
+  gameRow,
+  type GameRepo,
+  type OpportunityRepo,
+  type PlayerRatingRow,
+  type PlayerRepo,
+  type RevengeRepo,
+  type RevengeTargetRow,
+  type ScoutRow,
+  type ScoutStore,
+  type TrainingRepo,
 } from '@sparring/db';
 import {
+  appGameRecord,
   automaticPitfall,
   clientMessageSchema,
   pickPitfall,
@@ -44,6 +47,7 @@ import type { PlayEngine } from './engine.js';
 import {
   PlaySession,
   type ChanceLog,
+  type EndedGame,
   type ImitateGoal,
   type RevengeGoal,
   type SessionCoachDeps,
@@ -71,7 +75,16 @@ export interface PlayRoutesOptions {
   /** Finished games of known players count toward their daily plan. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
   ownCoach?: OwnCoach | null;
+  /** Finished games of known players are stored and analysed like their imported ones. */
+  games?: {
+    players: Pick<PlayerRepo, 'findById'>;
+    repo: Pick<GameRepo, 'insertGames'>;
+    analyse(playerId: string): Promise<void>;
+  } | null;
 }
+
+/** A game ended before both sides moved has nothing to review. */
+const MIN_STORED_PLIES = 2;
 
 type RevengeAim = { kind: 'mistake'; row: RevengeTargetRow } | { kind: 'pitfall'; aim: PitfallAim };
 
@@ -274,8 +287,21 @@ function chanceLog(
 
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach, chances, revenge, pitfalls, scouts, training, ownCoach },
+  { engine, store, coach, chances, revenge, pitfalls, scouts, training, ownCoach, games },
 ) => {
+  const storeGame = async (playerId: string, game: EndedGame) => {
+    if (!games || game.plies < MIN_STORED_PLIES) return;
+    const player = await games.players.findById(playerId);
+    if (!player) return;
+    const record = appGameRecord(
+      { ...game, id: game.sessionId, event: 'Sparring game' },
+      player.chesscomUsername,
+    );
+    if ((await games.repo.insertGames([gameRow(playerId, record)])) > 0) {
+      await games.analyse(playerId);
+    }
+  };
+
   const playerOf = async (
     request: FastifyRequest,
     { token, player }: Pick<z.output<typeof gameStartSchema>, 'token' | 'player'>,
@@ -451,21 +477,24 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
                 pitfallGoal(target.aim, pitfalls.record, playerId, () => sessionId, app.log)
               : revenge && revengeGoal(target.row, revenge, playerId, () => sessionId, app.log),
         imitate,
-        ended:
-          training && playerId
-            ? (game) =>
-                void training
-                  .recordBotGame(playerId, {
-                    sessionId: game.sessionId,
-                    result: playerResult(game.over, game.color),
-                    reason: game.over.reason,
-                    plies: game.plies,
-                    revenge: !!target,
-                    opportunity: !!choice,
-                    imitate: !!imitate,
-                  })
-                  .catch((err: unknown) => app.log.warn({ err }, 'bot game not recorded'))
-            : null,
+        ended: playerId
+          ? (game) => {
+              void training
+                ?.recordBotGame(playerId, {
+                  sessionId: game.sessionId,
+                  result: playerResult(game.over, game.color),
+                  reason: game.over.reason,
+                  plies: game.plies,
+                  revenge: !!target,
+                  opportunity: !!choice,
+                  imitate: !!imitate,
+                })
+                .catch((err: unknown) => app.log.warn({ err }, 'bot game not recorded'));
+              storeGame(playerId, game).catch((err: unknown) =>
+                app.log.warn({ err }, 'game not stored'),
+              );
+            }
+          : null,
       });
       if (typeof session === 'string') return send({ type: 'error', code: session });
       sessionId = session.id;
