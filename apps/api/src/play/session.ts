@@ -185,6 +185,7 @@ export class PlaySession {
   private drawPending = false;
   private readonly startTurn: Side;
   private listener: ((message: ServerMessage) => void) | null = null;
+  private readonly pending: ServerMessage[] = [];
   private readonly random: () => number;
   private readonly coach: GameCoach | null;
   private coachSettings: CoachSettings;
@@ -323,6 +324,7 @@ export class PlaySession {
 
   attach(listener: (message: ServerMessage) => void) {
     this.listener = listener;
+    for (const message of this.pending.splice(0)) listener(message);
     const searching = this.searchGeneration === this.generation;
     if (!this.over && this.turn === this.engineSide && !searching) void this.think();
   }
@@ -395,6 +397,12 @@ export class PlaySession {
 
   private send(message: ServerMessage) {
     this.listener?.(message);
+  }
+
+  /** For news that comes after the game, which a reconnecting device should still get. */
+  notify(message: ServerMessage) {
+    if (this.listener) this.listener(message);
+    else this.pending.push(message);
   }
 
   private clockSnapshot(): Clocks {

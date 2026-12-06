@@ -629,6 +629,28 @@ describe('WS /ws/play', () => {
       client.ws.terminate();
     });
 
+    it('sends the new level to the connection that resumed the game', async () => {
+      const { open, levels } = await adaptiveSetup(600);
+      levels.set('p1', { rating: 600, wins: 0, losses: 0, streak: 1 });
+      const first = await open();
+      first.send({ ...start, mode: 'adaptive', token: 'secret' });
+      const started = await first.next();
+      if (started.type !== 'game.started') throw new Error(started.type);
+      first.send({ type: 'move', uci: 'e2e4' });
+      while ((await first.next()).type !== 'engine.move');
+      first.ws.close();
+      await new Promise((resolve) => first.ws.once('close', resolve));
+
+      const second = await open();
+      second.send({ type: 'game.resume', gameId: started.game.gameId });
+      expect(await second.next()).toMatchObject({ type: 'game.started' });
+      second.send({ type: 'resign' });
+      let message = await second.next();
+      while (message.type !== 'adaptive.level') message = await second.next();
+      expect(message).toMatchObject({ level: { rating: 600, losses: 1 } });
+      second.ws.terminate();
+    });
+
     it('starts from the placement and steps up after two wins in a row', async () => {
       const { open, levels } = await adaptiveSetup(550, 'g2g4');
       const client = await open();

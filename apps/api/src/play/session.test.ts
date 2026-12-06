@@ -364,6 +364,15 @@ describe('PlaySession', () => {
     });
   });
 
+  it('keeps news for a device that comes back', () => {
+    const { session, messages } = setup();
+    session.detach();
+    session.notify({ type: 'error', code: 'busy' });
+    expect(messages).not.toContainEqual({ type: 'error', code: 'busy' });
+    session.attach((m) => messages.push(m));
+    expect(messages).toContainEqual({ type: 'error', code: 'busy' });
+  });
+
   it('draws on time when the engine cannot mate', async () => {
     const { session, last } = setup(
       { timeControl: tenMinutes, startFen: '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1' },

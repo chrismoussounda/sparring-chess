@@ -458,6 +458,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       }
       if (store.full) return send({ type: 'error', code: 'busy' });
       let sessionId = '';
+      let live: PlaySession | null = null;
       // Maia plays the scouted player; Stockfish has no style to lean.
       const options = imitate
         ? { ...message, personality: 'human' as const }
@@ -505,7 +506,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
               if (level && adaptive && game.plies >= MIN_STORED_PLIES) {
                 recordResult(adaptive, playerId, playerResult(game.over, game.color))
                   .then(({ previous, level: next }) =>
-                    send({
+                    live?.notify({
                       type: 'adaptive.level',
                       previous: previous?.rating ?? level.rating,
                       level: next,
@@ -518,6 +519,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       });
       if (typeof session === 'string') return send({ type: 'error', code: session });
       sessionId = session.id;
+      live = session;
       store.add(session, owner);
       join(session);
     };
