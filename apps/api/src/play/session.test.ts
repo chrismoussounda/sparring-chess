@@ -808,7 +808,7 @@ describe('PlaySession imitate', () => {
 
   it('thinks like the engine without their clock habits', async () => {
     const { messages } = start(goal(null));
-    await vi.advanceTimersByTimeAsync(5_900);
+    await vi.advanceTimersByTimeAsync(1_900);
     expect(messages.some((m) => m.type === 'engine.move')).toBe(false);
     await vi.advanceTimersByTimeAsync(100);
     expect(messages.some((m) => m.type === 'engine.move')).toBe(true);
