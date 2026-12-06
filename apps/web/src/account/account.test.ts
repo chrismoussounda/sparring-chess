@@ -9,6 +9,8 @@ import {
   canLinkProviders,
   canSetPassword,
   canUnlink,
+  EMAIL_ERRORS,
+  EMAIL_LINK_ERRORS,
   errorKey,
   PASSWORD_ERRORS,
   oauthNotice,
@@ -102,6 +104,9 @@ describe('errorKey', () => {
     expect(errorKey(new ApiError(502), COACH_KEY_ERRORS)).toBe('account.errors.keyUnchecked');
     expect(errorKey(new ApiError(429), COACH_KEY_ERRORS)).toBe('account.errors.busy');
     expect(errorKey(new ApiError(403), PASSWORD_ERRORS)).toBe('account.errors.wrongPassword');
+    expect(errorKey(new ApiError(409), EMAIL_ERRORS)).toBe('account.errors.emailInUse');
+    expect(errorKey(new ApiError(400), EMAIL_LINK_ERRORS)).toBe('account.errors.linkExpired');
+    expect(errorKey(new ApiError(409), EMAIL_LINK_ERRORS)).toBe('account.errors.emailInUse');
     expect(errorKey(new TypeError('Failed to fetch'), SIGN_IN_ERRORS)).toBe(
       'account.errors.failed',
     );

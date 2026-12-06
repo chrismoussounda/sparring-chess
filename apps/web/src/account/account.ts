@@ -61,6 +61,12 @@ export const PASSWORD_ERRORS: ErrorKeys = {
   403: 'wrongPassword',
   409: 'passwordConflict',
 };
+export const EMAIL_ERRORS: ErrorKeys = {
+  400: 'invalidEmail',
+  403: 'wrongPassword',
+  409: 'emailInUse',
+};
+export const EMAIL_LINK_ERRORS: ErrorKeys = { ...LINK_ERRORS, 409: 'emailInUse' };
 export const COACH_KEY_ERRORS: ErrorKeys = {
   400: 'keyFormat',
   422: 'keyRefused',

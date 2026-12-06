@@ -1715,6 +1715,18 @@
     "savePassword": "Save password",
     "savingPassword": "Saving…",
     "passwordSaved": "Password saved. Your other devices are signed out.",
+    "noEmail": "No email yet.",
+    "changeEmail": "Change email",
+    "addEmail": "Add an email",
+    "newEmail": "New email",
+    "emailChangeHelp": "We send a link to the new address. It takes over once you open the link.",
+    "emailAddHelp": "We send a link to this address. It is added once you open the link.",
+    "sendEmailLink": "Send the link",
+    "sendingEmailLink": "Sending…",
+    "emailLinkSent": "Link sent to {{email}}. Your current email keeps working until you open the link.",
+    "emailLinkSentNew": "Link sent to {{email}}. Open it to add this email to your account.",
+    "emailChangeTitle": "New email",
+    "emailChangeDone": "Your new email is confirmed. Sign in with it from now on.",
     "resetSubmit": "Save and sign in",
     "resetAgain": "Ask for a new link",
     "claim": {
@@ -1771,7 +1783,9 @@
       "lastSignIn": "This is your last way to sign in, so it stays linked.",
       "invalidPassword": "Use a password of at least 8 characters.",
       "wrongPassword": "The current password is wrong.",
-      "passwordConflict": "Your password was just changed elsewhere. Reload the page and try again."
+      "passwordConflict": "Your password was just changed elsewhere. Reload the page and try again.",
+      "invalidEmail": "This is not a valid email.",
+      "emailInUse": "This email already has an account."
     }
   },
   "privacy": {

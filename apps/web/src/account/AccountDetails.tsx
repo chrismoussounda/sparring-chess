@@ -17,6 +17,7 @@ import {
   signOut,
 } from './api.js';
 import { ClaimChesscom } from './ClaimChesscom.js';
+import { EmailChange } from './EmailChange.js';
 import { PasswordChange } from './PasswordChange.js';
 import { ProviderLinks } from './ProviderLinks.js';
 import { ACCOUNT_KEY, useAccount } from './useAccount.js';
@@ -41,7 +42,15 @@ export function AccountDetails({ account }: { account: AccountView }) {
           <h2 id="account-email" className={`${heading} text-lg`}>
             {t('account.signInMethods')}
           </h2>
-          {account.email && <EmailLine account={account} />}
+          {account.email ? (
+            <EmailLine account={account} />
+          ) : (
+            <EmailChange
+              hasEmail={false}
+              hasPassword={account.hasPassword}
+              lead={<p className="text-sm">{t('account.noEmail')}</p>}
+            />
+          )}
           {canSetPassword(account) && <PasswordChange hasPassword={account.hasPassword} />}
           <ProviderLinks signedIn account={account} />
         </section>
@@ -117,18 +126,22 @@ function EmailLine({ account }: { account: AccountView }) {
   const resend = useMutation({ mutationFn: () => resendVerification(i18n.language) });
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <p className="flex flex-wrap items-center gap-2">
-        <span className="font-medium break-all">{account.email}</span>
-        <span
-          className={
-            account.emailVerified
-              ? 'rounded-full bg-soft px-2 py-0.5 text-xs font-semibold text-soft-ink'
-              : 'rounded-full bg-warn px-2 py-0.5 text-xs font-semibold text-warn-ink'
-          }
-        >
-          {t(account.emailVerified ? 'account.verified' : 'account.notVerified')}
-        </span>
-      </p>
+      <p className="font-medium break-all">{account.email}</p>
+      <EmailChange
+        hasEmail
+        hasPassword={account.hasPassword}
+        lead={
+          <span
+            className={
+              account.emailVerified
+                ? 'rounded-full bg-soft px-2 py-0.5 text-xs font-semibold text-soft-ink'
+                : 'rounded-full bg-warn px-2 py-0.5 text-xs font-semibold text-warn-ink'
+            }
+          >
+            {t(account.emailVerified ? 'account.verified' : 'account.notVerified')}
+          </span>
+        }
+      />
       {!account.emailVerified &&
         (resend.isSuccess ? (
           <p role="status">{t('account.resent')}</p>

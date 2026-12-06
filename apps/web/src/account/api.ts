@@ -53,6 +53,19 @@ export const changePassword = (password: string, current?: string) =>
     body: JSON.stringify({ password, ...(current !== undefined && { current }) }),
   });
 
+/** `current` is needed only when the account has a password. */
+export const changeEmail = (email: string, lng: string, current?: string) =>
+  apiFetch('/account/email', {
+    method: 'PUT',
+    body: JSON.stringify({
+      email,
+      language: language(lng),
+      ...(current !== undefined && { current }),
+    }),
+  });
+
+export const confirmEmailChange = (token: string) => post('/account/email/confirm', { token });
+
 export const fetchProviders = async () => (await apiFetch<Provider[]>('/account/providers'))!;
 
 /** A full page load: the provider sends the browser back to `/account`. */

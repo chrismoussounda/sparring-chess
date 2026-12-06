@@ -1715,6 +1715,18 @@
     "savePassword": "Enregistrer",
     "savingPassword": "Enregistrement…",
     "passwordSaved": "Mot de passe enregistré. Tes autres appareils sont déconnectés.",
+    "noEmail": "Pas encore d’e-mail.",
+    "changeEmail": "Changer l’e-mail",
+    "addEmail": "Ajouter un e-mail",
+    "newEmail": "Nouvel e-mail",
+    "emailChangeHelp": "On envoie un lien à la nouvelle adresse. Elle remplace l’ancienne dès que tu ouvres le lien.",
+    "emailAddHelp": "On envoie un lien à cette adresse. Elle est ajoutée dès que tu ouvres le lien.",
+    "sendEmailLink": "Envoyer le lien",
+    "sendingEmailLink": "Envoi…",
+    "emailLinkSent": "Lien envoyé à {{email}}. Ton e-mail actuel reste valable jusqu’à ce que tu ouvres le lien.",
+    "emailLinkSentNew": "Lien envoyé à {{email}}. Ouvre-le pour ajouter cet e-mail à ton compte.",
+    "emailChangeTitle": "Nouvel e-mail",
+    "emailChangeDone": "Ton nouvel e-mail est confirmé. C’est avec lui que tu te connectes désormais.",
     "resetSubmit": "Enregistrer et me connecter",
     "resetAgain": "Demander un nouveau lien",
     "claim": {
@@ -1771,7 +1783,9 @@
       "lastSignIn": "C’est ta dernière façon de te connecter : il reste associé.",
       "invalidPassword": "Choisis un mot de passe d’au moins 8 caractères.",
       "wrongPassword": "Le mot de passe actuel est incorrect.",
-      "passwordConflict": "Ton mot de passe vient d’être changé ailleurs. Recharge la page et réessaie."
+      "passwordConflict": "Ton mot de passe vient d’être changé ailleurs. Recharge la page et réessaie.",
+      "invalidEmail": "Ce n’est pas un e-mail valide.",
+      "emailInUse": "Cet e-mail a déjà un compte."
     }
   },
   "privacy": {
