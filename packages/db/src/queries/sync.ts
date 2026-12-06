@@ -51,7 +51,9 @@ export interface ImportState {
 }
 
 export interface SyncStore {
-  player(id: string): Promise<{ chesscomUsername: string; lichessUsername: string | null } | null>;
+  player(
+    id: string,
+  ): Promise<{ chesscomUsername: string | null; lichessUsername: string | null } | null>;
   importState(playerId: string, source: ImportSource, username: string): Promise<ImportState>;
   saveImport(
     playerId: string,

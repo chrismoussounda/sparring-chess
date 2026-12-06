@@ -9,7 +9,7 @@ import { exportRepo } from './export.js';
 async function seed(db: Db, username: string) {
   const [player] = await db
     .insert(players)
-    .values({ chesscomUsername: username })
+    .values({ handle: username, chesscomUsername: username, displayName: username })
     .returning({ id: players.id });
   const game = (externalId: string, playedAt: string, pgn: string) => ({
     playerId: player!.id,

@@ -25,7 +25,11 @@ describe.skipIf(!testDatabaseUrl)('endgameScanStore.saveScan', () => {
     withRollback(async (db) => {
       const [player] = await db
         .insert(players)
-        .values({ chesscomUsername: 'rollback-test-player' })
+        .values({
+          handle: 'rollback-test-player',
+          chesscomUsername: 'rollback-test-player',
+          displayName: 'rollback-test-player',
+        })
         .returning({ id: players.id });
       const [row] = await db
         .insert(games)
@@ -73,7 +77,11 @@ describe.skipIf(!testDatabaseUrl)('endgameScanStore.failScan', () => {
     withRollback(async (db) => {
       const [player] = await db
         .insert(players)
-        .values({ chesscomUsername: 'rollback-test-player' })
+        .values({
+          handle: 'rollback-test-player',
+          chesscomUsername: 'rollback-test-player',
+          displayName: 'rollback-test-player',
+        })
         .returning({ id: players.id });
       const playerId = player!.id;
       const rows = await db

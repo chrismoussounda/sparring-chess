@@ -5,7 +5,11 @@ import { deviceTokens, players } from '../schema/players.js';
 
 export interface PlayerRow {
   id: string;
-  chesscomUsername: string;
+  handle: string;
+  displayName: string;
+  origin: 'chesscom' | 'sparring';
+  level: 'new' | 'standard';
+  chesscomUsername: string | null;
   lichessUsername: string | null;
   createdAt: Date;
   lastSyncAt: Date | null;
@@ -23,10 +27,15 @@ export interface PlayerSummary {
 }
 
 export interface PlayerRepo {
-  findByUsername(username: string): Promise<PlayerRow | null>;
+  findByHandle(handle: string): Promise<PlayerRow | null>;
+  findByChesscom(username: string): Promise<PlayerRow | null>;
   findById(playerId: string): Promise<PlayerRow | null>;
-  create(username: string): Promise<PlayerRow>;
+  /** The chess.com username is the handle and the display name. */
+  createChesscom(username: string): Promise<PlayerRow>;
+  /** Null when the handle is taken. */
+  createSparring(name: string, handle: string): Promise<PlayerRow | null>;
   setLichess(playerId: string, username: string | null): Promise<void>;
+  setLevel(playerId: string, level: PlayerRow['level']): Promise<void>;
   remove(playerId: string): Promise<void>;
   addToken(playerId: string, tokenHash: string): Promise<void>;
   /** Owner of the token, and marks it as seen; null once an account owns the player. */
@@ -34,16 +43,26 @@ export interface PlayerRepo {
   summary(playerId: string): Promise<PlayerSummary>;
 }
 
+export const playerColumns = {
+  id: players.id,
+  handle: players.handle,
+  displayName: players.displayName,
+  origin: players.origin,
+  level: players.level,
+  chesscomUsername: players.chesscomUsername,
+  lichessUsername: players.lichessUsername,
+  createdAt: players.createdAt,
+  lastSyncAt: players.lastSyncAt,
+};
+
 export function playerRepo(db: Db): PlayerRepo {
-  const columns = {
-    id: players.id,
-    chesscomUsername: players.chesscomUsername,
-    lichessUsername: players.lichessUsername,
-    createdAt: players.createdAt,
-    lastSyncAt: players.lastSyncAt,
-  };
+  const columns = playerColumns;
   return {
-    async findByUsername(username) {
+    async findByHandle(handle) {
+      const [row] = await db.select(columns).from(players).where(eq(players.handle, handle));
+      return row ?? null;
+    },
+    async findByChesscom(username) {
       const [row] = await db
         .select(columns)
         .from(players)
@@ -54,16 +73,27 @@ export function playerRepo(db: Db): PlayerRepo {
       const [row] = await db.select(columns).from(players).where(eq(players.id, playerId));
       return row ?? null;
     },
-    async create(username) {
+    async createChesscom(username) {
       const [created] = await db
         .insert(players)
-        .values({ chesscomUsername: username })
+        .values({ handle: username, chesscomUsername: username, displayName: username })
         .onConflictDoNothing()
         .returning(columns);
-      return created ?? (await this.findByUsername(username))!;
+      return created ?? (await this.findByChesscom(username))!;
+    },
+    async createSparring(name, handle) {
+      const [created] = await db
+        .insert(players)
+        .values({ handle, displayName: name, origin: 'sparring', level: 'new' })
+        .onConflictDoNothing()
+        .returning(columns);
+      return created ?? null;
     },
     async setLichess(playerId, username) {
       await db.update(players).set({ lichessUsername: username }).where(eq(players.id, playerId));
+    },
+    async setLevel(playerId, level) {
+      await db.update(players).set({ level }).where(eq(players.id, playerId));
     },
     async remove(playerId) {
       await db.delete(players).where(eq(players.id, playerId));

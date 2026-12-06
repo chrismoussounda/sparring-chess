@@ -22,7 +22,11 @@ describe.skipIf(!testDatabaseUrl)('gameRepo.replaceGame', () => {
     withRollback(async (db) => {
       const [bob] = await db
         .insert(players)
-        .values({ chesscomUsername: 'rollback-bob' })
+        .values({
+          handle: 'rollback-bob',
+          chesscomUsername: 'rollback-bob',
+          displayName: 'rollback-bob',
+        })
         .returning({ id: players.id });
       const repo = gameRepo(db);
       const stored = async () =>

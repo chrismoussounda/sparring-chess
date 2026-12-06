@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { handleFromName } from './players.js';
+import { createPlayerSchema, playerHandleSchema, playerNameSchema } from './players.schema.js';
+
+const fixed = (n: number) => () => n;
+
+describe('handleFromName', () => {
+  it('slugs the name and adds a dot and a suffix', () => {
+    expect(handleFromName('Ana', 2, fixed(0))).toBe('ana.aa');
+    expect(handleFromName('Ana Lucía', 2, fixed(0.99))).toBe('ana-lucia.99');
+    expect(handleFromName("Zoë O'Brien", 3, fixed(0))).toBe('zoe-o-brien.aaa');
+  });
+
+  it('pads a name too short or with no Latin letters', () => {
+    expect(handleFromName('A', 2, fixed(0))).toBe('playera.aa');
+    expect(handleFromName('Дима', 2, fixed(0))).toBe('player.aa');
+  });
+
+  it('keeps the slug short and without a trailing dash', () => {
+    const handle = handleFromName('Maximilian Alexander von Habsburg', 2, fixed(0));
+    expect(handle).toBe('maximilian-alexander.aa');
+    expect(playerHandleSchema.parse(handle)).toBe(handle);
+  });
+
+  it('always gives a valid handle that no chess.com username can be', () => {
+    for (const name of ['Ana', 'É', '42', 'Jean-Luc', '—x—', 'ab cd']) {
+      const handle = handleFromName(name);
+      expect(playerHandleSchema.safeParse(handle).success).toBe(true);
+      expect(handle).toContain('.');
+    }
+  });
+});
+
+describe('player schemas', () => {
+  it('reads handles case-insensitively', () => {
+    expect(playerHandleSchema.parse('Ana.K7')).toBe('ana.k7');
+    expect(playerHandleSchema.parse('Hikaru')).toBe('hikaru');
+    expect(playerHandleSchema.safeParse('ana.').success).toBe(false);
+    expect(playerHandleSchema.safeParse('a.b.c').success).toBe(false);
+  });
+
+  it('accepts names with accents and refuses symbols', () => {
+    expect(playerNameSchema.parse('  Léa  ')).toBe('Léa');
+    expect(playerNameSchema.safeParse('<b>').success).toBe(false);
+    expect(playerNameSchema.safeParse('').success).toBe(false);
+  });
+
+  it('creates a player from a chess.com username or a name', () => {
+    expect(createPlayerSchema.parse({ username: 'Hikaru' })).toEqual({ username: 'hikaru' });
+    expect(createPlayerSchema.parse({ name: 'Ana', new: true })).toEqual({
+      name: 'Ana',
+      new: true,
+    });
+    expect(createPlayerSchema.safeParse({ name: 'Ana' }).success).toBe(false);
+  });
+});

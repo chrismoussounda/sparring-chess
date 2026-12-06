@@ -2,7 +2,7 @@ import { and, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { accounts, emailTokens, type Account } from '../schema/accounts.js';
 import { players, verificationCodes } from '../schema/players.js';
-import type { PlayerRow } from './players.js';
+import { playerColumns, type PlayerRow } from './players.js';
 
 export type AccountProvider = 'google' | 'lichess';
 export type EmailTokenKind = 'verify' | 'reset';
@@ -304,13 +304,7 @@ export function accountRepo(db: Db): AccountRepo {
     },
     players: (accountId) =>
       db
-        .select({
-          id: players.id,
-          chesscomUsername: players.chesscomUsername,
-          lichessUsername: players.lichessUsername,
-          createdAt: players.createdAt,
-          lastSyncAt: players.lastSyncAt,
-        })
+        .select(playerColumns)
         .from(players)
         .where(eq(players.accountId, accountId))
         .orderBy(players.createdAt),

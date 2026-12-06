@@ -28,7 +28,10 @@ describe.skipIf(!testDatabaseUrl)('trainingRepo.recordBotGame', () => {
     withRollback(async (db) => {
       const [bob, eve] = await db
         .insert(players)
-        .values([{ chesscomUsername: 'rollback-bob' }, { chesscomUsername: 'rollback-eve' }])
+        .values([
+          { handle: 'rollback-bob', chesscomUsername: 'rollback-bob', displayName: 'rollback-bob' },
+          { handle: 'rollback-eve', chesscomUsername: 'rollback-eve', displayName: 'rollback-eve' },
+        ])
         .returning({ id: players.id });
       const repo = trainingRepo(db);
       const row = async () =>

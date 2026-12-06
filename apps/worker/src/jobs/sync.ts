@@ -103,10 +103,10 @@ async function syncLichess(deps: SyncDeps, playerId: string, username: string, s
 export async function syncPlayer(deps: SyncDeps, playerId: string) {
   const player = await deps.store.player(playerId);
   if (!player) return { added: 0 };
-  const sources: [ImportSource, string, typeof syncChesscom][] = [
-    ['chesscom', player.chesscomUsername, syncChesscom],
-  ];
+  const sources: [ImportSource, string, typeof syncChesscom][] = [];
+  if (player.chesscomUsername) sources.push(['chesscom', player.chesscomUsername, syncChesscom]);
   if (player.lichessUsername) sources.push(['lichess', player.lichessUsername, syncLichess]);
+  if (sources.length === 0) return { added: 0 };
 
   let added = 0;
   for (const [source, username, sync] of sources) {

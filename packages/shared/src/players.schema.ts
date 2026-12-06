@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PLAYER_LEVELS } from './players.js';
 
 export const chessUsernameSchema = z
   .string()
@@ -8,8 +9,30 @@ export const chessUsernameSchema = z
   .regex(/^[A-Za-z0-9_-]+$/)
   .transform((u) => u.toLowerCase());
 
-export const createPlayerSchema = z.object({ username: chessUsernameSchema });
+// Neither chess.com nor Lichess allows a dot in a username, so a Sparring handle never clashes
+// with an imported one.
+export const playerHandleSchema = z
+  .string()
+  .trim()
+  .max(40)
+  .regex(/^[A-Za-z0-9_-]{2,30}(\.[A-Za-z0-9]{2,6})?$/)
+  .transform((u) => u.toLowerCase());
 
-export const updatePlayerSchema = z.object({
-  lichessUsername: chessUsernameSchema.nullable(),
-});
+export const playerNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(24)
+  .regex(/^[\p{L}\p{N}][\p{L}\p{N} '_.-]*$/u);
+
+export const createPlayerSchema = z.union([
+  z.object({ username: chessUsernameSchema }),
+  z.object({ name: playerNameSchema, new: z.literal(true) }),
+]);
+
+export const updatePlayerSchema = z
+  .object({
+    lichessUsername: chessUsernameSchema.nullable().optional(),
+    level: z.enum(PLAYER_LEVELS).optional(),
+  })
+  .refine((u) => u.lichessUsername !== undefined || u.level !== undefined);

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { suggestionSchema } from '../coach/human.js';
 import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
 import { MOVE_CLASSES } from '../eval/classify.js';
-import { chessUsernameSchema } from '../players.schema.js';
+import { playerHandleSchema } from '../players.schema.js';
 import { SUPPORTED_LANGUAGES } from '../i18n.js';
 import { REVENGE_OUTCOMES } from '../revenge.js';
 import { SCOUT_SOURCES } from '../scout.js';
@@ -61,7 +61,7 @@ export const gameStartSchema = z.object({
   /** The player's device token: a browser socket cannot send an Authorization header. */
   token: z.string().min(1).max(128).optional(),
   /** Which of the signed-in account's players this is, like the x-sparring-player header. */
-  player: chessUsernameSchema.optional().catch(undefined),
+  player: playerHandleSchema.optional().catch(undefined),
 });
 export type GameStart = z.input<typeof gameStartSchema>;
 

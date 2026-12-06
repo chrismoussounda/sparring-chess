@@ -15,9 +15,18 @@ export const players = pgTable(
   'players',
   {
     id: uuid().primaryKey().defaultRandom(),
-    /** chess.com username, always stored lowercase. */
-    chesscomUsername: text().notNull(),
+    /** The URL key, lowercase: the chess.com username, or a name with a dot and a suffix. */
+    handle: text().notNull(),
+    /** Lowercase; null for a player who started on Sparring and has not linked chess.com. */
+    chesscomUsername: text(),
     lichessUsername: text(),
+    origin: text({ enum: ['chesscom', 'sparring'] })
+      .notNull()
+      .default('chesscom'),
+    displayName: text().notNull(),
+    level: text({ enum: ['new', 'standard'] })
+      .notNull()
+      .default('standard'),
     language: text().notNull().default('en'),
     /** The device's IANA zone: training days follow the player's own calendar. */
     timeZone: text(),
@@ -36,6 +45,7 @@ export const players = pgTable(
       .$onUpdate(() => sql`now()`),
   },
   (t) => [
+    uniqueIndex('players_handle_key').on(t.handle),
     uniqueIndex('players_chesscom_username_key').on(t.chesscomUsername),
     index('players_account_id_idx').on(t.accountId),
   ],
