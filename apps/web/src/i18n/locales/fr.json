@@ -5,7 +5,7 @@
     "play": "Jouer",
     "board": "Échiquier libre",
     "myGames": "Mes parties",
-    "forget": "Utiliser un autre pseudo",
+    "forget": "Changer de joueur",
     "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?",
     "openings": "Mes ouvertures",
     "puzzles": "Exercices",
@@ -41,7 +41,11 @@
     "playEyebrow": "Partenaire d’entraînement",
     "playTitle": "Joue une partie contre le bot",
     "playBody": "Choisis un niveau et une cadence : il commente la partie et joue les habitudes que tu dois apprendre à battre.",
-    "shortcuts": "Raccourcis"
+    "shortcuts": "Raccourcis",
+    "doors": {
+      "chesscom": "Je joue sur chess.com",
+      "new": "Je débute aux échecs"
+    }
   },
   "server": {
     "status": "Serveur : {{status}}",
@@ -1690,8 +1694,8 @@
     "notVerified": "Non vérifié",
     "resend": "Renvoyer le lien de vérification",
     "resent": "C’est envoyé. Regarde ta boîte mail.",
-    "players": "Tes joueurs chess.com",
-    "noPlayers": "Aucun joueur pour l’instant : prouve un pseudo chess.com ci-dessous pour l’ajouter.",
+    "players": "Tes joueurs",
+    "noPlayers": "Aucun joueur pour l’instant.",
     "release": "Libérer",
     "releaseLabel": "Libérer {{username}}",
     "releaseConfirm": "Libérer {{username}} de ton compte ?",
@@ -1794,6 +1798,10 @@
       "emailInUse": "Cet e-mail a déjà un compte.",
       "signInAgain": "Pour protéger ton compte, reconnecte-toi avant de faire ce changement.",
       "emailNotSent": "Impossible d’envoyer le lien à cette adresse. Vérifie-la, ou réessaie dans quelques minutes."
+    },
+    "claimDevice": {
+      "body": "{{name}} n’existe que sur cet appareil. Ajoute ce joueur à ton compte pour garder ses parties et ses leçons partout où tu te connectes.",
+      "button": "Ajouter {{name}} à mon compte"
     }
   },
   "privacy": {
@@ -1851,5 +1859,25 @@
     "json": "Données (JSON)",
     "preparing": "Préparation…",
     "failed": "Le téléchargement a échoué. Réessaie."
+  },
+  "newPlayer": {
+    "label": "Ton prénom",
+    "placeholder": "Ana",
+    "help": "Pas besoin de compte. On part des tout premiers coups, à ton rythme.",
+    "start": "Apprendre",
+    "creating": "Préparation…",
+    "invalid": "Utilise seulement des lettres, des chiffres et des espaces."
+  },
+  "level": {
+    "title": "Mon niveau",
+    "choices": {
+      "new": "J’apprends",
+      "standard": "Je connais les règles"
+    },
+    "help": {
+      "new": "Un coach pour débutants, un petit plan du jour et une progression simple.",
+      "standard": "Le coach complet, le plan et les graphiques."
+    },
+    "failed": "Impossible d’enregistrer le niveau. Réessaie."
   }
 }

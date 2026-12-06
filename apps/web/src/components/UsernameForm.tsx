@@ -18,10 +18,10 @@ export function UsernameForm() {
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const start = useMutation({
-    mutationFn: createPlayer,
+    mutationFn: (name: string) => createPlayer({ username: name }),
     onSuccess: ({ player, token }) => {
-      if (token) setDevice({ username: player.username, token });
-      void navigate({ to: '/u/$username', params: { username: player.username } });
+      if (token) setDevice({ username: player.handle, token });
+      void navigate({ to: '/u/$handle', params: { handle: player.handle } });
     },
   });
   const error = start.error
@@ -30,7 +30,7 @@ export function UsernameForm() {
 
   return (
     <form
-      className="flex w-full flex-col gap-2"
+      className="@container flex w-full flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (username.trim()) start.mutate(username.trim());
@@ -39,7 +39,7 @@ export function UsernameForm() {
       <label htmlFor="username" className="text-sm font-semibold">
         {t('onboarding.label')}
       </label>
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 @[18rem]:flex-row">
         <input
           id="username"
           value={username}
@@ -49,7 +49,7 @@ export function UsernameForm() {
           autoComplete="username"
           spellCheck={false}
           aria-describedby="username-help"
-          className={`${field} flex-1`}
+          className={`${field} min-w-0 flex-1`}
         />
         <button type="submit" className={primaryButton} disabled={start.isPending}>
           {start.isPending ? t('onboarding.checking') : t('onboarding.start')}

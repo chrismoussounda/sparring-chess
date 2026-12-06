@@ -5,7 +5,7 @@
     "play": "Play",
     "board": "Free board",
     "myGames": "My games",
-    "forget": "Use another username",
+    "forget": "Use another player",
     "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?",
     "openings": "My openings",
     "puzzles": "Puzzles",
@@ -41,7 +41,11 @@
     "playEyebrow": "Sparring partner",
     "playTitle": "Play a game against the bot",
     "playBody": "Pick a level and a clock: it comments as you go and plays the habits you need to beat.",
-    "shortcuts": "Shortcuts"
+    "shortcuts": "Shortcuts",
+    "doors": {
+      "chesscom": "I play on chess.com",
+      "new": "I’m new to chess"
+    }
   },
   "server": {
     "status": "Server: {{status}}",
@@ -1690,8 +1694,8 @@
     "notVerified": "Not verified",
     "resend": "Send the verification link again",
     "resent": "Sent. Check your inbox.",
-    "players": "Your chess.com players",
-    "noPlayers": "No player yet: prove a chess.com username below to add it.",
+    "players": "Your players",
+    "noPlayers": "No player yet.",
     "release": "Release",
     "releaseLabel": "Release {{username}}",
     "releaseConfirm": "Release {{username}} from your account?",
@@ -1794,6 +1798,10 @@
       "emailInUse": "This email already has an account.",
       "signInAgain": "To keep your account safe, sign in again before making this change.",
       "emailNotSent": "The link could not be sent to this address. Check it, or try again in a few minutes."
+    },
+    "claimDevice": {
+      "body": "{{name}} lives on this device only. Add it to your account to keep the games and lessons everywhere you sign in.",
+      "button": "Add {{name}} to my account"
     }
   },
   "privacy": {
@@ -1851,5 +1859,25 @@
     "json": "All data (JSON)",
     "preparing": "Preparing…",
     "failed": "The download failed. Try again."
+  },
+  "newPlayer": {
+    "label": "Your first name",
+    "placeholder": "Ana",
+    "help": "No account needed. We start from the very first moves and follow your pace.",
+    "start": "Start learning",
+    "creating": "Getting ready…",
+    "invalid": "Use letters, numbers and spaces only."
+  },
+  "level": {
+    "title": "My level",
+    "choices": {
+      "new": "Learning",
+      "standard": "I know the rules"
+    },
+    "help": {
+      "new": "Beginner coach, a short daily plan and simple progress.",
+      "standard": "The full coach, plan and charts."
+    },
+    "failed": "The level could not be saved. Try again."
   }
 }

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAccount } from '../account/useAccount.js';
 import { fetchHealth } from '../api.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { NewPlayerForm } from '../components/NewPlayerForm.js';
 import { UsernameForm } from '../components/UsernameForm.js';
 import { changeLanguage } from '../i18n/index.js';
 import { button, card, eyebrow, heading, primaryButton } from '../components/ui.js';
@@ -12,6 +13,7 @@ import { Segmented } from '../components/controls/Segmented.js';
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
 import { setDevice, useDevice } from '../players/device.js';
+import { usePlayer } from '../players/usePlayer.js';
 import { TrendCard } from '../progress/TrendCard.js';
 import { GoalsCard } from '../training/GoalsCard.js';
 import { PlanCard } from '../training/PlanCard.js';
@@ -55,8 +57,19 @@ function Landing() {
       <div className="flex flex-col gap-6">
         <p className="text-2xl font-semibold md:hidden">Sparring</p>
         <h1 className={`${heading} text-3xl md:text-5xl`}>{t('tagline')}</h1>
-        <div className={`${card} gap-4 p-5`}>
-          <UsernameForm />
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
+          <section aria-labelledby="door-chesscom" className={`${card} gap-3 p-5`}>
+            <h2 id="door-chesscom" className={eyebrow}>
+              {t('home.doors.chesscom')}
+            </h2>
+            <UsernameForm />
+          </section>
+          <section aria-labelledby="door-new" className={`${card} gap-3 p-5`}>
+            <h2 id="door-new" className={eyebrow}>
+              {t('home.doors.new')}
+            </h2>
+            <NewPlayerForm />
+          </section>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <Link to="/play" className={primaryButton}>
@@ -110,9 +123,10 @@ function Dashboard({ username }: { username: string }) {
   const { confirm, dialog } = useConfirm();
   const { account } = useAccount();
   const { plan, failed } = usePlan(true);
+  const name = usePlayer(username).data?.displayName ?? username;
   const due = useDue();
   const now = new Date();
-  const greeting = t(`home.greeting.${greetingKey(now.getHours())}`, { username });
+  const greeting = t(`home.greeting.${greetingKey(now.getHours())}`, { username: name });
   const day = now.toLocaleDateString(i18n.language, {
     weekday: 'long',
     day: 'numeric',
@@ -121,7 +135,7 @@ function Dashboard({ username }: { username: string }) {
   const date = day.charAt(0).toUpperCase() + day.slice(1);
   const forget = () =>
     void confirm({
-      title: t('home.forgetConfirm', { username }),
+      title: t('home.forgetConfirm', { username: name }),
       confirmLabel: t('home.forget'),
     }).then((ok) => {
       if (!ok) return;
@@ -181,7 +195,7 @@ function Dashboard({ username }: { username: string }) {
         </section>
 
         <nav aria-label={t('home.shortcuts')} className="order-8 grid grid-cols-2 gap-2 md:hidden">
-          <Link to="/u/$username" params={{ username }} className={`${button} text-center`}>
+          <Link to="/u/$handle" params={{ handle: username }} className={`${button} text-center`}>
             {t('home.myGames')}
           </Link>
           <Link to="/openings" search={{ color: 'white' }} className={`${button} text-center`}>

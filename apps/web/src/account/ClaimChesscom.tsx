@@ -16,7 +16,12 @@ export function ClaimChesscom({ owned }: { owned: string[] }) {
   const id = useId();
   const device = useDevice();
   const { refresh } = useAccount();
-  const suggested = device && !owned.includes(device.username) ? device.username : '';
+  const suggested =
+    device &&
+    !owned.includes(device.username) &&
+    chessUsernameSchema.safeParse(device.username).success
+      ? device.username
+      : '';
   const [username, setUsername] = useState(suggested);
   const [code, setCode] = useState<{ username: string; view: ChesscomCode } | null>(null);
   const [copied, setCopied] = useState(false);

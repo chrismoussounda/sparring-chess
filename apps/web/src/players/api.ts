@@ -2,6 +2,7 @@ import type {
   ChancesResponse,
   CreatePlayerResponse,
   GameListItem,
+  PlayerLevel,
   PlayerView,
   ProfileResponse,
   RevengeOverview,
@@ -31,10 +32,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   return (await response.json()) as T;
 }
 
-export const createPlayer = async (username: string) =>
+export type NewPlayer = { username: string } | { name: string; new: true };
+
+export const createPlayer = async (body: NewPlayer) =>
   (await apiFetch<CreatePlayerResponse>('/players', {
     method: 'POST',
-    body: JSON.stringify({ username }),
+    body: JSON.stringify(body),
   }))!;
 
 export const fetchPlayer = async (username: string) =>
@@ -42,6 +45,12 @@ export const fetchPlayer = async (username: string) =>
 
 export const deletePlayer = (username: string) =>
   apiFetch(`/players/${encodeURIComponent(username)}`, { method: 'DELETE' });
+
+export const setPlayerLevel = async (handle: string, level: PlayerLevel) =>
+  (await apiFetch<PlayerView>(`/players/${encodeURIComponent(handle)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ level }),
+  }))!;
 
 export const syncPlayer = (username: string) =>
   apiFetch(`/players/${encodeURIComponent(username)}/sync`, { method: 'POST' });
