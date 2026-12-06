@@ -13,6 +13,12 @@ export interface AccountRepo {
   byEmail(email: string): Promise<Account | null>;
   byId(accountId: string): Promise<Account | null>;
   setPassword(accountId: string, passwordHash: string): Promise<void>;
+  /** Sets the password only while the stored hash is still `current`; false otherwise. */
+  replacePassword(
+    accountId: string,
+    current: string | null,
+    passwordHash: string,
+  ): Promise<boolean>;
   markEmailVerified(accountId: string): Promise<void>;
   /**
    * A password reset proved the inbox. The first time it verifies the email, it also drops the
@@ -87,6 +93,19 @@ export function accountRepo(db: Db): AccountRepo {
     byId: (accountId) => one(eq(accounts.id, accountId)),
     async setPassword(accountId, passwordHash) {
       await db.update(accounts).set({ passwordHash }).where(eq(accounts.id, accountId));
+    },
+    async replacePassword(accountId, current, passwordHash) {
+      const replaced = await db
+        .update(accounts)
+        .set({ passwordHash })
+        .where(
+          and(
+            eq(accounts.id, accountId),
+            current === null ? isNull(accounts.passwordHash) : eq(accounts.passwordHash, current),
+          ),
+        )
+        .returning({ id: accounts.id });
+      return replaced.length > 0;
     },
     async markEmailVerified(accountId) {
       await db

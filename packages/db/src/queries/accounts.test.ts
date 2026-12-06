@@ -73,6 +73,21 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       expect((await repo.byId(ann.id))?.googleSub).toBeNull();
     }));
 
+  it('replaces a password only while it is the one checked', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'old'))!;
+      expect(await repo.replacePassword(ann.id, null, 'new')).toBe(false);
+      expect(await repo.replacePassword(ann.id, 'stale', 'new')).toBe(false);
+      expect(await repo.replacePassword(ann.id, 'old', 'new')).toBe(true);
+      expect((await repo.byId(ann.id))?.passwordHash).toBe('new');
+
+      const lone = await repo.signInWith('lichess', 'lone', null);
+      expect(await repo.replacePassword(lone.id, 'old', 'first')).toBe(false);
+      expect(await repo.replacePassword(lone.id, null, 'first')).toBe(true);
+      expect((await repo.byId(lone.id))?.passwordHash).toBe('first');
+    }));
+
   it('signs in twice at once with one new provider account', () =>
     withRollback(async (db) => {
       const repo = accountRepo(db);
