@@ -977,7 +977,10 @@
     "ask": "Your move: what does your repertoire play here?",
     "hint": "Show the move",
     "progress": "Line {{current}} of {{total}}",
-    "saveFailed": "An answer could not be saved."
+    "saveFailed": "An answer could not be saved.",
+    "bar": {
+      "back": "Repertoire"
+    }
   },
   "openingIdea": {
     "title": "The idea",

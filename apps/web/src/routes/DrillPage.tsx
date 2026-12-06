@@ -7,10 +7,13 @@ import {
   type DrillSession,
   type RepertoireColor,
 } from '@sparring/shared';
-import { Link, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BarButton } from '../components/ActionBar.js';
+import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
+import { BoardLayout } from '../components/BoardLayout.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
@@ -72,11 +75,8 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
     };
   }, [props.color, props.mode, rating, ratingReady, round]);
 
-  const header = (
-    <PageHeader
-      title={`${t(`repertoire.colors.${props.color}`)} · ${t(`drill.modes.${props.mode}`)}`}
-    />
-  );
+  const title = `${t(`repertoire.colors.${props.color}`)} · ${t(`drill.modes.${props.mode}`)}`;
+  const header = <PageHeader title={title} />;
   if (loaded?.round !== round) {
     return (
       <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
@@ -102,6 +102,7 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
       color={props.color}
       session={loaded.session}
       header={header}
+      title={title}
       onAgain={() => setRound((r) => r + 1)}
     />
   );
@@ -120,13 +121,15 @@ interface DrillProps {
   color: RepertoireColor;
   session: DrillSession;
   header: React.ReactNode;
+  title: string;
   onAgain: () => void;
 }
 
-function Drill({ color, session, header, onAgain }: DrillProps) {
+function Drill({ color, session, header, title, onAgain }: DrillProps) {
   const { t } = useTranslation();
   const san = useSan();
   const { mode } = session;
+  const navigate = useNavigate();
   const [lineIndex, setLineIndex] = useState(0);
   const [ply, setPly] = useState(0);
   const [done, setDone] = useState<ReadonlySet<string>>(new Set());
@@ -255,72 +258,92 @@ function Drill({ color, session, header, onAgain }: DrillProps) {
           : t('drill.ask');
 
   return (
-    <main className="flex grow flex-col gap-3 px-4 py-3 md:h-dvh md:min-h-0 md:overflow-hidden md:px-8 md:py-4">
-      {header}
-      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-6">
-        <div className="w-full md:w-[min(calc(100dvh-7rem),calc(100%-24rem))] md:shrink-0">
-          <Board
-            fen={chess.fen()}
-            orientation={color}
-            turn={sideOf(chess.turn())}
-            movable={step === 'ask' ? color : undefined}
-            voiceCommands={{ hint: canHint ? () => setPhase('hint') : undefined }}
-            dests={legalDests(chess)}
-            lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
-            check={chess.inCheck()}
-            shapes={
-              showArrow && expected
-                ? [
-                    {
-                      orig: expected.uci.slice(0, 2) as never,
-                      dest: expected.uci.slice(2, 4) as never,
-                      brush: phase === 'wrong' ? 'red' : 'green',
-                    },
-                  ]
-                : []
-            }
-            onMove={onMove}
+    <BoardLayout
+      title={title}
+      barLabel={title}
+      bar={
+        <>
+          <BarButton
+            icon={BAR_ICONS.back}
+            label={t('drill.bar.back')}
+            onClick={() => void navigate({ to: '/openings', search: { color } })}
           />
-        </div>
-        <aside className="flex w-full flex-col gap-3 md:min-h-0 md:min-w-0 md:flex-1 md:overflow-y-auto [&>*]:shrink-0">
-          <p className="text-xs font-semibold tracking-wider text-warn-ink uppercase">
-            {t('drill.progress', { current: lineIndex + 1, total: session.lines.length })}
-          </p>
-          <p className="min-h-[1.5rem] text-sm tabular-nums">
-            {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
-          </p>
-          <Say
-            channel="feedback"
-            text={step === 'end' || (step === 'ask' && phase !== 'play') ? message : null}
+          <BarButton
+            icon={BAR_ICONS.hint}
+            label={t('hints.button')}
+            onClick={() => setPhase('hint')}
+            disabled={!canHint}
           />
-          <p
-            aria-live="polite"
-            className={`rounded-2xl border px-4 py-3 text-sm ${
-              phase === 'wrong' && step === 'ask'
-                ? 'border-danger/40 bg-danger/10'
-                : 'border-line bg-surface'
-            }`}
-          >
-            {message}
-          </p>
-          {canHint && (
-            <button type="button" className={button} onClick={() => setPhase('hint')}>
-              {t('drill.hint')}
-            </button>
-          )}
-          {idea && (
-            <IdeaCard
-              key={idea.id}
-              idea={idea}
-              fen={chess.fen()}
-              history={steps.map((s) => s.san)}
-              color={color}
-            />
-          )}
-          {saveFailed && <p className="text-sm text-danger">{t('drill.saveFailed')}</p>}
-          <BackLink color={color} />
-        </aside>
+        </>
+      }
+      board={
+        <Board
+          fen={chess.fen()}
+          orientation={color}
+          turn={sideOf(chess.turn())}
+          movable={step === 'ask' ? color : undefined}
+          voiceCommands={{ hint: canHint ? () => setPhase('hint') : undefined }}
+          dests={legalDests(chess)}
+          lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined}
+          check={chess.inCheck()}
+          shapes={
+            showArrow && expected
+              ? [
+                  {
+                    orig: expected.uci.slice(0, 2) as never,
+                    dest: expected.uci.slice(2, 4) as never,
+                    brush: phase === 'wrong' ? 'red' : 'green',
+                  },
+                ]
+              : []
+          }
+          onMove={onMove}
+        />
+      }
+    >
+      {' '}
+      <p className="text-xs font-semibold tracking-wider text-warn-ink uppercase">
+        {t('drill.progress', { current: lineIndex + 1, total: session.lines.length })}
+      </p>
+      <p className="min-h-[1.5rem] text-sm tabular-nums">
+        {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
+      </p>
+      <Say
+        channel="feedback"
+        text={step === 'end' || (step === 'ask' && phase !== 'play') ? message : null}
+      />
+      <p
+        aria-live="polite"
+        className={`rounded-2xl border px-4 py-3 text-sm ${
+          phase === 'wrong' && step === 'ask'
+            ? 'border-danger/40 bg-danger/10'
+            : 'border-line bg-surface'
+        }`}
+      >
+        {message}
+      </p>
+      {canHint && (
+        <button
+          type="button"
+          className={`${button} max-md:hidden`}
+          onClick={() => setPhase('hint')}
+        >
+          {t('drill.hint')}
+        </button>
+      )}
+      {idea && (
+        <IdeaCard
+          key={idea.id}
+          idea={idea}
+          fen={chess.fen()}
+          history={steps.map((s) => s.san)}
+          color={color}
+        />
+      )}
+      {saveFailed && <p className="text-sm text-danger">{t('drill.saveFailed')}</p>}
+      <div className="hidden flex-col md:flex">
+        <BackLink color={color} />
       </div>
-    </main>
+    </BoardLayout>
   );
 }

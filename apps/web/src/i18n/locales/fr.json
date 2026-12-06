@@ -977,7 +977,10 @@
     "ask": "À toi : que joue ton répertoire ici ?",
     "hint": "Montrer le coup",
     "progress": "Ligne {{current}} sur {{total}}",
-    "saveFailed": "Une réponse n’a pas pu être enregistrée."
+    "saveFailed": "Une réponse n’a pas pu être enregistrée.",
+    "bar": {
+      "back": "Répertoire"
+    }
   },
   "openingIdea": {
     "title": "L’idée",
