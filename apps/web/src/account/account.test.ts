@@ -13,6 +13,7 @@ import {
   EMAIL_LINK_ERRORS,
   errorKey,
   PASSWORD_ERRORS,
+  linkedProviders,
   oauthNotice,
   parseAccountSearch,
   SIGN_IN_ERRORS,
@@ -93,6 +94,16 @@ describe('canUnlink', () => {
   });
 });
 
+describe('linkedProviders', () => {
+  it('lists the providers the account can sign in with', () => {
+    expect(linkedProviders(account([]))).toEqual([]);
+    expect(linkedProviders({ ...account([]), google: true, lichess: 'ann' })).toEqual([
+      'google',
+      'lichess',
+    ]);
+  });
+});
+
 describe('errorKey', () => {
   it('maps the status to its message, with rate limits and the rest as fallbacks', () => {
     expect(errorKey(new ApiError(401), SIGN_IN_ERRORS)).toBe('account.errors.wrongCredentials');
@@ -105,6 +116,8 @@ describe('errorKey', () => {
     expect(errorKey(new ApiError(429), COACH_KEY_ERRORS)).toBe('account.errors.busy');
     expect(errorKey(new ApiError(403), PASSWORD_ERRORS)).toBe('account.errors.wrongPassword');
     expect(errorKey(new ApiError(409), EMAIL_ERRORS)).toBe('account.errors.emailInUse');
+    expect(errorKey(new ApiError(428), EMAIL_ERRORS)).toBe('account.errors.signInAgain');
+    expect(errorKey(new ApiError(428), PASSWORD_ERRORS)).toBe('account.errors.signInAgain');
     expect(errorKey(new ApiError(400), EMAIL_LINK_ERRORS)).toBe('account.errors.linkExpired');
     expect(errorKey(new ApiError(409), EMAIL_LINK_ERRORS)).toBe('account.errors.emailInUse');
     expect(errorKey(new TypeError('Failed to fetch'), SIGN_IN_ERRORS)).toBe(
@@ -126,6 +139,9 @@ describe('provider callback', () => {
       provider: 'google',
       error: 'unverified',
     });
+    expect(parseAccountSearch({ confirmed: 'lichess', linked: 'x' })).toEqual({
+      confirmed: 'lichess',
+    });
     expect(parseAccountSearch({ provider: 'lichess', error: 'boom' })).toEqual({});
     expect(parseAccountSearch({ error: 'taken' })).toEqual({});
   });
@@ -139,6 +155,11 @@ describe('provider callback', () => {
     expect(oauthNotice({ linked: 'google' })).toEqual({
       key: 'account.oauth.linked',
       provider: 'google',
+      ok: true,
+    });
+    expect(oauthNotice({ confirmed: 'lichess' })).toEqual({
+      key: 'account.oauth.confirmed',
+      provider: 'lichess',
       ok: true,
     });
     expect(oauthNotice({})).toBeNull();

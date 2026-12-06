@@ -3,11 +3,18 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { button, field, primaryButton } from '../components/ui.js';
-import { errorKey, PASSWORD_ERRORS } from './account.js';
-import { changePassword } from './api.js';
+import { errorKey, PASSWORD_ERRORS, SIGN_IN_AGAIN } from './account.js';
+import { changePassword, type Provider } from './api.js';
+import { SignInAgain } from './SignInAgain.js';
 import { ACCOUNT_KEY } from './useAccount.js';
 
-export function PasswordChange({ hasPassword }: { hasPassword: boolean }) {
+export function PasswordChange({
+  hasPassword,
+  providers,
+}: {
+  hasPassword: boolean;
+  providers: Provider[];
+}) {
   const { t } = useTranslation();
   const id = useId();
   const queryClient = useQueryClient();
@@ -102,6 +109,7 @@ export function PasswordChange({ hasPassword }: { hasPassword: boolean }) {
           t('account.passwordChangeHelp', { count: PASSWORD_MIN })
         )}
       </p>
+      {error === SIGN_IN_AGAIN && <SignInAgain providers={providers} />}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className={button} onClick={close}>
           {t('dialog.cancel')}

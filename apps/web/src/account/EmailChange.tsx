@@ -2,17 +2,20 @@ import { useMutation } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { button, field, primaryButton } from '../components/ui.js';
-import { EMAIL_ERRORS, errorKey } from './account.js';
-import { changeEmail } from './api.js';
+import { EMAIL_ERRORS, errorKey, SIGN_IN_AGAIN } from './account.js';
+import { changeEmail, type Provider } from './api.js';
+import { SignInAgain } from './SignInAgain.js';
 
 /** The new address takes over only once its link is opened, so the account is left as it is. */
 export function EmailChange({
   hasEmail,
   hasPassword,
+  providers,
   lead,
 }: {
   hasEmail: boolean;
   hasPassword: boolean;
+  providers: Provider[];
   lead: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
@@ -106,6 +109,7 @@ export function EmailChange({
           t(hasEmail ? 'account.emailChangeHelp' : 'account.emailAddHelp')
         )}
       </p>
+      {error === SIGN_IN_AGAIN && <SignInAgain providers={providers} />}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className={button} onClick={close}>
           {t('dialog.cancel')}

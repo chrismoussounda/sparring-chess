@@ -1726,6 +1726,7 @@
     "emailChangeHelp": "On envoie un lien à la nouvelle adresse. Elle remplace l’ancienne dès que tu ouvres le lien.",
     "emailAddHelp": "On envoie un lien à cette adresse. Elle est ajoutée dès que tu ouvres le lien.",
     "sendEmailLink": "Envoyer le lien",
+    "confirmWith": "Confirmer avec {{provider}}",
     "sendingEmailLink": "Envoi…",
     "emailLinkSent": "Lien envoyé à {{email}}. Ton e-mail actuel reste valable jusqu’à ce que tu ouvres le lien.",
     "emailLinkSentNew": "Lien envoyé à {{email}}. Ouvre-le pour ajouter cet e-mail à ton compte.",
@@ -1754,7 +1755,8 @@
       "cancelled": "La connexion avec {{provider}} a été annulée.",
       "failed": "{{provider}} n’a pas pu te connecter. Réessaie dans un instant.",
       "taken": "Ce compte {{provider}} est déjà associé à un autre compte Sparring.",
-      "unverified": "Confirme d’abord ton e-mail, puis associe {{provider}}."
+      "unverified": "Confirme d’abord ton e-mail, puis associe {{provider}}.",
+      "confirmed": "Merci, tu peux faire le changement maintenant."
     },
     "coachKey": {
       "title": "Ta propre clé Anthropic",
@@ -1789,7 +1791,8 @@
       "wrongPassword": "Le mot de passe actuel est incorrect.",
       "passwordConflict": "Ton mot de passe vient d’être changé ailleurs. Recharge la page et réessaie.",
       "invalidEmail": "Ce n’est pas un e-mail valide.",
-      "emailInUse": "Cet e-mail a déjà un compte."
+      "emailInUse": "Cet e-mail a déjà un compte.",
+      "signInAgain": "Pour protéger ton compte, reconnecte-toi avant de faire ce changement."
     }
   },
   "privacy": {

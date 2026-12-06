@@ -6,7 +6,7 @@ import { button, card, dangerButton, field, heading, primaryButton } from '../co
 import { fetchPlayer } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { forgetPlan } from '../training/usePlan.js';
-import { canSetPassword, COACH_KEY_ERRORS, errorKey } from './account.js';
+import { canSetPassword, COACH_KEY_ERRORS, errorKey, linkedProviders } from './account.js';
 import {
   deleteAccount,
   removeCoachKey,
@@ -48,10 +48,16 @@ export function AccountDetails({ account }: { account: AccountView }) {
             <EmailChange
               hasEmail={false}
               hasPassword={account.hasPassword}
+              providers={linkedProviders(account)}
               lead={<p className="text-sm">{t('account.noEmail')}</p>}
             />
           )}
-          {canSetPassword(account) && <PasswordChange hasPassword={account.hasPassword} />}
+          {canSetPassword(account) && (
+            <PasswordChange
+              hasPassword={account.hasPassword}
+              providers={linkedProviders(account)}
+            />
+          )}
           <ProviderLinks signedIn account={account} />
         </section>
         {account.coachKey.available && <CoachKey hint={account.coachKey.hint} />}
@@ -111,6 +117,7 @@ function EmailLine({ account }: { account: AccountView }) {
       <EmailChange
         hasEmail
         hasPassword={account.hasPassword}
+        providers={linkedProviders(account)}
         lead={
           <span
             className={

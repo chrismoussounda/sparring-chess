@@ -33,6 +33,9 @@ export const canLinkProviders = (account: AccountView): boolean =>
 export const isLinked = (account: AccountView, provider: Provider): boolean =>
   provider === 'google' ? account.google : !!account.lichess;
 
+export const linkedProviders = (account: AccountView): Provider[] =>
+  (['google', 'lichess'] as const).filter((provider) => isLinked(account, provider));
+
 /** The server keeps at least one way to sign in: a password or another provider. */
 export const canUnlink = (account: AccountView, provider: Provider): boolean =>
   account.hasPassword || isLinked(account, provider === 'google' ? 'lichess' : 'google');
@@ -60,11 +63,13 @@ export const PASSWORD_ERRORS: ErrorKeys = {
   400: 'invalidPassword',
   403: 'wrongPassword',
   409: 'passwordConflict',
+  428: 'signInAgain',
 };
 export const EMAIL_ERRORS: ErrorKeys = {
   400: 'invalidEmail',
   403: 'wrongPassword',
   409: 'emailInUse',
+  428: 'signInAgain',
 };
 export const EMAIL_LINK_ERRORS: ErrorKeys = { ...LINK_ERRORS, 409: 'emailInUse' };
 export const COACH_KEY_ERRORS: ErrorKeys = {
@@ -72,6 +77,8 @@ export const COACH_KEY_ERRORS: ErrorKeys = {
   422: 'keyRefused',
   502: 'keyUnchecked',
 };
+
+export const SIGN_IN_AGAIN = 'account.errors.signInAgain';
 
 /** The `account.errors` key to show for a failed request. */
 export function errorKey(error: unknown, keys: ErrorKeys): string {
@@ -86,6 +93,7 @@ const PROVIDERS: readonly string[] = Object.keys(PROVIDER_NAMES);
 export interface AccountSearch {
   signedIn?: Provider;
   linked?: Provider;
+  confirmed?: Provider;
   provider?: Provider;
   error?: (typeof OAUTH_ERRORS)[number];
 }
@@ -99,6 +107,7 @@ export function parseAccountSearch(search: Record<string, unknown>): AccountSear
   return {
     ...(isProvider(search.signedIn) && { signedIn: search.signedIn }),
     ...(isProvider(search.linked) && { linked: search.linked }),
+    ...(isProvider(search.confirmed) && { confirmed: search.confirmed }),
     ...(isProvider(search.provider) && error && { provider: search.provider, error }),
   };
 }
@@ -116,5 +125,7 @@ export function oauthNotice(search: AccountSearch): OAuthNotice | null {
   if (search.signedIn)
     return { key: 'account.oauth.signedIn', provider: search.signedIn, ok: true };
   if (search.linked) return { key: 'account.oauth.linked', provider: search.linked, ok: true };
+  if (search.confirmed)
+    return { key: 'account.oauth.confirmed', provider: search.confirmed, ok: true };
   return null;
 }
