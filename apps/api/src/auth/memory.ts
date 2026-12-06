@@ -152,6 +152,11 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       for (const [playerId, owner] of owners) if (owner === accountId) owners.delete(playerId);
     },
     players: async (accountId) => players.rows.filter((p) => owners.get(p.id) === accountId),
+    async releasePlayer(accountId, playerId) {
+      if (owners.get(playerId) !== accountId) return false;
+      owners.delete(playerId);
+      return true;
+    },
     owns: async (accountId, playerId) => owners.get(playerId) === accountId,
   } satisfies Partial<AccountRepo> & Record<string, unknown>;
   return repo;
