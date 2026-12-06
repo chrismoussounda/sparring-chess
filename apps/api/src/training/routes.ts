@@ -133,10 +133,20 @@ export const trainingRoutes: FastifyPluginAsync<TrainingDeps> = async (app, deps
     const at = now();
     const day = localDay(at, timeZone);
     const saved = planSchema.safeParse(await repo.plan(playerId, day)).data;
-    const plan =
+    let plan =
       saved ?? planSchema.parse(await repo.savePlan(playerId, day, await newPlan(playerId, at)));
     const history = await trainingDays(playerId, day, plan, timeZone);
-    const items = planProgress(plan, history.today);
+    let items = planProgress(plan, history.today);
+    // A plan nobody has started yet follows the games analysed since it was built: a new player's
+    // first plan is asked for before their first analysis ends.
+    if (saved && items.every((item) => item.progress === 0)) {
+      const rebuilt = await newPlan(playerId, at);
+      if (JSON.stringify(rebuilt) !== JSON.stringify(plan)) {
+        await repo.replacePlan(playerId, day, rebuilt);
+        plan = rebuilt;
+        items = planProgress(plan, history.today);
+      }
+    }
     const response: DailyPlanView = {
       day,
       items,

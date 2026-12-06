@@ -52,6 +52,7 @@ export interface TrainingRepo {
   setStreakRule(playerId: string, rule: StreakRuleValue): Promise<void>;
   /** Keeps the first plan saved for the day and returns the stored items. */
   savePlan(playerId: string, day: string, items: unknown): Promise<unknown>;
+  replacePlan(playerId: string, day: string, items: unknown): Promise<void>;
   plan(playerId: string, day: string): Promise<unknown | null>;
   plansSince(playerId: string, day: string): Promise<{ day: string; items: unknown }[]>;
   newestUnreviewed(
@@ -110,6 +111,12 @@ export function trainingRepo(db: Db): TrainingRepo {
     async savePlan(playerId, day, items) {
       await db.insert(dailyPlans).values({ playerId, day, items }).onConflictDoNothing();
       return (await plan(playerId, day))!;
+    },
+    async replacePlan(playerId, day, items) {
+      await db
+        .insert(dailyPlans)
+        .values({ playerId, day, items })
+        .onConflictDoUpdate({ target: [dailyPlans.playerId, dailyPlans.day], set: { items } });
     },
     plan,
     plansSince: (playerId, day) =>
