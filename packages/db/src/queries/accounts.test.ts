@@ -118,6 +118,24 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       expect((await repo.byId(lone.id))?.passwordHash).toBe('first');
     }));
 
+  it('voids a pending email change when the password is replaced or reset', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'old'))!;
+      const later = new Date(Date.now() + 60_000);
+      await repo.addEmailToken(ann.id, 'verify', 'verify', later);
+      await repo.requestEmailChange(ann.id, 'thief@example.com', 'asked', later);
+      expect(await repo.replacePassword(ann.id, 'stale', 'new')).toBe(false);
+      expect(await repo.replacePassword(ann.id, 'old', 'new')).toBe(true);
+      expect(await repo.confirmEmailChange('asked')).toBeNull();
+      expect(await repo.takeEmailToken('verify', 'verify')).toBe(ann.id);
+
+      await repo.requestEmailChange(ann.id, 'thief@example.com', 'again', later);
+      await repo.setPassword(ann.id, 'reset');
+      expect(await repo.confirmEmailChange('again')).toBeNull();
+      expect((await repo.byId(ann.id))?.email).toBe('ann@example.com');
+    }));
+
   it('signs in twice at once with one new provider account', () =>
     withRollback(async (db) => {
       const repo = accountRepo(db);

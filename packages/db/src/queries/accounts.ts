@@ -98,6 +98,12 @@ export function accountRepo(db: Db): AccountRepo {
   const one = async (where: ReturnType<typeof eq>) =>
     (await db.select().from(accounts).where(where))[0] ?? null;
 
+  // A new password means the old one may have leaked: a change asked with it must not go through.
+  const dropEmailChange = (accountId: string) =>
+    db
+      .delete(emailTokens)
+      .where(and(eq(emailTokens.accountId, accountId), eq(emailTokens.kind, 'email')));
+
   return {
     async createWithPassword(email, passwordHash) {
       const [row] = await db
@@ -111,6 +117,7 @@ export function accountRepo(db: Db): AccountRepo {
     byId: (accountId) => one(eq(accounts.id, accountId)),
     async setPassword(accountId, passwordHash) {
       await db.update(accounts).set({ passwordHash }).where(eq(accounts.id, accountId));
+      await dropEmailChange(accountId);
     },
     async replacePassword(accountId, current, passwordHash) {
       const replaced = await db
@@ -123,7 +130,9 @@ export function accountRepo(db: Db): AccountRepo {
           ),
         )
         .returning({ id: accounts.id });
-      return replaced.length > 0;
+      if (!replaced.length) return false;
+      await dropEmailChange(accountId);
+      return true;
     },
     async markEmailVerified(accountId) {
       await db
