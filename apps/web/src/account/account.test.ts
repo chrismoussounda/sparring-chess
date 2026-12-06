@@ -4,6 +4,7 @@ import { ApiError } from '../players/api.js';
 import {
   CLAIM_ERRORS,
   COACH_KEY_ERRORS,
+  deviceAfterRelease,
   deviceAfterSignOut,
   deviceForAccount,
   canLinkProviders,
@@ -66,6 +67,22 @@ describe('deviceAfterSignOut', () => {
     expect(deviceAfterSignOut(owned, ['mchris105'])).toBeNull();
     const other = { username: 'other', token: 'abc' };
     expect(deviceAfterSignOut(other, ['mchris105'])).toBe(other);
+  });
+});
+
+describe('deviceAfterRelease', () => {
+  it('moves a device without a token off the released player', () => {
+    const device = { username: 'Ann', token: null };
+    expect(deviceAfterRelease(device, 'ann', ['bob'])).toEqual({ username: 'bob', token: null });
+    expect(deviceAfterRelease(device, 'ann', [])).toBeNull();
+  });
+
+  it('keeps a device with its own token, or on another player', () => {
+    const owned = { username: 'ann', token: 'secret' };
+    expect(deviceAfterRelease(owned, 'ann', [])).toBe(owned);
+    const other = { username: 'bob', token: null };
+    expect(deviceAfterRelease(other, 'ann', ['bob'])).toBe(other);
+    expect(deviceAfterRelease(null, 'ann', [])).toBeNull();
   });
 });
 

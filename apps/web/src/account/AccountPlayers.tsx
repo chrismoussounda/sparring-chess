@@ -4,7 +4,9 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useConfirm } from '../components/controls/useConfirm.js';
 import { button } from '../components/ui.js';
-import { errorKey } from './account.js';
+import { getDevice, setDevice } from '../players/device.js';
+import { forgetPlan } from '../training/usePlan.js';
+import { deviceAfterRelease, errorKey } from './account.js';
 import { releasePlayer } from './api.js';
 import { ACCOUNT_KEY } from './useAccount.js';
 
@@ -15,11 +17,17 @@ export function AccountPlayers({ players }: { players: string[] }) {
   const release = useMutation({
     mutationFn: releasePlayer,
     onSuccess: (_, username) => {
-      queryClient.setQueryData<AccountView | null>(
+      const view = queryClient.setQueryData<AccountView | null>(
         ACCOUNT_KEY,
         (view) => view && { ...view, players: view.players.filter((p) => p !== username) },
       );
-      void queryClient.invalidateQueries({ queryKey: ['player', username] });
+      const device = getDevice();
+      const next = deviceAfterRelease(device, username, view?.players ?? []);
+      if (next !== device) {
+        setDevice(next);
+        forgetPlan();
+        void queryClient.invalidateQueries({ queryKey: ['player'] });
+      } else void queryClient.invalidateQueries({ queryKey: ['player', username] });
     },
   });
 

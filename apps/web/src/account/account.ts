@@ -26,6 +26,20 @@ export function deviceAfterSignOut(device: Device | null, players: string[] = []
   return players.some((p) => p.toLowerCase() === username) ? null : device;
 }
 
+/**
+ * Without a token the device acts for its player only through the account: once that player is
+ * released, it moves on to another of the account's `players`, or to none.
+ */
+export function deviceAfterRelease(
+  device: Device | null,
+  released: string,
+  players: string[],
+): Device | null {
+  if (!device || device.token || device.username.toLowerCase() !== released.toLowerCase())
+    return device;
+  return players[0] ? { username: players[0], token: null } : null;
+}
+
 /** Linking waits for a verified email: until then the address may be someone else's. */
 export const canLinkProviders = (account: AccountView): boolean =>
   !account.email || account.emailVerified;
