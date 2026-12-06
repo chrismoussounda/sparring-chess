@@ -422,7 +422,7 @@ function Trainer({
               icon={BAR_ICONS.think}
               label={t('puzzles.bar.think')}
               onClick={() => setThinking(true)}
-              disabled={!(state.index === 0 && tries === 0)}
+              disabled={!(state.outcome === 'playing' && state.index === 0 && tries === 0)}
             />
             <BarButton
               icon={BAR_ICONS.hint}
