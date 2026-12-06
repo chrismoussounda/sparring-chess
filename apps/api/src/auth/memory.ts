@@ -104,6 +104,15 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       account[field[provider]] = subject;
       return true;
     },
+    async unlink(accountId: string, provider: AccountProvider) {
+      const account = byId(accountId);
+      if (!account) return false;
+      const rest =
+        account.passwordHash ?? account[field[provider === 'google' ? 'lichess' : 'google']];
+      if (account[field[provider]] && !rest) return false;
+      account[field[provider]] = null;
+      return true;
+    },
     async setCoachKey(accountId: string, sealed: string | null, hint: string | null) {
       const account = byId(accountId);
       if (account) Object.assign(account, { coachKey: sealed, coachKeyHint: sealed ? hint : null });

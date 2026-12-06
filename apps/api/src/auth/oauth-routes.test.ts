@@ -125,6 +125,33 @@ describe('sign in with a provider', () => {
     );
   });
 
+  it('unlinks a provider, but never the last way to sign in', async () => {
+    const { app, identities, mails } = await setup();
+    identities.set('lone', { subject: 'lonelichess', email: null });
+    const lone = await start(app);
+    const session = cookieOf(await callback(app, { state: lone.state, code: 'lone' }, lone.cookie));
+    const unlink = (cookie?: string) =>
+      app.inject({ method: 'DELETE', url: '/account/lichess', ...withCookie(cookie) });
+    expect((await unlink(session)).statusCode).toBe(409);
+    expect((await me(app, session)).lichess).toBe('lonelichess');
+    expect((await unlink()).statusCode).toBe(401);
+
+    identities.set('ann', { subject: 'annlichess', email: null });
+    const { cookie } = await signUp(app);
+    await post(app, '/account/verify', { token: tokenIn(mails[0]!) });
+    const link = await start(app, cookie);
+    await callback(app, { state: link.state, code: 'ann' }, link.cookie);
+    expect((await unlink(cookie)).statusCode).toBe(204);
+    expect((await me(app, cookie)).lichess).toBeNull();
+    expect((await unlink(cookie)).statusCode).toBe(204);
+    const google = await app.inject({
+      method: 'DELETE',
+      url: '/account/google',
+      ...withCookie(cookie),
+    });
+    expect(google.statusCode).toBe(204);
+  });
+
   it('lists the providers it can sign in with', async () => {
     const { app } = await setup();
     expect((await app.inject({ url: '/account/providers' })).json()).toEqual(['lichess']);

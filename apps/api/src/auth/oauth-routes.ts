@@ -4,7 +4,7 @@ import { oauthSecrets, type OAuthProvider } from './oauth.js';
 import { startSession } from './sessions.js';
 
 export interface OAuthDeps {
-  accounts: Pick<AccountRepo, 'byId' | 'signInWith' | 'link'>;
+  accounts: Pick<AccountRepo, 'byId' | 'signInWith' | 'link' | 'unlink'>;
   providers: OAuthProvider[];
   /** Where the browser reaches the API, e.g. `${WEB_ORIGIN}/api` behind the web proxy. */
   apiUrl: string;
@@ -24,6 +24,18 @@ export const oauthRoutes: FastifyPluginAsync<OAuthDeps> = async (app, deps) => {
 
   // Google is offered only where it is configured; the web shows the buttons this lists.
   app.get('/account/providers', async () => deps.providers.map((p) => p.name));
+
+  // Any provider can be unlinked, even one this server no longer offers.
+  for (const name of ['google', 'lichess'] as const) {
+    app.delete(`/account/${name}`, async (request, reply) => {
+      const accountId = request.account?.id;
+      if (!accountId) return reply.code(401).send({ error: 'not signed in' });
+      if (!(await accounts.unlink(accountId, name))) {
+        return reply.code(409).send({ error: 'the last way to sign in' });
+      }
+      return reply.code(204).send();
+    });
+  }
 
   for (const provider of deps.providers) {
     const redirectUri = `${deps.apiUrl}/account/${provider.name}/callback`;
