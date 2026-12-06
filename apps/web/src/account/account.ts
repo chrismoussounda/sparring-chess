@@ -70,6 +70,7 @@ export const EMAIL_ERRORS: ErrorKeys = {
   403: 'wrongPassword',
   409: 'emailInUse',
   428: 'signInAgain',
+  502: 'emailNotSent',
 };
 export const EMAIL_LINK_ERRORS: ErrorKeys = { ...LINK_ERRORS, 409: 'emailInUse' };
 export const COACH_KEY_ERRORS: ErrorKeys = {

@@ -1792,7 +1792,8 @@
       "passwordConflict": "Your password was just changed elsewhere. Reload the page and try again.",
       "invalidEmail": "This is not a valid email.",
       "emailInUse": "This email already has an account.",
-      "signInAgain": "To keep your account safe, sign in again before making this change."
+      "signInAgain": "To keep your account safe, sign in again before making this change.",
+      "emailNotSent": "The link could not be sent to this address. Check it, or try again in a few minutes."
     }
   },
   "privacy": {

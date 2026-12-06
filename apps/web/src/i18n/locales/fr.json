@@ -1792,7 +1792,8 @@
       "passwordConflict": "Ton mot de passe vient d’être changé ailleurs. Recharge la page et réessaie.",
       "invalidEmail": "Ce n’est pas un e-mail valide.",
       "emailInUse": "Cet e-mail a déjà un compte.",
-      "signInAgain": "Pour protéger ton compte, reconnecte-toi avant de faire ce changement."
+      "signInAgain": "Pour protéger ton compte, reconnecte-toi avant de faire ce changement.",
+      "emailNotSent": "Impossible d’envoyer le lien à cette adresse. Vérifie-la, ou réessaie dans quelques minutes."
     }
   },
   "privacy": {
