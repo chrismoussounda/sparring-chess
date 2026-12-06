@@ -6,6 +6,7 @@ import type { GameRepo } from '@sparring/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { buildApp, type AppDeps } from '../app.js';
+import { memoryAdaptive } from '../adaptive/memory.js';
 import { memoryAccountRepo, ownedTokens } from '../auth/memory.js';
 import { SESSION_COOKIE } from '../auth/sessions.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
@@ -40,6 +41,7 @@ async function connect(
   training: AppDeps['training'] = null,
   auth: AppDeps['auth'] = null,
   games: AppDeps['games'] = null,
+  more: Partial<AppDeps> = {},
 ) {
   const app = await buildApp({
     webOrigin: WEB,
@@ -54,6 +56,7 @@ async function connect(
     training,
     auth,
     games,
+    ...more,
   });
   const address = await app.listen({ host: '127.0.0.1', port: 0 });
   close = () => app.close();
@@ -566,6 +569,88 @@ describe('WS /ws/play', () => {
     expect(setPuzzle.mock.calls[0]?.[1]).toBe(2);
     expect(setPuzzle.mock.calls[0]?.[2]).toMatchObject({ line: ['e4d5'] });
     client.ws.terminate();
+  });
+
+  describe('"Grows with me" games', () => {
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history: async () => [],
+    };
+
+    async function adaptiveSetup(placed: number, reply = 'e7e5') {
+      const players = memoryPlayerRepo();
+      await players.addToken('p1', hashToken('secret'));
+      const adaptive = memoryAdaptive({ p1: placed });
+      const play = vi.fn<PlayEngine['play']>(async () => ({ uci: reply }));
+      const { open } = await connect(
+        { ...engine, play },
+        new SessionStore(),
+        { players, repo, profile: async () => null },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        { adaptive: { ...adaptive.deps, players } },
+      );
+      return { open, play, ...adaptive };
+    }
+
+    it('reports the mode as unavailable without a player', async () => {
+      const { open } = await adaptiveSetup(600);
+      const client = await open();
+      client.send({ ...start, mode: 'adaptive' });
+      expect(await client.next()).toEqual({ type: 'error', code: 'adaptive-unavailable' });
+      client.ws.terminate();
+    });
+
+    it("plays at the player's level and moves it after the game", async () => {
+      const { open, play, levels } = await adaptiveSetup(600);
+      levels.set('p1', { rating: 600, wins: 0, losses: 0, streak: 1 });
+      const client = await open();
+      client.send({ ...start, mode: 'adaptive', token: 'secret' });
+      const first = await client.next();
+      expect(first).toMatchObject({ type: 'game.started', game: { rating: 600, adaptive: true } });
+      client.send({ type: 'move', uci: 'e2e4' });
+      while ((await client.next()).type !== 'engine.move');
+      expect(play.mock.calls[0]?.[1].elo).toBe(600);
+      client.send({ type: 'resign' });
+      let message = await client.next();
+      while (message.type !== 'adaptive.level') message = await client.next();
+      expect(message).toEqual({
+        type: 'adaptive.level',
+        previous: 600,
+        level: { rating: 600, wins: 0, losses: 1, streak: -1 },
+      });
+      client.ws.terminate();
+    });
+
+    it('starts from the placement and steps up after two wins in a row', async () => {
+      const { open, levels } = await adaptiveSetup(550, 'g2g4');
+      const client = await open();
+      client.send({ ...start, mode: 'adaptive', token: 'secret' });
+      expect(await client.next()).toMatchObject({ game: { rating: 550 } });
+      client.ws.terminate();
+      levels.set('p1', { rating: 550, wins: 1, losses: 0, streak: 1 });
+      const again = await open();
+      // Fool's mate with the player as Black.
+      again.send({ ...start, color: 'black', mode: 'adaptive', token: 'secret', moves: ['f2f3'] });
+      await again.next();
+      again.send({ type: 'move', uci: 'e7e5' });
+      while ((await again.next()).type !== 'engine.move');
+      again.send({ type: 'move', uci: 'd8h4' });
+      let message = await again.next();
+      while (message.type !== 'adaptive.level') message = await again.next();
+      expect(message).toMatchObject({
+        previous: 550,
+        level: { rating: 600, wins: 2, streak: 0 },
+      });
+      again.ws.terminate();
+    });
   });
 
   describe('revenge games', () => {

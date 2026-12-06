@@ -365,6 +365,7 @@ export class PlaySession {
       ...(this.standIn && { standIn: true }),
       revenge: this.revengeView && { ...this.revengeView },
       imitate: this.imitate && { ...this.imitate.view },
+      ...(this.options.mode === 'adaptive' && { adaptive: true }),
       ...(this.coach?.snapshot() ?? { coach: this.coachSettings, reviews: [], comments: [] }),
     };
   }

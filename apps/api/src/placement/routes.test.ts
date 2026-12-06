@@ -9,6 +9,7 @@ import {
 import { Chess } from 'chess.js';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
+import { memoryAdaptive } from '../adaptive/memory.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { placementRoutes } from './routes.js';
 
@@ -32,11 +33,12 @@ async function setup() {
   const ana = await players.createSparring('Ana', 'ana.k7');
   await players.addToken(ana!.id, hashToken('ana-token'));
   const placements = memoryPlacements();
+  const adaptive = memoryAdaptive();
   const app = Fastify();
-  await app.register(placementRoutes, { repo: placements.repo, players });
+  await app.register(placementRoutes, { repo: placements.repo, players, adaptive: adaptive.deps });
   const post = (payload: object, headers: Record<string, string> = auth) =>
     app.inject({ method: 'POST', url: '/placement', headers, payload });
-  return { app, post, ana: ana!, ...placements };
+  return { app, post, ana: ana!, levels: adaptive.levels, ...placements };
 }
 
 const right = (fen: string, grade: (uci: string) => boolean) =>
@@ -80,6 +82,13 @@ describe('placement routes', () => {
       result: { passed: 2, engineRating: 500, puzzleRating: 700, startUnit: 'checkmate' },
     });
     expect(rows[0]).toMatchObject({ playerId: ana.id, seed: { rating: 700, deviation: 250 } });
+  });
+
+  it('moves the "Grows with me" level to the new engine rating', async () => {
+    const { post, levels, ana } = await setup();
+    levels.set(ana.id, { rating: 900, wins: 4, losses: 2, streak: -1 });
+    await post({ version: PLACEMENT_VERSION, knowsMoves: true, answers: [] });
+    expect(levels.get(ana.id)).toEqual({ rating: 500, wins: 4, losses: 2, streak: 0 });
   });
 
   it('refuses answers that do not follow the questions or claim a wrong move', async () => {

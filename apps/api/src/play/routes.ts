@@ -38,6 +38,7 @@ import {
 import type { z } from 'zod';
 import type { FastifyBaseLogger, FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { lichessRating } from '../players/rating.js';
+import { currentLevel, recordResult, type AdaptiveDeps } from '../adaptive/level.js';
 import { editorOf, PLAYER_HEADER } from '../auth/editor.js';
 import { coachSubject } from '../coach/subject.js';
 import type { LineEngine } from '../coach/gameCoach.js';
@@ -75,6 +76,8 @@ export interface PlayRoutesOptions {
   /** Finished games of known players count toward their daily plan. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
   ownCoach?: OwnCoach | null;
+  /** The "Grows with me" levels; the opponent's rating comes from there. */
+  adaptive?: AdaptiveDeps | null;
   /** Finished games of known players are stored and analysed like their imported ones. */
   games?: {
     players: Pick<PlayerRepo, 'findById'>;
@@ -287,7 +290,7 @@ function chanceLog(
 
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach, chances, revenge, pitfalls, scouts, training, ownCoach, games },
+  { engine, store, coach, chances, revenge, pitfalls, scouts, training, ownCoach, games, adaptive },
 ) => {
   const storeGame = async (playerId: string, game: EndedGame) => {
     if (!games || game.plies < MIN_STORED_PLIES) return;
@@ -427,7 +430,12 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       if (!engine) return send({ type: 'error', code: 'engine-unavailable' });
       const attempt = ++starts;
       const playerId = await playerOf(request, message);
-      const [choice, playerRating, target, imitate, ownService] = await Promise.all([
+      const adaptiveGame = message.mode === 'adaptive';
+      if (adaptiveGame && (!adaptive || !playerId || message.imitate)) {
+        return send({ type: 'error', code: 'adaptive-unavailable' });
+      }
+      const [level, choice, playerRating, target, imitate, ownService] = await Promise.all([
+        adaptiveGame && adaptive && playerId ? currentLevel(adaptive, playerId) : null,
         playerId && message.opportunity && message.opportunity !== 'off'
           ? choiceFor(playerId)
           : null,
@@ -454,7 +462,11 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       if (store.full) return send({ type: 'error', code: 'busy' });
       let sessionId = '';
       // Maia plays the scouted player; Stockfish has no style to lean.
-      const options = imitate ? { ...message, personality: 'human' as const } : message;
+      const options = imitate
+        ? { ...message, personality: 'human' as const }
+        : level
+          ? { ...message, rating: level.rating }
+          : message;
       const session = PlaySession.create(jump ? { ...options, ...jump } : options, {
         engine,
         coach: coach && {
@@ -493,6 +505,17 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
               storeGame(playerId, game).catch((err: unknown) =>
                 app.log.warn({ err }, 'game not stored'),
               );
+              if (level && adaptive && game.plies >= MIN_STORED_PLIES) {
+                recordResult(adaptive, playerId, playerResult(game.over, game.color))
+                  .then(({ previous, level: next }) =>
+                    send({
+                      type: 'adaptive.level',
+                      previous: previous?.rating ?? level.rating,
+                      level: next,
+                    }),
+                  )
+                  .catch((err: unknown) => app.log.warn({ err }, 'adaptive level not recorded'));
+              }
             }
           : null,
       });

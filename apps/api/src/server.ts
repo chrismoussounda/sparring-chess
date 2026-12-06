@@ -7,6 +7,7 @@ import {
   gameRepo,
   goalRepo,
   placementRepo,
+  adaptiveRepo,
   progressRepo,
   exportRepo,
   lichessTrainingRepo,
@@ -55,6 +56,7 @@ const games = gameRepo(db);
 const opportunities = opportunityRepo(db);
 const revenge = revengeRepo(db);
 const training = trainingRepo(db);
+const adaptive = { repo: adaptiveRepo(db), placements: placementRepo(db) };
 const endgames = endgameRepo(db);
 const scouts = scoutStore(db);
 const accounts = accountRepo(db);
@@ -207,7 +209,8 @@ const app = await buildApp(
       endgames,
     },
     goals: { repo: goalRepo(db), players, training, games },
-    placement: { repo: placementRepo(db), players },
+    placement: { repo: placementRepo(db), players, adaptive },
+    adaptive: { ...adaptive, players },
     progress: { repo: progressRepo(db), players, games },
     exports: { repo: exportRepo(db), players },
     tablebase: { tablebase },

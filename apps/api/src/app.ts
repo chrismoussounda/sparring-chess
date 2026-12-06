@@ -23,6 +23,7 @@ import { scoutsRoutes, type ScoutsDeps } from './scouts/routes.js';
 import { thinkingRoutes, type ThinkingDeps } from './thinking/routes.js';
 import { goalRoutes, type GoalDeps } from './goals/routes.js';
 import { placementRoutes, type PlacementDeps } from './placement/routes.js';
+import { adaptiveRoutes, type AdaptiveRoutesDeps } from './adaptive/routes.js';
 import { exportRoutes, type ExportDeps } from './players/export.js';
 import { progressRoutes, type ProgressDeps } from './progress/routes.js';
 import { trainingRoutes, type TrainingDeps } from './training/routes.js';
@@ -52,6 +53,7 @@ export interface AppDeps {
   plan?: TrainingDeps | null;
   goals?: GoalDeps | null;
   placement?: PlacementDeps | null;
+  adaptive?: AdaptiveRoutesDeps | null;
   progress?: ProgressDeps | null;
   exports?: ExportDeps | null;
   tablebase?: TablebaseRoutesDeps | null;
@@ -115,6 +117,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     scouts: deps.scouts ?? null,
     training: deps.training ?? null,
     ownCoach: deps.ownCoach ?? null,
+    adaptive: deps.adaptive ?? null,
     games: deps.games && {
       players: deps.games.players,
       repo: deps.games.games,
@@ -138,6 +141,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
   if (deps.plan) await app.register(trainingRoutes, deps.plan);
   if (deps.goals) await app.register(goalRoutes, deps.goals);
   if (deps.placement) await app.register(placementRoutes, deps.placement);
+  if (deps.adaptive) await app.register(adaptiveRoutes, deps.adaptive);
   if (deps.progress) await app.register(progressRoutes, deps.progress);
   if (deps.exports) await app.register(exportRoutes, deps.exports);
   if (deps.tablebase) await app.register(tablebaseRoutes, deps.tablebase);
