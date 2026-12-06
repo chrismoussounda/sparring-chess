@@ -15,7 +15,7 @@ import type { Key } from 'chessground/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
-import { ActionBar, BarButton } from '../components/ActionBar.js';
+import { ActionBar, BarButton, NavigationButtons } from '../components/ActionBar.js';
 import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
 import { PromotionDialog } from '../components/board/PromotionDialog.js';
@@ -376,30 +376,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
               onClick={() => setExploration(null)}
             />
           )}
-          {(['first', 'previous', 'next', 'last'] as const).map((to) => (
-            <BarButton
-              key={to}
-              iconOnly
-              icon={BAR_ICONS[to]}
-              label={t(`play.${to}`)}
-              onClick={() =>
-                stepper.go(
-                  to === 'first'
-                    ? 0
-                    : to === 'previous'
-                      ? stepper.ply - 1
-                      : to === 'next'
-                        ? stepper.ply + 1
-                        : stepper.last,
-                )
-              }
-              disabled={
-                to === 'first' || to === 'previous'
-                  ? stepper.ply === 0
-                  : stepper.ply === stepper.last
-              }
-            />
-          ))}
+          <NavigationButtons ply={stepper.ply} last={stepper.last} onNavigate={stepper.go} />
           <BarButton icon={BAR_ICONS.flip} iconOnly label={t('play.flip')} onClick={flip} />
         </ActionBar>
       </div>
