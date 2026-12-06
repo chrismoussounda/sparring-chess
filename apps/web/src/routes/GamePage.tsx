@@ -95,6 +95,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [orientation, setOrientation] = useState<Side>(game.myColor);
   const boardRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const flip = () => setOrientation((o) => (o === 'white' ? 'black' : 'white'));
   const last = review.moves.length;
   const shown = exploration ? null : step;
@@ -118,6 +119,13 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   const selectPly = (next: number) => {
     setExploration(null);
     setPly(next);
+  };
+  const selectMoment = (next: number) => {
+    selectPly(next);
+    // The moment's panel sits above the list: bring it back into view in the scrolling aside.
+    requestAnimationFrame(() =>
+      panelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
+    );
   };
   const playTry = (uci: string) => {
     if (exploration) setExploration(playOn(exploration, uci) ?? exploration);
@@ -320,15 +328,17 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
           )}
 
           {game.analysisStatus === 'done' && (
-            <MovePanel
-              game={game}
-              review={review}
-              ply={ply}
-              exploration={exploration}
-              analysis={analysis}
-              onExplore={explore}
-              onStep={setStep}
-            />
+            <div ref={panelRef}>
+              <MovePanel
+                game={game}
+                review={review}
+                ply={ply}
+                exploration={exploration}
+                analysis={analysis}
+                onExplore={explore}
+                onStep={setStep}
+              />
+            </div>
           )}
 
           <section
@@ -352,7 +362,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
               game={game}
               review={review}
               ply={exploration ? -1 : ply}
-              onSelect={selectPly}
+              onSelect={selectMoment}
             />
           )}
           {game.canEdit && <BookExitPanel gameId={game.id} username={game.player} />}
