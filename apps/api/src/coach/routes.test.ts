@@ -136,7 +136,11 @@ describe('the coach quota', () => {
           models: { fast: 'fast', deep: 'deep' },
         }),
       },
-      players: { repo: players, jobs: { sync: async () => {} }, chesscomExists: async () => true },
+      players: {
+        repo: players,
+        jobs: { sync: async () => {}, analyse: async () => {} },
+        chesscomExists: async () => true,
+      },
       chances: { players, repo: {} as never, profile: async () => null },
     });
     close = () => server.close();

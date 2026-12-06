@@ -84,7 +84,7 @@ export async function setup({ rateLimits = false, coachKeys = true } = {}) {
   });
   await app.register(playersRoutes, {
     repo: { ...players, tokenOwner: tokens.tokenOwner },
-    jobs: { sync: async () => {} },
+    jobs: { sync: async () => {}, analyse: async () => {} },
     chesscomExists: async () => true,
   });
   const scores: string[] = [];

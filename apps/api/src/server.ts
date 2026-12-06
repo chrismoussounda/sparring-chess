@@ -161,6 +161,13 @@ const app = await buildApp(
         sync: async (playerId) => {
           await syncQueue.add('sync-player', { playerId }, { jobId: `sync-${playerId}`, ...once });
         },
+        analyse: async (playerId) => {
+          await analysisQueue.add(
+            'analyse-player',
+            { playerId },
+            { jobId: `analyse-${playerId}`, ...once },
+          );
+        },
       },
       chesscomExists: async (username) => !!(await chesscomPlayer(fetch, username)),
     },

@@ -4,8 +4,11 @@ import {
   playerHandleSchema,
   createPlayerSchema,
   handleFromName,
+  linkPlayerSchema,
   updatePlayerSchema,
   type CreatePlayerResponse,
+  type LinkPlayerResponse,
+  type LinkRefused,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { editorOf } from '../auth/editor.js';
@@ -13,6 +16,7 @@ import { hashToken, newToken, toView } from './repo.js';
 
 export interface PlayerJobs {
   sync(playerId: string): Promise<void>;
+  analyse(playerId: string): Promise<void>;
 }
 
 export interface PlayersDeps {
@@ -118,6 +122,63 @@ export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) 
     }
     const updated = (await repo.findById(player.id))!;
     return toView(updated, await repo.summary(player.id), true);
+  });
+
+  async function linked(player: PlayerRow, merged: boolean) {
+    const response: LinkPlayerResponse = {
+      player: toView(player, await repo.summary(player.id), true),
+      merged,
+    };
+    return response;
+  }
+
+  const refuse = (reply: FastifyReply, refused: LinkRefused) => reply.code(409).send(refused);
+
+  app.post('/players/:handle/link', async (request, reply) => {
+    const body = linkPlayerSchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid username' });
+    const player = await editable(request, reply);
+    if (!player) return;
+    const { source, username } = body.data;
+    const own = (p: PlayerRow) => (source === 'chesscom' ? p.chesscomUsername : p.lichessUsername);
+    const others = (p: PlayerRow) =>
+      source === 'chesscom' ? p.lichessUsername : p.chesscomUsername;
+    if (own(player) === username) return linked(player, false);
+    if (own(player)) return refuse(reply, { error: 'linked' });
+
+    const other =
+      source === 'chesscom'
+        ? await repo.findByChesscom(username)
+        : await repo.findByLichess(username, player.id);
+    if (other) {
+      if (others(player) && others(other) && others(player) !== others(other)) {
+        return refuse(reply, { error: 'conflict' });
+      }
+      if (!(await editorOf(repo, request, other.id))) {
+        return refuse(reply, { error: 'taken', handle: other.handle });
+      }
+      await repo.merge(player.id, other.id);
+      await Promise.all([jobs.sync(other.id), jobs.analyse(other.id)]);
+      return linked((await repo.findById(other.id))!, true);
+    }
+
+    if (source === 'chesscom') {
+      try {
+        if (!(await deps.chesscomExists(username))) {
+          return reply.code(404).send({ error: 'no such chess.com player' });
+        }
+      } catch (err) {
+        request.log.warn({ err }, 'chess.com check failed');
+        return reply
+          .code(err instanceof RateLimited ? 429 : 502)
+          .send({ error: 'chess.com is not answering' });
+      }
+      await repo.setChesscom(player.id, username);
+    } else {
+      await repo.setLichess(player.id, username);
+    }
+    await jobs.sync(player.id);
+    return linked((await repo.findById(player.id))!, false);
   });
 
   app.post('/players/:handle/sync', async (request, reply) => {
