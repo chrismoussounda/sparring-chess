@@ -136,6 +136,11 @@ export interface GameRepo {
   detail(gameId: string): Promise<GameDetailRow | null>;
   /** Returns how many rows were new. */
   insertGames(rows: NewGame[]): Promise<number>;
+  /**
+   * Stores the game in place of a different one with the same id, as when a game cut off from the
+   * server was stored there and then finished on the device. Returns whether anything changed.
+   */
+  replaceGame(row: NewGame): Promise<boolean>;
   profile(playerId: string): Promise<unknown>;
   /** The player's rating in their latest rated game, of this time class when they have one. */
   playerRating(playerId: string, timeClass: string | null): Promise<PlayerRatingRow | null>;
@@ -318,6 +323,25 @@ export function gameRepo(db: Db): GameRepo {
       return { ...game, analyses: moves, mistakes: gameMistakes };
     },
     insertGames: (rows) => insertGames(db, rows),
+    replaceGame: (row) =>
+      db.transaction(async (tx) => {
+        await tx
+          .delete(games)
+          .where(
+            and(
+              eq(games.playerId, row.playerId),
+              eq(games.source, row.source),
+              eq(games.externalId, row.externalId),
+              ne(games.pgn, row.pgn),
+            ),
+          );
+        const inserted = await tx
+          .insert(games)
+          .values(row)
+          .onConflictDoNothing()
+          .returning({ id: games.id });
+        return inserted.length > 0;
+      }),
     async profile(playerId) {
       const [row] = await db
         .select({ data: playerProfiles.data })

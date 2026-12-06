@@ -111,6 +111,13 @@ function memoryGameRepo() {
       }
       return added;
     },
+    async replaceGame(row) {
+      const index = rows.findIndex(
+        (g) => g.playerId === row.playerId && g.externalId === row.externalId && g.pgn !== row.pgn,
+      );
+      if (index >= 0) rows.splice(index, 1);
+      return (await repo.insertGames([row])) > 0;
+    },
     async profile(playerId) {
       return profiles.get(playerId) ?? null;
     },
@@ -447,6 +454,21 @@ describe('POST /games/offline', () => {
 
     expect((await send(app, offline)).json()).toEqual({ added: false });
     expect(analysed).toHaveLength(1);
+  });
+
+  it('replaces the same game the server stored when the device lost it partway', async () => {
+    const { app, games, analysed, bob } = await setup();
+    const cut = {
+      ...offline,
+      moves: offline.moves.slice(0, 4),
+      over: { result: '0-1', reason: 'timeout' },
+    };
+    expect((await send(app, cut)).json()).toEqual({ added: true });
+    expect((await send(app, offline)).json()).toEqual({ added: true });
+    const stored = await games.repo.list(bob.id, { limit: 10 });
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({ result: '1-0' });
+    expect(analysed).toEqual([bob.id, bob.id]);
   });
 
   it('counts a game resigned at once without storing it', async () => {
