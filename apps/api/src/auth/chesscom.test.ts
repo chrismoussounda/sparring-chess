@@ -164,7 +164,24 @@ describe('claiming a Sparring player', () => {
 
   it('has no chess.com code to ask for or check', async () => {
     const { app, handle, cookie } = await withNewPlayer();
-    expect((await askCode(app, cookie, handle)).statusCode).toBe(409);
-    expect((await check(app, cookie, handle)).statusCode).toBe(409);
+    expect((await askCode(app, cookie, handle)).statusCode).toBe(404);
+    expect((await check(app, cookie, handle)).statusCode).toBe(404);
+  });
+
+  it('proves the chess.com username it linked', async () => {
+    const { app, handle, token, cookie, locations } = await withNewPlayer();
+    const linked = await app.inject({
+      method: 'POST',
+      url: `/players/${handle}/link`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { source: 'chesscom', username: 'Bob' },
+    });
+    expect(linked.statusCode).toBe(200);
+    const asked = await askCode(app, cookie, 'Bob');
+    expect(asked.statusCode).toBe(201);
+    locations.set('bob', asked.json<ChesscomCode>().code);
+    expect((await check(app, cookie, 'bob')).statusCode).toBe(204);
+    const me = await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } });
+    expect(me.json<AccountView>().players).toEqual([handle]);
   });
 });
