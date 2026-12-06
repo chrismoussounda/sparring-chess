@@ -1,4 +1,4 @@
-import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { accounts, emailTokens, type Account } from '../schema/accounts.js';
 import { players, verificationCodes } from '../schema/players.js';
@@ -41,6 +41,8 @@ export interface AccountRepo {
    * has another of that provider's.
    */
   link(accountId: string, provider: AccountProvider, subject: string): Promise<boolean>;
+  /** False when the provider is the account's last way to sign in, so it stays linked. */
+  unlink(accountId: string, provider: AccountProvider): Promise<boolean>;
   setVerificationCode(
     playerId: string,
     accountId: string,
@@ -66,6 +68,7 @@ const isUniqueViolation = (err: unknown): boolean =>
 
 const column = { google: accounts.googleSub, lichess: accounts.lichessId } as const;
 const field = { google: 'googleSub', lichess: 'lichessId' } as const;
+const other = { google: 'lichess', lichess: 'google' } as const;
 
 export function accountRepo(db: Db): AccountRepo {
   const one = async (where: ReturnType<typeof eq>) =>
@@ -164,6 +167,23 @@ export function accountRepo(db: Db): AccountRepo {
         if (isUniqueViolation(err)) return false;
         throw err;
       }
+    },
+    async unlink(accountId, provider) {
+      const unlinked = await db
+        .update(accounts)
+        .set({ [field[provider]]: null })
+        .where(
+          and(
+            eq(accounts.id, accountId),
+            or(
+              isNull(column[provider]),
+              isNotNull(accounts.passwordHash),
+              isNotNull(column[other[provider]]),
+            ),
+          ),
+        )
+        .returning({ id: accounts.id });
+      return unlinked.length > 0;
     },
     async setVerificationCode(playerId, accountId, code, expiresAt) {
       await db

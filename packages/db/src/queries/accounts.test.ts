@@ -56,6 +56,23 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       expect((await repo.byId(ann.id))?.lichessId).toBe('ann');
     }));
 
+  it('unlinks a provider unless it is the last way to sign in', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const lone = await repo.signInWith('lichess', 'lone', null);
+      expect(await repo.unlink(lone.id, 'lichess')).toBe(false);
+      expect(await repo.unlink(lone.id, 'google')).toBe(true);
+      await repo.link(lone.id, 'google', 'g-lone');
+      expect(await repo.unlink(lone.id, 'lichess')).toBe(true);
+      expect(await repo.byId(lone.id)).toMatchObject({ lichessId: null, googleSub: 'g-lone' });
+      expect(await repo.unlink(lone.id, 'google')).toBe(false);
+
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      await repo.link(ann.id, 'google', 'g-ann');
+      expect(await repo.unlink(ann.id, 'google')).toBe(true);
+      expect((await repo.byId(ann.id))?.googleSub).toBeNull();
+    }));
+
   it('signs in twice at once with one new provider account', () =>
     withRollback(async (db) => {
       const repo = accountRepo(db);
