@@ -16,10 +16,8 @@ export const PLACEMENT_SKILLS = [
 ] as const;
 export type PlacementSkill = (typeof PLACEMENT_SKILLS)[number];
 
-/** The skills "I already know how the pieces move" skips. */
 export const BASICS: readonly PlacementSkill[] = ['moves', 'captures'];
 
-/** Where the learning path starts, in path order. */
 export const START_UNITS = [
   'pieces',
   'checkmate',
@@ -30,10 +28,6 @@ export const START_UNITS = [
 ] as const;
 export type StartUnit = (typeof START_UNITS)[number];
 
-/**
- * `moves`: one of these moves (UCI); `check` / `mate`: any move that gives check or mate.
- * `target` marks the square a `moves` question points at.
- */
 export interface PlacementQuestion {
   id: string;
   skill: PlacementSkill;
@@ -43,7 +37,6 @@ export interface PlacementQuestion {
   target?: string;
 }
 
-/** Two positions per skill, easiest skill first; the player moves the side to move. */
 export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
   {
     id: 'rook-move',
@@ -111,14 +104,12 @@ export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
   },
 ];
 
-/** The questions asked, in order. */
 export function placementQuestions(knowsMoves: boolean): readonly PlacementQuestion[] {
   return knowsMoves
     ? PLACEMENT_QUESTIONS.filter((q) => !BASICS.includes(q.skill))
     : PLACEMENT_QUESTIONS;
 }
 
-/** Whether `uci` answers the question; an illegal move never does. */
 export function gradeAnswer(question: PlacementQuestion, uci: string): boolean {
   const chess = new Chess(question.fen);
   try {
@@ -138,7 +129,6 @@ export function gradeAnswer(question: PlacementQuestion, uci: string): boolean {
 
 export const placementAnswerSchema = z.object({
   id: z.string().max(40),
-  /** Null when the player said they don't know. */
   uci: z
     .string()
     .regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/)
@@ -155,7 +145,6 @@ export const placementInputSchema = z.object({
 export type PlacementInput = z.infer<typeof placementInputSchema>;
 
 export interface PlacementResult {
-  /** How many skills, in order, the player got fully right (the skipped basics count). */
   passed: number;
   engineRating: number;
   puzzleRating: number;
@@ -179,10 +168,6 @@ export const placementResultOf = (passed: number): PlacementResult => ({
   ...RESULTS[Math.min(Math.max(passed, 0), RESULTS.length - 1)]!,
 });
 
-/**
- * Grades the answers again and finds the result. The answers must follow the questions asked, in
- * order; the check stops at the first miss, so anything after it is refused. Null when they don't.
- */
 export function scorePlacement(input: PlacementInput): PlacementResult | null {
   const asked = placementQuestions(input.knowsMoves);
   if (input.answers.length > asked.length) return null;
@@ -206,7 +191,6 @@ export function scorePlacement(input: PlacementInput): PlacementResult | null {
   return placementResultOf(passed);
 }
 
-/** A miss ends the check; so does the last question. */
 export function placementOver(asked: readonly PlacementQuestion[], answered: boolean[]): boolean {
   return answered.includes(false) || answered.length >= asked.length;
 }

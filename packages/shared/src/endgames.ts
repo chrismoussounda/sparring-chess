@@ -451,7 +451,6 @@ export interface EndgameLessonView extends EndgameReviewView {
   completed: boolean;
 }
 
-/** A position from the player's own game where their move threw the tablebase result away. */
 export interface OwnEndgameView extends EndgameReviewView {
   id: string;
   gameId: string;

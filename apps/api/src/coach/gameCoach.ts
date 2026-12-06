@@ -25,7 +25,6 @@ export interface LineEngine {
 export interface GameCoachDeps {
   engine: LineEngine;
   coach: Coach;
-  /** Who the coach's daily quota is counted for. */
   subject: string;
   rating: number;
   send: (message: ServerMessage) => void;
@@ -47,7 +46,6 @@ export interface PlayedMove {
 const MULTI_PV = 3;
 const CACHE_SIZE = 32;
 
-/** Reviews and comments the moves of one game, in order, and answers the player's questions. */
 export class GameCoach {
   private reviews = new Map<number, MoveReview>();
   private comments: CoachMessage[] = [];
@@ -83,7 +81,6 @@ export class GameCoach {
     this.epoch++;
   }
 
-  /** Forgets reviews and comments of the moves after `plies`. */
   truncate(plies: number) {
     this.epoch++;
     for (const ply of this.reviews.keys()) if (ply > plies) this.reviews.delete(ply);

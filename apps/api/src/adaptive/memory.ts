@@ -1,7 +1,6 @@
 import type { AdaptiveRepo, AdaptiveRow, PlacementRepo, PlacementRow } from '@sparring/db';
 import type { AdaptiveDeps } from './level.js';
 
-/** Levels and placements in memory, for route tests. */
 export function memoryAdaptive(placed: Record<string, number> = {}) {
   const levels = new Map<string, AdaptiveRow>();
   const repo: AdaptiveRepo = {

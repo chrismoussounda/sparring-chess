@@ -295,7 +295,6 @@ export function summaryGame(game: GameDetailRow): SummaryGame {
   };
 }
 
-/** The report of a stored move, from the lines saved before and after it. */
 export function moveReport(game: GameDetailRow, ply: number): MoveReport | null {
   const row = game.analyses.find((a) => a.ply === ply);
   if (!row) return null;

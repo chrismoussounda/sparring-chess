@@ -36,7 +36,6 @@ export interface PitfallFinderDeps {
   log: FastifyBaseLogger;
 }
 
-/** What a revenge game needs to aim at a pitfall. */
 export interface PitfallAim {
   target: PitfallTarget;
   /** The common wrong move, in UCI. */
@@ -53,7 +52,6 @@ export interface PlayerPitfalls {
   aims: Map<string, PitfallAim>;
 }
 
-/** What the routes need to list pitfalls and aim revenge games at them. */
 export interface PitfallDeps {
   finder: Pick<PitfallFinder, 'forPlayer' | 'aimFor'>;
   record: PitfallRepo['recordEncounter'];
@@ -135,7 +133,6 @@ export class PitfallFinder {
     return (position && aimAt(row, position)) ?? null;
   }
 
-  /** Waits for the scan running for this player, if any. */
   async settled(playerId: string, lichessRating: number) {
     await this.scans.get(`${playerId}|${ratingBucket(lichessRating)}`);
   }

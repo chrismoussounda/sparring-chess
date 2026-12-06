@@ -14,7 +14,6 @@ export const PRINCIPLES = [
 ] as const;
 export type Principle = (typeof PRINCIPLES)[number];
 
-/** A near-best move as the player sees it. */
 export const suggestionSchema = z.object({
   uci: z.string(),
   san: z.string(),

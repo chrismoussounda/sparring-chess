@@ -15,9 +15,7 @@ export const players = pgTable(
   'players',
   {
     id: uuid().primaryKey().defaultRandom(),
-    /** The URL key, lowercase: the chess.com username, or a name with a dot and a suffix. */
     handle: text().notNull(),
-    /** Lowercase; null for a player who started on Sparring and has not linked chess.com. */
     chesscomUsername: text(),
     lichessUsername: text(),
     origin: text({ enum: ['chesscom', 'sparring'] })
@@ -36,7 +34,6 @@ export const players = pgTable(
     lastSyncAt: timestamp({ withTimezone: true }),
     /** Once set, only this account can change the player; devices can only view. */
     accountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
-    /** When the chess.com profile showed the account's code. */
     verifiedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
@@ -73,7 +70,6 @@ export const playerProfiles = pgTable('player_profiles', {
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
-/** The code an account asks the player to put in their chess.com Location field. */
 // One code per account and player, so a second account asking cannot wipe the first one's code.
 export const verificationCodes = pgTable(
   'verification_codes',

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ChanceStats } from '../components/ChanceStats.js';
 import { ExportSection } from '../components/ExportSection.js';
 import { GameList } from '../components/GameList.js';
+import { LinkSites } from '../components/LinkSites.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ProfileSection } from '../components/ProfileSection.js';
 import { RevengeSection } from '../components/RevengeSection.js';
@@ -80,6 +81,11 @@ function PlayerContent({ player }: { player: PlayerView }) {
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
       <div className="contents flex-col gap-4 lg:flex lg:min-w-0">
         <Progress player={player} />
+        {player.canEdit && (
+          <div className="order-1 empty:hidden lg:order-none">
+            <LinkSites player={player} />
+          </div>
+        )}
         <div className="order-6 lg:order-none">
           <GameList username={player.handle} refreshKey={analysed + failed} />
         </div>

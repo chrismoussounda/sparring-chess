@@ -11,7 +11,6 @@ export const savePlacement = async (input: PlacementInput) =>
     body: JSON.stringify(input),
   }))!;
 
-/** The engine and coach settings live on the device; the server keeps the puzzle rating. */
 export function applyPlacement(result: PlacementResult) {
   saveSettings({ ...loadSettings(), rating: result.engineRating });
   setPrefs({ coachLevel: result.coachLevel });

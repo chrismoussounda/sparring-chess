@@ -39,7 +39,6 @@ export interface EngineGameState {
   /** Stockfish is playing in place of Maia. */
   standIn: boolean;
   revenge: RevengeView | null;
-  /** The "Grows with me" level before and after the game that just ended. */
   adaptive: { previous: number; level: AdaptiveView } | null;
   /** The game runs in the browser because the server is out of reach. */
   local: boolean;

@@ -58,7 +58,6 @@ export interface Steer {
   line: string[];
 }
 
-/** Looks up what Lichess players at a rating play in a position. */
 export type ExplorerLookup = (request: {
   fen: string;
   rating: number;

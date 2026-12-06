@@ -17,7 +17,7 @@ export interface PuzzleRatingSeed {
 
 export interface PlacementRepo {
   last(playerId: string): Promise<PlacementRow | null>;
-  /** Stores a finished check; the puzzle rating is seeded only before the first puzzle. */
+  /** The puzzle rating is seeded only before the first puzzle. */
   save(
     playerId: string,
     placement: { version: number; answers: unknown; result: unknown },

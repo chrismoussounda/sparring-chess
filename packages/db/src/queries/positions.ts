@@ -40,7 +40,6 @@ export interface PositionIndex {
     position: string,
     color?: 'white' | 'black',
   ): Promise<PlayerMoveRow[]>;
-  /** The indexed opening plies of the player's latest games, or of one game. */
   openings(
     filter: { playerId: string; limit: number } | { gameId: string },
   ): Promise<GameOpening[]>;

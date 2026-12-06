@@ -5,10 +5,6 @@ import type { PLAYER_TABLES, PRIVATE_PLAYER_TABLES } from './export.js';
 export type PlayerTableName =
   'games' | keyof typeof PLAYER_TABLES | (typeof PRIVATE_PLAYER_TABLES)[number];
 
-/**
- * Rows of both players that a unique key does not let live side by side: the one with the larger
- * `newer` stays. `where` narrows the clash, e.g. to active goals only.
- */
 interface Clash {
   keys: string[];
   newer: (alias: 'f' | 'i') => string;
@@ -18,8 +14,7 @@ interface Clash {
 const reviewed = (a: string) =>
   `coalesce((${a}.card->>'lastReview')::timestamptz, ${a}.created_at)`;
 
-// Typed over every table the export walks, so a table added there without a rule here does not
-// compile; `merge.test.ts` checks the list against the database.
+// Typed over the export's tables so a new table without a rule does not compile.
 export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   games: [],
   mistakes: [],
@@ -52,7 +47,7 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   verification_codes: [{ keys: ['account_id'], newer: (a) => `${a}.expires_at` }],
 };
 
-/** Both players' copies of the same imported game: `fg` is the one that goes. */
+/** `fg` is `from`'s copy of a game both players imported, the one that goes. */
 const duplicates = (from: string, into: string) => sql`
   select f.id as fg, i.id as ig from games f
   join games i on i.source = f.source and i.external_id = f.external_id
@@ -64,11 +59,6 @@ function clashing(table: string, clash: Clash, from: string, into: string): SQL 
   return sql`f.player_id = ${from} and i.player_id = ${into}${sql.raw(on + where)}`;
 }
 
-/**
- * Moves everything `from` owns to `into` in one transaction, then deletes `from`. Where both
- * have the same card (game, puzzle, lesson…), the one reviewed last stays. `into` keeps its
- * handle and name and takes `from`'s chess.com, Lichess and account when it has none.
- */
 export async function mergePlayers(db: Db, from: string, into: string): Promise<void> {
   if (from === into) throw new Error('cannot merge a player into itself');
   await db.transaction(async (tx) => {

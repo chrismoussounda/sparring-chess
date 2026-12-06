@@ -33,7 +33,6 @@ export const currentQuestion = (session: PlacementSession) =>
 export const sessionOver = (session: PlacementSession) =>
   placementOver(session.asked, session.right);
 
-/** `uci` null: the player said they don't know. */
 export function answer(session: PlacementSession, uci: string | null, ms: number) {
   const question = currentQuestion(session);
   if (!question) return session;

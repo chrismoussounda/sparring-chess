@@ -78,7 +78,6 @@ interface Chance {
   opportunity: Opportunity;
 }
 
-/** Where a known player's chances are kept, to follow what they take over time. */
 export interface ChanceLog {
   offered(ply: number, fen: string, opportunity: Opportunity, level: OpportunityLevel): void;
   answered(ply: number, taken: boolean | null, played?: string): void;
@@ -103,7 +102,6 @@ export const REVENGE_TRAP_SHARE = 0.5;
 /** Plies before another pause, when the player's answer was neither the old mistake nor a good move. */
 export const REVENGE_PAUSE_GAP = 6;
 
-/** The past mistake a revenge game steers toward. */
 export interface RevengeGoal {
   target: RevengeTarget;
   played: string;
@@ -138,7 +136,6 @@ export interface ImitateGoal {
 export interface SessionCoachDeps {
   service: Coach;
   engine: LineEngine;
-  /** Who the coach's daily quota is counted for. */
   subject: string;
   human?: HumanModel | null;
 }
@@ -151,7 +148,7 @@ export interface EndedGame {
   plies: number;
   rating: number;
   timeControl: TimeControl;
-  /** The position after the moves it started from, so a revenge jump keeps only its own moves. */
+  /** After the setup moves, so a revenge jump does not store the past game again. */
   startFen: string;
   moves: string[];
   clocksMs: (number | null)[];
@@ -164,7 +161,6 @@ export interface SessionDeps {
   random?: () => number;
   coach?: SessionCoachDeps | null;
   chances?: ((sessionId: string) => ChanceLog) | null;
-  /** Fits the chances to a known player's record. */
   chanceChoice?: OpportunityChoice | null;
   /** A known player's own Lichess-scale rating, for Maia. */
   playerRating?: number | null;
@@ -178,7 +174,6 @@ export class PlaySession {
   private chess: Chess;
   private moves: string[];
   private clocks: { white: number; black: number } | null;
-  /** Clock left after each move of this game, without the moves it started from. */
   private clocksMs: (number | null)[] = [];
   private readonly startedAt = new Date();
   private turnStartedAt = Date.now();

@@ -64,7 +64,6 @@ export const games = pgTable(
     whiteAccuracy: real(),
     blackAccuracy: real(),
     analysedAt: timestamp({ withTimezone: true }),
-    /** When the player first opened the game's review. */
     reviewedAt: timestamp({ withTimezone: true }),
     positionsIndexed: boolean().notNull().default(false),
     endgamesScanned: boolean().notNull().default(false),
@@ -259,7 +258,6 @@ export type NewGame = typeof games.$inferInsert;
 export type Analysis = typeof analyses.$inferSelect;
 export type Mistake = typeof mistakes.$inferSelect;
 
-/** Chances the opponent handed the player in a live game, and whether the player took them. */
 export const opportunities = pgTable(
   'opportunities',
   {
@@ -269,7 +267,6 @@ export const opportunities = pgTable(
       .references(() => players.id, { onDelete: 'cascade' }),
     /** The live game; such games are not stored, so there is nothing to reference. */
     sessionId: uuid().notNull(),
-    /** Plies played once the gift is on the board. */
     ply: integer().notNull(),
     /** The position after the gift, the player to move. */
     fen: text().notNull(),
@@ -301,7 +298,6 @@ export const opportunities = pgTable(
   ],
 );
 
-/** Each time a revenge game brought a past mistake back, and whether the player got it right. */
 export const revengeEncounters = pgTable(
   'revenge_encounters',
   {
@@ -318,7 +314,6 @@ export const revengeEncounters = pgTable(
     fen: text().notNull(),
     outcome: text({ enum: ['fixed', 'repeated'] }).notNull(),
     played: text().notNull(),
-    /** The thinking routine helped during the pause. */
     helped: boolean().notNull().default(false),
     at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -329,7 +324,6 @@ export const revengeEncounters = pgTable(
   ],
 );
 
-/** One walk through the thinking routine and how well each step went. */
 export const thinkingRuns = pgTable(
   'thinking_runs',
   {
@@ -348,19 +342,14 @@ export const thinkingRuns = pgTable(
   (t) => [index('thinking_runs_player_at_idx').on(t.playerId, t.at.desc())],
 );
 
-/**
- * What Lichess players at one rating group play in an opening position, with the common moves
- * that lose. Shared by every player who reaches the position; none of its moves need to lose.
- */
+/** Shared by every player who reaches the position at that rating. */
 export const pitfalls = pgTable(
   'pitfalls',
   {
     id: uuid().primaryKey().defaultRandom(),
     /** FEN without move counters, so transpositions meet. */
     position: text().notNull(),
-    /** The Lichess explorer rating group. */
     rating: integer().notNull(),
-    /** Explorer games in the position at that rating. */
     games: integer().notNull(),
     best: text(),
     /** The common moves that lose, most common first. */
@@ -370,7 +359,6 @@ export const pitfalls = pgTable(
   (t) => [uniqueIndex('pitfalls_position_rating_key').on(t.position, t.rating)],
 );
 
-/** Each time a revenge game brought a pitfall up, and whether the player avoided it. */
 export const pitfallEncounters = pgTable(
   'pitfall_encounters',
   {

@@ -13,7 +13,7 @@ const line = (moves: string, score: { cp: number } | { mate: number }) => ({
   score,
 });
 
-// Real rapid games with their stored depth-18 lines.
+// Rapid games with their stored depth-18 lines.
 const qe3 = {
   fen: '5k2/3q2pp/5p2/2p1pP2/1pP1P3/1Q5P/PP1r2P1/4R1K1 w - - 7 36',
   played: 'b3e3',

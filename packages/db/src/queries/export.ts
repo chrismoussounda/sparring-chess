@@ -35,7 +35,6 @@ export interface PlayerExport {
 }
 
 export interface ExportRepo {
-  /** Every game's PGN, oldest first, as one file. */
   pgn(playerId: string): Promise<string>;
   /** Everything else the player owns; the games without their PGN, which `pgn` gives. */
   json(playerId: string): Promise<PlayerExport>;
@@ -66,7 +65,7 @@ export const PLAYER_TABLES = {
   adaptive_levels: adaptiveLevels,
 } satisfies Record<string, PlayerTable>;
 
-/** Tables with a `player_id` that the export leaves out: secrets, and positions rebuilt from the games. */
+// Secrets, and positions rebuilt from the games.
 export const PRIVATE_PLAYER_TABLES = [
   'device_tokens',
   'verification_codes',

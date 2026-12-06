@@ -2,6 +2,8 @@ import type {
   ChancesResponse,
   CreatePlayerResponse,
   GameListItem,
+  LinkPlayerResponse,
+  LinkSource,
   PlayerLevel,
   PlayerView,
   ProfileResponse,
@@ -17,7 +19,10 @@ import { authHeaders } from './device.js';
 export const GAMES_PAGE = 30;
 
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly body: unknown = null,
+  ) {
     super(`API ${status}`);
   }
 }
@@ -27,7 +32,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   for (const [name, value] of Object.entries(authHeaders())) headers.set(name, value);
   if (init.body) headers.set('content-type', 'application/json');
   const response = await fetch(`${API_BASE}${path}`, { credentials: 'include', ...init, headers });
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) {
+    throw new ApiError(response.status, await response.json().catch(() => null));
+  }
   if (response.status === 204) return null;
   return (await response.json()) as T;
 }
@@ -50,6 +57,12 @@ export const setPlayerLevel = async (handle: string, level: PlayerLevel) =>
   (await apiFetch<PlayerView>(`/players/${encodeURIComponent(handle)}`, {
     method: 'PATCH',
     body: JSON.stringify({ level }),
+  }))!;
+
+export const linkPlayer = async (handle: string, source: LinkSource, username: string) =>
+  (await apiFetch<LinkPlayerResponse>(`/players/${encodeURIComponent(handle)}/link`, {
+    method: 'POST',
+    body: JSON.stringify({ source, username }),
   }))!;
 
 export const syncPlayer = (username: string) =>

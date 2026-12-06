@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, createPlayer, fetchExport, setPlayerLevel } from './api.js';
+import { ApiError, createPlayer, fetchExport, linkPlayer, setPlayerLevel } from './api.js';
 import { setDevice } from './device.js';
 
 afterEach(() => {
@@ -51,5 +51,22 @@ describe('player writes', () => {
     expect(init.method).toBe('PATCH');
     expect(JSON.parse(init.body as string)).toEqual({ level: 'standard' });
     expect(new Headers(init.headers).get('x-sparring-player')).toBe('ana.k7');
+  });
+
+  it('links a site by handle', async () => {
+    const fetch = calls();
+    await linkPlayer('ana.k7', 'chesscom', 'ana_plays');
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe('/api/players/ana.k7/link');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ source: 'chesscom', username: 'ana_plays' });
+  });
+
+  it('keeps the refusal body of a 409', async () => {
+    const refused = { error: 'taken', handle: 'ana_plays' };
+    vi.stubGlobal('fetch', async () => Response.json(refused, { status: 409 }));
+    await expect(linkPlayer('ana.k7', 'chesscom', 'ana_plays')).rejects.toEqual(
+      new ApiError(409, refused),
+    );
   });
 });

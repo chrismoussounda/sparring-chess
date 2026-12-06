@@ -3,7 +3,6 @@ import session, { type SessionStore } from '@fastify/session';
 import type { AccountRepo } from '@sparring/db';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 
-/** The signed-in account, set by the sessions plugin. */
 export interface SessionAccount {
   id: string;
   owns(playerId: string): Promise<boolean>;
@@ -64,7 +63,6 @@ export const RECENT_SIGN_IN_MS = 10 * 60_000;
 export const signedInRecently = (request: FastifyRequest) =>
   Date.now() - (request.session.signedInAt ?? 0) < RECENT_SIGN_IN_MS;
 
-/** Signs the account out everywhere else, then starts this request's session. */
 export async function restartSessions(request: FastifyRequest, accountId: string) {
   await request.server.sessionEpochs.bump(accountId);
   await startSession(request, accountId);

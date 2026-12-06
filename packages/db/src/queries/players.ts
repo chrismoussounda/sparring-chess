@@ -33,13 +33,10 @@ export interface PlayerRepo {
   /** Lichess usernames are not unique: the oldest other player with it. */
   findByLichess(username: string, except: string): Promise<PlayerRow | null>;
   findById(playerId: string): Promise<PlayerRow | null>;
-  /** The chess.com username is the handle and the display name. */
   createChesscom(username: string): Promise<PlayerRow>;
-  /** Null when the handle is taken. */
   createSparring(name: string, handle: string): Promise<PlayerRow | null>;
   setLichess(playerId: string, username: string | null): Promise<void>;
   setChesscom(playerId: string, username: string): Promise<void>;
-  /** See `mergePlayers`. */
   merge(from: string, into: string): Promise<void>;
   setLevel(playerId: string, level: PlayerRow['level']): Promise<void>;
   remove(playerId: string): Promise<void>;

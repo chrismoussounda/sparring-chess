@@ -420,6 +420,24 @@
     "chesscom": "chess.com",
     "lichess": "Lichess"
   },
+  "link": {
+    "title": "Your chess.com and Lichess games",
+    "intro": "Link your account on one of these sites: Sparring imports your games and trains you on them. If you already added that name to Sparring, the two players become one.",
+    "site": "Site",
+    "label": "Your {{source}} username",
+    "submit": "Link",
+    "checking": "Checking…",
+    "done": "Linked to {{source}}. Your games are being imported.",
+    "merged": "Linked to {{source}}: this player and the one you had already added are now one.",
+    "linked": "This player is already linked to another {{source}} account.",
+    "conflict": "This {{source}} name belongs to a player linked to a different {{other}} account, so the two cannot be merged.",
+    "taken": "Another player, {{handle}}, already uses this {{source}} name. Sign in with the account that owns it to merge the two.",
+    "signIn": "Sign in",
+    "invalid": "That is not a valid {{source}} username.",
+    "unknown": "No chess.com player has that username.",
+    "busy": "chess.com is not answering. Try again in a minute.",
+    "failed": "Something went wrong. Try again."
+  },
   "player": {
     "loading": "Loading…",
     "loadFailed": "Could not load this player.",

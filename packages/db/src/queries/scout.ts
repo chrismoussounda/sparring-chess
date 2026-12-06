@@ -40,7 +40,6 @@ export interface ScoutStore {
   scout(id: string): Promise<ScoutRow | null>;
   find(source: Source, username: string): Promise<ScoutRow | null>;
   setStatus(id: string, status: ScoutRow['status'], error?: string | null): Promise<void>;
-  /** Replaces the scout's games and opening tree with a fresh fetch. */
   saveFetched(
     id: string,
     fetched: {
@@ -53,14 +52,12 @@ export interface ScoutStore {
   /** The next of the latest `latest` games without evaluations at `depth`; site evaluations count as enough. */
   nextToAnalyse(id: string, latest: number, depth: number): Promise<ScoutGameToAnalyse | null>;
   saveEvals(id: string, externalId: string, evals: ScoutEvals): Promise<void>;
-  /** Stores the style and the prep report built from the games, and opens the scout to readers. */
   markReady(id: string, builtAt: Date, built: { style: unknown; report: unknown }): Promise<void>;
   /** Scouts a worker restart left half done. */
   unfinished(): Promise<Pick<ScoutRow, 'id' | 'status'>[]>;
   games(id: string): Promise<(typeof scoutGames.$inferSelect)[]>;
   /** The scouted player's moves from a position, most played first. */
   moves(id: string, color: 'white' | 'black', position: string): Promise<ScoutPositionRow[]>;
-  /** A player's own results against the scouted player, from their imported games. */
   record(
     playerId: string,
     source: Source,

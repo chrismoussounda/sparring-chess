@@ -1,7 +1,6 @@
 import type { PuzzleGoal } from './puzzles.js';
 import type { Weakness } from './profile.js';
 
-/** The Lichess puzzle themes a player can train on, as the theme picker groups them. */
 export const PUZZLE_THEME_GROUPS = {
   tactics: [
     'fork',

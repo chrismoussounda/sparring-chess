@@ -1,7 +1,6 @@
 import { index, integer, jsonb, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { players } from './players.js';
 
-/** Every placement check a player finished; the newest one counts. */
 export const placements = pgTable(
   'placements',
   {

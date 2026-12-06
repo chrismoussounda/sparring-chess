@@ -75,7 +75,6 @@ export function classifyMove(input: ClassifyInput): Classification {
   return result('good');
 }
 
-/** Classes that count as an error the coach should explain. */
 export function isError(cls: MoveClass): boolean {
   return cls === 'inaccuracy' || cls === 'mistake' || cls === 'blunder' || cls === 'missed-win';
 }

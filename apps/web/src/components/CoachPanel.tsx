@@ -12,7 +12,6 @@ interface Props {
   drafts: Record<string, Draft>;
   moves: PlayedMove[];
   startFen: string;
-  /** The ply shown on the board. */
   ply: number;
   onAsk: (question: string) => void;
   askDisabled?: boolean;

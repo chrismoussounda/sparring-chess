@@ -7,7 +7,6 @@ import { createPlayer } from '../players/api.js';
 import { setDevice } from '../players/device.js';
 import { field, primaryButton } from './ui.js';
 
-/** The second door: a player with no chess.com account only gives a name. */
 export function NewPlayerForm() {
   const { t } = useTranslation();
   const id = useId();

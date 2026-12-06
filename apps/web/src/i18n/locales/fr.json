@@ -420,6 +420,24 @@
     "chesscom": "chess.com",
     "lichess": "Lichess"
   },
+  "link": {
+    "title": "Tes parties chess.com et Lichess",
+    "intro": "Lie ton compte sur l’un de ces sites : Sparring importe tes parties et t’entraîne dessus. Si tu avais déjà ajouté ce pseudo sur Sparring, les deux joueurs n’en font plus qu’un.",
+    "site": "Site",
+    "label": "Ton pseudo {{source}}",
+    "submit": "Lier",
+    "checking": "Vérification…",
+    "done": "Lié à {{source}}. L’import de tes parties a commencé.",
+    "merged": "Lié à {{source}} : ce joueur et celui que tu avais déjà ajouté ne font plus qu’un.",
+    "linked": "Ce joueur est déjà lié à un autre compte {{source}}.",
+    "conflict": "Ce pseudo {{source}} appartient à un joueur lié à un autre compte {{other}} : impossible de les réunir.",
+    "taken": "Un autre joueur, {{handle}}, utilise déjà ce pseudo {{source}}. Connecte-toi avec le compte auquel il appartient pour réunir les deux.",
+    "signIn": "Se connecter",
+    "invalid": "Ce n’est pas un pseudo {{source}} valide.",
+    "unknown": "Aucun joueur chess.com n’a ce pseudo.",
+    "busy": "chess.com ne répond pas. Réessaie dans une minute.",
+    "failed": "Un problème est survenu. Réessaie."
+  },
   "player": {
     "loading": "Chargement…",
     "loadFailed": "Impossible de charger ce joueur.",

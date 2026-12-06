@@ -15,7 +15,6 @@ export interface ScoutOpening {
   color: Side;
   name: string;
   games: number;
-  /** Share of their games with this colour. */
   share: number;
   /** Their score in it, 0…1. */
   score: number;

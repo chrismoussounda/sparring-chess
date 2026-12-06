@@ -47,7 +47,6 @@ export interface NewGameSettings {
   revenge: RevengeChoice;
   /** The opponent plays like this scouted player; never saved as a default. */
   imitate: { scoutId: string } | null;
-  /** "Grows with me": the server sets the rating from the player's level. */
   adaptive: boolean;
 }
 

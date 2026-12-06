@@ -1,7 +1,6 @@
 import { integer, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { players } from './players.js';
 
-/** The "Grows with me" opponent's level for each player. */
 export const adaptiveLevels = pgTable('adaptive_levels', {
   playerId: uuid()
     .primaryKey()

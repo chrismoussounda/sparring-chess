@@ -45,9 +45,7 @@ export interface GoalRepo {
   achieve(id: string, at: Date): Promise<void>;
   /** The rating after the newest imported game of each time class and source, newest first. */
   ratings(playerId: string): Promise<RatingRow[]>;
-  /** Analysed imported games played since, with no blunder. */
   cleanGames(playerId: string, since: Date): Promise<number>;
-  /** The player's accuracy in games played since, newest first. */
   accuracies(playerId: string, since: Date, limit: number): Promise<number[]>;
   /** Solved puzzles since, opening drills left out. */
   puzzlesSolved(playerId: string, since: Date): Promise<number>;

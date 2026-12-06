@@ -23,7 +23,6 @@ export const uploadGamesSchema = z.object({
 export interface UploadGamesResponse {
   found: number;
   added: number;
-  /** Games that could not be read, or where the player's color is unknown. */
   skipped: number;
 }
 
@@ -121,7 +120,6 @@ export interface MistakeView {
 }
 
 export interface GameDetail extends Omit<GameListItem, 'mistakes'> {
-  /** Handle of the player whose game this is. */
   player: string;
   playerName: string;
   canEdit: boolean;
@@ -136,7 +134,6 @@ export type PuzzleSource = 'mistake' | 'chance' | 'lichess';
 export interface LichessPuzzleInfo {
   rating: number;
   plays: number;
-  /** The player's puzzle rating before this puzzle. */
   playerRating: number;
 }
 
@@ -160,7 +157,6 @@ export interface PuzzleView {
   motifs: string[];
   /** Ideas the played move let the opponent use, so a filtered session can say why a puzzle is in it. */
   allowed: string[];
-  /** Why the game move was bad, from the review. */
   explanation: MoveExplanation | null;
   status: MistakeStatus;
   timesSeen: number;
@@ -212,7 +208,6 @@ export interface ChanceCount {
   taken: number;
 }
 
-/** How often the player takes the chances the sparring opponent gives, per theme. */
 export interface ChanceThemeStats extends ChanceCount {
   theme: string;
   /** The last {@link CHANCE_RECENT_DAYS} days. */
@@ -237,7 +232,6 @@ export type WeaknessRef = z.infer<typeof weaknessRefSchema>;
 export const puzzleNextQuerySchema = z.object({
   kind: z.enum(WEAKNESS_KINDS).optional(),
   key: z.string().max(300).default(''),
-  /** Only Lichess puzzles of this theme. */
   theme: z.enum(PUZZLE_THEMES as [PuzzleTheme, ...PuzzleTheme[]]).optional(),
 });
 

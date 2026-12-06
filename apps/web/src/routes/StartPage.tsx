@@ -33,7 +33,6 @@ const NEXT_DELAY_MS = 700;
 
 const sideOf = (fen: string): Side => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
 
-/** One move that answers the question, to show after a miss. */
 function shownAnswer(question: PlacementQuestion): string | null {
   return (
     new Chess(question.fen)

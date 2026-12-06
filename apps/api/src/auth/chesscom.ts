@@ -92,7 +92,6 @@ export const chesscomClaimRoutes: FastifyPluginAsync<ChesscomClaimDeps> = async 
     return reply.code(204).send();
   });
 
-  // A player with no chess.com account is proved by the device that created it.
   app.post('/account/players/:handle/claim', async (request, reply) => {
     const found = await target(request, reply);
     if (!found) return;

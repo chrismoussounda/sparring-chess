@@ -15,7 +15,6 @@ import { editorOf } from '../auth/editor.js';
 export interface PlacementDeps {
   repo: PlacementRepo;
   players: PlayerRepo;
-  /** A new check also resets the "Grows with me" level. */
   adaptive?: AdaptiveDeps | null;
 }
 

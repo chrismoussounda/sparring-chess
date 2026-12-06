@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { MAX_RATING, MIN_RATING } from './play/strength.js';
 
 export const ADAPTIVE_STEP = 50;
-/** Wins (or losses) in a row that move the level one step. */
 export const ADAPTIVE_RUN = 2;
 export const ADAPTIVE_START = MIN_RATING;
 
@@ -10,7 +9,6 @@ export interface AdaptiveLevel {
   rating: number;
   wins: number;
   losses: number;
-  /** Positive: wins in a row; negative: losses in a row. */
   streak: number;
 }
 
@@ -25,7 +23,6 @@ export const newAdaptiveLevel = (rating = ADAPTIVE_START): AdaptiveLevel => ({
 export const adaptiveRating = (rating: number) =>
   Math.min(MAX_RATING, Math.max(MIN_RATING, Math.round(rating / ADAPTIVE_STEP) * ADAPTIVE_STEP));
 
-/** The level after a finished game; it only changes between games. */
 export function nextAdaptiveLevel(
   level: AdaptiveLevel,
   result: 'win' | 'draw' | 'loss',

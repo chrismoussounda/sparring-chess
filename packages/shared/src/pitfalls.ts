@@ -17,7 +17,6 @@ export const PITFALL_FIXED_AFTER = 2;
 /** Share of automatic revenge games aimed at a pitfall when the player also has mistakes due. */
 export const PITFALL_AUTO_SHARE = 0.25;
 
-/** A common move that loses, with what it lets the opponent do. */
 export interface PitfallMove {
   uci: string;
   san: string;
@@ -62,7 +61,7 @@ export function pickPitfall<T extends { status: MistakeStatus; share: number }>(
 
 /**
  * Whether an automatic revenge game aims at a pitfall rather than an own mistake: always when no
- * mistake is due, else now and then, so prevention does not crowd out the player's real mistakes.
+ * mistake is due, else now and then, so prevention does not crowd out the player's own mistakes.
  */
 export function automaticPitfall(
   options: { mistakeDue: boolean; pitfall: boolean },

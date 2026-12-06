@@ -29,11 +29,9 @@ export const ENDGAME_SCAN_MAX_FAILURES = 3;
 export interface EndgameScanStore {
   /** Analysed games whose endgames were not looked at yet, the latest first, failed ones last. */
   pendingGames(playerId: string, limit: number): Promise<EndgameScanGame[]>;
-  /** The player's moves in the game, in order. */
   plies(game: EndgameScanGame): Promise<EndgameScanPly[]>;
   saveScan(game: EndgameScanGame, mistakes: EndgameMistakeInsert[]): Promise<void>;
   failScan(game: EndgameScanGame): Promise<void>;
-  /** Players with analysed games left to scan. */
   playersToScan(): Promise<string[]>;
 }
 
@@ -169,7 +167,6 @@ export interface EndgameRepo {
   mistakes(playerId: string): Promise<EndgameMistakeRow[]>;
   mistake(playerId: string, id: string): Promise<EndgameMistakeRow | null>;
   recordMistake(playerId: string, id: string, attempt: EndgameAttempt): Promise<void>;
-  /** Lessons and own endgames due for review, plus own endgames never tried. */
   waiting(playerId: string, now: Date): Promise<{ due: number; unseen: number }>;
 }
 

@@ -92,12 +92,10 @@ const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 export interface AppGame {
   id: string;
   color: Side;
-  /** The engine's rating, the opponent's rating in the record. */
   rating: number;
   timeControl: TimeControl;
   startFen: string;
   moves: string[];
-  /** Clock left after each move; written to the PGN only when every move has one. */
   clocksMs: (number | null)[];
   over: GameOver;
   startedAt: Date;
@@ -112,7 +110,6 @@ const clockTag = (ms: number) => {
   return `[%clk ${h}:${String(m).padStart(2, '0')}:${s}]`;
 };
 
-/** A game played in Sparring, as one of the player's own, to be analysed like an imported game. */
 export function appGameRecord(game: AppGame, username: string): GameRecord {
   const tc = game.timeControl;
   const timeControl = tc ? `${tc.initialMs / 1000}+${tc.incrementMs / 1000}` : null;
@@ -156,7 +153,6 @@ export function appGameRecord(game: AppGame, username: string): GameRecord {
   };
 }
 
-/** The game as one of the player's own, to be analysed like an imported game. */
 export function offlineGameRecord(game: OfflineGame, username: string): GameRecord | null {
   if (!offlineGameEnd(game)) return null;
   return appGameRecord(

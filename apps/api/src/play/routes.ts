@@ -76,9 +76,7 @@ export interface PlayRoutesOptions {
   /** Finished games of known players count toward their daily plan. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
   ownCoach?: OwnCoach | null;
-  /** The "Grows with me" levels; the opponent's rating comes from there. */
   adaptive?: AdaptiveDeps | null;
-  /** Finished games of known players are stored and analysed like their imported ones. */
   games?: {
     players: Pick<PlayerRepo, 'findById'>;
     repo: Pick<GameRepo, 'insertGames'>;
@@ -86,7 +84,6 @@ export interface PlayRoutesOptions {
   } | null;
 }
 
-/** A game ended before both sides moved has nothing to review. */
 const MIN_STORED_PLIES = 2;
 
 type RevengeAim = { kind: 'mistake'; row: RevengeTargetRow } | { kind: 'pitfall'; aim: PitfallAim };

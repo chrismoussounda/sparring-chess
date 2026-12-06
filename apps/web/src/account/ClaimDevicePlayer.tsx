@@ -7,7 +7,6 @@ import { errorKey } from './account.js';
 import { claimPlayer } from './api.js';
 import { useAccount } from './useAccount.js';
 
-/** A player with no chess.com account is proved by the device that created it. */
 export function ClaimDevicePlayer({ owned }: { owned: string[] }) {
   const { t } = useTranslation();
   const device = useDevice();

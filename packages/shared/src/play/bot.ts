@@ -8,7 +8,7 @@ import type { TimeControl } from './time-control.js';
 export const MIN_UCI_ELO = 1320;
 export const MAX_UCI_ELO = 3190;
 
-/** Longest real search; the rest of the thinking time is waited out so the engine stays free. */
+/** Longest search; the rest of the thinking time is waited out so the engine stays free. */
 export const MAX_SEARCH_MS = 1500;
 /** Shortest search, once a chance search has used up the thinking time. */
 export const MIN_SEARCH_MS = 50;

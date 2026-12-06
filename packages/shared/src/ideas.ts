@@ -10,7 +10,6 @@ export interface IdeaText {
   watch: string;
 }
 
-/** The plan behind a key position of the starter repertoires, written by hand (choice C). */
 export interface OpeningIdea {
   id: string;
   /** SAN moves from the start to the position the card explains. */
@@ -20,15 +19,12 @@ export interface OpeningIdea {
 
 export interface TrapText {
   name: string;
-  /** What the side setting the trap hopes for. */
   idea: string;
-  /** What the other side should remember. */
   lesson: string;
 }
 
 export interface OpeningTrap {
   id: string;
-  /** The side that sets the trap. */
   setter: RepertoireColor;
   /** SAN moves from the start to the end of the trap. */
   line: string;
@@ -395,6 +391,5 @@ export function ideaAt(position: string): OpeningIdea | undefined {
   return ideasByPosition.get(position);
 }
 
-/** A trap's moves as UCI, for replaying it on a board. */
 export const trapMoves = (trap: OpeningTrap) =>
   playSan(trap.line).moves.map((move) => move.from + move.to + (move.promotion ?? ''));

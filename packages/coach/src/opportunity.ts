@@ -4,7 +4,10 @@ import { cook, isIdeaMotif, moveFacts, puzzleLine, type Motif } from '@sparring/
 import type { EngineLine } from './report.js';
 import { lineToSan } from './san.js';
 
-/** Just under a mistake's swing (10): over real games most gifts of 8–10 points still carry a tactic. */
+/**
+ * Just under a mistake's swing (10): over played games most gifts of 8–10 points still carry a
+ * tactic.
+ */
 export const MIN_OPPORTUNITY_GAIN = 8;
 /** Past this the gift is an outright blunder, kept for the beginner level. */
 export const MAX_OPPORTUNITY_GAIN = 30;

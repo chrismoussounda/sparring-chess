@@ -52,7 +52,6 @@ export interface RevengeRepo {
   /** Mistakes a revenge game can aim at, due and often repeated ones first. */
   candidates(playerId: string, limit: number): Promise<RevengeTargetRow[]>;
   target(playerId: string, mistakeId: string): Promise<RevengeTargetRow | null>;
-  /** How many of the player's mistakes are in each status, the ones not worth a revenge left out. */
   statusCounts(playerId: string): Promise<Record<RevengeTargetRow['status'], number>>;
   /** Saves the encounter and moves the mistake on; false when this game already counted it. */
   recordEncounter(encounter: RevengeEncounter, update: RevengeUpdate): Promise<boolean>;

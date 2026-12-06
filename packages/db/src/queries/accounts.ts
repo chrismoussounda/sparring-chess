@@ -68,7 +68,6 @@ export interface AccountRepo {
     code: string,
     expiresAt: Date,
   ): Promise<void>;
-  /** The live code this account asked for on this player. */
   verificationCode(playerId: string, accountId: string): Promise<string | null>;
   /** The player now belongs to the account: devices without it can only view. */
   claimPlayer(accountId: string, playerId: string): Promise<void>;
@@ -79,7 +78,6 @@ export interface AccountRepo {
   releasePlayer(accountId: string, playerId: string): Promise<boolean>;
   players(accountId: string): Promise<PlayerRow[]>;
   owns(accountId: string, playerId: string): Promise<boolean>;
-  /** Saves the sealed key and its hint, or clears both with nulls. */
   setCoachKey(accountId: string, sealed: string | null, hint: string | null): Promise<void>;
   remove(accountId: string): Promise<void>;
 }

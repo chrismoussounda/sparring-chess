@@ -1,7 +1,6 @@
 export const PLAYER_ORIGINS = ['chesscom', 'sparring'] as const;
 export type PlayerOrigin = (typeof PLAYER_ORIGINS)[number];
 
-/** `new` turns on the beginner defaults: coach mode, daily plan and Progress layout. */
 export const PLAYER_LEVELS = ['new', 'standard'] as const;
 export type PlayerLevel = (typeof PLAYER_LEVELS)[number];
 
@@ -33,17 +32,11 @@ export interface CreatePlayerResponse {
   token: string | null;
 }
 
-/** `player` is the one the device acts for from now on: after a merge, the other player. */
 export interface LinkPlayerResponse {
   player: PlayerView;
   merged: boolean;
 }
 
-/**
- * Why a link answered 409: this player already has another username there (`linked`), another
- * player has it and this request cannot change that one (`taken`, with its handle), or both
- * players have different usernames on the other site (`conflict`).
- */
 export interface LinkRefused {
   error: 'linked' | 'taken' | 'conflict';
   handle?: string;
@@ -51,7 +44,6 @@ export interface LinkRefused {
 
 const HANDLE_SUFFIX = 'abcdefghjkmnpqrstuvwxyz23456789';
 
-/** `Ana Lucía` → `ana-lucia.k7`: the name as a URL slug, a dot and a random suffix. */
 export function handleFromName(
   name: string,
   suffixLength = 2,

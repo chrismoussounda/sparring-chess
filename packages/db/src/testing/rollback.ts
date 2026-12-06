@@ -26,8 +26,8 @@ export async function applyMigrations(db: Db) {
 }
 
 /**
- * Runs a test against the real database inside a transaction that is always rolled back. CI runs
- * the tests before its migrate step, so the migrations are applied first.
+ * Runs a test against the database inside a transaction that is always rolled back. CI runs the
+ * tests before its migrate step, so the migrations are applied first.
  */
 export async function withRollback(test: (db: Db) => Promise<void>) {
   const { db, close } = createDb(testDatabaseUrl!, { max: 1 });

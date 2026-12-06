@@ -109,7 +109,6 @@ export interface WeaknessPositionRow extends PuzzleRow {
   nextDueAt: Date | null;
 }
 
-/** A profile weakness: `kind` and `key` as the profile stores them. */
 export interface WeaknessFilter {
   kind: string;
   key: string;
@@ -139,10 +138,6 @@ export interface GameRepo {
   detail(gameId: string): Promise<GameDetailRow | null>;
   /** Returns how many rows were new. */
   insertGames(rows: NewGame[]): Promise<number>;
-  /**
-   * Stores the game in place of a different one with the same id, as when a game cut off from the
-   * server was stored there and then finished on the device. Returns whether anything changed.
-   */
   replaceGame(row: NewGame): Promise<boolean>;
   profile(playerId: string): Promise<unknown>;
   /** The player's rating in their latest rated game, of this time class when they have one. */

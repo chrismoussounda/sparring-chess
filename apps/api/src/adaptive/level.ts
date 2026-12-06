@@ -11,7 +11,6 @@ export interface AdaptiveDeps {
   placements: Pick<PlacementRepo, 'last'>;
 }
 
-/** Before the first "Grows with me" game the level starts where the placement check put it. */
 const startLevel = async ({ placements }: AdaptiveDeps, playerId: string) => {
   const last = await placements.last(playerId);
   return newAdaptiveLevel((last?.result as PlacementResult | undefined)?.engineRating);
@@ -32,7 +31,6 @@ export async function recordResult(
   );
 }
 
-/** A level set by hand, or by a new placement check, starts a fresh run. */
 export const setLevel = (deps: AdaptiveDeps, playerId: string, rating: number) =>
   deps.repo.update(playerId, (current) => ({
     ...(current ?? newAdaptiveLevel()),

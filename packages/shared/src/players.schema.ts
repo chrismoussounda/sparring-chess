@@ -9,8 +9,7 @@ export const chessUsernameSchema = z
   .regex(/^[A-Za-z0-9_-]+$/)
   .transform((u) => u.toLowerCase());
 
-// Neither chess.com nor Lichess allows a dot in a username, so a Sparring handle never clashes
-// with an imported one.
+// chess.com and Lichess usernames have no dot, so a Sparring handle never clashes with one.
 export const playerHandleSchema = z
   .string()
   .trim()
@@ -38,6 +37,7 @@ export const updatePlayerSchema = z
   .refine((u) => u.lichessUsername !== undefined || u.level !== undefined);
 
 export const LINK_SOURCES = ['chesscom', 'lichess'] as const;
+export type LinkSource = (typeof LINK_SOURCES)[number];
 
 export const linkPlayerSchema = z.object({
   source: z.enum(LINK_SOURCES),

@@ -41,7 +41,6 @@ export const scoutGames = pgTable(
       .references(() => scoutedPlayers.id, { onDelete: 'cascade' }),
     externalId: text().notNull(),
     playedAt: timestamp({ withTimezone: true }).notNull(),
-    /** The scouted player's colour. */
     color: text({ enum: ['white', 'black'] }).notNull(),
     result: text({ enum: ['1-0', '0-1', '1/2-1/2'] }).notNull(),
     timeControl: text(),
@@ -67,14 +66,12 @@ export const scoutGames = pgTable(
   ],
 );
 
-/** The scouted player's opening tree: how often each move was played and how those games ended. */
 export const scoutPositions = pgTable(
   'scout_positions',
   {
     scoutId: uuid()
       .notNull()
       .references(() => scoutedPlayers.id, { onDelete: 'cascade' }),
-    /** The scouted player's colour in those games. */
     color: text({ enum: ['white', 'black'] }).notNull(),
     /** FEN without move counters, as in `game_positions`. */
     position: text().notNull(),

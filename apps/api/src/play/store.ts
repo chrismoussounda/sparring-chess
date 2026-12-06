@@ -1,6 +1,5 @@
 import type { PlaySession } from './session.js';
 
-/** The connection playing a game; evicted when another connection claims it. */
 export interface SessionOwner {
   evict(): void;
 }

@@ -206,8 +206,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
       },
       { replace: true },
     );
-    // A game resigned before the player moved has nothing to review. A game the device finished
-    // after losing the server may already be stored there, cut short.
+    // The server may already hold this game, cut short when the device lost the connection.
     const added = plies >= 2 ? await games.replaceGame(gameRow(player.id, record)) : false;
     if (added) await jobs.analyse(player.id);
     const response: OfflineGameResponse = { added };
