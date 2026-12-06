@@ -3,7 +3,10 @@ import type { Account, AccountProvider, AccountRepo, PlayerRepo, PlayerRow } fro
 /** Accounts in memory, for route tests; `owners` maps a claimed player to its account. */
 export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
   const accounts: Account[] = [];
-  const tokens = new Map<string, { accountId: string; kind: string; expiresAt: Date }>();
+  const tokens = new Map<
+    string,
+    { accountId: string; kind: string; expiresAt: Date; email?: string }
+  >();
   const owners = new Map<string, string>();
   const codes = new Map<string, { code: string; expiresAt: Date }>();
   const byId = (id: string) => accounts.find((a) => a.id === id) ?? null;
@@ -75,6 +78,24 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
         if (other.accountId === token.accountId && other.kind === kind) tokens.delete(hash);
       }
       return token.accountId;
+    },
+    async requestEmailChange(accountId, email, tokenHash, expiresAt) {
+      for (const [hash, token] of tokens) {
+        if (token.accountId === accountId && token.kind === 'email') tokens.delete(hash);
+      }
+      tokens.set(tokenHash, { accountId, kind: 'email', expiresAt, email: email.toLowerCase() });
+    },
+    async confirmEmailChange(tokenHash) {
+      const token = tokens.get(tokenHash);
+      if (token?.kind !== 'email' || !token.email) return null;
+      tokens.delete(tokenHash);
+      if (token.expiresAt <= new Date()) return null;
+      if (accounts.some((a) => a.email === token.email)) return 'taken';
+      Object.assign(byId(token.accountId)!, { email: token.email, emailVerifiedAt: new Date(0) });
+      for (const [hash, other] of tokens) {
+        if (other.accountId === token.accountId) tokens.delete(hash);
+      }
+      return { accountId: token.accountId, email: token.email };
     },
     async setVerificationCode(playerId, accountId, code, expiresAt) {
       codes.set(`${playerId}:${accountId}`, { code, expiresAt });

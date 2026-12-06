@@ -31,6 +31,12 @@ export const changePasswordSchema = z.object({
   password: passwordSchema,
 });
 
+export const changeEmailSchema = z.object({
+  email: emailSchema,
+  current: z.string().max(256).optional(),
+  language: languageSchema,
+});
+
 export const coachKeySchema = z.object({
   key: z
     .string()

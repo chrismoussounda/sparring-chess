@@ -27,7 +27,17 @@ export const RULES: Rule[] = [
   { method: 'POST', url: '/account/signup', limit: { max: 5, timeWindow: HOUR } },
   { method: 'POST', url: '/account/verify/resend', limit: { max: 5, timeWindow: HOUR } },
   { method: 'POST', url: '/account/reset/request', limit: { max: 5, timeWindow: HOUR } },
+  {
+    method: 'PUT',
+    url: '/account/email',
+    limit: { max: 5, timeWindow: HOUR, perAccount: true },
+  },
   { method: 'POST', url: '/account/verify', limit: { max: 10, timeWindow: 10 * MINUTE } },
+  {
+    method: 'POST',
+    url: '/account/email/confirm',
+    limit: { max: 10, timeWindow: 10 * MINUTE },
+  },
   { method: 'POST', url: '/account/reset', limit: { max: 10, timeWindow: 10 * MINUTE } },
   {
     method: 'PUT',
