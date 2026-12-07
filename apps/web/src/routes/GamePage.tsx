@@ -45,12 +45,10 @@ import { usePrefs } from '../prefs.js';
 import { markReviewed } from '../training/api.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
+import { isAnalysing } from '../games/status.js';
 
 const POLL_MS = 5000;
 const NO_DESTS = new Map<string, string[]>();
-
-const isAnalysing = (game: GameDetail) =>
-  game.analysisStatus === 'pending' || game.analysisStatus === 'running';
 
 export function GamePage() {
   const { t } = useTranslation();

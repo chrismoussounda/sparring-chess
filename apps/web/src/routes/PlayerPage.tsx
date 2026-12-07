@@ -22,11 +22,9 @@ import {
   PITFALL_SCAN_REFRESH_MS,
   syncPlayer,
 } from '../players/api.js';
+import { isBusy } from '../players/busy.js';
 
 const POLL_MS = 4000;
-
-const isBusy = (player: PlayerView) =>
-  player.games.pending > 0 || player.imports.some((i) => i.status === 'running');
 
 export function PlayerPage() {
   const { t } = useTranslation();

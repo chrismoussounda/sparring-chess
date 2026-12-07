@@ -467,6 +467,24 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     return response;
   });
 
+  app.get('/puzzles/:id', async (request, reply) => {
+    const params = idSchema.safeParse(request.params);
+    const lichessId = lichessIdSchema.safeParse(request.params);
+    const unknown = () => reply.code(404).send({ error: 'unknown puzzle' });
+    if (!params.success && !lichessId.success) return unknown();
+    const player = await owner(request, reply);
+    if (!player) return;
+    if (params.success) {
+      const mistake = await games.puzzle(player.id, params.data.id);
+      if (mistake) return puzzleView(mistake);
+      const chance = await chances.puzzle(player.id, params.data.id);
+      return chance ? chancePuzzleView(chance) : unknown();
+    }
+    const row =
+      lichess && lichessId.success && (await lichess.puzzle(player.id, lichessId.data.id));
+    return row ? lichessPuzzleView(row, (await puzzleRating(player.id)).rating) : unknown();
+  });
+
   app.post('/puzzles/:id/attempt', async (request, reply) => {
     const params = idSchema.safeParse(request.params);
     const lichessId = lichessIdSchema.safeParse(request.params);

@@ -1,0 +1,153 @@
+import type {
+  LessonPositionRow,
+  LessonProgressRow,
+  LessonRepo,
+  PlacementRepo,
+  PlacementRow,
+} from '@sparring/db';
+import {
+  gradeTry,
+  lessonById,
+  placementResultOf,
+  tryIndexes,
+  type LearnView,
+  type LessonAnswer,
+  type TryStep,
+} from '@sparring/shared';
+import { Chess } from 'chess.js';
+import Fastify from 'fastify';
+import { describe, expect, it } from 'vitest';
+import { hashToken, memoryPlayerRepo } from '../players/repo.js';
+import { learnRoutes } from './routes.js';
+
+const auth = { authorization: 'Bearer ana-token' };
+
+function memoryLessons(): LessonRepo & { positionRows: Map<string, LessonPositionRow> } {
+  const progress = new Map<string, LessonProgressRow>();
+  const positionRows = new Map<string, LessonPositionRow>();
+  return {
+    positionRows,
+    progress: async () => [...progress.values()],
+    positions: async (_, lessonId) =>
+      [...positionRows.entries()].filter(([k]) => k.startsWith(`${lessonId}:`)).map(([, v]) => v),
+    async record(_, lessonId, run) {
+      const old = progress.get(lessonId);
+      const row = {
+        lessonId,
+        best: Math.max(old?.best ?? 0, run.right),
+        attempts: (old?.attempts ?? 0) + 1,
+        passedAt: old?.passedAt ?? (run.passed ? new Date() : null),
+      };
+      progress.set(lessonId, row);
+      for (const { idx, ...review } of run.positions) {
+        const key = `${lessonId}:${idx}`;
+        const timesSeen = (positionRows.get(key)?.timesSeen ?? 0) + 1;
+        positionRows.set(key, { idx, ...review, timesSeen });
+      }
+      return row;
+    },
+  };
+}
+
+async function setup(placement: PlacementRow | null = null) {
+  const players = memoryPlayerRepo();
+  const ana = await players.createSparring('Ana', 'ana.k7');
+  await players.addToken(ana!.id, hashToken('ana-token'));
+  const repo = memoryLessons();
+  const placements: PlacementRepo = { last: async () => placement, save: async () => placement! };
+  const app = Fastify();
+  await app.register(learnRoutes, {
+    repo,
+    placements,
+    players,
+    now: () => new Date('2026-12-06T12:00:00Z'),
+  });
+  const view = async () => (await app.inject({ url: '/learn', headers: auth })).json<LearnView>();
+  const attempt = (id: string, answers: LessonAnswer[]) =>
+    app.inject({
+      method: 'POST',
+      url: `/learn/lessons/${id}/attempt`,
+      headers: auth,
+      payload: { answers, ms: 30_000 },
+    });
+  return { app, repo, view, attempt };
+}
+
+function answers(id: string, wrong = 0): LessonAnswer[] {
+  const lesson = lessonById(id)!;
+  return tryIndexes(lesson).map((idx, i) => {
+    const step = lesson.steps[idx] as TryStep;
+    const uci = new Chess(step.fen)
+      .moves({ verbose: true })
+      .map((m) => m.from + m.to + (m.promotion ?? ''))
+      .find((m) => (gradeTry(step, m).kind === 'right') === i >= wrong)!;
+    return { idx, uci, hints: 0 };
+  });
+}
+
+describe('learn routes', () => {
+  it('needs a player', async () => {
+    const { app } = await setup();
+    expect((await app.inject({ url: '/learn' })).statusCode).toBe(401);
+    const post = await app.inject({
+      method: 'POST',
+      url: '/learn/lessons/pin/attempt',
+      payload: { answers: [], ms: 0 },
+    });
+    expect(post.statusCode).toBe(401);
+  });
+
+  it('starts at the pieces without a placement, and at its unit with one', async () => {
+    const fresh = await (await setup()).view();
+    expect(fresh).toMatchObject({ startUnit: 'pieces', next: 'rook-and-bishop' });
+    expect(fresh.units.map((u) => u.status).slice(0, 2)).toEqual(['open', 'locked']);
+    expect(fresh.units[0]!.lessons[0]).toEqual({
+      id: 'rook-and-bishop',
+      kind: 'lesson',
+      status: 'open',
+      best: null,
+      total: 2,
+    });
+
+    const placed = await setup({
+      version: 1,
+      result: placementResultOf(4),
+      finishedAt: new Date('2026-12-06T10:00:00Z'),
+    });
+    const view = await placed.view();
+    expect(view).toMatchObject({ startUnit: 'mate-patterns', next: 'back-rank' });
+    expect(view.units.map((u) => u.status).slice(0, 4)).toEqual(['open', 'open', 'open', 'locked']);
+  });
+
+  it('opens the next unit when the drills pass, and keeps the best run', async () => {
+    const { view, attempt, repo } = await setup();
+    const failed = await attempt('pieces-drills', answers('pieces-drills', 2));
+    expect(failed.json()).toEqual({ right: 3, total: 5, passed: false, status: 'open' });
+    expect((await view()).units[1]!.status).toBe('locked');
+
+    const passed = await attempt('pieces-drills', answers('pieces-drills', 1));
+    expect(passed.json()).toEqual({ right: 4, total: 5, passed: true, status: 'passed' });
+    const after = await view();
+    expect(after.units[0]!.status).toBe('passed');
+    expect(after.units[1]!.status).toBe('open');
+    expect(after.next).toBe('check');
+    expect(after.units[0]!.lessons.at(-1)).toMatchObject({ best: 4, status: 'passed' });
+
+    const first = repo.positionRows.get('pieces-drills:0')!;
+    expect(first).toMatchObject({ timesSeen: 2, status: 'new' });
+    expect(repo.positionRows.get('pieces-drills:4')).toMatchObject({
+      timesSeen: 2,
+      status: 'improving',
+      timesFixed: 2,
+    });
+  });
+
+  it('refuses unknown, locked and broken attempts', async () => {
+    const { attempt } = await setup();
+    expect((await attempt('nope', [])).statusCode).toBe(404);
+    expect((await attempt('pin', answers('pin'))).statusCode).toBe(409);
+    expect((await attempt('pieces-drills', answers('pieces-drills').slice(1))).statusCode).toBe(
+      400,
+    );
+  });
+});

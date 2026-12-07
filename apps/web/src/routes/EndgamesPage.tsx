@@ -3,72 +3,37 @@ import {
   ENDGAME_LESSONS,
   endgameLesson,
   HOLD_MOVES,
-  isPromotionMove,
   legalDests,
   pickLanguage,
   sideOf,
-  tablebaseOutcome,
-  type EndgameAttemptResult,
   type EndgameLesson,
   type EndgameLessonView,
   type EndgamesView,
   type OwnEndgameView,
 } from '@sparring/shared';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Chess, type Square } from 'chess.js';
+import { Chess } from 'chess.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarButton } from '../components/ActionBar.js';
 import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
 import { BoardLayout } from '../components/BoardLayout.js';
-import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
+import { PromotionDialog } from '../components/board/PromotionDialog.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { StatusChip } from '../components/StatusChip.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
-import { fetchEndgames, probeTablebase, recordEndgameAttempt } from '../endgames/api.js';
-import {
-  attemptTime,
-  defenderMove,
-  hintFor,
-  judgeMove,
-  MAX_HINTS,
-  ownTask,
-  playUci,
-  retrySlot,
-  taskDone,
-  type EndgameTask,
-} from '../endgames/trainer.js';
+import { recordEndgameAttempt } from '../endgames/api.js';
+import { moveSan, ownTask, type EndgameTask } from '../endgames/trainer.js';
 import { useSan } from '../i18n/useSan.js';
-import { useDevice } from '../players/device.js';
-import { playSound } from '../sound.js';
-import { useMoveSound } from '../useMoveSound.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
+import { shortDate } from '../i18n/dates.js';
+import { useEndgames } from '../endgames/useEndgames.js';
+import { useEndgameTrainer, type EndgameRecord } from '../endgames/useEndgameTrainer.js';
 
-const REPLY_MS = 400;
 const OWN_SHOWN = 5;
-const clock = () => performance.now();
-
-/** The trainers keep this page mounted, so the list fetches again whenever it comes back. */
-function useEndgames(listShown: boolean) {
-  const device = useDevice();
-  const [view, setView] = useState<EndgamesView | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!device) return;
-    let active = true;
-    fetchEndgames().then(
-      (data) => active && setView(data),
-      () => active && setFailed(true),
-    );
-    return () => {
-      active = false;
-    };
-  }, [device, listShown]);
-  return { view, failed, signedIn: !!device };
-}
 
 export function EndgamesPage() {
   const { lesson, own } = useSearch({ from: '/endgames' });
@@ -91,10 +56,6 @@ function Loading() {
       <p className="text-sm text-muted">{t('endgames.loading')}</p>
     </main>
   );
-}
-
-function shortDate(iso: string, language: string) {
-  return new Date(iso).toLocaleDateString(language, { day: 'numeric', month: 'short' });
 }
 
 function EndgameList({
@@ -270,22 +231,6 @@ function OwnTrainer({ own }: { own: OwnEndgameView }) {
   );
 }
 
-const newRun = (id: number) => ({
-  id,
-  startedAt: clock(),
-  playerMoves: 0,
-  recorded: false,
-});
-
-type Phase = 'player' | 'judging' | 'reply' | 'wrong' | 'done' | 'error';
-
-interface Wrong {
-  before: string;
-  move: string;
-  result: 'draw' | 'loss';
-  best: string | null;
-}
-
 function Trainer({
   task,
   title,
@@ -300,193 +245,51 @@ function Trainer({
   goal: string;
   method?: string;
   inGame?: string;
-  record:
-    | ((attempt: {
-        success: boolean;
-        timeMs: number;
-        hints: number;
-      }) => Promise<EndgameAttemptResult>)
-    | null;
+  record: EndgameRecord | null;
   next?: { lesson: string };
 }) {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const san = useSan();
-  const player = sideOf(new Chess(task.fen).turn());
-  const [fen, setShownFen] = useState(task.fen);
-  const shown = useRef(task.fen);
-  const setFen = (next: string) => {
-    shown.current = next;
-    setShownFen(next);
-  };
-  const [lastMove, setLastMove] = useState<[string, string] | undefined>();
-  const [phase, setPhase] = useState<Phase>('player');
-  const [wrong, setWrong] = useState<Wrong | null>(null);
-  const [hintMove, setHintMove] = useState<string | null>(null);
-  const [hints, setHints] = useState(0);
-  const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
-  const [result, setResult] = useState<EndgameAttemptResult | null>(null);
-  const [recordFailed, setRecordFailed] = useState(false);
-  const [moved, setMoved] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const run = useRef(newRun(0));
-  const [retry] = useState(retrySlot);
-  const chess = new Chess(fen);
-  useMoveSound(fen);
-
-  useEffect(() => {
-    if (phase === 'wrong') playSound('wrong');
-    if (phase === 'done') playSound(failed ? 'notify' : 'right');
-  }, [phase, failed]);
-
-  useEffect(() => {
-    if (phase === 'player') void probeTablebase(fen).catch(() => undefined);
-  }, [phase, fen]);
-
-  const save = (success: boolean, hintCount: number) => {
-    const current = run.current;
-    if (current.recorded) return;
-    current.recorded = true;
-    if (!record) return;
-    const id = current.id;
-    record({
-      success,
-      timeMs: attemptTime(current.startedAt, clock()),
-      hints: Math.min(hintCount, MAX_HINTS),
-    }).then(
-      (answer) => run.current.id === id && setResult(answer),
-      () => run.current.id === id && setRecordFailed(true),
-    );
-  };
-
-  const reply = (after: string) => {
-    const id = run.current.id;
-    setPhase('reply');
-    const started = clock();
-    defenderMove(after, probeTablebase).then(
-      (best) => {
-        const wait = Math.max(0, REPLY_MS - (clock() - started));
-        setTimeout(() => {
-          if (run.current.id !== id) return;
-          const answered = best && playUci(after, best.uci);
-          if (!best || !answered) {
-            setPhase('done');
-            save(true, hints);
-            return;
-          }
-          setFen(answered);
-          setLastMove([best.uci.slice(0, 2), best.uci.slice(2, 4)]);
-          if (taskDone(task, answered, run.current.playerMoves)) {
-            setPhase('done');
-            save(true, hints);
-          } else setPhase('player');
-        }, wait);
-      },
-      () => {
-        if (run.current.id !== id) return;
-        retry.set(() => reply(after));
-        setPhase('error');
-      },
-    );
-  };
-
-  const play = (uci: string) => {
-    const before = fen;
-    const after = playUci(before, uci);
-    if (!after) return;
-    const id = run.current.id;
-    const moveSan = new Chess(before).move({
-      from: uci.slice(0, 2),
-      to: uci.slice(2, 4),
-      promotion: uci[4],
-    }).san;
-    setFen(after);
-    setLastMove([uci.slice(0, 2), uci.slice(2, 4)]);
-    setHintMove(null);
-    setMoved(true);
-    setPhase('judging');
-    probeTablebase(before).then(
-      (position) => {
-        if (run.current.id !== id) return;
-        const judged = judgeMove(task, position, uci);
-        if (!judged.keeps) {
-          setFailed(true);
-          setWrong({
-            before,
-            move: moveSan,
-            result: tablebaseOutcome(judged.category) === 'loss' ? 'loss' : 'draw',
-            best: judged.best?.san ?? null,
-          });
-          setPhase('wrong');
-          save(false, hints);
-          return;
-        }
-        run.current.playerMoves += 1;
-        if (taskDone(task, after, run.current.playerMoves)) {
-          setPhase('done');
-          save(true, hints);
-        } else reply(after);
-      },
-      () => {
-        if (run.current.id !== id) return;
-        setFen(before);
-        setLastMove(undefined);
-        retry.set(() => setPhase('player'));
-        setPhase('error');
-      },
-    );
-  };
-
-  const onMove = (from: string, to: string, promotion?: string) => {
-    if (phase !== 'player') return;
-    if (isPromotionMove(chess, from as Square, to as Square) && !promotion)
-      setPromotion({ from, to });
-    else play(from + to + (promotion ?? ''));
-  };
-
-  const takeBack = () => {
-    if (wrong) setFen(wrong.before);
-    setLastMove(undefined);
-    setWrong(null);
-    setPhase('player');
-  };
-
-  const restart = () => {
-    run.current = newRun(run.current.id + 1);
-    setFen(task.fen);
-    setLastMove(undefined);
-    setPhase('player');
-    setWrong(null);
-    setHintMove(null);
-    setHints(0);
-    setResult(null);
-    setRecordFailed(false);
-    setMoved(false);
-    setFailed(false);
-  };
-
-  const hint = () => {
-    const id = run.current.id;
-    const asked = fen;
-    const stillHere = () => run.current.id === id && shown.current === asked;
-    hintFor(asked, probeTablebase, stillHere).then(
-      (uci) => {
-        if (!uci) return;
-        setHintMove(uci);
-        setHints((n) => n + 1);
-      },
-      () => {
-        if (!stillHere()) return;
-        retry.set(() => setPhase('player'));
-        setPhase('error');
-      },
-    );
-  };
+  const {
+    fen,
+    chess,
+    player,
+    lastMove,
+    phase,
+    wrong,
+    hintMove,
+    guide,
+    canHint,
+    promotion,
+    cancelPromotion,
+    promote,
+    result,
+    recordFailed,
+    moved,
+    failed,
+    retry,
+    onMove,
+    takeBack,
+    restart,
+    hint,
+  } = useEndgameTrainer(task, record);
 
   const message = (() => {
     switch (phase) {
       case 'player':
-        if (hintMove) return t('endgames.hinted', { move: san(hintSan(fen, hintMove)) });
+        if (guide) {
+          const drift = t(
+            guide.drift === 'slip'
+              ? `endgames.guide.slip.${task.goal}`
+              : `endgames.guide.${guide.drift}`,
+            { move: san(guide.move) },
+          );
+          return guide.best
+            ? `${drift} ${t('endgames.guide.best', { move: san(guide.best.san) })}`
+            : drift;
+        }
+        if (hintMove) return t('endgames.hinted', { move: san(moveSan(fen, hintMove)) });
         return !moved ? goal : t('endgames.yourMove');
       case 'judging':
         return t('endgames.judging');
@@ -508,7 +311,7 @@ function Trainer({
 
   const spoken =
     phase === 'player'
-      ? hintMove
+      ? hintMove || guide
         ? message
         : moved
           ? null
@@ -525,7 +328,9 @@ function Trainer({
       ? 'border-danger/40 bg-danger/10'
       : phase === 'done'
         ? 'border-accent/50 bg-accent/10'
-        : 'border-line bg-surface';
+        : guide
+          ? 'border-warn-ink/40 bg-warn'
+          : 'border-line bg-surface';
 
   return (
     <BoardLayout
@@ -543,7 +348,7 @@ function Trainer({
               icon={BAR_ICONS.rematch}
               tone="primary"
               label={t('endgames.retry')}
-              onClick={() => retry.run()}
+              onClick={retry}
             />
           ) : phase === 'wrong' ? (
             <>
@@ -581,7 +386,7 @@ function Trainer({
               icon={BAR_ICONS.hint}
               label={t('endgames.bar.hint')}
               onClick={hint}
-              disabled={phase !== 'player' || hints >= MAX_HINTS || hintMove !== null}
+              disabled={phase !== 'player' || !canHint}
             />
           )}
         </>
@@ -594,34 +399,35 @@ function Trainer({
             turn={sideOf(chess.turn())}
             movable={phase === 'player' ? player : undefined}
             voiceCommands={{
-              hint: phase === 'player' && hints < MAX_HINTS && hintMove === null ? hint : undefined,
+              hint: phase === 'player' && canHint ? hint : undefined,
               takeback: phase === 'wrong' ? takeBack : undefined,
             }}
             dests={legalDests(chess)}
             lastMove={lastMove}
             check={chess.inCheck()}
             shapes={
-              hintMove
+              guide?.best
                 ? [
                     {
-                      orig: hintMove.slice(0, 2) as never,
-                      dest: hintMove.slice(2, 4) as never,
-                      brush: 'green',
+                      orig: guide.best.uci.slice(0, 2) as never,
+                      dest: guide.best.uci.slice(2, 4) as never,
+                      brush: 'blue',
                     },
                   ]
-                : []
+                : hintMove
+                  ? [
+                      {
+                        orig: hintMove.slice(0, 2) as never,
+                        dest: hintMove.slice(2, 4) as never,
+                        brush: 'green',
+                      },
+                    ]
+                  : []
             }
             onMove={onMove}
           />
           {promotion && (
-            <PromotionDialog
-              color={player}
-              onPick={(piece: PromotionPiece) => {
-                play(promotion.from + promotion.to + piece);
-                setPromotion(null);
-              }}
-              onCancel={() => setPromotion(null)}
-            />
+            <PromotionDialog color={player} onPick={promote} onCancel={cancelPromotion} />
           )}
         </>
       }
@@ -659,18 +465,14 @@ function Trainer({
         <button
           type="button"
           className={`${button} max-md:hidden`}
-          disabled={hints >= MAX_HINTS || hintMove !== null}
+          disabled={!canHint}
           onClick={hint}
         >
           {t('endgames.hint')}
         </button>
       )}
       {phase === 'error' && (
-        <button
-          type="button"
-          className={`${primaryButton} max-md:hidden`}
-          onClick={() => retry.run()}
-        >
+        <button type="button" className={`${primaryButton} max-md:hidden`} onClick={retry}>
           {t('endgames.retry')}
         </button>
       )}
@@ -698,8 +500,4 @@ function Trainer({
       </Link>
     </BoardLayout>
   );
-}
-
-function hintSan(fen: string, uci: string): string {
-  return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
 }

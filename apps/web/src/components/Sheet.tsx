@@ -1,8 +1,8 @@
 import { useId, useRef, type ReactNode } from 'react';
 import { Drawer } from 'vaul';
-import { useModalDialog } from './controls/useModalDialog';
+import { useModalDialog } from '../hooks/useModalDialog.js';
 import { heading } from './ui';
-import { useDesktop } from './useMedia';
+import { useDesktop } from '../hooks/useMedia.js';
 
 interface SheetProps {
   title: ReactNode;

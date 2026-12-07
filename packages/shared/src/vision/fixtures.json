@@ -1,0 +1,1133 @@
+{
+  "source": {
+    "positions": "Lichess puzzle database, https://database.lichess.org/lichess_db_puzzle.csv.zst (CC0), first 50 rows whose FEN has no checkers, fetched 2026-12-07",
+    "answers": "Stockfish 18: go perft 1 and d"
+  },
+  "positions": [
+    {
+      "puzzle": "00008",
+      "fen": "r6k/pp2r2p/4Rp1Q/3p4/8/1N1P2R1/PqP2bPP/7K b - - 0 24",
+      "checks": [
+        "b2a1",
+        "b2b1",
+        "b2c1"
+      ],
+      "attacked": [
+        "f6",
+        "e7",
+        "h7"
+      ]
+    },
+    {
+      "puzzle": "0000D",
+      "fen": "5rk1/1p3ppp/pq3b2/8/8/1P1Q1N2/P4PPP/3R2K1 w - - 2 27",
+      "checks": [
+        "d3h7"
+      ],
+      "attacked": [
+        "f2",
+        "b3"
+      ]
+    },
+    {
+      "puzzle": "0000H",
+      "fen": "r4rk1/pp3ppp/8/2bqp2b/3N4/P2Bn2P/1PPN1P2/R1BQ1RK1 w - - 1 15",
+      "checks": [
+        "d3h7"
+      ],
+      "attacked": [
+        "d1",
+        "f1",
+        "c2",
+        "a3",
+        "d4"
+      ]
+    },
+    {
+      "puzzle": "0008Q",
+      "fen": "8/4R3/1p2P3/p4r2/P6p/1P3Pk1/4K3/8 w - - 1 64",
+      "checks": [
+        "e7g7"
+      ],
+      "attacked": [
+        "f3"
+      ]
+    },
+    {
+      "puzzle": "0009B",
+      "fen": "r2qr1k1/b1p2ppp/pp4n1/P1P1p3/4P1n1/B2P2Pb/3NBP1P/RN1QR1K1 b - - 1 16",
+      "checks": [],
+      "attacked": [
+        "g4",
+        "b6"
+      ]
+    },
+    {
+      "puzzle": "000Pw",
+      "fen": "6k1/5p1p/4p3/4q3/3nN3/2Q3P1/PP3P1P/6K1 w - - 2 37",
+      "checks": [
+        "c3c8",
+        "e4f6"
+      ],
+      "attacked": [
+        "g3",
+        "e4"
+      ]
+    },
+    {
+      "puzzle": "000Sa",
+      "fen": "2Q2bk1/5p1p/p5p1/2p3P1/2r1B3/7P/qPQ2P2/2K4R b - - 0 32",
+      "checks": [
+        "a2a1",
+        "a2b1",
+        "a2b2",
+        "c4c2"
+      ],
+      "attacked": [
+        "c4",
+        "c5",
+        "a6",
+        "g6",
+        "f8"
+      ]
+    },
+    {
+      "puzzle": "000Vc",
+      "fen": "8/8/4k1p1/2KpP2p/5PP1/8/8/8 w - - 0 53",
+      "checks": [
+        "f4f5"
+      ],
+      "attacked": [
+        "g4"
+      ]
+    },
+    {
+      "puzzle": "000Zo",
+      "fen": "4r3/1k6/pp3r2/1b2P2p/3R1p2/P1R2P2/1P4PP/6K1 w - - 0 35",
+      "checks": [
+        "c3c7",
+        "d4d7"
+      ],
+      "attacked": [
+        "e5"
+      ]
+    },
+    {
+      "puzzle": "000aY",
+      "fen": "r4rk1/pp3ppp/2n1b3/q1pp2B1/8/P1Q2NP1/1PP1PP1P/2KR3R w - - 0 15",
+      "checks": [
+        "c3g7"
+      ],
+      "attacked": [
+        "a3",
+        "c3"
+      ]
+    },
+    {
+      "puzzle": "000c8",
+      "fen": "6k1/Bp3pp1/p3p3/3pPn1p/N4P1q/P2Q1R1P/1P4PK/2r5 w - - 0 28",
+      "checks": [],
+      "attacked": [
+        "h3",
+        "f4"
+      ]
+    },
+    {
+      "puzzle": "000h0",
+      "fen": "5rk1/p5p1/3bpr1p/1Pp4q/3pR3/1P1Q1N2/P4PPP/4R1K1 w - - 4 22",
+      "checks": [],
+      "attacked": [
+        "h2",
+        "f3"
+      ]
+    },
+    {
+      "puzzle": "000hf",
+      "fen": "r1bqk2r/pp1nbNp1/2p1p2p/8/2BP4/1PN3P1/P3QP1P/3R1RK1 b kq - 0 19",
+      "checks": [],
+      "attacked": [
+        "e6",
+        "h6",
+        "d8",
+        "h8"
+      ]
+    },
+    {
+      "puzzle": "000lC",
+      "fen": "3r3r/pQNk1ppp/1qnb1n2/1B6/8/8/PPP3PP/3R1R1K w - - 5 19",
+      "checks": [
+        "b5c6",
+        "b7c6",
+        "b7c8",
+        "c7a6",
+        "c7a8",
+        "c7d5",
+        "c7e6",
+        "c7e8",
+        "d1d6"
+      ],
+      "attacked": [
+        "b5",
+        "b7",
+        "c7"
+      ]
+    },
+    {
+      "puzzle": "000mr",
+      "fen": "5r1k/5rp1/p7/1b2B2p/1P1P1Pq1/2R1Q3/P3p1P1/2R3K1 w - - 0 41",
+      "checks": [
+        "e5g7"
+      ],
+      "attacked": [
+        "g2",
+        "f4"
+      ]
+    },
+    {
+      "puzzle": "000o3",
+      "fen": "8/2p1k3/6p1/1p1P1p2/1P3P2/3K2Pp/7P/8 b - - 1 43",
+      "checks": [],
+      "attacked": []
+    },
+    {
+      "puzzle": "000rO",
+      "fen": "3R4/8/K7/pB2b3/1p6/1P2k3/3p4/8 w - - 4 58",
+      "checks": [
+        "d8d3"
+      ],
+      "attacked": []
+    },
+    {
+      "puzzle": "000rZ",
+      "fen": "2kr1b1r/p1p2pp1/2pqb3/7p/3N2n1/2NPB3/PPP2PPP/R2Q1RK1 w - - 2 13",
+      "checks": [],
+      "attacked": [
+        "a2",
+        "f2",
+        "h2",
+        "e3",
+        "d4"
+      ]
+    },
+    {
+      "puzzle": "00143",
+      "fen": "r2q1rk1/5ppp/1np5/p1b5/2p1B3/P7/1P3PPP/R1BQ1RK1 b - - 1 17",
+      "checks": [
+        "c5f2"
+      ],
+      "attacked": [
+        "c6",
+        "h7",
+        "d8"
+      ]
+    },
+    {
+      "puzzle": "0017R",
+      "fen": "r2qk2r/pp2ppbp/1n1p2p1/3Pn3/2P5/2NBBP1P/PP3P2/R2QK2R b KQkq - 0 12",
+      "checks": [
+        "e5d3",
+        "e5f3"
+      ],
+      "attacked": [
+        "b6",
+        "g6"
+      ]
+    },
+    {
+      "puzzle": "0018S",
+      "fen": "2kr3r/pp3p2/4p2p/1N1p2p1/3Q4/1P1P4/2q2PPP/5RK1 b - - 1 20",
+      "checks": [
+        "c2f2"
+      ],
+      "attacked": [
+        "d5",
+        "a7",
+        "h8"
+      ]
+    },
+    {
+      "puzzle": "001Fg",
+      "fen": "2R2r1k/pQ4pp/5rp1/3B4/q2n4/7P/P4PP1/5RK1 w - - 3 30",
+      "checks": [
+        "b7g7",
+        "c8f8"
+      ],
+      "attacked": [
+        "a2",
+        "f2",
+        "c8"
+      ]
+    },
+    {
+      "puzzle": "001Hi",
+      "fen": "6k1/pp1r1pp1/1qp1p2p/4P2P/5Q2/1P4R1/P1Pr1PP1/R5K1 b - - 4 23",
+      "checks": [
+        "b6f2",
+        "d2d1"
+      ],
+      "attacked": [
+        "d2",
+        "h6",
+        "f7",
+        "g7"
+      ]
+    },
+    {
+      "puzzle": "001Oo",
+      "fen": "6k1/4p1bp/6p1/1p1pP3/1PpPp3/2P1P3/Q2B1KPP/3q4 b - - 2 23",
+      "checks": [
+        "d1d2",
+        "d1e1",
+        "d1e2",
+        "d1f1",
+        "d1f3",
+        "d1g1"
+      ],
+      "attacked": [
+        "c4"
+      ]
+    },
+    {
+      "puzzle": "001Wz",
+      "fen": "4r1k1/5ppp/r1p5/p1n1RP2/8/2P2N1P/2P3P1/3R2K1 b - - 0 21",
+      "checks": [],
+      "attacked": [
+        "c5",
+        "e8"
+      ]
+    },
+    {
+      "puzzle": "001XA",
+      "fen": "1qr2rk1/pb2bppp/8/8/2p1N3/P1Bn2P1/2Q2PBP/1R3RK1 b - - 3 23",
+      "checks": [],
+      "attacked": [
+        "d3",
+        "b7",
+        "g7"
+      ]
+    },
+    {
+      "puzzle": "001aK",
+      "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb1rN3/5K2 b - - 1 33",
+      "checks": [
+        "d2d1",
+        "f3h2",
+        "g3g2"
+      ],
+      "attacked": [
+        "b2",
+        "g3"
+      ]
+    },
+    {
+      "puzzle": "001cr",
+      "fen": "8/3B2pp/p5k1/2p3P1/1p1p1K2/8/1P6/8 b - - 0 38",
+      "checks": [],
+      "attacked": []
+    },
+    {
+      "puzzle": "001gi",
+      "fen": "r6r/1pNk1ppp/2np4/b3p3/4P1b1/N1Q5/P4PPP/R3KB1R w KQ - 3 18",
+      "checks": [],
+      "attacked": [
+        "c3",
+        "c7"
+      ]
+    },
+    {
+      "puzzle": "001h8",
+      "fen": "2r3k1/2r4p/4p1p1/1p1q1pP1/p1bP1P1Q/P6R/5B2/2R3K1 b - - 5 34",
+      "checks": [
+        "d5g2",
+        "d5h1"
+      ],
+      "attacked": [
+        "c4",
+        "h7"
+      ]
+    },
+    {
+      "puzzle": "001kG",
+      "fen": "rnbq3r/1p2bkpp/p4n2/8/2pNP3/2N5/PPP3PP/R1BQ1RK1 b - - 1 11",
+      "checks": [
+        "d8d4"
+      ],
+      "attacked": [
+        "f6"
+      ]
+    },
+    {
+      "puzzle": "001m3",
+      "fen": "7r/6k1/2b1pp2/8/P1N3p1/5nP1/4RP2/Q4K2 w - - 2 38",
+      "checks": [
+        "a1f6"
+      ],
+      "attacked": [
+        "a4"
+      ]
+    },
+    {
+      "puzzle": "001u3",
+      "fen": "2r3k1/p1q2pp1/Q3p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 b - - 3 33",
+      "checks": [
+        "a5e1",
+        "c7f4"
+      ],
+      "attacked": [
+        "c4",
+        "a5",
+        "e6",
+        "a7",
+        "c8"
+      ]
+    },
+    {
+      "puzzle": "001uD",
+      "fen": "6k1/1p3pp1/1p5p/2r1p3/2n5/r3PN2/2RnNPPP/2R3K1 b - - 1 32",
+      "checks": [
+        "d2f3"
+      ],
+      "attacked": [
+        "d2",
+        "c4",
+        "e5"
+      ]
+    },
+    {
+      "puzzle": "001w5",
+      "fen": "1rb2rk1/q5P1/4p2p/3p3p/3P1P2/2P5/2QK3P/3R2R1 b - - 0 29",
+      "checks": [
+        "a7d4"
+      ],
+      "attacked": [
+        "f8"
+      ]
+    },
+    {
+      "puzzle": "001wR",
+      "fen": "6nr/pp3p1p/k1p5/8/1QN5/2P1P3/4KPqP/8 b - - 5 26",
+      "checks": [
+        "g2f1",
+        "g2f2",
+        "g2f3",
+        "g2g4"
+      ],
+      "attacked": [
+        "b7"
+      ]
+    },
+    {
+      "puzzle": "001wr",
+      "fen": "r4rk1/p3ppbp/Pp1q1np1/3PpbB1/2B5/2N5/1PPQ1PPP/3RR1K1 w - - 4 18",
+      "checks": [],
+      "attacked": [
+        "c2",
+        "d5"
+      ]
+    },
+    {
+      "puzzle": "001xO",
+      "fen": "k1r1b3/p1r1nppp/1p1qpn2/2Np4/1P1P4/PQRBPN2/5PPP/2R3K1 w - - 0 19",
+      "checks": [
+        "b3d5"
+      ],
+      "attacked": [
+        "h2",
+        "c5"
+      ]
+    },
+    {
+      "puzzle": "002CP",
+      "fen": "r5k1/pp4pp/4p1q1/4p3/3n4/P5P1/1PP2Q1P/2KR1R2 w - - 4 24",
+      "checks": [
+        "f2f7",
+        "f2f8"
+      ],
+      "attacked": [
+        "c2",
+        "g3"
+      ]
+    },
+    {
+      "puzzle": "002Ds",
+      "fen": "8/1pp5/p2p4/P2Pk2p/1PP1p2P/2n1K2P/3N4/8 b - - 0 45",
+      "checks": [
+        "c3d1",
+        "c3d5"
+      ],
+      "attacked": [
+        "e4"
+      ]
+    },
+    {
+      "puzzle": "002GQ",
+      "fen": "5rk1/5ppp/4p3/4N3/8/1Pn5/5PPP/5RK1 w - - 0 28",
+      "checks": [],
+      "attacked": []
+    },
+    {
+      "puzzle": "002Hv",
+      "fen": "8/8/8/3N2p1/5b2/3p3P/5kP1/3K4 w - - 16 56",
+      "checks": [],
+      "attacked": [
+        "g2"
+      ]
+    },
+    {
+      "puzzle": "002IE",
+      "fen": "r3brk1/5pp1/p1nqpn1p/P2pN3/2pP4/2P1PN2/5PPP/RB1QK2R b KQ - 4 16",
+      "checks": [],
+      "attacked": [
+        "c4",
+        "c6",
+        "f7"
+      ]
+    },
+    {
+      "puzzle": "002KJ",
+      "fen": "r3kb1r/ppq2ppp/4pn2/2Ppn3/1P4bP/2P2N2/P3BPP1/RNBQ1RK1 b kq - 2 10",
+      "checks": [
+        "e5f3"
+      ],
+      "attacked": [
+        "d5",
+        "e5"
+      ]
+    },
+    {
+      "puzzle": "002LF",
+      "fen": "7r/p2q1pk1/1pp3p1/8/6P1/4Q3/PP1R1P1r/5KN1 b - - 0 38",
+      "checks": [
+        "d7d3",
+        "h2f2"
+      ],
+      "attacked": [
+        "b6",
+        "d7"
+      ]
+    },
+    {
+      "puzzle": "002LW",
+      "fen": "3r1rk1/1b1n1pp1/3p4/p4PPQ/4P3/3q1BN1/8/2R2RK1 b - - 1 28",
+      "checks": [
+        "d3d4",
+        "d3e3",
+        "d3f1"
+      ],
+      "attacked": [
+        "f7"
+      ]
+    },
+    {
+      "puzzle": "002O7",
+      "fen": "r3qrk1/2p2pp1/p2bpn1p/2ppNb2/3P1P2/1PP1P1B1/P2N2PP/R2Q1RK1 b - - 0 14",
+      "checks": [],
+      "attacked": [
+        "c5",
+        "f7"
+      ]
+    },
+    {
+      "puzzle": "002Tf",
+      "fen": "r3kbnr/ppp1qppp/2n5/3pP3/5B2/4PQ2/PPP2PPP/RN2KB1R w KQkq - 1 7",
+      "checks": [],
+      "attacked": [
+        "e5"
+      ]
+    },
+    {
+      "puzzle": "002VP",
+      "fen": "8/6p1/2B1bn2/6k1/3B4/6K1/4P3/8 b - - 4 44",
+      "checks": [
+        "f6e4",
+        "f6h5"
+      ],
+      "attacked": [
+        "f6"
+      ]
+    },
+    {
+      "puzzle": "002X3",
+      "fen": "6k1/2q2p1p/4pPp1/4P3/p1pP1P2/RrP5/6QP/4B1K1 b - - 0 33",
+      "checks": [],
+      "attacked": [
+        "b3",
+        "a4",
+        "g6"
+      ]
+    }
+  ],
+  "riderMoves": [
+    {
+      "piece": "b",
+      "from": "a7",
+      "blockers": [
+        "a3",
+        "b2",
+        "d5",
+        "g3"
+      ],
+      "fen": "8/B7/7K/k2p4/8/p5p1/1p6/8 w - - 0 1",
+      "moves": [
+        "b6",
+        "b8",
+        "c5",
+        "d4",
+        "e3",
+        "f2",
+        "g1"
+      ]
+    },
+    {
+      "piece": "b",
+      "from": "e4",
+      "blockers": [
+        "c6",
+        "d4",
+        "g6"
+      ],
+      "fen": "5K2/8/2p3p1/8/3pB3/8/8/2k5 w - - 0 1",
+      "moves": [
+        "b1",
+        "c2",
+        "c6",
+        "d3",
+        "d5",
+        "f3",
+        "f5",
+        "g2",
+        "g6",
+        "h1"
+      ]
+    },
+    {
+      "piece": "b",
+      "from": "d5",
+      "blockers": [
+        "d2",
+        "e4",
+        "f6",
+        "h7"
+      ],
+      "fen": "5k2/7p/5p2/3B4/4p3/K7/3p4/8 w - - 0 1",
+      "moves": [
+        "a2",
+        "a8",
+        "b3",
+        "b7",
+        "c4",
+        "c6",
+        "e4",
+        "e6",
+        "f7",
+        "g8"
+      ]
+    },
+    {
+      "piece": "b",
+      "from": "e5",
+      "blockers": [
+        "b3",
+        "c2",
+        "e2"
+      ],
+      "fen": "8/4K3/8/4B3/8/1p6/2p1p3/7k w - - 0 1",
+      "moves": [
+        "a1",
+        "b2",
+        "b8",
+        "c3",
+        "c7",
+        "d4",
+        "d6",
+        "f4",
+        "f6",
+        "g3",
+        "g7",
+        "h2",
+        "h8"
+      ]
+    },
+    {
+      "piece": "b",
+      "from": "g1",
+      "blockers": [
+        "d7",
+        "e3",
+        "e5"
+      ],
+      "fen": "8/k2p4/8/4p3/8/4p1K1/8/6B1 w - - 0 1",
+      "moves": [
+        "e3",
+        "f2",
+        "h2"
+      ]
+    },
+    {
+      "piece": "b",
+      "from": "b1",
+      "blockers": [],
+      "fen": "8/8/8/K7/8/8/8/1B5k w - - 0 1",
+      "moves": [
+        "a2",
+        "c2",
+        "d3",
+        "e4",
+        "f5",
+        "g6",
+        "h7"
+      ]
+    },
+    {
+      "piece": "b",
+      "from": "f3",
+      "blockers": [
+        "c7",
+        "d5",
+        "f4"
+      ],
+      "fen": "8/2p4K/8/1k1p4/5p2/5B2/8/8 w - - 0 1",
+      "moves": [
+        "d1",
+        "d5",
+        "e2",
+        "e4",
+        "g2",
+        "g4",
+        "h1",
+        "h5"
+      ]
+    },
+    {
+      "piece": "b",
+      "from": "b4",
+      "blockers": [
+        "g5",
+        "h7"
+      ],
+      "fen": "2K5/7p/8/6p1/1B6/8/k7/8 w - - 0 1",
+      "moves": [
+        "a3",
+        "a5",
+        "c3",
+        "c5",
+        "d2",
+        "d6",
+        "e1",
+        "e7",
+        "f8"
+      ]
+    },
+    {
+      "piece": "b",
+      "from": "c5",
+      "blockers": [],
+      "fen": "3K4/8/8/2B5/8/8/1k6/8 w - - 0 1",
+      "moves": [
+        "a3",
+        "a7",
+        "b4",
+        "b6",
+        "d4",
+        "d6",
+        "e3",
+        "e7",
+        "f2",
+        "f8",
+        "g1"
+      ]
+    },
+    {
+      "piece": "b",
+      "from": "c6",
+      "blockers": [
+        "d2",
+        "d5",
+        "g6"
+      ],
+      "fen": "7K/8/k1B3p1/3p4/8/8/3p4/8 w - - 0 1",
+      "moves": [
+        "a4",
+        "a8",
+        "b5",
+        "b7",
+        "d5",
+        "d7",
+        "e8"
+      ]
+    },
+    {
+      "piece": "r",
+      "from": "a8",
+      "blockers": [],
+      "fen": "R7/8/3k4/7K/8/8/8/8 w - - 0 1",
+      "moves": [
+        "a1",
+        "a2",
+        "a3",
+        "a4",
+        "a5",
+        "a6",
+        "a7",
+        "b8",
+        "c8",
+        "d8",
+        "e8",
+        "f8",
+        "g8",
+        "h8"
+      ]
+    },
+    {
+      "piece": "r",
+      "from": "b7",
+      "blockers": [
+        "d5",
+        "f7"
+      ],
+      "fen": "8/1R3p2/8/3p4/8/5K2/8/6k1 w - - 0 1",
+      "moves": [
+        "a7",
+        "b1",
+        "b2",
+        "b3",
+        "b4",
+        "b5",
+        "b6",
+        "b8",
+        "c7",
+        "d7",
+        "e7",
+        "f7"
+      ]
+    },
+    {
+      "piece": "r",
+      "from": "g8",
+      "blockers": [
+        "d3"
+      ],
+      "fen": "6R1/8/2k5/8/K7/3p4/8/8 w - - 0 1",
+      "moves": [
+        "a8",
+        "b8",
+        "c8",
+        "d8",
+        "e8",
+        "f8",
+        "g1",
+        "g2",
+        "g3",
+        "g4",
+        "g5",
+        "g6",
+        "g7",
+        "h8"
+      ]
+    },
+    {
+      "piece": "r",
+      "from": "e8",
+      "blockers": [
+        "e4",
+        "f7",
+        "h3"
+      ],
+      "fen": "4R3/5p2/7k/8/4p3/7p/3K4/8 w - - 0 1",
+      "moves": [
+        "a8",
+        "b8",
+        "c8",
+        "d8",
+        "e4",
+        "e5",
+        "e6",
+        "e7",
+        "f8",
+        "g8",
+        "h8"
+      ]
+    },
+    {
+      "piece": "r",
+      "from": "b7",
+      "blockers": [],
+      "fen": "8/1R6/8/8/2k5/8/3K4/8 w - - 0 1",
+      "moves": [
+        "a7",
+        "b1",
+        "b2",
+        "b3",
+        "b4",
+        "b5",
+        "b6",
+        "b8",
+        "c7",
+        "d7",
+        "e7",
+        "f7",
+        "g7",
+        "h7"
+      ]
+    },
+    {
+      "piece": "r",
+      "from": "g6",
+      "blockers": [
+        "c7"
+      ],
+      "fen": "8/2p5/6R1/8/8/2k4K/8/8 w - - 0 1",
+      "moves": [
+        "a6",
+        "b6",
+        "c6",
+        "d6",
+        "e6",
+        "f6",
+        "g1",
+        "g2",
+        "g3",
+        "g4",
+        "g5",
+        "g7",
+        "g8",
+        "h6"
+      ]
+    },
+    {
+      "piece": "r",
+      "from": "e1",
+      "blockers": [],
+      "fen": "8/8/8/7K/3k4/8/8/4R3 w - - 0 1",
+      "moves": [
+        "a1",
+        "b1",
+        "c1",
+        "d1",
+        "e2",
+        "e3",
+        "e4",
+        "e5",
+        "e6",
+        "e7",
+        "e8",
+        "f1",
+        "g1",
+        "h1"
+      ]
+    },
+    {
+      "piece": "r",
+      "from": "c1",
+      "blockers": [
+        "d2"
+      ],
+      "fen": "8/6k1/8/8/8/8/K2p4/2R5 w - - 0 1",
+      "moves": [
+        "a1",
+        "b1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "d1",
+        "e1",
+        "f1",
+        "g1",
+        "h1"
+      ]
+    },
+    {
+      "piece": "r",
+      "from": "b5",
+      "blockers": [
+        "b7",
+        "d7",
+        "g2"
+      ],
+      "fen": "8/1p1p1k2/7K/1R6/8/8/6p1/8 w - - 0 1",
+      "moves": [
+        "a5",
+        "b1",
+        "b2",
+        "b3",
+        "b4",
+        "b6",
+        "b7",
+        "c5",
+        "d5",
+        "e5",
+        "f5",
+        "g5",
+        "h5"
+      ]
+    },
+    {
+      "piece": "r",
+      "from": "g4",
+      "blockers": [
+        "c5",
+        "d6"
+      ],
+      "fen": "8/8/3p4/2p5/6R1/3K4/8/k7 w - - 0 1",
+      "moves": [
+        "a4",
+        "b4",
+        "c4",
+        "d4",
+        "e4",
+        "f4",
+        "g1",
+        "g2",
+        "g3",
+        "g5",
+        "g6",
+        "g7",
+        "g8",
+        "h4"
+      ]
+    }
+  ],
+  "capture": [
+    {
+      "piece": "n",
+      "from": "e6",
+      "pawns": [
+        "a5",
+        "e4",
+        "h5"
+      ],
+      "fen": "k5K1/8/4N3/p6p/4p3/8/8/8 w - - 0 1",
+      "fewest": 7
+    },
+    {
+      "piece": "n",
+      "from": "f6",
+      "pawns": [
+        "b4",
+        "b7",
+        "g6",
+        "h4"
+      ],
+      "fen": "5k2/1p6/5Np1/8/1p5p/8/8/2K5 w - - 0 1",
+      "fewest": 9
+    },
+    {
+      "piece": "n",
+      "from": "b5",
+      "pawns": [
+        "c5",
+        "d3",
+        "d6",
+        "g5"
+      ],
+      "fen": "8/8/3p4/1Np3p1/8/3p4/6K1/2k5 w - - 0 1",
+      "fewest": 6
+    },
+    {
+      "piece": "n",
+      "from": "h8",
+      "pawns": [
+        "g4",
+        "g6",
+        "h2"
+      ],
+      "fen": "7N/8/3k2p1/8/6p1/8/7p/3K4 w - - 0 1",
+      "fewest": 4
+    },
+    {
+      "piece": "b",
+      "from": "e1",
+      "pawns": [
+        "a5",
+        "d6",
+        "g5"
+      ],
+      "fen": "2k5/6K1/3p4/p5p1/8/8/8/4B3 w - - 0 1",
+      "fewest": 5
+    },
+    {
+      "piece": "b",
+      "from": "h6",
+      "pawns": [
+        "b4",
+        "d2",
+        "e7",
+        "h2"
+      ],
+      "fen": "2K5/4p3/7B/8/1p5k/8/3p3p/8 w - - 0 1",
+      "fewest": 5
+    },
+    {
+      "piece": "b",
+      "from": "a1",
+      "pawns": [
+        "d2",
+        "f6",
+        "g5",
+        "h4"
+      ],
+      "fen": "8/1K6/5p2/1k4p1/7p/8/3p4/B7 w - - 0 1",
+      "fewest": 5
+    },
+    {
+      "piece": "b",
+      "from": "c6",
+      "pawns": [
+        "b4",
+        "d2",
+        "h6"
+      ],
+      "fen": "8/8/2B4p/5k2/1p6/8/K2p4/8 w - - 0 1",
+      "fewest": null
+    },
+    {
+      "piece": "r",
+      "from": "g4",
+      "pawns": [
+        "f4",
+        "f5",
+        "h2"
+      ],
+      "fen": "8/8/K7/2k2p2/5pR1/8/7p/8 w - - 0 1",
+      "fewest": 4
+    },
+    {
+      "piece": "r",
+      "from": "h5",
+      "pawns": [
+        "a7",
+        "f2",
+        "f3"
+      ],
+      "fen": "4K3/p1k5/8/7R/8/5p2/5p2/8 w - - 0 1",
+      "fewest": 5
+    },
+    {
+      "piece": "r",
+      "from": "b4",
+      "pawns": [
+        "d5",
+        "e3",
+        "g3",
+        "h7"
+      ],
+      "fen": "8/7p/8/3p4/1R6/4p1p1/8/2K4k w - - 0 1",
+      "fewest": 7
+    },
+    {
+      "piece": "r",
+      "from": "b4",
+      "pawns": [
+        "b7",
+        "e3",
+        "h7"
+      ],
+      "fen": "8/1p5p/8/5K2/1R6/4p3/2k5/8 w - - 0 1",
+      "fewest": 4
+    }
+  ]
+}

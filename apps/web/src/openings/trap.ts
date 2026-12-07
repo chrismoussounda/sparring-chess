@@ -1,5 +1,6 @@
 import { sameMove, trapMoves, type OpeningTrap, type RepertoireColor } from '@sparring/shared';
 import { Chess } from 'chess.js';
+import { walkLine } from './tree.js';
 
 export type TrapSide = 'set' | 'avoid';
 export type TrapOutcome = 'playing' | 'fell' | 'avoided' | 'done';
@@ -57,3 +58,11 @@ export function playerMove(
 /** "Try another move" starts where the trap is decided; this colour plays, the engine answers. */
 export const triedColor = (trap: OpeningTrap): RepertoireColor =>
   trap.errorPly % 2 === 0 ? 'white' : 'black';
+
+export function sanAt(moves: readonly string[], ply: number) {
+  const { chess } = walkLine(moves.slice(0, ply));
+  const uci = moves[ply];
+  return uci
+    ? chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san
+    : '';
+}

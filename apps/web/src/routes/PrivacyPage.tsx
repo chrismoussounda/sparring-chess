@@ -7,7 +7,7 @@ import { card, dangerButton, heading } from '../components/ui.js';
 import { deletePlayer } from '../players/api.js';
 import { setDevice, useDevice } from '../players/device.js';
 import { forgetPlan } from '../training/usePlan.js';
-import { useConfirm } from '../components/controls/useConfirm.js';
+import { useConfirm } from '../account/useConfirm.js';
 
 const ISSUES_URL = 'https://github.com/chrismoussounda/sparring-chess/issues';
 const SECTIONS = ['stored', 'browser', 'others'] as const;

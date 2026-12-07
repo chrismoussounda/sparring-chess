@@ -14,6 +14,11 @@ import {
   positionKey,
   replyShares,
   reviewCard,
+  BEGINNER_STARTERS,
+  starterById,
+  starterGrowth,
+  starterMoves,
+  starterRequestSchema,
   pgnMoves,
   repertoireColorParamsSchema,
   repertoireCoverage,
@@ -143,6 +148,46 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     moves: await repo.moves(playerId, color),
   });
 
+  /** Adds moves the repertoire lacks; an own move where it already plays another is a conflict. */
+  async function merge(
+    playerId: string,
+    color: RepertoireColor,
+    moves: readonly RepertoireMove[],
+  ): Promise<RepertoireImportResponse> {
+    const current = await repo.moves(playerId, color);
+    const known = new Set(current.map(keyOf));
+    const ownAt = new Map(current.filter((m) => m.own).map((m) => [m.position, m.uci]));
+    const add: RepertoireMove[] = [];
+    let conflicts = 0;
+    for (const move of moves) {
+      if (known.has(keyOf(move))) continue;
+      if (move.own) {
+        if (ownAt.has(move.position)) {
+          conflicts += 1;
+          continue;
+        }
+        ownAt.set(move.position, move.uci);
+      }
+      add.push(move);
+    }
+    return { added: await change(playerId, color, current, [], add), conflicts };
+  }
+
+  /** Grows a new player's beginner starters whose drilled moves all passed; the deepest step reached. */
+  async function grow(playerId: string, color: RepertoireColor): Promise<number | null> {
+    if ((await deps.players.findById(playerId))?.level !== 'new') return null;
+    let grown: number | null = null;
+    for (const id of BEGINNER_STARTERS[color]) {
+      const starter = starterById(id)!;
+      const next = starterGrowth(starter, await cardMoves(playerId, color));
+      if (next === null) continue;
+      // A move the player already answers differently never merges, so the step is never reached.
+      const { added } = await merge(playerId, color, starterMoves(starter, next));
+      if (added > 0) grown = Math.max(grown ?? 0, next);
+    }
+    return grown;
+  }
+
   app.get('/repertoire/due', async (request, reply) => {
     const playerId = await editorOf(deps.players, request);
     if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
@@ -244,7 +289,12 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       hints: result === 'hinted' ? 1 : 0,
       timeMs,
     });
-    const answer: DrillAnswerResponse = { card };
+    // The answer is saved: a failed growth is tried again on the next drill, not reported as an error.
+    const grown = await grow(who.playerId, who.color).catch((err: unknown) => {
+      request.log.error({ err }, 'starter growth failed');
+      return null;
+    });
+    const answer: DrillAnswerResponse = { card, grown };
     return answer;
   });
 
@@ -298,25 +348,18 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     if (!who) return;
     const body = repertoireImportSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid PGN' });
-    const current = await repo.moves(who.playerId, who.color);
-    const known = new Set(current.map(keyOf));
-    const ownAt = new Map(current.filter((m) => m.own).map((m) => [m.position, m.uci]));
-    const add: RepertoireMove[] = [];
-    let conflicts = 0;
-    for (const move of pgnMoves(who.color, body.data.pgn)) {
-      if (known.has(keyOf(move))) continue;
-      if (move.own) {
-        if (ownAt.has(move.position)) {
-          conflicts += 1;
-          continue;
-        }
-        ownAt.set(move.position, move.uci);
-      }
-      add.push(move);
+    return merge(who.playerId, who.color, pgnMoves(who.color, body.data.pgn));
+  });
+
+  app.post('/repertoire/:color/starter', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const body = starterRequestSchema.safeParse(request.body);
+    const starter = body.success ? starterById(body.data.key) : undefined;
+    if (!body.success || starter?.color !== who.color) {
+      return reply.code(400).send({ error: 'invalid starter' });
     }
-    const added = await change(who.playerId, who.color, current, [], add);
-    const result: RepertoireImportResponse = { added, conflicts };
-    return result;
+    return merge(who.playerId, who.color, starterMoves(starter, body.data.depth));
   });
 
   app.get('/repertoire/:color/coverage', async (request, reply) => {

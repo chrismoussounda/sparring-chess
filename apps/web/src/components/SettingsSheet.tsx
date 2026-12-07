@@ -27,7 +27,7 @@ import {
   type BoardTheme,
   type PieceSet,
 } from '../themes.js';
-import { hapticsSupported, playSound, SOUND_SETS, soundSet } from '../sound.js';
+import { hapticsSupported, playSample, playSound, SOUND_SETS, soundSet } from '../sound.js';
 import { setStreakRule, usePlan } from '../training/usePlan.js';
 import { BLINDFOLDS, effectiveBlindfold } from '../voice/blindfold.js';
 import { recognitionCtor } from '../voice/recognition.js';
@@ -112,15 +112,6 @@ function Volume({
   );
 }
 
-/** A slider sends a change per step: one sample per pause, not a burst of them. */
-let lastSample = 0;
-function sample() {
-  const now = Date.now();
-  if (now - lastSample < 150) return;
-  lastSample = now;
-  playSound('move', false);
-}
-
 function SoundSection() {
   const { t } = useTranslation();
   const prefs = usePrefs();
@@ -153,7 +144,7 @@ function SoundSection() {
             value={prefs.soundVolume}
             onChange={(soundVolume) => {
               setPrefs({ soundVolume });
-              sample();
+              playSample();
             }}
           />
         </>

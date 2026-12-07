@@ -45,7 +45,8 @@
     "doors": {
       "chesscom": "Je joue sur chess.com",
       "new": "Je débute aux échecs"
-    }
+    },
+    "learn": "Leçons"
   },
   "server": {
     "status": "Serveur : {{status}}",
@@ -1389,7 +1390,8 @@
       "revenge": "Joue une partie qui ramène une de tes erreurs",
       "game": "Joue une partie contre le robot, avec des occasions à saisir",
       "gameTheme": "Joue une partie contre le robot et guette les occasions ({{theme}})",
-      "review": "Revois ta partie contre {{opponent}} ({{date}})"
+      "review": "Revois ta partie contre {{opponent}} ({{date}})",
+      "firstOpenings": "Charge tes premières ouvertures"
     }
   },
   "streak": {
@@ -1578,6 +1580,16 @@
       "takeBack": "Reprendre",
       "again": "Rejouer",
       "next": "Suivante"
+    },
+    "guide": {
+      "stalemate": "Attention : après {{move}}, le roi n’a plus aucun coup et n’est pas en échec. C’est le pat, donc seulement la nulle.",
+      "caught": "Après {{move}}, le roi seul arrive à temps devant ton pion et l’arrête.",
+      "slip": {
+        "win": "Avec {{move}}, le gain t’échappe : même en jouant au mieux, tu ne peux plus gagner.",
+        "draw": "{{move}} perd : en jouant au mieux, l’autre camp gagne maintenant."
+      },
+      "slower": "{{move}} gagne encore, mais le mat s’éloigne beaucoup.",
+      "best": "Coup repris : essaie plutôt {{move}}, la flèche bleue."
     }
   },
   "voice": {
@@ -1883,7 +1895,9 @@
     "openings": "Ouvertures",
     "endgames": "Finales",
     "overview": "Vue d’ensemble",
-    "myGames": "Mes parties"
+    "myGames": "Mes parties",
+    "learn": "Apprendre",
+    "review": "Révisions"
   },
   "dialog": {
     "cancel": "Annuler",
@@ -1975,11 +1989,227 @@
       "mate-patterns": "Les mats types",
       "hanging": "Les pièces en prise",
       "forks": "Les fourchettes",
-      "pins": "Les clouages"
+      "pins": "Les clouages",
+      "skewers": "Les enfilades",
+      "endgames": "Les premières finales",
+      "openings": "Bien commencer la partie"
     },
     "changeLater": "Tu peux tout changer dans les réglages, ou refaire le test.",
     "continue": "Continuer",
     "retake": "Refaire le test de niveau",
     "seeResult": "Voir mon résultat"
+  },
+  "learn": {
+    "title": "Apprendre",
+    "intro": "De courtes leçons, de la marche des pièces à tes premières tactiques. Chaque unité se termine par des exercices : réussis-les pour ouvrir l’unité suivante.",
+    "noPlayer": "Crée d’abord ton joueur sur la page d’accueil : tes progrès dans les leçons y sont enregistrés.",
+    "home": "Aller à l’accueil",
+    "loading": "Chargement des leçons…",
+    "loadFailed": "Impossible de charger les leçons. Vérifie ta connexion et réessaie.",
+    "upNext": "À suivre",
+    "start": "Commencer",
+    "allDone": "Tu as réussi toutes les unités. Reviens sur n’importe quelle leçon pour t’exercer encore.",
+    "path": "Ton parcours",
+    "unitNumber": "Unité {{number}}",
+    "unitProgress": "{{passed}} sur {{total}} réussies",
+    "locked": "Réussis les exercices de l’unité précédente pour ouvrir celle-ci.",
+    "lessonLocked": "Cette leçon s’ouvrira quand tu auras réussi les exercices de l’unité précédente.",
+    "notFound": "Cette leçon n’existe pas.",
+    "back": "Toutes les leçons",
+    "drills": "Exercices",
+    "drillsNote": "Un seul essai par position. Il faut tout réussir sauf une pour valider.",
+    "best": "Record {{right}}/{{total}}",
+    "status": {
+      "locked": "Fermée",
+      "open": "Ouverte",
+      "passed": "Réussie"
+    },
+    "step": "Étape {{current}} sur {{total}}",
+    "toMove": {
+      "white": "Les Blancs jouent",
+      "black": "Les Noirs jouent"
+    },
+    "goals": {
+      "moves": "Trouve le meilleur coup.",
+      "check": "Fais échec.",
+      "mate": "Fais échec et mat en un coup.",
+      "safe": "Joue un coup qui ne laisse aucune de tes pièces en prise."
+    },
+    "feedback": {
+      "right": "Bravo !",
+      "rightHinted": "C’est juste, mais dans les exercices, une réponse trouvée avec l’indice ne compte pas.",
+      "illegal": "Ce coup n’est pas permis ici.",
+      "no-check": "Ce coup ne fait pas échec.",
+      "not-mate": "C’est échec, mais le roi peut encore s’échapper.",
+      "wrong": "Ce n’est pas le coup ici.",
+      "hangs": "Ta pièce en {{square}} peut alors être prise."
+    },
+    "tryAgain": "Essaie un autre coup.",
+    "answerShown": "La flèche verte montre la solution.",
+    "hintCircle": "C’est la pièce entourée qu’il faut jouer.",
+    "hint": "Indice",
+    "showAnswer": "Voir la solution",
+    "bar": {
+      "answer": "Solution",
+      "back": "Leçons"
+    },
+    "next": "Suivant",
+    "finish": "Terminer",
+    "again": "Recommencer",
+    "nextLesson": "Leçon suivante",
+    "lichess": "Exercice {{id}} de la base de Lichess",
+    "result": {
+      "title": "Leçon terminée",
+      "score": "{{right}} bonnes réponses sur {{total}}",
+      "lessonDone": "Leçon terminée. Les exercices de cette unité t’attendent quand tu veux.",
+      "passed": "Exercices réussis !",
+      "passedNext": "L’unité suivante est ouverte.",
+      "failed": "Pas encore validé : il faut {{need}} bonnes réponses. Retente ta chance.",
+      "saving": "Enregistrement du résultat…",
+      "saveFailed": "Impossible d’enregistrer ton résultat.",
+      "retry": "Réessayer"
+    },
+    "reviewCount_one": "{{count}} position à revoir",
+    "reviewCount_other": "{{count}} positions à revoir",
+    "starters": {
+      "row": "Tes premières ouvertures",
+      "text": "L’idée, puis les coups"
+    }
+  },
+  "reviewQueue": {
+    "title": "Révisions",
+    "loading": "Chargement de tes révisions…",
+    "loadFailed": "Impossible de charger tes révisions. Vérifie ta connexion et réessaie.",
+    "noPlayer": "Crée d’abord ton joueur sur la page d’accueil : les positions à revoir viennent de tes leçons, de tes parties et de tes entraînements.",
+    "progress": "{{current}} sur {{total}}",
+    "source": {
+      "lesson": "Leçon",
+      "mistake": "Ton erreur",
+      "chance": "Occasion manquée",
+      "lichess": "Exercice Lichess",
+      "endgame": "Finale",
+      "opening": "Ouverture"
+    },
+    "elsewhere": {
+      "lesson": "Cette position se travaille dans sa leçon.",
+      "endgameLesson": "Cette finale se travaille avec les leçons de finales.",
+      "ownEndgame": "Cette finale tirée d’une de tes parties se travaille dans l’entraîneur de finales.",
+      "opening": "Ce coup de ton répertoire se travaille dans l’entraînement des ouvertures."
+    },
+    "missing": "Impossible de charger cet exercice. Passe-le pour l’instant.",
+    "open": "Ouvrir",
+    "skip": "Passer",
+    "empty": "Rien à revoir pour l’instant. Reviens plus tard, ou continue les leçons.",
+    "done": "Tu as revu toutes les positions prévues pour l’instant.",
+    "again": "Voir s’il en reste",
+    "learn": "Aller aux leçons"
+  },
+  "vision": {
+    "title": "Vision de l’échiquier",
+    "intro": "De courts jeux chronométrés pour lire l’échiquier plus vite. Chacun dure 30 ou 60 secondes : réussis le plus de manches possible.",
+    "noPlayer": "Crée d’abord ton joueur sur la page d’accueil : tes records y sont enregistrés.",
+    "loading": "Chargement de tes scores…",
+    "loadFailed": "Impossible de charger tes scores. Vérifie ta connexion et réessaie.",
+    "notFound": "Ce jeu n’existe pas.",
+    "back": "Tous les jeux",
+    "seconds": "{{seconds}} s",
+    "best": "Record {{score}}",
+    "notPlayed": "Pas encore joué",
+    "start": "Commencer",
+    "again": "Rejouer",
+    "score": "Score {{score}}",
+    "timeLeft": "Encore {{seconds}} s",
+    "over": "Temps écoulé !",
+    "final_one": "Tu as réussi {{count}} manche.",
+    "final_other": "Tu as réussi {{count}} manches.",
+    "newBest": "Nouveau record !",
+    "bestWas": "Ton record : {{score}}",
+    "saving": "Enregistrement de ton score…",
+    "saveFailed": "Impossible d’enregistrer ton score.",
+    "retry": "Réessayer",
+    "colour": {
+      "light": "Claire",
+      "dark": "Foncée"
+    },
+    "card": {
+      "title": "Vision de l’échiquier",
+      "text": "Des jeux chronométrés pour voir l’échiquier plus vite : les cases, les trajets du cavalier, les échecs et les pièces en danger.",
+      "open": "Voir les jeux"
+    },
+    "prompt": {
+      "find": "Trouve {{square}} sur l’échiquier.",
+      "name": "Quelle case est entourée ?",
+      "colour": "La case {{square}} est-elle claire ou foncée ?",
+      "route_one": "Amène le cavalier en {{square}} en {{count}} coup.",
+      "route_other": "Amène le cavalier en {{square}} en {{count}} coups.",
+      "capture": {
+        "n_one": "Prends tous les pions avec le cavalier en {{count}} coup.",
+        "n_other": "Prends tous les pions avec le cavalier en {{count}} coups.",
+        "b_one": "Prends tous les pions avec le fou en {{count}} coup.",
+        "b_other": "Prends tous les pions avec le fou en {{count}} coups.",
+        "r_one": "Prends tous les pions avec la tour en {{count}} coup.",
+        "r_other": "Prends tous les pions avec la tour en {{count}} coups."
+      },
+      "checks": "Trouve tous les échecs : {{found}} sur {{total}}.",
+      "attacked": "Touche chacune de tes pièces qui peut être prise : {{found}} sur {{total}}."
+    },
+    "feedback": {
+      "right": "Bien vu !",
+      "square": "Non, c’était {{square}}.",
+      "colour": {
+        "light": "Non, {{square}} est une case claire.",
+        "dark": "Non, {{square}} est une case foncée."
+      },
+      "moves_one": "Il t’a fallu {{count}} coup ; {{fewest}} suffisaient.",
+      "moves_other": "Il t’a fallu {{count}} coups ; {{fewest}} suffisaient.",
+      "wrongPicks": "Tout est trouvé, mais avec des erreurs en route."
+    },
+    "games": {
+      "find-square": {
+        "title": "Trouve la case",
+        "text": "Une case est annoncée : touche-la sur l’échiquier."
+      },
+      "name-square": {
+        "title": "Nomme la case",
+        "text": "Une case est entourée : choisis son nom."
+      },
+      "square-colour": {
+        "title": "Claire ou foncée",
+        "text": "Une case est annoncée : dis si elle est claire ou foncée, sans regarder d’échiquier."
+      },
+      "knight-route": {
+        "title": "Trajet du cavalier",
+        "text": "Amène le cavalier sur la case entourée en le moins de coups possible."
+      },
+      "capture-pawns": {
+        "title": "Prends les pions",
+        "text": "Prends tous les pions avec une seule pièce, en le moins de coups possible. Les pions ne bougent pas."
+      },
+      "find-checks": {
+        "title": "Trouve les échecs",
+        "text": "Joue l’un après l’autre tous les coups qui font échec."
+      },
+      "attacked-pieces": {
+        "title": "Pièces en danger",
+        "text": "Touche chacune de tes pièces que l’adversaire pourrait prendre."
+      }
+    }
+  },
+  "starters": {
+    "title": "Tes premières ouvertures",
+    "intro": "Une ouverture avec les Blancs et deux réponses avec les Noirs, quelques coups à la fois. Lis d’abord l’idée, puis joue les coups. De nouveaux coups arrivent quand tu réussis tes exercices.",
+    "load": "Charger mes premières ouvertures",
+    "loading": "Chargement…",
+    "failed": "Impossible de charger tes ouvertures. Réessaie.",
+    "drill": {
+      "white": "Entraîne-toi sur tes coups avec les Blancs",
+      "black": "Entraîne-toi sur tes coups avec les Noirs"
+    },
+    "grown": "Bravo : de nouveaux coups ont été ajoutés à tes ouvertures.",
+    "ideas": {
+      "italian": "Avance le pion du roi au centre, sors ton cavalier en f3 et ton fou en c4, d’où il vise f7, la case la plus faible près du roi noir. Puis roque.",
+      "open-game": "Réponds à 1.e4 par 1…\u2060e5 pour prendre tout de suite ta part du centre. Sors tes cavaliers et tes fous, puis roque.",
+      "queens-gambit-declined": "Réponds à 1.d4 par 1…\u2060d5 et tiens ce pion avec …\u2060e6 : ton centre reste solide. Sors tes cavaliers, ton fou en e7, puis roque."
+    }
   }
 }

@@ -1,7 +1,7 @@
 import type { AccountView } from '@sparring/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useConfirm } from '../components/controls/useConfirm.js';
+import { useConfirm } from './useConfirm.js';
 import { button } from '../components/ui.js';
 import { canLinkProviders, canUnlink, errorKey, isLinked, PROVIDER_NAMES } from './account.js';
 import { fetchProviders, providerStartUrl, unlinkProvider, type Provider } from './api.js';

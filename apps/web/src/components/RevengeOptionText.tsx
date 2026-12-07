@@ -1,14 +1,8 @@
 import type { PitfallOption, RevengeOption } from '@sparring/shared';
 import { useTranslation } from 'react-i18next';
 import { useShare } from '../i18n/useShare.js';
-import { useSan } from '../i18n/useSan.js';
+import { useMoveText } from '../i18n/useMoveText.js';
 import { StatusChip } from './StatusChip.js';
-
-function useMoveText() {
-  const san = useSan();
-  return (ply: number, move: string) =>
-    `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '…'}${san(move)}`;
-}
 
 /** "6…Ne7 against Dgggg", the game's date and how often the player made this kind of mistake. */
 export function RevengeOptionText({ option }: { option: RevengeOption }) {

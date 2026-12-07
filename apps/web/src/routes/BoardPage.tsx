@@ -17,7 +17,7 @@ import { PgnButtons } from '../components/PgnButtons.js';
 import { button, card, eyebrow } from '../components/ui.js';
 import { pgnDate } from '../game/derive.js';
 import { useGame } from '../game/useGame.js';
-import { useMoveSound } from '../useMoveSound.js';
+import { useMoveSound } from '../hooks/useMoveSound.js';
 
 export function BoardPage() {
   const { t } = useTranslation();

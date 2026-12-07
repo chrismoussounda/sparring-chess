@@ -22,7 +22,7 @@ import { EmailChange } from './EmailChange.js';
 import { PasswordChange } from './PasswordChange.js';
 import { ProviderLinks } from './ProviderLinks.js';
 import { ACCOUNT_KEY, useAccount } from './useAccount.js';
-import { useConfirm } from '../components/controls/useConfirm.js';
+import { useConfirm } from './useConfirm.js';
 
 export function AccountDetails({ account }: { account: AccountView }) {
   const { t } = useTranslation();

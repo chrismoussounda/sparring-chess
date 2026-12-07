@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSan } from '../i18n/useSan.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { AskCoach } from './AskCoach.js';
+import { moveLabel } from '../games/moveNumber.js';
 
 type Draft = Omit<CoachMessage, 'source'>;
 
@@ -15,15 +16,6 @@ interface Props {
   ply: number;
   onAsk: (question: string) => void;
   askDisabled?: boolean;
-}
-
-function moveLabel(moves: PlayedMove[], ply: number, startFen: string, san: (s: string) => string) {
-  const move = moves[ply - 1];
-  if (!move) return '';
-  const [, turn, , , , fullmove = '1'] = startFen.split(' ');
-  const index = ply - 1 + (turn === 'b' ? 1 : 0);
-  const number = Number(fullmove) + Math.floor(index / 2);
-  return index % 2 === 0 ? `${number}. ${san(move.san)}` : `${number}… ${san(move.san)}`;
 }
 
 export function CoachPanel({

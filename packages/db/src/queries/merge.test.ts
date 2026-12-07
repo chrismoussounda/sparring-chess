@@ -2,6 +2,8 @@ import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../client.js';
 import { goals } from '../schema/goals.js';
+import { lessonProgress } from '../schema/lessons.js';
+import { visionScores } from '../schema/vision.js';
 import {
   games,
   mistakeContexts,
@@ -217,6 +219,30 @@ describe.skipIf(!testDatabaseUrl)('mergePlayers', () => {
           goal(from, 1000, '2026-11-01T00:00:00Z'),
           goal(into, 800, '2026-11-02T00:00:00Z'),
         ]);
+      const lesson = (playerId: string, best: number, passed: boolean) => ({
+        playerId,
+        lessonId: 'forks-drills',
+        best,
+        attempts: 1,
+        passedAt: passed ? new Date('2026-11-01T00:00:00Z') : null,
+        updatedAt: new Date(passed ? '2026-11-01T00:00:00Z' : '2026-11-05T00:00:00Z'),
+      });
+      await db.insert(lessonProgress).values([lesson(from, 5, false), lesson(into, 4, true)]);
+      const vision = (playerId: string, game: string, best: number, last: number, at: string) => ({
+        playerId,
+        game,
+        best,
+        last,
+        plays: 2,
+        updatedAt: new Date(at),
+      });
+      await db
+        .insert(visionScores)
+        .values([
+          vision(from, 'find-square', 15, 11, '2026-11-05T00:00:00Z'),
+          vision(into, 'find-square', 12, 12, '2026-11-01T00:00:00Z'),
+          vision(from, 'knight-route', 5, 5, '2026-11-01T00:00:00Z'),
+        ]);
 
       await mergePlayers(db, from, into);
 
@@ -235,5 +261,28 @@ describe.skipIf(!testDatabaseUrl)('mergePlayers', () => {
       expect(
         await db.select({ target: goals.target }).from(goals).where(eq(goals.playerId, into)),
       ).toEqual([{ target: 800 }]);
+      expect(
+        await db
+          .select({
+            best: lessonProgress.best,
+            attempts: lessonProgress.attempts,
+            passedAt: lessonProgress.passedAt,
+          })
+          .from(lessonProgress)
+          .where(eq(lessonProgress.playerId, into)),
+      ).toEqual([{ best: 5, attempts: 2, passedAt: new Date('2026-11-01T00:00:00Z') }]);
+      const mergedVision = await db
+        .select({
+          game: visionScores.game,
+          best: visionScores.best,
+          last: visionScores.last,
+          plays: visionScores.plays,
+        })
+        .from(visionScores)
+        .where(eq(visionScores.playerId, into));
+      expect(mergedVision.sort((a, b) => a.game.localeCompare(b.game))).toEqual([
+        { game: 'find-square', best: 15, last: 11, plays: 4 },
+        { game: 'knight-route', best: 5, last: 5, plays: 2 },
+      ]);
     }));
 });

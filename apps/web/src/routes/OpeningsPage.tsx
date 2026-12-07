@@ -34,6 +34,7 @@ import {
   movesAt,
   SECTION_LINES,
   sectionOf,
+  startLine,
   walkLine,
   type BlackSection,
 } from '../openings/tree.js';
@@ -67,13 +68,6 @@ export function OpeningsPage() {
       username={device.username}
     />
   );
-}
-
-/** The `line` search param, kept up to its last legal move. */
-function startLine(param: string): string[] {
-  const moves = param.split(',');
-  const { steps } = walkLine(moves);
-  return moves.slice(0, steps.length);
 }
 
 function Builder({

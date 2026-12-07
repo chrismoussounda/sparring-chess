@@ -86,3 +86,10 @@ export function ideaOnLine(line: readonly string[]): OpeningIdea | undefined {
   }
   return found;
 }
+
+/** The `line` search param, kept up to its last legal move. */
+export function startLine(param: string): string[] {
+  const moves = param.split(',');
+  const { steps } = walkLine(moves);
+  return moves.slice(0, steps.length);
+}

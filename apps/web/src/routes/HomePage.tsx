@@ -1,9 +1,7 @@
 import { SUPPORTED_LANGUAGES, type RepertoireDue } from '@sparring/shared';
-import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useAccount } from '../account/useAccount.js';
-import { fetchHealth } from '../api.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { NewPlayerForm } from '../components/NewPlayerForm.js';
 import { UsernameForm } from '../components/UsernameForm.js';
@@ -19,9 +17,9 @@ import { GoalsCard } from '../training/GoalsCard.js';
 import { PlanCard } from '../training/PlanCard.js';
 import { StreakCard } from '../training/StreakCard.js';
 import { forgetPlan, usePlan } from '../training/usePlan.js';
-import { useConfirm } from '../components/controls/useConfirm.js';
-
-type ServerState = 'checking' | 'ok' | 'degraded' | 'offline';
+import { useConfirm } from '../account/useConfirm.js';
+import { useServerState, type ServerState } from '../hooks/useServerState.js';
+import { greetingKey } from '../home/greeting.js';
 
 const dotColor: Record<ServerState, string> = {
   checking: 'bg-muted',
@@ -29,20 +27,6 @@ const dotColor: Record<ServerState, string> = {
   degraded: 'bg-warn-ink',
   offline: 'bg-danger',
 };
-
-function useServerState(): ServerState {
-  const [state, setState] = useState<ServerState>('checking');
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchHealth(controller.signal)
-      .then((health) => setState(health.status))
-      .catch(() => {
-        if (!controller.signal.aborted) setState('offline');
-      });
-    return () => controller.abort();
-  }, []);
-  return state;
-}
 
 export function HomePage() {
   const device = useDevice();
@@ -110,12 +94,6 @@ function Features() {
       </ul>
     </section>
   );
-}
-
-function greetingKey(hour: number) {
-  if (hour < 12) return 'morning';
-  if (hour < 18) return 'afternoon';
-  return 'evening';
 }
 
 function Dashboard({ username }: { username: string }) {
@@ -195,6 +173,9 @@ function Dashboard({ username }: { username: string }) {
         </section>
 
         <nav aria-label={t('home.shortcuts')} className="order-8 grid grid-cols-2 gap-2 md:hidden">
+          <Link to="/learn" className={`${button} col-span-2 text-center`}>
+            {t('home.learn')}
+          </Link>
           <Link to="/u/$handle" params={{ handle: username }} className={`${button} text-center`}>
             {t('home.myGames')}
           </Link>

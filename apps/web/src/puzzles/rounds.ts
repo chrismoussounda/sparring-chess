@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import type { PuzzleSessionItem } from '@sparring/shared';
 
 export type Result = 'firstTry' | 'hints' | 'failed' | 'thenSolved';
@@ -20,4 +21,10 @@ export function sessionRounds(attempts: readonly PuzzleSessionItem[]): Round[] {
     }
   }
   return [...rounds.values()];
+}
+
+export function resultLabel(t: TFunction, round: Round) {
+  return round.result === 'hints'
+    ? t('puzzles.session.row.hints', { count: round.item.hints })
+    : t(`puzzles.session.row.${round.result}`);
 }

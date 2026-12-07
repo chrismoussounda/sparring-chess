@@ -1,4 +1,7 @@
-import type { RepertoireColor } from './repertoire.js';
+import { z } from 'zod';
+import type { CardMove } from './drill.js';
+import { pgnMoves, type RepertoireColor, type RepertoireMove } from './repertoire.js';
+import type { SrsCard } from './srs.js';
 
 export interface StarterRepertoire {
   id: string;
@@ -76,3 +79,62 @@ export const STARTER_REPERTOIRES: readonly StarterRepertoire[] = [
 4... Be7 5. e3 O-O 6. Nf3 Nbd7 *`,
   },
 ];
+
+/** How deep, in plies from the start, a beginner's starter is taught; it grows as drills pass. */
+export const STARTER_DEPTHS = [4, 8, 12] as const;
+export type StarterDepth = (typeof STARTER_DEPTHS)[number];
+
+export const BEGINNER_STARTERS: Record<RepertoireColor, readonly string[]> = {
+  white: ['italian'],
+  black: ['open-game', 'queens-gambit-declined'],
+};
+
+const starterIds = STARTER_REPERTOIRES.map((starter) => starter.id) as [string, ...string[]];
+
+export const starterRequestSchema = z.object({
+  key: z.enum(starterIds),
+  depth: z.union([z.literal(4), z.literal(8), z.literal(12)]),
+});
+export type StarterRequest = z.infer<typeof starterRequestSchema>;
+
+export const starterById = (id: string) => STARTER_REPERTOIRES.find((s) => s.id === id);
+
+export const starterMoves = (starter: StarterRepertoire, depth: StarterDepth): RepertoireMove[] =>
+  pgnMoves(starter.color, starter.pgn, depth);
+
+const keyOf = (move: { position: string; uci: string }) => `${move.position}|${move.uci}`;
+
+/** The deepest step whose moves are all in the repertoire; null when not even the first is. */
+export function starterDepth(
+  starter: StarterRepertoire,
+  moves: readonly RepertoireMove[],
+): StarterDepth | null {
+  const have = new Set(moves.map(keyOf));
+  let depth: StarterDepth | null = null;
+  for (const step of STARTER_DEPTHS) {
+    if (!starterMoves(starter, step).every((move) => have.has(keyOf(move)))) break;
+    depth = step;
+  }
+  return depth;
+}
+
+// A missed drill always comes back after the 10-minute learning step; any success waits longer.
+const MISSED_INTERVAL_MS = 10 * 60_000;
+
+const lastDrillPassed = (card: SrsCard | null | undefined) =>
+  !!card?.lastReview &&
+  new Date(card.due).getTime() - new Date(card.lastReview).getTime() > MISSED_INTERVAL_MS;
+
+/** The next step once every own move of the current one passed its last drill; else null. */
+export function starterGrowth(
+  starter: StarterRepertoire,
+  moves: readonly CardMove[],
+): StarterDepth | null {
+  const depth = starterDepth(starter, moves);
+  if (depth === null) return null;
+  const next = STARTER_DEPTHS[STARTER_DEPTHS.indexOf(depth) + 1];
+  if (next === undefined) return null;
+  const cards = new Map(moves.map((move) => [keyOf(move), move.card]));
+  const own = starterMoves(starter, depth).filter((move) => move.own);
+  return own.every((move) => lastDrillPassed(cards.get(keyOf(move)))) ? next : null;
+}

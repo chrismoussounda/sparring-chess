@@ -1,4 +1,4 @@
-import type { LinkRefused, LinkSource, PlayerView } from '@sparring/shared';
+import type { LinkSource, PlayerView } from '@sparring/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -7,6 +7,7 @@ import { ApiError, linkPlayer } from '../players/api.js';
 import { getDevice, setDevice } from '../players/device.js';
 import { Segmented } from './controls/Segmented.js';
 import { card, field, heading, primaryButton } from './ui.js';
+import { linkRefusal } from '../players/api.js';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -20,12 +21,6 @@ const STATUS_ERRORS: Record<number, string> = {
   429: 'link.busy',
   502: 'link.busy',
 };
-
-function refusal(error: unknown): LinkRefused | null {
-  if (!(error instanceof ApiError) || error.status !== 409) return null;
-  const body = error.body as Partial<LinkRefused> | null;
-  return body?.error ? (body as LinkRefused) : null;
-}
 
 export function LinkSites({ player }: { player: PlayerView }) {
   const { t } = useTranslation();
@@ -62,7 +57,7 @@ export function LinkSites({ player }: { player: PlayerView }) {
   });
   if (missing.length === 0 && !link.isSuccess && !mergedVia) return null;
 
-  const refused = refusal(link.error);
+  const refused = linkRefusal(link.error);
   const tried = link.variables?.source ?? source;
   const site = t(`sources.${tried}`);
   const other = t(`sources.${tried === 'chesscom' ? 'lichess' : 'chesscom'}`);

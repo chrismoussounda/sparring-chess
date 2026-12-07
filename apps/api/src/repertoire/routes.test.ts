@@ -1,6 +1,6 @@
 import { MemoryStore } from '@sparring/coach';
 import type { GameOpening, RepertoireMoveRow, RepertoireRepo } from '@sparring/db';
-import { openingPositions } from '@sparring/shared';
+import { openingPositions, starterById, starterMoves } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { LichessExplorer } from '../explorer/lichess.js';
@@ -44,9 +44,12 @@ const auth = { authorization: 'Bearer bob-token' };
 
 const GAME_ID = '00000000-0000-4000-8000-000000000001';
 
-async function setup(options: { hang?: boolean } = {}) {
+async function setup(
+  options: { hang?: boolean; level?: 'new' | 'standard'; repo?: RepertoireRepo } = {},
+) {
   const players = memoryPlayerRepo();
   const bob = await players.createChesscom('bob');
+  if (options.level) await players.setLevel(bob.id, options.level);
   const games: GameOpening[] = [
     {
       gameId: GAME_ID,
@@ -76,7 +79,7 @@ async function setup(options: { hang?: boolean } = {}) {
   });
   const app = Fastify();
   await app.register(repertoireRoutes, {
-    repo: memoryRepertoire(),
+    repo: options.repo ?? memoryRepertoire(),
     players,
     explorer,
     drillLookupMs: 50,
@@ -219,5 +222,115 @@ describe('repertoire routes', () => {
     expect((await app.inject({ url: `/repertoire/book/${other}`, headers: auth })).statusCode).toBe(
       404,
     );
+  });
+  it('loads a starter up to the given plies, once', async () => {
+    const app = await setup();
+    const post = (color: string, payload: object, headers: Record<string, string> = auth) =>
+      app.inject({ method: 'POST', url: `/repertoire/${color}/starter`, headers, payload });
+    expect((await post('white', { key: 'italian', depth: 4 }, {})).statusCode).toBe(401);
+    expect((await post('black', { key: 'italian', depth: 4 })).statusCode).toBe(400);
+    expect((await post('white', { key: 'italian', depth: 6 })).statusCode).toBe(400);
+    expect((await post('white', { key: 'nope', depth: 4 })).statusCode).toBe(400);
+
+    const expected = starterMoves(starterById('italian')!, 4).length;
+    const first = await post('white', { key: 'italian', depth: 4 });
+    expect(first.json()).toEqual({ added: expected, conflicts: 0 });
+    expect((await post('white', { key: 'italian', depth: 4 })).json()).toEqual({
+      added: 0,
+      conflicts: 0,
+    });
+    const view = await app.inject({ url: '/repertoire/white', headers: auth });
+    expect(view.json().moves).toHaveLength(expected);
+  });
+
+  it("grows a new player's starter once every own move passed its drill", async () => {
+    for (const level of ['new', 'standard'] as const) {
+      const app = await setup({ level });
+      await app.inject({
+        method: 'POST',
+        url: '/repertoire/white/starter',
+        headers: auth,
+        payload: { key: 'italian', depth: 4 },
+      });
+      const own = starterMoves(starterById('italian')!, 4).filter((move) => move.own);
+      const grown: unknown[] = [];
+      for (const move of own) {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/repertoire/white/drill',
+          headers: auth,
+          payload: { position: move.position, uci: move.uci, result: 'clean', timeMs: 900 },
+        });
+        grown.push(res.json().grown);
+      }
+      const after = (await app.inject({ url: '/repertoire/white', headers: auth })).json().moves;
+      if (level === 'new') {
+        expect(grown.at(-1)).toBe(8);
+        expect(grown.slice(0, -1).every((g) => g === null)).toBe(true);
+        expect(after).toHaveLength(starterMoves(starterById('italian')!, 8).length);
+      } else {
+        expect(grown.every((g) => g === null)).toBe(true);
+        expect(after).toHaveLength(starterMoves(starterById('italian')!, 4).length);
+      }
+    }
+  });
+
+  it('saves a drill answer when the starter growth fails', async () => {
+    const repo = memoryRepertoire();
+    let broken = false;
+    let saved = 0;
+    const app = await setup({
+      level: 'new',
+      repo: {
+        ...repo,
+        change: async (...args) => {
+          if (broken) throw new Error('db down');
+          return repo.change(...args);
+        },
+        review: async (...args) => {
+          const ok = await repo.review(...args);
+          if (ok) saved += 1;
+          return ok;
+        },
+      },
+    });
+    const post = (url: string, payload: object) =>
+      app.inject({ method: 'POST', url, headers: auth, payload });
+    await post('/repertoire/white/starter', { key: 'italian', depth: 4 });
+    broken = true;
+    const own = starterMoves(starterById('italian')!, 4).filter((move) => move.own);
+    for (const move of own) {
+      const res = await post('/repertoire/white/drill', {
+        position: move.position,
+        uci: move.uci,
+        result: 'clean',
+        timeMs: 900,
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().grown).toBeNull();
+    }
+    expect(saved).toBe(own.length);
+  });
+
+  it('reports a starter growth once when a deeper move clashes with one the player plays', async () => {
+    const app = await setup({ level: 'new' });
+    const post = (url: string, payload: object) =>
+      app.inject({ method: 'POST', url, headers: auth, payload });
+    await post('/repertoire/white/import', { pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 *' });
+    await post('/repertoire/white/starter', { key: 'italian', depth: 4 });
+    const own = starterMoves(starterById('italian')!, 4).filter((move) => move.own);
+    const grown: unknown[] = [];
+    for (const round of [1, 2]) {
+      for (const move of own) {
+        const res = await post('/repertoire/white/drill', {
+          position: move.position,
+          uci: move.uci,
+          result: 'clean',
+          timeMs: 900 + round,
+        });
+        grown.push(res.json().grown);
+      }
+    }
+    expect(grown.filter((g) => g !== null)).toEqual([8]);
   });
 });

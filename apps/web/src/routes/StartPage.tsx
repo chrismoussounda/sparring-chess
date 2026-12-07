@@ -2,9 +2,9 @@ import {
   gradeAnswer,
   legalDests,
   PLACEMENT_SKILLS,
+  sideOf,
   type PlacementQuestion,
   type PlacementResult,
-  type Side,
 } from '@sparring/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -21,26 +21,16 @@ import {
   answer,
   currentQuestion,
   sessionOver,
+  shownAnswer,
   startSession,
   toInput,
   type PlacementSession,
 } from '../placement/session.js';
 import { useDevice } from '../players/device.js';
-import { useMoveSound } from '../useMoveSound.js';
+import { useMoveSound } from '../hooks/useMoveSound.js';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const NEXT_DELAY_MS = 700;
-
-const sideOf = (fen: string): Side => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
-
-function shownAnswer(question: PlacementQuestion): string | null {
-  return (
-    new Chess(question.fen)
-      .moves({ verbose: true })
-      .map((m) => m.from + m.to)
-      .find((uci) => gradeAnswer(question, uci)) ?? null
-  );
-}
 
 interface Played {
   fen: string;
@@ -233,9 +223,9 @@ function Check({
 
   const fen = played?.fen ?? shown.fen;
   useMoveSound(fen);
-  const turn = sideOf(shown.fen);
-  const waiting = played !== null || over;
   const chess = new Chess(shown.fen);
+  const turn = sideOf(chess.turn());
+  const waiting = played !== null || over;
 
   const respond = (uci: string | null) => {
     if (waiting) return;

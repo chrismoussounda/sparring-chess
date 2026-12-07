@@ -14,18 +14,26 @@ import { routineAnswers } from '@sparring/tactics';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Chess } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
-import type { Key } from 'chessground/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browserEngine } from '../engine/worker.js';
 import { sanOf } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
 import { fetchThinkingProfile, saveThinkingRun } from '../thinking/api.js';
-import { forcingChips, passTurn, routineSteps, type Chip } from '../thinking/routine.js';
+import {
+  forcingChips,
+  passTurn,
+  routineSteps,
+  verdict,
+  type Candidate,
+  type Chip,
+} from '../thinking/routine.js';
+import { winAfter } from '../thinking/winAfter.js';
 import { Board } from './board/Board.js';
 import { Say } from '../voice/Say.js';
 import { sentences } from '../voice/spoken.js';
 import { button, chip as chipButton, primaryButton } from './ui.js';
+import { arrow, circle } from './board/shapes.js';
 
 const DEPTH = 14;
 const MAX_CANDIDATES = 3;
@@ -37,29 +45,6 @@ export interface ThinkingRoutineProps {
   /** The opponent's move that led to it, when known. */
   last?: { fen: string; uci: string } | null;
   onClose: () => void;
-}
-
-interface Candidate {
-  uci: string;
-  /** The player's win chances after it; undefined while the engine checks it. */
-  win?: number | null;
-}
-
-const circle = (square: string, brush: string): DrawShape => ({ orig: square as Key, brush });
-const arrow = (uci: string, brush: string): DrawShape => ({
-  orig: uci.slice(0, 2) as Key,
-  dest: uci.slice(2, 4) as Key,
-  brush,
-});
-
-/** Win chances of the side that just moved, from the reply's best line. */
-async function winAfter(fen: string): Promise<number | null> {
-  const chess = new Chess(fen);
-  if (chess.isCheckmate()) return 100;
-  if (chess.isGameOver()) return 50;
-  const analysis = await browserEngine().analyse(fen, { limit: { depth: DEPTH }, multiPv: 1 });
-  const top = analysis?.lines[0];
-  return top ? 100 - winPercent(top.score) : null;
 }
 
 export function ThinkingRoutine({ source, fen, last = null, onClose }: ThinkingRoutineProps) {
@@ -414,12 +399,6 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
       )}
     </>
   );
-}
-
-function verdict(c: Candidate, best: { win: number } | null | undefined) {
-  if (c.win == null || !best) return 'unknown';
-  const loss = best.win - c.win;
-  return loss <= 5 ? 'good' : loss <= 15 ? 'playable' : 'bad';
 }
 
 export function ChipGroup({

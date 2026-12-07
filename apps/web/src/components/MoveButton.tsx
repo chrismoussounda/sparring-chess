@@ -1,6 +1,6 @@
 import type { PlayedMove } from '@sparring/shared';
 import { useRef } from 'react';
-import type { MovePreview } from './useMovePreview.js';
+import type { MovePreview } from '../game/useMovePreview.js';
 
 interface MoveButtonProps {
   id: string;

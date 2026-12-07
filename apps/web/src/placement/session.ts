@@ -8,6 +8,7 @@ import {
   type PlacementInput,
   type PlacementQuestion,
 } from '@sparring/shared';
+import { Chess } from 'chess.js';
 
 export interface PlacementSession {
   knowsMoves: boolean;
@@ -52,3 +53,12 @@ export const toInput = (session: PlacementSession): PlacementInput => ({
   knowsMoves: session.knowsMoves,
   answers: session.answers,
 });
+
+export function shownAnswer(question: PlacementQuestion): string | null {
+  return (
+    new Chess(question.fen)
+      .moves({ verbose: true })
+      .map((m) => m.from + m.to)
+      .find((uci) => gradeAnswer(question, uci)) ?? null
+  );
+}

@@ -59,6 +59,8 @@ export const drillAnswerSchema = z.object({
 
 export interface DrillAnswerResponse {
   card: SrsCard;
+  /** The plies a beginner's starter grew to after this answer, if it grew. */
+  grown: number | null;
 }
 
 export const drillGrade = (result: DrillResult): SrsGrade =>

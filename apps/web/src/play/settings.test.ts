@@ -8,6 +8,7 @@ import {
   timeControlOf,
   toGameStart,
   toRevengeJump,
+  presetOf,
 } from './settings.js';
 
 describe('toGameStart', () => {
@@ -171,5 +172,12 @@ describe('settingsToSave', () => {
   it('saves a position the player chose', () => {
     const next = playFrom(saved, fen);
     expect(settingsToSave(next, saved, null)).toBe(next);
+  });
+});
+
+describe('presetOf', () => {
+  it('names the preset of a rating, if any', () => {
+    expect(presetOf(1200)).toBe('club');
+    expect(presetOf(1250)).toBeNull();
   });
 });

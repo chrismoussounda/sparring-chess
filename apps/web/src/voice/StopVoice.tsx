@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDesktop } from '../components/useMedia.js';
+import { useDesktop } from '../hooks/useMedia.js';
 import { useMicSlot } from './micSlot.js';
 import { stopSpeaking, useSpeaking } from './useSpeech.js';
 

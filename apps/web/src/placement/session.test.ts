@@ -1,6 +1,18 @@
-import { PLACEMENT_QUESTIONS, placementInputSchema, scorePlacement } from '@sparring/shared';
+import {
+  PLACEMENT_QUESTIONS,
+  placementInputSchema,
+  scorePlacement,
+  gradeAnswer,
+} from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { answer, currentQuestion, sessionOver, startSession, toInput } from './session.js';
+import {
+  answer,
+  currentQuestion,
+  sessionOver,
+  startSession,
+  toInput,
+  shownAnswer,
+} from './session.js';
 
 describe('placement session', () => {
   it('asks the questions in order and ends at the first miss', () => {
@@ -29,5 +41,14 @@ describe('placement session', () => {
     session = answer(session, 'a1a6', 5 * 3_600_000);
     expect(session.answers[0]?.ms).toBe(3_600_000);
     expect(placementInputSchema.safeParse(toInput(session)).success).toBe(true);
+  });
+});
+
+describe('shownAnswer', () => {
+  it('finds a move that answers the question', () => {
+    const rook = PLACEMENT_QUESTIONS.find((q) => q.id === 'rook-move')!;
+    const uci = shownAnswer(rook);
+    expect(uci).not.toBeNull();
+    expect(gradeAnswer(rook, uci!)).toBe(true);
   });
 });

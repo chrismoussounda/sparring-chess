@@ -166,6 +166,39 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: '/learn',
+    component: lazyRouteComponent(() => import('./routes/learn/LearnPage.js'), 'LearnPage'),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/learn/openings',
+    component: lazyRouteComponent(() => import('./routes/learn/StartersPage.js'), 'StartersPage'),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/learn/vision',
+    component: lazyRouteComponent(() => import('./routes/learn/VisionPage.js'), 'VisionPage'),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/learn/vision/$game',
+    component: lazyRouteComponent(
+      () => import('./routes/learn/VisionGamePage.js'),
+      'VisionGamePage',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/learn/$id',
+    component: lazyRouteComponent(() => import('./routes/learn/LessonPage.js'), 'LessonPage'),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/review',
+    component: lazyRouteComponent(() => import('./routes/ReviewPage.js'), 'ReviewPage'),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: '/endgames',
     component: lazyRouteComponent(() => import('./routes/EndgamesPage.js'), 'EndgamesPage'),
     validateSearch: (search: Record<string, unknown>): { lesson?: string; own?: string } => ({

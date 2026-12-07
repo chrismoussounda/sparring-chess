@@ -45,7 +45,8 @@
     "doors": {
       "chesscom": "I play on chess.com",
       "new": "I’m new to chess"
-    }
+    },
+    "learn": "Lessons"
   },
   "server": {
     "status": "Server: {{status}}",
@@ -1389,7 +1390,8 @@
       "revenge": "Play a game that brings back one of your mistakes",
       "game": "Play a game against the bot, with chances to spot",
       "gameTheme": "Play a game against the bot and look for chances ({{theme}})",
-      "review": "Review your game against {{opponent}} ({{date}})"
+      "review": "Review your game against {{opponent}} ({{date}})",
+      "firstOpenings": "Load your first openings"
     }
   },
   "streak": {
@@ -1578,6 +1580,16 @@
       "takeBack": "Undo",
       "again": "Again",
       "next": "Next"
+    },
+    "guide": {
+      "stalemate": "Careful: after {{move}} the king has no move and is not in check. That is stalemate, only a draw.",
+      "caught": "After {{move}} the lone king gets in front of your pawn in time and stops it.",
+      "slip": {
+        "win": "{{move}} lets the win slip: even with your best play, it is no longer won.",
+        "draw": "{{move}} loses: with best play, the other side now wins."
+      },
+      "slower": "{{move}} still wins, but the mate gets much further away.",
+      "best": "Move taken back: try {{move}} instead, the blue arrow."
     }
   },
   "voice": {
@@ -1883,7 +1895,9 @@
     "openings": "Openings",
     "endgames": "Endgames",
     "overview": "Overview",
-    "myGames": "My games"
+    "myGames": "My games",
+    "learn": "Learn",
+    "review": "Review"
   },
   "dialog": {
     "cancel": "Cancel",
@@ -1975,11 +1989,227 @@
       "mate-patterns": "Mating patterns",
       "hanging": "Hanging pieces",
       "forks": "Forks",
-      "pins": "Pins"
+      "pins": "Pins",
+      "skewers": "Skewers",
+      "endgames": "First endgames",
+      "openings": "Starting a game"
     },
     "changeLater": "You can change all of this in Settings, or take the check again.",
     "continue": "Continue",
     "retake": "Retake the placement check",
     "seeResult": "See my result"
+  },
+  "learn": {
+    "title": "Learn",
+    "intro": "Short lessons, from how the pieces move to your first tactics. Each unit ends with drills: pass them to open the next unit.",
+    "noPlayer": "Create your player on the home page first: your progress in the lessons is saved with it.",
+    "home": "Go to the home page",
+    "loading": "Loading the lessons…",
+    "loadFailed": "The lessons could not be loaded. Check your connection and try again.",
+    "upNext": "Up next",
+    "start": "Start",
+    "allDone": "You have passed every unit. Come back to any lesson to practise it again.",
+    "path": "Your path",
+    "unitNumber": "Unit {{number}}",
+    "unitProgress": "{{passed}} of {{total}} passed",
+    "locked": "Pass the drills of the unit before to open this one.",
+    "lessonLocked": "This lesson opens once you pass the drills of the unit before.",
+    "notFound": "There is no such lesson.",
+    "back": "All lessons",
+    "drills": "Drills",
+    "drillsNote": "One try per position. Get all but one right to pass.",
+    "best": "Best {{right}}/{{total}}",
+    "status": {
+      "locked": "Locked",
+      "open": "Open",
+      "passed": "Passed"
+    },
+    "step": "Step {{current}} of {{total}}",
+    "toMove": {
+      "white": "White to move",
+      "black": "Black to move"
+    },
+    "goals": {
+      "moves": "Find the best move.",
+      "check": "Give check.",
+      "mate": "Checkmate in one move.",
+      "safe": "Make a move that leaves none of your pieces to be taken."
+    },
+    "feedback": {
+      "right": "Well done!",
+      "rightHinted": "Right, but a drill answered with a hint does not count.",
+      "illegal": "That move is not allowed here.",
+      "no-check": "That move does not give check.",
+      "not-mate": "Check, but the king can still get away.",
+      "wrong": "Not the move here.",
+      "hangs": "That leaves your piece on {{square}} to be taken."
+    },
+    "tryAgain": "Try another move.",
+    "answerShown": "The green arrow shows the answer.",
+    "hintCircle": "The circled piece is the one to move.",
+    "hint": "Hint",
+    "showAnswer": "Show the answer",
+    "bar": {
+      "answer": "Answer",
+      "back": "Lessons"
+    },
+    "next": "Next",
+    "finish": "Finish",
+    "again": "Again",
+    "nextLesson": "Next lesson",
+    "lichess": "Puzzle {{id}} from the Lichess database",
+    "result": {
+      "title": "Lesson done",
+      "score": "{{right}} of {{total}} right",
+      "lessonDone": "Lesson done. The drills of this unit are open whenever you are ready.",
+      "passed": "Drills passed!",
+      "passedNext": "The next unit is open.",
+      "failed": "Not passed yet: you need {{need}} right. Have another go.",
+      "saving": "Saving your result…",
+      "saveFailed": "Your result could not be saved.",
+      "retry": "Try again"
+    },
+    "reviewCount_one": "{{count}} position to review",
+    "reviewCount_other": "{{count}} positions to review",
+    "starters": {
+      "row": "Your first openings",
+      "text": "Ideas, then moves"
+    }
+  },
+  "reviewQueue": {
+    "title": "Review",
+    "loading": "Loading your review…",
+    "loadFailed": "Your review could not be loaded. Check your connection and try again.",
+    "noPlayer": "Create your player on the home page first: the positions to review come from your lessons, games and drills.",
+    "progress": "{{current}} of {{total}}",
+    "source": {
+      "lesson": "Lesson",
+      "mistake": "Your mistake",
+      "chance": "Missed chance",
+      "lichess": "Lichess exercise",
+      "endgame": "Endgame",
+      "opening": "Opening"
+    },
+    "elsewhere": {
+      "lesson": "This position is trained in its lesson.",
+      "endgameLesson": "This endgame is trained with the endgame lessons.",
+      "ownEndgame": "This endgame from one of your games is trained in the endgame trainer.",
+      "opening": "This move of your repertoire is trained in the opening drill."
+    },
+    "missing": "This exercise could not be loaded. Skip it for now.",
+    "open": "Open",
+    "skip": "Skip",
+    "empty": "Nothing to review right now. Come back later, or carry on with the lessons.",
+    "done": "You went through every position due for now.",
+    "again": "Check for more",
+    "learn": "Go to the lessons"
+  },
+  "vision": {
+    "title": "Board vision",
+    "intro": "Short timed games to read the board faster. Each lasts 30 or 60 seconds: get as many rounds right as you can.",
+    "noPlayer": "Create your player on the home page first: your best scores are saved with it.",
+    "loading": "Loading your scores…",
+    "loadFailed": "Your scores could not be loaded. Check your connection and try again.",
+    "notFound": "There is no such game.",
+    "back": "All games",
+    "seconds": "{{seconds}} s",
+    "best": "Best {{score}}",
+    "notPlayed": "Not played yet",
+    "start": "Start",
+    "again": "Play again",
+    "score": "Score {{score}}",
+    "timeLeft": "{{seconds}} s left",
+    "over": "Time’s up!",
+    "final_one": "You got {{count}} round right.",
+    "final_other": "You got {{count}} rounds right.",
+    "newBest": "New best!",
+    "bestWas": "Your best: {{score}}",
+    "saving": "Saving your score…",
+    "saveFailed": "Your score could not be saved.",
+    "retry": "Try again",
+    "colour": {
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "card": {
+      "title": "Board vision",
+      "text": "Timed games to see the board faster: squares, knight routes, checks and pieces in danger.",
+      "open": "See the games"
+    },
+    "prompt": {
+      "find": "Find {{square}} on the board.",
+      "name": "Which square is circled?",
+      "colour": "Is {{square}} light or dark?",
+      "route_one": "Take the knight to {{square}} in {{count}} move.",
+      "route_other": "Take the knight to {{square}} in {{count}} moves.",
+      "capture": {
+        "n_one": "Take every pawn with the knight in {{count}} move.",
+        "n_other": "Take every pawn with the knight in {{count}} moves.",
+        "b_one": "Take every pawn with the bishop in {{count}} move.",
+        "b_other": "Take every pawn with the bishop in {{count}} moves.",
+        "r_one": "Take every pawn with the rook in {{count}} move.",
+        "r_other": "Take every pawn with the rook in {{count}} moves."
+      },
+      "checks": "Find every check: {{found}} of {{total}}.",
+      "attacked": "Tap each of your pieces that could be taken: {{found}} of {{total}}."
+    },
+    "feedback": {
+      "right": "Right!",
+      "square": "No, that was {{square}}.",
+      "colour": {
+        "light": "No, {{square}} is a light square.",
+        "dark": "No, {{square}} is a dark square."
+      },
+      "moves_one": "That took {{count}} move; {{fewest}} was enough.",
+      "moves_other": "That took {{count}} moves; {{fewest}} were enough.",
+      "wrongPicks": "All found, but with wrong picks on the way."
+    },
+    "games": {
+      "find-square": {
+        "title": "Find the square",
+        "text": "A square is named: tap it on the board."
+      },
+      "name-square": {
+        "title": "Name the square",
+        "text": "A square is circled: pick its name."
+      },
+      "square-colour": {
+        "title": "Light or dark",
+        "text": "A square is named: say whether it is light or dark, without looking at a board."
+      },
+      "knight-route": {
+        "title": "Knight route",
+        "text": "Take the knight to the circled square in as few moves as you can."
+      },
+      "capture-pawns": {
+        "title": "Take the pawns",
+        "text": "Take every pawn with one piece, in as few moves as you can. The pawns never move."
+      },
+      "find-checks": {
+        "title": "Find the checks",
+        "text": "Play every move that gives check, one after the other."
+      },
+      "attacked-pieces": {
+        "title": "Pieces in danger",
+        "text": "Tap each of your pieces that the other side could take."
+      }
+    }
+  },
+  "starters": {
+    "title": "Your first openings",
+    "intro": "One opening for White and two answers for Black, a few moves at a time. Read the idea first, then play the moves. New moves come as you pass your drills.",
+    "load": "Load my first openings",
+    "loading": "Loading…",
+    "failed": "Your openings could not be loaded. Try again.",
+    "drill": {
+      "white": "Practise your White moves",
+      "black": "Practise your Black moves"
+    },
+    "grown": "Well done: new moves were added to your openings.",
+    "ideas": {
+      "italian": "Push the king’s pawn to the centre, bring your knight to f3 and your bishop to c4, where it aims at f7, the weakest square near the black king. Then castle.",
+      "open-game": "Answer 1.e4 with 1…\u2060e5 to take your share of the centre at once. Bring out your knights and bishops, then castle.",
+      "queens-gambit-declined": "Answer 1.d4 with 1…\u2060d5 and hold that pawn with …\u2060e6, so your centre stays solid. Bring out your knights, your bishop to e7, then castle."
+    }
   }
 }

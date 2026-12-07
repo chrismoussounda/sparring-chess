@@ -1,8 +1,10 @@
 import type { DailyPlanView, PlanItemView, RepertoireDue } from '@sparring/shared';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { card, heading } from '../components/ui.js';
 import { motifName } from '../i18n/motifs.js';
+import { useIsNewPlayer } from '../players/usePlayer.js';
 
 const row = 'flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-soft';
 
@@ -19,11 +21,44 @@ function Tick({ done }: { done: boolean }) {
   );
 }
 
+function BuildText() {
+  const { t } = useTranslation();
+  return useIsNewPlayer() ? t('plan.items.firstOpenings') : t('plan.items.build');
+}
+
+/** A new player loads the beginner starters in one tap and reads their ideas first. */
+function BuildItem({ body }: { body: React.ReactNode }) {
+  const navigate = useNavigate();
+  const isNew = useIsNewPlayer();
+  const [busy, setBusy] = useState(false);
+  // Imported on tap: the starter lines would otherwise weigh on Home's first load.
+  // If loading fails, the starters page still offers its own load button.
+  const load = () => {
+    setBusy(true);
+    void import('../openings/useStarters.js')
+      .then((starters) => starters.loadBeginnerStarters())
+      .catch(() => undefined)
+      .then(() => navigate({ to: '/learn/openings' }));
+  };
+  if (!isNew) {
+    return (
+      <Link to="/openings" search={{ color: 'white' }} className={row}>
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" className={`${row} w-full text-left`} disabled={busy} onClick={load}>
+      {body}
+    </button>
+  );
+}
+
 function ItemText({ item }: { item: PlanItemView }) {
   const { t, i18n } = useTranslation();
   switch (item.kind) {
     case 'build-repertoire':
-      return t('plan.items.build');
+      return <BuildText />;
     case 'drill':
       return t('plan.items.drill', {
         color: t(`repertoire.colors.${item.color}`),
@@ -73,11 +108,7 @@ function ItemLink({ item, due }: { item: PlanItemView; due: RepertoireDue | null
   );
   switch (item.kind) {
     case 'build-repertoire':
-      return (
-        <Link to="/openings" search={{ color: 'white' }} className={row}>
-          {body}
-        </Link>
-      );
+      return <BuildItem body={body} />;
     case 'drill':
       return (
         <Link
