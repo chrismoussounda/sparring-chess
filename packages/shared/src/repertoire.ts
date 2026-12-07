@@ -74,10 +74,14 @@ export function lineMoves(
 }
 
 /** Every move of every variation in a PGN; games from a set-up position and illegal moves are skipped. */
-export function pgnMoves(color: RepertoireColor, pgn: string): RepertoireMove[] {
+export function pgnMoves(
+  color: RepertoireColor,
+  pgn: string,
+  maxPlies: number = MAX_REPERTOIRE_PLIES,
+): RepertoireMove[] {
   const found = new Map<string, RepertoireMove>();
   const visit = (node: Node<PgnNodeData>, fen: string, ply: number) => {
-    if (ply >= MAX_REPERTOIRE_PLIES) return;
+    if (ply >= maxPlies) return;
     for (const child of node.children) {
       if (found.size >= MAX_IMPORTED_MOVES) return;
       const chess = new Chess(fen);
