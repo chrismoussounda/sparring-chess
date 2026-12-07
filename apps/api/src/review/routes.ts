@@ -1,8 +1,10 @@
-import type { PlayerRepo, ReviewDueRow, ReviewRepo } from '@sparring/db';
+import type { PlayerRepo, ReviewContent, ReviewDueRow, ReviewRepo } from '@sparring/db';
 import {
   ENDGAME_LESSONS,
+  LESSONS,
   lessonById,
   reviewDueQuerySchema,
+  tryIndexes,
   type ReviewCountView,
   type ReviewDueView,
   type ReviewItem,
@@ -15,6 +17,11 @@ export interface ReviewDeps {
   players: PlayerRepo;
   now?: () => Date;
 }
+
+export const REVIEW_CONTENT: ReviewContent = {
+  lessonPositions: LESSONS.flatMap((l) => tryIndexes(l).map((idx) => `${l.id}:${idx}`)),
+  endgameLessons: ENDGAME_LESSONS.map((l) => l.id),
+};
 
 /** Null when the card points at content that no longer exists. */
 export function reviewItem(row: ReviewDueRow): ReviewItem | null {
@@ -45,7 +52,7 @@ export const reviewRoutes: FastifyPluginAsync<ReviewDeps> = async (
     if (!query.success) return reply.code(400).send({ error: 'invalid query' });
     const playerId = await editorOf(players, request);
     if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
-    const rows = await repo.due(playerId, now(), query.data.limit);
+    const rows = await repo.due(playerId, now(), query.data.limit, REVIEW_CONTENT);
     const view: ReviewDueView = {
       items: rows.map(reviewItem).filter((item) => item !== null),
     };
@@ -55,7 +62,7 @@ export const reviewRoutes: FastifyPluginAsync<ReviewDeps> = async (
   app.get('/review/count', async (request, reply) => {
     const playerId = await editorOf(players, request);
     if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
-    const view: ReviewCountView = { count: await repo.count(playerId, now()) };
+    const view: ReviewCountView = { count: await repo.count(playerId, now(), REVIEW_CONTENT) };
     return view;
   });
 };

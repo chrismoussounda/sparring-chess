@@ -73,6 +73,8 @@ describe.skipIf(!testDatabaseUrl)('reviewRepo', () => {
         { playerId, lessonId: 'pins-drills', idx: 2, nextDueAt: hoursAgo(5) },
         { playerId, lessonId: 'pins-drills', idx: 3, nextDueAt: hoursAgo(2) },
         { playerId, lessonId: 'pins-drills', idx: 4, nextDueAt: later },
+        { playerId, lessonId: 'pins-drills', idx: 9, nextDueAt: hoursAgo(19) },
+        { playerId, lessonId: 'gone-drills', idx: 0, nextDueAt: hoursAgo(20) },
       ]);
       const chance = {
         playerId,
@@ -106,9 +108,10 @@ describe.skipIf(!testDatabaseUrl)('reviewRepo', () => {
       await db
         .insert(lichessPuzzleReviews)
         .values({ playerId, puzzleId: 'zzR01', nextDueAt: hoursAgo(1) });
-      await db
-        .insert(endgameLessons)
-        .values({ playerId, lessonId: 'kq-k', nextDueAt: hoursAgo(3) });
+      await db.insert(endgameLessons).values([
+        { playerId, lessonId: 'kq-k', nextDueAt: hoursAgo(3) },
+        { playerId, lessonId: 'gone-endgame', nextDueAt: hoursAgo(18) },
+      ]);
       const [endgame] = await db
         .insert(endgameMistakes)
         .values({
@@ -148,7 +151,12 @@ describe.skipIf(!testDatabaseUrl)('reviewRepo', () => {
       ]);
 
       const repo = reviewRepo(db);
-      const items = await repo.due(playerId, now, 20);
+      // pins-drills:9, gone-drills and gone-endgame are no longer in the content.
+      const content = {
+        lessonPositions: ['pins-drills:2', 'pins-drills:3', 'pins-drills:4'],
+        endgameLessons: ['kq-k'],
+      };
+      const items = await repo.due(playerId, now, 20, content);
       expect(items.map(({ source, id }) => [source, id])).toEqual([
         ['opening', `white:${position}:e2e4`],
         ['endgame', endgame!.id],
@@ -160,8 +168,8 @@ describe.skipIf(!testDatabaseUrl)('reviewRepo', () => {
       ]);
       expect(items[0]).toMatchObject({ fen: position, dueAt: hoursAgo(7) });
       expect(items[2]!.fen).toBeNull();
-      expect(await repo.count(playerId, now)).toBe(7);
-      expect(await repo.due(playerId, now, 2)).toHaveLength(2);
-      expect(await repo.count(playerId, hoursAgo(10))).toBe(0);
+      expect(await repo.count(playerId, now, content)).toBe(7);
+      expect(await repo.due(playerId, now, 2, content)).toHaveLength(2);
+      expect(await repo.count(playerId, hoursAgo(10), content)).toBe(0);
     }));
 });

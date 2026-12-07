@@ -15,22 +15,32 @@ export interface ReviewDueRow {
   dueAt: Date;
 }
 
+/** The lesson positions (`lessonId:idx`) and endgame lessons the content still has. */
+export interface ReviewContent {
+  lessonPositions: readonly string[];
+  endgameLessons: readonly string[];
+}
+
 export interface ReviewRepo {
   /** Every source's due cards, the longest overdue first. */
-  due(playerId: string, now: Date, limit: number): Promise<ReviewDueRow[]>;
-  count(playerId: string, now: Date): Promise<number>;
+  due(playerId: string, now: Date, limit: number, content: ReviewContent): Promise<ReviewDueRow[]>;
+  count(playerId: string, now: Date, content: ReviewContent): Promise<number>;
 }
 
 /**
  * A lesson's positions and a repertoire colour's moves are trained together in their own trainer,
- * so each gives one card: its longest overdue position.
+ * so each gives one card: its longest overdue position. Cards whose content was removed or
+ * renumbered can never be reviewed, so they are left out rather than stay due for ever.
  */
-const dueCards = (playerId: string, now: Date) => {
+const dueCards = (playerId: string, now: Date, content: ReviewContent) => {
   const at = sql`${now.toISOString()}::timestamptz`;
+  const known = (ids: readonly string[]) =>
+    sql`(select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`;
   return sql`
     (select distinct on (lesson_id)
         'lesson' as source, lesson_id || ':' || idx as id, null::text as fen, next_due_at as due_at
       from lesson_positions where player_id = ${playerId} and next_due_at <= ${at}
+        and lesson_id || ':' || idx in ${known(content.lessonPositions)}
       order by lesson_id, next_due_at, idx)
     union all
     select 'mistake', m.id::text, m.fen, c.next_due_at
@@ -48,6 +58,7 @@ const dueCards = (playerId: string, now: Date) => {
     union all
     select 'endgame', 'lesson:' || lesson_id, null, next_due_at
       from endgame_lessons where player_id = ${playerId} and next_due_at <= ${at}
+        and lesson_id in ${known(content.endgameLessons)}
     union all
     select 'endgame', id::text, fen, next_due_at
       from endgame_mistakes where player_id = ${playerId} and next_due_at <= ${at}
@@ -61,14 +72,14 @@ const dueCards = (playerId: string, now: Date) => {
 
 export function reviewRepo(db: Db): ReviewRepo {
   return {
-    async due(playerId, now, limit) {
+    async due(playerId, now, limit, content) {
       const rows = await db.execute<{
         source: ReviewSource;
         id: string;
         fen: string | null;
         due_at: string | Date;
       }>(
-        sql`select * from (${dueCards(playerId, now)}) cards order by due_at, source, id limit ${limit}`,
+        sql`select * from (${dueCards(playerId, now, content)}) cards order by due_at, source, id limit ${limit}`,
       );
       return rows.map((row) => ({
         source: row.source,
@@ -77,9 +88,9 @@ export function reviewRepo(db: Db): ReviewRepo {
         dueAt: new Date(row.due_at),
       }));
     },
-    async count(playerId, now) {
+    async count(playerId, now, content) {
       const [row] = await db.execute<{ count: number }>(
-        sql`select count(*)::int as count from (${dueCards(playerId, now)}) cards`,
+        sql`select count(*)::int as count from (${dueCards(playerId, now, content)}) cards`,
       );
       return row?.count ?? 0;
     },

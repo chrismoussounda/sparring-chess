@@ -3,7 +3,7 @@ import { ENDGAME_LESSONS, LESSONS, tryIndexes, type ReviewDueView } from '@sparr
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
-import { reviewRoutes } from './routes.js';
+import { REVIEW_CONTENT, reviewRoutes } from './routes.js';
 
 const auth = { authorization: 'Bearer ana-token' };
 const now = new Date('2026-12-07T12:00:00Z');
@@ -32,8 +32,9 @@ async function setup() {
   await players.addToken(ana!.id, hashToken('ana-token'));
   const calls: { limit: number; now: Date }[] = [];
   const repo: ReviewRepo = {
-    async due(playerId, when, limit) {
+    async due(playerId, when, limit, content) {
       expect(playerId).toBe(ana!.id);
+      expect(content).toBe(REVIEW_CONTENT);
       calls.push({ limit, now: when });
       return rows.slice(0, limit);
     },
@@ -45,6 +46,12 @@ async function setup() {
 }
 
 describe('review routes', () => {
+  it('reviews only lesson positions and endgame lessons the content still has', () => {
+    expect(REVIEW_CONTENT.lessonPositions).toContain(`${lesson.id}:${tryIdx}`);
+    expect(REVIEW_CONTENT.lessonPositions).not.toContain(`${lesson.id}:0`);
+    expect(REVIEW_CONTENT.endgameLessons).toContain(endgame.id);
+  });
+
   it('lists due cards with their position and where they are trained', async () => {
     const { app, calls } = await setup();
     const res = await app.inject({ url: '/review/due', headers: auth });
