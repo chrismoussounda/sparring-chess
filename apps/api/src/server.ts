@@ -8,6 +8,7 @@ import {
   goalRepo,
   placementRepo,
   lessonRepo,
+  visionRepo,
   reviewRepo,
   adaptiveRepo,
   progressRepo,
@@ -225,6 +226,7 @@ const app = await buildApp(
     tablebase: { tablebase },
     endgames: { repo: endgames, players },
     learn: { repo: lessonRepo(db), placements: adaptive.placements, players },
+    vision: { repo: visionRepo(db), players },
     review: { repo: reviewRepo(db), players },
     auth: {
       sessions: {
