@@ -8,6 +8,29 @@ const chipStyle = {
   locked: 'bg-soft text-muted',
 } as const;
 
+const row = 'flex items-center gap-3 rounded-lg px-2 py-2.5';
+
+function StarterRowText({ locked }: { locked: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className={`font-semibold ${locked ? 'text-muted' : 'text-ink'}`}>
+          {t('learn.starters.row')}
+        </span>
+        <span className="text-xs text-muted">{t('learn.starters.text')}</span>
+      </span>
+      {locked && (
+        <span
+          className={`shrink-0 rounded-full px-2 py-0.5 text-xs whitespace-nowrap ${chipStyle.locked}`}
+        >
+          {t('learn.status.locked')}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function LessonList({ unit }: { unit: LearnUnitView }) {
   const { t, i18n } = useTranslation();
   const language = pickLanguage([i18n.language]);
@@ -35,7 +58,6 @@ export function LessonList({ unit }: { unit: LearnUnitView }) {
             </span>
           </>
         );
-        const row = 'flex items-center gap-3 rounded-lg px-2 py-2.5';
         return (
           <li key={lesson.id}>
             {locked ? (
@@ -50,6 +72,19 @@ export function LessonList({ unit }: { unit: LearnUnitView }) {
           </li>
         );
       })}
+      {unit.unit === 'openings' && (
+        <li>
+          {unit.status === 'locked' ? (
+            <div className={row} aria-disabled>
+              <StarterRowText locked />
+            </div>
+          ) : (
+            <Link to="/learn/openings" className={`${row} hover:bg-soft`}>
+              <StarterRowText locked={false} />
+            </Link>
+          )}
+        </li>
+      )}
     </ul>
   );
 }

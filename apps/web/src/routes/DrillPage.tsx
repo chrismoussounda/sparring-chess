@@ -20,6 +20,7 @@ import { useSan } from '../i18n/useSan.js';
 import { answerDrill, fetchDrill } from '../openings/api.js';
 import { moveKey, stepAt } from '../openings/drill.js';
 import { usePlayerRating } from '../openings/rating.js';
+import { useStarterDrill } from '../openings/useStarters.js';
 import { IdeaCard } from '../openings/IdeaCard.js';
 import { ideaOnLine, lineText, walkLine } from '../openings/tree.js';
 import { useDevice } from '../players/device.js';
@@ -139,6 +140,7 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
   const [tally, setTally] = useState<Tally>({ clean: 0, hinted: 0, missed: 0 });
   const [saveFailed, setSaveFailed] = useState(false);
   const askedAt = useRef(0);
+  const starter = useStarterDrill(color);
 
   const line = session.lines[lineIndex];
   const step = line ? stepAt(line, ply, mode, done) : 'end';
@@ -176,7 +178,9 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
       uci: expected.uci,
       result,
       timeMs: Math.min(Date.now() - askedAt.current, 3_600_000),
-    }).catch(() => setSaveFailed(true));
+    })
+      .then(starter.onAnswer)
+      .catch(() => setSaveFailed(true));
   };
 
   const onMove = (from: string, to: string, promotion?: string) => {
@@ -214,6 +218,7 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
       <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         {header}
         <h1 className={`${heading} text-2xl`}>{t('drill.summary.title')}</h1>
+        {starter.grown && <p className={`${card} text-sm`}>{t('starters.grown')}</p>}
         <Say
           channel="summary"
           text={sentences([
@@ -330,6 +335,25 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
         >
           {t('drill.hint')}
         </button>
+      )}
+      {starter.grown && (
+        <p
+          role="status"
+          className="rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm"
+        >
+          {t('starters.grown')}
+        </p>
+      )}
+      {lineIndex === 0 && ply === (color === 'white' ? 0 : 1) && starter.ideas.length > 0 && (
+        <ul className="flex flex-col gap-2 text-sm">
+          {starter.ideas.map((s) => (
+            <li key={s.id}>
+              <span className="font-semibold">{t(`openings.${s.id}`)}</span>
+              {': '}
+              {t(`starters.ideas.${s.id}`)}
+            </li>
+          ))}
+        </ul>
       )}
       {idea && (
         <IdeaCard

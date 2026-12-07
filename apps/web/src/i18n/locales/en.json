@@ -1390,7 +1390,8 @@
       "revenge": "Play a game that brings back one of your mistakes",
       "game": "Play a game against the bot, with chances to spot",
       "gameTheme": "Play a game against the bot and look for chances ({{theme}})",
-      "review": "Review your game against {{opponent}} ({{date}})"
+      "review": "Review your game against {{opponent}} ({{date}})",
+      "firstOpenings": "Load your first openings"
     }
   },
   "streak": {
@@ -2067,7 +2068,11 @@
       "retry": "Try again"
     },
     "reviewCount_one": "{{count}} position to review",
-    "reviewCount_other": "{{count}} positions to review"
+    "reviewCount_other": "{{count}} positions to review",
+    "starters": {
+      "row": "Your first openings",
+      "text": "Ideas, then moves"
+    }
   },
   "reviewQueue": {
     "title": "Review",
@@ -2186,6 +2191,23 @@
         "title": "Pieces in danger",
         "text": "Tap each of your pieces that the other side could take."
       }
+    }
+  },
+  "starters": {
+    "title": "Your first openings",
+    "intro": "One opening for White and two answers for Black, a few moves at a time. Read the idea first, then play the moves. New moves come as you pass your drills.",
+    "load": "Load my first openings",
+    "loading": "Loading…",
+    "failed": "Your openings could not be loaded. Try again.",
+    "drill": {
+      "white": "Practise your White moves",
+      "black": "Practise your Black moves"
+    },
+    "grown": "Well done: new moves were added to your openings.",
+    "ideas": {
+      "italian": "Push the king’s pawn to the centre, bring your knight to f3 and your bishop to c4, where it aims at f7, the weakest square near the black king. Then castle.",
+      "open-game": "Answer 1.e4 with 1…\u2060e5 to take your share of the centre at once. Bring out your knights and bishops, then castle.",
+      "queens-gambit-declined": "Answer 1.d4 with 1…\u2060d5 and hold that pawn with …\u2060e6, so your centre stays solid. Bring out your knights, your bishop to e7, then castle."
     }
   }
 }

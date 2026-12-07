@@ -1390,7 +1390,8 @@
       "revenge": "Joue une partie qui ramène une de tes erreurs",
       "game": "Joue une partie contre le robot, avec des occasions à saisir",
       "gameTheme": "Joue une partie contre le robot et guette les occasions ({{theme}})",
-      "review": "Revois ta partie contre {{opponent}} ({{date}})"
+      "review": "Revois ta partie contre {{opponent}} ({{date}})",
+      "firstOpenings": "Charge tes premières ouvertures"
     }
   },
   "streak": {
@@ -2067,7 +2068,11 @@
       "retry": "Réessayer"
     },
     "reviewCount_one": "{{count}} position à revoir",
-    "reviewCount_other": "{{count}} positions à revoir"
+    "reviewCount_other": "{{count}} positions à revoir",
+    "starters": {
+      "row": "Tes premières ouvertures",
+      "text": "L’idée, puis les coups"
+    }
   },
   "reviewQueue": {
     "title": "Révisions",
@@ -2186,6 +2191,23 @@
         "title": "Pièces en danger",
         "text": "Touche chacune de tes pièces que l’adversaire pourrait prendre."
       }
+    }
+  },
+  "starters": {
+    "title": "Tes premières ouvertures",
+    "intro": "Une ouverture avec les Blancs et deux réponses avec les Noirs, quelques coups à la fois. Lis d’abord l’idée, puis joue les coups. De nouveaux coups arrivent quand tu réussis tes exercices.",
+    "load": "Charger mes premières ouvertures",
+    "loading": "Chargement…",
+    "failed": "Impossible de charger tes ouvertures. Réessaie.",
+    "drill": {
+      "white": "Entraîne-toi sur tes coups avec les Blancs",
+      "black": "Entraîne-toi sur tes coups avec les Noirs"
+    },
+    "grown": "Bravo : de nouveaux coups ont été ajoutés à tes ouvertures.",
+    "ideas": {
+      "italian": "Avance le pion du roi au centre, sors ton cavalier en f3 et ton fou en c4, d’où il vise f7, la case la plus faible près du roi noir. Puis roque.",
+      "open-game": "Réponds à 1.e4 par 1…\u2060e5 pour prendre tout de suite ta part du centre. Sors tes cavaliers et tes fous, puis roque.",
+      "queens-gambit-declined": "Réponds à 1.d4 par 1…\u2060d5 et tiens ce pion avec …\u2060e6 : ton centre reste solide. Sors tes cavaliers, ton fou en e7, puis roque."
     }
   }
 }

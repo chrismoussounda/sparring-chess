@@ -60,6 +60,12 @@ export const importRepertoire = async (color: RepertoireColor, pgn: string) =>
     body: JSON.stringify({ pgn }),
   }))!;
 
+export const loadStarter = async (color: RepertoireColor, key: string, depth: number) =>
+  (await apiFetch<RepertoireImportResponse>(`/repertoire/${color}/starter`, {
+    method: 'POST',
+    body: JSON.stringify({ key, depth }),
+  }))!;
+
 export const fetchCoverage = async (color: RepertoireColor, rating: number) =>
   (await apiFetch<Coverage>(`/repertoire/${color}/coverage?rating=${rating}`))!;
 
