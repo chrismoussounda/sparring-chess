@@ -9,6 +9,7 @@ describe('sectionOf', () => {
     ['/scout/1f0c', 'play'],
     ['/learn', 'train'],
     ['/learn/knight-fork', 'train'],
+    ['/review', 'train'],
     ['/puzzles', 'train'],
     ['/openings/drill', 'train'],
     ['/endgames', 'train'],
@@ -34,6 +35,7 @@ describe('isBoardRoute', () => {
         '/openings/traps',
         '/endgames',
         '/learn/pin',
+        '/review',
       ].every(isBoardRoute),
     ).toBe(true);
     expect(

@@ -2,9 +2,10 @@ import { lessonById, pickLanguage } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../../components/PageHeader.js';
-import { card, eyebrow, heading, primaryButton } from '../../components/ui.js';
+import { card, chip, eyebrow, heading, primaryButton } from '../../components/ui.js';
 import { findLesson } from '../../learn/path.js';
 import { useLearn } from '../../learn/useLearn.js';
+import { useReviewCount } from '../../review/useReview.js';
 import { UnitPanel, UnitPath } from './UnitPath.js';
 
 export function LearnPage() {
@@ -12,12 +13,18 @@ export function LearnPage() {
   const language = pickLanguage([i18n.language]);
   const { handle, view, failed, selected, select } = useLearn();
   const next = view?.next ? findLesson(view, view.next) : null;
+  const toReview = useReviewCount();
 
   return (
     <main className="flex flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('learn.title')} />
       <h1 className="sr-only">{t('learn.title')}</h1>
       <p className="max-w-prose text-sm text-muted">{t('learn.intro')}</p>
+      {handle && toReview > 0 && (
+        <Link to="/review" className={`${chip} self-start`}>
+          {t('learn.reviewCount', { count: toReview })}
+        </Link>
+      )}
       {!handle ? (
         <section className={card}>
           <p className="text-sm text-muted">{t('learn.noPlayer')}</p>

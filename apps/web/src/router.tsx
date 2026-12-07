@@ -176,6 +176,11 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: '/review',
+    component: lazyRouteComponent(() => import('./routes/ReviewPage.js'), 'ReviewPage'),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: '/endgames',
     component: lazyRouteComponent(() => import('./routes/EndgamesPage.js'), 'EndgamesPage'),
     validateSearch: (search: Record<string, unknown>): { lesson?: string; own?: string } => ({

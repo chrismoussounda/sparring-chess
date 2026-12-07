@@ -59,6 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     ],
     train: [
       { to: '/learn', label: t('nav.learn') },
+      { to: '/review', label: t('nav.review') },
       { to: '/puzzles', label: t('nav.puzzles') },
       { to: '/openings', label: t('nav.openings') },
       { to: '/endgames', label: t('nav.endgames') },

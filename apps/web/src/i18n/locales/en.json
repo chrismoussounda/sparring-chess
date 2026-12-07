@@ -1885,7 +1885,8 @@
     "endgames": "Endgames",
     "overview": "Overview",
     "myGames": "My games",
-    "learn": "Learn"
+    "learn": "Learn",
+    "review": "Review"
   },
   "dialog": {
     "cancel": "Cancel",
@@ -2036,7 +2037,9 @@
     "hintCircle": "The circled piece is the one to move.",
     "hint": "Hint",
     "showAnswer": "Show the answer",
-    "bar": { "answer": "Answer" },
+    "bar": {
+      "answer": "Answer"
+    },
     "next": "Next",
     "finish": "Finish",
     "again": "Again",
@@ -2052,6 +2055,36 @@
       "saving": "Saving your result…",
       "saveFailed": "Your result could not be saved.",
       "retry": "Try again"
-    }
+    },
+    "reviewCount_one": "{{count}} position to review",
+    "reviewCount_other": "{{count}} positions to review"
+  },
+  "reviewQueue": {
+    "title": "Review",
+    "loading": "Loading your review…",
+    "loadFailed": "Your review could not be loaded. Check your connection and try again.",
+    "noPlayer": "Create your player on the home page first: the positions to review come from your lessons, games and drills.",
+    "progress": "{{current}} of {{total}}",
+    "source": {
+      "lesson": "Lesson",
+      "mistake": "Your mistake",
+      "chance": "Missed chance",
+      "lichess": "Lichess exercise",
+      "endgame": "Endgame",
+      "opening": "Opening"
+    },
+    "elsewhere": {
+      "lesson": "This position is trained in its lesson.",
+      "endgameLesson": "This endgame is trained with the endgame lessons.",
+      "ownEndgame": "This endgame from one of your games is trained in the endgame trainer.",
+      "opening": "This move of your repertoire is trained in the opening drill."
+    },
+    "missing": "This exercise could not be loaded. Skip it for now.",
+    "open": "Open",
+    "skip": "Skip",
+    "empty": "Nothing to review right now. Come back later, or carry on with the lessons.",
+    "done": "You went through every position due for now.",
+    "again": "Check for more",
+    "learn": "Go to the lessons"
   }
 }

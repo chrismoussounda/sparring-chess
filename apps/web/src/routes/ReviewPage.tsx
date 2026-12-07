@@ -1,0 +1,164 @@
+import type { ReviewItem } from '@sparring/shared';
+import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { BarButton } from '../components/ActionBar.js';
+import { BAR_ICONS } from '../components/barIcons.js';
+import { Board } from '../components/board/Board.js';
+import { BoardPanes, BoardScreen } from '../components/BoardLayout.js';
+import { PageHeader } from '../components/PageHeader.js';
+import { PuzzleTrainer } from '../components/PuzzleTrainer.js';
+import { button, card, primaryButton } from '../components/ui.js';
+import { reviewSide, reviewTarget, type ReviewTarget } from '../review/target.js';
+import { useReview } from '../review/useReview.js';
+
+const NO_DESTS = new Map<string, string[]>();
+const ignoreMove = () => {};
+
+export function ReviewPage() {
+  const { t } = useTranslation();
+  const review = useReview();
+  const { item, items, index } = review;
+  const title = t('reviewQueue.title');
+
+  if (item && review.puzzle)
+    return (
+      <BoardScreen title={title}>
+        <PuzzleTrainer
+          key={item.id}
+          puzzle={review.puzzle}
+          attempts={null}
+          focus={null}
+          training={<Progress item={item} index={index} total={items.length} />}
+          onAttempt={review.onAttempt}
+          onEnd={review.next}
+          onNext={review.next}
+        />
+      </BoardScreen>
+    );
+
+  if (item && !review.puzzleLoading) {
+    const target = reviewTarget(item);
+    const side = reviewSide(item);
+    return (
+      <BoardScreen title={title}>
+        <BoardPanes
+          barLabel={title}
+          bar={
+            <BarButton icon={BAR_ICONS.next} label={t('reviewQueue.skip')} onClick={review.next} />
+          }
+          board={
+            <Board
+              key={item.id}
+              fen={item.fen}
+              orientation={side}
+              turn={side}
+              dests={NO_DESTS}
+              check={false}
+              onMove={ignoreMove}
+            />
+          }
+        >
+          <Progress item={item} index={index} total={items.length} />
+          <section className={card}>
+            <p className="text-sm">
+              {t(target ? `reviewQueue.elsewhere.${target.kind}` : 'reviewQueue.missing')}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {target && <OpenLink target={target} />}
+              <button type="button" className={`${button} max-md:hidden`} onClick={review.next}>
+                {t('reviewQueue.skip')}
+              </button>
+            </div>
+          </section>
+        </BoardPanes>
+      </BoardScreen>
+    );
+  }
+
+  return (
+    <main className="flex flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
+      <PageHeader title={title} />
+      <h1 className="sr-only">{title}</h1>
+      <section className={`${card} max-w-xl`} aria-live="polite">
+        {!review.handle ? (
+          <>
+            <p className="text-sm text-muted">{t('reviewQueue.noPlayer')}</p>
+            <Link to="/" className={`${primaryButton} self-start`}>
+              {t('learn.home')}
+            </Link>
+          </>
+        ) : review.failed ? (
+          <p role="alert" className="text-sm text-danger">
+            {t('reviewQueue.loadFailed')}
+          </p>
+        ) : review.loading || item ? (
+          <p className="text-sm text-muted">{t('reviewQueue.loading')}</p>
+        ) : (
+          <>
+            <p className="text-sm">
+              {t(items.length === 0 ? 'reviewQueue.empty' : 'reviewQueue.done')}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {items.length > 0 && (
+                <button type="button" className={button} onClick={review.again}>
+                  {t('reviewQueue.again')}
+                </button>
+              )}
+              <Link to="/learn" className={primaryButton}>
+                {t('reviewQueue.learn')}
+              </Link>
+            </div>
+          </>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function Progress({ item, index, total }: { item: ReviewItem; index: number; total: number }) {
+  const { t } = useTranslation();
+  return (
+    <p className="flex items-center gap-2 text-sm">
+      <span className="rounded-lg border border-line px-2 py-0.5 font-semibold">
+        {t(`reviewQueue.source.${item.source}`)}
+      </span>
+      <span className="text-muted">{t('reviewQueue.progress', { current: index + 1, total })}</span>
+    </p>
+  );
+}
+
+function OpenLink({ target }: { target: ReviewTarget }) {
+  const { t } = useTranslation();
+  const className = primaryButton;
+  const label = t('reviewQueue.open');
+  switch (target.kind) {
+    case 'lesson':
+      return (
+        <Link to="/learn/$id" params={{ id: target.id }} className={className}>
+          {label}
+        </Link>
+      );
+    case 'endgameLesson':
+      return (
+        <Link to="/endgames" search={{ lesson: target.lesson }} className={className}>
+          {label}
+        </Link>
+      );
+    case 'ownEndgame':
+      return (
+        <Link to="/endgames" search={{ own: target.own }} className={className}>
+          {label}
+        </Link>
+      );
+    case 'opening':
+      return (
+        <Link
+          to="/openings/drill"
+          search={{ color: target.color, mode: 'review' }}
+          className={className}
+        >
+          {label}
+        </Link>
+      );
+  }
+}

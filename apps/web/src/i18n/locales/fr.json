@@ -1885,7 +1885,8 @@
     "endgames": "Finales",
     "overview": "Vue d’ensemble",
     "myGames": "Mes parties",
-    "learn": "Apprendre"
+    "learn": "Apprendre",
+    "review": "Révisions"
   },
   "dialog": {
     "cancel": "Annuler",
@@ -2036,7 +2037,9 @@
     "hintCircle": "C’est la pièce entourée qu’il faut jouer.",
     "hint": "Indice",
     "showAnswer": "Voir la solution",
-    "bar": { "answer": "Solution" },
+    "bar": {
+      "answer": "Solution"
+    },
     "next": "Suivant",
     "finish": "Terminer",
     "again": "Recommencer",
@@ -2052,6 +2055,36 @@
       "saving": "Enregistrement du résultat…",
       "saveFailed": "Impossible d’enregistrer ton résultat.",
       "retry": "Réessayer"
-    }
+    },
+    "reviewCount_one": "{{count}} position à revoir",
+    "reviewCount_other": "{{count}} positions à revoir"
+  },
+  "reviewQueue": {
+    "title": "Révisions",
+    "loading": "Chargement de tes révisions…",
+    "loadFailed": "Impossible de charger tes révisions. Vérifie ta connexion et réessaie.",
+    "noPlayer": "Crée d’abord ton joueur sur la page d’accueil : les positions à revoir viennent de tes leçons, de tes parties et de tes entraînements.",
+    "progress": "{{current}} sur {{total}}",
+    "source": {
+      "lesson": "Leçon",
+      "mistake": "Ton erreur",
+      "chance": "Occasion manquée",
+      "lichess": "Exercice Lichess",
+      "endgame": "Finale",
+      "opening": "Ouverture"
+    },
+    "elsewhere": {
+      "lesson": "Cette position se travaille dans sa leçon.",
+      "endgameLesson": "Cette finale se travaille avec les leçons de finales.",
+      "ownEndgame": "Cette finale tirée d’une de tes parties se travaille dans l’entraîneur de finales.",
+      "opening": "Ce coup de ton répertoire se travaille dans l’entraînement des ouvertures."
+    },
+    "missing": "Impossible de charger cet exercice. Passe-le pour l’instant.",
+    "open": "Ouvrir",
+    "skip": "Passer",
+    "empty": "Rien à revoir pour l’instant. Reviens plus tard, ou continue les leçons.",
+    "done": "Tu as revu toutes les positions prévues pour l’instant.",
+    "again": "Voir s’il en reste",
+    "learn": "Aller aux leçons"
   }
 }
