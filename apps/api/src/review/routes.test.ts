@@ -1,0 +1,99 @@
+import type { ReviewDueRow, ReviewRepo } from '@sparring/db';
+import { ENDGAME_LESSONS, LESSONS, tryIndexes, type ReviewDueView } from '@sparring/shared';
+import Fastify from 'fastify';
+import { describe, expect, it } from 'vitest';
+import { hashToken, memoryPlayerRepo } from '../players/repo.js';
+import { reviewRoutes } from './routes.js';
+
+const auth = { authorization: 'Bearer ana-token' };
+const now = new Date('2026-12-07T12:00:00Z');
+const at = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
+const FEN = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
+const lesson = LESSONS[0]!;
+const tryIdx = tryIndexes(lesson)[0]!;
+const endgame = ENDGAME_LESSONS[0]!;
+
+const rows: ReviewDueRow[] = [
+  {
+    source: 'opening',
+    id: 'black:4k3/8/8/8/8/8/4P3/4K3 b - -:e8d8',
+    fen: '4k3/8/8/8/8/8/4P3/4K3 b - -',
+    dueAt: at(9),
+  },
+  { source: 'lesson', id: `${lesson.id}:${tryIdx}`, fen: null, dueAt: at(8) },
+  { source: 'lesson', id: 'gone-lesson:0', fen: null, dueAt: at(7) },
+  { source: 'endgame', id: `lesson:${endgame.id}`, fen: null, dueAt: at(6) },
+  { source: 'mistake', id: '00000000-0000-4000-8000-000000000001', fen: FEN, dueAt: at(5) },
+];
+
+async function setup() {
+  const players = memoryPlayerRepo();
+  const ana = await players.createSparring('Ana', 'ana.k7');
+  await players.addToken(ana!.id, hashToken('ana-token'));
+  const calls: { limit: number; now: Date }[] = [];
+  const repo: ReviewRepo = {
+    async due(playerId, when, limit) {
+      expect(playerId).toBe(ana!.id);
+      calls.push({ limit, now: when });
+      return rows.slice(0, limit);
+    },
+    count: async () => rows.length,
+  };
+  const app = Fastify();
+  await app.register(reviewRoutes, { repo, players, now: () => now });
+  return { app, calls };
+}
+
+describe('review routes', () => {
+  it('lists due cards with their position and where they are trained', async () => {
+    const { app, calls } = await setup();
+    const res = await app.inject({ url: '/review/due', headers: auth });
+    expect(res.statusCode).toBe(200);
+    const { items } = res.json<ReviewDueView>();
+    expect(calls).toEqual([{ limit: 20, now }]);
+    expect(items).toEqual([
+      {
+        source: 'opening',
+        id: rows[0]!.id,
+        fen: '4k3/8/8/8/8/8/4P3/4K3 b - - 0 1',
+        color: 'black',
+        dueAt: at(9).toISOString(),
+      },
+      {
+        source: 'lesson',
+        id: rows[1]!.id,
+        fen: lesson.steps[tryIdx]!.fen,
+        lessonId: lesson.id,
+        dueAt: at(8).toISOString(),
+      },
+      {
+        source: 'endgame',
+        id: rows[3]!.id,
+        fen: endgame.fen,
+        lessonId: endgame.id,
+        dueAt: at(6).toISOString(),
+      },
+      { source: 'mistake', id: rows[4]!.id, fen: FEN, dueAt: at(5).toISOString() },
+    ]);
+  });
+
+  it('takes a limit and refuses a bad one', async () => {
+    const { app, calls } = await setup();
+    expect((await app.inject({ url: '/review/due?limit=2', headers: auth })).statusCode).toBe(200);
+    expect(calls[0]!.limit).toBe(2);
+    expect((await app.inject({ url: '/review/due?limit=0', headers: auth })).statusCode).toBe(400);
+    expect((await app.inject({ url: '/review/due?limit=99', headers: auth })).statusCode).toBe(400);
+  });
+
+  it('counts the due cards', async () => {
+    const { app } = await setup();
+    const res = await app.inject({ url: '/review/count', headers: auth });
+    expect(res.json()).toEqual({ count: 5 });
+  });
+
+  it('needs a player', async () => {
+    const { app } = await setup();
+    expect((await app.inject({ url: '/review/due' })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/review/count' })).statusCode).toBe(401);
+  });
+});

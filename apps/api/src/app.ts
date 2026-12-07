@@ -23,6 +23,7 @@ import { scoutsRoutes, type ScoutsDeps } from './scouts/routes.js';
 import { thinkingRoutes, type ThinkingDeps } from './thinking/routes.js';
 import { goalRoutes, type GoalDeps } from './goals/routes.js';
 import { learnRoutes, type LearnDeps } from './learn/routes.js';
+import { reviewRoutes, type ReviewDeps } from './review/routes.js';
 import { placementRoutes, type PlacementDeps } from './placement/routes.js';
 import { adaptiveRoutes, type AdaptiveRoutesDeps } from './adaptive/routes.js';
 import { exportRoutes, type ExportDeps } from './players/export.js';
@@ -60,6 +61,7 @@ export interface AppDeps {
   tablebase?: TablebaseRoutesDeps | null;
   endgames?: EndgamesDeps | null;
   learn?: LearnDeps | null;
+  review?: ReviewDeps | null;
   /** Without it requests carry no account: device tokens only. */
   auth?: {
     sessions: SessionsOptions;
@@ -149,6 +151,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
   if (deps.tablebase) await app.register(tablebaseRoutes, deps.tablebase);
   if (deps.endgames) await app.register(endgamesRoutes, deps.endgames);
   if (deps.learn) await app.register(learnRoutes, deps.learn);
+  if (deps.review) await app.register(reviewRoutes, deps.review);
 
   return app;
 }

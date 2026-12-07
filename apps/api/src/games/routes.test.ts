@@ -734,6 +734,36 @@ describe('puzzles', () => {
     expect(focused.json<PuzzleView>().source).toBe('mistake');
   });
 
+  it('serves one puzzle by id, a mistake or a missed chance', async () => {
+    const { app, row, chanceRows } = await withMistake();
+    const get = (id: string, token = 'bob-token') =>
+      app.inject({ url: `/puzzles/${id}`, headers: auth(token) });
+    expect((await get(row.id)).json<PuzzleView>()).toMatchObject({ id: row.id, source: 'mistake' });
+    chanceRows.push({
+      id: '6f1f2f9e-58c4-4c8f-9a51-7d4a3b1f0c12',
+      ply: 2,
+      fen: FEN,
+      offeredMove: 'd7d5',
+      expectedReply: 'e4d5',
+      theme: 'fork',
+      played: 'g1f3',
+      puzzle: { line: ['e4d5'], steps: [], goal: 'material', lost: false },
+      status: 'new',
+      timesSeen: 0,
+      timesFixed: 0,
+      card: null,
+      createdAt: NOW,
+    });
+    expect((await get(chanceRows[0]!.id)).json<PuzzleView>()).toMatchObject({
+      source: 'chance',
+      line: ['e4d5'],
+    });
+    expect((await get(row.id, 'eve-token')).statusCode).toBe(404);
+    expect((await get('6f1f2f9e-58c4-4c8f-9a51-7d4a3b1f0c13')).statusCode).toBe(404);
+    expect((await get('not a puzzle')).statusCode).toBe(404);
+    expect((await app.inject({ url: `/puzzles/${row.id}` })).statusCode).toBe(401);
+  });
+
   it('serves the next mistake of the device player as a puzzle', async () => {
     const { app, row } = await withMistake();
     expect((await app.inject({ url: '/puzzles/next' })).statusCode).toBe(401);
@@ -968,6 +998,14 @@ describe('lichess puzzles', () => {
       });
     return { ...ctx, row, next, attempt };
   }
+
+  it('serves one lichess puzzle by id', async () => {
+    const { app } = await withLichess(SCHOLAR_MATE);
+    const res = await app.inject({ url: '/puzzles/Mate1', headers: auth('bob-token') });
+    expect(res.json<PuzzleView>()).toMatchObject({ id: 'Mate1', source: 'lichess' });
+    const gone = await app.inject({ url: '/puzzles/Gone1', headers: auth('bob-token') });
+    expect(gone.statusCode).toBe(404);
+  });
 
   it('serves only lichess puzzles of a chosen theme, widening the rating window', async () => {
     const { next, lichess, bob } = await withLichess(SCHOLAR_MATE, FORK);
