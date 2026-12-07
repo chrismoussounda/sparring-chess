@@ -1,6 +1,5 @@
-import { positionKey, type RevengeTarget, type RevengeView, type Side } from '@sparring/shared';
+import { positionKey, type RevengeView, type Side } from '@sparring/shared';
 import { Chess } from 'chess.js';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useSan } from '../i18n/useSan.js';
 import { useShare } from '../i18n/useShare.js';
@@ -9,6 +8,7 @@ import { Say } from '../voice/Say.js';
 import { sentences } from '../voice/spoken.js';
 import { Board } from './board/Board.js';
 import { primaryButton } from './ui.js';
+import { ideaOf } from '../play/revengeIdea.js';
 
 const card = 'flex flex-col gap-2 rounded-md border px-3 py-2 text-sm';
 
@@ -178,14 +178,4 @@ function MiniBoard({
       />
     </figure>
   );
-}
-
-/** The first motif with a plain-words name: what the old move allowed, else what it missed. */
-function ideaOf(t: TFunction, target: RevengeTarget) {
-  for (const kind of ['allowed', 'missed'] as const)
-    for (const motif of target[kind]) {
-      const name = t(`ideas.${motif}`, { defaultValue: '' });
-      if (name) return { kind, name };
-    }
-  return null;
 }

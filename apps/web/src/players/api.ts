@@ -3,6 +3,7 @@ import type {
   CreatePlayerResponse,
   GameListItem,
   LinkPlayerResponse,
+  LinkRefused,
   LinkSource,
   PlayerLevel,
   PlayerView,
@@ -108,3 +109,9 @@ export const uploadGames = async (pgn: string, color?: Side) =>
     method: 'POST',
     body: JSON.stringify({ pgn, ...(color && { color }) }),
   }))!;
+
+export function linkRefusal(error: unknown): LinkRefused | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const body = error.body as Partial<LinkRefused> | null;
+  return body?.error ? (body as LinkRefused) : null;
+}

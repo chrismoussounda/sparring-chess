@@ -8,6 +8,7 @@ import {
   trapLine,
   triedColor,
   type TrapState,
+  sanAt,
 } from './trap.js';
 
 const elephant = OPENING_TRAPS.find((trap) => trap.id === 'elephant')!;
@@ -46,5 +47,14 @@ describe('trap trainer', () => {
     expect(triedColor(elephant)).toBe('white');
     const blackburne = OPENING_TRAPS.find((trap) => trap.id === 'blackburne-shilling')!;
     expect(triedColor(blackburne)).toBe('white');
+  });
+});
+
+describe('sanAt', () => {
+  it('gives the SAN of the move at a ply', () => {
+    const moves = ['e2e4', 'e7e5', 'g1f3'];
+    expect(sanAt(moves, 0)).toBe('e4');
+    expect(sanAt(moves, 2)).toBe('Nf3');
+    expect(sanAt(moves, 3)).toBe('');
   });
 });

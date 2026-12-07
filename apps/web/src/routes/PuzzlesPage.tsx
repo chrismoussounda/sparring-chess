@@ -59,19 +59,13 @@ import { playSound } from '../sound.js';
 import { useMoveSound } from '../useMoveSound.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
+import { arrow } from '../components/board/shapes.js';
+import { mediumDate } from '../i18n/dates.js';
 
 const REPLY_MS = 500;
 
-const shortDate = (iso: string, language: string) =>
-  new Date(iso).toLocaleDateString(language, { dateStyle: 'medium' });
 const HINT_LADDER = ['idea', 'piece', 'move'] as const;
 const REPLY_PLIES = 5;
-
-const arrow = (uci: string, brush: string): DrawShape => ({
-  orig: uci.slice(0, 2) as Key,
-  dest: uci.slice(2, 4) as Key,
-  brush,
-});
 
 export function PuzzlesPage() {
   const { t } = useTranslation();
@@ -465,7 +459,7 @@ function Trainer({
             {t('puzzles.yourRating', { rating: puzzle.lichess.playerRating })}
           </>
         ) : puzzle.gameId === null ? (
-          t('puzzles.fromChance', { date: shortDate(puzzle.playedAt, i18n.language) })
+          t('puzzles.fromChance', { date: mediumDate(puzzle.playedAt, i18n.language) })
         ) : (
           <Link
             to="/games/$id"
@@ -475,7 +469,7 @@ function Trainer({
           >
             {t('puzzles.from', {
               opponent: puzzle.opponent,
-              date: shortDate(puzzle.playedAt, i18n.language),
+              date: mediumDate(puzzle.playedAt, i18n.language),
             })}
           </Link>
         )}

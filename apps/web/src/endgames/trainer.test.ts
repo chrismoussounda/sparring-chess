@@ -12,6 +12,8 @@ import {
   retrySlot,
   taskDone,
   trickiestDraw,
+  moveSan,
+  newRun,
 } from './trainer.js';
 
 const move = (uci: string, category: TablebaseMove['category'], dtm: number | null = null) => ({
@@ -186,5 +188,18 @@ describe('endgame trainer', () => {
         () => true,
       ),
     ).rejects.toThrow('503');
+  });
+});
+
+describe('moveSan', () => {
+  it('turns a UCI move into SAN, promotions included', () => {
+    expect(moveSan('8/4P3/8/8/8/8/k7/4K3 w - - 0 1', 'e7e8q')).toBe('e8=Q');
+    expect(moveSan('8/8/8/8/8/8/k7/4K2R w K - 0 1', 'e1g1')).toBe('O-O');
+  });
+});
+
+describe('newRun', () => {
+  it('starts a run with no moves recorded', () => {
+    expect(newRun(3)).toMatchObject({ id: 3, playerMoves: 0, recorded: false });
   });
 });

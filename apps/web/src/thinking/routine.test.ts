@@ -6,6 +6,7 @@ import {
   routineAt,
   routineAtPosition,
   routineSteps,
+  verdict,
 } from './routine.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -78,5 +79,19 @@ describe('needsBlunderCheck', () => {
     const fen = 'rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2';
     expect(needsBlunderCheck(fen, 'd8h4')).toBe(false);
     expect(needsBlunderCheck(fen, 'g8f6')).toBe(true);
+  });
+});
+
+describe('verdict', () => {
+  const best = { win: 60 };
+  it('grades a candidate by how much it loses against the best move', () => {
+    expect(verdict({ uci: 'e2e4', win: 56 }, best)).toBe('good');
+    expect(verdict({ uci: 'e2e4', win: 46 }, best)).toBe('playable');
+    expect(verdict({ uci: 'e2e4', win: 40 }, best)).toBe('bad');
+  });
+
+  it('is unknown until the engine has both scores', () => {
+    expect(verdict({ uci: 'e2e4' }, best)).toBe('unknown');
+    expect(verdict({ uci: 'e2e4', win: 50 }, null)).toBe('unknown');
   });
 });

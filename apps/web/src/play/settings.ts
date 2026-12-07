@@ -3,6 +3,7 @@ import {
   isValidFen,
   openingById,
   START_FEN,
+  STRENGTH_PRESETS,
   TIME_CONTROL_PRESETS,
   type CoachSettings,
   type GameSnapshot,
@@ -11,6 +12,7 @@ import {
   type OpportunityMode,
   type Personality,
   type RevengeTarget,
+  type StrengthPreset,
   type TimeControl,
   type TimeControlPreset,
 } from '@sparring/shared';
@@ -194,3 +196,8 @@ export function toRevengeJump(
     revenge: { ...revengeStart(target), jump: true },
   };
 }
+
+export const presetOf = (rating: number) =>
+  (Object.entries(STRENGTH_PRESETS) as [StrengthPreset, number][]).find(
+    ([, r]) => r === rating,
+  )?.[0] ?? null;

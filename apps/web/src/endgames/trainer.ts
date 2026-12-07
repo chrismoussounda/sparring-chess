@@ -135,3 +135,16 @@ export async function defenderMove(
   }
   return trickiestDraw(candidates) ?? bestTablebaseMove(position);
 }
+
+export const clock = () => performance.now();
+
+export const newRun = (id: number) => ({
+  id,
+  startedAt: clock(),
+  playerMoves: 0,
+  recorded: false,
+});
+
+export function moveSan(fen: string, uci: string): string {
+  return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
+}

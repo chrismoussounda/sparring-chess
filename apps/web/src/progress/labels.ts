@@ -23,3 +23,5 @@ export const OUTCOME_COLORS = {
   draw: 'var(--viz-draw)',
   loss: 'var(--viz-loss)',
 } as const;
+
+export const seriesKey = (s: RatingSeries) => `${s.source}|${s.timeClass}`;

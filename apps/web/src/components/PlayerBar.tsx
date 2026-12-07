@@ -1,6 +1,7 @@
 import { formatClock } from '@sparring/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { MaterialPiece, SideMaterial } from '../game/material.js';
+import { useNow } from '../useNow.js';
 
 // U+FE0E keeps phones from drawing the pawn as an emoji.
 const GLYPHS: Record<MaterialPiece, string> = {
@@ -21,18 +22,6 @@ interface Props {
   material?: SideMaterial;
   /** Called once each time the running clock drops under `lowTimeMs`. */
   onLowTime?: () => void;
-}
-
-function useNow(enabled: boolean) {
-  const [now, setNow] = useState(() => performance.now());
-  useEffect(() => {
-    if (!enabled) return;
-    const tick = () => setNow(performance.now());
-    tick();
-    const timer = setInterval(tick, 100);
-    return () => clearInterval(timer);
-  }, [enabled]);
-  return now;
 }
 
 export function PlayerBar({

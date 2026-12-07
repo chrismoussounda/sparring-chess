@@ -149,3 +149,12 @@ export function playSound(name: SoundName, vibrate = true) {
 }
 
 export const hapticsSupported = typeof navigator !== 'undefined' && 'vibrate' in navigator;
+
+/** A slider sends a change per step: one sample per pause, not a burst of them. */
+let lastSample = 0;
+export function playSample() {
+  const now = Date.now();
+  if (now - lastSample < 150) return;
+  lastSample = now;
+  playSound('move', false);
+}

@@ -22,12 +22,11 @@ import { ApiError } from '../players/api.js';
 import { fetchProgress } from '../progress/api.js';
 import { changeText, formatNumber, OUTCOME_COLORS, seriesLabel } from '../progress/labels.js';
 import { ChartCard, LineChart, SegmentedBar, Swatch, type ChartPoint } from '../progress/charts.js';
+import { seriesKey } from '../progress/labels.js';
 
 const MIN_OPENING_GAMES = 3;
 const OPENINGS_SHOWN = 8;
 const TABLE_GAMES = 20;
-
-const seriesKey = (s: RatingSeries) => `${s.source}|${s.timeClass}`;
 
 export function ProgressPage() {
   const { t } = useTranslation();

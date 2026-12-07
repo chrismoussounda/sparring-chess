@@ -9,6 +9,7 @@ import {
   sectionOf,
   ideaOnLine,
   walkLine,
+  startLine,
 } from './tree.js';
 
 const gap = (line: string[], kind: CoverageGap['kind'], uci?: string): CoverageGap => ({
@@ -60,5 +61,13 @@ describe('ideaOnLine', () => {
     expect(ideaOnLine(italian)?.id).toBe('italian-black');
     expect(ideaOnLine([...italian, 'c2c3', 'g8f6'])?.id).toBe('giuoco-piano');
     expect(ideaOnLine(['e2e4'])).toBeUndefined();
+  });
+});
+
+describe('startLine', () => {
+  it('keeps the line up to its last legal move', () => {
+    expect(startLine('e2e4,e7e5,g1f3')).toEqual(['e2e4', 'e7e5', 'g1f3']);
+    expect(startLine('e2e4,e2e4,g1f3')).toEqual(['e2e4']);
+    expect(startLine('zz')).toEqual([]);
   });
 });

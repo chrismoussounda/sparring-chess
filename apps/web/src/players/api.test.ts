@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, createPlayer, fetchExport, linkPlayer, setPlayerLevel } from './api.js';
+import {
+  ApiError,
+  createPlayer,
+  fetchExport,
+  linkPlayer,
+  setPlayerLevel,
+  linkRefusal,
+} from './api.js';
 import { setDevice } from './device.js';
 
 afterEach(() => {
@@ -68,5 +75,17 @@ describe('player writes', () => {
     await expect(linkPlayer('ana.k7', 'chesscom', 'ana_plays')).rejects.toEqual(
       new ApiError(409, refused),
     );
+  });
+});
+
+describe('linkRefusal', () => {
+  it('reads the refusal from a 409 body only', () => {
+    expect(linkRefusal(new ApiError(409, { error: 'taken', handle: 'bob' }))).toEqual({
+      error: 'taken',
+      handle: 'bob',
+    });
+    expect(linkRefusal(new ApiError(409, {}))).toBeNull();
+    expect(linkRefusal(new ApiError(404, { error: 'taken' }))).toBeNull();
+    expect(linkRefusal(new Error('x'))).toBeNull();
   });
 });

@@ -1,10 +1,4 @@
-import {
-  legalDests,
-  OPENING_TRAPS,
-  pickLanguage,
-  sideOf,
-  type OpeningTrap,
-} from '@sparring/shared';
+import { legalDests, OPENING_TRAPS, sideOf, type OpeningTrap } from '@sparring/shared';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Chess } from 'chess.js';
 import { useEffect, useState } from 'react';
@@ -25,6 +19,7 @@ import {
   isPlayerPly,
   playerColor,
   playerMove,
+  sanAt,
   START,
   trapLine,
   triedColor,
@@ -36,6 +31,7 @@ import { useAsk } from '../coach/useAsk.js';
 import { playSound } from '../sound.js';
 import { useMoveSound } from '../useMoveSound.js';
 import { useSpeak } from '../voice/useSpeech.js';
+import { useTrapText } from '../openings/useTrapText.js';
 
 const AUTO_MS = 600;
 const REPLY_DEPTH = 12;
@@ -45,11 +41,6 @@ export function TrapsPage() {
   const { id, side } = useSearch({ from: '/openings/traps' });
   const trap = OPENING_TRAPS.find((t) => t.id === id);
   return trap ? <Trainer key={`${trap.id}|${side}`} trap={trap} side={side} /> : <TrapList />;
-}
-
-function useTrapText(trap: OpeningTrap) {
-  const { i18n } = useTranslation();
-  return trap.text[pickLanguage([i18n.language])];
 }
 
 function TrapList() {
@@ -351,12 +342,4 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
       </Link>
     </BoardLayout>
   );
-}
-
-function sanAt(moves: readonly string[], ply: number) {
-  const { chess } = walkLine(moves.slice(0, ply));
-  const uci = moves[ply];
-  return uci
-    ? chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san
-    : '';
 }

@@ -1,11 +1,10 @@
 import { sessionTotals, SESSION_SIZE, type PuzzleSessionItem } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { formatDuration } from '../games/clock.js';
 import { motifName } from '../i18n/motifs.js';
 import { lichessThemes, puzzleIdeas } from '../puzzles/ideas.js';
-import { sessionRounds, type Result, type Round } from '../puzzles/rounds.js';
+import { resultLabel, sessionRounds, type Result } from '../puzzles/rounds.js';
 import { relativeTime } from '../puzzles/time.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
@@ -17,12 +16,6 @@ const COLORS: Record<Result, string> = {
   failed: 'bg-danger',
   thenSolved: 'bg-danger ring-2 ring-inset ring-accent',
 };
-
-function resultLabel(t: TFunction, round: Round) {
-  return round.result === 'hints'
-    ? t('puzzles.session.row.hints', { count: round.item.hints })
-    : t(`puzzles.session.row.${round.result}`);
-}
 
 export function SessionStrip({
   attempts,

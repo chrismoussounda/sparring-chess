@@ -27,13 +27,16 @@ import { PageHeader } from '../components/PageHeader.js';
 import { StatusChip } from '../components/StatusChip.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
-import { fetchEndgames, probeTablebase, recordEndgameAttempt } from '../endgames/api.js';
+import { probeTablebase, recordEndgameAttempt } from '../endgames/api.js';
 import {
   attemptTime,
+  clock,
   defenderMove,
   hintFor,
   judgeMove,
   MAX_HINTS,
+  moveSan,
+  newRun,
   ownTask,
   playUci,
   retrySlot,
@@ -41,34 +44,15 @@ import {
   type EndgameTask,
 } from '../endgames/trainer.js';
 import { useSan } from '../i18n/useSan.js';
-import { useDevice } from '../players/device.js';
 import { playSound } from '../sound.js';
 import { useMoveSound } from '../useMoveSound.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
+import { shortDate } from '../i18n/dates.js';
+import { useEndgames } from '../endgames/useEndgames.js';
 
 const REPLY_MS = 400;
 const OWN_SHOWN = 5;
-const clock = () => performance.now();
-
-/** The trainers keep this page mounted, so the list fetches again whenever it comes back. */
-function useEndgames(listShown: boolean) {
-  const device = useDevice();
-  const [view, setView] = useState<EndgamesView | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!device) return;
-    let active = true;
-    fetchEndgames().then(
-      (data) => active && setView(data),
-      () => active && setFailed(true),
-    );
-    return () => {
-      active = false;
-    };
-  }, [device, listShown]);
-  return { view, failed, signedIn: !!device };
-}
 
 export function EndgamesPage() {
   const { lesson, own } = useSearch({ from: '/endgames' });
@@ -91,10 +75,6 @@ function Loading() {
       <p className="text-sm text-muted">{t('endgames.loading')}</p>
     </main>
   );
-}
-
-function shortDate(iso: string, language: string) {
-  return new Date(iso).toLocaleDateString(language, { day: 'numeric', month: 'short' });
 }
 
 function EndgameList({
@@ -269,13 +249,6 @@ function OwnTrainer({ own }: { own: OwnEndgameView }) {
     />
   );
 }
-
-const newRun = (id: number) => ({
-  id,
-  startedAt: clock(),
-  playerMoves: 0,
-  recorded: false,
-});
 
 type Phase = 'player' | 'judging' | 'reply' | 'wrong' | 'done' | 'error';
 
@@ -486,7 +459,7 @@ function Trainer({
   const message = (() => {
     switch (phase) {
       case 'player':
-        if (hintMove) return t('endgames.hinted', { move: san(hintSan(fen, hintMove)) });
+        if (hintMove) return t('endgames.hinted', { move: san(moveSan(fen, hintMove)) });
         return !moved ? goal : t('endgames.yourMove');
       case 'judging':
         return t('endgames.judging');
@@ -698,8 +671,4 @@ function Trainer({
       </Link>
     </BoardLayout>
   );
-}
-
-function hintSan(fen: string, uci: string): string {
-  return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
 }

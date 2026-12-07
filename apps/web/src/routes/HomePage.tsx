@@ -1,9 +1,7 @@
 import { SUPPORTED_LANGUAGES, type RepertoireDue } from '@sparring/shared';
-import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useAccount } from '../account/useAccount.js';
-import { fetchHealth } from '../api.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { NewPlayerForm } from '../components/NewPlayerForm.js';
 import { UsernameForm } from '../components/UsernameForm.js';
@@ -20,8 +18,8 @@ import { PlanCard } from '../training/PlanCard.js';
 import { StreakCard } from '../training/StreakCard.js';
 import { forgetPlan, usePlan } from '../training/usePlan.js';
 import { useConfirm } from '../components/controls/useConfirm.js';
-
-type ServerState = 'checking' | 'ok' | 'degraded' | 'offline';
+import { useServerState, type ServerState } from '../useServerState.js';
+import { greetingKey } from '../home/greeting.js';
 
 const dotColor: Record<ServerState, string> = {
   checking: 'bg-muted',
@@ -29,20 +27,6 @@ const dotColor: Record<ServerState, string> = {
   degraded: 'bg-warn-ink',
   offline: 'bg-danger',
 };
-
-function useServerState(): ServerState {
-  const [state, setState] = useState<ServerState>('checking');
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchHealth(controller.signal)
-      .then((health) => setState(health.status))
-      .catch(() => {
-        if (!controller.signal.aborted) setState('offline');
-      });
-    return () => controller.abort();
-  }, []);
-  return state;
-}
 
 export function HomePage() {
   const device = useDevice();
@@ -110,12 +94,6 @@ function Features() {
       </ul>
     </section>
   );
-}
-
-function greetingKey(hour: number) {
-  if (hour < 12) return 'morning';
-  if (hour < 18) return 'afternoon';
-  return 'evening';
 }
 
 function Dashboard({ username }: { username: string }) {

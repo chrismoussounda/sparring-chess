@@ -35,6 +35,7 @@ import { Checkbox } from './controls/Toggle.js';
 import { button, field, primaryButton } from './ui.js';
 import { Sheet } from './Sheet.js';
 import { Segmented } from './controls/Segmented.js';
+import { presetOf } from '../play/settings.js';
 
 interface Props {
   initial: NewGameSettings;
@@ -49,11 +50,6 @@ const LEVEL_MODES = ['fixed', 'adaptive'] as const;
 
 const pickRow =
   'flex w-full items-center rounded-xl border border-line px-3 py-2 text-left hover:bg-soft aria-pressed:border-accent aria-pressed:ring-1 aria-pressed:ring-accent';
-
-const presetOf = (rating: number) =>
-  (Object.entries(STRENGTH_PRESETS) as [StrengthPreset, number][]).find(
-    ([, r]) => r === rating,
-  )?.[0] ?? null;
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (

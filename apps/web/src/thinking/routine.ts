@@ -119,3 +119,15 @@ export function needsBlunderCheck(fen: string, uci: string): boolean {
   chess.move(parseUci(uci));
   return !chess.isGameOver();
 }
+
+export interface Candidate {
+  uci: string;
+  /** The player's win chances after it; undefined while the engine checks it. */
+  win?: number | null;
+}
+
+export function verdict(c: Candidate, best: { win: number } | null | undefined) {
+  if (c.win == null || !best) return 'unknown';
+  const loss = best.win - c.win;
+  return loss <= 5 ? 'good' : loss <= 15 ? 'playable' : 'bad';
+}

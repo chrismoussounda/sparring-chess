@@ -3,7 +3,6 @@ import {
   gameStatus,
   isValidFen,
   resultOf,
-  type GameSnapshot,
   type Side,
   type ThinkingSource,
 } from '@sparring/shared';
@@ -65,6 +64,7 @@ import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
 import { useDevice } from '../players/device.js';
 import { useBlindfold } from '../voice/blindfold.js';
 import type { VoiceCommands } from '../voice/voiceBoard.js';
+import { opponentPgnName } from '../play/pgnName.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 const localNote = 'rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink';
@@ -80,12 +80,6 @@ function AdaptiveChange({ change }: { change: NonNullable<EngineGameState['adapt
       {streak === -1 && ` ${t('game.adaptive.oneMoreLoss')}`}
     </p>
   );
-}
-
-function opponentPgnName({ personality, rating, imitate }: GameSnapshot): string {
-  if (imitate) return `${imitate.displayName} (Maia ${rating})`;
-  if (personality === 'full') return 'Stockfish';
-  return `${personality === 'human' ? 'Maia' : 'Stockfish'} ${rating}`;
 }
 
 export function PlayPage() {

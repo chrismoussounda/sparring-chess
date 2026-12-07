@@ -1,6 +1,7 @@
+import type { TFunction } from 'i18next';
 import type { PuzzleSessionItem } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { sessionRounds } from './rounds.js';
+import { sessionRounds, resultLabel } from './rounds.js';
 
 const item = (puzzleId: string, success: boolean, hints = 0): PuzzleSessionItem => ({
   puzzleId,
@@ -34,5 +35,18 @@ describe('sessionRounds', () => {
       ['c', 'firstTry'],
       ['d', 'failed'],
     ]);
+  });
+});
+
+describe('resultLabel', () => {
+  const t = ((key: string, options?: { count?: number }) =>
+    options ? `${key}:${options.count}` : key) as unknown as TFunction;
+  it('counts the hints, else names the result', () => {
+    expect(resultLabel(t, { item: item('a', true, 2), result: 'hints' })).toBe(
+      'puzzles.session.row.hints:2',
+    );
+    expect(resultLabel(t, { item: item('a', true), result: 'firstTry' })).toBe(
+      'puzzles.session.row.firstTry',
+    );
   });
 });
