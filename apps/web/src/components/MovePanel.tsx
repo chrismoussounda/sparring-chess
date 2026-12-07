@@ -13,7 +13,7 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { MoveButton } from './MoveButton.js';
-import { useMovePreview, type MovePreview } from './useMovePreview.js';
+import { useMovePreview, type MovePreview } from '../game/useMovePreview.js';
 import { Suggestions } from './Suggestions.js';
 import { AskCoach } from './AskCoach.js';
 import { useAsk } from '../coach/useAsk.js';

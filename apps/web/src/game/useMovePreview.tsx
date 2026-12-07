@@ -1,7 +1,7 @@
 import type { PlayedMove, Side } from '@sparring/shared';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { PreviewBoard } from './PreviewBoard.js';
+import { PreviewBoard } from '../components/PreviewBoard.js';
 
 export interface Shown {
   id: string;

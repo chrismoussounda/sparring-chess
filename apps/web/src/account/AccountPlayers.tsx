@@ -2,7 +2,7 @@ import type { AccountView } from '@sparring/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { useConfirm } from '../components/controls/useConfirm.js';
+import { useConfirm } from './useConfirm.js';
 import { button } from '../components/ui.js';
 import { getDevice, setDevice } from '../players/device.js';
 import { forgetPlan } from '../training/usePlan.js';

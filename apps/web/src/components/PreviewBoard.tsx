@@ -1,7 +1,7 @@
 import type { Side } from '@sparring/shared';
 import { useTranslation } from 'react-i18next';
 import { Board } from './board/Board.js';
-import type { Shown } from './useMovePreview.js';
+import type { Shown } from '../game/useMovePreview.js';
 
 const SIZE = 176;
 const GAP = 6;

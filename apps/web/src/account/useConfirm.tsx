@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ConfirmDialog, type ConfirmOptions } from './ConfirmDialog';
+import { ConfirmDialog, type ConfirmOptions } from '../components/controls/ConfirmDialog';
 
 interface Pending extends ConfirmOptions {
   resolve: (ok: boolean) => void;
