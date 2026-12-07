@@ -69,4 +69,22 @@ describe('visionBoard', () => {
     expect(board.movable).toBeUndefined();
     expect(board.shapes).toEqual([{ orig: round.answers[0], brush: 'green' }]);
   });
+
+  it('lets the side to move play the written move only while live', () => {
+    const round = roundOf('read');
+    const turn = new Chess(round.fen).turn() === 'w' ? 'white' : 'black';
+    const board = visionBoard(startRun(round), true);
+    expect(board).toMatchObject({ fen: round.fen, orientation: turn, movable: turn, shapes: [] });
+    expect(board.dests.get(round.uci.slice(0, 2))).toContain(round.uci.slice(2, 4));
+    expect(visionBoard(startRun(round), false).movable).toBeUndefined();
+  });
+
+  it('shows the move to write as an arrow on a still board', () => {
+    const round = roundOf('write');
+    const board = visionBoard(startRun(round), true);
+    expect(board.movable).toBeUndefined();
+    expect(board.shapes).toEqual([
+      { orig: round.uci.slice(0, 2), dest: round.uci.slice(2, 4), brush: 'blue' },
+    ]);
+  });
 });

@@ -22,6 +22,8 @@ const GAME: Record<Kind, VisionGameId> = {
   capture: 'capture-pawns',
   checks: 'find-checks',
   attacked: 'attacked-pieces',
+  read: 'read-move',
+  write: 'write-move',
 };
 
 /** Round `index` of a seeded run of the game that makes `kind` rounds. */

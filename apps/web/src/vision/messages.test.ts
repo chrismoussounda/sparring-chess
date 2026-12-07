@@ -1,4 +1,4 @@
-import { squareColour, VISION_GAME_IDS } from '@sparring/shared';
+import { localSan, squareColour, VISION_GAME_IDS } from '@sparring/shared';
 import i18next from 'i18next';
 import { describe, expect, it } from 'vitest';
 import en from '../i18n/locales/en.json';
@@ -16,7 +16,18 @@ await i18n.init({
 const t = i18n.t;
 const frT = i18n.getFixedT('fr');
 
-const KINDS = ['find', 'name', 'colour', 'route', 'capture', 'checks', 'attacked'] as const;
+const KINDS = [
+  'find',
+  'name',
+  'colour',
+  'route',
+  'capture',
+  'checks',
+  'attacked',
+  'read',
+  'write',
+] as const;
+const frSan = (san: string) => localSan(san, 'fr');
 
 describe('visionPrompt', () => {
   it('has a prompt in both languages for every round', () => {
@@ -42,6 +53,12 @@ describe('visionPrompt', () => {
     const run = pick(startRun(round), toPick(round.answers[0]!));
     expect(visionPrompt(t, run)).toContain(`1 of ${round.answers.length}`);
     expect(visionPrompt(frT, run)).toContain(`1 sur ${round.answers.length}`);
+  });
+
+  it('writes the move to play with the piece letters of the language', () => {
+    const round = roundOf('read', 3, 4);
+    expect(visionPrompt(t, startRun(round))).toBe(`Play ${round.san}.`);
+    expect(visionPrompt(frT, startRun(round), frSan)).toBe(`Joue ${localSan(round.san, 'fr')}.`);
   });
 });
 
@@ -84,6 +101,13 @@ describe('visionFeedback', () => {
     for (const uci of round.answers) run = pick(run, toPick(uci));
     expect(visionFeedback(t, nextRound(run, next).last!)).toBe(t('vision.feedback.wrongPicks'));
   });
+
+  it('gives the move as it is written', () => {
+    const round = roundOf('write');
+    const wrong = round.choices.find((c) => c !== round.san)!;
+    const run = nextRound(pick(startRun(round), { kind: 'choice', value: wrong }), next);
+    expect(visionFeedback(frT, run.last!, frSan)).toBe(`Non, c’était ${frSan(round.san)}.`);
+  });
 });
 
 describe('visionTitle', () => {
@@ -104,6 +128,10 @@ describe('visionChoices', () => {
       { value: 'light', label: 'Claire' },
       { value: 'dark', label: 'Foncée' },
     ]);
+    const write = roundOf('write');
+    expect(visionChoices(frT, startRun(write), frSan)).toEqual(
+      write.choices.map((c) => ({ value: c, label: frSan(c) })),
+    );
     expect(visionChoices(t, startRun(roundOf('find')))).toEqual([]);
     expect(visionChoices(t, null)).toEqual([]);
   });

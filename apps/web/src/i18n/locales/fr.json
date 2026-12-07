@@ -2135,7 +2135,7 @@
     },
     "card": {
       "title": "Vision de l’échiquier",
-      "text": "Des jeux chronométrés pour voir l’échiquier plus vite : les cases, les trajets du cavalier, les échecs et les pièces en danger.",
+      "text": "Des jeux chronométrés pour voir l’échiquier plus vite : les cases, les trajets du cavalier, les échecs, les pièces en danger et la notation des coups.",
       "open": "Voir les jeux"
     },
     "prompt": {
@@ -2153,7 +2153,9 @@
         "r_other": "Prends tous les pions avec la tour en {{count}} coups."
       },
       "checks": "Trouve tous les échecs : {{found}} sur {{total}}.",
-      "attacked": "Touche chacune de tes pièces qui peut être prise : {{found}} sur {{total}}."
+      "attacked": "Touche chacune de tes pièces qui peut être prise : {{found}} sur {{total}}.",
+      "read": "Joue {{move}}.",
+      "write": "Comment s’écrit le coup de la flèche ?"
     },
     "feedback": {
       "right": "Bien vu !",
@@ -2164,7 +2166,8 @@
       },
       "moves_one": "Il t’a fallu {{count}} coup ; {{fewest}} suffisaient.",
       "moves_other": "Il t’a fallu {{count}} coups ; {{fewest}} suffisaient.",
-      "wrongPicks": "Tout est trouvé, mais avec des erreurs en route."
+      "wrongPicks": "Tout est trouvé, mais avec des erreurs en route.",
+      "move": "Non, c’était {{move}}."
     },
     "games": {
       "find-square": {
@@ -2194,6 +2197,14 @@
       "attacked-pieces": {
         "title": "Pièces en danger",
         "text": "Touche chacune de tes pièces que l’adversaire pourrait prendre."
+      },
+      "read-move": {
+        "title": "Lire le coup",
+        "text": "Un coup est écrit : joue-le sur l’échiquier."
+      },
+      "write-move": {
+        "title": "Écrire le coup",
+        "text": "Une flèche montre un coup : choisis comment il s’écrit."
       }
     }
   },

@@ -2135,7 +2135,7 @@
     },
     "card": {
       "title": "Board vision",
-      "text": "Timed games to see the board faster: squares, knight routes, checks and pieces in danger.",
+      "text": "Timed games to see the board faster: squares, knight routes, checks, pieces in danger and written moves.",
       "open": "See the games"
     },
     "prompt": {
@@ -2153,7 +2153,9 @@
         "r_other": "Take every pawn with the rook in {{count}} moves."
       },
       "checks": "Find every check: {{found}} of {{total}}.",
-      "attacked": "Tap each of your pieces that could be taken: {{found}} of {{total}}."
+      "attacked": "Tap each of your pieces that could be taken: {{found}} of {{total}}.",
+      "read": "Play {{move}}.",
+      "write": "How is the arrow’s move written?"
     },
     "feedback": {
       "right": "Right!",
@@ -2164,7 +2166,8 @@
       },
       "moves_one": "That took {{count}} move; {{fewest}} was enough.",
       "moves_other": "That took {{count}} moves; {{fewest}} were enough.",
-      "wrongPicks": "All found, but with wrong picks on the way."
+      "wrongPicks": "All found, but with wrong picks on the way.",
+      "move": "No, it was {{move}}."
     },
     "games": {
       "find-square": {
@@ -2194,6 +2197,14 @@
       "attacked-pieces": {
         "title": "Pieces in danger",
         "text": "Tap each of your pieces that the other side could take."
+      },
+      "read-move": {
+        "title": "Read the move",
+        "text": "A move is written: play it on the board."
+      },
+      "write-move": {
+        "title": "Write the move",
+        "text": "An arrow shows a move: pick the way it is written."
       }
     }
   },
