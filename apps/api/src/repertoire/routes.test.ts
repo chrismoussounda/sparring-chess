@@ -272,4 +272,26 @@ describe('repertoire routes', () => {
       }
     }
   });
+
+  it('reports a starter growth once when a deeper move clashes with one the player plays', async () => {
+    const app = await setup({ level: 'new' });
+    const post = (url: string, payload: object) =>
+      app.inject({ method: 'POST', url, headers: auth, payload });
+    await post('/repertoire/white/import', { pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 *' });
+    await post('/repertoire/white/starter', { key: 'italian', depth: 4 });
+    const own = starterMoves(starterById('italian')!, 4).filter((move) => move.own);
+    const grown: unknown[] = [];
+    for (const round of [1, 2]) {
+      for (const move of own) {
+        const res = await post('/repertoire/white/drill', {
+          position: move.position,
+          uci: move.uci,
+          result: 'clean',
+          timeMs: 900 + round,
+        });
+        grown.push(res.json().grown);
+      }
+    }
+    expect(grown.filter((g) => g !== null)).toEqual([8]);
+  });
 });

@@ -181,8 +181,9 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       const starter = starterById(id)!;
       const next = starterGrowth(starter, await cardMoves(playerId, color));
       if (next === null) continue;
-      await merge(playerId, color, starterMoves(starter, next));
-      grown = Math.max(grown ?? 0, next);
+      // A move the player already answers differently never merges, so the step is never reached.
+      const { added } = await merge(playerId, color, starterMoves(starter, next));
+      if (added > 0) grown = Math.max(grown ?? 0, next);
     }
     return grown;
   }
