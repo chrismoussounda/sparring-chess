@@ -21,5 +21,6 @@ export * from './queries/endgames.js';
 export * from './queries/export.js';
 export * from './queries/placements.js';
 export * from './queries/lessons.js';
+export * from './queries/review.js';
 export * from './queries/adaptive.js';
 export * from './queries/merge.js';
