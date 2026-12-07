@@ -2067,6 +2067,7 @@
       "failed": "Not passed yet: you need {{need}} right. Have another go.",
       "saving": "Saving your result…",
       "saveFailed": "Your result could not be saved.",
+      "queued": "You are offline: this result is kept on this device and sent as soon as you are back online.",
       "retry": "Try again"
     },
     "reviewCount_one": "{{count}} position to review",
@@ -2126,6 +2127,7 @@
     "bestWas": "Your best: {{score}}",
     "saving": "Saving your score…",
     "saveFailed": "Your score could not be saved.",
+    "queued": "You are offline: this score is kept on this device and sent as soon as you are back online.",
     "retry": "Try again",
     "colour": {
       "light": "Light",

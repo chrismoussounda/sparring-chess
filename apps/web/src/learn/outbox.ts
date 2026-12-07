@@ -1,0 +1,116 @@
+import {
+  learnSyncSchema,
+  type LearnSyncResult,
+  type QueuedLessonAttempt,
+  type QueuedVisionScore,
+} from '@sparring/shared';
+import { API_BASE } from '../api.js';
+import { authHeaders, getDevice } from '../players/device.js';
+import { readStorage, removeStorage, writeStorage } from '../storage.js';
+
+export const learnOutboxKey = (handle: string) => `sparring.offlineLearn.${handle}`;
+
+interface Queue {
+  lessons: QueuedLessonAttempt[];
+  vision: QueuedVisionScore[];
+}
+
+const EMPTY: Queue = { lessons: [], vision: [] };
+
+function readQueue(handle: string): Queue {
+  try {
+    const parsed = learnSyncSchema.safeParse(
+      JSON.parse(readStorage(learnOutboxKey(handle)) ?? '{}'),
+    );
+    return parsed.success ? parsed.data : EMPTY;
+  } catch {
+    return EMPTY;
+  }
+}
+
+function writeQueue(handle: string, queue: Queue) {
+  if (queue.lessons.length === 0 && queue.vision.length === 0) {
+    removeStorage(learnOutboxKey(handle));
+  } else {
+    writeStorage(
+      learnOutboxKey(handle),
+      JSON.stringify({ lessons: queue.lessons.slice(-50), vision: queue.vision.slice(-100) }),
+    );
+  }
+}
+
+export function pendingLearn(handle: string): number {
+  const queue = readQueue(handle);
+  return queue.lessons.length + queue.vision.length;
+}
+
+export function queueLessonAttempt(handle: string, attempt: QueuedLessonAttempt) {
+  const queue = readQueue(handle);
+  writeQueue(handle, { ...queue, lessons: [...queue.lessons, attempt] });
+}
+
+export function queueVisionScore(handle: string, score: QueuedVisionScore) {
+  const queue = readQueue(handle);
+  writeQueue(handle, { ...queue, vision: [...queue.vision, score] });
+}
+
+const RETRY_STATUSES = new Set([401, 408, 429]);
+
+/** A failure worth keeping the run for: no network, a server error, a rate limit. */
+export const worthRetrying = (status: number | null) =>
+  status === null || status >= 500 || RETRY_STATUSES.has(status);
+
+let flushing: Promise<number> | null = null;
+
+/**
+ * Sends this player's queued runs in one request. Once the server answers, even with a refusal,
+ * they leave the queue; runs queued while the request was out stay. Returns how many it took.
+ */
+export function flushLearnOutbox(fetcher: typeof fetch = fetch): Promise<number> {
+  flushing ??= send(fetcher).finally(() => {
+    flushing = null;
+  });
+  return flushing;
+}
+
+async function send(fetcher: typeof fetch): Promise<number> {
+  const handle = getDevice()?.username;
+  if (!handle) return 0;
+  const queue = readQueue(handle);
+  if (queue.lessons.length === 0 && queue.vision.length === 0) return 0;
+  let response: Response;
+  try {
+    response = await fetcher(`${API_BASE}/learn/sync`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...authHeaders() },
+      credentials: 'include',
+      body: JSON.stringify(queue),
+    });
+  } catch {
+    return 0;
+  }
+  if (worthRetrying(response.status)) return 0;
+  const sent = new Set([...queue.lessons, ...queue.vision].map((item) => JSON.stringify(item)));
+  const now = readQueue(handle);
+  writeQueue(handle, {
+    lessons: now.lessons.filter((item) => !sent.has(JSON.stringify(item))),
+    vision: now.vision.filter((item) => !sent.has(JSON.stringify(item))),
+  });
+  if (!response.ok) return 0;
+  try {
+    const taken = (await response.json()) as LearnSyncResult;
+    return taken.lessons + taken.vision;
+  } catch {
+    return 0;
+  }
+}
+
+/** Sends the queue now and again each time the browser comes back online. */
+export function startLearnOutbox(onSent?: () => void) {
+  const flush = () =>
+    void flushLearnOutbox().then((sent) => {
+      if (sent > 0) onSent?.();
+    });
+  flush();
+  window.addEventListener('online', flush);
+}

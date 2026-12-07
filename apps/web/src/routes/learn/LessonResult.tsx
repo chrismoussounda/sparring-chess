@@ -1,6 +1,7 @@
 import type { Lesson, LessonAttemptResult } from '@sparring/shared';
 import { useTranslation } from 'react-i18next';
 import { heading, primaryButton } from '../../components/ui.js';
+import type { Saved } from '../../learn/offline.js';
 
 export function LessonResult({
   lesson,
@@ -10,7 +11,7 @@ export function LessonResult({
   onRetrySave,
 }: {
   lesson: Lesson;
-  result: LessonAttemptResult | null;
+  result: Saved<LessonAttemptResult> | null;
   saving: boolean;
   saveFailed: boolean;
   onRetrySave: () => void;
@@ -46,6 +47,7 @@ export function LessonResult({
             : t('learn.result.failed', { need: result.total - 1 })
           : t('learn.result.lessonDone')}
       </p>
+      {result.queued && <p className="text-sm text-muted">{t('learn.result.queued')}</p>}
     </div>
   );
 }

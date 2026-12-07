@@ -5,15 +5,21 @@ import {
   type Random,
   type VisionGameId,
   type VisionScoreInput,
+  type VisionScoreResult,
 } from '@sparring/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useNow } from '../hooks/useNow.js';
+import { saveVisionOffline, type Saved } from '../learn/offline.js';
+import { flushLearnOutbox, worthRetrying } from '../learn/outbox.js';
+import { ApiError } from '../players/api.js';
+import { useDevice } from '../players/device.js';
 import { postVisionScore } from './api.js';
 import { nextRound, pick, solved, startRun, type VisionPick, type VisionRun } from './run.js';
 
 export function useVisionGame(game: VisionGameId) {
   const queryClient = useQueryClient();
+  const handle = useDevice()?.username;
   const limit = visionSeconds(game) * 1000;
   const random = useRef<Random>(null);
   const [run, setRun] = useState<VisionRun | null>(null);
@@ -23,8 +29,20 @@ export function useVisionGame(game: VisionGameId) {
   const left =
     phase === 'ready' ? limit : phase === 'over' ? 0 : Math.max(0, limit - (now - startedAt));
   const save = useMutation({
-    mutationFn: (input: VisionScoreInput) => postVisionScore(game, input),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['vision'] }),
+    mutationFn: async (input: VisionScoreInput): Promise<Saved<VisionScoreResult>> => {
+      await flushLearnOutbox();
+      try {
+        return { ...(await postVisionScore(game, input)), queued: false };
+      } catch (error) {
+        const status = error instanceof ApiError ? error.status : null;
+        if (!handle || !worthRetrying(status)) throw error;
+        return saveVisionOffline(queryClient, handle, game, input);
+      }
+    },
+    networkMode: 'always',
+    onSuccess: (result) => {
+      if (!result.queued) void queryClient.invalidateQueries({ queryKey: ['vision'] });
+    },
   });
   const { mutate } = save;
   const input = (): VisionScoreInput => ({ score: run?.score ?? 0, ms: limit });

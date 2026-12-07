@@ -2067,6 +2067,7 @@
       "failed": "Pas encore validé : il faut {{need}} bonnes réponses. Retente ta chance.",
       "saving": "Enregistrement du résultat…",
       "saveFailed": "Impossible d’enregistrer ton résultat.",
+      "queued": "Tu es hors ligne : ce résultat est gardé sur cet appareil et sera envoyé dès ton retour en ligne.",
       "retry": "Réessayer"
     },
     "reviewCount_one": "{{count}} position à revoir",
@@ -2126,6 +2127,7 @@
     "bestWas": "Ton record : {{score}}",
     "saving": "Enregistrement de ton score…",
     "saveFailed": "Impossible d’enregistrer ton score.",
+    "queued": "Tu es hors ligne : ce score est gardé sur cet appareil et sera envoyé dès ton retour en ligne.",
     "retry": "Réessayer",
     "colour": {
       "light": "Claire",

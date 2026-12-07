@@ -166,6 +166,7 @@ function VisionGame({ game }: { game: VisionGameId }) {
             ) : (
               result && <p className="text-sm text-muted">{t('vision.bestWas', { score: best })}</p>
             )}
+            {result?.queued && <p className="text-sm text-muted">{t('vision.queued')}</p>}
             {play.saving && <p className="text-sm text-muted">{t('vision.saving')}</p>}
             {play.saveFailed && (
               <div className="flex flex-wrap items-center gap-2">
