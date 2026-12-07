@@ -7,12 +7,15 @@ import {
 import { Chess, type Square } from 'chess.js';
 import { useEffect, useRef, useState } from 'react';
 import { useMoveSound } from '../hooks/useMoveSound.js';
+import { useDevice } from '../players/device.js';
+import { usePlayer } from '../players/usePlayer.js';
 import { playSound } from '../sound.js';
 import { probeTablebase } from './api.js';
 import {
   attemptTime,
   clock,
   defenderMove,
+  guideFor,
   hintFor,
   judgeMove,
   MAX_HINTS,
@@ -21,6 +24,7 @@ import {
   retrySlot,
   taskDone,
   type EndgameTask,
+  type Guide,
 } from './trainer.js';
 
 const REPLY_MS = 400;
@@ -41,6 +45,7 @@ interface Wrong {
 }
 
 export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | null) {
+  const guided = usePlayer(useDevice()?.username).data?.level === 'new';
   const player = sideOf(new Chess(task.fen).turn());
   const [fen, setShownFen] = useState(task.fen);
   const shown = useRef(task.fen);
@@ -52,6 +57,7 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
   const [phase, setPhase] = useState<Phase>('player');
   const [wrong, setWrong] = useState<Wrong | null>(null);
   const [hintMove, setHintMove] = useState<string | null>(null);
+  const [guide, setGuide] = useState<(Guide & { move: string }) | null>(null);
   const [hints, setHints] = useState(0);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [result, setResult] = useState<EndgameAttemptResult | null>(null);
@@ -121,6 +127,7 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
 
   const play = (uci: string) => {
     const before = fen;
+    const lastBefore = lastMove;
     const after = playUci(before, uci);
     if (!after) return;
     const id = run.current.id;
@@ -132,11 +139,20 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
     setFen(after);
     setLastMove([uci.slice(0, 2), uci.slice(2, 4)]);
     setHintMove(null);
+    setGuide(null);
     setMoved(true);
     setPhase('judging');
     probeTablebase(before).then(
       (position) => {
         if (run.current.id !== id) return;
+        const guide = guided ? guideFor(task, position, uci, after) : null;
+        if (guide) {
+          setFen(before);
+          setLastMove(lastBefore);
+          setGuide({ ...guide, move: moveSan });
+          setPhase('player');
+          return;
+        }
         const judged = judgeMove(task, position, uci);
         if (!judged.keeps) {
           setFailed(true);
@@ -187,6 +203,7 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
     setPhase('player');
     setWrong(null);
     setHintMove(null);
+    setGuide(null);
     setHints(0);
     setResult(null);
     setRecordFailed(false);
@@ -201,6 +218,7 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
     hintFor(asked, probeTablebase, stillHere).then(
       (uci) => {
         if (!uci) return;
+        setGuide(null);
         setHintMove(uci);
         setHints((n) => n + 1);
       },
@@ -220,8 +238,9 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
     phase,
     wrong,
     hintMove,
+    guide,
     hints,
-    canHint: hints < MAX_HINTS && hintMove === null,
+    canHint: hints < MAX_HINTS && hintMove === null && guide === null,
     promotion,
     cancelPromotion: () => setPromotion(null),
     promote: (piece: string) => {

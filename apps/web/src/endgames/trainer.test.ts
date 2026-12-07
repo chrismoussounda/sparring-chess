@@ -5,6 +5,7 @@ import {
   DRAW_TRIES,
   defenderMove,
   drawCandidates,
+  guideFor,
   hintFor,
   judgeMove,
   ownTask,
@@ -201,5 +202,28 @@ describe('moveSan', () => {
 describe('newRun', () => {
   it('starts a run with no moves recorded', () => {
     expect(newRun(3)).toMatchObject({ id: 3, playerMoves: 0, recorded: false });
+  });
+});
+
+describe('guideFor', () => {
+  const lesson = endgameLesson('queen-mate')!;
+  const fen = 'k7/8/1K6/8/8/8/8/2Q5 w - - 0 1';
+  const mate = { ...move('c1c8', 'win'), checkmate: true };
+  const probe = position([
+    mate,
+    { ...move('c1c7', 'draw'), stalemate: true },
+    move('c1a1', 'win', 2),
+    move('b6c5', 'win', 8),
+  ]);
+  const guide = (uci: string) => guideFor(lesson, probe, uci, playUci(fen, uci)!);
+
+  it('takes back a stalemate and a much slower mate, pointing at the best move', () => {
+    expect(guide('c1c7')).toEqual({ drift: 'stalemate', best: mate });
+    expect(guide('b6c5')).toEqual({ drift: 'slower', best: mate });
+  });
+
+  it('lets good moves through', () => {
+    expect(guide('c1c8')).toBeNull();
+    expect(guide('c1a1')).toBeNull();
   });
 });

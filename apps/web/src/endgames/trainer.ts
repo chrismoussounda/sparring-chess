@@ -1,9 +1,11 @@
 import {
   bestTablebaseMove,
+  endgameDrift,
   keepsGoal,
   lessonFinished,
   pieceCount,
   tablebaseOutcome,
+  type EndgameDrift,
   type EndgameLesson,
   type OwnEndgameView,
   type TablebaseCategory,
@@ -36,6 +38,22 @@ export function judgeMove(
     return { keeps: true };
   }
   return { keeps: false, category: move.category, best: bestTablebaseMove(position) };
+}
+
+export interface Guide {
+  drift: EndgameDrift;
+  best: TablebaseMove | null;
+}
+
+/** For a new player, a drifting move is taken back with a coach sentence instead of failing. */
+export function guideFor(
+  task: EndgameTask,
+  position: TablebasePosition,
+  uci: string,
+  after: string,
+): Guide | null {
+  const drift = endgameDrift(task.goal, position, uci, after);
+  return drift && { drift, best: bestTablebaseMove(position) };
 }
 
 export function taskDone(task: EndgameTask, fen: string, playerMoves: number): boolean {

@@ -1579,6 +1579,16 @@
       "takeBack": "Undo",
       "again": "Again",
       "next": "Next"
+    },
+    "guide": {
+      "stalemate": "Careful: after {{move}} the king has no move and is not in check. That is stalemate, only a draw.",
+      "caught": "After {{move}} the lone king gets in front of your pawn in time and stops it.",
+      "slip": {
+        "win": "{{move}} lets the win slip: even with your best play, it is no longer won.",
+        "draw": "{{move}} loses: with best play, the other side now wins."
+      },
+      "slower": "{{move}} still wins, but the mate gets much further away.",
+      "best": "Move taken back: try {{move}} instead, the blue arrow."
     }
   },
   "voice": {

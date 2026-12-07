@@ -259,6 +259,7 @@ function Trainer({
     phase,
     wrong,
     hintMove,
+    guide,
     canHint,
     promotion,
     cancelPromotion,
@@ -277,6 +278,17 @@ function Trainer({
   const message = (() => {
     switch (phase) {
       case 'player':
+        if (guide) {
+          const drift = t(
+            guide.drift === 'slip'
+              ? `endgames.guide.slip.${task.goal}`
+              : `endgames.guide.${guide.drift}`,
+            { move: san(guide.move) },
+          );
+          return guide.best
+            ? `${drift} ${t('endgames.guide.best', { move: san(guide.best.san) })}`
+            : drift;
+        }
         if (hintMove) return t('endgames.hinted', { move: san(moveSan(fen, hintMove)) });
         return !moved ? goal : t('endgames.yourMove');
       case 'judging':
@@ -299,7 +311,7 @@ function Trainer({
 
   const spoken =
     phase === 'player'
-      ? hintMove
+      ? hintMove || guide
         ? message
         : moved
           ? null
@@ -316,7 +328,9 @@ function Trainer({
       ? 'border-danger/40 bg-danger/10'
       : phase === 'done'
         ? 'border-accent/50 bg-accent/10'
-        : 'border-line bg-surface';
+        : guide
+          ? 'border-warn-ink/40 bg-warn'
+          : 'border-line bg-surface';
 
   return (
     <BoardLayout
@@ -392,24 +406,28 @@ function Trainer({
             lastMove={lastMove}
             check={chess.inCheck()}
             shapes={
-              hintMove
+              guide?.best
                 ? [
                     {
-                      orig: hintMove.slice(0, 2) as never,
-                      dest: hintMove.slice(2, 4) as never,
-                      brush: 'green',
+                      orig: guide.best.uci.slice(0, 2) as never,
+                      dest: guide.best.uci.slice(2, 4) as never,
+                      brush: 'blue',
                     },
                   ]
-                : []
+                : hintMove
+                  ? [
+                      {
+                        orig: hintMove.slice(0, 2) as never,
+                        dest: hintMove.slice(2, 4) as never,
+                        brush: 'green',
+                      },
+                    ]
+                  : []
             }
             onMove={onMove}
           />
           {promotion && (
-            <PromotionDialog
-              color={player}
-              onPick={promote}
-              onCancel={cancelPromotion}
-            />
+            <PromotionDialog color={player} onPick={promote} onCancel={cancelPromotion} />
           )}
         </>
       }

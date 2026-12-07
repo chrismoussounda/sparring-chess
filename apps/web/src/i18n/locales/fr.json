@@ -1579,6 +1579,16 @@
       "takeBack": "Reprendre",
       "again": "Rejouer",
       "next": "Suivante"
+    },
+    "guide": {
+      "stalemate": "Attention : après {{move}}, le roi n’a plus aucun coup et n’est pas en échec. C’est le pat, donc seulement la nulle.",
+      "caught": "Après {{move}}, le roi seul arrive à temps devant ton pion et l’arrête.",
+      "slip": {
+        "win": "Avec {{move}}, le gain t’échappe : même en jouant au mieux, tu ne peux plus gagner.",
+        "draw": "{{move}} perd : en jouant au mieux, l’autre camp gagne maintenant."
+      },
+      "slower": "{{move}} gagne encore, mais le mat s’éloigne beaucoup.",
+      "best": "Coup repris : essaie plutôt {{move}}, la flèche bleue."
     }
   },
   "voice": {
