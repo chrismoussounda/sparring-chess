@@ -168,7 +168,7 @@ describe('lessonStatuses', () => {
     expect(unitStatus('checkmate', LESSONS, statuses)).toBe('open');
     expect(unitStatus('mate-patterns', LESSONS, statuses)).toBe('locked');
     expect(statuses.get('back-rank')).toBe('locked');
-    expect(nextLesson(LESSONS, statuses)).toBe('rook-and-bishop');
+    expect(nextLesson(LESSONS, statuses, 'checkmate')).toBe('check');
   });
 
   it('opens the next unit once the drills before it pass', () => {
@@ -177,7 +177,7 @@ describe('lessonStatuses', () => {
     expect(statuses.get('rook-and-bishop')).toBe('open');
     expect(unitStatus('checkmate', LESSONS, statuses)).toBe('open');
     expect(unitStatus('mate-patterns', LESSONS, statuses)).toBe('locked');
-    expect(nextLesson(LESSONS, statuses)).toBe('check');
+    expect(nextLesson(LESSONS, statuses, 'pieces')).toBe('check');
   });
 
   it('keeps a unit open once one of its lessons was tried', () => {
@@ -187,8 +187,14 @@ describe('lessonStatuses', () => {
     expect(unitStatus('checkmate', LESSONS, statuses)).toBe('locked');
   });
 
+  it('comes back to the units before the start once the rest is passed', () => {
+    const rest = pass(...LESSONS.filter((l) => l.unit !== 'pieces').map((l) => l.id));
+    const statuses = lessonStatuses(LESSONS, rest, 'checkmate');
+    expect(nextLesson(LESSONS, statuses, 'checkmate')).toBe('rook-and-bishop');
+  });
+
   it('suggests nothing once every unit is passed', () => {
     const all = pass(...LESSONS.map((l) => l.id));
-    expect(nextLesson(LESSONS, lessonStatuses(LESSONS, all, 'pieces'))).toBeNull();
+    expect(nextLesson(LESSONS, lessonStatuses(LESSONS, all, 'pieces'), 'pieces')).toBeNull();
   });
 });

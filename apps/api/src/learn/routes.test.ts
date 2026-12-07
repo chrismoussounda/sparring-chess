@@ -115,7 +115,7 @@ describe('learn routes', () => {
       finishedAt: new Date('2026-12-06T10:00:00Z'),
     });
     const view = await placed.view();
-    expect(view.startUnit).toBe('mate-patterns');
+    expect(view).toMatchObject({ startUnit: 'mate-patterns', next: 'back-rank' });
     expect(view.units.map((u) => u.status).slice(0, 4)).toEqual(['open', 'open', 'open', 'locked']);
   });
 

@@ -198,12 +198,17 @@ export function unitStatus(
   return status ?? 'locked';
 }
 
-/** The lesson to suggest: the first one not passed in the first unit not passed. */
+/**
+ * The lesson to suggest: the first one not passed in the first unit not passed, from the
+ * placement's start unit on; the units before it only once everything after is done.
+ */
 export function nextLesson(
   lessons: readonly Lesson[],
   statuses: ReadonlyMap<string, LessonStatus>,
+  startUnit: LessonUnit,
 ): string | null {
-  for (const unit of LESSON_UNITS) {
+  const start = Math.max(0, LESSON_UNITS.indexOf(startUnit));
+  for (const unit of [...LESSON_UNITS.slice(start), ...LESSON_UNITS.slice(0, start)]) {
     if (unitStatus(unit, lessons, statuses) !== 'open') continue;
     const next = lessons.find((l) => l.unit === unit && statuses.get(l.id) === 'open');
     if (next) return next.id;

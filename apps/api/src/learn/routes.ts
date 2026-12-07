@@ -57,7 +57,7 @@ export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
     const best = new Map(rows.map((r) => [r.lessonId, r.best]));
     const view: LearnView = {
       startUnit: start,
-      next: nextLesson(LESSONS, byId),
+      next: nextLesson(LESSONS, byId, start),
       units: LESSON_UNITS.map((unit) => ({
         unit,
         status: unitStatus(unit, LESSONS, byId),
