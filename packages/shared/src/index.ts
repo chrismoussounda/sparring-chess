@@ -41,3 +41,4 @@ export * from './adaptive.js';
 export * from './placement.js';
 export * from './lessons/index.js';
 export * from './review.js';
+export * from './vision/index.js';
