@@ -87,7 +87,8 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
     record({
       success,
       timeMs: attemptTime(current.startedAt, clock()),
-      hints: Math.min(hintCount, MAX_HINTS),
+      // A guided takeback helped as much as a hint, so the review is not scheduled as clean.
+      hints: Math.min(hintCount + current.guides, MAX_HINTS),
     }).then(
       (answer) => run.current.id === id && setResult(answer),
       () => run.current.id === id && setRecordFailed(true),
@@ -147,6 +148,7 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
         if (run.current.id !== id) return;
         const guide = guided ? guideFor(task, position, uci, after) : null;
         if (guide) {
+          run.current.guides += 1;
           setFen(before);
           setLastMove(lastBefore);
           setGuide({ ...guide, move: moveSan });

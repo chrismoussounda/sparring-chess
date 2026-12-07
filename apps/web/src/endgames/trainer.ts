@@ -160,6 +160,7 @@ export const newRun = (id: number) => ({
   id,
   startedAt: clock(),
   playerMoves: 0,
+  guides: 0,
   recorded: false,
 });
 

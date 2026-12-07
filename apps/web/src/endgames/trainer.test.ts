@@ -201,7 +201,7 @@ describe('moveSan', () => {
 
 describe('newRun', () => {
   it('starts a run with no moves recorded', () => {
-    expect(newRun(3)).toMatchObject({ id: 3, playerMoves: 0, recorded: false });
+    expect(newRun(3)).toMatchObject({ id: 3, playerMoves: 0, guides: 0, recorded: false });
   });
 });
 
