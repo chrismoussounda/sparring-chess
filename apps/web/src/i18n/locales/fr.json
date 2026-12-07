@@ -2219,20 +2219,20 @@
       "b": "Le fou se déplace seulement en diagonale.",
       "r": "La tour se déplace en ligne droite, sur une rangée ou une colonne.",
       "q": "La dame se déplace en ligne droite ou en diagonale.",
-      "k": "Le roi se déplace d'une seule case à la fois."
+      "k": "Le roi se déplace d’une seule case à la fois."
     },
     "blocked": "Une pièce en {{square}} barre le chemin : seul le cavalier peut sauter par-dessus.",
-    "pawn-forward": "Un pion avance tout droit : d'une case, ou de deux depuis sa case de départ.",
+    "pawn-forward": "Un pion avance tout droit : d’une case, ou de deux depuis sa case de départ.",
     "pawn-blocked": "Un pion ne prend pas tout droit, et la pièce en {{square}} le bloque.",
-    "pawn-double": "Un pion n'avance de deux cases que depuis sa case de départ.",
+    "pawn-double": "Un pion n’avance de deux cases que depuis sa case de départ.",
     "pawn-capture-empty": "Un pion va en diagonale seulement pour prendre une pièce.",
-    "en-passant-late": "La prise en passant n'est permise que juste après l'avance de deux cases du pion en {{square}}.",
+    "en-passant-late": "La prise en passant n’est permise que juste après l’avance de deux cases du pion en {{square}}.",
     "castle-rights": "Tu ne peux plus roquer de ce côté : le roi ou cette tour a déjà bougé.",
-    "castle-blocked": "Pour roquer, les cases entre le roi et la tour doivent être vides, et {{square}} ne l'est pas.",
+    "castle-blocked": "Pour roquer, les cases entre le roi et la tour doivent être vides, et {{square}} ne l’est pas.",
     "castle-in-check": "Tu ne peux pas roquer quand ton roi est en échec (par la pièce en {{square}}).",
-    "castle-through-check": "Le roi ne peut pas roquer en passant par une case attaquée, ni s'y arrêter (par la pièce en {{square}}).",
+    "castle-through-check": "Le roi ne peut pas roquer en passant par une case attaquée, ni s’y arrêter (par la pièce en {{square}}).",
     "king-into-check": "Ton roi serait en échec sur cette case, par la pièce en {{square}}.",
-    "still-in-check": "Ton roi est en échec par la pièce en {{square}}, et ce coup ne l'en sort pas.",
+    "still-in-check": "Ton roi est en échec par la pièce en {{square}}, et ce coup ne l’en sort pas.",
     "pinned": "Cette pièce est clouée : si elle bouge, ton roi est en échec par la pièce en {{square}}."
   }
 }
