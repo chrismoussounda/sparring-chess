@@ -59,7 +59,6 @@ describe('lesson content', () => {
         expect(() => new Chess(step.fen), name).not.toThrow();
         expect(sideNotToMoveInCheck(step.fen), name).toBe(false);
         if (step.kind === 'try') {
-          expect(new Chess(step.fen).turn(), name).toBe('w');
           expect(new Chess(step.fen).isGameOver(), name).toBe(false);
         }
       }

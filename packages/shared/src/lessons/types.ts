@@ -38,6 +38,8 @@ export interface TryStep {
   /** Without it the web asks with the goal's own sentence. */
   text?: LocalText;
   hint?: LocalText;
+  /** The Lichess puzzle (CC0) the position comes from, after the opponent's first move. */
+  puzzle?: string;
 }
 
 export type LessonStep = ShowStep | TryStep;
