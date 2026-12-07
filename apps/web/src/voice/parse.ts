@@ -305,7 +305,13 @@ const toVoiceMove = (m: Move): VoiceMove => ({
 export function parseVoiceMove(transcript: string, lang: Language, fen: string): VoiceMove[] {
   const spoken = read(tokenize(transcript, lang));
   if (!spoken) return [];
-  const moves = new Chess(fen).moves({ verbose: true });
+  let moves;
+  try {
+    moves = new Chess(fen).moves({ verbose: true });
+  } catch {
+    // Board-vision boards have no kings, which chess.js refuses.
+    return [];
+  }
 
   if (spoken.castle) {
     const castles = moves.filter((m) => m.isKingsideCastle() || m.isQueensideCastle());

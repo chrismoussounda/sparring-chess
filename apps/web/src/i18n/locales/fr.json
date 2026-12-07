@@ -2086,5 +2086,96 @@
     "done": "Tu as revu toutes les positions prévues pour l’instant.",
     "again": "Voir s’il en reste",
     "learn": "Aller aux leçons"
+  },
+  "vision": {
+    "title": "Vision de l’échiquier",
+    "intro": "De courts jeux chronométrés pour lire l’échiquier plus vite. Chacun dure 30 ou 60 secondes : réussis le plus de manches possible.",
+    "noPlayer": "Crée d’abord ton joueur sur la page d’accueil : tes records y sont enregistrés.",
+    "loading": "Chargement de tes scores…",
+    "loadFailed": "Impossible de charger tes scores. Vérifie ta connexion et réessaie.",
+    "notFound": "Ce jeu n’existe pas.",
+    "back": "Tous les jeux",
+    "seconds": "{{seconds}} s",
+    "best": "Record {{score}}",
+    "notPlayed": "Pas encore joué",
+    "start": "Commencer",
+    "again": "Rejouer",
+    "score": "Score {{score}}",
+    "timeLeft": "Encore {{seconds}} s",
+    "over": "Temps écoulé !",
+    "final_one": "Tu as réussi {{count}} manche.",
+    "final_other": "Tu as réussi {{count}} manches.",
+    "newBest": "Nouveau record !",
+    "bestWas": "Ton record : {{score}}",
+    "saving": "Enregistrement de ton score…",
+    "saveFailed": "Impossible d’enregistrer ton score.",
+    "retry": "Réessayer",
+    "colour": {
+      "light": "Claire",
+      "dark": "Foncée"
+    },
+    "card": {
+      "title": "Vision de l’échiquier",
+      "text": "Des jeux chronométrés pour voir l’échiquier plus vite : les cases, les trajets du cavalier, les échecs et les pièces en danger.",
+      "open": "Voir les jeux"
+    },
+    "prompt": {
+      "find": "Trouve {{square}} sur l’échiquier.",
+      "name": "Quelle case est entourée ?",
+      "colour": "La case {{square}} est-elle claire ou foncée ?",
+      "route_one": "Amène le cavalier en {{square}} en {{count}} coup.",
+      "route_other": "Amène le cavalier en {{square}} en {{count}} coups.",
+      "capture": {
+        "n_one": "Prends tous les pions avec le cavalier en {{count}} coup.",
+        "n_other": "Prends tous les pions avec le cavalier en {{count}} coups.",
+        "b_one": "Prends tous les pions avec le fou en {{count}} coup.",
+        "b_other": "Prends tous les pions avec le fou en {{count}} coups.",
+        "r_one": "Prends tous les pions avec la tour en {{count}} coup.",
+        "r_other": "Prends tous les pions avec la tour en {{count}} coups."
+      },
+      "checks": "Trouve tous les échecs : {{found}} sur {{total}}.",
+      "attacked": "Touche chacune de tes pièces qui peut être prise : {{found}} sur {{total}}."
+    },
+    "feedback": {
+      "right": "Bien vu !",
+      "square": "Non, c’était {{square}}.",
+      "colour": {
+        "light": "Non, {{square}} est une case claire.",
+        "dark": "Non, {{square}} est une case foncée."
+      },
+      "moves_one": "Il t’a fallu {{count}} coup ; {{fewest}} suffisaient.",
+      "moves_other": "Il t’a fallu {{count}} coups ; {{fewest}} suffisaient.",
+      "wrongPicks": "Tout est trouvé, mais avec des erreurs en route."
+    },
+    "games": {
+      "find-square": {
+        "title": "Trouve la case",
+        "text": "Une case est annoncée : touche-la sur l’échiquier."
+      },
+      "name-square": {
+        "title": "Nomme la case",
+        "text": "Une case est entourée : choisis son nom."
+      },
+      "square-colour": {
+        "title": "Claire ou foncée",
+        "text": "Une case est annoncée : dis si elle est claire ou foncée, sans regarder d’échiquier."
+      },
+      "knight-route": {
+        "title": "Trajet du cavalier",
+        "text": "Amène le cavalier sur la case entourée en le moins de coups possible."
+      },
+      "capture-pawns": {
+        "title": "Prends les pions",
+        "text": "Prends tous les pions avec une seule pièce, en le moins de coups possible. Les pions ne bougent pas."
+      },
+      "find-checks": {
+        "title": "Trouve les échecs",
+        "text": "Joue l’un après l’autre tous les coups qui font échec."
+      },
+      "attacked-pieces": {
+        "title": "Pièces en danger",
+        "text": "Touche chacune de tes pièces que l’adversaire pourrait prendre."
+      }
+    }
   }
 }

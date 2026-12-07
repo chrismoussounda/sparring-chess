@@ -7,7 +7,7 @@ const BOARD_ROUTES = [
   /^\/puzzles$/,
   /^\/openings\/(drill|traps)$/,
   /^\/endgames$/,
-  /^\/learn\/./,
+  /^\/learn\/(?!vision$)./,
   /^\/review$/,
 ];
 

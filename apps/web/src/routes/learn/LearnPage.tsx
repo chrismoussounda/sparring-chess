@@ -2,7 +2,7 @@ import { lessonById, pickLanguage } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../../components/PageHeader.js';
-import { card, chip, eyebrow, heading, primaryButton } from '../../components/ui.js';
+import { button, card, chip, eyebrow, heading, primaryButton } from '../../components/ui.js';
 import { findLesson } from '../../learn/path.js';
 import { useLearn } from '../../learn/useLearn.js';
 import { useReviewCount } from '../../review/useReview.js';
@@ -65,6 +65,17 @@ export function LearnPage() {
                 {t('learn.allDone')}
               </p>
             )}
+          </section>
+          <section className={`${card} max-w-xl`} aria-labelledby="learn-vision">
+            <div className="flex flex-col gap-1">
+              <h2 id="learn-vision" className={`${heading} text-lg`}>
+                {t('vision.card.title')}
+              </h2>
+              <p className="text-sm text-muted">{t('vision.card.text')}</p>
+            </div>
+            <Link to="/learn/vision" className={`${button} self-start`}>
+              {t('vision.card.open')}
+            </Link>
           </section>
           <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,440px)] lg:items-start lg:gap-6">
             <section aria-labelledby="learn-path" className="flex flex-col gap-3">

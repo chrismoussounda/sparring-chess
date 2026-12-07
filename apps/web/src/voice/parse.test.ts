@@ -1,4 +1,4 @@
-import { START_FEN } from '@sparring/shared';
+import { captureFen, START_FEN } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
 import {
   parseVoiceAnswer,
@@ -104,6 +104,10 @@ describe('parseVoiceMove', () => {
 
   it('lets a piece move when no pawn can reach the square', () => {
     expect(sans('f3', 'en', '4k3/8/8/8/8/8/8/4K1N1 w - - 0 1')).toEqual(['Nf3']);
+  });
+
+  it('finds nothing on a board without kings', () => {
+    expect(parseVoiceMove('knight f3', 'en', captureFen('n', 'g1', ['d5']))).toEqual([]);
   });
 });
 

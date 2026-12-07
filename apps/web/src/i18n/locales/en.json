@@ -2086,5 +2086,96 @@
     "done": "You went through every position due for now.",
     "again": "Check for more",
     "learn": "Go to the lessons"
+  },
+  "vision": {
+    "title": "Board vision",
+    "intro": "Short timed games to read the board faster. Each lasts 30 or 60 seconds: get as many rounds right as you can.",
+    "noPlayer": "Create your player on the home page first: your best scores are saved with it.",
+    "loading": "Loading your scores…",
+    "loadFailed": "Your scores could not be loaded. Check your connection and try again.",
+    "notFound": "There is no such game.",
+    "back": "All games",
+    "seconds": "{{seconds}} s",
+    "best": "Best {{score}}",
+    "notPlayed": "Not played yet",
+    "start": "Start",
+    "again": "Play again",
+    "score": "Score {{score}}",
+    "timeLeft": "{{seconds}} s left",
+    "over": "Time’s up!",
+    "final_one": "You got {{count}} round right.",
+    "final_other": "You got {{count}} rounds right.",
+    "newBest": "New best!",
+    "bestWas": "Your best: {{score}}",
+    "saving": "Saving your score…",
+    "saveFailed": "Your score could not be saved.",
+    "retry": "Try again",
+    "colour": {
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "card": {
+      "title": "Board vision",
+      "text": "Timed games to see the board faster: squares, knight routes, checks and pieces in danger.",
+      "open": "See the games"
+    },
+    "prompt": {
+      "find": "Find {{square}} on the board.",
+      "name": "Which square is circled?",
+      "colour": "Is {{square}} light or dark?",
+      "route_one": "Take the knight to {{square}} in {{count}} move.",
+      "route_other": "Take the knight to {{square}} in {{count}} moves.",
+      "capture": {
+        "n_one": "Take every pawn with the knight in {{count}} move.",
+        "n_other": "Take every pawn with the knight in {{count}} moves.",
+        "b_one": "Take every pawn with the bishop in {{count}} move.",
+        "b_other": "Take every pawn with the bishop in {{count}} moves.",
+        "r_one": "Take every pawn with the rook in {{count}} move.",
+        "r_other": "Take every pawn with the rook in {{count}} moves."
+      },
+      "checks": "Find every check: {{found}} of {{total}}.",
+      "attacked": "Tap each of your pieces that could be taken: {{found}} of {{total}}."
+    },
+    "feedback": {
+      "right": "Right!",
+      "square": "No, that was {{square}}.",
+      "colour": {
+        "light": "No, {{square}} is a light square.",
+        "dark": "No, {{square}} is a dark square."
+      },
+      "moves_one": "That took {{count}} move; {{fewest}} was enough.",
+      "moves_other": "That took {{count}} moves; {{fewest}} were enough.",
+      "wrongPicks": "All found, but with wrong picks on the way."
+    },
+    "games": {
+      "find-square": {
+        "title": "Find the square",
+        "text": "A square is named: tap it on the board."
+      },
+      "name-square": {
+        "title": "Name the square",
+        "text": "A square is circled: pick its name."
+      },
+      "square-colour": {
+        "title": "Light or dark",
+        "text": "A square is named: say whether it is light or dark, without looking at a board."
+      },
+      "knight-route": {
+        "title": "Knight route",
+        "text": "Take the knight to the circled square in as few moves as you can."
+      },
+      "capture-pawns": {
+        "title": "Take the pawns",
+        "text": "Take every pawn with one piece, in as few moves as you can. The pawns never move."
+      },
+      "find-checks": {
+        "title": "Find the checks",
+        "text": "Play every move that gives check, one after the other."
+      },
+      "attacked-pieces": {
+        "title": "Pieces in danger",
+        "text": "Tap each of your pieces that the other side could take."
+      }
+    }
   }
 }
