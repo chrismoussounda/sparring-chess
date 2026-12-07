@@ -63,8 +63,9 @@ export function riderMoves(piece: Rider, from: string, blockers: ReadonlySet<str
 export function fewestMoves(piece: Rider, from: string, targets: readonly string[]): number | null {
   const full = (1 << targets.length) - 1;
   const key = (square: string, taken: number) => `${square}:${taken}`;
-  let frontier: [string, number][] = [[from, 0]];
-  const seen = new Set([key(from, 0)]);
+  const start = targets.reduce((taken, t, i) => (t === from ? taken | (1 << i) : taken), 0);
+  let frontier: [string, number][] = [[from, start]];
+  const seen = new Set([key(from, start)]);
   for (let moves = 0; frontier.length > 0; moves++) {
     const next: [string, number][] = [];
     for (const [square, taken] of frontier) {

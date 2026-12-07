@@ -72,12 +72,15 @@ export function checkingMoves(chess: Chess): string[] {
   return [...out];
 }
 
+/** The side to move's pieces, king left out, that the opponent could take if it were their turn. */
 export function attackedPieces(chess: Chess): string[] {
-  const own: Color = chess.turn();
-  const them: Color = own === 'w' ? 'b' : 'w';
+  const [board, turn, castling] = chess.fen().split(' ');
+  const own: Color = turn === 'w' ? 'w' : 'b';
+  const flipped = new Chess(`${board} ${own === 'w' ? 'b' : 'w'} ${castling} - 0 1`);
+  const taken = new Set(flipped.moves({ verbose: true }).map((m) => m.to as string));
   return SQUARES.filter((s) => {
     const piece = chess.get(s as Square);
-    return piece?.color === own && piece.type !== 'k' && chess.isAttacked(s as Square, them);
+    return piece?.color === own && piece.type !== 'k' && taken.has(s);
   });
 }
 
