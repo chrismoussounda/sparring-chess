@@ -227,7 +227,7 @@ describe.skipIf(!testDatabaseUrl)('mergePlayers', () => {
         passedAt: passed ? new Date('2026-11-01T00:00:00Z') : null,
         updatedAt: new Date(passed ? '2026-11-01T00:00:00Z' : '2026-11-05T00:00:00Z'),
       });
-      await db.insert(lessonProgress).values([lesson(from, 3, false), lesson(into, 4, true)]);
+      await db.insert(lessonProgress).values([lesson(from, 5, false), lesson(into, 4, true)]);
       const vision = (playerId: string, game: string, best: number, last: number, at: string) => ({
         playerId,
         game,
@@ -263,10 +263,14 @@ describe.skipIf(!testDatabaseUrl)('mergePlayers', () => {
       ).toEqual([{ target: 800 }]);
       expect(
         await db
-          .select({ best: lessonProgress.best })
+          .select({
+            best: lessonProgress.best,
+            attempts: lessonProgress.attempts,
+            passedAt: lessonProgress.passedAt,
+          })
           .from(lessonProgress)
           .where(eq(lessonProgress.playerId, into)),
-      ).toEqual([{ best: 4 }]);
+      ).toEqual([{ best: 5, attempts: 2, passedAt: new Date('2026-11-01T00:00:00Z') }]);
       const mergedVision = await db
         .select({
           game: visionScores.game,

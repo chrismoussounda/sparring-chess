@@ -36,14 +36,9 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   imports: [{ keys: ['source'], newer: (a) => `coalesce(${a}.last_sync_at, '-infinity')` }],
   lichess_puzzle_reviews: [{ keys: ['puzzle_id'], newer: reviewed }],
   endgame_lessons: [{ keys: ['lesson_id'], newer: reviewed }],
-  lesson_progress: [
-    {
-      keys: ['lesson_id'],
-      newer: (a) => `(${a}.passed_at is not null, ${a}.best, ${a}.updated_at)`,
-    },
-  ],
   lesson_positions: [{ keys: ['lesson_id', 'idx'], newer: reviewed }],
   // `into`'s row, already holding both players' scores (mergePlayers), is the one kept.
+  lesson_progress: [{ keys: ['lesson_id'], newer: () => 'false' }],
   vision_scores: [{ keys: ['game'], newer: () => 'false' }],
   repertoire_moves: [
     { keys: ['color', 'position'], newer: reviewed, where: (a) => `${a}.own` },
@@ -129,6 +124,14 @@ export async function mergePlayers(db: Db, from: string, into: string): Promise<
     }
     await tx.execute(sql`with dup as (${dup}) delete from games where id in (select fg from dup)`);
 
+    await tx.execute(sql`
+      update lesson_progress i set
+        best = greatest(i.best, f.best),
+        attempts = i.attempts + f.attempts,
+        passed_at = least(i.passed_at, f.passed_at),
+        updated_at = greatest(i.updated_at, f.updated_at)
+      from lesson_progress f
+      where f.player_id = ${from} and i.player_id = ${into} and f.lesson_id = i.lesson_id`);
     await tx.execute(sql`
       update vision_scores i set
         best = greatest(i.best, f.best),
