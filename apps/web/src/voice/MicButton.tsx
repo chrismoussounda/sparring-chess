@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Sheet } from '../components/Sheet.js';
-import { useDesktop } from '../components/useMedia.js';
+import { useDesktop } from '../useMedia.js';
 import { button, dangerButton, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { getPrefs, setPrefs, usePrefs } from '../prefs.js';

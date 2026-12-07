@@ -1,7 +1,7 @@
 import { useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { button, dangerButton, heading, primaryButton } from '../ui';
-import { useModalDialog } from './useModalDialog';
+import { useModalDialog } from '../../useModalDialog.js';
 
 export interface ConfirmOptions {
   title: string;
