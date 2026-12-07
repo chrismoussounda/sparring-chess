@@ -45,7 +45,8 @@
     "doors": {
       "chesscom": "I play on chess.com",
       "new": "I’m new to chess"
-    }
+    },
+    "learn": "Lessons"
   },
   "server": {
     "status": "Server: {{status}}",
@@ -1883,7 +1884,8 @@
     "openings": "Openings",
     "endgames": "Endgames",
     "overview": "Overview",
-    "myGames": "My games"
+    "myGames": "My games",
+    "learn": "Learn"
   },
   "dialog": {
     "cancel": "Cancel",
@@ -1975,11 +1977,81 @@
       "mate-patterns": "Mating patterns",
       "hanging": "Hanging pieces",
       "forks": "Forks",
-      "pins": "Pins"
+      "pins": "Pins",
+      "skewers": "Skewers",
+      "endgames": "First endgames",
+      "openings": "Starting a game"
     },
     "changeLater": "You can change all of this in Settings, or take the check again.",
     "continue": "Continue",
     "retake": "Retake the placement check",
     "seeResult": "See my result"
+  },
+  "learn": {
+    "title": "Learn",
+    "intro": "Short lessons, from how the pieces move to your first tactics. Each unit ends with drills: pass them to open the next unit.",
+    "noPlayer": "Create your player on the home page first: your progress in the lessons is saved with it.",
+    "home": "Go to the home page",
+    "loading": "Loading the lessons…",
+    "loadFailed": "The lessons could not be loaded. Check your connection and try again.",
+    "upNext": "Up next",
+    "start": "Start",
+    "allDone": "You have passed every unit. Come back to any lesson to practise it again.",
+    "path": "Your path",
+    "unitNumber": "Unit {{number}}",
+    "unitProgress": "{{passed}} of {{total}} passed",
+    "locked": "Pass the drills of the unit before to open this one.",
+    "lessonLocked": "This lesson opens once you pass the drills of the unit before.",
+    "notFound": "There is no such lesson.",
+    "back": "All lessons",
+    "drills": "Drills",
+    "drillsNote": "One try per position. Get all but one right to pass.",
+    "best": "Best {{right}}/{{total}}",
+    "status": {
+      "locked": "Locked",
+      "open": "Open",
+      "passed": "Passed"
+    },
+    "step": "Step {{current}} of {{total}}",
+    "toMove": {
+      "white": "White to move",
+      "black": "Black to move"
+    },
+    "goals": {
+      "moves": "Find the best move.",
+      "check": "Give check.",
+      "mate": "Checkmate in one move.",
+      "safe": "Make a move that leaves none of your pieces to be taken."
+    },
+    "feedback": {
+      "right": "Well done!",
+      "illegal": "That move is not allowed here.",
+      "no-check": "That move does not give check.",
+      "not-mate": "Check, but the king can still get away.",
+      "wrong": "Not the move here.",
+      "hangs": "That leaves your piece on {{square}} to be taken."
+    },
+    "tryAgain": "Try another move.",
+    "answerShown": "The green arrow shows the answer.",
+    "hintCircle": "The circled piece is the one to move.",
+    "hint": "Hint",
+    "showAnswer": "Show the answer",
+    "bar": { "answer": "Answer" },
+    "next": "Next",
+    "finish": "Finish",
+    "again": "Again",
+    "nextLesson": "Next lesson",
+    "lichess": "Puzzle {{id}} from the Lichess database",
+    "result": {
+      "title": "Lesson done",
+      "score": "{{right}} of {{total}} right",
+      "lessonDone": "Lesson done. The drills of this unit are open whenever you are ready.",
+      "passed": "Drills passed!",
+      "passedNext": "The next unit is open.",
+      "failed": "Not passed yet: you need {{need}} right. Have another go.",
+      "saving": "Saving your result…",
+      "saveFailed": "Your result could not be saved.",
+      "retry": "Try again"
+    }
   }
 }

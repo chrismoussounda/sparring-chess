@@ -173,6 +173,9 @@ function Dashboard({ username }: { username: string }) {
         </section>
 
         <nav aria-label={t('home.shortcuts')} className="order-8 grid grid-cols-2 gap-2 md:hidden">
+          <Link to="/learn" className={`${button} col-span-2 text-center`}>
+            {t('home.learn')}
+          </Link>
           <Link to="/u/$handle" params={{ handle: username }} className={`${button} text-center`}>
             {t('home.myGames')}
           </Link>

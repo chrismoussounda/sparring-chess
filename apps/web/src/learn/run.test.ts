@@ -10,6 +10,7 @@ import {
   runOver,
   solutionOf,
   startRun,
+  stepMarks,
   takeHint,
 } from './run.js';
 
@@ -101,5 +102,19 @@ describe('lesson run', () => {
     const uci = solutionOf(check);
     expect(uci && gradeTry(check, uci).kind).toBe('right');
     expect(solutionOf(lesson.steps[2] as TryStep)).toBe('a1a7');
+  });
+
+  it('marks each step done, missed, current or still to come', () => {
+    let run = startRun();
+    expect(stepMarks(lesson, run)).toEqual(['current', 'todo', 'todo']);
+    run = advance(lesson, run);
+    run = play(lesson, run, 'a1a2');
+    run = play(lesson, run, 'a1a8');
+    run = advance(lesson, run);
+    expect(stepMarks(lesson, run)).toEqual(['done', 'missed', 'current']);
+    run = advance(lesson, play(lesson, run, 'a1a7'));
+    expect(stepMarks(lesson, run)).toEqual(['done', 'missed', 'done']);
+    run = advance(drills, reveal(drills, startRun()));
+    expect(stepMarks(drills, run)).toEqual(['missed', 'current']);
   });
 });

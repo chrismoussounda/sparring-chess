@@ -85,3 +85,16 @@ export function advance(lesson: Lesson, run: LessonRun): LessonRun {
   if (!canAdvance(lesson, run)) return run;
   return { ...run, step: run.step + 1, hints: 0, played: null, revealed: false };
 }
+
+export type StepMark = 'done' | 'missed' | 'current' | 'todo';
+
+/** A try is done when its first answer was right; a show step once it has been left. */
+export function stepMarks(lesson: Lesson, run: LessonRun): StepMark[] {
+  return lesson.steps.map((step, i) => {
+    if (i === run.step) return 'current';
+    if (i > run.step) return 'todo';
+    if (step.kind === 'show') return 'done';
+    const answer = run.answers.find((a) => a.idx === i);
+    return answer?.uci && gradeTry(step, answer.uci).kind === 'right' ? 'done' : 'missed';
+  });
+}

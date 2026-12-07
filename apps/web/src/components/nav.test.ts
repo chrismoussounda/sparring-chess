@@ -7,6 +7,8 @@ describe('sectionOf', () => {
     ['/play', 'play'],
     ['/board', 'play'],
     ['/scout/1f0c', 'play'],
+    ['/learn', 'train'],
+    ['/learn/knight-fork', 'train'],
     ['/puzzles', 'train'],
     ['/openings/drill', 'train'],
     ['/endgames', 'train'],
@@ -31,10 +33,11 @@ describe('isBoardRoute', () => {
         '/openings/drill',
         '/openings/traps',
         '/endgames',
+        '/learn/pin',
       ].every(isBoardRoute),
     ).toBe(true);
-    expect(['/', '/openings', '/u/x/progress', '/account', '/scout'].some(isBoardRoute)).toBe(
-      false,
-    );
+    expect(
+      ['/', '/learn', '/openings', '/u/x/progress', '/account', '/scout'].some(isBoardRoute),
+    ).toBe(false);
   });
 });

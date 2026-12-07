@@ -45,7 +45,8 @@
     "doors": {
       "chesscom": "Je joue sur chess.com",
       "new": "Je débute aux échecs"
-    }
+    },
+    "learn": "Leçons"
   },
   "server": {
     "status": "Serveur : {{status}}",
@@ -1883,7 +1884,8 @@
     "openings": "Ouvertures",
     "endgames": "Finales",
     "overview": "Vue d’ensemble",
-    "myGames": "Mes parties"
+    "myGames": "Mes parties",
+    "learn": "Apprendre"
   },
   "dialog": {
     "cancel": "Annuler",
@@ -1975,11 +1977,81 @@
       "mate-patterns": "Les mats types",
       "hanging": "Les pièces en prise",
       "forks": "Les fourchettes",
-      "pins": "Les clouages"
+      "pins": "Les clouages",
+      "skewers": "Les enfilades",
+      "endgames": "Les premières finales",
+      "openings": "Bien commencer la partie"
     },
     "changeLater": "Tu peux tout changer dans les réglages, ou refaire le test.",
     "continue": "Continuer",
     "retake": "Refaire le test de niveau",
     "seeResult": "Voir mon résultat"
+  },
+  "learn": {
+    "title": "Apprendre",
+    "intro": "De courtes leçons, de la marche des pièces à tes premières tactiques. Chaque unité se termine par des exercices : réussis-les pour ouvrir l’unité suivante.",
+    "noPlayer": "Crée d’abord ton joueur sur la page d’accueil : tes progrès dans les leçons y sont enregistrés.",
+    "home": "Aller à l’accueil",
+    "loading": "Chargement des leçons…",
+    "loadFailed": "Impossible de charger les leçons. Vérifie ta connexion et réessaie.",
+    "upNext": "À suivre",
+    "start": "Commencer",
+    "allDone": "Tu as réussi toutes les unités. Reviens sur n’importe quelle leçon pour t’exercer encore.",
+    "path": "Ton parcours",
+    "unitNumber": "Unité {{number}}",
+    "unitProgress": "{{passed}} sur {{total}} réussies",
+    "locked": "Réussis les exercices de l’unité précédente pour ouvrir celle-ci.",
+    "lessonLocked": "Cette leçon s’ouvrira quand tu auras réussi les exercices de l’unité précédente.",
+    "notFound": "Cette leçon n’existe pas.",
+    "back": "Toutes les leçons",
+    "drills": "Exercices",
+    "drillsNote": "Un seul essai par position. Il faut tout réussir sauf une pour valider.",
+    "best": "Record {{right}}/{{total}}",
+    "status": {
+      "locked": "Fermée",
+      "open": "Ouverte",
+      "passed": "Réussie"
+    },
+    "step": "Étape {{current}} sur {{total}}",
+    "toMove": {
+      "white": "Les Blancs jouent",
+      "black": "Les Noirs jouent"
+    },
+    "goals": {
+      "moves": "Trouve le meilleur coup.",
+      "check": "Fais échec.",
+      "mate": "Fais échec et mat en un coup.",
+      "safe": "Joue un coup qui ne laisse aucune de tes pièces en prise."
+    },
+    "feedback": {
+      "right": "Bravo !",
+      "illegal": "Ce coup n’est pas permis ici.",
+      "no-check": "Ce coup ne fait pas échec.",
+      "not-mate": "C’est échec, mais le roi peut encore s’échapper.",
+      "wrong": "Ce n’est pas le coup ici.",
+      "hangs": "Ta pièce en {{square}} peut alors être prise."
+    },
+    "tryAgain": "Essaie un autre coup.",
+    "answerShown": "La flèche verte montre la solution.",
+    "hintCircle": "C’est la pièce entourée qu’il faut jouer.",
+    "hint": "Indice",
+    "showAnswer": "Voir la solution",
+    "bar": { "answer": "Solution" },
+    "next": "Suivant",
+    "finish": "Terminer",
+    "again": "Recommencer",
+    "nextLesson": "Leçon suivante",
+    "lichess": "Exercice {{id}} de la base de Lichess",
+    "result": {
+      "title": "Leçon terminée",
+      "score": "{{right}} bonnes réponses sur {{total}}",
+      "lessonDone": "Leçon terminée. Les exercices de cette unité t’attendent quand tu veux.",
+      "passed": "Exercices réussis !",
+      "passedNext": "L’unité suivante est ouverte.",
+      "failed": "Pas encore validé : il faut {{need}} bonnes réponses. Retente ta chance.",
+      "saving": "Enregistrement du résultat…",
+      "saveFailed": "Impossible d’enregistrer ton résultat.",
+      "retry": "Réessayer"
+    }
   }
 }
