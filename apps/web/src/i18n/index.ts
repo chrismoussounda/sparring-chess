@@ -2,6 +2,7 @@ import { pickLanguage, SUPPORTED_LANGUAGES, type Language } from '@sparring/shar
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { readStorage, writeStorage } from '../storage.js';
+import { frenchSpaces } from './frenchSpaces.js';
 
 const STORAGE_KEY = 'sparring.language';
 
@@ -12,7 +13,8 @@ const LOCALES: Record<Language, () => Promise<{ default: object }>> = {
 
 async function loadLanguage(lng: Language): Promise<void> {
   if (i18n.hasResourceBundle(lng, 'translation')) return;
-  i18n.addResourceBundle(lng, 'translation', (await LOCALES[lng]()).default);
+  const bundle = (await LOCALES[lng]()).default;
+  i18n.addResourceBundle(lng, 'translation', lng === 'fr' ? frenchSpaces(bundle) : bundle);
 }
 
 export async function changeLanguage(lng: Language): Promise<void> {
