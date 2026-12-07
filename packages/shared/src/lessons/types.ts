@@ -162,7 +162,8 @@ export interface LessonProgress {
 /**
  * Units up to the placement's start unit are open; after that a unit opens when the one before
  * has its drills passed. Every lesson and the drills of an open unit are open, so a player can
- * test out of a unit straight away.
+ * test out of a unit straight away. A unit with a lesson already tried stays open, so a retaken
+ * placement with a lower start never locks lessons whose positions are up for review.
  */
 export function lessonStatuses(
   lessons: readonly Lesson[],
@@ -170,12 +171,13 @@ export function lessonStatuses(
   startUnit: LessonUnit,
 ): Map<string, LessonStatus> {
   const passed = new Set(progress.filter((p) => p.passed).map((p) => p.lessonId));
+  const tried = new Set(progress.map((p) => p.lessonId));
   const start = LESSON_UNITS.indexOf(startUnit);
   const statuses = new Map<string, LessonStatus>();
   let previousDone = true;
   for (const [i, unit] of LESSON_UNITS.entries()) {
     const inUnit = lessons.filter((l) => l.unit === unit);
-    const open = i <= start || previousDone;
+    const open = i <= start || previousDone || inUnit.some((l) => tried.has(l.id));
     for (const lesson of inUnit) {
       statuses.set(lesson.id, passed.has(lesson.id) ? 'passed' : open ? 'open' : 'locked');
     }

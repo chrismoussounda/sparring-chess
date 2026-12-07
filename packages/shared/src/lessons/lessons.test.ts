@@ -174,6 +174,13 @@ describe('lessonStatuses', () => {
     expect(nextLesson(LESSONS, statuses)).toBe('check');
   });
 
+  it('keeps a unit open once one of its lessons was tried', () => {
+    const statuses = lessonStatuses(LESSONS, [{ lessonId: 'back-rank', passed: false }], 'pieces');
+    expect(statuses.get('back-rank')).toBe('open');
+    expect(unitStatus('mate-patterns', LESSONS, statuses)).toBe('open');
+    expect(unitStatus('checkmate', LESSONS, statuses)).toBe('locked');
+  });
+
   it('suggests nothing once every unit is passed', () => {
     const all = pass(...LESSONS.map((l) => l.id));
     expect(nextLesson(LESSONS, lessonStatuses(LESSONS, all, 'pieces'))).toBeNull();
