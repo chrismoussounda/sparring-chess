@@ -1,7 +1,7 @@
 import { formatClock } from '@sparring/shared';
 import { useEffect, useRef } from 'react';
 import type { MaterialPiece, SideMaterial } from '../game/material.js';
-import { useNow } from '../useNow.js';
+import { useNow } from '../hooks/useNow.js';
 
 // U+FE0E keeps phones from drawing the pawn as an emoji.
 const GLYPHS: Record<MaterialPiece, string> = {

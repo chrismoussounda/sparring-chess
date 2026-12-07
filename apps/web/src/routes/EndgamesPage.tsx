@@ -45,7 +45,7 @@ import {
 } from '../endgames/trainer.js';
 import { useSan } from '../i18n/useSan.js';
 import { playSound } from '../sound.js';
-import { useMoveSound } from '../useMoveSound.js';
+import { useMoveSound } from '../hooks/useMoveSound.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { shortDate } from '../i18n/dates.js';

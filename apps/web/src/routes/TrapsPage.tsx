@@ -29,7 +29,7 @@ import {
 import { lineText, walkLine } from '../openings/tree.js';
 import { useAsk } from '../coach/useAsk.js';
 import { playSound } from '../sound.js';
-import { useMoveSound } from '../useMoveSound.js';
+import { useMoveSound } from '../hooks/useMoveSound.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { useTrapText } from '../openings/useTrapText.js';
 

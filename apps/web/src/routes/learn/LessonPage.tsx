@@ -13,7 +13,7 @@ import { findLesson } from '../../learn/path.js';
 import { canAdvance, canMove, currentStep } from '../../learn/run.js';
 import { useLearn } from '../../learn/useLearn.js';
 import { useLessonRun } from '../../learn/useLessonRun.js';
-import { useMoveSound } from '../../useMoveSound.js';
+import { useMoveSound } from '../../hooks/useMoveSound.js';
 import { LessonResult } from './LessonResult.js';
 import { StepDots } from './StepDots.js';
 

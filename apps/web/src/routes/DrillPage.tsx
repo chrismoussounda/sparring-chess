@@ -24,7 +24,7 @@ import { IdeaCard } from '../openings/IdeaCard.js';
 import { ideaOnLine, lineText, walkLine } from '../openings/tree.js';
 import { useDevice } from '../players/device.js';
 import { playSound } from '../sound.js';
-import { useMoveSound } from '../useMoveSound.js';
+import { useMoveSound } from '../hooks/useMoveSound.js';
 import { Say } from '../voice/Say.js';
 import { sentences } from '../voice/spoken.js';
 

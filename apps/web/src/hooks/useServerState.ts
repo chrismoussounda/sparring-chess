@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchHealth } from './api.js';
+import { fetchHealth } from '../api.js';
 
 export type ServerState = 'checking' | 'ok' | 'degraded' | 'offline';
 

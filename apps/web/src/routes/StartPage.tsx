@@ -27,7 +27,7 @@ import {
   type PlacementSession,
 } from '../placement/session.js';
 import { useDevice } from '../players/device.js';
-import { useMoveSound } from '../useMoveSound.js';
+import { useMoveSound } from '../hooks/useMoveSound.js';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const NEXT_DELAY_MS = 700;

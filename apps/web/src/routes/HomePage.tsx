@@ -18,7 +18,7 @@ import { PlanCard } from '../training/PlanCard.js';
 import { StreakCard } from '../training/StreakCard.js';
 import { forgetPlan, usePlan } from '../training/usePlan.js';
 import { useConfirm } from '../account/useConfirm.js';
-import { useServerState, type ServerState } from '../useServerState.js';
+import { useServerState, type ServerState } from '../hooks/useServerState.js';
 import { greetingKey } from '../home/greeting.js';
 
 const dotColor: Record<ServerState, string> = {
