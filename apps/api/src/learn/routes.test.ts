@@ -4,12 +4,14 @@ import type {
   LessonRepo,
   PlacementRepo,
   PlacementRow,
+  VisionScoreRow,
 } from '@sparring/db';
 import {
   gradeTry,
   lessonById,
   placementResultOf,
   tryIndexes,
+  type LearnSyncResult,
   type LearnView,
   type LessonAnswer,
   type TryStep,
@@ -55,11 +57,21 @@ async function setup(placement: PlacementRow | null = null) {
   await players.addToken(ana!.id, hashToken('ana-token'));
   const repo = memoryLessons();
   const placements: PlacementRepo = { last: async () => placement, save: async () => placement! };
+  const scores: VisionScoreRow[] = [];
+  const vision = {
+    scores: async () => scores,
+    async record(_: string, game: string, score: number) {
+      const row = { game, best: score, last: score, plays: 1 };
+      scores.push(row);
+      return row;
+    },
+  };
   const app = Fastify();
   await app.register(learnRoutes, {
     repo,
     placements,
     players,
+    vision,
     now: () => new Date('2026-12-06T12:00:00Z'),
   });
   const view = async () => (await app.inject({ url: '/learn', headers: auth })).json<LearnView>();
@@ -70,7 +82,9 @@ async function setup(placement: PlacementRow | null = null) {
       headers: auth,
       payload: { answers, ms: 30_000 },
     });
-  return { app, repo, view, attempt };
+  const sync = (payload: object, headers: Record<string, string> = auth) =>
+    app.inject({ method: 'POST', url: '/learn/sync', headers, payload });
+  return { app, repo, scores, view, attempt, sync };
 }
 
 function answers(id: string, wrong = 0): LessonAnswer[] {
@@ -149,5 +163,34 @@ describe('learn routes', () => {
     expect((await attempt('pieces-drills', answers('pieces-drills').slice(1))).statusCode).toBe(
       400,
     );
+  });
+
+  it('records runs finished offline in order, skipping the ones it cannot take', async () => {
+    const { view, sync, scores, repo } = await setup();
+    const at = '2026-12-05T09:00:00Z';
+    const run = (id: string, wrong = 0) => ({ id, answers: answers(id, wrong), ms: 20_000, at });
+    expect((await sync({}, {})).statusCode).toBe(401);
+    expect((await sync({ lessons: [{ id: 'pin' }] })).statusCode).toBe(400);
+
+    const response = await sync({
+      lessons: [
+        { id: 'nope', answers: [], ms: 0, at },
+        run('check'),
+        run('pieces-drills', 1),
+        run('check'),
+        { ...run('pieces-drills'), answers: [] },
+      ],
+      vision: [{ game: 'find-square', score: 14, ms: 30_000, at }],
+    });
+    expect(response.json<LearnSyncResult>()).toEqual({ lessons: 2, vision: 1 });
+    expect(scores).toEqual([{ game: 'find-square', best: 14, last: 14, plays: 1 }]);
+    const after = await view();
+    expect(after.units[1]!.status).toBe('open');
+    expect(after.units[1]!.lessons.find((l) => l.id === 'check')).toMatchObject({
+      status: 'passed',
+    });
+    // Scheduled from when it was played, not from when it arrived.
+    const due = repo.positionRows.get('pieces-drills:0')!.nextDueAt!;
+    expect(due.getTime()).toBeLessThan(new Date('2026-12-06T12:00:00Z').getTime());
   });
 });

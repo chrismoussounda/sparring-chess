@@ -225,7 +225,12 @@ const app = await buildApp(
     exports: { repo: exportRepo(db), players },
     tablebase: { tablebase },
     endgames: { repo: endgames, players },
-    learn: { repo: lessonRepo(db), placements: adaptive.placements, players },
+    learn: {
+      repo: lessonRepo(db),
+      placements: adaptive.placements,
+      players,
+      vision: visionRepo(db),
+    },
     vision: { repo: visionRepo(db), players },
     review: { repo: reviewRepo(db), players },
     auth: {

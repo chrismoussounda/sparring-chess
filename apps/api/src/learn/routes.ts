@@ -1,18 +1,24 @@
-import type { LessonRepo, LessonPositionRow, PlacementRepo, PlayerRepo } from '@sparring/db';
+import type {
+  LessonRepo,
+  LessonPositionRow,
+  PlacementRepo,
+  PlayerRepo,
+  VisionRepo,
+} from '@sparring/db';
 import {
-  LESSON_UNITS,
   LESSONS,
+  learnSyncSchema,
   lessonAttemptSchema,
+  learnView,
   lessonById,
   lessonStatuses,
-  nextLesson,
   schedulePuzzle,
   scoreLesson,
-  tryIndexes,
-  unitStatus,
-  type LearnView,
+  type Lesson,
+  type LearnSyncResult,
   type LessonAttemptResult,
   type LessonProgress,
+  type LessonScore,
   type LessonUnit,
   type PlacementResult,
   type SrsCard,
@@ -25,16 +31,20 @@ export interface LearnDeps {
   repo: LessonRepo;
   placements: PlacementRepo;
   players: PlayerRepo;
+  vision: VisionRepo;
   now?: () => Date;
 }
 
 const lessonParams = z.object({ id: z.string().max(64) });
 
+// A queued run older than this is scheduled as if played this long ago.
+const MAX_SYNC_AGE_MS = 30 * 24 * 3_600_000;
+
 const UNSEEN = { status: 'new', timesSeen: 0, timesFixed: 0, card: null, nextDueAt: null } as const;
 
 export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
   app,
-  { repo, placements, players, now = () => new Date() },
+  { repo, placements, players, vision, now = () => new Date() },
 ) => {
   async function startUnit(playerId: string): Promise<LessonUnit> {
     const last = await placements.last(playerId);
@@ -47,49 +57,13 @@ export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
       lessonId: r.lessonId,
       passed: !!r.passedAt,
     }));
-    return { rows, start, statuses: lessonStatuses(LESSONS, progress, start) };
+    return lessonStatuses(LESSONS, progress, start);
   }
 
-  app.get('/learn', async (request, reply) => {
-    const playerId = await editorOf(players, request);
-    if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
-    const { rows, start, statuses: byId } = await statuses(playerId);
-    const best = new Map(rows.map((r) => [r.lessonId, r.best]));
-    const view: LearnView = {
-      startUnit: start,
-      next: nextLesson(LESSONS, byId, start),
-      units: LESSON_UNITS.map((unit) => ({
-        unit,
-        status: unitStatus(unit, LESSONS, byId),
-        lessons: LESSONS.filter((l) => l.unit === unit).map((l) => ({
-          id: l.id,
-          kind: l.kind,
-          status: byId.get(l.id) ?? 'locked',
-          best: best.get(l.id) ?? null,
-          total: tryIndexes(l).length,
-        })),
-      })),
-    };
-    return view;
-  });
-
-  app.post('/learn/lessons/:id/attempt', async (request, reply) => {
-    const playerId = await editorOf(players, request);
-    if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
-    const params = lessonParams.safeParse(request.params);
-    const lesson = params.success ? lessonById(params.data.id) : undefined;
-    if (!lesson) return reply.code(404).send({ error: 'unknown lesson' });
-    const input = lessonAttemptSchema.safeParse(request.body);
-    const score = input.success ? scoreLesson(lesson, input.data.answers) : null;
-    if (!score) return reply.code(400).send({ error: 'invalid answers' });
-    if ((await statuses(playerId)).statuses.get(lesson.id) === 'locked') {
-      return reply.code(409).send({ error: 'this lesson is locked' });
-    }
-
+  async function record(playerId: string, lesson: Lesson, score: LessonScore, at: Date) {
     const seen = new Map<number, LessonPositionRow>(
       (await repo.positions(playerId, lesson.id)).map((p) => [p.idx, p]),
     );
-    const at = now();
     const positions = score.answers.map((answer) => {
       const state = seen.get(answer.idx) ?? UNSEEN;
       const next = schedulePuzzle(
@@ -101,13 +75,64 @@ export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
       return { idx: answer.idx, ...next };
     });
     await repo.record(playerId, lesson.id, { right: score.right, passed: score.passed, positions });
+  }
+
+  app.get('/learn', async (request, reply) => {
+    const playerId = await editorOf(players, request);
+    if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
+    const [rows, start] = await Promise.all([repo.progress(playerId), startUnit(playerId)]);
+    return learnView(
+      rows.map((r) => ({ lessonId: r.lessonId, passed: !!r.passedAt, best: r.best })),
+      start,
+    );
+  });
+
+  app.post('/learn/lessons/:id/attempt', async (request, reply) => {
+    const playerId = await editorOf(players, request);
+    if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
+    const params = lessonParams.safeParse(request.params);
+    const lesson = params.success ? lessonById(params.data.id) : undefined;
+    if (!lesson) return reply.code(404).send({ error: 'unknown lesson' });
+    const input = lessonAttemptSchema.safeParse(request.body);
+    const score = input.success ? scoreLesson(lesson, input.data.answers) : null;
+    if (!score) return reply.code(400).send({ error: 'invalid answers' });
+    if ((await statuses(playerId)).get(lesson.id) === 'locked') {
+      return reply.code(409).send({ error: 'this lesson is locked' });
+    }
+
+    await record(playerId, lesson, score, now());
 
     const result: LessonAttemptResult = {
       right: score.right,
       total: score.total,
       passed: score.passed,
-      status: (await statuses(playerId)).statuses.get(lesson.id) ?? 'locked',
+      status: (await statuses(playerId)).get(lesson.id) ?? 'locked',
     };
+    return result;
+  });
+
+  // Runs finished offline, in the order they were played; a locked or broken one is skipped.
+  app.post('/learn/sync', async (request, reply) => {
+    const playerId = await editorOf(players, request);
+    if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
+    const input = learnSyncSchema.safeParse(request.body);
+    if (!input.success) return reply.code(400).send({ error: 'invalid sync' });
+    const end = now().getTime();
+    const when = (at: string) =>
+      new Date(Math.min(end, Math.max(end - MAX_SYNC_AGE_MS, Date.parse(at))));
+    const result: LearnSyncResult = { lessons: 0, vision: 0 };
+    for (const run of input.data.lessons) {
+      const lesson = lessonById(run.id);
+      const score = lesson ? scoreLesson(lesson, run.answers) : null;
+      if (!lesson || !score) continue;
+      if ((await statuses(playerId)).get(lesson.id) === 'locked') continue;
+      await record(playerId, lesson, score, when(run.at));
+      result.lessons++;
+    }
+    for (const play of input.data.vision) {
+      await vision.record(playerId, play.game, play.score);
+      result.vision++;
+    }
     return result;
   });
 };
