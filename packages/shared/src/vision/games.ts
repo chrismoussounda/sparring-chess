@@ -8,6 +8,8 @@ export const VISION_GAMES = [
   { id: 'capture-pawns', seconds: 60 },
   { id: 'find-checks', seconds: 60 },
   { id: 'attacked-pieces', seconds: 60 },
+  { id: 'read-move', seconds: 60 },
+  { id: 'write-move', seconds: 60 },
 ] as const;
 
 export type VisionGameId = (typeof VISION_GAMES)[number]['id'];

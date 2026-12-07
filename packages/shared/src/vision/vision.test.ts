@@ -4,7 +4,14 @@ import fixtures from './fixtures.json' with { type: 'json' };
 import references from './references.json' with { type: 'json' };
 import { VISION_GAME_IDS, visionScoreSchema } from './games.js';
 import { createRandom } from './random.js';
-import { attackedPieces, captureFen, checkingMoves, visionRound } from './rounds.js';
+import {
+  attackedPieces,
+  captureFen,
+  checkingMoves,
+  hardNotation,
+  sanMisses,
+  visionRound,
+} from './rounds.js';
 import { fewestMoves, placement, riderMoves, squareColour, SQUARES } from './squares.js';
 
 // Every expected answer below comes from fixtures.json (Lichess puzzles, Stockfish; see
@@ -108,6 +115,72 @@ describe('visionRound', () => {
       const a = createRandom(11);
       const b = createRandom(11);
       for (let i = 0; i < 6; i++) expect(visionRound(game, b, i)).toEqual(visionRound(game, a, i));
+    }
+  }, 20_000);
+});
+
+const strictMove = (fen: string, san: string) => {
+  try {
+    const move = new Chess(fen).move(san, { strict: true });
+    // chess.js takes a move without its check sign; the trainer counts that as a wrong spelling.
+    return move.san === san ? move.from + move.to : null;
+  } catch {
+    return null;
+  }
+};
+
+describe('notation rounds', () => {
+  it('asks for a legal move whose written form plays the same move', () => {
+    const random = createRandom(5);
+    for (let i = 0; i < 40; i++) {
+      const round = visionRound('read-move', random, i);
+      if (round.kind !== 'read') throw new Error(round.kind);
+      expect(strictMove(round.fen, round.san)).toBe(round.uci);
+    }
+  });
+
+  it('offers four different spellings, only one of them right', () => {
+    const random = createRandom(6);
+    for (let i = 0; i < 40; i++) {
+      const round = visionRound('write-move', random, i);
+      if (round.kind !== 'write') throw new Error(round.kind);
+      expect(new Set(round.choices).size).toBe(4);
+      expect(round.choices).toContain(round.san);
+      const right = round.choices.filter((c) => strictMove(round.fen, c) === round.uci);
+      expect(right).toEqual([round.san]);
+    }
+  });
+
+  it('turns to hard notation from the fourth round on', () => {
+    const random = createRandom(7);
+    for (let i = 3; i < 30; i++) {
+      const round = visionRound('write-move', random, i);
+      if (round.kind !== 'write') throw new Error(round.kind);
+      const hard = new Chess(round.fen).moves().some(hardNotation);
+      if (hard) expect(hardNotation(round.san), round.san).toBe(true);
+    }
+  });
+
+  it('tells hard notation from plain moves', () => {
+    for (const san of ['Nxe5', 'exd5', 'O-O', 'O-O-O', 'e8=Q', 'Qh5+', 'Rxf7#', 'Nbd2', 'R1e2'])
+      expect(hardNotation(san), san).toBe(true);
+    for (const san of ['e4', 'Nf3', 'Kg1', 'Bb5']) expect(hardNotation(san), san).toBe(false);
+  });
+
+  it('writes near misses that each break one rule', () => {
+    expect(sanMisses('Nxe5')).toEqual(
+      expect.arrayContaining(['Ne5', 'Bxe5', 'Nxe4', 'Nxf5', 'Nxe5+']),
+    );
+    expect(sanMisses('exd5')).toEqual(expect.arrayContaining(['d5', 'Pxd5', 'exd5+']));
+    expect(sanMisses('exd5')).not.toContain('exe5');
+    expect(sanMisses('e4')).toEqual(expect.arrayContaining(['Pe4', 'e3', 'e4+']));
+    expect(sanMisses('Nbd2')).toEqual(expect.arrayContaining(['Nd2', 'Nbxd2']));
+    expect(sanMisses('Nbd2')).not.toContain('Kbd2');
+    expect(sanMisses('O-O', 'b')).toEqual(['O-O-O', 'O-O+', '0-0', 'Kg8']);
+    expect(sanMisses('e8=Q+')).toEqual(expect.arrayContaining(['e8=Q', 'Pe8=Q+', 'd8=Q+']));
+    for (const san of ['Nxe5', 'exd5', 'e4', 'Nbd2', 'O-O', 'e8=Q+']) {
+      expect(sanMisses(san), san).not.toContain(san);
+      expect(sanMisses(san).length, san).toBeGreaterThanOrEqual(3);
     }
   });
 });
