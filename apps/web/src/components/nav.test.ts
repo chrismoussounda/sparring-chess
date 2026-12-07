@@ -41,9 +41,16 @@ describe('isBoardRoute', () => {
       ].every(isBoardRoute),
     ).toBe(true);
     expect(
-      ['/', '/learn', '/learn/vision', '/openings', '/u/x/progress', '/account', '/scout'].some(
-        isBoardRoute,
-      ),
+      [
+        '/',
+        '/learn',
+        '/learn/vision',
+        '/learn/openings',
+        '/openings',
+        '/u/x/progress',
+        '/account',
+        '/scout',
+      ].some(isBoardRoute),
     ).toBe(false);
   });
 });
