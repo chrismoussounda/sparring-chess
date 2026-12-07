@@ -147,7 +147,9 @@ export function scoreLesson(lesson: Lesson, answers: readonly LessonAnswer[]): L
     const right = answer.uci !== null && gradeTry(step, answer.uci).kind === 'right';
     scored.push({ idx: answer.idx, right, hints: answer.hints });
   }
-  const right = scored.filter((a) => a.right).length;
+  // In drills the hint shows the piece to move, so a hinted answer does not count toward a pass.
+  const counts = (a: ScoredAnswer) => a.right && (lesson.kind !== 'drills' || a.hints === 0);
+  const right = scored.filter(counts).length;
   const passed = lesson.kind === 'lesson' || drillsPassed(right, tries.length);
   return { answers: scored, right, total: tries.length, passed };
 }

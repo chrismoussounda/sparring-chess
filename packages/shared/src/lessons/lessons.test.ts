@@ -141,6 +141,12 @@ describe('scoreLesson', () => {
     expect(scoreLesson(lesson, two)).toMatchObject({ right: 3, passed: false });
   });
 
+  it('does not count a hinted drill answer as right', () => {
+    const hinted = right().map((a, i) => (i < 2 ? { ...a, hints: 1 } : a));
+    expect(scoreLesson(lesson, hinted)).toMatchObject({ right: 3, total: 5, passed: false });
+    expect(scoreLesson(lesson, hinted)?.answers[0]).toMatchObject({ right: true, hints: 1 });
+  });
+
   it('passes a lesson whatever the score', () => {
     const rook = lessonById('rook-and-bishop')!;
     const answers = tries(rook).map(({ idx }) => ({ idx, uci: null, hints: 1 }));
