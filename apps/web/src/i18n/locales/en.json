@@ -2211,5 +2211,28 @@
       "open-game": "Answer 1.e4 with 1…\u2060e5 to take your share of the centre at once. Bring out your knights and bishops, then castle.",
       "queens-gambit-declined": "Answer 1.d4 with 1…\u2060d5 and hold that pawn with …\u2060e6, so your centre stays solid. Bring out your knights, your bishop to e7, then castle."
     }
+  },
+  "illegal": {
+    "own-piece": "You cannot take your own piece.",
+    "piece-move": {
+      "n": "A knight jumps in an L: two squares one way, then one to the side.",
+      "b": "A bishop moves along diagonals only.",
+      "r": "A rook moves in straight lines, along a row or a column.",
+      "q": "A queen moves in straight lines or along diagonals.",
+      "k": "The king moves one square at a time."
+    },
+    "blocked": "A piece on {{square}} is in the way: only the knight can jump over pieces.",
+    "pawn-forward": "A pawn moves straight ahead: one square, or two from its starting square.",
+    "pawn-blocked": "A pawn cannot take straight ahead, and the piece on {{square}} blocks it.",
+    "pawn-double": "A pawn can move two squares only from its starting square.",
+    "pawn-capture-empty": "A pawn moves diagonally only to take a piece.",
+    "en-passant-late": "Taking en passant is allowed only right after the pawn on {{square}} has moved two squares.",
+    "castle-rights": "You can no longer castle on this side: the king or that rook has already moved.",
+    "castle-blocked": "To castle, the squares between the king and the rook must be empty: {{square}} is not.",
+    "castle-in-check": "You cannot castle while your king is in check (from {{square}}).",
+    "castle-through-check": "The king cannot castle across or onto a square the other side attacks (from {{square}}).",
+    "king-into-check": "Your king would be in check there, from {{square}}.",
+    "still-in-check": "Your king is in check from {{square}}: this move does not stop it.",
+    "pinned": "This piece is pinned: moving it would leave your king in check from {{square}}."
   }
 }
