@@ -9,3 +9,4 @@ export * from './endgames.js';
 export * from './placements.js';
 export * from './adaptive.js';
 export * from './lessons.js';
+export * from './vision.js';

@@ -43,6 +43,8 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
     },
   ],
   lesson_positions: [{ keys: ['lesson_id', 'idx'], newer: reviewed }],
+  // `into`'s row, already holding both players' scores (mergePlayers), is the one kept.
+  vision_scores: [{ keys: ['game'], newer: () => 'false' }],
   repertoire_moves: [
     { keys: ['color', 'position'], newer: reviewed, where: (a) => `${a}.own` },
     { keys: ['color', 'position', 'uci'], newer: reviewed },
@@ -126,6 +128,15 @@ export async function mergePlayers(db: Db, from: string, into: string): Promise<
         update ${sql.identifier(table)} t set game_id = dup.ig from dup where t.game_id = dup.fg`);
     }
     await tx.execute(sql`with dup as (${dup}) delete from games where id in (select fg from dup)`);
+
+    await tx.execute(sql`
+      update vision_scores i set
+        best = greatest(i.best, f.best),
+        plays = i.plays + f.plays,
+        last = case when f.updated_at > i.updated_at then f.last else i.last end,
+        updated_at = greatest(i.updated_at, f.updated_at)
+      from vision_scores f
+      where f.player_id = ${from} and i.player_id = ${into} and f.game = i.game`);
 
     for (const [table, clashes] of Object.entries(MERGE_RULES)) {
       const t = sql.identifier(table);

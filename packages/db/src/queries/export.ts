@@ -19,6 +19,7 @@ import {
 import { goals } from '../schema/goals.js';
 import { lessonPositions, lessonProgress } from '../schema/lessons.js';
 import { adaptiveLevels } from '../schema/adaptive.js';
+import { visionScores } from '../schema/vision.js';
 import { placements } from '../schema/placements.js';
 import { playerProfiles, players } from '../schema/players.js';
 import { lichessPuzzleReviews, puzzleRatings } from '../schema/puzzles.js';
@@ -66,6 +67,7 @@ export const PLAYER_TABLES = {
   adaptive_levels: adaptiveLevels,
   lesson_progress: lessonProgress,
   lesson_positions: lessonPositions,
+  vision_scores: visionScores,
 } satisfies Record<string, PlayerTable>;
 
 // Secrets, and positions rebuilt from the games.
