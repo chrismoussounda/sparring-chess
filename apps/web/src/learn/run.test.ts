@@ -117,4 +117,11 @@ describe('lesson run', () => {
     run = advance(drills, reveal(drills, startRun()));
     expect(stepMarks(drills, run)).toEqual(['missed', 'current']);
   });
+
+  it('marks a drill answered right after a hint as missed, but not a lesson try', () => {
+    const hinted = (l: Lesson) =>
+      advance(l, play(l, takeHint(l === drills ? startRun() : advance(l, startRun())), 'a1a8'));
+    expect(stepMarks(drills, hinted(drills))).toEqual(['missed', 'current']);
+    expect(stepMarks(lesson, hinted(lesson))).toEqual(['done', 'done', 'current']);
+  });
 });

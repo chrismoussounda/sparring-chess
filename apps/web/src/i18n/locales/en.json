@@ -2037,6 +2037,7 @@
     },
     "feedback": {
       "right": "Well done!",
+      "rightHinted": "Right, but a drill answered with a hint does not count.",
       "illegal": "That move is not allowed here.",
       "no-check": "That move does not give check.",
       "not-mate": "Check, but the king can still get away.",

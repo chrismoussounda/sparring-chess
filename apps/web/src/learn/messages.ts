@@ -30,8 +30,11 @@ export function stepMessage(
   const prompt = step.text?.[language] ?? t(`learn.goals.${step.goal}`);
   const hint = run.hints > 0 ? (step.hint?.[language] ?? t('learn.hintCircle')) : null;
   const played = run.played?.feedback;
-  if (played?.kind === 'right')
+  if (played?.kind === 'right') {
+    if (lesson.kind === 'drills' && run.hints > 0)
+      return { prompt, feedback: t('learn.feedback.rightHinted'), tone: 'plain', hint };
     return { prompt, feedback: t('learn.feedback.right'), tone: 'right', hint };
+  }
   if (run.revealed) {
     const shown = t('learn.answerShown');
     return {

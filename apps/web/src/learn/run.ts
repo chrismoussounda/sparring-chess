@@ -88,13 +88,17 @@ export function advance(lesson: Lesson, run: LessonRun): LessonRun {
 
 export type StepMark = 'done' | 'missed' | 'current' | 'todo';
 
-/** A try is done when its first answer was right; a show step once it has been left. */
+/**
+ * A try is done when its first answer was right, and in drills given without a hint; a show step
+ * once it has been left.
+ */
 export function stepMarks(lesson: Lesson, run: LessonRun): StepMark[] {
   return lesson.steps.map((step, i) => {
     if (i === run.step) return 'current';
     if (i > run.step) return 'todo';
     if (step.kind === 'show') return 'done';
     const answer = run.answers.find((a) => a.idx === i);
-    return answer?.uci && gradeTry(step, answer.uci).kind === 'right' ? 'done' : 'missed';
+    const right = !!answer?.uci && gradeTry(step, answer.uci).kind === 'right';
+    return right && (lesson.kind !== 'drills' || answer.hints === 0) ? 'done' : 'missed';
   });
 }

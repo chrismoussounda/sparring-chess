@@ -74,6 +74,18 @@ describe('stepMessage', () => {
     });
   });
 
+  it('says a drill answer found with a hint does not count', () => {
+    const drills: Lesson = { ...lesson, kind: 'drills', steps: lesson.steps.slice(1) };
+    const run = play(drills, takeHint(startRun()), 'a1a8');
+    expect(stepMessage(t, 'en', drills, run)).toMatchObject({
+      feedback: 'Right, but a drill answered with a hint does not count.',
+      tone: 'plain',
+    });
+    expect(
+      stepMessage(t, 'en', lesson, play(lesson, takeHint(advance(lesson, startRun())), 'a1a8')),
+    ).toMatchObject({ feedback: 'Well done!', tone: 'right' });
+  });
+
   it('uses the step hint and says when the answer is shown', () => {
     let run = advance(lesson, startRun());
     run = advance(lesson, reveal(lesson, run));

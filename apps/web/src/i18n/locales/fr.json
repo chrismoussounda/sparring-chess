@@ -2037,6 +2037,7 @@
     },
     "feedback": {
       "right": "Bravo !",
+      "rightHinted": "C’est juste, mais dans les exercices, une réponse trouvée avec l’indice ne compte pas.",
       "illegal": "Ce coup n’est pas permis ici.",
       "no-check": "Ce coup ne fait pas échec.",
       "not-mate": "C’est échec, mais le roi peut encore s’échapper.",
