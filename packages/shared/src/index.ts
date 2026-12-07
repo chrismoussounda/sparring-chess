@@ -35,6 +35,7 @@ export * from './goals.js';
 export * from './goals.schema.js';
 export * from './progress.js';
 export * from './endgames.js';
+export * from './endgameDrift.js';
 export * from './tablebase.js';
 export * from './tablebase.schema.js';
 export * from './adaptive.js';
