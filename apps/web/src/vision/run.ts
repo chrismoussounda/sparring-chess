@@ -100,7 +100,9 @@ export function pick(run: VisionRun, choice: VisionPick): VisionRun {
         at: choice.to,
         moves: run.moves + 1,
         taken:
-          round.kind === 'capture' && round.pawns.includes(choice.to)
+          round.kind === 'capture' &&
+          round.pawns.includes(choice.to) &&
+          !run.taken.includes(choice.to)
             ? [...run.taken, choice.to]
             : run.taken,
       };

@@ -67,6 +67,21 @@ describe('route and capture rounds', () => {
     }
   });
 
+  it('counts a pawn once when the piece comes back to its square', () => {
+    const round = roundOf('capture', 3, 0);
+    let run = startRun(round);
+    while (run.taken.length === 0) run = pick(run, shortestStep(run));
+    const pawn = run.at!;
+    const away = SQUARES.find((s) => s !== pawn && !round.pawns.includes(s))!;
+    run = pick(pick(run, { kind: 'move', from: pawn, to: away }), {
+      kind: 'move',
+      from: away,
+      to: pawn,
+    });
+    expect(run.taken).toEqual([pawn]);
+    expect(solved(run)).toBeNull();
+  });
+
   it('only moves the piece from where it stands', () => {
     const run = startRun(roundOf('route'));
     const step = shortestStep(run);
