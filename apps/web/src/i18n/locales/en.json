@@ -2049,7 +2049,8 @@
     "hint": "Hint",
     "showAnswer": "Show the answer",
     "bar": {
-      "answer": "Answer"
+      "answer": "Answer",
+      "back": "Lessons"
     },
     "next": "Next",
     "finish": "Finish",

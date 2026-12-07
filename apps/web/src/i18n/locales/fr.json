@@ -2049,7 +2049,8 @@
     "hint": "Indice",
     "showAnswer": "Voir la solution",
     "bar": {
-      "answer": "Solution"
+      "answer": "Solution",
+      "back": "Leçons"
     },
     "next": "Suivant",
     "finish": "Terminer",

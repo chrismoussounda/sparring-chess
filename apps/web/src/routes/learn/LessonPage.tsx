@@ -111,7 +111,7 @@ function LessonRunner({ lesson, next }: { lesson: Lesson; next: string | null })
       }
       bar={
         <>
-          <BarButton icon={BAR_ICONS.back} label={t('learn.back')} onClick={toPath} />
+          <BarButton icon={BAR_ICONS.back} label={t('learn.bar.back')} onClick={toPath} />
           {over ? (
             <>
               <BarButton
