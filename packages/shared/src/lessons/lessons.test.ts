@@ -14,6 +14,7 @@ import {
   type LessonAnswer,
   type TryStep,
 } from './types.js';
+import { learnView, lessonRecords, withLessonRun } from './view.js';
 
 const legalMoves = (fen: string) =>
   new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
@@ -196,5 +197,33 @@ describe('lessonStatuses', () => {
   it('suggests nothing once every unit is passed', () => {
     const all = pass(...LESSONS.map((l) => l.id));
     expect(nextLesson(LESSONS, lessonStatuses(LESSONS, all, 'pieces'), 'pieces')).toBeNull();
+  });
+});
+
+describe('learn view', () => {
+  it('gives back the records it was built from', () => {
+    const records = [
+      { lessonId: 'rook-and-bishop', passed: true, best: 2 },
+      { lessonId: 'pieces-drills', passed: false, best: 0 },
+    ];
+    const view = learnView(records, 'pieces');
+    expect(lessonRecords(view)).toEqual(records);
+    expect(view.units[0]!.lessons[0]).toMatchObject({ status: 'passed', best: 2 });
+    expect(view.units[1]!.status).toBe('locked');
+  });
+
+  it('adds a run as the server records it: best kept, a pass never lost', () => {
+    const start = learnView([], 'pieces');
+    const failed = withLessonRun(start, 'pieces-drills', { right: 3, passed: false });
+    expect(failed.units[0]!.lessons.at(-1)).toMatchObject({ status: 'open', best: 3 });
+    expect(failed.units[1]!.status).toBe('locked');
+
+    const passed = withLessonRun(failed, 'pieces-drills', { right: 4, passed: true });
+    expect(passed.units[0]!.status).toBe('passed');
+    expect(passed.units[1]!.status).toBe('open');
+    expect(passed.next).toBe('check');
+
+    const worse = withLessonRun(passed, 'pieces-drills', { right: 1, passed: false });
+    expect(worse.units[0]!.lessons.at(-1)).toMatchObject({ status: 'passed', best: 4 });
   });
 });
