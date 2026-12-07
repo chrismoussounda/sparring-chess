@@ -54,7 +54,7 @@ function chebyshev(a: string, b: string): number {
  * is fine. Moves the probe does not know are let through, as the trainer does.
  */
 export function endgameDrift(
-  goal: EndgameLesson['goal'],
+  { goal, finish }: Pick<EndgameLesson, 'goal' | 'finish'>,
   position: TablebasePosition,
   uci: string,
   after: string,
@@ -65,6 +65,8 @@ export function endgameDrift(
     if (move.stalemate) return 'stalemate';
     return insideSquare(after) ? 'caught' : 'slip';
   }
+  // Mate distance only matters when the task ends in mate, not at a promotion or a bare king.
+  if (finish !== 'mate') return null;
   const best = bestTablebaseMove(position);
   if (goal !== 'win' || move.checkmate || !best || tablebaseOutcome(best.category) !== 'win') {
     return null;

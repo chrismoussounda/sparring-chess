@@ -52,7 +52,7 @@ export function guideFor(
   uci: string,
   after: string,
 ): Guide | null {
-  const drift = endgameDrift(task.goal, position, uci, after);
+  const drift = endgameDrift(task, position, uci, after);
   return drift && { drift, best: bestTablebaseMove(position) };
 }
 

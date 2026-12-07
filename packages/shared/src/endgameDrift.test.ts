@@ -16,8 +16,12 @@ function after(fen: string, uci: string): string {
   return chess.fen();
 }
 
-const drift = (goal: EndgameLesson['goal'], { fen, position }: Fixture, uci: string) =>
-  endgameDrift(goal, position, uci, after(fen, uci));
+const drift = (
+  goal: EndgameLesson['goal'],
+  { fen, position }: Fixture,
+  uci: string,
+  finish: EndgameLesson['finish'] = 'mate',
+) => endgameDrift({ goal, finish }, position, uci, after(fen, uci));
 
 describe('endgameDrift', () => {
   it('stops the queen moves that stalemate', () => {
@@ -35,6 +39,13 @@ describe('endgameDrift', () => {
     const kc5 = mateInOne.position.moves.find((m) => m.uci === 'b6c5')!;
     expect(kc5.dtm).toBeGreaterThan(DRIFT_PLIES);
     expect(drift('win', mateInOne, 'b6c5')).toBe('slower');
+  });
+
+  it('never calls a move slower when the task does not end in mate', () => {
+    for (const finish of ['promote', 'bare-king', 'hold'] as const) {
+      expect(drift('win', mateInOne, 'b6c5', finish)).toBeNull();
+      expect(drift('win', mateInOne, 'c1c7', finish)).toBe('stalemate');
+    }
   });
 
   it('never calls a move slower without mate distances', () => {
