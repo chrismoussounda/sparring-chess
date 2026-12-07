@@ -44,7 +44,9 @@ const auth = { authorization: 'Bearer bob-token' };
 
 const GAME_ID = '00000000-0000-4000-8000-000000000001';
 
-async function setup(options: { hang?: boolean; level?: 'new' | 'standard' } = {}) {
+async function setup(
+  options: { hang?: boolean; level?: 'new' | 'standard'; repo?: RepertoireRepo } = {},
+) {
   const players = memoryPlayerRepo();
   const bob = await players.createChesscom('bob');
   if (options.level) await players.setLevel(bob.id, options.level);
@@ -77,7 +79,7 @@ async function setup(options: { hang?: boolean; level?: 'new' | 'standard' } = {
   });
   const app = Fastify();
   await app.register(repertoireRoutes, {
-    repo: memoryRepertoire(),
+    repo: options.repo ?? memoryRepertoire(),
     players,
     explorer,
     drillLookupMs: 50,
@@ -271,6 +273,43 @@ describe('repertoire routes', () => {
         expect(after).toHaveLength(starterMoves(starterById('italian')!, 4).length);
       }
     }
+  });
+
+  it('saves a drill answer when the starter growth fails', async () => {
+    const repo = memoryRepertoire();
+    let broken = false;
+    let saved = 0;
+    const app = await setup({
+      level: 'new',
+      repo: {
+        ...repo,
+        change: async (...args) => {
+          if (broken) throw new Error('db down');
+          return repo.change(...args);
+        },
+        review: async (...args) => {
+          const ok = await repo.review(...args);
+          if (ok) saved += 1;
+          return ok;
+        },
+      },
+    });
+    const post = (url: string, payload: object) =>
+      app.inject({ method: 'POST', url, headers: auth, payload });
+    await post('/repertoire/white/starter', { key: 'italian', depth: 4 });
+    broken = true;
+    const own = starterMoves(starterById('italian')!, 4).filter((move) => move.own);
+    for (const move of own) {
+      const res = await post('/repertoire/white/drill', {
+        position: move.position,
+        uci: move.uci,
+        result: 'clean',
+        timeMs: 900,
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().grown).toBeNull();
+    }
+    expect(saved).toBe(own.length);
   });
 
   it('reports a starter growth once when a deeper move clashes with one the player plays', async () => {

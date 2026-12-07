@@ -289,7 +289,12 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       hints: result === 'hinted' ? 1 : 0,
       timeMs,
     });
-    const answer: DrillAnswerResponse = { card, grown: await grow(who.playerId, who.color) };
+    // The answer is saved: a failed growth is tried again on the next drill, not reported as an error.
+    const grown = await grow(who.playerId, who.color).catch((err: unknown) => {
+      request.log.error({ err }, 'starter growth failed');
+      return null;
+    });
+    const answer: DrillAnswerResponse = { card, grown };
     return answer;
   });
 
