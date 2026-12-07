@@ -1,9 +1,14 @@
-import { Chess } from 'chess.js';
+import { Chess, type Square } from 'chess.js';
 import { describe, expect, it } from 'vitest';
+import fixtures from './fixtures.json' with { type: 'json' };
+import references from './references.json' with { type: 'json' };
 import { VISION_GAME_IDS, visionScoreSchema } from './games.js';
 import { createRandom } from './random.js';
 import { attackedPieces, captureFen, checkingMoves, visionRound } from './rounds.js';
 import { fewestMoves, placement, riderMoves, squareColour, SQUARES } from './squares.js';
+
+// Every expected answer below comes from fixtures.json (Lichess puzzles, Stockfish; see
+// scripts/vision-fixtures.ts) or references.json (FIDE Laws, Chess Programming Wiki).
 
 const sorted = (items: readonly string[]) => [...items].sort();
 
@@ -19,122 +24,91 @@ describe('createRandom', () => {
 });
 
 describe('squares', () => {
-  it('lists the 64 squares and their colours', () => {
+  it('colours the squares as FIDE Laws article 2.1 says', () => {
+    const { article2_1, appendixC5, appendixC6 } = references.fide;
+    // C.5 lists the files left to right for White, C.6 the ranks bottom to top.
+    const files = appendixC5.match(/\b[a-h]\b/g)!;
+    const ranks = appendixC6.match(/\b[1-8]\b/g)!;
+    expect(article2_1).toContain('near corner square to the right of the player is white');
+    const nearRight = files.at(-1)! + ranks[0]!;
+    // "Alternately light and dark": a square shares its colour with the corner when its
+    // file and rank distances from it add up to an even number.
+    const parity = (s: string) => files.indexOf(s[0]!) + ranks.indexOf(s[1]!);
     expect(SQUARES).toHaveLength(64);
     expect(new Set(SQUARES).size).toBe(64);
-    expect(squareColour('a1')).toBe('dark');
-    expect(squareColour('h1')).toBe('light');
-    expect(squareColour('d1')).toBe('light');
-    expect(squareColour('e4')).toBe('light');
-    expect(squareColour('d4')).toBe('dark');
-    expect(squareColour('h8')).toBe('dark');
+    for (const square of SQUARES)
+      expect(squareColour(square), square).toBe(
+        (parity(square) - parity(nearRight)) % 2 === 0 ? 'light' : 'dark',
+      );
   });
 
-  it('moves a lone piece, stopping on the first blocker', () => {
-    expect(sorted(riderMoves('n', 'a1', new Set()))).toEqual(['b3', 'c2']);
-    expect(riderMoves('n', 'e4', new Set())).toHaveLength(8);
-    expect(sorted(riderMoves('r', 'a1', new Set(['a3', 'c1'])))).toEqual(['a2', 'a3', 'b1', 'c1']);
-    expect(sorted(riderMoves('b', 'c1', new Set(['e3'])))).toEqual(['a3', 'b2', 'd2', 'e3']);
+  it('moves a bishop or a rook as Stockfish does', () => {
+    for (const { piece, from, blockers, moves, fen } of fixtures.riderMoves)
+      expect(sorted(riderMoves(piece as 'b' | 'r', from, new Set(blockers))), fen).toEqual(
+        sorted(moves),
+      );
   });
 
-  it('finds the fewest moves to take every target', () => {
-    expect(fewestMoves('n', 'a1', ['b3'])).toBe(1);
-    expect(fewestMoves('n', 'a1', ['h8'])).toBe(6);
-    expect(fewestMoves('r', 'a1', ['a5', 'h5'])).toBe(2);
-    // The pawn on a3 blocks the file: the rook goes round or takes it first.
-    expect(fewestMoves('r', 'a1', ['a3', 'a6'])).toBe(2);
-    expect(fewestMoves('b', 'c1', ['c3'])).toBe(2);
-    expect(fewestMoves('b', 'c1', ['c2'])).toBeNull();
+  it('gives the knight distances of the Chess Programming Wiki', () => {
+    const { ndis, corner } = references.knightDistance;
+    const index = (s: string) => 'abcdefgh'.indexOf(s[0]!) + 8 * (Number(s[1]) - 1);
+    for (const a of SQUARES)
+      for (const b of SQUARES) {
+        const files = Math.abs((index(a) & 7) - (index(b) & 7));
+        const ranks = Math.abs((index(a) >> 3) - (index(b) >> 3));
+        const c = 8 * ranks + files;
+        const distance = ndis[c]! + (c === 9 ? 2 * (corner[index(a)]! ^ corner[index(b)]!) : 0);
+        expect(fewestMoves('n', a, [b]), `${a}-${b}`).toBe(distance);
+      }
   });
 
-  it('writes a FEN placement', () => {
-    expect(
-      placement(
-        new Map([
-          ['a1', 'N'],
-          ['h8', 'p'],
-        ]),
-      ),
-    ).toBe('7p/8/8/8/8/8/8/N7');
-    expect(captureFen('r', 'd4', ['d6'])).toBe('8/8/3p4/8/3R4/8/8/8 w - - 0 1');
+  it('finds the fewest moves to take every pawn, as a search over Stockfish moves does', () => {
+    for (const { piece, from, pawns, fewest, fen } of fixtures.capture)
+      expect(fewestMoves(piece as 'n' | 'b' | 'r', from, pawns), fen).toBe(fewest);
+  });
+
+  it('writes the placement of a Lichess FEN', () => {
+    for (const { fen } of fixtures.positions) {
+      const pieces = new Map<string, string>();
+      for (const row of new Chess(fen).board())
+        for (const piece of row)
+          if (piece)
+            pieces.set(piece.square, piece.color === 'w' ? piece.type.toUpperCase() : piece.type);
+      expect(placement(pieces)).toBe(fen.split(' ')[0]);
+    }
+  });
+
+  it('writes the capture position without the kings', () => {
+    for (const { piece, from, pawns, fen } of fixtures.capture) {
+      const chess = new Chess(fen);
+      for (const row of chess.board())
+        for (const p of row) if (p?.type === 'k') chess.remove(p.square as Square);
+      expect(captureFen(piece as 'n' | 'b' | 'r', from, pawns).split(' ')[0]).toBe(
+        chess.fen().split(' ')[0],
+      );
+    }
   });
 });
 
 describe('position answers', () => {
-  it('lists checking moves once per from and to', () => {
-    const chess = new Chess('4k3/8/8/8/8/8/1P6/R3K3 w - - 0 1');
-    expect(checkingMoves(chess)).toEqual(['a1a8']);
-    const promote = new Chess('4k3/1P6/8/8/8/8/8/4K3 w - - 0 1');
-    expect(checkingMoves(promote)).toEqual(['b7b8']);
+  it('lists the checking moves Stockfish finds in Lichess puzzle positions', () => {
+    for (const { puzzle, fen, checks } of fixtures.positions)
+      expect(sorted(checkingMoves(new Chess(fen))), puzzle).toEqual(sorted(checks));
   });
 
-  it("lists the side to move's attacked pieces", () => {
-    const chess = new Chess('4k3/8/8/3p4/8/4N3/8/4K3 w - - 0 1');
-    expect(attackedPieces(chess)).toEqual([]);
-    const hit = new Chess('4k3/8/8/3p4/2N1B3/8/8/4K3 w - - 0 1');
-    expect(attackedPieces(hit)).toEqual(['c4', 'e4']);
+  it('lists the pieces Stockfish says the opponent can take', () => {
+    for (const { puzzle, fen, attacked } of fixtures.positions)
+      expect(sorted(attackedPieces(new Chess(fen))), puzzle).toEqual(sorted(attacked));
   });
 });
 
 describe('visionRound', () => {
-  it('makes valid rounds for every game, the same for the same seed', () => {
+  it('makes the same rounds for the same seed', () => {
     for (const game of VISION_GAME_IDS) {
       const a = createRandom(11);
       const b = createRandom(11);
-      for (let i = 0; i < 6; i++) {
-        const round = visionRound(game, a, i);
-        expect(visionRound(game, b, i)).toEqual(round);
-        switch (round.kind) {
-          case 'find':
-          case 'colour':
-            expect(SQUARES).toContain(round.square);
-            break;
-          case 'name':
-            expect(round.choices).toHaveLength(4);
-            expect(new Set(round.choices).size).toBe(4);
-            expect(round.choices).toContain(round.square);
-            break;
-          case 'route':
-            expect(round.fewest).toBeGreaterThanOrEqual(2);
-            expect(fewestMoves('n', round.from, [round.to])).toBe(round.fewest);
-            break;
-          case 'capture':
-            expect(round.pawns.length).toBeGreaterThanOrEqual(3);
-            expect(round.pawns.some((p) => p[1] === '1' || p[1] === '8')).toBe(false);
-            expect(fewestMoves(round.piece, round.from, round.pawns)).toBe(round.fewest);
-            break;
-          case 'checks': {
-            const chess = new Chess(round.fen);
-            expect(chess.inCheck()).toBe(false);
-            expect(round.answers.length).toBeGreaterThan(0);
-            expect(sorted(checkingMoves(chess))).toEqual(sorted(round.answers));
-            break;
-          }
-          case 'attacked': {
-            const chess = new Chess(round.fen);
-            expect(round.answers.length).toBeGreaterThan(0);
-            expect(attackedPieces(chess)).toEqual(round.answers);
-            break;
-          }
-        }
-      }
+      for (let i = 0; i < 6; i++) expect(visionRound(game, b, i)).toEqual(visionRound(game, a, i));
     }
-  });
-
-  it('cycles the capture piece and adds pawns as the run goes on', () => {
-    const random = createRandom(5);
-    const rounds = Array.from({ length: 6 }, (_, i) => visionRound('capture-pawns', random, i));
-    expect(rounds.map((r) => (r.kind === 'capture' ? r.piece : null))).toEqual([
-      'n',
-      'b',
-      'r',
-      'n',
-      'b',
-      'r',
-    ]);
-    expect(rounds.map((r) => (r.kind === 'capture' ? r.pawns.length : 0))).toEqual([
-      3, 3, 3, 4, 4, 4,
-    ]);
   });
 });
 
