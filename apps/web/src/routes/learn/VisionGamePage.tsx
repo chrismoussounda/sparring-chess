@@ -7,6 +7,7 @@ import { Board } from '../../components/board/Board.js';
 import { BoardLayout, BoardScreen } from '../../components/BoardLayout.js';
 import { button, card, heading, primaryButton } from '../../components/ui.js';
 import { useMoveSound } from '../../hooks/useMoveSound.js';
+import { useSan } from '../../i18n/useSan.js';
 import { visionBoard } from '../../vision/board.js';
 import { visionChoices, visionFeedback, visionPrompt, visionTitle } from '../../vision/messages.js';
 import type { VisionPick, VisionRun } from '../../vision/run.js';
@@ -41,10 +42,12 @@ function Choices({
   className?: string;
 }) {
   const { t } = useTranslation();
-  const options = visionChoices(t, run);
+  const san = useSan();
+  const options = visionChoices(t, run, san);
   if (options.length === 0) return null;
+  const columns = run?.round.kind === 'write' ? 'grid-cols-2' : 'grid-cols-4';
   return (
-    <div className={`grid grid-cols-4 gap-2 ${className}`}>
+    <div className={`grid ${columns} gap-2 ${className}`}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -64,14 +67,15 @@ function VisionGame({ game }: { game: VisionGameId }) {
   const navigate = useNavigate();
   const { view } = useVision();
   const play = useVisionGame(game);
+  const san = useSan();
   const { run, playing, over, left, limit, result } = play;
   const board = visionBoard(run, playing);
   useMoveSound(board.fen);
   const title = visionTitle(t, game);
   const best = result?.best ?? view?.games.find((g) => g.game === game)?.best ?? null;
   const seconds = Math.ceil(left / 1000);
-  const prompt = playing && run ? visionPrompt(t, run) : null;
-  const feedback = playing && run?.last ? visionFeedback(t, run.last) : null;
+  const prompt = playing && run ? visionPrompt(t, run, san) : null;
+  const feedback = playing && run?.last ? visionFeedback(t, run.last, san) : null;
   const tone = run?.last?.right ? 'text-accent' : 'text-danger';
   const square = run?.round.kind === 'colour' ? run.round.square : null;
   const toGames = () => void navigate({ to: '/learn/vision' });
@@ -166,6 +170,7 @@ function VisionGame({ game }: { game: VisionGameId }) {
             ) : (
               result && <p className="text-sm text-muted">{t('vision.bestWas', { score: best })}</p>
             )}
+            {result?.queued && <p className="text-sm text-muted">{t('vision.queued')}</p>}
             {play.saving && <p className="text-sm text-muted">{t('vision.saving')}</p>}
             {play.saveFailed && (
               <div className="flex flex-wrap items-center gap-2">

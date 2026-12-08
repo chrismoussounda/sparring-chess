@@ -1,4 +1,4 @@
-import type { CoachSettings, GameStart } from '@sparring/shared';
+import { MOVE_REASON_MAX, type CoachSettings, type GameStart } from '@sparring/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { createLocalEngine } from '../engine/worker.js';
@@ -55,15 +55,35 @@ export function useEngineGame() {
         });
         return true;
       },
-      move(uci: string) {
-        const { game, clocks, clocksAt } = stateRef.current;
+      /** With `ask`, the server may hold the move back with a beginner coach warning. */
+      move(uci: string, ask = false) {
+        const { game, clocks, clocksAt, reason } = stateRef.current;
         if (!game) return;
         const at = performance.now();
         const clockMs = clocks
           ? Math.round(clockTime(clocks, clocksAt, game.color, at))
           : undefined;
-        dispatch({ type: 'move', uci, at });
-        send({ type: 'move', uci, clockMs });
+        dispatch({ type: 'move', uci, at, ask });
+        const said = link.current?.isLocal ? '' : reason.trim().slice(0, MOVE_REASON_MAX);
+        send({ type: 'move', uci, clockMs, ...(ask && { ask }), ...(said && { reason: said }) });
+      },
+      setReason(text: string) {
+        dispatch({ type: 'reason', text });
+      },
+      dismissWarning() {
+        dispatch({ type: 'warning.dismiss' });
+      },
+      answerGuide(correct: boolean) {
+        const { guide } = stateRef.current;
+        if (!guide || guide.answered !== null) return;
+        dispatch({ type: 'guide.answer', correct });
+        send({ type: 'guide.answer', ply: guide.ply, kind: guide.question.kind, correct });
+      },
+      skipGuide() {
+        dispatch({ type: 'guide.skip' });
+      },
+      endExplain() {
+        dispatch({ type: 'explain.done' });
       },
       takeback() {
         dispatch({ type: 'takeback' });

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   index,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -26,6 +27,10 @@ export const players = pgTable(
       .notNull()
       .default('standard'),
     language: text().notNull().default('en'),
+    /** How much the beginner coach warns before a blunder: 3 most, 0 never. */
+    coachSupport: integer().notNull().default(0),
+    /** When the support last changed: only games after it count towards fading it. */
+    coachSupportAt: timestamp({ withTimezone: true }),
     /** The device's IANA zone: training days follow the player's own calendar. */
     timeZone: text(),
     streakRule: text({ enum: ['any', 'full'] })

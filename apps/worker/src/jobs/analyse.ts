@@ -231,12 +231,13 @@ export async function analyseNextGame(deps: AnalyseDeps, playerId: string) {
       deps.log.warn({ err, gameId: game.id }, 'engine timed out, retrying the game once');
       return analyseGame(game.pgn, deps.provider, human);
     });
+    // Before the game is marked done: readers of a done game expect its mistakes to be there.
+    await deps.onAnalysed?.(game, analysis);
     await deps.store.saveAnalysis(
       game.id,
       toRows(game.id, analysis, deps.depth),
       analysis.accuracy,
     );
-    await deps.onAnalysed?.(game, analysis);
   } catch (err) {
     deps.log.error({ err, gameId: game.id }, 'analysis failed');
     await deps.store.failGame(game.id);

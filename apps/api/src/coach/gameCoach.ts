@@ -11,6 +11,7 @@ import {
   moveAccuracy,
   type CoachMessage,
   type CoachSettings,
+  type MoveReason,
   type MoveReview,
   type ServerMessage,
 } from '@sparring/shared';
@@ -41,6 +42,8 @@ export interface PlayedMove {
   startFen: string;
   /** Moves from `startFen` to `fenBefore`. */
   history: readonly string[];
+  /** Why the player said they chose the move. */
+  reason?: string;
 }
 
 const MULTI_PV = 3;
@@ -49,6 +52,7 @@ const CACHE_SIZE = 32;
 export class GameCoach {
   private reviews = new Map<number, MoveReview>();
   private comments: CoachMessage[] = [];
+  private reasons = new Map<number, MoveReason>();
   private queue: Promise<void> = Promise.resolve();
   /** Bumped by a takeback so work on undone moves is dropped. */
   private epoch = 0;
@@ -76,14 +80,15 @@ export class GameCoach {
     this.settings = settings;
   }
 
+  // A reason still being judged is kept: the game it belongs to may already be stored.
   dispose() {
     this.disposed = true;
-    this.epoch++;
   }
 
   truncate(plies: number) {
     this.epoch++;
     for (const ply of this.reviews.keys()) if (ply > plies) this.reviews.delete(ply);
+    for (const ply of this.reasons.keys()) if (ply > plies) this.reasons.delete(ply);
     this.comments = this.comments.filter((c) => c.ply === null || c.ply <= plies);
   }
 
@@ -94,18 +99,32 @@ export class GameCoach {
     this.queue = this.queue.then(() => this.review(move, epoch)).catch(() => undefined);
   }
 
-  /** Waits for the moves played so far to be reviewed (tests). */
+  /** Waits for the moves played so far to be reviewed. */
   idle(): Promise<void> {
     return this.queue;
   }
 
+  /** The reasons the player gave, with the coach's answers, in move order. */
+  movesExplained(): MoveReason[] {
+    return [...this.reasons.values()].sort((a, b) => a.ply - b.ply);
+  }
+
   async ask(id: string, question: string, fen: string, history: readonly string[]) {
     const epoch = this.epoch;
-    const { lang, tone } = this.settings;
+    const { lang, tone, simple } = this.settings;
     const result = await askCoach(
       { lines: (position, multiPv) => this.lines(position, multiPv) },
       this.deps.coach,
-      { fen, question, history, lang, tone, rating: this.deps.rating, subject: this.deps.subject },
+      {
+        fen,
+        question,
+        history,
+        lang,
+        tone,
+        ...(simple && { simple }),
+        rating: this.deps.rating,
+        subject: this.deps.subject,
+      },
       (text) => this.send(epoch, { type: 'coach.delta', id, ply: null, question, text }),
     );
     if (this.disposed) return;
@@ -154,7 +173,7 @@ export class GameCoach {
       this.lines(chess.fen(), MULTI_PV),
       this.humanProbabilities(move),
     ]);
-    if (epoch !== this.epoch || this.disposed) return;
+    if (epoch !== this.epoch || (this.disposed && !move.reason)) return;
     const report = buildMoveReport({
       fen: move.fenBefore,
       played: move.uci,
@@ -177,23 +196,49 @@ export class GameCoach {
         suggestions: suggestionViews(report.suggestions),
       };
       this.reviews.set(move.ply, review);
-      this.deps.send({ type: 'move.review', review });
+      this.send(epoch, { type: 'move.review', review });
     }
 
-    const { level, lang, tone } = this.settings;
+    const { level, lang, tone, simple } = this.settings;
     const comment = move.byPlayer
-      ? level === 'every' || level === 'think-aloud' || isError(classification.class)
+      ? !!move.reason ||
+        level === 'every' ||
+        level === 'think-aloud' ||
+        isError(classification.class)
       : level === 'think-aloud';
     if (!comment) return;
     const id = `ply-${move.ply}`;
-    const result = await this.deps.coach.commentMove(
-      report,
-      move.byPlayer ? 'player' : 'opponent',
-      { lang, tone, rating: this.deps.rating, subject: this.deps.subject },
-      (text) => this.send(epoch, { type: 'coach.delta', id, ply: move.ply, question: null, text }),
-    );
-    if (epoch !== this.epoch || this.disposed) return;
-    const message: CoachMessage = { id, ply: move.ply, question: null, ...result };
+    const options = {
+      lang,
+      tone,
+      ...(simple && { simple }),
+      rating: this.deps.rating,
+      subject: this.deps.subject,
+    };
+    const question = (move.byPlayer && move.reason) || null;
+    const onText = (text: string) =>
+      this.send(epoch, { type: 'coach.delta', id, ply: move.ply, question, text });
+    const result = question
+      ? await this.deps.coach.judgeReason(report, question, options, onText)
+      : await this.deps.coach.commentMove(
+          report,
+          move.byPlayer ? 'player' : 'opponent',
+          options,
+          onText,
+        );
+    if (epoch !== this.epoch) return;
+    if (question) {
+      const best =
+        report.best && report.best.uci !== move.uci ? (report.bestLine[0] ?? null) : null;
+      this.reasons.set(move.ply, {
+        ply: move.ply,
+        text: question,
+        comment: result.text,
+        verdict: { class: classification.class, best },
+      });
+    }
+    if (this.disposed) return;
+    const message: CoachMessage = { id, ply: move.ply, question, ...result };
     this.comments.push(message);
     this.deps.send({ type: 'coach.done', message });
   }

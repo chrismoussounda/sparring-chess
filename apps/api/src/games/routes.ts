@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { PassThrough } from 'node:stream';
-import { factsSummary, type Coach } from '@sparring/coach';
+import {
+  factsSummary,
+  threeFacts,
+  threeMistakes,
+  type Coach,
+  type ThreeSentence,
+} from '@sparring/coach';
 import {
   gameRow,
   type GameRepo,
@@ -33,6 +39,8 @@ import {
   schedulePuzzle,
   splitPgn,
   summaryRequestSchema,
+  threeLink,
+  commentRequestSchema,
   uploadGamesSchema,
   weaknessRefSchema,
   type ChancesResponse,
@@ -45,6 +53,7 @@ import {
   type PuzzleSessionView,
   type PuzzleTheme,
   type SrsCard,
+  type ThreeThingsResponse,
   type UploadGamesResponse,
   type WeaknessResponse,
 } from '@sparring/shared';
@@ -79,7 +88,7 @@ export interface GamesDeps {
   jobs: { analyse(playerId: string): Promise<void> };
   /** Where games played offline count toward the streak. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
-  coach?: { service: Coach; summariesPerDay: number } | null;
+  coach?: { service: Coach; summariesPerDay: number; threesPerDay: number } | null;
   ownCoach?: OwnCoach | null;
   now?: () => Date;
 }
@@ -130,11 +139,13 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     const game = params.success ? await games.detail(params.data.id) : null;
     const player = game && (await players.findById(game.playerId));
     if (!game || !player) return reply.code(404).send({ error: 'unknown game' });
-    return gameDetail(game, {
-      player: player.handle,
-      playerName: player.displayName,
-      canEdit: !!(await editorOf(players, request, player.id)),
-    });
+    const canEdit = !!(await editorOf(players, request, player.id));
+    // What the player thought during the game is theirs: a shared link shows the moves only.
+    return gameDetail(
+      game,
+      { player: player.handle, playerName: player.displayName, canEdit },
+      canEdit ? await games.reasons(game.id) : [],
+    );
   });
 
   app.post(
@@ -240,7 +251,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     const stored = await games.summary(game.id, lang);
     if (stored) return respond(stored.lessons, 'llm', stored.createdAt);
 
-    const facts = summaryGame(game);
+    const facts = summaryGame(game, await games.reasons(game.id));
     if (!coach) return respond(factsSummary(facts, lang), 'facts', now());
     const { service, own } = await coachFor(request, coach.service, ownCoach);
     if (
@@ -262,9 +273,93 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     return respond(saved.lessons, 'llm', saved.createdAt);
   });
 
+  app.get('/games/:id/three', async (request, reply) => {
+    const params = idSchema.safeParse(request.params);
+    const query = summaryRequestSchema.safeParse(request.query ?? {});
+    if (!query.success) return reply.code(400).send({ error: 'invalid three things request' });
+    const player = await owner(request, reply);
+    if (!player) return;
+    // The play screen knows its game by the session id the server stored it under.
+    const id = params.success
+      ? ((await games.appGame(player.id, params.data.id)) ?? params.data.id)
+      : null;
+    const game = id ? await games.detail(id) : null;
+    if (!game || game.playerId !== player.id) {
+      return reply.code(404).send({ error: 'unknown game' });
+    }
+    if (game.analysisStatus === 'failed') {
+      return reply.code(409).send({ error: 'the analysis failed' });
+    }
+    if (game.analysisStatus !== 'done') {
+      const pending: ThreeThingsResponse = { status: 'pending', gameId: game.id };
+      return pending;
+    }
+
+    const { lang, tone } = query.data;
+    const facts = summaryGame(game, await games.reasons(game.id));
+    const mistakes = threeMistakes(facts);
+    const respond = (
+      things: readonly ThreeSentence[],
+      source: 'llm' | 'facts',
+      createdAt: Date,
+      limited = false,
+    ): ThreeThingsResponse => ({
+      status: 'ready',
+      gameId: game.id,
+      three: {
+        lang,
+        things: things.map((thing) => ({
+          ...thing,
+          link: threeLink(
+            mistakes.find((m) => m.ply === thing.ply) ?? {
+              ...thing,
+              missedMotifs: [],
+              allowedMotifs: [],
+            },
+          ),
+        })),
+        source,
+        createdAt: createdAt.toISOString(),
+      },
+      limited,
+    });
+    const stored = await games.three(game.id, lang);
+    // The model already failed on this game today: facts until tomorrow, not another deep call.
+    if (stored?.source === 'facts' && stored.createdAt >= utcMidnight(now())) {
+      return respond(threeFacts(facts, lang), 'facts', now());
+    }
+    if (stored?.source === 'llm' && stored.lessons.length === mistakes.length) {
+      const things = mistakes.map((m, i) => ({ ply: m.ply, text: stored.lessons[i]! }));
+      return respond(things, 'llm', stored.createdAt);
+    }
+    if (!coach || mistakes.length === 0) return respond(threeFacts(facts, lang), 'facts', now());
+    const { service, own } = await coachFor(request, coach.service, ownCoach);
+    if (!own && (await games.threesSince(player.id, utcMidnight(now()))) >= coach.threesPerDay) {
+      return respond(threeFacts(facts, lang), 'facts', now(), true);
+    }
+    const rating = game.myColor === 'white' ? game.whiteRating : game.blackRating;
+    const three = await service.threeThings(facts, {
+      lang,
+      tone,
+      subject: `player:${player.id}`,
+      ...(rating && { rating }),
+      ...(game.openingName && { opening: game.openingName }),
+    });
+    if (three.source === 'facts') {
+      await games.saveThree(game.id, lang, [], 'facts');
+      return respond(three.things, 'facts', now());
+    }
+    const saved = await games.saveThree(
+      game.id,
+      lang,
+      three.things.map((t) => t.text),
+    );
+    return respond(three.things, 'llm', saved.createdAt);
+  });
+
   app.post('/games/:id/moves/:ply/comment', async (request, reply) => {
     const params = moveSchema.safeParse(request.params);
-    const body = summaryRequestSchema.safeParse(request.body ?? {});
+    const body = commentRequestSchema.safeParse(request.body ?? {});
     if (!body.success) return reply.code(400).send({ error: 'invalid comment request' });
     const player = await owner(request, reply);
     if (!player) return;

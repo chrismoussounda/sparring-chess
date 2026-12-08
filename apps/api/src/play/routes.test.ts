@@ -374,6 +374,7 @@ describe('WS /ws/play', () => {
       revenge: false,
       opportunity: false,
       imitate: false,
+      warnings: 0,
     });
 
     const guest = await open();
@@ -384,6 +385,105 @@ describe('WS /ws/play', () => {
     expect(recordBotGame).toHaveBeenCalledOnce();
     client.ws.terminate();
     guest.ws.terminate();
+  });
+
+  it("warns a beginner before a losing move and eases the coach's support after calm games", async () => {
+    const players = memoryPlayerRepo();
+    const player = (await players.createSparring('Léa', 'lea.aa'))!;
+    await players.addToken(player.id, hashToken('secret'));
+    const recordBotGame = vi.fn(async () => {});
+    const recentWarnings = vi.fn(async () => [1, 0, 0]);
+    const repo: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history: async () => [],
+    };
+    const { open } = await connect(
+      { ...engine, evaluate: async (fen) => (fen.split(' ')[1] === 'b' ? 900 : 0) },
+      new SessionStore(),
+      { players, repo, profile: async () => null },
+      null,
+      null,
+      null,
+      { recordBotGame },
+      null,
+      null,
+      { support: { players, warnings: { recentWarnings } } },
+    );
+    const client = await open();
+    client.send({ ...start, moves: ['e2e4', 'd7d5'], token: 'secret' });
+    await client.next();
+    client.send({ type: 'move', uci: 'd1g4', ask: true });
+    expect(await client.next()).toEqual({
+      type: 'move.warning',
+      warning: { uci: 'd1g4', mate: null, hanging: [{ square: 'g4', piece: 'q' }], loss: 9 },
+    });
+    client.send({ type: 'move', uci: 'd1g4' });
+    expect(await client.next()).toMatchObject({ type: 'move.ack', uci: 'd1g4' });
+    client.send({ type: 'resign' });
+    while ((await client.next()).type !== 'game.over');
+    await vi.waitFor(() => expect(player.coachSupport).toBe(2));
+    expect(recordBotGame).toHaveBeenCalledWith(player.id, expect.objectContaining({ warnings: 1 }));
+    expect(recentWarnings).toHaveBeenCalledWith(player.id, null, 3);
+    client.ws.terminate();
+  });
+
+  it('asks a guided question and stores the answer', async () => {
+    const noChances: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history: async () => [],
+    };
+    const players = memoryPlayerRepo();
+    const player = (await players.createSparring('Léa', 'lea.ab'))!;
+    await players.addToken(player.id, hashToken('secret'));
+    await players.setCoachSupport(player.id, 3);
+    const record = vi.fn(async () => {});
+    const mastered = vi.fn(async () => []);
+    const { open } = await connect(
+      { ...engine, play: async () => ({ uci: 'd8g5' }) },
+      new SessionStore(),
+      { players, repo: noChances, profile: async () => null },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        support: {
+          players,
+          warnings: { recentWarnings: async () => [] },
+          guide: { record, mastered },
+        },
+      },
+    );
+    // Below the question rate, and then a control question.
+    vi.spyOn(Math, 'random').mockReturnValue(0.2);
+    const client = await open();
+    client.send({
+      ...start,
+      moves: ['e2e4', 'e7e5'],
+      token: 'secret',
+      coach: { level: 'off', tone: 'encouraging', lang: 'en', guide: true },
+    });
+    await client.next();
+    client.send({ type: 'move', uci: 'g1f3' });
+    let message = await client.next();
+    while (message.type !== 'guide.question') message = await client.next();
+    expect(message).toEqual({
+      type: 'guide.question',
+      ply: 4,
+      question: { kind: 'attacked', answer: [] },
+    });
+    client.send({ type: 'guide.answer', ply: 4, kind: 'attacked', correct: true });
+    await vi.waitFor(() => expect(record).toHaveBeenCalledWith(player.id, 'attacked', true));
+    expect(mastered).toHaveBeenCalledWith(player.id, 3);
+    client.ws.terminate();
   });
 
   it("stores a known player's finished game under their name and queues its analysis", async () => {

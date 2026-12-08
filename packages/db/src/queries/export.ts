@@ -19,6 +19,7 @@ import {
 import { goals } from '../schema/goals.js';
 import { lessonPositions, lessonProgress } from '../schema/lessons.js';
 import { adaptiveLevels } from '../schema/adaptive.js';
+import { guidedQuestions } from '../schema/guide.js';
 import { visionScores } from '../schema/vision.js';
 import { placements } from '../schema/placements.js';
 import { playerProfiles, players } from '../schema/players.js';
@@ -68,6 +69,7 @@ export const PLAYER_TABLES = {
   lesson_progress: lessonProgress,
   lesson_positions: lessonPositions,
   vision_scores: visionScores,
+  guided_questions: guidedQuestions,
 } satisfies Record<string, PlayerTable>;
 
 // Secrets, and positions rebuilt from the games.
@@ -75,6 +77,7 @@ export const PRIVATE_PLAYER_TABLES = [
   'device_tokens',
   'verification_codes',
   'game_positions',
+  'learn_syncs',
 ] as const;
 
 function without<T extends object, K extends keyof T>(columns: T, key: K): Omit<T, K> {

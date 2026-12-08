@@ -1,7 +1,7 @@
 import type { ScoutRow } from '@sparring/db';
 import type { ScoutReport } from '@sparring/shared';
 import Fastify from 'fastify';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { scoutsRoutes, type ScoutsDeps } from './routes.js';
 
@@ -49,6 +49,13 @@ async function setup(current: ScoutRow | null) {
 const auth = { authorization: 'Bearer bob-device' };
 
 describe('scout routes', () => {
+  // The route checks freshness against the clock: keep the fixed builtAt fresh.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T10:00:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
   it('starts a scout for a known device and queues the fetch', async () => {
     const { app, store, jobs } = await setup(null);
     const response = await app.inject({

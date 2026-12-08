@@ -1,17 +1,19 @@
-import type { Side } from '@sparring/shared';
+import { whyIllegal, type IllegalMove, type Side } from '@sparring/shared';
 import type { PieceSymbol } from 'chess.js';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Config } from 'chessground/config';
 import type { DrawShape } from 'chessground/draw';
 import type { Dests, Key } from 'chessground/types';
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePrefs } from '../../prefs.js';
 import { ANIMATION_SPEEDS, animationSpeed, coordinates } from '../../boardOptions.js';
 import { boardBackground, boardTheme, pieceCss, pieceSet } from '../../themes.js';
 import type { Blindfold } from '../../voice/blindfold.js';
 import { useVoiceBoard, type VoiceCommands } from '../../voice/voiceBoard.js';
+import { refusedMove } from './refused.js';
+import { circle } from './shapes.js';
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
@@ -38,6 +40,12 @@ export interface BoardProps {
 }
 
 const NO_COMMANDS: VoiceCommands = {};
+const NOTE_MS = 6000;
+
+interface Refusal extends IllegalMove {
+  fen: string;
+  to: string;
+}
 
 export function Board({
   fen,
@@ -60,11 +68,21 @@ export function Board({
   const api = useRef<Api>(null);
   const onMoveRef = useRef(onMove);
   const onSelectRef = useRef(onSelect);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const shown = refusal?.fen === fen ? refusal : null;
+  const latest = useRef({ fen, turn, movable, dests });
 
   useEffect(() => {
     onMoveRef.current = onMove;
     onSelectRef.current = onSelect;
+    latest.current = { fen, turn, movable, dests };
   });
+
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(() => setRefusal(null), NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [shown]);
 
   const prefs = usePrefs();
   const coords = coordinates(prefs.coordinates);
@@ -83,7 +101,7 @@ export function Board({
       dests: (movable ? dests : new Map()) as Dests,
       showDests: prefs.moveDots,
     },
-    drawable: { autoShapes: shapes },
+    drawable: { autoShapes: shown?.by ? [...shapes, circle(shown.by, 'red')] : shapes },
   };
 
   useEffect(() => {
@@ -99,11 +117,32 @@ export function Board({
       },
     });
     api.current = cg;
+    const keyAt = (e: PointerEvent) => cg.getKeyAtDomPos([e.clientX, e.clientY]) ?? null;
+    let press: { down: string | null; selected: string | null } | null = null;
+    const onDown = (e: PointerEvent) => {
+      press = { down: keyAt(e), selected: cg.state.selected ?? null };
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!press) return;
+      const { fen, turn, movable, dests } = latest.current;
+      const squares = { ...press, up: keyAt(e) };
+      press = null;
+      if (movable !== 'both' && movable !== turn) return;
+      const movableAt = (square: string) => cg.state.pieces.get(square as Key)?.color === turn;
+      const tried = refusedMove(squares, dests, movableAt);
+      const why = tried && whyIllegal(fen, tried[0], tried[1]);
+      if (why) setRefusal({ ...why, fen, to: tried[1] });
+    };
+    const board = element.current;
+    board.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('pointerup', onUp, true);
     // Chessground moves pieces on resize by itself but leaves arrows where they were. A full
     // redrawAll here would rebuild the board under a frame already scheduled for the old one.
     const observer = new ResizeObserver(() => cg.state.dom.redraw());
     observer.observe(element.current);
     return () => {
+      board.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('pointerup', onUp, true);
       observer.disconnect();
       cg.destroy();
       api.current = null;
@@ -147,6 +186,18 @@ export function Board({
       {/* Not on the board element: chessground keeps its own classes there. */}
       <div className={`relative ${blindfold === 'pieces' ? 'blindfold-pieces' : ''}`}>
         <div ref={element} inert={blindfold === 'board'} className="aspect-square w-full" />
+        {shown && (
+          <p
+            role="status"
+            className={`pointer-events-none absolute inset-x-2 z-20 rounded-lg border border-line bg-surface/95 px-3 py-2 text-sm text-ink shadow-md ${
+              lowerHalf(shown.to, orientation) ? 'top-2' : 'bottom-2'
+            }`}
+          >
+            {shown.reason === 'piece-move'
+              ? t(`illegal.piece-move.${shown.piece}`)
+              : t(`illegal.${shown.reason}`, { square: shown.by })}
+          </p>
+        )}
         {blindfold === 'board' && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black-side p-6 text-center text-white-side">
             <svg
@@ -169,3 +220,7 @@ export function Board({
     </div>
   );
 }
+
+/** Whether `square` is drawn in the bottom half of the board, where the note would cover it. */
+const lowerHalf = (square: string, orientation: Side) =>
+  orientation === 'white' ? Number(square[1]) <= 4 : Number(square[1]) >= 5;

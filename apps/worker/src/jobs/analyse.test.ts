@@ -230,6 +230,21 @@ describe('analyseNextGame', () => {
     expect(await analyseNextGame(deps, 'p')).toEqual({ gameId: null, more: false });
   });
 
+  it('saves the mistakes before the game reads as done', async () => {
+    const { s, status } = store([{ id: 'a', pgn: SCHOLAR }]);
+    const seen: (string | undefined)[] = [];
+    const deps = {
+      store: s,
+      provider: mateInOne,
+      depth: 10,
+      log: pino({ level: 'silent' }),
+      onAnalysed: async (game: { id: string }) => void seen.push(status.get(game.id)),
+    };
+    await analyseNextGame(deps, 'p');
+    expect(seen).not.toContain('done');
+    expect(status.get('a')).toBe('done');
+  });
+
   function timingOut(failures: number): LinesProvider {
     let left = failures;
     return {

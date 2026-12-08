@@ -68,6 +68,8 @@ export const games = pgTable(
     positionsIndexed: boolean().notNull().default(false),
     endgamesScanned: boolean().notNull().default(false),
     endgameScanFailures: integer().notNull().default(0),
+    /** The coach's three things by language, cached: one sentence each, costliest first. */
+    threeThings: jsonb().$type<Record<string, { texts: string[]; at: string; source?: 'facts' }>>(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -382,4 +384,19 @@ export const pitfallEncounters = pgTable(
     uniqueIndex('pitfall_encounters_session_pitfall_key').on(t.sessionId, t.pitfallId),
     index('pitfall_encounters_player_at_idx').on(t.playerId, t.at.desc()),
   ],
+);
+
+/** Why the player said they chose a move, before playing it, and the coach's answer. */
+export const moveReasons = pgTable(
+  'move_reasons',
+  {
+    gameId: uuid()
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    ply: integer().notNull(),
+    text: text().notNull(),
+    comment: text().notNull(),
+    verdict: jsonb().$type<{ class: string; best: string | null }>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.ply] })],
 );

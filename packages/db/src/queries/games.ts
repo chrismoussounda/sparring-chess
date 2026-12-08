@@ -20,11 +20,19 @@ import {
   games,
   mistakeContexts,
   mistakes,
+  moveReasons,
   puzzleAttempts,
   type Analysis,
   type NewGame,
 } from '../schema/games.js';
 import { playerProfiles } from '../schema/players.js';
+
+export interface MoveReasonRow {
+  ply: number;
+  text: string;
+  comment: string;
+  verdict: { class: string; best: string | null };
+}
 
 export interface GameListRow {
   id: string;
@@ -85,6 +93,10 @@ export interface PuzzleRow extends MistakeRow {
 export interface SummaryRow {
   lessons: string[];
   createdAt: Date;
+}
+
+export interface ThreeRow extends SummaryRow {
+  source: 'llm' | 'facts';
 }
 
 export interface SessionAttemptRow {
@@ -163,6 +175,19 @@ export interface GameRepo {
     lessons: string[],
   ): Promise<SummaryRow>;
   summariesSince(playerId: string, since: Date): Promise<number>;
+  /** The id of the player's game the play session `sessionId` stored. */
+  appGame(playerId: string, sessionId: string): Promise<string | null>;
+  three(gameId: string, lang: string): Promise<ThreeRow | null>;
+  /** A facts entry marks a model call that gave nothing usable: it counts toward the limit. */
+  saveThree(
+    gameId: string,
+    lang: string,
+    texts: string[],
+    source?: 'llm' | 'facts',
+  ): Promise<ThreeRow>;
+  threesSince(playerId: string, since: Date): Promise<number>;
+  saveReasons(gameId: string, reasons: readonly MoveReasonRow[]): Promise<void>;
+  reasons(gameId: string): Promise<MoveReasonRow[]>;
 }
 
 const listColumns = {
@@ -515,6 +540,73 @@ export function gameRepo(db: Db): GameRepo {
           ),
         );
       return row?.n ?? 0;
+    },
+    async appGame(playerId, sessionId) {
+      const [row] = await db
+        .select({ id: games.id })
+        .from(games)
+        .where(
+          and(
+            eq(games.playerId, playerId),
+            eq(games.source, 'app'),
+            eq(games.externalId, sessionId),
+          ),
+        );
+      return row?.id ?? null;
+    },
+    async three(gameId, lang) {
+      const [row] = await db
+        .select({ three: games.threeThings })
+        .from(games)
+        .where(eq(games.id, gameId));
+      const stored = row?.three?.[lang];
+      return stored
+        ? {
+            lessons: stored.texts,
+            createdAt: new Date(stored.at),
+            source: stored.source ?? 'llm',
+          }
+        : null;
+    },
+    async saveThree(gameId, lang, texts, source = 'llm') {
+      const createdAt = new Date();
+      const entry = {
+        [lang]: { texts, at: createdAt.toISOString(), ...(source === 'facts' && { source }) },
+      };
+      await db
+        .update(games)
+        .set({
+          threeThings: sql`coalesce(${games.threeThings}, '{}'::jsonb) || ${JSON.stringify(entry)}::jsonb`,
+        })
+        .where(eq(games.id, gameId));
+      return { lessons: texts, createdAt, source };
+    },
+    async threesSince(playerId, since) {
+      const [row] = await db.execute<{ n: number }>(sql`
+        select count(*)::int as n
+        from ${games}, jsonb_each(${games.threeThings}) as e
+        where ${games.playerId} = ${playerId}
+          and (e.value ->> 'at')::timestamptz >= ${since.toISOString()}::timestamptz`);
+      return row?.n ?? 0;
+    },
+    async saveReasons(gameId, reasons) {
+      if (reasons.length === 0) return;
+      await db
+        .insert(moveReasons)
+        .values(reasons.map((r) => ({ gameId, ...r })))
+        .onConflictDoNothing();
+    },
+    reasons(gameId) {
+      return db
+        .select({
+          ply: moveReasons.ply,
+          text: moveReasons.text,
+          comment: moveReasons.comment,
+          verdict: moveReasons.verdict,
+        })
+        .from(moveReasons)
+        .where(eq(moveReasons.gameId, gameId))
+        .orderBy(asc(moveReasons.ply));
     },
   };
 }

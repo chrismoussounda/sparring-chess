@@ -8,6 +8,9 @@ import { MAX_RATING, MIN_RATING } from './strength.js';
 import { timeClassOfControl, type TimeControl } from './time-control.js';
 import { timeControlSchema } from './time-control.schema.js';
 
+/** Shorter games are not stored, so they get no analysis and no three things. */
+export const MIN_STORED_PLIES = 2;
+
 const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
 
 /** A game played against the browser's engine while the server was out of reach. */

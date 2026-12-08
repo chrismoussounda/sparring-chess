@@ -1,8 +1,17 @@
-import { isPromotionMove, type Lesson, type LessonAttemptInput } from '@sparring/shared';
+import {
+  isPromotionMove,
+  type Lesson,
+  type LessonAttemptInput,
+  type LessonAttemptResult,
+} from '@sparring/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Chess, type Square } from 'chess.js';
 import { useEffect, useRef, useState } from 'react';
+import { ApiError } from '../players/api.js';
+import { useDevice } from '../players/device.js';
 import { postLessonAttempt } from './api.js';
+import { saveLessonOffline, type Saved } from './offline.js';
+import { flushLearnOutbox, worthRetrying } from './outbox.js';
 import {
   advance,
   currentStep,
@@ -18,13 +27,27 @@ const MAX_MS = 3_600_000;
 
 export function useLessonRun(lesson: Lesson) {
   const queryClient = useQueryClient();
+  const handle = useDevice()?.username;
   const [run, setRun] = useState<LessonRun>(startRun);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const startedAt = useRef(0);
   const over = runOver(lesson, run);
   const save = useMutation({
-    mutationFn: (input: LessonAttemptInput) => postLessonAttempt(lesson.id, input),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['learn'] }),
+    mutationFn: async (input: LessonAttemptInput): Promise<Saved<LessonAttemptResult>> => {
+      // Older runs queued offline first: one of them may be what opens this lesson.
+      await flushLearnOutbox();
+      try {
+        return { ...(await postLessonAttempt(lesson.id, input)), queued: false };
+      } catch (error) {
+        const status = error instanceof ApiError ? error.status : null;
+        if (!handle || !worthRetrying(status)) throw error;
+        return saveLessonOffline(queryClient, handle, lesson, input);
+      }
+    },
+    networkMode: 'always',
+    onSuccess: (result) => {
+      if (!result.queued) void queryClient.invalidateQueries({ queryKey: ['learn'] });
+    },
   });
   const { mutate } = save;
 

@@ -15,6 +15,8 @@ import type {
   PuzzleRow,
   PuzzleUpdate,
   SummaryRow,
+  ThreeRow,
+  MoveReasonRow,
   WeaknessFilter,
 } from '@sparring/db';
 import type {
@@ -22,6 +24,7 @@ import type {
   GameDetail,
   GameListItem,
   GameSummaryResponse,
+  ThreeThingsResponse,
   ProfileResponse,
   PuzzleSessionView,
   PuzzleView,
@@ -41,6 +44,8 @@ function memoryGameRepo() {
   const attempts: { playerId: string; mistakeId: string; update: PuzzleUpdate; at: Date }[] = [];
   const profiles = new Map<string, unknown>();
   const summaries: (SummaryRow & { playerId: string; gameId: string; lang: string })[] = [];
+  const threes: (ThreeRow & { gameId: string; lang: string })[] = [];
+  const reasons: (MoveReasonRow & { gameId: string })[] = [];
   const listRow = (row: (typeof rows)[0]): GameListRow => ({
     ...row,
     mistakeCount: row.mistakes.length,
@@ -194,8 +199,35 @@ function memoryGameRepo() {
     async summariesSince(playerId, since) {
       return summaries.filter((s) => s.playerId === playerId && s.createdAt >= since).length;
     },
+    async appGame(playerId, sessionId) {
+      const row = rows.find(
+        (g) => g.playerId === playerId && g.source === 'app' && g.externalId === sessionId,
+      );
+      return row?.id ?? null;
+    },
+    async three(gameId, lang) {
+      return threes.find((t) => t.gameId === gameId && t.lang === lang) ?? null;
+    },
+    async saveThree(gameId, lang, lessons, source = 'llm') {
+      const row = { gameId, lang, lessons, createdAt: NOW, source };
+      const at = threes.findIndex((t) => t.gameId === gameId && t.lang === lang);
+      if (at >= 0) threes.splice(at, 1);
+      threes.push(row);
+      return row;
+    },
+    async threesSince(playerId, since) {
+      return threes.filter(
+        (t) => rows.find((g) => g.id === t.gameId)?.playerId === playerId && t.createdAt >= since,
+      ).length;
+    },
+    async saveReasons(gameId, list) {
+      reasons.push(...list.map((r) => ({ gameId, ...r })));
+    },
+    async reasons(gameId) {
+      return reasons.filter((r) => r.gameId === gameId).map(({ gameId: _, ...r }) => r);
+    },
   };
-  return { repo, rows, attempts, profiles, summaries };
+  return { repo, rows, attempts, profiles, summaries, threes, reasons };
 }
 
 type MemoryMistake = MistakeRow & { nextDueAt?: Date };
@@ -598,13 +630,21 @@ describe('GET /games', () => {
       },
     ];
     game.mistakes = [mistake(game.id)];
+    const reason = {
+      ply: 1,
+      text: 'Centre',
+      comment: 'e4 takes the centre.',
+      verdict: { class: 'best', best: null },
+    };
+    await games.repo.saveReasons(game.id, [reason]);
 
     const detail = (await app.inject({ url: `/games/${game.id}` })).json<GameDetail>();
     expect(detail).toMatchObject({ player: 'bob', canEdit: false, pgn: SCHOLAR });
+    expect(detail.reasons).toEqual([]);
     const owned = await app.inject({ url: `/games/${game.id}`, headers: auth('bob-token') });
-    expect(owned.json<GameDetail>().canEdit).toBe(true);
+    expect(owned.json<GameDetail>()).toMatchObject({ canEdit: true, reasons: [reason] });
     const other = await app.inject({ url: `/games/${game.id}`, headers: auth('eve-token') });
-    expect(other.json<GameDetail>().canEdit).toBe(false);
+    expect(other.json<GameDetail>()).toMatchObject({ canEdit: false, reasons: [] });
     expect(detail.moves).toEqual([
       {
         ply: 1,
@@ -1156,15 +1196,17 @@ describe('lichess puzzles', () => {
 
 function fakeModel(answers: string[], refused = false) {
   const prompts: string[] = [];
+  const systems: string[] = [];
   const model: CoachModel = {
     async complete(request, onText) {
       prompts.push(request.prompt);
+      systems.push(request.system);
       const text = answers.shift() ?? '';
       onText?.(text);
       return { text, inputTokens: 100, outputTokens: 20, refused };
     },
   };
-  return { model, prompts };
+  return { model, prompts, systems };
 }
 
 async function analysedGame(
@@ -1181,7 +1223,7 @@ async function analysedGame(
   });
   const own = ownModel && service.withOwnKey(ownModel, { fast: 'own-fast', deep: 'own-deep' });
   const ctx = await setup(
-    withCoach ? { service, summariesPerDay: 1 } : null,
+    withCoach ? { service, summariesPerDay: 1, threesPerDay: 1 } : null,
     false,
     own && (async (accountId) => (accountId === 'a1' ? own : null)),
   );
@@ -1210,7 +1252,10 @@ describe('POST /games/:id/summary', () => {
 
   it('stores the lessons of the model and serves them again', async () => {
     const { model, prompts } = fakeModel([LESSONS]);
-    const { ask, games } = await analysedGame(model);
+    const { ask, games, game } = await analysedGame(model);
+    await games.repo.saveReasons(game.id, [
+      { ply: 6, text: 'Develop', comment: '', verdict: { class: 'blunder', best: 'd8e7' } },
+    ]);
 
     const first = (await ask({ lang: 'en' })).json<GameSummaryResponse>();
     expect(first).toEqual({
@@ -1224,6 +1269,7 @@ describe('POST /games/:id/summary', () => {
     });
     expect(prompts[0]).toContain('Player color: Black');
     expect(prompts[0]).toContain('Accuracy: player 40%');
+    expect(prompts[0]).toContain("player's reason: “Develop”");
     expect(games.summaries).toHaveLength(1);
 
     expect((await ask({ lang: 'en' })).json<GameSummaryResponse>()).toEqual(first);
@@ -1283,6 +1329,111 @@ describe('POST /games/:id/summary', () => {
   });
 });
 
+describe('GET /games/:id/three', () => {
+  const LINE = '3... Nf6 let the queen take on f7: guard f7 first.';
+  const three = (
+    ctx: Awaited<ReturnType<typeof analysedGame>>,
+    query = 'lang=en',
+    id = ctx.game.id,
+    token = 'bob-token',
+  ) => ctx.app.inject({ method: 'GET', url: `/games/${id}/three?${query}`, headers: auth(token) });
+
+  it('waits for the analysis, then links each thing to its lesson and caches the words', async () => {
+    const { model, prompts } = fakeModel([LINE]);
+    const ctx = await analysedGame(model);
+    await ctx.games.repo.saveReasons(ctx.game.id, [
+      { ply: 6, text: 'Develop', comment: '', verdict: { class: 'blunder', best: 'd8e7' } },
+    ]);
+    ctx.game.analysisStatus = 'running';
+    expect((await three(ctx)).json<ThreeThingsResponse>()).toEqual({
+      status: 'pending',
+      gameId: ctx.game.id,
+    });
+
+    ctx.game.analysisStatus = 'done';
+    const first = (await three(ctx)).json<ThreeThingsResponse>();
+    expect(first).toEqual({
+      status: 'ready',
+      gameId: ctx.game.id,
+      three: {
+        lang: 'en',
+        things: [{ ply: 6, text: LINE, link: { kind: 'lesson', id: 'checkmate' } }],
+        source: 'llm',
+        createdAt: NOW.toISOString(),
+      },
+      limited: false,
+    });
+    expect(prompts[0]).toContain("player's reason: “Develop”");
+    expect((await three(ctx)).json<ThreeThingsResponse>()).toEqual(first);
+    expect(prompts).toHaveLength(1);
+    expect(ctx.games.threes).toHaveLength(1);
+  });
+
+  it('finds a game played on Sparring by its session id', async () => {
+    const ctx = await analysedGame(null, false);
+    ctx.game.source = 'app';
+    ctx.game.externalId = '0b7e2a4c-1d3f-4a5b-8c6d-7e8f9a0b1c2d';
+    const res = (await three(ctx, 'lang=fr', ctx.game.externalId)).json<ThreeThingsResponse>();
+    expect(res).toMatchObject({ status: 'ready', gameId: ctx.game.id, three: { source: 'facts' } });
+    if (res.status === 'ready')
+      expect(res.three.things[0]!.text).toMatch(/^3\.\.\. Cf6 était une gaffe/);
+  });
+
+  it('writes facts once the daily AI three things are used, and nothing for a clean game', async () => {
+    const { model, prompts } = fakeModel([LINE, LINE]);
+    const ctx = await analysedGame(model);
+    await ctx.app.inject({
+      method: 'POST',
+      url: `/games/${ctx.game.id}/summary`,
+      headers: auth('bob-token'),
+      payload: { lang: 'en' },
+    });
+    expect((await three(ctx)).json<ThreeThingsResponse>()).toMatchObject({
+      limited: false,
+      three: { source: 'llm' },
+    });
+    const limited = (await three(ctx, 'lang=fr')).json<ThreeThingsResponse>();
+    expect(limited).toMatchObject({ status: 'ready', limited: true, three: { source: 'facts' } });
+    expect(ctx.games.threes).toHaveLength(1);
+
+    ctx.game.mistakes = [];
+    const clean = (await three(ctx, 'lang=fr')).json<ThreeThingsResponse>();
+    expect(clean).toMatchObject({ status: 'ready', limited: false, three: { things: [] } });
+    expect(prompts).toHaveLength(2);
+  });
+
+  it('asks the deep model once a day when its answer cannot be used, and counts the try', async () => {
+    const { model, prompts } = fakeModel(['One line.\nAnd another one.', LINE]);
+    const ctx = await analysedGame(model);
+    for (let i = 0; i < 2; i++) {
+      expect((await three(ctx)).json<ThreeThingsResponse>()).toMatchObject({
+        limited: false,
+        three: { source: 'facts' },
+      });
+    }
+    expect(prompts).toHaveLength(1);
+    expect((await three(ctx, 'lang=fr')).json<ThreeThingsResponse>()).toMatchObject({
+      limited: true,
+    });
+
+    ctx.games.threes[0]!.createdAt = new Date(NOW.getTime() - 86_400_000);
+    expect((await three(ctx)).json<ThreeThingsResponse>()).toMatchObject({
+      three: { source: 'llm' },
+    });
+    expect(prompts).toHaveLength(2);
+  });
+
+  it('answers only the owner, and stops on a failed analysis', async () => {
+    const ctx = await analysedGame(null);
+    expect((await three(ctx, 'lang=en', ctx.game.id, 'nobody')).statusCode).toBe(401);
+    expect((await three(ctx, 'lang=en', ctx.game.id, 'eve-token')).statusCode).toBe(404);
+    expect((await three(ctx, 'lang=en', 'nope')).statusCode).toBe(404);
+    expect((await three(ctx, 'lang=de')).statusCode).toBe(400);
+    ctx.game.analysisStatus = 'failed';
+    expect((await three(ctx)).statusCode).toBe(409);
+  });
+});
+
 describe('POST /games/:id/moves/:ply/comment', () => {
   const NF6 = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
   const row = (ply: number, fen: string, moveUci: string, multipv: object[]) => ({
@@ -1318,12 +1469,12 @@ describe('POST /games/:id/moves/:ply/comment', () => {
         ]),
       },
     ];
-    const comment = (ply: number, token = 'bob-token') =>
+    const comment = (ply: number, token = 'bob-token', simple?: boolean) =>
       ctx.app.inject({
         method: 'POST',
         url: `/games/${ctx.game.id}/moves/${ply}/comment`,
         headers: auth(token),
-        payload: { lang: 'en' },
+        payload: { lang: 'en', ...(simple && { simple }) },
       });
     return { ...ctx, comment };
   }
@@ -1378,6 +1529,13 @@ describe('POST /games/:id/moves/:ply/comment', () => {
     ]);
     expect(prompts[0]).toContain('Nf6');
     expect(prompts).toHaveLength(1);
+  });
+
+  it('explains in simple words when the player asks for them', async () => {
+    const { model, systems } = fakeModel(['']);
+    const { comment } = await commented(model);
+    await comment(6, 'bob-token', true);
+    expect(systems[0]).toContain('The player is a beginner');
   });
 
   it('streams a plain comment when the steps do not hold', async () => {

@@ -65,7 +65,7 @@ export function routineAnswers(
 }
 
 /** The same position with the other side to move, or null when that is not a legal position. */
-function passTurn(fen: string): string | null {
+export function passTurn(fen: string): string | null {
   const parts = fen.split(' ');
   parts[1] = parts[1] === 'w' ? 'b' : 'w';
   parts[3] = '-';

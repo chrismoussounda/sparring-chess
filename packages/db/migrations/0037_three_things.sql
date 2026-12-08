@@ -1,0 +1,1 @@
+ALTER TABLE "games" ADD COLUMN "three_things" jsonb;

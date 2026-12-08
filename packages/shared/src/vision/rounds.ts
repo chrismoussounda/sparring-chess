@@ -1,4 +1,4 @@
-import { Chess, type Color, type Square } from 'chess.js';
+import { Chess, type Color, type Move, type Square } from 'chess.js';
 import type { VisionGameId } from './games.js';
 import type { Random } from './random.js';
 import { fewestMoves, placement, squareColour, SQUARES, type Rider } from './squares.js';
@@ -11,7 +11,10 @@ export type VisionRound =
   | { kind: 'capture'; piece: Rider; from: string; pawns: string[]; fewest: number }
   /** `answers` holds each checking move as from + to. */
   | { kind: 'checks'; fen: string; answers: string[] }
-  | { kind: 'attacked'; fen: string; answers: string[] };
+  | { kind: 'attacked'; fen: string; answers: string[] }
+  /** Play the written move: `uci` is from + to, promotions being to a queen. */
+  | { kind: 'read'; fen: string; san: string; uci: string }
+  | { kind: 'write'; fen: string; uci: string; san: string; choices: string[] };
 
 const otherSquares = (random: Random, count: number, not: readonly string[]) =>
   random.shuffle(SQUARES.filter((s) => !not.includes(s))).slice(0, count);
@@ -92,6 +95,80 @@ function positionRound(random: Random, kind: 'checks' | 'attacked'): VisionRound
   }
 }
 
+/** A capture, castling, promotion, check, or a piece move that has to say which piece. */
+export function hardNotation(san: string): boolean {
+  if (/[x+#=]/.test(san) || san.startsWith('O-')) return true;
+  return /^[NBRQK]/.test(san) && san.length > 3;
+}
+
+/** Mostly piece moves at first, then the notation beginners get wrong, when the position has it. */
+function notationMove(random: Random, chess: Chess, index: number): Move {
+  const moves = chess.moves({ verbose: true }).filter((m) => !m.promotion || m.promotion === 'q');
+  const hard = moves.filter((m) => hardNotation(m.san));
+  const pieces = moves.filter((m) => m.piece !== 'p');
+  if (index >= 3 && hard.length > 0) return random.pick(hard);
+  return random.pick(pieces.length > 0 && random.int(3) > 0 ? pieces : moves);
+}
+
+const SAN = /^([NBRQK]?)([a-h]?[1-8]?)(x?)([a-h][1-8])(=[QRBN])?([+#]?)$/;
+const PIECE_LETTERS = ['N', 'B', 'R', 'Q', 'K'];
+
+/** Wrong ways to write a move, each breaking one rule: capture mark, piece letter, square, check. */
+export function sanMisses(san: string, turn: Color = 'w'): string[] {
+  const out = new Set<string>();
+  const castle = /^(O-O(?:-O)?)([+#]?)$/.exec(san);
+  if (castle) {
+    const [, side, mark] = castle;
+    out.add(`${side === 'O-O' ? 'O-O-O' : 'O-O'}${mark}`);
+    out.add(mark ? side! : `${side}+`);
+    out.add(`0-0${side === 'O-O-O' ? '-0' : ''}${mark}`);
+    out.add(`K${side === 'O-O' ? 'g' : 'c'}${turn === 'w' ? 1 : 8}${mark}`);
+    out.delete(san);
+    return [...out];
+  }
+  const parts = SAN.exec(san);
+  if (!parts) return [];
+  const [, piece = '', from = '', x = '', to = '', promo = '', mark = ''] = parts;
+  const write = (p: string, f: string, c: string, t: string, m: string) =>
+    `${p}${f}${c}${t}${promo}${m}`;
+  const pawnCapture = piece === '' && x === 'x';
+  // A pawn capture names the file it left; without the mark it reads as a plain pawn move.
+  out.add(pawnCapture ? write('', '', '', to, mark) : write(piece, from, x ? '' : 'x', to, mark));
+  if (piece === '') out.add(write('P', pawnCapture ? '' : from, x, to, mark));
+  for (const letter of PIECE_LETTERS)
+    // A king is never ambiguous, so it never takes a from square.
+    if (piece && letter !== piece && !(letter === 'K' && from))
+      out.add(write(letter, from, x, to, mark));
+  const [file, rank] = [to.charCodeAt(0), Number(to[1])];
+  for (const [df, dr] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ] as const) {
+    const f = file + df;
+    const r = rank + dr;
+    if (f < 97 || f > 104 || r < 1 || r > 8) continue;
+    if (pawnCapture && String.fromCharCode(f) === from) continue;
+    out.add(write(piece, from, x, String.fromCharCode(f) + r, mark));
+  }
+  out.add(write(piece, from, x, to, mark ? '' : '+'));
+  if (from && piece) out.add(write(piece, '', x, to, mark));
+  out.delete(san);
+  return [...out];
+}
+
+function notationRound(random: Random, index: number, kind: 'read' | 'write'): VisionRound {
+  const chess = playedPosition(random);
+  const move = notationMove(random, chess, index);
+  const fen = chess.fen();
+  const uci = move.from + move.to;
+  if (kind === 'read') return { kind, fen, san: move.san, uci };
+  const misses = random.shuffle(sanMisses(move.san, move.color));
+  const choices = random.shuffle([move.san, ...misses.slice(0, 3)]);
+  return { kind, fen, uci, san: move.san, choices };
+}
+
 /** Round `index` of a run: games grow harder as the run goes on where they can. */
 export function visionRound(game: VisionGameId, random: Random, index: number): VisionRound {
   switch (game) {
@@ -111,5 +188,9 @@ export function visionRound(game: VisionGameId, random: Random, index: number): 
       return positionRound(random, 'checks');
     case 'attacked-pieces':
       return positionRound(random, 'attacked');
+    case 'read-move':
+      return notationRound(random, index, 'read');
+    case 'write-move':
+      return notationRound(random, index, 'write');
   }
 }

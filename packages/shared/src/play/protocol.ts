@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { adaptiveLevelSchema } from '../adaptive.js';
+import { guideKindSchema, guideQuestionSchema } from '../coach/guide.js';
 import { suggestionSchema } from '../coach/human.js';
+import { moveReasonTextSchema } from '../coach/reason.js';
 import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
 import { MOVE_CLASSES } from '../eval/classify.js';
 import { playerHandleSchema } from '../players.schema.js';
@@ -23,6 +25,10 @@ export const coachSettingsSchema = z.object({
   level: coachLevelSchema,
   tone: coachToneSchema,
   lang: z.enum(SUPPORTED_LANGUAGES),
+  /** Everyday words and shorter answers, for beginners. */
+  simple: z.boolean().optional(),
+  /** Guided questions before some of the player's moves. */
+  guide: z.boolean().optional(),
 });
 export type CoachSettings = z.infer<typeof coachSettingsSchema>;
 export const COACH_OFF: CoachSettings = { level: 'off', tone: 'encouraging', lang: 'en' };
@@ -73,12 +79,23 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('move'),
     uci,
     clockMs: z.number().int().nonnegative().optional(),
+    /** Answer with `move.warning` instead of playing a move the beginner coach would warn about. */
+    ask: z.boolean().optional(),
+    /** Why the player chose the move, said before playing it: the coach judges the idea. */
+    reason: moveReasonTextSchema.optional(),
   }),
   z.object({ type: z.literal('takeback') }),
   z.object({ type: z.literal('resign') }),
   z.object({ type: z.literal('draw.offer') }),
   z.object({ type: z.literal('revenge.help') }),
   z.object({ type: z.literal('coach.settings'), coach: coachSettingsSchema }),
+  /** The player's answer to a guided question, judged on the device. */
+  z.object({
+    type: z.literal('guide.answer'),
+    ply: z.number().int().nonnegative(),
+    kind: guideKindSchema,
+    correct: z.boolean(),
+  }),
   z.object({
     type: z.literal('coach.ask'),
     id: z.string().min(1).max(32),
@@ -118,6 +135,30 @@ export const gameOverSchema = z.object({
   reason: gameOverReasonSchema,
 });
 export type GameOver = z.infer<typeof gameOverSchema>;
+
+/** A move held back by the beginner coach: the player plays it anyway or takes it back. */
+export const moveWarningSchema = z.object({
+  uci,
+  /** The opponent's mating move in SAN, when the move allows one. */
+  mate: z.string().nullable(),
+  /** The player's pieces left to be taken, most valuable first. */
+  hanging: z.array(z.object({ square: z.string(), piece: z.enum(['p', 'n', 'b', 'r', 'q']) })),
+  loss: z.number().int().nonnegative(),
+});
+export type MoveWarning = z.infer<typeof moveWarningSchema>;
+
+/** What the opponent's best line wins after a blunder; null when it only worsens the position. */
+export const REFUTATION_WINS = ['mate', 'q', 'r', 'b', 'n', 'p', 'material'] as const;
+export type RefutationWin = (typeof REFUTATION_WINS)[number];
+
+/** Why a blunder the player takes back lost: the move at `ply`, then the opponent's line. */
+export const blunderExplainSchema = z.object({
+  ply: z.number().int().nonnegative(),
+  uci,
+  line: z.array(uci).min(1).max(10),
+  wins: z.enum(REFUTATION_WINS).nullable(),
+});
+export type BlunderExplain = z.infer<typeof blunderExplainSchema>;
 
 export const moveReviewSchema = z.object({
   /** 1-based index of the move in the game's move list, setup moves included. */
@@ -265,6 +306,15 @@ export type ErrorCode = z.infer<typeof errorCodeSchema>;
 export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('game.started'), game: gameSnapshotSchema }),
   z.object({ type: z.literal('move.ack'), uci, clocks: clocksSchema }),
+  z.object({ type: z.literal('move.warning'), warning: moveWarningSchema }),
+  /** Sent before `takeback.done` when the move taken back was a blunder. */
+  z.object({ type: z.literal('blunder.explain'), explain: blunderExplainSchema }),
+  /** Asked before the player's move at `ply` (the number of moves played so far). */
+  z.object({
+    type: z.literal('guide.question'),
+    ply: z.number().int().nonnegative(),
+    question: guideQuestionSchema,
+  }),
   z.object({
     type: z.literal('engine.move'),
     uci,

@@ -1,4 +1,4 @@
-import type { GameSnapshot, ServerMessage } from '@sparring/shared';
+import type { GameSnapshot, GuideQuestion, ServerMessage } from '@sparring/shared';
 import { START_FEN } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
 import { clockTime, engineGameReducer, hasPlayerMove, initialEngineGame } from './engineGame.js';
@@ -107,6 +107,114 @@ describe('engineGameReducer', () => {
     expect(engineGameReducer(declined, { type: 'move', uci: 'e2e4', at: 0 }).drawDeclined).toBe(
       false,
     );
+  });
+});
+
+describe('beginner coach warnings', () => {
+  const warning = {
+    uci: 'd1g4',
+    mate: null,
+    hanging: [{ square: 'g4', piece: 'q' as const }],
+    loss: 9,
+  };
+  const ticking = { white: 50_000, black: 55_000, running: 'white' as const };
+  const before = { ...started, moves: ['e2e4', 'd7d5'], clocks: ticking, clocksAt: 1_000 };
+  const warned = (message: ServerMessage) =>
+    engineGameReducer(
+      engineGameReducer(before, { type: 'move', uci: 'd1g4', at: 4_000, ask: true }),
+      {
+        type: 'server',
+        message,
+        at: 4_200,
+      },
+    );
+
+  it('takes the held move off the board and restores the running clock', () => {
+    const state = warned({ type: 'move.warning', warning });
+    expect(state.moves).toEqual(['e2e4', 'd7d5']);
+    expect(state.warning).toEqual(warning);
+    expect(clockTime(state.clocks, state.clocksAt, 'white', 5_000)).toBe(46_000);
+    expect(engineGameReducer(state, { type: 'warning.dismiss' }).warning).toBeNull();
+    const anyway = engineGameReducer(state, { type: 'move', uci: 'd1g4', at: 6_000 });
+    expect(anyway.moves.at(-1)).toBe('d1g4');
+    expect(anyway.warning).toBeNull();
+  });
+
+  it('keeps a move the server took and ignores a warning about another move', () => {
+    const acked = warned({ type: 'move.ack', uci: 'd1g4', clocks: ticking });
+    expect(acked.asked).toBeNull();
+    expect(acked.moves.at(-1)).toBe('d1g4');
+    const other = warned({ type: 'move.warning', warning: { ...warning, uci: 'g1f3' } });
+    expect(other.moves.at(-1)).toBe('d1g4');
+    expect(other.warning).toBeNull();
+  });
+});
+
+describe('the reason for a move', () => {
+  const said = engineGameReducer(started, { type: 'reason', text: 'I attack the queen' });
+
+  it('keeps it while the coach may hold the move back, until the server takes the move', () => {
+    const asked = engineGameReducer(said, { type: 'move', uci: 'e2e4', at: 1, ask: true });
+    expect(asked.reason).toBe('I attack the queen');
+    const acked = engineGameReducer(asked, {
+      type: 'server',
+      message: { type: 'move.ack', uci: 'e2e4', clocks: null },
+      at: 2,
+    });
+    expect(acked.reason).toBe('');
+    expect(engineGameReducer(said, { type: 'move', uci: 'e2e4', at: 1 }).reason).toBe('');
+  });
+
+  it('survives a reconnect to the same game but not a new game', () => {
+    const resumed = (gameId: string) =>
+      engineGameReducer(said, {
+        type: 'server',
+        message: { type: 'game.started', game: { ...snapshot, gameId } },
+        at: 3,
+      }).reason;
+    expect(resumed('g1')).toBe('I attack the queen');
+    expect(resumed('g2')).toBe('');
+  });
+});
+
+describe('guided questions', () => {
+  const question: GuideQuestion = { kind: 'free', answer: ['g5'] };
+  const atPly = (ply: number) =>
+    engineGameReducer(
+      { ...started, moves: ['e2e4', 'e7e5', 'g1f3', 'd8g5'] },
+      { type: 'server', message: { type: 'guide.question', ply, question }, at: 0 },
+    );
+
+  it('keeps the question for the position on the board until the player moves', () => {
+    expect(atPly(3).guide).toBeNull();
+    const asked = atPly(4);
+    expect(asked.guide).toEqual({ ply: 4, question, answered: null });
+    const answered = engineGameReducer(asked, { type: 'guide.answer', correct: false });
+    expect(answered.guide?.answered).toBe(false);
+    expect(engineGameReducer(answered, { type: 'guide.answer', correct: true }).guide).toEqual(
+      answered.guide,
+    );
+    expect(engineGameReducer(answered, { type: 'move', uci: 'f3g5', at: 0 }).guide).toBeNull();
+  });
+});
+
+describe('blunder explanation', () => {
+  const explain = { ply: 2, uci: 'd1g4', line: ['c8g4'], wins: 'q' as const };
+  const explained = engineGameReducer(
+    { ...started, moves: ['e2e4', 'd7d5', 'd1g4', 'e7e5'] },
+    { type: 'server', message: { type: 'blunder.explain', explain }, at: 0 },
+  );
+
+  it('keeps the moves before the blunder through the takeback', () => {
+    expect(explained.explain).toEqual({ ...explain, before: ['e2e4', 'd7d5'] });
+    const undone = engineGameReducer(explained, {
+      type: 'server',
+      message: { type: 'takeback.done', moves: ['e2e4', 'd7d5'], clocks: null },
+      at: 0,
+    });
+    expect(undone.explain).toEqual(explained.explain);
+    expect(engineGameReducer(undone, { type: 'explain.done' }).explain).toBeNull();
+    expect(engineGameReducer(undone, { type: 'move', uci: 'g1f3', at: 0 }).explain).toBeNull();
   });
 });
 

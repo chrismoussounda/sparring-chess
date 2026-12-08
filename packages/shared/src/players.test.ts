@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { handleFromName, parsePlayerName } from './players.js';
-import { createPlayerSchema, playerHandleSchema, playerNameSchema } from './players.schema.js';
+import {
+  createPlayerSchema,
+  playerHandleSchema,
+  playerNameSchema,
+  updatePlayerSchema,
+} from './players.schema.js';
 
 const fixed = (n: number) => () => n;
 
@@ -32,6 +37,12 @@ describe('handleFromName', () => {
 });
 
 describe('player schemas', () => {
+  it('changes the coach support within 0 to 3, and needs some change', () => {
+    expect(updatePlayerSchema.safeParse({ coachSupport: 0 }).success).toBe(true);
+    expect(updatePlayerSchema.safeParse({ coachSupport: 4 }).success).toBe(false);
+    expect(updatePlayerSchema.safeParse({}).success).toBe(false);
+  });
+
   it('reads handles case-insensitively', () => {
     expect(playerHandleSchema.parse('Ana.K7')).toBe('ana.k7');
     expect(playerHandleSchema.parse('Hikaru')).toBe('hikaru');

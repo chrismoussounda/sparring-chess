@@ -86,6 +86,7 @@ The model is set in `.env`:
 | `COACH_MESSAGES_PER_PLAYER` | `20`                                  | Model messages per player per day                                    |
 | `COACH_DAILY_TOKEN_CAP`     | `2000000`                             | Tokens per day for the whole server                                  |
 | `COACH_SUMMARIES_PER_DAY`   | `1`                                   | Game lessons written by the model per player per day                 |
+| `COACH_THREES_PER_DAY`      | `3`                                   | "Three things" after a game written by the model per player per day  |
 | `COACH_ANALYSIS_DEPTH`      | `14`                                  | Stockfish depth used to grade moves                                  |
 
 To run the coach on a local model with [Ollama](https://ollama.com), no key needed:

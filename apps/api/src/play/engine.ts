@@ -24,6 +24,7 @@ import {
   type ExplorerSpeed,
   type OpportunityLevel,
   type Personality,
+  type Score,
   type ScoutStyle,
   type TimeControl,
   type TreeMove,
@@ -173,6 +174,8 @@ export interface PlayEngine {
   offer(fen: string, request: OfferRequest): Promise<Opportunity | null>;
   /** Centipawns from the side to move's point of view. */
   evaluate(fen: string): Promise<number>;
+  /** The best line for the side to move, scored from its point of view. */
+  line?(fen: string): Promise<{ score: Score; pv: string[] }>;
 }
 
 export interface PoolEngineDeps {
@@ -323,6 +326,10 @@ export function poolEngine(
       const analysis = await pool.analyse(fen, { limit: { depth: 12 } }, 'live');
       const score = analysis.lines[0]?.score;
       return score ? scoreToCp(score) : 0;
+    },
+    line: async (fen) => {
+      const top = (await pool.analyse(fen, { limit: { depth: 12 } }, 'live')).lines[0];
+      return { score: top?.score ?? { cp: 0 }, pv: top?.pv ?? [] };
     },
   };
 }

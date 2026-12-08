@@ -15,6 +15,7 @@ export function toView(row: PlayerRow, summary: PlayerSummary, canEdit: boolean)
     lichessUsername: row.lichessUsername,
     createdAt: row.createdAt.toISOString(),
     lastSyncAt: row.lastSyncAt?.toISOString() ?? null,
+    coachSupport: row.coachSupport,
     canEdit,
     ...summary,
   };
@@ -33,6 +34,8 @@ export function memoryPlayerRepo(): PlayerRepo & { rows: PlayerRow[]; merged: st
       lichessUsername: null,
       createdAt: new Date(0),
       lastSyncAt: null,
+      coachSupport: fields.level === 'new' ? 3 : 0,
+      coachSupportAt: null,
     };
     rows.push(row);
     return row;
@@ -93,6 +96,13 @@ export function memoryPlayerRepo(): PlayerRepo & { rows: PlayerRow[]; merged: st
     async setLevel(playerId, level) {
       const row = rows.find((r) => r.id === playerId);
       if (row) row.level = level;
+    },
+    async setCoachSupport(playerId, support) {
+      const row = rows.find((r) => r.id === playerId);
+      if (row) {
+        row.coachSupport = support;
+        row.coachSupportAt = new Date();
+      }
     },
     async remove(playerId) {
       rows.splice(

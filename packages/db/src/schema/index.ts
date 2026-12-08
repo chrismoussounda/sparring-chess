@@ -10,3 +10,4 @@ export * from './placements.js';
 export * from './adaptive.js';
 export * from './lessons.js';
 export * from './vision.js';
+export * from './guide.js';

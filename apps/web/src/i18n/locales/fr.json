@@ -377,6 +377,10 @@
     "unavailable": "Le coach ne peut pas répondre pour le moment.",
     "level": "Quand le coach doit-il parler ?",
     "tone": "Ton",
+    "simple": "Mots simples",
+    "simpleHint": "Des mots de tous les jours et des réponses courtes, sans jargon d’échecs.",
+    "guide": "Questions guidées",
+    "guideHint": "De temps en temps, le coach te demande ce que tu vois avant ton coup.",
     "levels": {
       "off": "Désactivé",
       "mistakes": "Erreurs seulement",
@@ -1290,6 +1294,66 @@
     "found_other": "Tu as trouvé {{found}} réponses forcées sur {{count}}.",
     "none": "Aucune réponse forcée : ça a l’air sûr."
   },
+  "moveWarning": {
+    "title": "Attends, regarde bien",
+    "mate": "Si tu joues {{move}}, ton adversaire peut te mater avec {{mate}}.",
+    "hanging": {
+      "p": "Si tu joues {{move}}, ton pion en {{square}} peut être pris.",
+      "n": "Si tu joues {{move}}, ton cavalier en {{square}} peut être pris.",
+      "b": "Si tu joues {{move}}, ton fou en {{square}} peut être pris.",
+      "r": "Si tu joues {{move}}, ta tour en {{square}} peut être prise.",
+      "q": "Si tu joues {{move}}, ta dame en {{square}} peut être prise."
+    },
+    "question": "Le jouer quand même ?",
+    "play": "Jouer quand même",
+    "back": "Reprendre",
+    "setting": "Me prévenir avant une gaffe",
+    "settingHint": "Les alertes se font plus rares quand tu fais moins de gaffes.",
+    "failed": "Impossible d’enregistrer. Réessaie."
+  },
+  "guide": {
+    "title": "La question du coach",
+    "questions": {
+      "attacked": "Quelles pièces à toi sont attaquées ? Touche-les sur l’échiquier.",
+      "free": "Peux-tu prendre une pièce gratuitement ? Touche-la sur l’échiquier.",
+      "king": "Ton roi est-il en sécurité ?",
+      "threat": "Que veut jouer ton adversaire ensuite ?"
+    },
+    "done": "Valider",
+    "nothing": {
+      "attacked": "Rien n’est attaqué",
+      "free": "Rien à prendre"
+    },
+    "safe": "En sécurité",
+    "danger": "En danger",
+    "skip": "Passer",
+    "right": "Bien vu !",
+    "answers": {
+      "attackedNone": "Aucune de tes pièces n’est attaquée pour l’instant.",
+      "attacked": "Ton adversaire attaque tes pièces en {{squares}}.",
+      "freeNone": "Rien ne se prend gratuitement ici.",
+      "free": "Tu peux prendre gratuitement la pièce en {{squares}}.",
+      "safe": "Ton roi est en sécurité pour l’instant.",
+      "danger": "Ton roi est en danger : occupe-toi de lui d’abord.",
+      "threat": "Ton adversaire veut jouer {{move}}."
+    },
+    "yourMove": "À toi de jouer maintenant."
+  },
+  "blunderExplain": {
+    "title": "Pourquoi ce coup perdait",
+    "wins": {
+      "mate": "Après {{move}}, {{reply}} mène au mat.",
+      "q": "Après {{move}}, {{reply}} gagne ta dame.",
+      "r": "Après {{move}}, {{reply}} gagne ta tour.",
+      "b": "Après {{move}}, {{reply}} gagne ton fou.",
+      "n": "Après {{move}}, {{reply}} gagne ton cavalier.",
+      "p": "Après {{move}}, {{reply}} gagne un pion.",
+      "material": "Après {{move}}, {{reply}} gagne du matériel.",
+      "none": "Après {{move}}, {{reply}} te laisse en bien moins bonne position."
+    },
+    "watch": "Regarde la suite, puis le coup est repris.",
+    "back": "Revenir maintenant"
+  },
   "scout": {
     "title": "Étudier un joueur",
     "intro": "Lis les dernières parties d’un adversaire avant de l’affronter : ses ouvertures, ses habitudes, sa gestion du temps. Puis joue contre un bot qui joue comme lui.",
@@ -2067,6 +2131,7 @@
       "failed": "Pas encore validé : il faut {{need}} bonnes réponses. Retente ta chance.",
       "saving": "Enregistrement du résultat…",
       "saveFailed": "Impossible d’enregistrer ton résultat.",
+      "queued": "Tu es hors ligne : ce résultat est gardé sur cet appareil et sera envoyé dès ton retour en ligne.",
       "retry": "Réessayer"
     },
     "reviewCount_one": "{{count}} position à revoir",
@@ -2126,6 +2191,7 @@
     "bestWas": "Ton record : {{score}}",
     "saving": "Enregistrement de ton score…",
     "saveFailed": "Impossible d’enregistrer ton score.",
+    "queued": "Tu es hors ligne : ce score est gardé sur cet appareil et sera envoyé dès ton retour en ligne.",
     "retry": "Réessayer",
     "colour": {
       "light": "Claire",
@@ -2133,7 +2199,7 @@
     },
     "card": {
       "title": "Vision de l’échiquier",
-      "text": "Des jeux chronométrés pour voir l’échiquier plus vite : les cases, les trajets du cavalier, les échecs et les pièces en danger.",
+      "text": "Des jeux chronométrés pour voir l’échiquier plus vite : les cases, les trajets du cavalier, les échecs, les pièces en danger et la notation des coups.",
       "open": "Voir les jeux"
     },
     "prompt": {
@@ -2151,7 +2217,9 @@
         "r_other": "Prends tous les pions avec la tour en {{count}} coups."
       },
       "checks": "Trouve tous les échecs : {{found}} sur {{total}}.",
-      "attacked": "Touche chacune de tes pièces qui peut être prise : {{found}} sur {{total}}."
+      "attacked": "Touche chacune de tes pièces qui peut être prise : {{found}} sur {{total}}.",
+      "read": "Joue {{move}}.",
+      "write": "Comment s’écrit le coup de la flèche ?"
     },
     "feedback": {
       "right": "Bien vu !",
@@ -2162,7 +2230,8 @@
       },
       "moves_one": "Il t’a fallu {{count}} coup ; {{fewest}} suffisaient.",
       "moves_other": "Il t’a fallu {{count}} coups ; {{fewest}} suffisaient.",
-      "wrongPicks": "Tout est trouvé, mais avec des erreurs en route."
+      "wrongPicks": "Tout est trouvé, mais avec des erreurs en route.",
+      "move": "Non, c’était {{move}}."
     },
     "games": {
       "find-square": {
@@ -2192,6 +2261,14 @@
       "attacked-pieces": {
         "title": "Pièces en danger",
         "text": "Touche chacune de tes pièces que l’adversaire pourrait prendre."
+      },
+      "read-move": {
+        "title": "Lire le coup",
+        "text": "Un coup est écrit : joue-le sur l’échiquier."
+      },
+      "write-move": {
+        "title": "Écrire le coup",
+        "text": "Une flèche montre un coup : choisis comment il s’écrit."
       }
     }
   },
@@ -2211,5 +2288,46 @@
       "open-game": "Réponds à 1.e4 par 1…\u2060e5 pour prendre tout de suite ta part du centre. Sors tes cavaliers et tes fous, puis roque.",
       "queens-gambit-declined": "Réponds à 1.d4 par 1…\u2060d5 et tiens ce pion avec …\u2060e6 : ton centre reste solide. Sors tes cavaliers, ton fou en e7, puis roque."
     }
+  },
+  "illegal": {
+    "own-piece": "Tu ne peux pas prendre ta propre pièce.",
+    "piece-move": {
+      "n": "Le cavalier saute en L : deux cases dans un sens, puis une sur le côté.",
+      "b": "Le fou se déplace seulement en diagonale.",
+      "r": "La tour se déplace en ligne droite, sur une rangée ou une colonne.",
+      "q": "La dame se déplace en ligne droite ou en diagonale.",
+      "k": "Le roi se déplace d’une seule case à la fois."
+    },
+    "blocked": "Une pièce en {{square}} barre le chemin : seul le cavalier peut sauter par-dessus.",
+    "pawn-forward": "Un pion avance tout droit : d’une case, ou de deux depuis sa case de départ.",
+    "pawn-blocked": "Un pion ne prend pas tout droit, et la pièce en {{square}} le bloque.",
+    "pawn-double": "Un pion n’avance de deux cases que depuis sa case de départ.",
+    "pawn-capture-empty": "Un pion va en diagonale seulement pour prendre une pièce.",
+    "en-passant-late": "La prise en passant n’est permise que juste après l’avance de deux cases du pion en {{square}}.",
+    "castle-rights": "Tu ne peux plus roquer de ce côté : le roi ou cette tour a déjà bougé.",
+    "castle-blocked": "Pour roquer, les cases entre le roi et la tour doivent être vides, et {{square}} ne l’est pas.",
+    "castle-in-check": "Tu ne peux pas roquer quand ton roi est en échec (par la pièce en {{square}}).",
+    "castle-through-check": "Le roi ne peut pas roquer en passant par une case attaquée, ni s’y arrêter (par la pièce en {{square}}).",
+    "king-into-check": "Ton roi serait en échec sur cette case, par la pièce en {{square}}.",
+    "still-in-check": "Ton roi est en échec par la pièce en {{square}}, et ce coup ne l’en sort pas.",
+    "pinned": "Cette pièce est clouée : si elle bouge, ton roi est en échec par la pièce en {{square}}."
+  },
+  "threeThings": {
+    "title": "Trois choses à retenir",
+    "finding": "Je cherche tes trois choses à retenir…",
+    "clean": "Aucune erreur qui mérite une leçon dans cette partie. Bien joué !",
+    "limited": "Les résumés du coach du jour sont épuisés : ces phrases viennent du moteur.",
+    "lesson": "Leçon : {{title}}",
+    "puzzles": "Puzzles : {{theme}}",
+    "move": "Voir le coup",
+    "review": "Revue complète"
+  },
+  "reason": {
+    "label": "Pourquoi ce coup ? (facultatif)",
+    "placeholder": "Pourquoi ce coup ? Dis-le avant de jouer",
+    "asked": "Le coach te demande : pourquoi ce coup ?",
+    "byVoice": "Dire pourquoi à voix haute",
+    "said": "Tu as dit : « {{reason}} »",
+    "review": "Ta raison"
   }
 }

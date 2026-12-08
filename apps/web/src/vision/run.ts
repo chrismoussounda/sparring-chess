@@ -92,6 +92,10 @@ export function pick(run: VisionRun, choice: VisionPick): VisionRun {
       return choice.kind === 'choice' ? single(choice.value === round.square) : run;
     case 'colour':
       return choice.kind === 'choice' ? single(choice.value === squareColour(round.square)) : run;
+    case 'read':
+      return choice.kind === 'move' ? single(choice.from + choice.to === round.uci) : run;
+    case 'write':
+      return choice.kind === 'choice' ? single(choice.value === round.san) : run;
     case 'route':
     case 'capture':
       if (choice.kind !== 'move' || choice.from !== run.at) return run;

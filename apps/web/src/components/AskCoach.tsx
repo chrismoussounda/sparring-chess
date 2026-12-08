@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listenForQuestion, useAsker, useQuestionVoice } from '../voice/asker.js';
 import { useSpeak } from '../voice/useSpeech.js';
+import { MicButton } from './MicButton.js';
 import { button } from './ui.js';
 
 export interface Answer {
@@ -57,34 +58,12 @@ export function AskCoach({ answers, onAsk, disabled, placeholder }: Props) {
             className={`min-w-0 flex-1 rounded-xl border border-line bg-page py-2 pl-3 text-sm text-ink placeholder:text-muted ${voice.canListen ? 'pr-9' : 'pr-3'}`}
           />
           {voice.canListen && (
-            <button
-              type="button"
-              aria-label={listening ? t('voice.mic.stopListening') : t('voice.mic.askByVoice')}
-              aria-pressed={listening}
-              disabled={closed && !listening}
+            <MicButton
+              listening={listening}
+              disabled={closed}
+              label={t('voice.mic.askByVoice')}
               onClick={() => listenForQuestion(ask)}
-              className="absolute inset-y-1 right-1 flex w-8 items-center justify-center rounded-lg text-muted hover:bg-soft focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 aria-pressed:bg-danger aria-pressed:text-white"
-            >
-              {listening && (
-                <span
-                  aria-hidden
-                  className="absolute inset-0 animate-ping rounded-lg bg-danger/30 motion-reduce:hidden"
-                />
-              )}
-              <svg
-                aria-hidden
-                viewBox="0 0 24 24"
-                className="size-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-              </svg>
-            </button>
+            />
           )}
         </div>
         <button type="submit" className={`${button} ml-auto`} disabled={closed || !question.trim()}>

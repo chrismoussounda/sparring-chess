@@ -13,15 +13,18 @@ import {
   positionDistance,
   positionKey,
   replay,
+  scoreToCp,
   sideOf,
   START_FEN,
   winPercentFromCp,
   timeClassOfControl,
   toLichess,
+  type BlunderExplain,
   type Clocks,
   type ErrorCode,
   type GameOver,
   type GameSnapshot,
+  type MoveReason,
   type OpportunityLevel,
   type OpportunityMode,
   type OpportunityView,
@@ -41,7 +44,22 @@ import {
   type Opportunity,
   type OpportunityChoice,
 } from '@sparring/coach';
-import { COACH_OFF, WIN_DROP, type CoachSettings } from '@sparring/shared';
+import {
+  COACH_OFF,
+  GUIDE_MASTERED_AFTER,
+  WIN_DROP,
+  guideRate,
+  type CoachSettings,
+  type GuideKind,
+} from '@sparring/shared';
+import {
+  blunderRisk,
+  pickGuideQuestion,
+  refutation,
+  warns,
+  type BlunderRisk,
+  type CoachSupport,
+} from '@sparring/tactics';
 import type { Chess } from 'chess.js';
 import type { z } from 'zod';
 import { GameCoach, type LineEngine } from '../coach/gameCoach.js';
@@ -84,13 +102,20 @@ export interface ChanceLog {
   truncate(plies: number): void;
 }
 export type SessionMessage =
-  | { type: 'move'; uci: string; clockMs?: number }
+  | { type: 'move'; uci: string; clockMs?: number; ask?: boolean; reason?: string }
   | { type: 'takeback' }
   | { type: 'resign' }
   | { type: 'draw.offer' }
   | { type: 'revenge.help' }
   | { type: 'coach.settings'; coach: CoachSettings }
-  | { type: 'coach.ask'; id: string; question: string };
+  | { type: 'coach.ask'; id: string; question: string }
+  | { type: 'guide.answer'; ply: number; kind: GuideKind; correct: boolean };
+
+export interface SessionGuide {
+  /** Kinds the player has down, which are not asked. */
+  skip: GuideKind[];
+  answered(kind: GuideKind, correct: boolean): void;
+}
 
 /**
  * Positions this close to the target may stop the game. Past the one-move mark (about 2.5) the
@@ -155,6 +180,9 @@ export interface EndedGame {
   startedAt: Date;
   /** False when no device was connected, as when the page plays on offline after a handover. */
   attended: boolean;
+  warnings: number;
+  /** The reasons the player gave for their moves, numbered like `moves`, once all are judged. */
+  reasons: Promise<MoveReason[]>;
 }
 
 export interface SessionDeps {
@@ -168,6 +196,9 @@ export interface SessionDeps {
   playerRating?: number | null;
   revenge?: RevengeGoal | null;
   imitate?: ImitateGoal | null;
+  /** How readily the beginner coach holds back a losing move (0 never). */
+  coachSupport?: CoachSupport;
+  guide?: SessionGuide | null;
 }
 
 export class PlaySession {
@@ -203,6 +234,13 @@ export class PlaySession {
   private pausePlies: number[] = [];
   /** The ply where the player answered at the target itself; there is nothing left to jump to. */
   private targetAnswered: number | null = null;
+  private warnings = 0;
+  /** Why the player said they chose the move they are sending, until it is played. */
+  private reason: string | undefined;
+  private guideAsked: { ply: number; kind: GuideKind } | null = null;
+  private readonly guideStreaks = new Map<GuideKind, number>();
+  private readonly guideSkip: GuideKind[];
+  private takingBack = false;
 
   private constructor(
     private readonly options: StartOptions & { startFen: string },
@@ -216,8 +254,11 @@ export class PlaySession {
     revenge: RevengeGoal | null,
     private readonly imitate: ImitateGoal | null,
     private readonly ended: ((game: EndedGame) => void) | null,
+    private readonly coachSupport: CoachSupport,
+    private readonly guide: SessionGuide | null,
   ) {
     this.log = chances?.(this.id) ?? null;
+    this.guideSkip = [...(guide?.skip ?? [])];
     this.revenge = revenge;
     if (revenge)
       this.revengeView = { target: revenge.target, pause: null, result: null, left: null };
@@ -291,6 +332,8 @@ export class PlaySession {
       deps.revenge ?? null,
       deps.imitate ?? null,
       deps.ended ?? null,
+      deps.coachSupport ?? 0,
+      deps.guide ?? null,
     );
   }
 
@@ -381,9 +424,9 @@ export class PlaySession {
     if (this.over) return this.send({ type: 'error', code: 'game-over' });
     switch (message.type) {
       case 'move':
-        return this.playerMove(message.uci, message.clockMs);
+        return this.playerMove(message.uci, message.clockMs, message.ask, message.reason);
       case 'takeback':
-        return this.takeback();
+        return void this.requestTakeback();
       case 'resign':
         return this.finish({
           result: this.color === 'white' ? '0-1' : '1-0',
@@ -394,6 +437,8 @@ export class PlaySession {
       case 'revenge.help':
         if (this.revengeView?.pause) this.helped = true;
         return;
+      case 'guide.answer':
+        return this.answerGuide(message.ply, message.kind, message.correct);
     }
   }
 
@@ -417,9 +462,58 @@ export class PlaySession {
     return clocks;
   }
 
-  private playerMove(uci: string, clockMs?: number) {
+  private playerMove(uci: string, clockMs?: number, ask?: boolean, reason?: string) {
     if (this.turn !== this.color) return this.send({ type: 'error', code: 'not-your-turn' });
     if (!this.isLegal(uci)) return this.send({ type: 'error', code: 'invalid-move' });
+    if (ask && this.coachSupport > 0) {
+      const risk = blunderRisk(this.chess.fen(), uci);
+      if (risk && warns(risk, this.coachSupport)) return void this.warn(uci, clockMs, risk, reason);
+    }
+    this.reason = reason;
+    this.playMove(uci, clockMs);
+  }
+
+  /** Board facts flag the move; the engine confirms it really loses before the player is warned. */
+  private async warn(
+    uci: string,
+    clockMs: number | undefined,
+    risk: BlunderRisk,
+    reason: string | undefined,
+  ) {
+    const fen = this.chess.fen();
+    let confirmed = true;
+    if (!risk.mate) {
+      try {
+        const [before, after] = await Promise.all([
+          this.engine.evaluate(fen),
+          this.engine.evaluate(replay(fen, [uci]).chess.fen()),
+        ]);
+        const drop = winPercentFromCp(before) - (100 - winPercentFromCp(after));
+        confirmed = drop >= WIN_DROP.blunder;
+      } catch {
+        // Without the engine the board facts alone decide.
+      }
+    }
+    if (this.over || this.chess.fen() !== fen) return;
+    if (!confirmed) {
+      this.reason = reason;
+      return this.playMove(uci, clockMs);
+    }
+    this.warnings++;
+    this.send({
+      type: 'move.warning',
+      warning: {
+        uci,
+        mate: risk.mate,
+        hanging: risk.hanging.flatMap(({ square, piece }) =>
+          piece === 'k' ? [] : [{ square, piece }],
+        ),
+        loss: risk.loss,
+      },
+    });
+  }
+
+  private playMove(uci: string, clockMs?: number) {
     const open = this.chances.at(-1);
     const answers = open?.view.taken === null && open.view.ply === this.moves.length;
     const pause = this.revengeView?.pause ?? null;
@@ -462,6 +556,8 @@ export class PlaySession {
     if (this.revengeView) this.revengeView.pause = null;
     const fenBefore = this.chess.fen();
     const history = [...this.moves];
+    const reason = side === this.color ? this.reason : undefined;
+    this.reason = undefined;
     this.chess.move(parseUci(uci));
     this.moves.push(uci);
     this.clocksMs.push(this.clocks ? this.clocks[side] : null);
@@ -472,6 +568,7 @@ export class PlaySession {
       byPlayer: side === this.color,
       startFen: this.options.startFen,
       history,
+      ...(reason && { reason }),
     });
     this.turnStartedAt = Date.now();
     this.armFlagTimer();
@@ -538,7 +635,19 @@ export class PlaySession {
       clocksMs: [...this.clocksMs],
       startedAt: this.startedAt,
       attended: this.listener !== null,
+      warnings: this.warnings,
+      reasons: this.reasonsOfGame(),
     });
+  }
+
+  private async reasonsOfGame(): Promise<MoveReason[]> {
+    const coach = this.coach;
+    if (!coach) return [];
+    await coach.idle();
+    return coach
+      .movesExplained()
+      .filter((r) => r.ply > this.setupPlies)
+      .map((r) => ({ ...r, ply: r.ply - this.setupPlies }));
   }
 
   /** A scouted player takes their own usual time for the phase, held to what their clock allows. */
@@ -660,6 +769,29 @@ export class PlaySession {
     if (this.checkStatus()) return;
     if (steer === 'off') this.leaveTarget();
     if (trap) this.pause(trap);
+    else if (!offered) this.askGuide();
+  }
+
+  private askGuide() {
+    if (!this.guide || !this.coachSettings.guide || this.coachSupport === 0) return;
+    if (this.random() >= guideRate(this.coachSupport)) return;
+    const question = pickGuideQuestion(this.chess.fen(), this.guideSkip, this.random);
+    if (!question) return;
+    const ply = this.moves.length;
+    this.guideAsked = { ply, kind: question.kind };
+    this.send({ type: 'guide.question', ply, question });
+  }
+
+  /** Counts only the answer to the question still on the board, once. */
+  private answerGuide(ply: number, kind: GuideKind, correct: boolean) {
+    const asked = this.guideAsked;
+    if (!this.guide || !asked || asked.ply !== ply || ply !== this.moves.length) return;
+    if (asked.kind !== kind) return;
+    this.guideAsked = null;
+    this.guide.answered(kind, correct);
+    const streak = correct ? (this.guideStreaks.get(kind) ?? 0) + 1 : 0;
+    this.guideStreaks.set(kind, streak);
+    if (streak >= GUIDE_MASTERED_AFTER && !this.guideSkip.includes(kind)) this.guideSkip.push(kind);
   }
 
   /**
@@ -795,15 +927,49 @@ export class PlaySession {
       .catch(() => settle(played === chance.opportunity.reply));
   }
 
+  /** The index of the player's last move, which a takeback undoes with what followed. */
+  private takebackTarget(): number | null {
+    const moverOf = (index: number): Side =>
+      index % 2 === 0 ? this.startTurn : other(this.startTurn);
+    let index = this.moves.length - 1;
+    while (index >= this.setupPlies && moverOf(index) !== this.color) index--;
+    return index < this.setupPlies ? null : index;
+  }
+
+  /** While the coach supports the player, a blunder taken back is explained before it is undone. */
+  private async requestTakeback() {
+    const target = this.takebackTarget();
+    if (target === null || this.coachSupport === 0 || !this.engine.line) return this.takeback();
+    if (this.takingBack) return;
+    this.takingBack = true;
+    const uci = this.moves[target];
+    const explain = await this.explainBlunder(target).catch(() => null);
+    this.takingBack = false;
+    if (this.over) return;
+    // A move played while the engine looked would be undone in place of the one asked for.
+    if (this.takebackTarget() !== target || this.moves[target] !== uci)
+      return this.send({ type: 'error', code: 'invalid-move' });
+    if (explain) this.send({ type: 'blunder.explain', explain });
+    this.takeback();
+  }
+
+  private async explainBlunder(index: number): Promise<BlunderExplain | null> {
+    if (!this.engine.line) return null;
+    const before = replay(this.options.startFen, this.moves.slice(0, index)).chess.fen();
+    const uci = this.moves[index]!;
+    const after = replay(before, [uci]).chess.fen();
+    const [cp, best] = await Promise.all([this.engine.evaluate(before), this.engine.line(after)]);
+    const drop = winPercentFromCp(cp) - (100 - winPercentFromCp(scoreToCp(best.score)));
+    if (drop < WIN_DROP.blunder) return null;
+    const line = refutation(after, best.pv, 'mate' in best.score && best.score.mate > 0);
+    return line && { ply: index, uci, ...line };
+  }
+
   private takeback() {
     const moverOf = (index: number): Side =>
       index % 2 === 0 ? this.startTurn : other(this.startTurn);
-
-    let index = this.moves.length - 1;
-    while (index >= this.setupPlies && moverOf(index) !== this.color) index--;
-    if (index < this.setupPlies) {
-      return this.send({ type: 'error', code: 'invalid-move' });
-    }
+    const index = this.takebackTarget();
+    if (index === null) return this.send({ type: 'error', code: 'invalid-move' });
 
     if (this.clocks && this.clockRunning) {
       this.clocks[this.turn] -= Date.now() - this.turnStartedAt;

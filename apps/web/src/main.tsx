@@ -18,6 +18,10 @@ const queryClient = new QueryClient({
 void import('./play/outbox.js').then(({ startOutbox }) =>
   startOutbox(() => void queryClient.invalidateQueries()),
 );
+// Lessons and vision games finished offline change the path, the scores and the review queue.
+void import('./learn/outbox.js').then(({ startLearnOutbox }) =>
+  startLearnOutbox(() => void queryClient.invalidateQueries()),
+);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');

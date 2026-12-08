@@ -246,6 +246,48 @@
       "when": 1796627386293,
       "tag": "0034_vision_scores",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796705876479,
+      "tag": "0035_coach_support",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796719999680,
+      "tag": "0036_guided_questions",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796729412673,
+      "tag": "0037_three_things",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796732663905,
+      "tag": "0038_move_reasons",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796748247085,
+      "tag": "0039_bot_game_warnings_unknown",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796749201577,
+      "tag": "0040_learn_syncs",
+      "breakpoints": true
     }
   ]
 }

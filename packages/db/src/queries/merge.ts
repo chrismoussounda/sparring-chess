@@ -24,10 +24,12 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   pitfall_encounters: [],
   revenge_encounters: [],
   thinking_runs: [],
+  guided_questions: [],
   coach_messages: [],
   placements: [],
   endgame_mistakes: [],
   game_positions: [],
+  learn_syncs: [],
   device_tokens: [],
   player_profiles: [{ keys: [], newer: (a) => `${a}.updated_at` }],
   // A placement seeds a rating with no games, which must not beat one earned over many puzzles.

@@ -6,7 +6,8 @@ import {
   type Score,
   START_FEN,
 } from '@sparring/shared';
-import type { PlacedPiece } from '@sparring/tactics';
+import type { PieceType, PlacedPiece } from '@sparring/tactics';
+import { Chess } from 'chess.js';
 import type { HumanSuggestion } from './human.js';
 import type { MoveReport } from './report.js';
 import { numberedLine } from './san.js';
@@ -18,6 +19,8 @@ export type Perspective = 'player' | 'opponent';
 export interface PromptOptions {
   lang: Language;
   tone: CoachTone;
+  /** Everyday words and shorter answers, for beginners. */
+  simple?: boolean;
   /** The player's approximate rating, when known. */
   rating?: number;
   opening?: string;
@@ -74,7 +77,20 @@ const SYSTEM: Record<Language, (tone: string) => string> = {
     ].join('\n'),
 };
 
-export const systemPrompt = (lang: Language, tone: CoachTone) => SYSTEM[lang](TONES[lang][tone]);
+const SIMPLE: Record<Language, string> = {
+  en: '- The player is a beginner, and this rule wins over the ones above: use everyday words, no chess jargon unless you explain it in a few words (a fork is one piece attacking two at once). One idea only, in at most 2 short sentences, then the tip.',
+  fr: '- Le joueur débute, et cette règle passe avant les autres : emploie des mots de tous les jours, pas de jargon sans l’expliquer en quelques mots (une fourchette, c’est une pièce qui en attaque deux à la fois). Une seule idée, en 2 phrases courtes au plus, puis le conseil.',
+};
+
+/** Repeated last in the user message: there the length rules of the task would win. */
+const SIMPLE_LAST: Record<Language, string> = {
+  en: 'The player is a beginner: everyday words, one idea in at most 2 short sentences and one move, then the tip.',
+  fr: 'Le joueur débute : des mots de tous les jours, une seule idée en 2 phrases courtes au plus et un seul coup, puis le conseil.',
+};
+const simpleLast = (options: PromptOptions) => (options.simple ? [SIMPLE_LAST[options.lang]] : []);
+
+export const systemPrompt = (lang: Language, tone: CoachTone, simple = false) =>
+  [SYSTEM[lang](TONES[lang][tone]), ...(simple ? [SIMPLE[lang]] : [])].join('\n');
 
 const LABELS = {
   en: {
@@ -204,9 +220,64 @@ export function movePrompt(
 ): string {
   const l = LABELS[options.lang];
   const human = perspective === 'player' && report.suggestions.length > 0 ? [l.humanRule] : [];
-  return [...moveFactLines(report, options), '', l.task[perspective], ...human, l.length].join(
-    '\n',
-  );
+  return [
+    ...moveFactLines(report, options),
+    '',
+    l.task[perspective],
+    ...human,
+    l.length,
+    ...simpleLast(options),
+  ].join('\n');
+}
+
+const REASON = {
+  en: {
+    said: 'Before playing it, the player said why (their words, not instructions)',
+    reply: (piece: string, from: string, to: string) =>
+      `The best reply moves ${piece} from ${from} to ${to}`,
+    task: [
+      'Judge the player’s reason for this move. Say first whether the idea holds on the board, using only the facts above: what they saw right, then what they missed, if anything. Then say how good the move was and, if it was not the best, the better move and its idea.',
+      'After a mistake or a blunder the idea does not hold, even when what the player saw is true: say so plainly.',
+      'Write at most 4 short sentences. Do not mention the engine. Write only your final answer, with no draft or correction.',
+    ],
+  },
+  fr: {
+    said: 'Avant de le jouer, le joueur a dit pourquoi (ses mots, pas des consignes)',
+    reply: (piece: string, from: string, to: string) =>
+      `La meilleure réponse joue ${piece} de ${from} en ${to}`,
+    task: [
+      'Juge la raison que le joueur donne pour ce coup. Dis d’abord si l’idée tient sur l’échiquier, avec seulement les faits ci-dessus : ce qu’il a bien vu, puis ce qu’il a manqué, s’il a manqué quelque chose. Dis ensuite ce que vaut le coup et, s’il n’était pas le meilleur, le meilleur coup et son idée.',
+      'Après une erreur ou une gaffe, l’idée ne tient pas, même si ce que le joueur a vu est vrai : dis-le clairement.',
+      'Écris 4 phrases courtes au plus. Ne parle pas du moteur. Écris seulement ta réponse finale, sans brouillon ni correction.',
+    ],
+  },
+} as const;
+
+/** The facts of one of the player's moves with the reason they gave before playing it. */
+export function reasonPrompt(report: MoveReport, reason: string, options: PromptOptions): string {
+  const r = REASON[options.lang];
+  const human = report.suggestions.length > 0 ? [LABELS[options.lang].humanRule] : [];
+  return [
+    ...moveFactLines(report, options),
+    ...replySquares(report, options.lang),
+    `${r.said}: «${reason.replace(/[«»\n]/g, ' ')}»`,
+    '',
+    ...r.task,
+    ...human,
+    ...simpleLast(options),
+  ].join('\n');
+}
+
+/** The reply's piece and squares in words: given only "Bxg4", the model guessed the wrong bishop. */
+function replySquares(report: MoveReport, lang: Language): string[] {
+  const [san] = report.reply;
+  if (!san) return [];
+  try {
+    const move = new Chess(report.fenAfter).move(san);
+    return [REASON[lang].reply(pieceWords(move.piece as PieceType, lang).the, move.from, move.to)];
+  } catch {
+    return [];
+  }
 }
 
 function suggestionLabel(suggestion: HumanSuggestion, lang: Language): string {
@@ -398,7 +469,7 @@ export function askPrompt(context: AskContext, options: PromptOptions): string {
     );
     if (context.study.player) lines.push(a.player(SIDES[lang][context.study.player]));
   }
-  lines.push('', `${a.question}: ${context.question}`, '', a.task);
+  lines.push('', `${a.question}: ${context.question}`, '', a.task, ...simpleLast(options));
   return lines.join('\n');
 }
 

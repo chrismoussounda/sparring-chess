@@ -39,3 +39,81 @@ describe.skipIf(!testDatabaseUrl)('gameRepo.replaceGame', () => {
       expect(await stored()).toEqual(['1. e4 e5 2. Nf3 Nc6 0-1']);
     }));
 });
+
+describe.skipIf(!testDatabaseUrl)('gameRepo three things', () => {
+  it('finds an app game by its session and caches the sentences per language', () =>
+    withRollback(async (db) => {
+      const [ann] = await db
+        .insert(players)
+        .values({ handle: 'three.t1', displayName: 'Three', origin: 'sparring' })
+        .returning({ id: players.id });
+      const repo = gameRepo(db);
+      const session = '0b7e2a4c-1d3f-4a5b-8c6d-7e8f9a0b1c2d';
+      await repo.insertGames([
+        {
+          playerId: ann!.id,
+          source: 'app',
+          externalId: session,
+          pgn: '1. e4 e5 0-1',
+          white: 'Three',
+          black: 'Sparring',
+          result: '0-1',
+          playedAt: new Date(Date.UTC(2026, 11, 8, 9)),
+          myColor: 'white',
+        },
+      ]);
+      const id = await repo.appGame(ann!.id, session);
+      expect(id).not.toBeNull();
+      expect(await repo.appGame(ann!.id, '0b7e2a4c-1d3f-4a5b-8c6d-000000000000')).toBeNull();
+
+      const since = new Date(Date.now() - 60_000);
+      expect(await repo.three(id!, 'en')).toBeNull();
+      expect(await repo.threesSince(ann!.id, since)).toBe(0);
+      await repo.saveThree(id!, 'en', ['One.', 'Two.']);
+      await repo.saveThree(id!, 'fr', ['Un.']);
+      expect((await repo.three(id!, 'en'))?.lessons).toEqual(['One.', 'Two.']);
+      expect((await repo.three(id!, 'fr'))?.lessons).toEqual(['Un.']);
+      expect(await repo.threesSince(ann!.id, since)).toBe(2);
+      await repo.saveThree(id!, 'fr', [], 'facts');
+      expect(await repo.three(id!, 'fr')).toMatchObject({ lessons: [], source: 'facts' });
+      expect((await repo.three(id!, 'en'))?.source).toBe('llm');
+      expect(await repo.threesSince(ann!.id, since)).toBe(2);
+      expect(await repo.threesSince(ann!.id, new Date(Date.now() + 60_000))).toBe(0);
+    }));
+});
+
+describe.skipIf(!testDatabaseUrl)('gameRepo move reasons', () => {
+  it('saves the reasons of an app game once, in move order', () =>
+    withRollback(async (db) => {
+      const [ann] = await db
+        .insert(players)
+        .values({ handle: 'reason.t1', displayName: 'Reason', origin: 'sparring' })
+        .returning({ id: players.id });
+      const repo = gameRepo(db);
+      await repo.insertGames([
+        {
+          playerId: ann!.id,
+          source: 'app',
+          externalId: '1c8f3b5d-2e4a-4b6c-9d7e-8f9a0b1c2d3e',
+          pgn: '1. e4 e5 2. Qh5 0-1',
+          white: 'Reason',
+          black: 'Sparring',
+          result: '0-1',
+          playedAt: new Date(Date.UTC(2026, 11, 8, 10)),
+          myColor: 'white',
+        },
+      ]);
+      const id = (await repo.appGame(ann!.id, '1c8f3b5d-2e4a-4b6c-9d7e-8f9a0b1c2d3e'))!;
+      const queen = {
+        ply: 3,
+        text: 'I attack f7',
+        comment: 'Qh5 aims at f7.',
+        verdict: { class: 'inaccuracy', best: 'Nf3' },
+      };
+      const centre = { ...queen, ply: 1, text: 'Centre', verdict: { class: 'best', best: null } };
+      await repo.saveReasons(id, [queen, centre]);
+      await repo.saveReasons(id, [{ ...queen, text: 'Again' }]);
+      await repo.saveReasons(id, []);
+      expect(await repo.reasons(id)).toEqual([centre, queen]);
+    }));
+});

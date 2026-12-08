@@ -1,6 +1,5 @@
 import {
   isError,
-  pickLanguage,
   type CoachStage,
   type CoachStep,
   type GameDetail,
@@ -27,6 +26,7 @@ import { explanationParts, explanationText, lineStartsAfter, lineText } from '..
 import { lineOf, sanLine, type Exploration, type ExploreKind } from '../games/explore.js';
 import { fenAt, moveNumber, sanOf, scoreAt, type Review } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
+import { useIsNewPlayer } from '../players/usePlayer.js';
 import { usePrefs } from '../prefs.js';
 import { Say } from '../voice/Say.js';
 import { sentences } from '../voice/spoken.js';
@@ -247,6 +247,7 @@ function MoveComment({
 }) {
   const { t, i18n } = useTranslation();
   const prefs = usePrefs();
+  const isNew = useIsNewPlayer();
   const [text, setText] = useState('');
   const [stage, setStage] = useState<CoachStage>('thinking');
   const request = useRef<AbortController | null>(null);
@@ -256,13 +257,11 @@ function MoveComment({
       setText('');
       setStage('thinking');
       request.current = new AbortController();
+      const coach = coachSettings(prefs, i18n.language, isNew);
       return commentMove(
         gameId,
         ply,
-        {
-          lang: pickLanguage([i18n.language]),
-          tone: coachSettings(prefs, i18n.language).tone,
-        },
+        { lang: coach.lang, tone: coach.tone, ...(coach.simple && { simple: true }) },
         (delta) => setText((current) => current + delta),
         setStage,
         request.current.signal,
@@ -318,6 +317,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       : null;
   const mark = MARKS[view.classification];
   const note = review.notes[ply];
+  const reason = game.reasons.find((r) => r.ply === ply);
   const played = view.bestMove === null || view.bestMove === move.uci;
   const best = played ? [] : lineOf(before, view.pv.slice(0, LINE_PLIES));
   const next = game.moves.find((m) => m.ply === ply + 1);
@@ -381,6 +381,12 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
               })}
           {trouble && ` · ${t('review.panel.trouble')}`}
         </p>
+      )}
+      {reason && (
+        <div aria-label={t('reason.review')} role="group" className="flex flex-col gap-1">
+          <p className="text-muted italic">{t('reason.said', { reason: reason.text })}</p>
+          <p>{reason.comment}</p>
+        </div>
       )}
       <Say
         channel="review"

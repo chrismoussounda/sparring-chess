@@ -15,6 +15,7 @@ import type {
   LichessAttemptRow,
   LichessTrainingRow,
   MistakeRow,
+  MoveReasonRow,
   PuzzleRow,
   SessionAttemptRow,
   WeaknessPositionRow,
@@ -132,6 +133,7 @@ export function mistakeView(row: MistakeRow): MistakeView {
 export function gameDetail(
   row: GameDetailRow,
   owner: Pick<GameDetail, 'player' | 'playerName' | 'canEdit'>,
+  reasons: readonly MoveReasonRow[] = [],
 ): GameDetail {
   return {
     ...gameView(row),
@@ -139,6 +141,10 @@ export function gameDetail(
     pgn: row.pgn,
     moves: row.analyses.map(moveView),
     mistakes: row.mistakes.map(mistakeView),
+    reasons: reasons.map((r) => ({
+      ...r,
+      verdict: { ...r.verdict, class: r.verdict.class as MoveClass },
+    })),
   };
 }
 
@@ -278,7 +284,11 @@ export function lichessSessionItem(row: LichessAttemptRow): PuzzleSessionItem {
   };
 }
 
-export function summaryGame(game: GameDetailRow): SummaryGame {
+export function summaryGame(
+  game: GameDetailRow,
+  reasons: readonly MoveReasonRow[] = [],
+): SummaryGame {
+  const said = new Map(reasons.map((r) => [r.ply, r.text]));
   const accuracy = { white: game.whiteAccuracy, black: game.blackAccuracy };
   return {
     myColor: game.myColor,
@@ -291,6 +301,7 @@ export function summaryGame(game: GameDetailRow): SummaryGame {
     mistakes: game.mistakes.map((m) => ({
       ...m,
       classification: m.classification as MoveClass,
+      ...(said.has(m.ply) && { reason: said.get(m.ply)! }),
     })),
   };
 }

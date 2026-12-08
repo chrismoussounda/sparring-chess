@@ -7,6 +7,7 @@ import {
   askPrompt,
   formatScore,
   movePrompt,
+  reasonPrompt,
   systemPrompt,
   type AskContext,
   type Perspective,
@@ -23,6 +24,15 @@ import {
   summarySystemPrompt,
   type SummaryGame,
 } from './summary.js';
+import {
+  parseThree,
+  threeFacts,
+  threeMistakes,
+  threeMoves,
+  threePrompt,
+  threeSystemPrompt,
+  type ThreeSentence,
+} from './three.js';
 import type { KeyValueStore } from './store.js';
 import { templateComment } from './templates.js';
 import { stripInventedMoves, validateMoves } from './validate.js';
@@ -40,6 +50,12 @@ export interface StepsResult extends CoachResult {
 
 export interface GameSummary {
   lessons: string[];
+  source: 'llm' | 'facts';
+}
+
+export interface ThreeThings {
+  /** Costliest first. */
+  things: ThreeSentence[];
   source: 'llm' | 'facts';
 }
 
@@ -110,6 +126,29 @@ export class Coach {
     return this.comment(report, perspective, options, onText, false);
   }
 
+  /** The player's reason for their move, judged against the board, with the move's quality. */
+  async judgeReason(
+    report: MoveReport,
+    reason: string,
+    options: CoachOptions,
+    onText?: (delta: string) => void,
+  ): Promise<CoachResult> {
+    const { lang, tone, simple } = options;
+    const text = await this.generate(
+      {
+        model: this.deps.models.fast,
+        system: systemPrompt(lang, tone, simple),
+        prompt: reasonPrompt(report, reason, options),
+        effort: 'medium',
+      },
+      allowedMoves(report),
+      options,
+      onText,
+    );
+    if (text) return { text, source: 'llm' };
+    return this.commentMove(report, 'player', options, onText);
+  }
+
   private async comment(
     report: MoveReport,
     perspective: Perspective,
@@ -117,12 +156,21 @@ export class Coach {
     onText: ((delta: string) => void) | undefined,
     followUp: boolean,
   ): Promise<CoachResult> {
-    const { lang, tone } = options;
+    const { lang, tone, simple } = options;
     const facts = () =>
       perspective === 'player' ? factsComment(report, lang) : opponentComment(report, lang);
 
     const key = `coach:v1:move:${createHash('sha1')
-      .update([positionKey(report.fen), report.played.uci, perspective, lang, tone].join('|'))
+      .update(
+        [
+          positionKey(report.fen),
+          report.played.uci,
+          perspective,
+          lang,
+          tone,
+          ...(simple ? ['simple'] : []),
+        ].join('|'),
+      )
       .digest('hex')}`;
     const cached = await this.deps.cache.get(key);
     if (cached) return { text: cached, source: 'cache' };
@@ -130,7 +178,7 @@ export class Coach {
     const text = await this.generate(
       {
         model: this.deps.models.fast,
-        system: systemPrompt(lang, tone),
+        system: systemPrompt(lang, tone, simple),
         prompt: movePrompt(report, perspective, options),
         // At low effort the model sometimes wrote its draft and corrections into the answer.
         effort: 'medium',
@@ -153,9 +201,18 @@ export class Coach {
     onText?: (delta: string) => void,
     onStage?: (stage: CoachStage) => void,
   ): Promise<StepsResult> {
-    const { lang, tone } = options;
+    const { lang, tone, simple } = options;
     const key = `coach:v3:steps:${createHash('sha1')
-      .update([positionKey(report.fen), report.played.uci, perspective, lang, tone].join('|'))
+      .update(
+        [
+          positionKey(report.fen),
+          report.played.uci,
+          perspective,
+          lang,
+          tone,
+          ...(simple ? ['simple'] : []),
+        ].join('|'),
+      )
       .digest('hex')}`;
     const cached = await this.deps.cache.get(key);
     if (cached) {
@@ -185,7 +242,7 @@ export class Coach {
     const { budget } = this.deps;
     const request: CoachRequest = {
       model: this.deps.models.fast,
-      system: systemPrompt(options.lang, options.tone),
+      system: systemPrompt(options.lang, options.tone, options.simple),
       prompt: stepsPrompt(report, perspective, options),
       effort: 'medium',
       format: STEPS_SCHEMA,
@@ -232,7 +289,7 @@ export class Coach {
     const text = await this.generate(
       {
         model: this.deps.models.deep,
-        system: systemPrompt(options.lang, options.tone),
+        system: systemPrompt(options.lang, options.tone, options.simple),
         prompt: askPrompt(context, options),
         effort: 'medium',
       },
@@ -266,6 +323,24 @@ export class Coach {
     const lessons = text ? parseLessons(text) : [];
     if (lessons.length > 0) return { lessons, source: 'llm' };
     return { lessons: factsSummary(game, options.lang), source: 'facts' };
+  }
+
+  async threeThings(game: SummaryGame, options: CoachOptions): Promise<ThreeThings> {
+    const count = threeMistakes(game).length;
+    if (count === 0) return { things: [], source: 'facts' };
+    const text = await this.generate(
+      {
+        model: this.deps.models.deep,
+        system: threeSystemPrompt(options.lang, options.tone, count),
+        prompt: threePrompt(game, options),
+        effort: 'medium',
+      },
+      threeMoves(game),
+      options,
+    );
+    const things = text ? parseThree(text, game) : null;
+    if (things) return { things, source: 'llm' };
+    return { things: threeFacts(game, options.lang), source: 'facts' };
   }
 
   /**

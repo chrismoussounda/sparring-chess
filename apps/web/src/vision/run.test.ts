@@ -1,4 +1,5 @@
 import { SQUARES, squareColour } from '@sparring/shared';
+import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { nextRound, pick, solved, startRun, type VisionRun } from './run.js';
 import { detourStep, ownSquares, quietMove, roundOf, shortestStep, toPick } from './testRounds.js';
@@ -123,6 +124,26 @@ describe('position rounds', () => {
     for (const square of round.answers) run = pick(run, { kind: 'square', square });
     expect(run.found).toEqual(round.answers);
     expect(solved(run)).toBe(false);
+  });
+});
+
+describe('notation rounds', () => {
+  it('is right when the written move is played', () => {
+    const round = roundOf('read');
+    expect(solved(pick(startRun(round), toPick(round.uci)))).toBe(true);
+    const other = new Chess(round.fen)
+      .moves({ verbose: true })
+      .find((m) => m.from + m.to !== round.uci)!;
+    expect(solved(pick(startRun(round), toPick(other.from + other.to)))).toBe(false);
+    expect(pick(startRun(round), { kind: 'choice', value: round.san }).last).toBeNull();
+  });
+
+  it('is right only for the spelling of the arrow move', () => {
+    const round = roundOf('write');
+    const wrong = round.choices.find((c) => c !== round.san)!;
+    expect(solved(pick(startRun(round), { kind: 'choice', value: round.san }))).toBe(true);
+    expect(solved(pick(startRun(round), { kind: 'choice', value: wrong }))).toBe(false);
+    expect(pick(startRun(round), toPick(round.uci)).last).toBeNull();
   });
 });
 

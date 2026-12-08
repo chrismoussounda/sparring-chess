@@ -53,20 +53,26 @@ export function visionBoard(run: VisionRun | null, live: boolean): VisionBoard {
       };
     }
     case 'checks':
-    case 'attacked': {
+    case 'attacked':
+    case 'read':
+    case 'write': {
       const chess = new Chess(round.fen);
       const turn = sideOf(chess.turn());
       const shapes =
-        round.kind === 'checks'
-          ? [
-              ...run.found.map((uci) => arrow(uci, 'green')),
-              ...(run.miss ? [arrow(run.miss, 'red')] : []),
-            ]
-          : [
-              ...run.found.map((square) => circle(square, 'green')),
-              ...(run.miss ? [circle(run.miss, 'red')] : []),
-            ];
-      const movable = live && round.kind === 'checks' ? turn : undefined;
+        round.kind === 'write'
+          ? [arrow(round.uci, 'blue')]
+          : round.kind === 'read'
+            ? []
+            : round.kind === 'checks'
+              ? [
+                  ...run.found.map((uci) => arrow(uci, 'green')),
+                  ...(run.miss ? [arrow(run.miss, 'red')] : []),
+                ]
+              : [
+                  ...run.found.map((square) => circle(square, 'green')),
+                  ...(run.miss ? [circle(run.miss, 'red')] : []),
+                ];
+      const movable = live && (round.kind === 'checks' || round.kind === 'read') ? turn : undefined;
       return {
         fen: round.fen,
         orientation: turn,

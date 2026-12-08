@@ -13,6 +13,7 @@ export * from './san.js';
 export * from './steps.js';
 export * from './store.js';
 export * from './summary.js';
+export * from './three.js';
 export * from './templates.js';
 export * from './terms.js';
 export * from './validate.js';

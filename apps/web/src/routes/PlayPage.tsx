@@ -1,8 +1,11 @@
 import {
+  asksForReason,
   formatTimeControl,
   gameStatus,
   isValidFen,
+  MIN_STORED_PLIES,
   resultOf,
+  type GuideQuestion,
   type Side,
   type ThinkingSource,
 } from '@sparring/shared';
@@ -19,10 +22,13 @@ import { BAR_ICONS } from '../components/barIcons.js';
 import { BlunderCheck } from '../components/BlunderCheck.js';
 import { ChanceTracker } from '../components/ChanceTracker.js';
 import { CoachPanel } from '../components/CoachPanel.js';
+import { ReasonField } from '../components/ReasonField.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
+import { ExplainPanel } from '../components/ExplainPanel.js';
 import { GameOverLine } from '../components/GameOverLine.js';
 import { GameSummary } from '../components/GameSummary.js';
+import { GuidePanel } from '../components/GuidePanel.js';
 import { HintPanel } from '../components/HintPanel.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
@@ -32,10 +38,14 @@ import { PageHeader } from '../components/PageHeader.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { PlayerBar } from '../components/PlayerBar.js';
 import { RevengePanel } from '../components/RevengePanel.js';
+import { MoveWarningPanel } from '../components/MoveWarningPanel.js';
 import { Sheet } from '../components/Sheet.js';
 import { Switch } from '../components/controls/Toggle.js';
+import { ThreeThingsCard } from '../components/ThreeThingsCard.js';
 import { button, dangerButton, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
+import { explainLine, useExplainReplay } from '../play/explain.js';
+import { guideShapes, isRight, pointsAtSquares } from '../play/guide.js';
 import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
@@ -62,6 +72,7 @@ import { Suggestions } from '../components/Suggestions.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
 import { useDevice } from '../players/device.js';
+import { usePlayer } from '../players/usePlayer.js';
 import { useBlindfold } from '../voice/blindfold.js';
 import type { VoiceCommands } from '../voice/voiceBoard.js';
 import { opponentPgnName } from '../play/pgnName.js';
@@ -112,13 +123,23 @@ export function PlayPage() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [held, setHeld] = useState<{ fen: string; uci: string } | null>(null);
+  const [guidePicks, setGuidePicks] = useState<{
+    question: GuideQuestion | null;
+    squares: string[];
+  }>({ question: null, squares: [] });
   const [hintCounter, setHintCounter] = useState(initialHints);
   const [routine, setRoutine] = useState<(RoutineStart & { source: ThinkingSource }) | null>(null);
   const prefs = usePrefs();
   const device = useDevice();
+  const player = usePlayer(device?.username).data;
+  const coachSupport = player?.coachSupport ?? 0;
+  const isNew = player?.level === 'new';
   const blindfold = useBlindfold();
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
-  const coach = useMemo(() => coachSettings(prefs, i18n.language), [prefs, i18n.language]);
+  const coach = useMemo(
+    () => coachSettings(prefs, i18n.language, isNew),
+    [prefs, i18n.language, isNew],
+  );
   const gameId = state.game?.gameId;
   const sending = useSyncExternalStore(subscribeOutbox, () => gameId && offlineGameStatus(gameId));
   useEffect(() => {
@@ -140,6 +161,16 @@ export function PlayPage() {
         ? buildHint(derived.fen, { bestMove: null, lines: analysis.lines })
         : null,
     [hinting, analysis, derived],
+  );
+  const startFen = game?.startFen;
+  const explained = useMemo(
+    () => (state.explain && startFen ? explainLine(startFen, state.explain) : null),
+    [state.explain, startFen],
+  );
+  const explainStep = useExplainReplay(
+    state.explain,
+    explained?.frames.length ?? 0,
+    actions.endExplain,
   );
   const start = (next: NewGameSettings) => {
     saveSettings(settingsToSave(next, loadSettings(), playedFrom));
@@ -200,11 +231,21 @@ export function PlayPage() {
       ? t('engine.adaptive', { rating: game.rating })
       : t(`engine.names.${game.personality}`, { rating: game.rating });
   const gamePlies = state.moves.length - game.setupPlies;
+  const explains = canMove && !state.local && state.connection === 'open' && coach.level !== 'off';
+  // On the player's turn, half the plies played are theirs.
+  const reasonAsked =
+    explains &&
+    asksForReason({
+      newcomer: coachSupport > 0,
+      playerMoves: Math.floor(gamePlies / 2),
+      clockMs: state.clocks?.[color] ?? null,
+    });
   const lowTimeMs = game.timeControl ? Math.min(20_000, game.timeControl.initialMs / 10) : 0;
   const submit = (uci: string) => {
     if (settings.blunderCheck && needsBlunderCheck(derived.fen, uci))
       setHeld({ fen: derived.fen, uci });
-    else actions.move(uci);
+    // A revenge pause tests the player's own old mistake: no warning gives it away.
+    else actions.move(uci, coachSupport > 0 && !state.local && !state.revenge?.pause);
   };
   const play = (from: string, to: string, promotion?: string) => {
     if (!derived.isPromotion(from, to)) submit(from + to);
@@ -212,22 +253,38 @@ export function PlayPage() {
     else setPromotion({ from, to });
   };
   const checking = held && canMove && held.fen === derived.fen ? held : null;
+  const guide =
+    state.guide && canMove && !checking && !state.warning && state.guide.ply === state.moves.length
+      ? state.guide
+      : null;
+  const picking = !!guide && guide.answered === null && pointsAtSquares(guide.question);
+  const picks = guide && guidePicks.question === guide.question ? guidePicks.squares : [];
+  const tapSquare = (square: string) => {
+    if (!guide) return;
+    const squares = picks.includes(square) ? picks.filter((s) => s !== square) : [...picks, square];
+    setGuidePicks({ question: guide.question, squares });
+  };
 
-  const shapes: DrawShape[] = checking
-    ? [
-        {
-          orig: checking.uci.slice(0, 2) as Key,
-          dest: checking.uci.slice(2, 4) as Key,
-          brush: 'blue',
-        },
-      ]
-    : !hint
-      ? []
-      : hints.level >= 3
-        ? [{ orig: hint.from, dest: hint.to, brush: 'paleGreen' }]
-        : hints.level >= 2
-          ? [{ orig: hint.from, brush: 'yellow' }]
-          : [];
+  const frame = explained?.frames[explainStep] ?? null;
+  const shapes: DrawShape[] = frame
+    ? []
+    : checking
+      ? [
+          {
+            orig: checking.uci.slice(0, 2) as Key,
+            dest: checking.uci.slice(2, 4) as Key,
+            brush: 'blue',
+          },
+        ]
+      : guide
+        ? guideShapes(derived.fen, guide, picks)
+        : !hint
+          ? []
+          : hints.level >= 3
+            ? [{ orig: hint.from, dest: hint.to, brush: 'paleGreen' }]
+            : hints.level >= 2
+              ? [{ orig: hint.from, brush: 'yellow' }]
+              : [];
   const topScore = analysis?.lines[0]?.score;
   const evalScore = topScore ? whiteScore(topScore, derived.shownTurn) : null;
   const shownResult = resultOf(gameStatus(new Chess(derived.fen)));
@@ -318,15 +375,16 @@ export function PlayPage() {
               )}
               <div className="relative min-w-0 flex-1">
                 <Board
-                  fen={derived.fen}
+                  fen={frame?.fen ?? derived.fen}
                   orientation={orientation}
                   turn={derived.shownTurn}
-                  movable={canMove && !checking ? color : undefined}
+                  movable={canMove && !checking && !picking && !frame ? color : undefined}
                   dests={derived.dests}
-                  lastMove={derived.lastMove}
-                  check={derived.inCheck}
+                  lastMove={frame?.lastMove ?? derived.lastMove}
+                  check={frame ? frame.check : derived.inCheck}
                   shapes={shapes}
                   onMove={play}
+                  onSelect={picking ? tapSquare : undefined}
                   voiceCommands={voiceCommands}
                   handsFree={!over}
                   player={color}
@@ -372,6 +430,9 @@ export function PlayPage() {
                 t('engine.thinking')
               )}
             </p>
+            {explains && (
+              <ReasonField reason={state.reason} onChange={actions.setReason} asked={reasonAsked} />
+            )}
             {over && state.adaptive && <AdaptiveChange change={state.adaptive} />}
             {state.local && (!over || device) && (
               <p className={localNote}>
@@ -396,6 +457,32 @@ export function PlayPage() {
                   actions.move(checking.uci);
                 }}
                 onCancel={() => setHeld(null)}
+              />
+            )}
+            {state.warning && canMove && (
+              <MoveWarningPanel
+                key={state.warning.uci}
+                fen={derived.fen}
+                warning={state.warning}
+                onPlay={() => actions.move(state.warning!.uci)}
+                onBack={actions.dismissWarning}
+              />
+            )}
+            {explained && state.explain && (
+              <ExplainPanel
+                move={explained.move}
+                reply={explained.reply}
+                wins={state.explain.wins}
+                onBack={actions.endExplain}
+              />
+            )}
+            {guide && (
+              <GuidePanel
+                key={guide.ply}
+                guide={guide}
+                picks={picks}
+                onAnswer={(reply) => actions.answerGuide(isRight(guide.question, reply))}
+                onSkip={actions.skipGuide}
               />
             )}
             {cue && (
@@ -438,6 +525,9 @@ export function PlayPage() {
 
             {!over && (
               <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
+            )}
+            {over && device && gamePlies >= MIN_STORED_PLIES && (
+              <ThreeThingsCard gameId={game.gameId} />
             )}
             {over && (
               <GameSummary

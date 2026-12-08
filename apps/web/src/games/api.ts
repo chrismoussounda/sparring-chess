@@ -4,6 +4,7 @@ import type {
   GameDetail,
   GameSummaryResponse,
   Language,
+  ThreeThingsResponse,
 } from '@sparring/shared';
 import { API_BASE } from '../api.js';
 import { readCoachStream } from '../coach/api.js';
@@ -18,10 +19,15 @@ export const summarizeGame = async (id: string, lang: Language, tone: CoachTone)
     body: JSON.stringify({ lang, tone }),
   }))!;
 
+export const fetchThreeThings = async (id: string, lang: Language, tone: CoachTone) =>
+  (await apiFetch<ThreeThingsResponse>(
+    `/games/${id}/three?${new URLSearchParams({ lang, tone }).toString()}`,
+  ))!;
+
 export async function commentMove(
   id: string,
   ply: number,
-  body: { lang: Language; tone: CoachTone },
+  body: { lang: Language; tone: CoachTone; simple?: boolean },
   onDelta: (text: string) => void,
   onStage: (stage: CoachStage) => void,
   signal: AbortSignal,

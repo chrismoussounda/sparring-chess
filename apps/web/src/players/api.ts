@@ -60,6 +60,12 @@ export const setPlayerLevel = async (handle: string, level: PlayerLevel) =>
     body: JSON.stringify({ level }),
   }))!;
 
+export const setCoachSupport = async (handle: string, coachSupport: number) =>
+  (await apiFetch<PlayerView>(`/players/${encodeURIComponent(handle)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ coachSupport }),
+  }))!;
+
 export const linkPlayer = async (handle: string, source: LinkSource, username: string) =>
   (await apiFetch<LinkPlayerResponse>(`/players/${encodeURIComponent(handle)}/link`, {
     method: 'POST',

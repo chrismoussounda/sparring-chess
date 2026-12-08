@@ -1,8 +1,9 @@
 import { replay, START_FEN, type ServerMessage } from '@sparring/shared';
+import { pickGuideQuestion } from '@sparring/tactics';
 import { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayEngine } from './engine.js';
-import type { Opportunity } from '@sparring/coach';
+import { Coach, CoachBudget, MemoryStore, type Opportunity } from '@sparring/coach';
 import {
   PlaySession,
   type ImitateGoal,
@@ -489,20 +490,38 @@ describe('PlaySession', () => {
         personality: 'human',
         timeControl: { initialMs: 60_000, incrementMs: 1_000 },
         moves: ['d2d4', 'd7d5'],
+        coach: { level: 'mistakes', tone: 'neutral', lang: 'en' },
       },
-      { engine: fakeEngine(['e7e6', 'g8f6', 'b8c6', 'f8e7']), ended },
+      {
+        engine: fakeEngine(['e7e6', 'g8f6', 'b8c6', 'f8e7']),
+        ended,
+        coach: {
+          service: new Coach({
+            model: null,
+            budget: new CoachBudget(new MemoryStore(), { messagesPerPlayer: 9, tokensPerDay: 9 }),
+            cache: new MemoryStore(),
+            models: { fast: 'fast', deep: 'deep' },
+          }),
+          engine: {
+            lines: async (fen) => [
+              { moves: [new Chess(fen).moves({ verbose: true })[0]!.lan], score: { cp: 0 } },
+            ],
+          },
+          subject: 'test',
+        },
+      },
     );
     if (typeof session === 'string') throw new Error(session);
     session.attach(() => {});
-    session.handle({ type: 'move', uci: 'c2c4' });
+    session.handle({ type: 'move', uci: 'c2c4', reason: 'Space' });
     await engineThinks();
     session.handle({ type: 'move', uci: 'g1f3' });
     await engineThinks();
     await vi.advanceTimersByTimeAsync(3_000);
-    session.handle({ type: 'move', uci: 'b1c3' });
+    session.handle({ type: 'move', uci: 'b1c3', reason: 'Undone' });
     await engineThinks();
     session.handle({ type: 'takeback' });
-    session.handle({ type: 'move', uci: 'c1g5' });
+    session.handle({ type: 'move', uci: 'c1g5', reason: 'Pin' });
     await engineThinks();
     session.handle({ type: 'resign' });
 
@@ -524,6 +543,11 @@ describe('PlaySession', () => {
     expect(game.clocksMs[2]).toBe(61_000);
     // The three seconds spent on the undone Nc3 stay spent; its increment goes back.
     expect(game.clocksMs[4]).toBe(59_000);
+    const reasons = await game.reasons;
+    expect(reasons.map((r) => [r.ply, r.text, r.verdict.class])).toEqual([
+      [1, 'Space', expect.any(String)],
+      [5, 'Pin', expect.any(String)],
+    ]);
   });
 
   it('retries once when the engine returns no move, then reports it', async () => {
@@ -847,5 +871,295 @@ describe('PlaySession imitate', () => {
     expect(messages.some((m) => m.type === 'engine.move')).toBe(false);
     await vi.advanceTimersByTimeAsync(100);
     expect(messages.some((m) => m.type === 'engine.move')).toBe(true);
+  });
+});
+
+describe('PlaySession blunder warnings', () => {
+  // After 1.e4 d5, Qg4 leaves the queen to the c8 bishop; after 1.f3 e5, g4 allows Qh4 mate.
+  function warned(moves: string[], deps: Partial<SessionDeps> = {}) {
+    const engine = fakeEngine(['e7e5']);
+    vi.mocked(engine.evaluate).mockImplementation(async (fen) =>
+      fen.split(' ')[1] === 'b' ? 900 : 0,
+    );
+    const ended = vi.fn();
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'white',
+        rating: 1500,
+        personality: 'human',
+        timeControl: null,
+        moves,
+      },
+      { engine, ended, coachSupport: 3, ...deps },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    const messages: ServerMessage[] = [];
+    session.attach((m) => messages.push(m));
+    return { session, messages, engine, ended };
+  }
+
+  it('holds back a move that loses the queen until the player sends it again', async () => {
+    const { session, messages, ended } = warned(['e2e4', 'd7d5']);
+    session.handle({ type: 'move', uci: 'd1g4', ask: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages).toEqual([
+      {
+        type: 'move.warning',
+        warning: { uci: 'd1g4', mate: null, hanging: [{ square: 'g4', piece: 'q' }], loss: 9 },
+      },
+    ]);
+    expect(session.snapshot().moves).toEqual(['e2e4', 'd7d5']);
+
+    session.handle({ type: 'move', uci: 'd1g4' });
+    expect(messages.at(-1)).toMatchObject({ type: 'move.ack', uci: 'd1g4' });
+    session.handle({ type: 'resign' });
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ warnings: 1 }));
+  });
+
+  it('warns about a mate in one without asking the engine', async () => {
+    const { session, messages, engine } = warned(['f2f3', 'e7e5']);
+    session.handle({ type: 'move', uci: 'g2g4', ask: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages).toEqual([
+      { type: 'move.warning', warning: expect.objectContaining({ uci: 'g2g4', mate: 'Qh4#' }) },
+    ]);
+    expect(engine.evaluate).not.toHaveBeenCalled();
+  });
+
+  it('plays the move when the engine finds it does not lose', async () => {
+    const { session, messages, engine, ended } = warned(['e2e4', 'd7d5']);
+    vi.mocked(engine.evaluate).mockResolvedValue(0);
+    session.handle({ type: 'move', uci: 'd1g4', ask: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages).toEqual([{ type: 'move.ack', uci: 'd1g4', clocks: null }]);
+    session.handle({ type: 'resign' });
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ warnings: 0 }));
+  });
+
+  it('keeps the reason of a flagged move the engine lets through', async () => {
+    const engine = fakeEngine(['e7e5']);
+    vi.mocked(engine.evaluate).mockResolvedValue(0);
+    const ended = vi.fn();
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'white',
+        rating: 1500,
+        personality: 'human',
+        timeControl: null,
+        moves: ['e2e4', 'd7d5'],
+        coach: { level: 'mistakes', tone: 'neutral', lang: 'en' },
+      },
+      {
+        engine,
+        ended,
+        coachSupport: 3,
+        coach: {
+          service: new Coach({
+            model: null,
+            budget: new CoachBudget(new MemoryStore(), { messagesPerPlayer: 9, tokensPerDay: 9 }),
+            cache: new MemoryStore(),
+            models: { fast: 'fast', deep: 'deep' },
+          }),
+          engine: {
+            lines: async (fen) => [
+              { moves: [new Chess(fen).moves({ verbose: true })[0]!.lan], score: { cp: 0 } },
+            ],
+          },
+          subject: 'test',
+        },
+      },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    session.attach(() => {});
+    session.handle({ type: 'move', uci: 'd1g4', ask: true, reason: 'Attack c8' });
+    await vi.advanceTimersByTimeAsync(0);
+    session.handle({ type: 'resign' });
+    const reasons = await ended.mock.calls[0]![0].reasons;
+    expect(reasons.map((r: { text: string }) => r.text)).toEqual(['Attack c8']);
+  });
+
+  it('plays at once without the ask, without support, or on a safe move', async () => {
+    for (const [uci, ask, coachSupport] of [
+      ['d1g4', false, 3],
+      ['d1g4', true, 0],
+      ['e4d5', true, 3],
+    ] as const) {
+      const { session, messages } = warned(['e2e4', 'd7d5'], { coachSupport });
+      session.handle({ type: 'move', uci, ask });
+      expect(messages[0]).toEqual({ type: 'move.ack', uci, clocks: null });
+    }
+  });
+
+  it('drops the warning when the game ended while the engine checked', async () => {
+    const { session, messages, engine } = warned(['e2e4', 'd7d5']);
+    const answers: ((cp: number) => void)[] = [];
+    vi.mocked(engine.evaluate).mockImplementation(() => new Promise((r) => answers.push(r)));
+    session.handle({ type: 'move', uci: 'd1g4', ask: true });
+    session.handle({ type: 'resign' });
+    for (const answer of answers) answer(900);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.map((m) => m.type)).toEqual(['game.over']);
+  });
+});
+
+describe('PlaySession guided questions', () => {
+  // After 1.e4 e5 2.Nf3 Qg5 the queen stands free on g5.
+  const QG5 = 'rnb1kbnr/pppp1ppp/8/4p1q1/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
+
+  // The first draws are the engine's think time and the question rate; the rest pick the question.
+  const draws = (rate: number) => {
+    let n = 0;
+    return () => (n++ < 2 ? rate : 0.5);
+  };
+
+  function guided(deps: Partial<SessionDeps> = {}, guide = true, random = draws(0.1)) {
+    const answered = vi.fn();
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'white',
+        rating: 1500,
+        personality: 'human',
+        timeControl: null,
+        moves: ['e2e4', 'e7e5'],
+        coach: { level: 'off', tone: 'encouraging', lang: 'en', guide },
+      },
+      {
+        engine: fakeEngine(['d8g5']),
+        random,
+        coachSupport: 3,
+        guide: { skip: [], answered },
+        ...deps,
+      },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    const messages: ServerMessage[] = [];
+    session.attach((m) => messages.push(m));
+    return { session, messages, answered };
+  }
+
+  async function reply(session: PlaySession) {
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await vi.advanceTimersByTimeAsync(10_000);
+  }
+
+  it('asks a question after the engine moves and records the answer once', async () => {
+    const { session, messages, answered } = guided();
+    await reply(session);
+    const question = pickGuideQuestion(QG5, [], () => 0.5);
+    expect(question).not.toBeNull();
+    expect(messages.at(-1)).toEqual({ type: 'guide.question', ply: 4, question });
+
+    session.handle({ type: 'guide.answer', ply: 3, kind: question!.kind, correct: true });
+    session.handle({ type: 'guide.answer', ply: 4, kind: question!.kind, correct: false });
+    session.handle({ type: 'guide.answer', ply: 4, kind: question!.kind, correct: true });
+    expect(answered.mock.calls).toEqual([[question!.kind, false]]);
+  });
+
+  it('leaves out the kinds the player has down', async () => {
+    const kind = pickGuideQuestion(QG5, [], () => 0.5)!.kind;
+    const { session, messages } = guided({ guide: { skip: [kind], answered: vi.fn() } });
+    await reply(session);
+    const question = messages.find((m) => m.type === 'guide.question');
+    expect(question && question.type === 'guide.question' && question.question.kind).not.toBe(kind);
+  });
+
+  it('asks nothing when the switch is off, without support or now and then', async () => {
+    for (const [guide, coachSupport, random] of [
+      [false, 3, 0.1],
+      [true, 0, 0.1],
+      [true, 3, 0.9],
+    ] as const) {
+      const { session, messages } = guided({ coachSupport }, guide, draws(random));
+      await reply(session);
+      expect(messages.some((m) => m.type === 'engine.move')).toBe(true);
+      expect(messages.some((m) => m.type === 'guide.question')).toBe(false);
+    }
+  });
+});
+
+describe('explained takeback', () => {
+  // After 1.e4 d5 2.Qg4 e5, taking back Qg4 shows the c8 bishop taking the queen.
+  async function blundered(coachSupport: 0 | 3, score = { cp: 900 }) {
+    const engine = fakeEngine(['e7e5']);
+    vi.mocked(engine.evaluate).mockResolvedValue(0);
+    engine.line = vi.fn(async () => ({ score, pv: ['c8g4', 'g1f3'] }));
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'white',
+        rating: 1500,
+        personality: 'human',
+        timeControl: null,
+        moves: ['e2e4', 'd7d5'],
+      },
+      { engine, coachSupport },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    const messages: ServerMessage[] = [];
+    session.attach((m) => messages.push(m));
+    session.handle({ type: 'move', uci: 'd1g4' });
+    await engineThinks();
+    messages.length = 0;
+    session.handle({ type: 'takeback' });
+    await vi.advanceTimersByTimeAsync(0);
+    return { messages, engine };
+  }
+
+  it('explains a blunder before undoing it', async () => {
+    const { messages } = await blundered(3);
+    expect(messages).toEqual([
+      {
+        type: 'blunder.explain',
+        explain: { ply: 2, uci: 'd1g4', line: ['c8g4'], wins: 'q' },
+      },
+      { type: 'takeback.done', moves: ['e2e4', 'd7d5'], clocks: null },
+    ]);
+  });
+
+  it('undoes nothing when the player moved again while the engine looked', async () => {
+    const engine = fakeEngine(['e7e5', 'b8c6']);
+    vi.mocked(engine.evaluate).mockResolvedValue(0);
+    let answer: (line: { score: { cp: number }; pv: string[] }) => void = () => {};
+    engine.line = vi.fn(
+      () => new Promise<{ score: { cp: number }; pv: string[] }>((r) => (answer = r)),
+    );
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'white',
+        rating: 1500,
+        personality: 'human',
+        timeControl: null,
+        moves: ['e2e4', 'd7d5'],
+      },
+      { engine, coachSupport: 3 },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    const messages: ServerMessage[] = [];
+    session.attach((m) => messages.push(m));
+    session.handle({ type: 'move', uci: 'd1g4' });
+    await engineThinks();
+    session.handle({ type: 'takeback' });
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await engineThinks();
+    messages.length = 0;
+    answer({ score: { cp: 900 }, pv: ['c8g4', 'g1f3'] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages).toEqual([{ type: 'error', code: 'invalid-move' }]);
+    expect(session.snapshot().moves).toEqual(['e2e4', 'd7d5', 'd1g4', 'e7e5', 'g1f3', 'b8c6']);
+  });
+
+  it('undoes a move that did not lose at once', async () => {
+    const { messages } = await blundered(3, { cp: 0 });
+    expect(messages.map((m) => m.type)).toEqual(['takeback.done']);
+  });
+
+  it('asks the engine nothing once the coach no longer supports the player', async () => {
+    const { messages, engine } = await blundered(0);
+    expect(messages.map((m) => m.type)).toEqual(['takeback.done']);
+    expect(engine.line).not.toHaveBeenCalled();
   });
 });
