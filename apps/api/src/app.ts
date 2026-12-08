@@ -50,6 +50,7 @@ export interface AppDeps {
   pitfalls?: PlayRoutesOptions['pitfalls'];
   scouts?: PlayRoutesOptions['scouts'];
   training?: PlayRoutesOptions['training'];
+  support?: PlayRoutesOptions['support'];
   thinking?: ThinkingDeps | null;
   revengeOverview?: RevengeDeps | null;
   scouting?: ScoutsDeps | null;
@@ -122,6 +123,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     pitfalls: deps.pitfalls ?? null,
     scouts: deps.scouts ?? null,
     training: deps.training ?? null,
+    support: deps.support ?? null,
     ownCoach: deps.ownCoach ?? null,
     adaptive: deps.adaptive ?? null,
     games: deps.games && {

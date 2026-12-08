@@ -39,6 +39,7 @@ function memoryTraining() {
     plansSince: async (_, day) =>
       [...plans].filter(([d]) => d >= day).map(([d, items]) => ({ day: d, items })),
     newestUnreviewed: async () => unreviewed[0] ?? null,
+    recentWarnings: async () => [],
     async markReviewed(_, gameId) {
       if (gameId !== GAME) return false;
       unreviewed.splice(0);

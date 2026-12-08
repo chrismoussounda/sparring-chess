@@ -849,3 +849,90 @@ describe('PlaySession imitate', () => {
     expect(messages.some((m) => m.type === 'engine.move')).toBe(true);
   });
 });
+
+describe('PlaySession blunder warnings', () => {
+  // After 1.e4 d5, Qg4 leaves the queen to the c8 bishop; after 1.f3 e5, g4 allows Qh4 mate.
+  function warned(moves: string[], deps: Partial<SessionDeps> = {}) {
+    const engine = fakeEngine(['e7e5']);
+    vi.mocked(engine.evaluate).mockImplementation(async (fen) =>
+      fen.split(' ')[1] === 'b' ? 900 : 0,
+    );
+    const ended = vi.fn();
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'white',
+        rating: 1500,
+        personality: 'human',
+        timeControl: null,
+        moves,
+      },
+      { engine, ended, coachSupport: 3, ...deps },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    const messages: ServerMessage[] = [];
+    session.attach((m) => messages.push(m));
+    return { session, messages, engine, ended };
+  }
+
+  it('holds back a move that loses the queen until the player sends it again', async () => {
+    const { session, messages, ended } = warned(['e2e4', 'd7d5']);
+    session.handle({ type: 'move', uci: 'd1g4', ask: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages).toEqual([
+      {
+        type: 'move.warning',
+        warning: { uci: 'd1g4', mate: null, hanging: [{ square: 'g4', piece: 'q' }], loss: 9 },
+      },
+    ]);
+    expect(session.snapshot().moves).toEqual(['e2e4', 'd7d5']);
+
+    session.handle({ type: 'move', uci: 'd1g4' });
+    expect(messages.at(-1)).toMatchObject({ type: 'move.ack', uci: 'd1g4' });
+    session.handle({ type: 'resign' });
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ warnings: 1 }));
+  });
+
+  it('warns about a mate in one without asking the engine', async () => {
+    const { session, messages, engine } = warned(['f2f3', 'e7e5']);
+    session.handle({ type: 'move', uci: 'g2g4', ask: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages).toEqual([
+      { type: 'move.warning', warning: expect.objectContaining({ uci: 'g2g4', mate: 'Qh4#' }) },
+    ]);
+    expect(engine.evaluate).not.toHaveBeenCalled();
+  });
+
+  it('plays the move when the engine finds it does not lose', async () => {
+    const { session, messages, engine, ended } = warned(['e2e4', 'd7d5']);
+    vi.mocked(engine.evaluate).mockResolvedValue(0);
+    session.handle({ type: 'move', uci: 'd1g4', ask: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages).toEqual([{ type: 'move.ack', uci: 'd1g4', clocks: null }]);
+    session.handle({ type: 'resign' });
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ warnings: 0 }));
+  });
+
+  it('plays at once without the ask, without support, or on a safe move', async () => {
+    for (const [uci, ask, coachSupport] of [
+      ['d1g4', false, 3],
+      ['d1g4', true, 0],
+      ['e4d5', true, 3],
+    ] as const) {
+      const { session, messages } = warned(['e2e4', 'd7d5'], { coachSupport });
+      session.handle({ type: 'move', uci, ask });
+      expect(messages[0]).toEqual({ type: 'move.ack', uci, clocks: null });
+    }
+  });
+
+  it('drops the warning when the game ended while the engine checked', async () => {
+    const { session, messages, engine } = warned(['e2e4', 'd7d5']);
+    const answers: ((cp: number) => void)[] = [];
+    vi.mocked(engine.evaluate).mockImplementation(() => new Promise((r) => answers.push(r)));
+    session.handle({ type: 'move', uci: 'd1g4', ask: true });
+    session.handle({ type: 'resign' });
+    for (const answer of answers) answer(900);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.map((m) => m.type)).toEqual(['game.over']);
+  });
+});

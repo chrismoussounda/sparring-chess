@@ -198,6 +198,25 @@ describe('player changes', () => {
     expect((await patch({ level: 'expert' })).statusCode).toBe(400);
     expect((await patch({})).statusCode).toBe(400);
   });
+
+  it('turns the blunder warnings off and on', async () => {
+    const { app } = await setup();
+    const { player, token } = (
+      await app.inject({ method: 'POST', url: '/players', payload: { name: 'Léa', new: true } })
+    ).json<CreatePlayerResponse>();
+    expect(player.coachSupport).toBe(3);
+    const patch = (payload: object) =>
+      app.inject({
+        method: 'PATCH',
+        url: `/players/${player.handle}`,
+        payload,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+    expect((await patch({ coachSupport: 0 })).json<PlayerView>().coachSupport).toBe(0);
+    expect((await patch({ coachSupport: 3 })).json<PlayerView>().coachSupport).toBe(3);
+    expect((await patch({ coachSupport: 5 })).statusCode).toBe(400);
+  });
 });
 
 describe('POST /players/:handle/link', () => {

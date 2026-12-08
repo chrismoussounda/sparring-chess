@@ -209,6 +209,7 @@ const app = await buildApp(
     pitfalls,
     scouts,
     training,
+    support: { players, warnings: training },
     revengeOverview: { repo: revenge, players, pitfalls },
     thinking: { repo: thinkingRepo(db), players },
     plan: {

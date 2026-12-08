@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
 import { buildPuzzle, chanceChoice, type OpportunityChoice } from '@sparring/coach';
+import type { CoachSupport } from '@sparring/tactics';
 import {
   gameRow,
   type GameRepo,
@@ -16,6 +17,7 @@ import {
   appGameRecord,
   automaticPitfall,
   clientMessageSchema,
+  coachSupportAfter,
   pickPitfall,
   parsePgn,
   parseTimeControl,
@@ -75,6 +77,11 @@ export interface PlayRoutesOptions {
   scouts?: Pick<ScoutStore, 'scout' | 'moves'> | null;
   /** Finished games of known players count toward their daily plan. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
+  /** The beginner coach's support, eased after each game by the warnings it gave. */
+  support?: {
+    players: Pick<PlayerRepo, 'findById' | 'setCoachSupport'>;
+    warnings: Pick<TrainingRepo, 'recentWarnings'>;
+  } | null;
   ownCoach?: OwnCoach | null;
   adaptive?: AdaptiveDeps | null;
   games?: {
@@ -287,7 +294,20 @@ function chanceLog(
 
 export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
   app,
-  { engine, store, coach, chances, revenge, pitfalls, scouts, training, ownCoach, games, adaptive },
+  {
+    engine,
+    store,
+    coach,
+    chances,
+    revenge,
+    pitfalls,
+    scouts,
+    training,
+    support,
+    ownCoach,
+    games,
+    adaptive,
+  },
 ) => {
   const storeGame = async (playerId: string, game: EndedGame) => {
     if (!games || game.plies < MIN_STORED_PLIES) return;
@@ -330,6 +350,24 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       app.log.warn({ err: error }, "could not read the player's chances");
       return null;
     }
+  };
+
+  const supportFor = async (playerId: string): Promise<CoachSupport> => {
+    if (!support) return 0;
+    try {
+      return ((await support.players.findById(playerId))?.coachSupport ?? 0) as CoachSupport;
+    } catch (error) {
+      app.log.warn({ err: error }, "could not read the player's coach support");
+      return 0;
+    }
+  };
+
+  const fadeSupport = async (playerId: string) => {
+    const player = support && (await support.players.findById(playerId));
+    if (!support || !player || player.coachSupport === 0) return;
+    const warnings = await support.warnings.recentWarnings(playerId, player.coachSupportAt, 3);
+    const next = coachSupportAfter(player.coachSupport, warnings);
+    if (next !== player.coachSupport) await support.players.setCoachSupport(playerId, next);
   };
 
   const ratingFor = async (
@@ -431,16 +469,18 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       if (adaptiveGame && (!adaptive || !playerId || message.imitate)) {
         return send({ type: 'error', code: 'adaptive-unavailable' });
       }
-      const [level, choice, playerRating, target, imitate, ownService] = await Promise.all([
-        adaptiveGame && adaptive && playerId ? currentLevel(adaptive, playerId) : null,
-        playerId && message.opportunity && message.opportunity !== 'off'
-          ? choiceFor(playerId)
-          : null,
-        playerId ? ratingFor(playerId, message.timeControl) : null,
-        playerId && message.revenge ? findAim(playerId, message.revenge) : null,
-        message.imitate ? findImitation(message.imitate, message.timeControl) : null,
-        coach && coachFor(request, coach.service, ownCoach),
-      ]);
+      const [level, choice, playerRating, target, imitate, ownService, coachSupport] =
+        await Promise.all([
+          adaptiveGame && adaptive && playerId ? currentLevel(adaptive, playerId) : null,
+          playerId && message.opportunity && message.opportunity !== 'off'
+            ? choiceFor(playerId)
+            : null,
+          playerId ? ratingFor(playerId, message.timeControl) : null,
+          playerId && message.revenge ? findAim(playerId, message.revenge) : null,
+          message.imitate ? findImitation(message.imitate, message.timeControl) : null,
+          coach && coachFor(request, coach.service, ownCoach),
+          playerId ? supportFor(playerId) : (0 as const),
+        ]);
       if (closed || attempt !== starts) return;
       if (message.revenge && !target) return send({ type: 'error', code: 'revenge-unavailable' });
       if (message.imitate && !imitate) return send({ type: 'error', code: 'imitate-unavailable' });
@@ -487,10 +527,11 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
                 pitfallGoal(target.aim, pitfalls.record, playerId, () => sessionId, app.log)
               : revenge && revengeGoal(target.row, revenge, playerId, () => sessionId, app.log),
         imitate,
+        coachSupport,
         ended: playerId
           ? (game) => {
-              void training
-                ?.recordBotGame(playerId, {
+              void (
+                training?.recordBotGame(playerId, {
                   sessionId: game.sessionId,
                   result: playerResult(game.over, game.color),
                   reason: game.over.reason,
@@ -498,8 +539,15 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
                   revenge: !!target,
                   opportunity: !!choice,
                   imitate: !!imitate,
-                })
-                .catch((err: unknown) => app.log.warn({ err }, 'bot game not recorded'));
+                  warnings: game.warnings,
+                }) ?? Promise.resolve()
+              ).then(
+                () =>
+                  fadeSupport(playerId).catch((err: unknown) =>
+                    app.log.warn({ err }, 'coach support not updated'),
+                  ),
+                (err: unknown) => app.log.warn({ err }, 'bot game not recorded'),
+              );
               storeGame(playerId, game).catch((err: unknown) =>
                 app.log.warn({ err }, 'game not stored'),
               );
