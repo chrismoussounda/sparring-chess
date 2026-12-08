@@ -91,7 +91,7 @@ export interface PlayRoutesOptions {
   adaptive?: AdaptiveDeps | null;
   games?: {
     players: Pick<PlayerRepo, 'findById'>;
-    repo: Pick<GameRepo, 'insertGames'>;
+    repo: Pick<GameRepo, 'insertGames' | 'appGame' | 'saveReasons'>;
     analyse(playerId: string): Promise<void>;
   } | null;
 }
@@ -322,9 +322,12 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       { ...game, id: game.sessionId, event: 'Sparring game' },
       player.displayName,
     );
-    if ((await games.repo.insertGames([gameRow(playerId, record)])) > 0) {
-      await games.analyse(playerId);
-    }
+    if ((await games.repo.insertGames([gameRow(playerId, record)])) === 0) return;
+    // Saved before the analysis, which reads them for the summary and the three things.
+    const reasons = await game.reasons;
+    const id = reasons.length > 0 ? await games.repo.appGame(playerId, game.sessionId) : null;
+    if (id) await games.repo.saveReasons(id, reasons);
+    await games.analyse(playerId);
   };
 
   const playerOf = async (

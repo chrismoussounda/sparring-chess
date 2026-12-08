@@ -24,6 +24,7 @@ import {
   type ErrorCode,
   type GameOver,
   type GameSnapshot,
+  type MoveReason,
   type OpportunityLevel,
   type OpportunityMode,
   type OpportunityView,
@@ -101,7 +102,7 @@ export interface ChanceLog {
   truncate(plies: number): void;
 }
 export type SessionMessage =
-  | { type: 'move'; uci: string; clockMs?: number; ask?: boolean }
+  | { type: 'move'; uci: string; clockMs?: number; ask?: boolean; reason?: string }
   | { type: 'takeback' }
   | { type: 'resign' }
   | { type: 'draw.offer' }
@@ -180,6 +181,8 @@ export interface EndedGame {
   /** False when no device was connected, as when the page plays on offline after a handover. */
   attended: boolean;
   warnings: number;
+  /** The reasons the player gave for their moves, numbered like `moves`, once all are judged. */
+  reasons: Promise<MoveReason[]>;
 }
 
 export interface SessionDeps {
@@ -232,6 +235,8 @@ export class PlaySession {
   /** The ply where the player answered at the target itself; there is nothing left to jump to. */
   private targetAnswered: number | null = null;
   private warnings = 0;
+  /** Why the player said they chose the move they are sending, until it is played. */
+  private reason: string | undefined;
   private guideAsked: { ply: number; kind: GuideKind } | null = null;
   private readonly guideStreaks = new Map<GuideKind, number>();
   private readonly guideSkip: GuideKind[];
@@ -419,7 +424,7 @@ export class PlaySession {
     if (this.over) return this.send({ type: 'error', code: 'game-over' });
     switch (message.type) {
       case 'move':
-        return this.playerMove(message.uci, message.clockMs, message.ask);
+        return this.playerMove(message.uci, message.clockMs, message.ask, message.reason);
       case 'takeback':
         return void this.requestTakeback();
       case 'resign':
@@ -457,13 +462,14 @@ export class PlaySession {
     return clocks;
   }
 
-  private playerMove(uci: string, clockMs?: number, ask?: boolean) {
+  private playerMove(uci: string, clockMs?: number, ask?: boolean, reason?: string) {
     if (this.turn !== this.color) return this.send({ type: 'error', code: 'not-your-turn' });
     if (!this.isLegal(uci)) return this.send({ type: 'error', code: 'invalid-move' });
     if (ask && this.coachSupport > 0) {
       const risk = blunderRisk(this.chess.fen(), uci);
       if (risk && warns(risk, this.coachSupport)) return void this.warn(uci, clockMs, risk);
     }
+    this.reason = reason;
     this.playMove(uci, clockMs);
   }
 
@@ -542,6 +548,8 @@ export class PlaySession {
     if (this.revengeView) this.revengeView.pause = null;
     const fenBefore = this.chess.fen();
     const history = [...this.moves];
+    const reason = side === this.color ? this.reason : undefined;
+    this.reason = undefined;
     this.chess.move(parseUci(uci));
     this.moves.push(uci);
     this.clocksMs.push(this.clocks ? this.clocks[side] : null);
@@ -552,6 +560,7 @@ export class PlaySession {
       byPlayer: side === this.color,
       startFen: this.options.startFen,
       history,
+      ...(reason && { reason }),
     });
     this.turnStartedAt = Date.now();
     this.armFlagTimer();
@@ -619,7 +628,18 @@ export class PlaySession {
       startedAt: this.startedAt,
       attended: this.listener !== null,
       warnings: this.warnings,
+      reasons: this.reasonsOfGame(),
     });
+  }
+
+  private async reasonsOfGame(): Promise<MoveReason[]> {
+    const coach = this.coach;
+    if (!coach) return [];
+    await coach.idle();
+    return coach
+      .movesExplained()
+      .filter((r) => r.ply > this.setupPlies)
+      .map((r) => ({ ...r, ply: r.ply - this.setupPlies }));
   }
 
   /** A scouted player takes their own usual time for the phase, held to what their clock allows. */

@@ -15,6 +15,7 @@ import type {
   LichessAttemptRow,
   LichessTrainingRow,
   MistakeRow,
+  MoveReasonRow,
   PuzzleRow,
   SessionAttemptRow,
   WeaknessPositionRow,
@@ -132,6 +133,7 @@ export function mistakeView(row: MistakeRow): MistakeView {
 export function gameDetail(
   row: GameDetailRow,
   owner: Pick<GameDetail, 'player' | 'playerName' | 'canEdit'>,
+  reasons: readonly MoveReasonRow[] = [],
 ): GameDetail {
   return {
     ...gameView(row),
@@ -139,6 +141,10 @@ export function gameDetail(
     pgn: row.pgn,
     moves: row.analyses.map(moveView),
     mistakes: row.mistakes.map(mistakeView),
+    reasons: reasons.map((r) => ({
+      ...r,
+      verdict: { ...r.verdict, class: r.verdict.class as MoveClass },
+    })),
   };
 }
 

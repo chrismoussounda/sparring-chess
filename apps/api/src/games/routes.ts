@@ -139,11 +139,15 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     const game = params.success ? await games.detail(params.data.id) : null;
     const player = game && (await players.findById(game.playerId));
     if (!game || !player) return reply.code(404).send({ error: 'unknown game' });
-    return gameDetail(game, {
-      player: player.handle,
-      playerName: player.displayName,
-      canEdit: !!(await editorOf(players, request, player.id)),
-    });
+    return gameDetail(
+      game,
+      {
+        player: player.handle,
+        playerName: player.displayName,
+        canEdit: !!(await editorOf(players, request, player.id)),
+      },
+      await games.reasons(game.id),
+    );
   });
 
   app.post(

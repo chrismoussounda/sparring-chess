@@ -3,7 +3,7 @@ import { pickGuideQuestion } from '@sparring/tactics';
 import { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayEngine } from './engine.js';
-import type { Opportunity } from '@sparring/coach';
+import { Coach, CoachBudget, MemoryStore, type Opportunity } from '@sparring/coach';
 import {
   PlaySession,
   type ImitateGoal,
@@ -490,20 +490,38 @@ describe('PlaySession', () => {
         personality: 'human',
         timeControl: { initialMs: 60_000, incrementMs: 1_000 },
         moves: ['d2d4', 'd7d5'],
+        coach: { level: 'mistakes', tone: 'neutral', lang: 'en' },
       },
-      { engine: fakeEngine(['e7e6', 'g8f6', 'b8c6', 'f8e7']), ended },
+      {
+        engine: fakeEngine(['e7e6', 'g8f6', 'b8c6', 'f8e7']),
+        ended,
+        coach: {
+          service: new Coach({
+            model: null,
+            budget: new CoachBudget(new MemoryStore(), { messagesPerPlayer: 9, tokensPerDay: 9 }),
+            cache: new MemoryStore(),
+            models: { fast: 'fast', deep: 'deep' },
+          }),
+          engine: {
+            lines: async (fen) => [
+              { moves: [new Chess(fen).moves({ verbose: true })[0]!.lan], score: { cp: 0 } },
+            ],
+          },
+          subject: 'test',
+        },
+      },
     );
     if (typeof session === 'string') throw new Error(session);
     session.attach(() => {});
-    session.handle({ type: 'move', uci: 'c2c4' });
+    session.handle({ type: 'move', uci: 'c2c4', reason: 'Space' });
     await engineThinks();
     session.handle({ type: 'move', uci: 'g1f3' });
     await engineThinks();
     await vi.advanceTimersByTimeAsync(3_000);
-    session.handle({ type: 'move', uci: 'b1c3' });
+    session.handle({ type: 'move', uci: 'b1c3', reason: 'Undone' });
     await engineThinks();
     session.handle({ type: 'takeback' });
-    session.handle({ type: 'move', uci: 'c1g5' });
+    session.handle({ type: 'move', uci: 'c1g5', reason: 'Pin' });
     await engineThinks();
     session.handle({ type: 'resign' });
 
@@ -525,6 +543,11 @@ describe('PlaySession', () => {
     expect(game.clocksMs[2]).toBe(61_000);
     // The three seconds spent on the undone Nc3 stay spent; its increment goes back.
     expect(game.clocksMs[4]).toBe(59_000);
+    const reasons = await game.reasons;
+    expect(reasons.map((r) => [r.ply, r.text, r.verdict.class])).toEqual([
+      [1, 'Space', expect.any(String)],
+      [5, 'Pin', expect.any(String)],
+    ]);
   });
 
   it('retries once when the engine returns no move, then reports it', async () => {

@@ -185,6 +185,32 @@ describe('GameCoach', () => {
     ]);
   });
 
+  it('judges the reason given for a move, even when only mistakes are coached', async () => {
+    const { coach, messages } = setup('mistakes', blunderScript);
+    coach.moved({
+      fenBefore: knight,
+      startFen: knight,
+      history: [],
+      uci: 'f3e5',
+      ply: 1,
+      byPlayer: true,
+      reason: 'I attack the pawn',
+    });
+    await coach.idle();
+    const done = messages.find((m) => m.type === 'coach.done');
+    expect(done).toMatchObject({ message: { ply: 1, question: 'I attack the pawn' } });
+    expect(coach.movesExplained()).toEqual([
+      {
+        ply: 1,
+        text: 'I attack the pawn',
+        comment: done?.type === 'coach.done' ? done.message.text : '',
+        verdict: { class: 'blunder', best: 'Nd4' },
+      },
+    ]);
+    coach.truncate(0);
+    expect(coach.movesExplained()).toEqual([]);
+  });
+
   it('drops work on moves that were taken back', async () => {
     const { coach, messages } = setup('every', blunderScript);
     coach.moved({

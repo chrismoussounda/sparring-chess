@@ -15,6 +15,7 @@ import type {
   PuzzleRow,
   PuzzleUpdate,
   SummaryRow,
+  MoveReasonRow,
   WeaknessFilter,
 } from '@sparring/db';
 import type {
@@ -43,6 +44,7 @@ function memoryGameRepo() {
   const profiles = new Map<string, unknown>();
   const summaries: (SummaryRow & { playerId: string; gameId: string; lang: string })[] = [];
   const threes: (SummaryRow & { gameId: string; lang: string })[] = [];
+  const reasons: (MoveReasonRow & { gameId: string })[] = [];
   const listRow = (row: (typeof rows)[0]): GameListRow => ({
     ...row,
     mistakeCount: row.mistakes.length,
@@ -215,8 +217,14 @@ function memoryGameRepo() {
         (t) => rows.find((g) => g.id === t.gameId)?.playerId === playerId && t.createdAt >= since,
       ).length;
     },
+    async saveReasons(gameId, list) {
+      reasons.push(...list.map((r) => ({ gameId, ...r })));
+    },
+    async reasons(gameId) {
+      return reasons.filter((r) => r.gameId === gameId).map(({ gameId: _, ...r }) => r);
+    },
   };
-  return { repo, rows, attempts, profiles, summaries, threes };
+  return { repo, rows, attempts, profiles, summaries, threes, reasons };
 }
 
 type MemoryMistake = MistakeRow & { nextDueAt?: Date };
@@ -619,9 +627,17 @@ describe('GET /games', () => {
       },
     ];
     game.mistakes = [mistake(game.id)];
+    const reason = {
+      ply: 1,
+      text: 'Centre',
+      comment: 'e4 takes the centre.',
+      verdict: { class: 'best', best: null },
+    };
+    await games.repo.saveReasons(game.id, [reason]);
 
     const detail = (await app.inject({ url: `/games/${game.id}` })).json<GameDetail>();
     expect(detail).toMatchObject({ player: 'bob', canEdit: false, pgn: SCHOLAR });
+    expect(detail.reasons).toEqual([reason]);
     const owned = await app.inject({ url: `/games/${game.id}`, headers: auth('bob-token') });
     expect(owned.json<GameDetail>().canEdit).toBe(true);
     const other = await app.inject({ url: `/games/${game.id}`, headers: auth('eve-token') });
