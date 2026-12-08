@@ -22,6 +22,7 @@ import type {
   GameDetail,
   GameListItem,
   GameSummaryResponse,
+  ThreeThingsResponse,
   ProfileResponse,
   PuzzleSessionView,
   PuzzleView,
@@ -41,6 +42,7 @@ function memoryGameRepo() {
   const attempts: { playerId: string; mistakeId: string; update: PuzzleUpdate; at: Date }[] = [];
   const profiles = new Map<string, unknown>();
   const summaries: (SummaryRow & { playerId: string; gameId: string; lang: string })[] = [];
+  const threes: (SummaryRow & { gameId: string; lang: string })[] = [];
   const listRow = (row: (typeof rows)[0]): GameListRow => ({
     ...row,
     mistakeCount: row.mistakes.length,
@@ -194,8 +196,27 @@ function memoryGameRepo() {
     async summariesSince(playerId, since) {
       return summaries.filter((s) => s.playerId === playerId && s.createdAt >= since).length;
     },
+    async appGame(playerId, sessionId) {
+      const row = rows.find(
+        (g) => g.playerId === playerId && g.source === 'app' && g.externalId === sessionId,
+      );
+      return row?.id ?? null;
+    },
+    async three(gameId, lang) {
+      return threes.find((t) => t.gameId === gameId && t.lang === lang) ?? null;
+    },
+    async saveThree(gameId, lang, lessons) {
+      const row = { gameId, lang, lessons, createdAt: NOW };
+      threes.push(row);
+      return row;
+    },
+    async threesSince(playerId, since) {
+      return threes.filter(
+        (t) => rows.find((g) => g.id === t.gameId)?.playerId === playerId && t.createdAt >= since,
+      ).length;
+    },
   };
-  return { repo, rows, attempts, profiles, summaries };
+  return { repo, rows, attempts, profiles, summaries, threes };
 }
 
 type MemoryMistake = MistakeRow & { nextDueAt?: Date };
@@ -1282,6 +1303,82 @@ describe('POST /games/:id/summary', () => {
     expect((await ask({ lang: 'de' })).statusCode).toBe(400);
     game.analysisStatus = 'running';
     expect((await ask({ lang: 'en' })).statusCode).toBe(409);
+  });
+});
+
+describe('GET /games/:id/three', () => {
+  const LINE = '3... Nf6 let the queen take on f7: guard f7 first.';
+  const three = (
+    ctx: Awaited<ReturnType<typeof analysedGame>>,
+    query = 'lang=en',
+    id = ctx.game.id,
+    token = 'bob-token',
+  ) => ctx.app.inject({ method: 'GET', url: `/games/${id}/three?${query}`, headers: auth(token) });
+
+  it('waits for the analysis, then links each thing to its lesson and caches the words', async () => {
+    const { model, prompts } = fakeModel([LINE]);
+    const ctx = await analysedGame(model);
+    ctx.game.analysisStatus = 'running';
+    expect((await three(ctx)).json<ThreeThingsResponse>()).toEqual({
+      status: 'pending',
+      gameId: ctx.game.id,
+    });
+
+    ctx.game.analysisStatus = 'done';
+    const first = (await three(ctx)).json<ThreeThingsResponse>();
+    expect(first).toEqual({
+      status: 'ready',
+      gameId: ctx.game.id,
+      three: {
+        lang: 'en',
+        things: [{ ply: 6, text: LINE, link: { kind: 'lesson', id: 'checkmate' } }],
+        source: 'llm',
+        createdAt: NOW.toISOString(),
+      },
+      limited: false,
+    });
+    expect((await three(ctx)).json<ThreeThingsResponse>()).toEqual(first);
+    expect(prompts).toHaveLength(1);
+    expect(ctx.games.threes).toHaveLength(1);
+  });
+
+  it('finds a game played on Sparring by its session id', async () => {
+    const ctx = await analysedGame(null, false);
+    ctx.game.source = 'app';
+    ctx.game.externalId = '0b7e2a4c-1d3f-4a5b-8c6d-7e8f9a0b1c2d';
+    const res = (await three(ctx, 'lang=fr', ctx.game.externalId)).json<ThreeThingsResponse>();
+    expect(res).toMatchObject({ status: 'ready', gameId: ctx.game.id, three: { source: 'facts' } });
+    if (res.status === 'ready')
+      expect(res.three.things[0]!.text).toMatch(/^3\.\.\. Cf6 était une gaffe/);
+  });
+
+  it('writes facts once the daily AI summaries are used, and nothing for a clean game', async () => {
+    const { model, prompts } = fakeModel([LINE]);
+    const ctx = await analysedGame(model);
+    await ctx.app.inject({
+      method: 'POST',
+      url: `/games/${ctx.game.id}/summary`,
+      headers: auth('bob-token'),
+      payload: { lang: 'en' },
+    });
+    const limited = (await three(ctx)).json<ThreeThingsResponse>();
+    expect(limited).toMatchObject({ status: 'ready', limited: true, three: { source: 'facts' } });
+    expect(ctx.games.threes).toHaveLength(0);
+
+    ctx.game.mistakes = [];
+    const clean = (await three(ctx, 'lang=fr')).json<ThreeThingsResponse>();
+    expect(clean).toMatchObject({ status: 'ready', limited: false, three: { things: [] } });
+    expect(prompts).toHaveLength(1);
+  });
+
+  it('answers only the owner, and stops on a failed analysis', async () => {
+    const ctx = await analysedGame(null);
+    expect((await three(ctx, 'lang=en', ctx.game.id, 'nobody')).statusCode).toBe(401);
+    expect((await three(ctx, 'lang=en', ctx.game.id, 'eve-token')).statusCode).toBe(404);
+    expect((await three(ctx, 'lang=en', 'nope')).statusCode).toBe(404);
+    expect((await three(ctx, 'lang=de')).statusCode).toBe(400);
+    ctx.game.analysisStatus = 'failed';
+    expect((await three(ctx)).statusCode).toBe(409);
   });
 });
 

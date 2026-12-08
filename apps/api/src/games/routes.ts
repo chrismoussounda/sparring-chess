@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { PassThrough } from 'node:stream';
-import { factsSummary, type Coach } from '@sparring/coach';
+import {
+  factsSummary,
+  threeFacts,
+  threeMistakes,
+  type Coach,
+  type ThreeSentence,
+} from '@sparring/coach';
 import {
   gameRow,
   type GameRepo,
@@ -33,6 +39,7 @@ import {
   schedulePuzzle,
   splitPgn,
   summaryRequestSchema,
+  threeLink,
   commentRequestSchema,
   uploadGamesSchema,
   weaknessRefSchema,
@@ -46,6 +53,7 @@ import {
   type PuzzleSessionView,
   type PuzzleTheme,
   type SrsCard,
+  type ThreeThingsResponse,
   type UploadGamesResponse,
   type WeaknessResponse,
 } from '@sparring/shared';
@@ -261,6 +269,89 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     if (summary.source === 'facts') return respond(summary.lessons, 'facts', now());
     const saved = await games.saveSummary(player.id, game.id, lang, summary.lessons);
     return respond(saved.lessons, 'llm', saved.createdAt);
+  });
+
+  app.get('/games/:id/three', async (request, reply) => {
+    const params = idSchema.safeParse(request.params);
+    const query = summaryRequestSchema.safeParse(request.query ?? {});
+    if (!query.success) return reply.code(400).send({ error: 'invalid three things request' });
+    const player = await owner(request, reply);
+    if (!player) return;
+    // The play screen knows its game by the session id the server stored it under.
+    const id = params.success
+      ? ((await games.appGame(player.id, params.data.id)) ?? params.data.id)
+      : null;
+    const game = id ? await games.detail(id) : null;
+    if (!game || game.playerId !== player.id) {
+      return reply.code(404).send({ error: 'unknown game' });
+    }
+    if (game.analysisStatus === 'failed') {
+      return reply.code(409).send({ error: 'the analysis failed' });
+    }
+    if (game.analysisStatus !== 'done') {
+      const pending: ThreeThingsResponse = { status: 'pending', gameId: game.id };
+      return pending;
+    }
+
+    const { lang, tone } = query.data;
+    const facts = summaryGame(game);
+    const mistakes = threeMistakes(facts);
+    const respond = (
+      things: readonly ThreeSentence[],
+      source: 'llm' | 'facts',
+      createdAt: Date,
+      limited = false,
+    ): ThreeThingsResponse => ({
+      status: 'ready',
+      gameId: game.id,
+      three: {
+        lang,
+        things: things.map((thing) => ({
+          ...thing,
+          link: threeLink(
+            mistakes.find((m) => m.ply === thing.ply) ?? {
+              ...thing,
+              missedMotifs: [],
+              allowedMotifs: [],
+            },
+          ),
+        })),
+        source,
+        createdAt: createdAt.toISOString(),
+      },
+      limited,
+    });
+    const stored = await games.three(game.id, lang);
+    if (stored && stored.lessons.length === mistakes.length) {
+      const things = mistakes.map((m, i) => ({ ply: m.ply, text: stored.lessons[i]! }));
+      return respond(things, 'llm', stored.createdAt);
+    }
+    if (!coach || mistakes.length === 0) return respond(threeFacts(facts, lang), 'facts', now());
+    const { service, own } = await coachFor(request, coach.service, ownCoach);
+    if (!own) {
+      const since = utcMidnight(now());
+      const used =
+        (await games.summariesSince(player.id, since)) +
+        (await games.threesSince(player.id, since));
+      if (used >= coach.summariesPerDay) {
+        return respond(threeFacts(facts, lang), 'facts', now(), true);
+      }
+    }
+    const rating = game.myColor === 'white' ? game.whiteRating : game.blackRating;
+    const three = await service.threeThings(facts, {
+      lang,
+      tone,
+      subject: `player:${player.id}`,
+      ...(rating && { rating }),
+      ...(game.openingName && { opening: game.openingName }),
+    });
+    if (three.source === 'facts') return respond(three.things, 'facts', now());
+    const saved = await games.saveThree(
+      game.id,
+      lang,
+      three.things.map((t) => t.text),
+    );
+    return respond(three.things, 'llm', saved.createdAt);
   });
 
   app.post('/games/:id/moves/:ply/comment', async (request, reply) => {
