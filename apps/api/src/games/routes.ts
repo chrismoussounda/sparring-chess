@@ -33,6 +33,7 @@ import {
   schedulePuzzle,
   splitPgn,
   summaryRequestSchema,
+  commentRequestSchema,
   uploadGamesSchema,
   weaknessRefSchema,
   type ChancesResponse,
@@ -264,7 +265,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
 
   app.post('/games/:id/moves/:ply/comment', async (request, reply) => {
     const params = moveSchema.safeParse(request.params);
-    const body = summaryRequestSchema.safeParse(request.body ?? {});
+    const body = commentRequestSchema.safeParse(request.body ?? {});
     if (!body.success) return reply.code(400).send({ error: 'invalid comment request' });
     const player = await owner(request, reply);
     if (!player) return;

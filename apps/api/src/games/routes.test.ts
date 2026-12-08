@@ -1156,15 +1156,17 @@ describe('lichess puzzles', () => {
 
 function fakeModel(answers: string[], refused = false) {
   const prompts: string[] = [];
+  const systems: string[] = [];
   const model: CoachModel = {
     async complete(request, onText) {
       prompts.push(request.prompt);
+      systems.push(request.system);
       const text = answers.shift() ?? '';
       onText?.(text);
       return { text, inputTokens: 100, outputTokens: 20, refused };
     },
   };
-  return { model, prompts };
+  return { model, prompts, systems };
 }
 
 async function analysedGame(
@@ -1318,12 +1320,12 @@ describe('POST /games/:id/moves/:ply/comment', () => {
         ]),
       },
     ];
-    const comment = (ply: number, token = 'bob-token') =>
+    const comment = (ply: number, token = 'bob-token', simple?: boolean) =>
       ctx.app.inject({
         method: 'POST',
         url: `/games/${ctx.game.id}/moves/${ply}/comment`,
         headers: auth(token),
-        payload: { lang: 'en' },
+        payload: { lang: 'en', ...(simple && { simple }) },
       });
     return { ...ctx, comment };
   }
@@ -1378,6 +1380,13 @@ describe('POST /games/:id/moves/:ply/comment', () => {
     ]);
     expect(prompts[0]).toContain('Nf6');
     expect(prompts).toHaveLength(1);
+  });
+
+  it('explains in simple words when the player asks for them', async () => {
+    const { model, systems } = fakeModel(['']);
+    const { comment } = await commented(model);
+    await comment(6, 'bob-token', true);
+    expect(systems[0]).toContain('The player is a beginner');
   });
 
   it('streams a plain comment when the steps do not hold', async () => {
