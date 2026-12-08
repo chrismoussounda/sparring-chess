@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { adaptiveLevelSchema } from '../adaptive.js';
+import { guideKindSchema, guideQuestionSchema } from '../coach/guide.js';
 import { suggestionSchema } from '../coach/human.js';
 import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
 import { MOVE_CLASSES } from '../eval/classify.js';
@@ -25,6 +26,8 @@ export const coachSettingsSchema = z.object({
   lang: z.enum(SUPPORTED_LANGUAGES),
   /** Everyday words and shorter answers, for beginners. */
   simple: z.boolean().optional(),
+  /** Guided questions before some of the player's moves. */
+  guide: z.boolean().optional(),
 });
 export type CoachSettings = z.infer<typeof coachSettingsSchema>;
 export const COACH_OFF: CoachSettings = { level: 'off', tone: 'encouraging', lang: 'en' };
@@ -83,6 +86,13 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('draw.offer') }),
   z.object({ type: z.literal('revenge.help') }),
   z.object({ type: z.literal('coach.settings'), coach: coachSettingsSchema }),
+  /** The player's answer to a guided question, judged on the device. */
+  z.object({
+    type: z.literal('guide.answer'),
+    ply: z.number().int().nonnegative(),
+    kind: guideKindSchema,
+    correct: z.boolean(),
+  }),
   z.object({
     type: z.literal('coach.ask'),
     id: z.string().min(1).max(32),
@@ -281,6 +291,12 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('game.started'), game: gameSnapshotSchema }),
   z.object({ type: z.literal('move.ack'), uci, clocks: clocksSchema }),
   z.object({ type: z.literal('move.warning'), warning: moveWarningSchema }),
+  /** Asked before the player's move at `ply` (the number of moves played so far). */
+  z.object({
+    type: z.literal('guide.question'),
+    ply: z.number().int().nonnegative(),
+    question: guideQuestionSchema,
+  }),
   z.object({
     type: z.literal('engine.move'),
     uci,
