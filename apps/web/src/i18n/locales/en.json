@@ -379,6 +379,8 @@
     "tone": "Tone",
     "simple": "Simple words",
     "simpleHint": "Everyday words and short answers, without chess jargon.",
+    "guide": "Guided questions",
+    "guideHint": "Now and then the coach asks what you see before you move.",
     "levels": {
       "off": "Off",
       "mistakes": "Mistakes only",
@@ -1308,6 +1310,34 @@
     "setting": "Warn me before a blunder",
     "settingHint": "The warnings come less often as you make fewer blunders.",
     "failed": "Could not save. Try again."
+  },
+  "guide": {
+    "title": "Coach's question",
+    "questions": {
+      "attacked": "Which of your pieces are attacked? Tap them on the board.",
+      "free": "Can you take a piece for free? Tap it on the board.",
+      "king": "Is your king safe?",
+      "threat": "What does your opponent want to play next?"
+    },
+    "done": "Done",
+    "nothing": {
+      "attacked": "Nothing is attacked",
+      "free": "Nothing to take"
+    },
+    "safe": "Safe",
+    "danger": "In danger",
+    "skip": "Skip",
+    "right": "Well seen!",
+    "answers": {
+      "attackedNone": "None of your pieces is attacked right now.",
+      "attacked": "Your opponent attacks your pieces on {{squares}}.",
+      "freeNone": "Nothing can be taken for free here.",
+      "free": "You can take the piece on {{squares}} for free.",
+      "safe": "Your king is safe for now.",
+      "danger": "Your king is in danger: deal with that first.",
+      "threat": "Your opponent wants to play {{move}}."
+    },
+    "yourMove": "Now play your move."
   },
   "scout": {
     "title": "Scout a player",

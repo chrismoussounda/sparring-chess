@@ -69,6 +69,15 @@ export function useEngineGame() {
       dismissWarning() {
         dispatch({ type: 'warning.dismiss' });
       },
+      answerGuide(correct: boolean) {
+        const { guide } = stateRef.current;
+        if (!guide || guide.answered !== null) return;
+        dispatch({ type: 'guide.answer', correct });
+        send({ type: 'guide.answer', ply: guide.ply, kind: guide.question.kind, correct });
+      },
+      skipGuide() {
+        dispatch({ type: 'guide.skip' });
+      },
       takeback() {
         dispatch({ type: 'takeback' });
         send({ type: 'takeback' });

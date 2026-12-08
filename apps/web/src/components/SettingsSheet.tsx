@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { Sheet } from './Sheet.js';
 import { APP_THEMES, appTheme } from '../appearance.js';
 import { ANIMATION_SPEEDS, animationSpeed, COORDINATES, coordinates } from '../boardOptions.js';
-import { simpleWords } from '../coach/settings.js';
+import { guidedQuestions, simpleWords } from '../coach/settings.js';
 import { setCoachSupport, setPlayerLevel } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { useIsNewPlayer, usePlayer } from '../players/usePlayer.js';
@@ -276,6 +276,12 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           hint={t('coach.simpleHint')}
           checked={simpleWords(prefs, isNew)}
           onChange={(on) => setPrefs({ coachSimple: on ? 'on' : 'off' })}
+        />
+        <Switch
+          label={t('coach.guide')}
+          hint={t('coach.guideHint')}
+          checked={guidedQuestions(prefs, isNew)}
+          onChange={(on) => setPrefs({ coachGuide: on ? 'on' : 'off' })}
         />
         <WarningSwitch />
       </Section>

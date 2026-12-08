@@ -1,4 +1,4 @@
-import type { GameSnapshot, ServerMessage } from '@sparring/shared';
+import type { GameSnapshot, GuideQuestion, ServerMessage } from '@sparring/shared';
 import { START_FEN } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
 import { clockTime, engineGameReducer, hasPlayerMove, initialEngineGame } from './engineGame.js';
@@ -147,6 +147,27 @@ describe('beginner coach warnings', () => {
     const other = warned({ type: 'move.warning', warning: { ...warning, uci: 'g1f3' } });
     expect(other.moves.at(-1)).toBe('d1g4');
     expect(other.warning).toBeNull();
+  });
+});
+
+describe('guided questions', () => {
+  const question: GuideQuestion = { kind: 'free', answer: ['g5'] };
+  const atPly = (ply: number) =>
+    engineGameReducer(
+      { ...started, moves: ['e2e4', 'e7e5', 'g1f3', 'd8g5'] },
+      { type: 'server', message: { type: 'guide.question', ply, question }, at: 0 },
+    );
+
+  it('keeps the question for the position on the board until the player moves', () => {
+    expect(atPly(3).guide).toBeNull();
+    const asked = atPly(4);
+    expect(asked.guide).toEqual({ ply: 4, question, answered: null });
+    const answered = engineGameReducer(asked, { type: 'guide.answer', correct: false });
+    expect(answered.guide?.answered).toBe(false);
+    expect(engineGameReducer(answered, { type: 'guide.answer', correct: true }).guide).toEqual(
+      answered.guide,
+    );
+    expect(engineGameReducer(answered, { type: 'move', uci: 'f3g5', at: 0 }).guide).toBeNull();
   });
 });
 

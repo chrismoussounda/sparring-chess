@@ -379,6 +379,8 @@
     "tone": "Ton",
     "simple": "Mots simples",
     "simpleHint": "Des mots de tous les jours et des réponses courtes, sans jargon d’échecs.",
+    "guide": "Questions guidées",
+    "guideHint": "De temps en temps, le coach te demande ce que tu vois avant ton coup.",
     "levels": {
       "off": "Désactivé",
       "mistakes": "Erreurs seulement",
@@ -1308,6 +1310,34 @@
     "setting": "Me prévenir avant une gaffe",
     "settingHint": "Les alertes se font plus rares quand tu fais moins de gaffes.",
     "failed": "Impossible d’enregistrer. Réessaie."
+  },
+  "guide": {
+    "title": "La question du coach",
+    "questions": {
+      "attacked": "Quelles pièces à toi sont attaquées ? Touche-les sur l’échiquier.",
+      "free": "Peux-tu prendre une pièce gratuitement ? Touche-la sur l’échiquier.",
+      "king": "Ton roi est-il en sécurité ?",
+      "threat": "Que veut jouer ton adversaire ensuite ?"
+    },
+    "done": "Valider",
+    "nothing": {
+      "attacked": "Rien n’est attaqué",
+      "free": "Rien à prendre"
+    },
+    "safe": "En sécurité",
+    "danger": "En danger",
+    "skip": "Passer",
+    "right": "Bien vu !",
+    "answers": {
+      "attackedNone": "Aucune de tes pièces n’est attaquée pour l’instant.",
+      "attacked": "Ton adversaire attaque tes pièces en {{squares}}.",
+      "freeNone": "Rien ne se prend gratuitement ici.",
+      "free": "Tu peux prendre gratuitement la pièce en {{squares}}.",
+      "safe": "Ton roi est en sécurité pour l’instant.",
+      "danger": "Ton roi est en danger : occupe-toi de lui d’abord.",
+      "threat": "Ton adversaire veut jouer {{move}}."
+    },
+    "yourMove": "À toi de jouer maintenant."
   },
   "scout": {
     "title": "Étudier un joueur",

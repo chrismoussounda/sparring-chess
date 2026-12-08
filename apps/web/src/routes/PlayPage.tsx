@@ -3,6 +3,7 @@ import {
   gameStatus,
   isValidFen,
   resultOf,
+  type GuideQuestion,
   type Side,
   type ThinkingSource,
 } from '@sparring/shared';
@@ -23,6 +24,7 @@ import { PromotionDialog, type PromotionPiece } from '../components/board/Promot
 import { EvalBar } from '../components/EvalBar.js';
 import { GameOverLine } from '../components/GameOverLine.js';
 import { GameSummary } from '../components/GameSummary.js';
+import { GuidePanel } from '../components/GuidePanel.js';
 import { HintPanel } from '../components/HintPanel.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
@@ -37,6 +39,7 @@ import { Sheet } from '../components/Sheet.js';
 import { Switch } from '../components/controls/Toggle.js';
 import { button, dangerButton, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
+import { guideShapes, isRight, pointsAtSquares } from '../play/guide.js';
 import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
@@ -114,6 +117,10 @@ export function PlayPage() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [held, setHeld] = useState<{ fen: string; uci: string } | null>(null);
+  const [guidePicks, setGuidePicks] = useState<{
+    question: GuideQuestion | null;
+    squares: string[];
+  }>({ question: null, squares: [] });
   const [hintCounter, setHintCounter] = useState(initialHints);
   const [routine, setRoutine] = useState<(RoutineStart & { source: ThinkingSource }) | null>(null);
   const prefs = usePrefs();
@@ -221,6 +228,17 @@ export function PlayPage() {
     else setPromotion({ from, to });
   };
   const checking = held && canMove && held.fen === derived.fen ? held : null;
+  const guide =
+    state.guide && canMove && !checking && !state.warning && state.guide.ply === state.moves.length
+      ? state.guide
+      : null;
+  const picking = !!guide && guide.answered === null && pointsAtSquares(guide.question);
+  const picks = guide && guidePicks.question === guide.question ? guidePicks.squares : [];
+  const tapSquare = (square: string) => {
+    if (!guide) return;
+    const squares = picks.includes(square) ? picks.filter((s) => s !== square) : [...picks, square];
+    setGuidePicks({ question: guide.question, squares });
+  };
 
   const shapes: DrawShape[] = checking
     ? [
@@ -230,13 +248,15 @@ export function PlayPage() {
           brush: 'blue',
         },
       ]
-    : !hint
-      ? []
-      : hints.level >= 3
-        ? [{ orig: hint.from, dest: hint.to, brush: 'paleGreen' }]
-        : hints.level >= 2
-          ? [{ orig: hint.from, brush: 'yellow' }]
-          : [];
+    : guide
+      ? guideShapes(derived.fen, guide, picks)
+      : !hint
+        ? []
+        : hints.level >= 3
+          ? [{ orig: hint.from, dest: hint.to, brush: 'paleGreen' }]
+          : hints.level >= 2
+            ? [{ orig: hint.from, brush: 'yellow' }]
+            : [];
   const topScore = analysis?.lines[0]?.score;
   const evalScore = topScore ? whiteScore(topScore, derived.shownTurn) : null;
   const shownResult = resultOf(gameStatus(new Chess(derived.fen)));
@@ -330,12 +350,13 @@ export function PlayPage() {
                   fen={derived.fen}
                   orientation={orientation}
                   turn={derived.shownTurn}
-                  movable={canMove && !checking ? color : undefined}
+                  movable={canMove && !checking && !picking ? color : undefined}
                   dests={derived.dests}
                   lastMove={derived.lastMove}
                   check={derived.inCheck}
                   shapes={shapes}
                   onMove={play}
+                  onSelect={picking ? tapSquare : undefined}
                   voiceCommands={voiceCommands}
                   handsFree={!over}
                   player={color}
@@ -414,6 +435,15 @@ export function PlayPage() {
                 warning={state.warning}
                 onPlay={() => actions.move(state.warning!.uci)}
                 onBack={actions.dismissWarning}
+              />
+            )}
+            {guide && (
+              <GuidePanel
+                key={guide.ply}
+                guide={guide}
+                picks={picks}
+                onAnswer={(reply) => actions.answerGuide(isRight(guide.question, reply))}
+                onSkip={actions.skipGuide}
               />
             )}
             {cue && (

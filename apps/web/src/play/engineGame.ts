@@ -8,6 +8,7 @@ import {
   type ErrorCode,
   type GameOver,
   type GameSnapshot,
+  type GuideQuestion,
   type OpportunityView,
   type RevengeView,
   type ServerMessage,
@@ -49,6 +50,14 @@ export interface EngineGameState {
   asked: { uci: string; clocks: Clocks; clocksAt: number } | null;
   /** The coach held the move back: the player plays it anyway or takes it back. */
   warning: MoveWarning | null;
+  /** A guided question before the player's move at `ply`, until they move. */
+  guide: GuideAsk | null;
+}
+
+export interface GuideAsk {
+  ply: number;
+  question: GuideQuestion;
+  answered: boolean | null;
 }
 
 export type EngineGameAction =
@@ -58,6 +67,8 @@ export type EngineGameAction =
   | { type: 'starting' }
   | { type: 'move'; uci: string; at: number; ask?: boolean }
   | { type: 'warning.dismiss' }
+  | { type: 'guide.answer'; correct: boolean }
+  | { type: 'guide.skip' }
   | { type: 'takeback' }
   | { type: 'draw.offer' }
   | { type: 'view'; ply: number | null }
@@ -88,6 +99,7 @@ export const initialEngineGame: EngineGameState = {
   unreachable: false,
   asked: null,
   warning: null,
+  guide: null,
 };
 
 const noRevenge: RevengeView = { target: null, pause: null, result: null, left: null };
@@ -160,6 +172,7 @@ function serverReducer(
         adaptive: null,
         asked: null,
         warning: null,
+        guide: null,
       };
     }
     case 'move.ack':
@@ -195,12 +208,16 @@ function serverReducer(
         clocksAt: at,
         takebackPending: false,
         viewPly: null,
+        guide: null,
         revenge: takenBack(state.revenge, message.moves.length),
         ...pruneCoach(state, message.moves.length),
         opportunities: state.opportunities
           .filter((o) => o.ply <= message.moves.length)
           .map((o) => (o.ply === message.moves.length ? { ...o, taken: null } : o)),
       };
+    case 'guide.question':
+      if (message.ply !== state.moves.length || state.over) return state;
+      return { ...state, guide: { ply: message.ply, question: message.question, answered: null } };
     case 'opportunity.offered':
       return { ...state, opportunities: [...state.opportunities, message.opportunity] };
     case 'opportunity.result':
@@ -222,6 +239,7 @@ function serverReducer(
         takebackPending: false,
         asked: null,
         warning: null,
+        guide: null,
       };
     case 'error':
       return {
@@ -310,10 +328,17 @@ export function engineGameReducer(
         revenge: unpause(state.revenge),
         asked: action.ask ? { uci: action.uci, clocks, clocksAt: state.clocksAt } : null,
         warning: null,
+        guide: null,
       };
     }
     case 'warning.dismiss':
       return { ...state, warning: null };
+    case 'guide.answer':
+      return state.guide && state.guide.answered === null
+        ? { ...state, guide: { ...state.guide, answered: action.correct } }
+        : state;
+    case 'guide.skip':
+      return { ...state, guide: null };
     case 'takeback':
       return { ...state, takebackPending: true, warning: null };
     case 'draw.offer':
