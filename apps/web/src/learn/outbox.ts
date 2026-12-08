@@ -17,15 +17,30 @@ interface Queue {
 
 const EMPTY: Queue = { lessons: [], vision: [] };
 
+const lessonItem = learnSyncSchema.shape.lessons.unwrap().element;
+const visionItem = learnSyncSchema.shape.vision.unwrap().element;
+
+/** One item that no longer reads (an older app version, a damaged write) drops alone. */
 function readQueue(handle: string): Queue {
+  let stored: unknown;
   try {
-    const parsed = learnSyncSchema.safeParse(
-      JSON.parse(readStorage(learnOutboxKey(handle)) ?? '{}'),
-    );
-    return parsed.success ? parsed.data : EMPTY;
+    stored = JSON.parse(readStorage(learnOutboxKey(handle)) ?? '{}');
   } catch {
     return EMPTY;
   }
+  const raw = (stored ?? {}) as { lessons?: unknown; vision?: unknown };
+  return { lessons: valid(raw.lessons, lessonItem), vision: valid(raw.vision, visionItem) };
+}
+
+function valid<T>(
+  list: unknown,
+  schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } },
+): T[] {
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((item) => {
+    const parsed = schema.safeParse(item);
+    return parsed.success ? [parsed.data] : [];
+  });
 }
 
 function writeQueue(handle: string, queue: Queue) {

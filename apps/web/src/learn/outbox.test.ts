@@ -108,6 +108,16 @@ describe('learn outbox', () => {
     expect(new Set(ids[0]).size).toBe(2);
   });
 
+  it('drops only the runs that no longer read', () => {
+    localStorage.setItem(
+      learnOutboxKey('ana'),
+      JSON.stringify({ lessons: [lessonRun, { id: 'check' }], vision: [visionPlay] }),
+    );
+    expect(pendingLearn('ana')).toBe(2);
+    localStorage.setItem(learnOutboxKey('ana'), '{broken');
+    expect(pendingLearn('ana')).toBe(0);
+  });
+
   it('sends nothing without a player', async () => {
     queueLessonAttempt('ana', lessonRun);
     setDevice(null);
