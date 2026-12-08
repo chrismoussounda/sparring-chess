@@ -942,11 +942,14 @@ export class PlaySession {
     if (target === null || this.coachSupport === 0 || !this.engine.line) return this.takeback();
     if (this.takingBack) return;
     this.takingBack = true;
+    const uci = this.moves[target];
     const explain = await this.explainBlunder(target).catch(() => null);
     this.takingBack = false;
     if (this.over) return;
-    if (explain && this.takebackTarget() === explain.ply && this.moves[explain.ply] === explain.uci)
-      this.send({ type: 'blunder.explain', explain });
+    // A move played while the engine looked would be undone in place of the one asked for.
+    if (this.takebackTarget() !== target || this.moves[target] !== uci)
+      return this.send({ type: 'error', code: 'invalid-move' });
+    if (explain) this.send({ type: 'blunder.explain', explain });
     this.takeback();
   }
 

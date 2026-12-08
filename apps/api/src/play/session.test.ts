@@ -1119,6 +1119,37 @@ describe('explained takeback', () => {
     ]);
   });
 
+  it('undoes nothing when the player moved again while the engine looked', async () => {
+    const engine = fakeEngine(['e7e5', 'b8c6']);
+    vi.mocked(engine.evaluate).mockResolvedValue(0);
+    let answer: (line: { score: { cp: number }; pv: string[] }) => void = () => {};
+    engine.line = vi.fn(() => new Promise((r) => (answer = r)));
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'white',
+        rating: 1500,
+        personality: 'human',
+        timeControl: null,
+        moves: ['e2e4', 'd7d5'],
+      },
+      { engine, coachSupport: 3 },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    const messages: ServerMessage[] = [];
+    session.attach((m) => messages.push(m));
+    session.handle({ type: 'move', uci: 'd1g4' });
+    await engineThinks();
+    session.handle({ type: 'takeback' });
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await engineThinks();
+    messages.length = 0;
+    answer({ score: { cp: 900 }, pv: ['c8g4', 'g1f3'] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages).toEqual([{ type: 'error', code: 'invalid-move' }]);
+    expect(session.snapshot().moves).toEqual(['e2e4', 'd7d5', 'd1g4', 'e7e5', 'g1f3', 'b8c6']);
+  });
+
   it('undoes a move that did not lose at once', async () => {
     const { messages } = await blundered(3, { cp: 0 });
     expect(messages.map((m) => m.type)).toEqual(['takeback.done']);
