@@ -78,6 +78,9 @@ export function useEngineGame() {
       skipGuide() {
         dispatch({ type: 'guide.skip' });
       },
+      endExplain() {
+        dispatch({ type: 'explain.done' });
+      },
       takeback() {
         dispatch({ type: 'takeback' });
         send({ type: 'takeback' });

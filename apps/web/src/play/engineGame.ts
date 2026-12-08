@@ -1,6 +1,7 @@
 import {
   sideOf,
   type AdaptiveView,
+  type BlunderExplain,
   type Clocks,
   type CoachMessage,
   type MoveReview,
@@ -52,6 +53,13 @@ export interface EngineGameState {
   warning: MoveWarning | null;
   /** A guided question before the player's move at `ply`, until they move. */
   guide: GuideAsk | null;
+  /** Why the blunder being taken back lost, replayed on the board before the undo shows. */
+  explain: ExplainView | null;
+}
+
+export interface ExplainView extends BlunderExplain {
+  /** The moves before the blunder. */
+  before: string[];
 }
 
 export interface GuideAsk {
@@ -69,6 +77,7 @@ export type EngineGameAction =
   | { type: 'warning.dismiss' }
   | { type: 'guide.answer'; correct: boolean }
   | { type: 'guide.skip' }
+  | { type: 'explain.done' }
   | { type: 'takeback' }
   | { type: 'draw.offer' }
   | { type: 'view'; ply: number | null }
@@ -100,6 +109,7 @@ export const initialEngineGame: EngineGameState = {
   asked: null,
   warning: null,
   guide: null,
+  explain: null,
 };
 
 const noRevenge: RevengeView = { target: null, pause: null, result: null, left: null };
@@ -173,6 +183,7 @@ function serverReducer(
         asked: null,
         warning: null,
         guide: null,
+        explain: null,
       };
     }
     case 'move.ack':
@@ -215,6 +226,11 @@ function serverReducer(
           .filter((o) => o.ply <= message.moves.length)
           .map((o) => (o.ply === message.moves.length ? { ...o, taken: null } : o)),
       };
+    case 'blunder.explain':
+      return {
+        ...state,
+        explain: { ...message.explain, before: state.moves.slice(0, message.explain.ply) },
+      };
     case 'guide.question':
       if (message.ply !== state.moves.length || state.over) return state;
       return { ...state, guide: { ply: message.ply, question: message.question, answered: null } };
@@ -240,6 +256,7 @@ function serverReducer(
         asked: null,
         warning: null,
         guide: null,
+        explain: null,
       };
     case 'error':
       return {
@@ -329,6 +346,7 @@ export function engineGameReducer(
         asked: action.ask ? { uci: action.uci, clocks, clocksAt: state.clocksAt } : null,
         warning: null,
         guide: null,
+        explain: null,
       };
     }
     case 'warning.dismiss':
@@ -339,6 +357,8 @@ export function engineGameReducer(
         : state;
     case 'guide.skip':
       return { ...state, guide: null };
+    case 'explain.done':
+      return { ...state, explain: null };
     case 'takeback':
       return { ...state, takebackPending: true, warning: null };
     case 'draw.offer':

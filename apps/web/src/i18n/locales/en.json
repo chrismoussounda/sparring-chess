@@ -1339,6 +1339,21 @@
     },
     "yourMove": "Now play your move."
   },
+  "blunderExplain": {
+    "title": "Why that move lost",
+    "wins": {
+      "mate": "After {{move}}, {{reply}} leads to mate.",
+      "q": "After {{move}}, {{reply}} wins your queen.",
+      "r": "After {{move}}, {{reply}} wins your rook.",
+      "b": "After {{move}}, {{reply}} wins your bishop.",
+      "n": "After {{move}}, {{reply}} wins your knight.",
+      "p": "After {{move}}, {{reply}} wins a pawn.",
+      "material": "After {{move}}, {{reply}} wins material.",
+      "none": "After {{move}}, {{reply}} leaves you much worse off."
+    },
+    "watch": "Watch the line, then the move is taken back.",
+    "back": "Back now"
+  },
   "scout": {
     "title": "Scout a player",
     "intro": "Read an opponent’s recent games before you meet them: their openings, their habits, their clock. Then play a bot that plays like them.",

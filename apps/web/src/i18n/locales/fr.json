@@ -1339,6 +1339,21 @@
     },
     "yourMove": "À toi de jouer maintenant."
   },
+  "blunderExplain": {
+    "title": "Pourquoi ce coup perdait",
+    "wins": {
+      "mate": "Après {{move}}, {{reply}} mène au mat.",
+      "q": "Après {{move}}, {{reply}} gagne ta dame.",
+      "r": "Après {{move}}, {{reply}} gagne ta tour.",
+      "b": "Après {{move}}, {{reply}} gagne ton fou.",
+      "n": "Après {{move}}, {{reply}} gagne ton cavalier.",
+      "p": "Après {{move}}, {{reply}} gagne un pion.",
+      "material": "Après {{move}}, {{reply}} gagne du matériel.",
+      "none": "Après {{move}}, {{reply}} te laisse en bien moins bonne position."
+    },
+    "watch": "Regarde la suite, puis le coup est repris.",
+    "back": "Revenir maintenant"
+  },
   "scout": {
     "title": "Étudier un joueur",
     "intro": "Lis les dernières parties d’un adversaire avant de l’affronter : ses ouvertures, ses habitudes, sa gestion du temps. Puis joue contre un bot qui joue comme lui.",

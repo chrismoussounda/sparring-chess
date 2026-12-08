@@ -22,6 +22,7 @@ import { ChanceTracker } from '../components/ChanceTracker.js';
 import { CoachPanel } from '../components/CoachPanel.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
+import { ExplainPanel } from '../components/ExplainPanel.js';
 import { GameOverLine } from '../components/GameOverLine.js';
 import { GameSummary } from '../components/GameSummary.js';
 import { GuidePanel } from '../components/GuidePanel.js';
@@ -39,6 +40,7 @@ import { Sheet } from '../components/Sheet.js';
 import { Switch } from '../components/controls/Toggle.js';
 import { button, dangerButton, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
+import { explainLine, useExplainReplay } from '../play/explain.js';
 import { guideShapes, isRight, pointsAtSquares } from '../play/guide.js';
 import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
@@ -156,6 +158,16 @@ export function PlayPage() {
         : null,
     [hinting, analysis, derived],
   );
+  const startFen = game?.startFen;
+  const explained = useMemo(
+    () => (state.explain && startFen ? explainLine(startFen, state.explain) : null),
+    [state.explain, startFen],
+  );
+  const explainStep = useExplainReplay(
+    state.explain,
+    explained?.frames.length ?? 0,
+    actions.endExplain,
+  );
   const start = (next: NewGameSettings) => {
     saveSettings(settingsToSave(next, loadSettings(), playedFrom));
     setSettings(next);
@@ -240,23 +252,26 @@ export function PlayPage() {
     setGuidePicks({ question: guide.question, squares });
   };
 
-  const shapes: DrawShape[] = checking
-    ? [
-        {
-          orig: checking.uci.slice(0, 2) as Key,
-          dest: checking.uci.slice(2, 4) as Key,
-          brush: 'blue',
-        },
-      ]
-    : guide
-      ? guideShapes(derived.fen, guide, picks)
-      : !hint
-        ? []
-        : hints.level >= 3
-          ? [{ orig: hint.from, dest: hint.to, brush: 'paleGreen' }]
-          : hints.level >= 2
-            ? [{ orig: hint.from, brush: 'yellow' }]
-            : [];
+  const frame = explained?.frames[explainStep] ?? null;
+  const shapes: DrawShape[] = frame
+    ? []
+    : checking
+      ? [
+          {
+            orig: checking.uci.slice(0, 2) as Key,
+            dest: checking.uci.slice(2, 4) as Key,
+            brush: 'blue',
+          },
+        ]
+      : guide
+        ? guideShapes(derived.fen, guide, picks)
+        : !hint
+          ? []
+          : hints.level >= 3
+            ? [{ orig: hint.from, dest: hint.to, brush: 'paleGreen' }]
+            : hints.level >= 2
+              ? [{ orig: hint.from, brush: 'yellow' }]
+              : [];
   const topScore = analysis?.lines[0]?.score;
   const evalScore = topScore ? whiteScore(topScore, derived.shownTurn) : null;
   const shownResult = resultOf(gameStatus(new Chess(derived.fen)));
@@ -347,13 +362,13 @@ export function PlayPage() {
               )}
               <div className="relative min-w-0 flex-1">
                 <Board
-                  fen={derived.fen}
+                  fen={frame?.fen ?? derived.fen}
                   orientation={orientation}
                   turn={derived.shownTurn}
-                  movable={canMove && !checking && !picking ? color : undefined}
+                  movable={canMove && !checking && !picking && !frame ? color : undefined}
                   dests={derived.dests}
-                  lastMove={derived.lastMove}
-                  check={derived.inCheck}
+                  lastMove={frame?.lastMove ?? derived.lastMove}
+                  check={frame ? frame.check : derived.inCheck}
                   shapes={shapes}
                   onMove={play}
                   onSelect={picking ? tapSquare : undefined}
@@ -435,6 +450,14 @@ export function PlayPage() {
                 warning={state.warning}
                 onPlay={() => actions.move(state.warning!.uci)}
                 onBack={actions.dismissWarning}
+              />
+            )}
+            {explained && state.explain && (
+              <ExplainPanel
+                move={explained.move}
+                reply={explained.reply}
+                wins={state.explain.wins}
+                onBack={actions.endExplain}
               />
             )}
             {guide && (

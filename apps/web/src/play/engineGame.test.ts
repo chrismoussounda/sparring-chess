@@ -171,6 +171,26 @@ describe('guided questions', () => {
   });
 });
 
+describe('blunder explanation', () => {
+  const explain = { ply: 2, uci: 'd1g4', line: ['c8g4'], wins: 'q' as const };
+  const explained = engineGameReducer(
+    { ...started, moves: ['e2e4', 'd7d5', 'd1g4', 'e7e5'] },
+    { type: 'server', message: { type: 'blunder.explain', explain }, at: 0 },
+  );
+
+  it('keeps the moves before the blunder through the takeback', () => {
+    expect(explained.explain).toEqual({ ...explain, before: ['e2e4', 'd7d5'] });
+    const undone = engineGameReducer(explained, {
+      type: 'server',
+      message: { type: 'takeback.done', moves: ['e2e4', 'd7d5'], clocks: null },
+      at: 0,
+    });
+    expect(undone.explain).toEqual(explained.explain);
+    expect(engineGameReducer(undone, { type: 'explain.done' }).explain).toBeNull();
+    expect(engineGameReducer(undone, { type: 'move', uci: 'g1f3', at: 0 }).explain).toBeNull();
+  });
+});
+
 describe('clockTime', () => {
   it('counts down only the running clock', () => {
     const clocks = { white: 10_000, black: 5_000, running: 'white' as const };
