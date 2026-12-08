@@ -95,6 +95,10 @@ export interface SummaryRow {
   createdAt: Date;
 }
 
+export interface ThreeRow extends SummaryRow {
+  source: 'llm' | 'facts';
+}
+
 export interface SessionAttemptRow {
   puzzleId: string;
   gameId: string;
@@ -173,8 +177,14 @@ export interface GameRepo {
   summariesSince(playerId: string, since: Date): Promise<number>;
   /** The id of the player's game the play session `sessionId` stored. */
   appGame(playerId: string, sessionId: string): Promise<string | null>;
-  three(gameId: string, lang: string): Promise<SummaryRow | null>;
-  saveThree(gameId: string, lang: string, texts: string[]): Promise<SummaryRow>;
+  three(gameId: string, lang: string): Promise<ThreeRow | null>;
+  /** A facts entry marks a model call that gave nothing usable: it counts toward the limit. */
+  saveThree(
+    gameId: string,
+    lang: string,
+    texts: string[],
+    source?: 'llm' | 'facts',
+  ): Promise<ThreeRow>;
   threesSince(playerId: string, since: Date): Promise<number>;
   saveReasons(gameId: string, reasons: readonly MoveReasonRow[]): Promise<void>;
   reasons(gameId: string): Promise<MoveReasonRow[]>;
@@ -550,18 +560,26 @@ export function gameRepo(db: Db): GameRepo {
         .from(games)
         .where(eq(games.id, gameId));
       const stored = row?.three?.[lang];
-      return stored ? { lessons: stored.texts, createdAt: new Date(stored.at) } : null;
+      return stored
+        ? {
+            lessons: stored.texts,
+            createdAt: new Date(stored.at),
+            source: stored.source ?? 'llm',
+          }
+        : null;
     },
-    async saveThree(gameId, lang, texts) {
+    async saveThree(gameId, lang, texts, source = 'llm') {
       const createdAt = new Date();
-      const entry = { [lang]: { texts, at: createdAt.toISOString() } };
+      const entry = {
+        [lang]: { texts, at: createdAt.toISOString(), ...(source === 'facts' && { source }) },
+      };
       await db
         .update(games)
         .set({
           threeThings: sql`coalesce(${games.threeThings}, '{}'::jsonb) || ${JSON.stringify(entry)}::jsonb`,
         })
         .where(eq(games.id, gameId));
-      return { lessons: texts, createdAt };
+      return { lessons: texts, createdAt, source };
     },
     async threesSince(playerId, since) {
       const [row] = await db.execute<{ n: number }>(sql`

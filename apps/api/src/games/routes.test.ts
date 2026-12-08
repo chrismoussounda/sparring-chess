@@ -15,6 +15,7 @@ import type {
   PuzzleRow,
   PuzzleUpdate,
   SummaryRow,
+  ThreeRow,
   MoveReasonRow,
   WeaknessFilter,
 } from '@sparring/db';
@@ -43,7 +44,7 @@ function memoryGameRepo() {
   const attempts: { playerId: string; mistakeId: string; update: PuzzleUpdate; at: Date }[] = [];
   const profiles = new Map<string, unknown>();
   const summaries: (SummaryRow & { playerId: string; gameId: string; lang: string })[] = [];
-  const threes: (SummaryRow & { gameId: string; lang: string })[] = [];
+  const threes: (ThreeRow & { gameId: string; lang: string })[] = [];
   const reasons: (MoveReasonRow & { gameId: string })[] = [];
   const listRow = (row: (typeof rows)[0]): GameListRow => ({
     ...row,
@@ -207,8 +208,10 @@ function memoryGameRepo() {
     async three(gameId, lang) {
       return threes.find((t) => t.gameId === gameId && t.lang === lang) ?? null;
     },
-    async saveThree(gameId, lang, lessons) {
-      const row = { gameId, lang, lessons, createdAt: NOW };
+    async saveThree(gameId, lang, lessons, source = 'llm') {
+      const row = { gameId, lang, lessons, createdAt: NOW, source };
+      const at = threes.findIndex((t) => t.gameId === gameId && t.lang === lang);
+      if (at >= 0) threes.splice(at, 1);
       threes.push(row);
       return row;
     },
@@ -1393,6 +1396,27 @@ describe('GET /games/:id/three', () => {
     const clean = (await three(ctx, 'lang=fr')).json<ThreeThingsResponse>();
     expect(clean).toMatchObject({ status: 'ready', limited: false, three: { things: [] } });
     expect(prompts).toHaveLength(1);
+  });
+
+  it('asks the deep model once a day when its answer cannot be used, and counts the try', async () => {
+    const { model, prompts } = fakeModel(['One line.\nAnd another one.', LINE]);
+    const ctx = await analysedGame(model);
+    for (let i = 0; i < 2; i++) {
+      expect((await three(ctx)).json<ThreeThingsResponse>()).toMatchObject({
+        limited: false,
+        three: { source: 'facts' },
+      });
+    }
+    expect(prompts).toHaveLength(1);
+    expect((await three(ctx, 'lang=fr')).json<ThreeThingsResponse>()).toMatchObject({
+      limited: true,
+    });
+
+    ctx.games.threes[0]!.createdAt = new Date(NOW.getTime() - 86_400_000);
+    expect((await three(ctx)).json<ThreeThingsResponse>()).toMatchObject({
+      three: { source: 'llm' },
+    });
+    expect(prompts).toHaveLength(2);
   });
 
   it('answers only the owner, and stops on a failed analysis', async () => {

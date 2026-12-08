@@ -74,6 +74,10 @@ describe.skipIf(!testDatabaseUrl)('gameRepo three things', () => {
       expect((await repo.three(id!, 'en'))?.lessons).toEqual(['One.', 'Two.']);
       expect((await repo.three(id!, 'fr'))?.lessons).toEqual(['Un.']);
       expect(await repo.threesSince(ann!.id, since)).toBe(2);
+      await repo.saveThree(id!, 'fr', [], 'facts');
+      expect(await repo.three(id!, 'fr')).toMatchObject({ lessons: [], source: 'facts' });
+      expect((await repo.three(id!, 'en'))?.source).toBe('llm');
+      expect(await repo.threesSince(ann!.id, since)).toBe(2);
       expect(await repo.threesSince(ann!.id, new Date(Date.now() + 60_000))).toBe(0);
     }));
 });

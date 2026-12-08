@@ -326,7 +326,11 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
       limited,
     });
     const stored = await games.three(game.id, lang);
-    if (stored && stored.lessons.length === mistakes.length) {
+    // The model already failed on this game today: facts until tomorrow, not another deep call.
+    if (stored?.source === 'facts' && stored.createdAt >= utcMidnight(now())) {
+      return respond(threeFacts(facts, lang), 'facts', now());
+    }
+    if (stored?.source === 'llm' && stored.lessons.length === mistakes.length) {
       const things = mistakes.map((m, i) => ({ ply: m.ply, text: stored.lessons[i]! }));
       return respond(things, 'llm', stored.createdAt);
     }
@@ -349,7 +353,10 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
       ...(rating && { rating }),
       ...(game.openingName && { opening: game.openingName }),
     });
-    if (three.source === 'facts') return respond(three.things, 'facts', now());
+    if (three.source === 'facts') {
+      await games.saveThree(game.id, lang, [], 'facts');
+      return respond(three.things, 'facts', now());
+    }
     const saved = await games.saveThree(
       game.id,
       lang,

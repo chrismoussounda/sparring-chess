@@ -69,7 +69,7 @@ export const games = pgTable(
     endgamesScanned: boolean().notNull().default(false),
     endgameScanFailures: integer().notNull().default(0),
     /** The coach's three things by language, cached: one sentence each, costliest first. */
-    threeThings: jsonb().$type<Record<string, { texts: string[]; at: string }>>(),
+    threeThings: jsonb().$type<Record<string, { texts: string[]; at: string; source?: 'facts' }>>(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
