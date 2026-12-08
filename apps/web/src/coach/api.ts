@@ -8,6 +8,7 @@ export interface AskBody {
   history: string[];
   lang: Language;
   tone: CoachTone;
+  simple?: boolean;
   about?: StudyRef;
 }
 

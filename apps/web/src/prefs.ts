@@ -18,6 +18,8 @@ export interface Prefs {
   moveDots: boolean;
   coachLevel: string;
   coachTone: string;
+  /** 'on', 'off', or 'auto': simple words while the player is new. */
+  coachSimple: string;
   voice: boolean;
   voiceRate: number;
   voiceVolume: number;
@@ -46,6 +48,7 @@ export const DEFAULT_PREFS: Prefs = {
   moveDots: true,
   coachLevel: 'mistakes',
   coachTone: 'encouraging',
+  coachSimple: 'auto',
   voice: false,
   voiceRate: 1,
   voiceVolume: 1,

@@ -14,9 +14,10 @@ import { useTranslation } from 'react-i18next';
 import { Sheet } from './Sheet.js';
 import { APP_THEMES, appTheme } from '../appearance.js';
 import { ANIMATION_SPEEDS, animationSpeed, COORDINATES, coordinates } from '../boardOptions.js';
+import { simpleWords } from '../coach/settings.js';
 import { setCoachSupport, setPlayerLevel } from '../players/api.js';
 import { useDevice } from '../players/device.js';
-import { usePlayer } from '../players/usePlayer.js';
+import { useIsNewPlayer, usePlayer } from '../players/usePlayer.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import {
   BOARD_THEME_NAMES,
@@ -164,6 +165,7 @@ function SoundSection() {
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const prefs = usePrefs();
+  const isNew = useIsNewPlayer();
   const theme = boardTheme(prefs.boardTheme);
   const pieces = pieceSet(prefs.pieceSet);
 
@@ -268,6 +270,12 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           value={prefs.coachTone}
           options={COACH_TONES.map((tone) => ({ value: tone, label: t(`coach.tones.${tone}`) }))}
           onChange={(coachTone) => setPrefs({ coachTone })}
+        />
+        <Switch
+          label={t('coach.simple')}
+          hint={t('coach.simpleHint')}
+          checked={simpleWords(prefs, isNew)}
+          onChange={(on) => setPrefs({ coachSimple: on ? 'on' : 'off' })}
         />
         <WarningSwitch />
       </Section>

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Answer } from '../components/AskCoach.js';
+import { useIsNewPlayer } from '../players/usePlayer.js';
 import { usePrefs } from '../prefs.js';
 import { askCoach, type StudyRef } from './api.js';
 import { coachSettings } from './settings.js';
@@ -9,6 +10,7 @@ import { coachSettings } from './settings.js';
 export function useAsk(about?: StudyRef) {
   const { t, i18n } = useTranslation();
   const prefs = usePrefs();
+  const isNew = useIsNewPlayer();
   const [answers, setAnswers] = useState<Answer[]>([]);
   const { kind, id: aboutId, color } = about ?? {};
 
@@ -18,7 +20,7 @@ export function useAsk(about?: StudyRef) {
       const update = (patch: Partial<Answer>) =>
         setAnswers((list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a)));
       setAnswers((list) => [...list, { id, question, text: '', pending: true }]);
-      const { lang, tone } = coachSettings(prefs, i18n.language);
+      const { lang, tone, simple } = coachSettings(prefs, i18n.language, isNew);
       let streamed = '';
       askCoach(
         {
@@ -27,6 +29,7 @@ export function useAsk(about?: StudyRef) {
           history: [...history],
           lang,
           tone,
+          ...(simple && { simple }),
           ...(kind && aboutId && { about: { kind, id: aboutId, ...(color && { color }) } }),
         },
         (delta) => {
@@ -37,7 +40,7 @@ export function useAsk(about?: StudyRef) {
         .then((text) => update({ text, pending: false }))
         .catch(() => update({ text: t('coach.unavailable'), pending: false }));
     },
-    [prefs, i18n.language, t, kind, aboutId, color],
+    [prefs, i18n.language, isNew, t, kind, aboutId, color],
   );
 
   return { answers, ask, clear: () => setAnswers([]) };

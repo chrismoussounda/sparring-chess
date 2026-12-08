@@ -118,10 +118,15 @@ export function PlayPage() {
   const [routine, setRoutine] = useState<(RoutineStart & { source: ThinkingSource }) | null>(null);
   const prefs = usePrefs();
   const device = useDevice();
-  const coachSupport = usePlayer(device?.username).data?.coachSupport ?? 0;
+  const player = usePlayer(device?.username).data;
+  const coachSupport = player?.coachSupport ?? 0;
+  const isNew = player?.level === 'new';
   const blindfold = useBlindfold();
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
-  const coach = useMemo(() => coachSettings(prefs, i18n.language), [prefs, i18n.language]);
+  const coach = useMemo(
+    () => coachSettings(prefs, i18n.language, isNew),
+    [prefs, i18n.language, isNew],
+  );
   const gameId = state.game?.gameId;
   const sending = useSyncExternalStore(subscribeOutbox, () => gameId && offlineGameStatus(gameId));
   useEffect(() => {

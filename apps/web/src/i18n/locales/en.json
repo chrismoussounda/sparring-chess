@@ -377,6 +377,8 @@
     "unavailable": "The coach cannot answer right now.",
     "level": "When should the coach speak?",
     "tone": "Tone",
+    "simple": "Simple words",
+    "simpleHint": "Everyday words and short answers, without chess jargon.",
     "levels": {
       "off": "Off",
       "mistakes": "Mistakes only",

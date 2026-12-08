@@ -377,6 +377,8 @@
     "unavailable": "Le coach ne peut pas répondre pour le moment.",
     "level": "Quand le coach doit-il parler ?",
     "tone": "Ton",
+    "simple": "Mots simples",
+    "simpleHint": "Des mots de tous les jours et des réponses courtes, sans jargon d’échecs.",
     "levels": {
       "off": "Désactivé",
       "mistakes": "Erreurs seulement",
