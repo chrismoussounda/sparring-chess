@@ -23,6 +23,15 @@ import {
   summarySystemPrompt,
   type SummaryGame,
 } from './summary.js';
+import {
+  parseThree,
+  threeFacts,
+  threeMistakes,
+  threeMoves,
+  threePrompt,
+  threeSystemPrompt,
+  type ThreeSentence,
+} from './three.js';
 import type { KeyValueStore } from './store.js';
 import { templateComment } from './templates.js';
 import { stripInventedMoves, validateMoves } from './validate.js';
@@ -40,6 +49,12 @@ export interface StepsResult extends CoachResult {
 
 export interface GameSummary {
   lessons: string[];
+  source: 'llm' | 'facts';
+}
+
+export interface ThreeThings {
+  /** Costliest first. */
+  things: ThreeSentence[];
   source: 'llm' | 'facts';
 }
 
@@ -284,6 +299,24 @@ export class Coach {
     const lessons = text ? parseLessons(text) : [];
     if (lessons.length > 0) return { lessons, source: 'llm' };
     return { lessons: factsSummary(game, options.lang), source: 'facts' };
+  }
+
+  async threeThings(game: SummaryGame, options: CoachOptions): Promise<ThreeThings> {
+    const count = threeMistakes(game).length;
+    if (count === 0) return { things: [], source: 'facts' };
+    const text = await this.generate(
+      {
+        model: this.deps.models.deep,
+        system: threeSystemPrompt(options.lang, options.tone, count),
+        prompt: threePrompt(game, options),
+        effort: 'medium',
+      },
+      threeMoves(game),
+      options,
+    );
+    const things = text ? parseThree(text, game) : null;
+    if (things) return { things, source: 'llm' };
+    return { things: threeFacts(game, options.lang), source: 'facts' };
   }
 
   /**

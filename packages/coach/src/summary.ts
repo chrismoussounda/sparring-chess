@@ -37,7 +37,7 @@ export interface SummaryGame {
   mistakes: readonly SummaryMistake[];
 }
 
-interface Moment {
+export interface Moment {
   move: string;
   bestMove: string;
   best: string;
@@ -51,16 +51,18 @@ function keyMoments(game: SummaryGame, lang: Language): Moment[] {
     .sort((a, b) => b.drop - a.drop)
     .slice(0, KEY_MOMENTS)
     .sort((a, b) => a.ply - b.ply)
-    .map((mistake) => {
-      const bestSans = lineToSan(mistake.fen, mistake.bestLine.slice(0, BEST_LINE_PLIES));
-      return {
-        move: numberedLine(mistake.fen, lineToSan(mistake.fen, [mistake.played]), lang),
-        bestMove: numberedLine(mistake.fen, bestSans.slice(0, 1), lang),
-        best: numberedLine(mistake.fen, bestSans, lang),
-        bestSans,
-        mistake,
-      };
-    });
+    .map((mistake) => momentOf(mistake, lang));
+}
+
+export function momentOf(mistake: SummaryMistake, lang: Language): Moment {
+  const bestSans = lineToSan(mistake.fen, mistake.bestLine.slice(0, BEST_LINE_PLIES));
+  return {
+    move: numberedLine(mistake.fen, lineToSan(mistake.fen, [mistake.played]), lang),
+    bestMove: numberedLine(mistake.fen, bestSans.slice(0, 1), lang),
+    best: numberedLine(mistake.fen, bestSans, lang),
+    bestSans,
+    mistake,
+  };
 }
 
 /** Moves the summary may name: those played at the key moments and their best lines. */
@@ -229,17 +231,20 @@ export function factsSummary(game: SummaryGame, lang: Language): string[] {
     .slice(0, SUMMARY_LESSONS)
     .sort((a, b) => a.mistake.ply - b.mistake.ply);
   if (moments.length === 0) return [f.clean];
-  return moments.map((m) => {
-    const { classification, missedMotifs, allowedMotifs, timeTrouble } = m.mistake;
-    const graded =
-      (f.graded as Partial<Record<MoveClass, string>>)[classification] ??
-      grade(classification, lang);
-    const [missed] = lessonTerms(missedMotifs, lang);
-    const [allowed] = lessonTerms(allowedMotifs, lang);
-    return (
-      f.lesson(m, graded) +
-      (missed ? f.missed(missed) : allowed ? f.allowed(allowed) : '') +
-      (timeTrouble ? f.clock : '')
-    );
-  });
+  return moments.map((m) => factsLesson(m, lang));
+}
+
+/** One mistake as a facts lesson: the move, the better one and the idea behind it. */
+export function factsLesson(m: Moment, lang: Language): string {
+  const f = FACTS[lang];
+  const { classification, missedMotifs, allowedMotifs, timeTrouble } = m.mistake;
+  const graded =
+    (f.graded as Partial<Record<MoveClass, string>>)[classification] ?? grade(classification, lang);
+  const [missed] = lessonTerms(missedMotifs, lang);
+  const [allowed] = lessonTerms(allowedMotifs, lang);
+  return (
+    f.lesson(m, graded) +
+    (missed ? f.missed(missed) : allowed ? f.allowed(allowed) : '') +
+    (timeTrouble ? f.clock : '')
+  );
 }
