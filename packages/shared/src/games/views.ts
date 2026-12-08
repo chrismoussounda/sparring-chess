@@ -265,6 +265,11 @@ export const summaryRequestSchema = z.object({
   tone: coachToneSchema.default('neutral'),
 });
 
+/** A move comment in a game review: like a summary, plus the simple words setting. */
+export const commentRequestSchema = summaryRequestSchema.extend({
+  simple: z.boolean().optional(),
+});
+
 export interface GameSummaryView {
   lang: Language;
   lessons: string[];
