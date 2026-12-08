@@ -1,6 +1,5 @@
 import {
   isError,
-  pickLanguage,
   type CoachStage,
   type CoachStep,
   type GameDetail,
@@ -27,6 +26,7 @@ import { explanationParts, explanationText, lineStartsAfter, lineText } from '..
 import { lineOf, sanLine, type Exploration, type ExploreKind } from '../games/explore.js';
 import { fenAt, moveNumber, sanOf, scoreAt, type Review } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
+import { useIsNewPlayer } from '../players/usePlayer.js';
 import { usePrefs } from '../prefs.js';
 import { Say } from '../voice/Say.js';
 import { sentences } from '../voice/spoken.js';
@@ -247,6 +247,7 @@ function MoveComment({
 }) {
   const { t, i18n } = useTranslation();
   const prefs = usePrefs();
+  const isNew = useIsNewPlayer();
   const [text, setText] = useState('');
   const [stage, setStage] = useState<CoachStage>('thinking');
   const request = useRef<AbortController | null>(null);
@@ -256,13 +257,11 @@ function MoveComment({
       setText('');
       setStage('thinking');
       request.current = new AbortController();
+      const coach = coachSettings(prefs, i18n.language, isNew);
       return commentMove(
         gameId,
         ply,
-        {
-          lang: pickLanguage([i18n.language]),
-          tone: coachSettings(prefs, i18n.language).tone,
-        },
+        { lang: coach.lang, tone: coach.tone, ...(coach.simple && { simple: true }) },
         (delta) => setText((current) => current + delta),
         setStage,
         request.current.signal,

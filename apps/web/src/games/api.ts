@@ -21,7 +21,7 @@ export const summarizeGame = async (id: string, lang: Language, tone: CoachTone)
 export async function commentMove(
   id: string,
   ply: number,
-  body: { lang: Language; tone: CoachTone },
+  body: { lang: Language; tone: CoachTone; simple?: boolean },
   onDelta: (text: string) => void,
   onStage: (stage: CoachStage) => void,
   signal: AbortSignal,
