@@ -211,6 +211,16 @@ describe('GameCoach', () => {
     expect(coach.movesExplained()).toEqual([]);
   });
 
+  it('still keeps a reason judged after the game closed, and sends nothing', async () => {
+    const { coach, messages } = setup('mistakes', blunderScript);
+    const move = { fenBefore: knight, startFen: knight, history: [], ply: 1, byPlayer: true };
+    coach.moved({ ...move, uci: 'f3e5', reason: 'I attack the pawn' });
+    coach.dispose();
+    await coach.idle();
+    expect(messages).toEqual([]);
+    expect(coach.movesExplained()).toMatchObject([{ ply: 1, text: 'I attack the pawn' }]);
+  });
+
   it('drops work on moves that were taken back', async () => {
     const { coach, messages } = setup('every', blunderScript);
     coach.moved({

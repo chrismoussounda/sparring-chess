@@ -80,9 +80,9 @@ export class GameCoach {
     this.settings = settings;
   }
 
+  // A reason still being judged is kept: the game it belongs to may already be stored.
   dispose() {
     this.disposed = true;
-    this.epoch++;
   }
 
   truncate(plies: number) {
@@ -173,7 +173,7 @@ export class GameCoach {
       this.lines(chess.fen(), MULTI_PV),
       this.humanProbabilities(move),
     ]);
-    if (epoch !== this.epoch || this.disposed) return;
+    if (epoch !== this.epoch || (this.disposed && !move.reason)) return;
     const report = buildMoveReport({
       fen: move.fenBefore,
       played: move.uci,
@@ -196,7 +196,7 @@ export class GameCoach {
         suggestions: suggestionViews(report.suggestions),
       };
       this.reviews.set(move.ply, review);
-      this.deps.send({ type: 'move.review', review });
+      this.send(epoch, { type: 'move.review', review });
     }
 
     const { level, lang, tone, simple } = this.settings;
@@ -226,7 +226,7 @@ export class GameCoach {
           options,
           onText,
         );
-    if (epoch !== this.epoch || this.disposed) return;
+    if (epoch !== this.epoch) return;
     if (question) {
       const best =
         report.best && report.best.uci !== move.uci ? (report.bestLine[0] ?? null) : null;
@@ -237,6 +237,7 @@ export class GameCoach {
         verdict: { class: classification.class, best },
       });
     }
+    if (this.disposed) return;
     const message: CoachMessage = { id, ply: move.ply, question, ...result };
     this.comments.push(message);
     this.deps.send({ type: 'coach.done', message });
