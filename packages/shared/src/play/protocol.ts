@@ -23,6 +23,8 @@ export const coachSettingsSchema = z.object({
   level: coachLevelSchema,
   tone: coachToneSchema,
   lang: z.enum(SUPPORTED_LANGUAGES),
+  /** Everyday words and shorter answers, for beginners. */
+  simple: z.boolean().optional(),
 });
 export type CoachSettings = z.infer<typeof coachSettingsSchema>;
 export const COACH_OFF: CoachSettings = { level: 'off', tone: 'encouraging', lang: 'en' };
