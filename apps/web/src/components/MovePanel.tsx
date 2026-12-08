@@ -317,6 +317,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       : null;
   const mark = MARKS[view.classification];
   const note = review.notes[ply];
+  const reason = game.reasons.find((r) => r.ply === ply);
   const played = view.bestMove === null || view.bestMove === move.uci;
   const best = played ? [] : lineOf(before, view.pv.slice(0, LINE_PLIES));
   const next = game.moves.find((m) => m.ply === ply + 1);
@@ -380,6 +381,12 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
               })}
           {trouble && ` · ${t('review.panel.trouble')}`}
         </p>
+      )}
+      {reason && (
+        <div aria-label={t('reason.review')} role="group" className="flex flex-col gap-1">
+          <p className="text-muted italic">{t('reason.said', { reason: reason.text })}</p>
+          <p>{reason.comment}</p>
+        </div>
       )}
       <Say
         channel="review"

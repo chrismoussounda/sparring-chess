@@ -1,4 +1,4 @@
-import type { CoachSettings, GameStart } from '@sparring/shared';
+import { MOVE_REASON_MAX, type CoachSettings, type GameStart } from '@sparring/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { createLocalEngine } from '../engine/worker.js';
@@ -57,14 +57,18 @@ export function useEngineGame() {
       },
       /** With `ask`, the server may hold the move back with a beginner coach warning. */
       move(uci: string, ask = false) {
-        const { game, clocks, clocksAt } = stateRef.current;
+        const { game, clocks, clocksAt, reason } = stateRef.current;
         if (!game) return;
         const at = performance.now();
         const clockMs = clocks
           ? Math.round(clockTime(clocks, clocksAt, game.color, at))
           : undefined;
         dispatch({ type: 'move', uci, at, ask });
-        send({ type: 'move', uci, clockMs, ...(ask && { ask }) });
+        const said = link.current?.isLocal ? '' : reason.trim().slice(0, MOVE_REASON_MAX);
+        send({ type: 'move', uci, clockMs, ...(ask && { ask }), ...(said && { reason: said }) });
+      },
+      setReason(text: string) {
+        dispatch({ type: 'reason', text });
       },
       dismissWarning() {
         dispatch({ type: 'warning.dismiss' });

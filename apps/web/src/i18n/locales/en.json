@@ -2321,5 +2321,13 @@
     "puzzles": "Puzzles: {{theme}}",
     "move": "See the move",
     "review": "Full review"
+  },
+  "reason": {
+    "label": "Why this move? (optional)",
+    "placeholder": "Why this move? Say it before you play",
+    "asked": "The coach asks: why this move?",
+    "byVoice": "Say why by voice",
+    "said": "You said: “{{reason}}”",
+    "review": "Your reason"
   }
 }

@@ -1,4 +1,5 @@
 import {
+  asksForReason,
   formatTimeControl,
   gameStatus,
   isValidFen,
@@ -20,6 +21,7 @@ import { BAR_ICONS } from '../components/barIcons.js';
 import { BlunderCheck } from '../components/BlunderCheck.js';
 import { ChanceTracker } from '../components/ChanceTracker.js';
 import { CoachPanel } from '../components/CoachPanel.js';
+import { ReasonField } from '../components/ReasonField.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
 import { ExplainPanel } from '../components/ExplainPanel.js';
@@ -228,6 +230,15 @@ export function PlayPage() {
       ? t('engine.adaptive', { rating: game.rating })
       : t(`engine.names.${game.personality}`, { rating: game.rating });
   const gamePlies = state.moves.length - game.setupPlies;
+  const explains = canMove && !state.local && state.connection === 'open' && coach.level !== 'off';
+  // On the player's turn, half the plies played are theirs.
+  const reasonAsked =
+    explains &&
+    asksForReason({
+      newcomer: coachSupport > 0,
+      playerMoves: Math.floor(gamePlies / 2),
+      clockMs: state.clocks?.[color] ?? null,
+    });
   const lowTimeMs = game.timeControl ? Math.min(20_000, game.timeControl.initialMs / 10) : 0;
   const submit = (uci: string) => {
     if (settings.blunderCheck && needsBlunderCheck(derived.fen, uci))
@@ -418,6 +429,9 @@ export function PlayPage() {
                 t('engine.thinking')
               )}
             </p>
+            {explains && (
+              <ReasonField reason={state.reason} onChange={actions.setReason} asked={reasonAsked} />
+            )}
             {over && state.adaptive && <AdaptiveChange change={state.adaptive} />}
             {state.local && (!over || device) && (
               <p className={localNote}>

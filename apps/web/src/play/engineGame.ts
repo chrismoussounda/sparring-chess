@@ -55,6 +55,8 @@ export interface EngineGameState {
   guide: GuideAsk | null;
   /** Why the blunder being taken back lost, replayed on the board before the undo shows. */
   explain: ExplainView | null;
+  /** Why the player says they chose their next move, sent with it. */
+  reason: string;
 }
 
 export interface ExplainView extends BlunderExplain {
@@ -75,6 +77,7 @@ export type EngineGameAction =
   | { type: 'starting' }
   | { type: 'move'; uci: string; at: number; ask?: boolean }
   | { type: 'warning.dismiss' }
+  | { type: 'reason'; text: string }
   | { type: 'guide.answer'; correct: boolean }
   | { type: 'guide.skip' }
   | { type: 'explain.done' }
@@ -110,6 +113,7 @@ export const initialEngineGame: EngineGameState = {
   warning: null,
   guide: null,
   explain: null,
+  reason: '',
 };
 
 const noRevenge: RevengeView = { target: null, pause: null, result: null, left: null };
@@ -184,10 +188,11 @@ function serverReducer(
         warning: null,
         guide: null,
         explain: null,
+        reason: state.game?.gameId === game.gameId ? state.reason : '',
       };
     }
     case 'move.ack':
-      return { ...state, clocks: message.clocks, clocksAt: at, asked: null };
+      return { ...state, clocks: message.clocks, clocksAt: at, asked: null, reason: '' };
     case 'move.warning': {
       const { asked } = state;
       if (asked?.uci !== message.warning.uci || state.moves.at(-1) !== asked.uci) return state;
@@ -347,10 +352,14 @@ export function engineGameReducer(
         warning: null,
         guide: null,
         explain: null,
+        // Kept while the coach may hold the move back, for when the player plays it anyway.
+        reason: action.ask ? state.reason : '',
       };
     }
     case 'warning.dismiss':
       return { ...state, warning: null };
+    case 'reason':
+      return { ...state, reason: action.text };
     case 'guide.answer':
       return state.guide && state.guide.answered === null
         ? { ...state, guide: { ...state.guide, answered: action.correct } }

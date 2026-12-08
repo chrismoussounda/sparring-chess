@@ -2321,5 +2321,13 @@
     "puzzles": "Puzzles : {{theme}}",
     "move": "Voir le coup",
     "review": "Revue complète"
+  },
+  "reason": {
+    "label": "Pourquoi ce coup ? (facultatif)",
+    "placeholder": "Pourquoi ce coup ? Dis-le avant de jouer",
+    "asked": "Le coach te demande : pourquoi ce coup ?",
+    "byVoice": "Dire pourquoi à voix haute",
+    "said": "Tu as dit : « {{reason}} »",
+    "review": "Ta raison"
   }
 }

@@ -47,10 +47,10 @@ export function CoachPanel({
   useSpeak(newest?.text, { channel: 'move', skipInitial: true });
   const answers = [
     ...comments
-      .filter((c) => c.question !== null)
+      .filter((c) => c.ply === null && c.question !== null)
       .map((c) => ({ id: c.id, question: c.question!, text: c.text, pending: false })),
     ...Object.values(drafts)
-      .filter((d) => d.question !== null)
+      .filter((d) => d.ply === null && d.question !== null)
       .map((d) => ({ id: d.id, question: d.question!, text: d.text, pending: true })),
   ];
 
@@ -65,6 +65,9 @@ export function CoachPanel({
             ? t('coach.on', { move: moveLabel(moves, shown.ply!, startFen, san) })
             : t('coach.title')}
         </h2>
+        {shown?.question && (
+          <p className="text-muted italic">{t('reason.said', { reason: shown.question })}</p>
+        )}
         <p className="whitespace-pre-line">
           {shown ? shown.text || t('coach.thinking') : t(`coach.idle.${level}`)}
         </p>

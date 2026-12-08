@@ -150,6 +150,33 @@ describe('beginner coach warnings', () => {
   });
 });
 
+describe('the reason for a move', () => {
+  const said = engineGameReducer(started, { type: 'reason', text: 'I attack the queen' });
+
+  it('keeps it while the coach may hold the move back, until the server takes the move', () => {
+    const asked = engineGameReducer(said, { type: 'move', uci: 'e2e4', at: 1, ask: true });
+    expect(asked.reason).toBe('I attack the queen');
+    const acked = engineGameReducer(asked, {
+      type: 'server',
+      message: { type: 'move.ack', uci: 'e2e4', clocks: null },
+      at: 2,
+    });
+    expect(acked.reason).toBe('');
+    expect(engineGameReducer(said, { type: 'move', uci: 'e2e4', at: 1 }).reason).toBe('');
+  });
+
+  it('survives a reconnect to the same game but not a new game', () => {
+    const resumed = (gameId: string) =>
+      engineGameReducer(said, {
+        type: 'server',
+        message: { type: 'game.started', game: { ...snapshot, gameId } },
+        at: 3,
+      }).reason;
+    expect(resumed('g1')).toBe('I attack the queen');
+    expect(resumed('g2')).toBe('');
+  });
+});
+
 describe('guided questions', () => {
   const question: GuideQuestion = { kind: 'free', answer: ['g5'] };
   const atPly = (ply: number) =>
