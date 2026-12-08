@@ -25,7 +25,8 @@ const TEXT = {
   en: {
     rules: (n: number) => [
       `For the three things to remember from a game, write exactly ${n} lines: one per key moment, in the order the moments are listed.`,
-      'Each line is at most 30 words, in 1 or 2 short sentences and plain words a beginner understands: name the move, say what it gave away (name the piece, if one was lost) and one idea to reuse.',
+      'Each line is at most 25 words, in 1 or 2 short sentences and plain words a beginner understands: name the move, say what it gave away (name the piece, if one was lost) and one idea to reuse.',
+      'Give only the better move, never the whole line after it.',
       'No numbering, no bullets, no blank lines, no introduction and no conclusion.',
     ],
     task: (n: number) => `Write the ${n} lines, one per key moment, in the same order.`,
@@ -33,7 +34,8 @@ const TEXT = {
   fr: {
     rules: (n: number) => [
       `Pour les trois choses à retenir d’une partie, écris exactement ${n} lignes : une par moment clé, dans l’ordre où les moments sont listés.`,
-      'Chaque ligne fait au plus 30 mots, en 1 ou 2 phrases courtes et en mots simples qu’un débutant comprend : cite le coup, dis ce qu’il a donné (nomme la pièce, s’il en a perdu une) et une idée à réutiliser.',
+      'Chaque ligne fait au plus 25 mots, en 1 ou 2 phrases courtes et en mots simples qu’un débutant comprend : cite le coup, dis ce qu’il a donné (nomme la pièce, s’il en a perdu une) et une idée à réutiliser.',
+      'Donne seulement le meilleur coup, jamais toute la suite.',
       'Pas de numéros, pas de puces, pas de lignes vides, pas d’introduction ni de conclusion.',
     ],
     task: (n: number) => `Écris les ${n} lignes, une par moment clé, dans le même ordre.`,
