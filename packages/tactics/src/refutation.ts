@@ -21,29 +21,26 @@ export function refutation(fen: string, pv: readonly string[], mate: boolean): R
   const opponent = chess.turn();
   const start = materialDiff(Board.fromFen(fen), opponent);
   const played: Move[] = [];
-  let lastChange = -1;
+  const gains: number[] = [];
   for (const uci of pv.slice(0, mate ? MATE_PLIES : REFUTATION_PLIES + 1)) {
-    let move: Move;
     try {
-      move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+      played.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }));
     } catch {
       break;
     }
-    played.push(move);
-    if (move.captured || move.promotion) lastChange = played.length - 1;
+    gains.push(materialDiff(Board.fromFen(chess.fen()), opponent) - start);
   }
   if (played.length === 0) return null;
   if (mate) return { line: played.map((m) => m.lan), wins: 'mate' };
 
-  let cut = Math.max(1, Math.min(lastChange + 1, REFUTATION_PLIES));
-  // A recapture right after the cut belongs to the same trade.
+  // The line stops as soon as it has won what it will win, plus a recapture on that square.
+  const shown = gains.slice(0, REFUTATION_PLIES);
+  const final = shown.at(-1)!;
+  let cut = shown.findIndex((g) => g >= final) + 1;
   const next = played[cut];
-  if (next?.captured && next.color !== opponent) cut++;
+  if (next?.captured && next.color !== opponent && next.to === played[cut - 1]!.to) cut++;
   const line = played.slice(0, cut);
-
-  const after = new Chess(fen);
-  for (const move of line) after.move(move.lan);
-  const gain = materialDiff(Board.fromFen(after.fen()), opponent) - start;
+  const gain = gains[cut - 1]!;
   if (gain < 1) return { line: line.map((m) => m.lan), wins: null };
   const taken = line
     .filter((m) => m.color === opponent && m.captured && m.captured !== 'k')

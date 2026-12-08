@@ -10,6 +10,12 @@ describe('refutation', () => {
     });
   });
 
+  it('stops once the line has won what it wins', () => {
+    const fen = 'rnbqkbnr/ppp1pppp/8/3p4/4P1Q1/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2';
+    const pv = ['c8g4', 'e4d5', 'e7e6', 'h2h3', 'g4f5', 'g2g4', 'f5c2'];
+    expect(refutation(fen, pv, false)).toEqual({ line: ['c8g4'], wins: 'q' });
+  });
+
   it('plays a fork through to the capture', () => {
     expect(refutation('r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1', ['b5c7', 'e8d7', 'c7a8'], false)).toEqual(
       { line: ['b5c7', 'e8d7', 'c7a8'], wins: 'r' },
