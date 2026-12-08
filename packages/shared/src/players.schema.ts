@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { coachSupportSchema } from './coach/support.js';
 import { PLAYER_LEVELS, PLAYER_NAME_MAX, PLAYER_NAME_PATTERN } from './players.js';
 
 export const chessUsernameSchema = z
@@ -33,8 +34,9 @@ export const updatePlayerSchema = z
   .object({
     lichessUsername: chessUsernameSchema.nullable().optional(),
     level: z.enum(PLAYER_LEVELS).optional(),
+    coachSupport: coachSupportSchema.optional(),
   })
-  .refine((u) => u.lichessUsername !== undefined || u.level !== undefined);
+  .refine((u) => Object.values(u).some((v) => v !== undefined));
 
 export const LINK_SOURCES = ['chesscom', 'lichess'] as const;
 export type LinkSource = (typeof LINK_SOURCES)[number];

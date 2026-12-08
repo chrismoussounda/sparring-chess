@@ -17,6 +17,7 @@ export interface PlayerView {
   displayName: string;
   origin: PlayerOrigin;
   level: PlayerLevel;
+  coachSupport: number;
   chesscomUsername: string | null;
   lichessUsername: string | null;
   createdAt: string;

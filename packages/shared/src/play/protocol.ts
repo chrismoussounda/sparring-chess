@@ -73,6 +73,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('move'),
     uci,
     clockMs: z.number().int().nonnegative().optional(),
+    /** Answer with `move.warning` instead of playing a move the beginner coach would warn about. */
+    ask: z.boolean().optional(),
   }),
   z.object({ type: z.literal('takeback') }),
   z.object({ type: z.literal('resign') }),
@@ -118,6 +120,17 @@ export const gameOverSchema = z.object({
   reason: gameOverReasonSchema,
 });
 export type GameOver = z.infer<typeof gameOverSchema>;
+
+/** A move held back by the beginner coach: the player plays it anyway or takes it back. */
+export const moveWarningSchema = z.object({
+  uci,
+  /** The opponent's mating move in SAN, when the move allows one. */
+  mate: z.string().nullable(),
+  /** The player's pieces left to be taken, most valuable first. */
+  hanging: z.array(z.object({ square: z.string(), piece: z.enum(['p', 'n', 'b', 'r', 'q']) })),
+  loss: z.number().int().nonnegative(),
+});
+export type MoveWarning = z.infer<typeof moveWarningSchema>;
 
 export const moveReviewSchema = z.object({
   /** 1-based index of the move in the game's move list, setup moves included. */
@@ -265,6 +278,7 @@ export type ErrorCode = z.infer<typeof errorCodeSchema>;
 export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('game.started'), game: gameSnapshotSchema }),
   z.object({ type: z.literal('move.ack'), uci, clocks: clocksSchema }),
+  z.object({ type: z.literal('move.warning'), warning: moveWarningSchema }),
   z.object({
     type: z.literal('engine.move'),
     uci,

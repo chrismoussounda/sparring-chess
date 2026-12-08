@@ -66,6 +66,23 @@ describe('protocol', () => {
     expect(message).toMatchObject({ mode: 'normal', personality: 'limited', moves: [] });
   });
 
+  it('takes a move that asks for the beginner coach first, and its warning', () => {
+    expect(clientMessageSchema.parse({ type: 'move', uci: 'd1h5', ask: true })).toMatchObject({
+      ask: true,
+    });
+    const warning = {
+      type: 'move.warning',
+      warning: { uci: 'd1h5', mate: null, hanging: [{ square: 'h5', piece: 'q' }], loss: 9 },
+    };
+    expect(serverMessageSchema.parse(warning)).toEqual(warning);
+    expect(
+      serverMessageSchema.safeParse({
+        ...warning,
+        warning: { ...warning.warning, hanging: [{ square: 'e1', piece: 'k' }] },
+      }).success,
+    ).toBe(false);
+  });
+
   it('rejects malformed moves and ratings', () => {
     expect(clientMessageSchema.safeParse({ type: 'move', uci: 'e2e9' }).success).toBe(false);
     expect(
