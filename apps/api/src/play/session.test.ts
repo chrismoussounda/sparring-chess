@@ -1123,7 +1123,9 @@ describe('explained takeback', () => {
     const engine = fakeEngine(['e7e5', 'b8c6']);
     vi.mocked(engine.evaluate).mockResolvedValue(0);
     let answer: (line: { score: { cp: number }; pv: string[] }) => void = () => {};
-    engine.line = vi.fn(() => new Promise((r) => (answer = r)));
+    engine.line = vi.fn(
+      () => new Promise<{ score: { cp: number }; pv: string[] }>((r) => (answer = r)),
+    );
     const session = PlaySession.create(
       {
         mode: 'normal',
