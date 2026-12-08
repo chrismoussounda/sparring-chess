@@ -88,7 +88,7 @@ export interface GamesDeps {
   jobs: { analyse(playerId: string): Promise<void> };
   /** Where games played offline count toward the streak. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
-  coach?: { service: Coach; summariesPerDay: number } | null;
+  coach?: { service: Coach; summariesPerDay: number; threesPerDay: number } | null;
   ownCoach?: OwnCoach | null;
   now?: () => Date;
 }
@@ -336,14 +336,8 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     }
     if (!coach || mistakes.length === 0) return respond(threeFacts(facts, lang), 'facts', now());
     const { service, own } = await coachFor(request, coach.service, ownCoach);
-    if (!own) {
-      const since = utcMidnight(now());
-      const used =
-        (await games.summariesSince(player.id, since)) +
-        (await games.threesSince(player.id, since));
-      if (used >= coach.summariesPerDay) {
-        return respond(threeFacts(facts, lang), 'facts', now(), true);
-      }
+    if (!own && (await games.threesSince(player.id, utcMidnight(now()))) >= coach.threesPerDay) {
+      return respond(threeFacts(facts, lang), 'facts', now(), true);
     }
     const rating = game.myColor === 'white' ? game.whiteRating : game.blackRating;
     const three = await service.threeThings(facts, {

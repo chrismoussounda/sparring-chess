@@ -1223,7 +1223,7 @@ async function analysedGame(
   });
   const own = ownModel && service.withOwnKey(ownModel, { fast: 'own-fast', deep: 'own-deep' });
   const ctx = await setup(
-    withCoach ? { service, summariesPerDay: 1 } : null,
+    withCoach ? { service, summariesPerDay: 1, threesPerDay: 1 } : null,
     false,
     own && (async (accountId) => (accountId === 'a1' ? own : null)),
   );
@@ -1379,8 +1379,8 @@ describe('GET /games/:id/three', () => {
       expect(res.three.things[0]!.text).toMatch(/^3\.\.\. Cf6 était une gaffe/);
   });
 
-  it('writes facts once the daily AI summaries are used, and nothing for a clean game', async () => {
-    const { model, prompts } = fakeModel([LINE]);
+  it('writes facts once the daily AI three things are used, and nothing for a clean game', async () => {
+    const { model, prompts } = fakeModel([LINE, LINE]);
     const ctx = await analysedGame(model);
     await ctx.app.inject({
       method: 'POST',
@@ -1388,14 +1388,18 @@ describe('GET /games/:id/three', () => {
       headers: auth('bob-token'),
       payload: { lang: 'en' },
     });
-    const limited = (await three(ctx)).json<ThreeThingsResponse>();
+    expect((await three(ctx)).json<ThreeThingsResponse>()).toMatchObject({
+      limited: false,
+      three: { source: 'llm' },
+    });
+    const limited = (await three(ctx, 'lang=fr')).json<ThreeThingsResponse>();
     expect(limited).toMatchObject({ status: 'ready', limited: true, three: { source: 'facts' } });
-    expect(ctx.games.threes).toHaveLength(0);
+    expect(ctx.games.threes).toHaveLength(1);
 
     ctx.game.mistakes = [];
     const clean = (await three(ctx, 'lang=fr')).json<ThreeThingsResponse>();
     expect(clean).toMatchObject({ status: 'ready', limited: false, three: { things: [] } });
-    expect(prompts).toHaveLength(1);
+    expect(prompts).toHaveLength(2);
   });
 
   it('asks the deep model once a day when its answer cannot be used, and counts the try', async () => {

@@ -181,7 +181,11 @@ const app = await buildApp(
       lichess: lichessTrainingRepo(db),
       players,
       training,
-      coach: { service: coach, summariesPerDay: config.COACH_SUMMARIES_PER_DAY },
+      coach: {
+        service: coach,
+        summariesPerDay: config.COACH_SUMMARIES_PER_DAY,
+        threesPerDay: config.COACH_THREES_PER_DAY,
+      },
       jobs: {
         analyse: async (playerId) => {
           await analysisQueue.add(
