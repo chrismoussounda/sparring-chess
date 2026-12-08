@@ -144,6 +144,19 @@ export const moveWarningSchema = z.object({
 });
 export type MoveWarning = z.infer<typeof moveWarningSchema>;
 
+/** What the opponent's best line wins after a blunder; null when it only worsens the position. */
+export const REFUTATION_WINS = ['mate', 'q', 'r', 'b', 'n', 'p', 'material'] as const;
+export type RefutationWin = (typeof REFUTATION_WINS)[number];
+
+/** Why a blunder the player takes back lost: the move at `ply`, then the opponent's line. */
+export const blunderExplainSchema = z.object({
+  ply: z.number().int().nonnegative(),
+  uci,
+  line: z.array(uci).min(1).max(10),
+  wins: z.enum(REFUTATION_WINS).nullable(),
+});
+export type BlunderExplain = z.infer<typeof blunderExplainSchema>;
+
 export const moveReviewSchema = z.object({
   /** 1-based index of the move in the game's move list, setup moves included. */
   ply: z.number().int().positive(),
@@ -291,6 +304,8 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('game.started'), game: gameSnapshotSchema }),
   z.object({ type: z.literal('move.ack'), uci, clocks: clocksSchema }),
   z.object({ type: z.literal('move.warning'), warning: moveWarningSchema }),
+  /** Sent before `takeback.done` when the move taken back was a blunder. */
+  z.object({ type: z.literal('blunder.explain'), explain: blunderExplainSchema }),
   /** Asked before the player's move at `ply` (the number of moves played so far). */
   z.object({
     type: z.literal('guide.question'),
