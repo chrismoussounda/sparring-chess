@@ -22,6 +22,7 @@ const askBodySchema = z.object({
     })
     .optional(),
   tone: coachToneSchema.default('encouraging'),
+  simple: z.boolean().optional(),
 });
 
 export interface CoachRoutesOptions {

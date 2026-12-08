@@ -8,7 +8,7 @@ import {
 } from '@sparring/coach';
 import type { CoachSettings, ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GameCoach, type LineEngine } from './gameCoach.js';
 
 /** Scripted lines by position; any other position gets its first legal move at 0.00. */
@@ -225,5 +225,32 @@ describe('GameCoach', () => {
       type: 'coach.done',
       message: { id: 'q1', ply: null, question: 'Why not Nc6?', source: 'facts' },
     });
+  });
+  it('passes the simple words setting to the move comments and the answers', async () => {
+    const service = coachService();
+    const comment = vi.spyOn(service, 'commentMove');
+    const ask = vi.spyOn(service, 'ask');
+    const coach = new GameCoach(
+      { level: 'mistakes', tone: 'neutral', lang: 'en', simple: true },
+      {
+        engine: fakeEngine(blunderScript),
+        coach: service,
+        subject: 'test',
+        rating: 1200,
+        send: () => {},
+      },
+    );
+    coach.moved({
+      fenBefore: knight,
+      startFen: knight,
+      history: [],
+      uci: 'f3e5',
+      ply: 1,
+      byPlayer: true,
+    });
+    await coach.idle();
+    await coach.ask('q1', 'Why not Nc6?', '4k3/8/3p4/4N3/8/8/8/4K3 w - - 0 1', ['Ne5']);
+    expect(comment.mock.calls[0]![2]).toMatchObject({ simple: true });
+    expect(ask.mock.calls[0]![1]).toMatchObject({ simple: true });
   });
 });

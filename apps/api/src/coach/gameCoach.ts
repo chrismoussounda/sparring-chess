@@ -101,11 +101,20 @@ export class GameCoach {
 
   async ask(id: string, question: string, fen: string, history: readonly string[]) {
     const epoch = this.epoch;
-    const { lang, tone } = this.settings;
+    const { lang, tone, simple } = this.settings;
     const result = await askCoach(
       { lines: (position, multiPv) => this.lines(position, multiPv) },
       this.deps.coach,
-      { fen, question, history, lang, tone, rating: this.deps.rating, subject: this.deps.subject },
+      {
+        fen,
+        question,
+        history,
+        lang,
+        tone,
+        ...(simple && { simple }),
+        rating: this.deps.rating,
+        subject: this.deps.subject,
+      },
       (text) => this.send(epoch, { type: 'coach.delta', id, ply: null, question, text }),
     );
     if (this.disposed) return;
@@ -180,7 +189,7 @@ export class GameCoach {
       this.deps.send({ type: 'move.review', review });
     }
 
-    const { level, lang, tone } = this.settings;
+    const { level, lang, tone, simple } = this.settings;
     const comment = move.byPlayer
       ? level === 'every' || level === 'think-aloud' || isError(classification.class)
       : level === 'think-aloud';
@@ -189,7 +198,13 @@ export class GameCoach {
     const result = await this.deps.coach.commentMove(
       report,
       move.byPlayer ? 'player' : 'opponent',
-      { lang, tone, rating: this.deps.rating, subject: this.deps.subject },
+      {
+        lang,
+        tone,
+        ...(simple && { simple }),
+        rating: this.deps.rating,
+        subject: this.deps.subject,
+      },
       (text) => this.send(epoch, { type: 'coach.delta', id, ply: move.ply, question: null, text }),
     );
     if (epoch !== this.epoch || this.disposed) return;

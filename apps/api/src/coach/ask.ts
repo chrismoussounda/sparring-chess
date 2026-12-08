@@ -29,6 +29,8 @@ export interface AskRequest {
   history: readonly string[];
   lang: Language;
   tone: CoachTone;
+  /** Everyday words and shorter answers, for beginners. */
+  simple?: boolean;
   rating?: number;
   subject: string;
   about?: StudyRef;
@@ -194,7 +196,7 @@ export async function askCoach(
   request: AskRequest,
   onText?: (delta: string) => void,
 ): Promise<CoachResult> {
-  const { fen, question, lang, tone } = request;
+  const { fen, question, lang, tone, simple } = request;
   const passed = passedTurn(fen);
   const [lines, passedLines, asked] = await Promise.all([
     engine.lines(fen, MULTI_PV),
@@ -234,7 +236,13 @@ export async function askCoach(
       ...(threat && { threat }),
       ...(study && { study }),
     },
-    { lang, tone, subject: request.subject, ...(request.rating && { rating: request.rating }) },
+    {
+      lang,
+      tone,
+      ...(simple && { simple }),
+      subject: request.subject,
+      ...(request.rating && { rating: request.rating }),
+    },
     onText,
   );
 }
