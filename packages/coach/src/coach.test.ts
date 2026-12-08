@@ -198,6 +198,20 @@ describe('Coach.commentMove', () => {
     expect(requests).toHaveLength(1);
   });
 
+  it('adds the simple-words rule and keeps its answers apart in the cache', async () => {
+    const { model, requests } = fakeModel([
+      'Nc7+ forks king and rook, then Nxa8 wins the rook.',
+      'Nc7+ attacks the king and the rook at once, then Nxa8 takes the rook.',
+    ]);
+    const c = coach(model);
+    await c.commentMove(forkReport(), 'player', options);
+    const simple = await c.commentMove(forkReport(), 'player', { ...options, simple: true });
+    expect(simple.source).toBe('llm');
+    expect(requests[0]!.system).not.toContain('beginner');
+    expect(requests[1]!.system).toContain('The player is a beginner');
+    expect(systemPrompt('fr', 'neutral', true)).toContain('Le joueur débute');
+  });
+
   it('retries once when the model invents a move, then strips it', async () => {
     const { model, requests } = fakeModel([
       'Nc7+ is strong. Qh5 would also win.',

@@ -18,6 +18,8 @@ export type Perspective = 'player' | 'opponent';
 export interface PromptOptions {
   lang: Language;
   tone: CoachTone;
+  /** Everyday words and shorter answers, for beginners. */
+  simple?: boolean;
   /** The player's approximate rating, when known. */
   rating?: number;
   opening?: string;
@@ -74,7 +76,13 @@ const SYSTEM: Record<Language, (tone: string) => string> = {
     ].join('\n'),
 };
 
-export const systemPrompt = (lang: Language, tone: CoachTone) => SYSTEM[lang](TONES[lang][tone]);
+const SIMPLE: Record<Language, string> = {
+  en: '- The player is a beginner, and this rule wins over the ones above: use everyday words, no chess jargon unless you explain it in a few words (a fork is one piece attacking two at once). One idea only, in at most 2 short sentences, then the tip.',
+  fr: '- Le joueur débute, et cette règle passe avant les autres : emploie des mots de tous les jours, pas de jargon sans l’expliquer en quelques mots (une fourchette, c’est une pièce qui en attaque deux à la fois). Une seule idée, en 2 phrases courtes au plus, puis le conseil.',
+};
+
+export const systemPrompt = (lang: Language, tone: CoachTone, simple = false) =>
+  [SYSTEM[lang](TONES[lang][tone]), ...(simple ? [SIMPLE[lang]] : [])].join('\n');
 
 const LABELS = {
   en: {

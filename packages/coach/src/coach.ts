@@ -117,12 +117,21 @@ export class Coach {
     onText: ((delta: string) => void) | undefined,
     followUp: boolean,
   ): Promise<CoachResult> {
-    const { lang, tone } = options;
+    const { lang, tone, simple } = options;
     const facts = () =>
       perspective === 'player' ? factsComment(report, lang) : opponentComment(report, lang);
 
     const key = `coach:v1:move:${createHash('sha1')
-      .update([positionKey(report.fen), report.played.uci, perspective, lang, tone].join('|'))
+      .update(
+        [
+          positionKey(report.fen),
+          report.played.uci,
+          perspective,
+          lang,
+          tone,
+          ...(simple ? ['simple'] : []),
+        ].join('|'),
+      )
       .digest('hex')}`;
     const cached = await this.deps.cache.get(key);
     if (cached) return { text: cached, source: 'cache' };
@@ -130,7 +139,7 @@ export class Coach {
     const text = await this.generate(
       {
         model: this.deps.models.fast,
-        system: systemPrompt(lang, tone),
+        system: systemPrompt(lang, tone, simple),
         prompt: movePrompt(report, perspective, options),
         // At low effort the model sometimes wrote its draft and corrections into the answer.
         effort: 'medium',
@@ -153,9 +162,18 @@ export class Coach {
     onText?: (delta: string) => void,
     onStage?: (stage: CoachStage) => void,
   ): Promise<StepsResult> {
-    const { lang, tone } = options;
+    const { lang, tone, simple } = options;
     const key = `coach:v3:steps:${createHash('sha1')
-      .update([positionKey(report.fen), report.played.uci, perspective, lang, tone].join('|'))
+      .update(
+        [
+          positionKey(report.fen),
+          report.played.uci,
+          perspective,
+          lang,
+          tone,
+          ...(simple ? ['simple'] : []),
+        ].join('|'),
+      )
       .digest('hex')}`;
     const cached = await this.deps.cache.get(key);
     if (cached) {
@@ -185,7 +203,7 @@ export class Coach {
     const { budget } = this.deps;
     const request: CoachRequest = {
       model: this.deps.models.fast,
-      system: systemPrompt(options.lang, options.tone),
+      system: systemPrompt(options.lang, options.tone, options.simple),
       prompt: stepsPrompt(report, perspective, options),
       effort: 'medium',
       format: STEPS_SCHEMA,
@@ -232,7 +250,7 @@ export class Coach {
     const text = await this.generate(
       {
         model: this.deps.models.deep,
-        system: systemPrompt(options.lang, options.tone),
+        system: systemPrompt(options.lang, options.tone, options.simple),
         prompt: askPrompt(context, options),
         effort: 'medium',
       },
