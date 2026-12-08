@@ -139,14 +139,12 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     const game = params.success ? await games.detail(params.data.id) : null;
     const player = game && (await players.findById(game.playerId));
     if (!game || !player) return reply.code(404).send({ error: 'unknown game' });
+    const canEdit = !!(await editorOf(players, request, player.id));
+    // What the player thought during the game is theirs: a shared link shows the moves only.
     return gameDetail(
       game,
-      {
-        player: player.handle,
-        playerName: player.displayName,
-        canEdit: !!(await editorOf(players, request, player.id)),
-      },
-      await games.reasons(game.id),
+      { player: player.handle, playerName: player.displayName, canEdit },
+      canEdit ? await games.reasons(game.id) : [],
     );
   });
 

@@ -640,11 +640,11 @@ describe('GET /games', () => {
 
     const detail = (await app.inject({ url: `/games/${game.id}` })).json<GameDetail>();
     expect(detail).toMatchObject({ player: 'bob', canEdit: false, pgn: SCHOLAR });
-    expect(detail.reasons).toEqual([reason]);
+    expect(detail.reasons).toEqual([]);
     const owned = await app.inject({ url: `/games/${game.id}`, headers: auth('bob-token') });
-    expect(owned.json<GameDetail>().canEdit).toBe(true);
+    expect(owned.json<GameDetail>()).toMatchObject({ canEdit: true, reasons: [reason] });
     const other = await app.inject({ url: `/games/${game.id}`, headers: auth('eve-token') });
-    expect(other.json<GameDetail>().canEdit).toBe(false);
+    expect(other.json<GameDetail>()).toMatchObject({ canEdit: false, reasons: [] });
     expect(detail.moves).toEqual([
       {
         ply: 1,
