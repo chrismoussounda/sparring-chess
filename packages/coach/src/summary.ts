@@ -28,6 +28,8 @@ export interface SummaryMistake {
   timeTrouble: boolean;
   missedMotifs: readonly string[];
   allowedMotifs: readonly string[];
+  /** What the player said they meant before the move. */
+  reason?: string;
 }
 
 export interface SummaryGame {
@@ -88,6 +90,7 @@ const TEXT = {
       'Each lesson names the moment it comes from and gives an idea the player can reuse.',
       'No numbering, no bullets, no blank lines.',
       'No introduction and no conclusion: only the 3 lessons.',
+      "When a moment gives the player's reason, say in a few words whether that idea held.",
     ],
     sep: ': ',
     semi: '; ',
@@ -107,6 +110,7 @@ const TEXT = {
     allowed: 'allowed',
     hanging: (piece: string, square: string) => `left hanging: ${piece} on ${square}`,
     timeTrouble: 'in time trouble',
+    reason: (text: string) => `player's reason: “${text}”`,
     grades: { mistake: 'mistake', blunder: 'blunder', 'missed-win': 'missed win' },
     phases: { opening: 'opening', middlegame: 'middlegame', endgame: 'endgame' },
     task: 'Write the 3 most useful lessons from this game for the player.',
@@ -118,6 +122,7 @@ const TEXT = {
       "Chaque leçon cite le moment d'où elle vient et donne une idée réutilisable.",
       'Pas de numéros, pas de puces, pas de lignes vides.',
       'Pas d’introduction ni de conclusion : seulement les 3 leçons.',
+      'Quand un moment donne la raison du joueur, dis en quelques mots si son idée tenait.',
     ],
     sep: ' : ',
     semi: ' ; ',
@@ -137,6 +142,7 @@ const TEXT = {
     allowed: 'permis',
     hanging: (piece: string, square: string) => `laissé en prise : ${piece} en ${square}`,
     timeTrouble: 'en zeitnot',
+    reason: (text: string) => `raison du joueur : « ${text} »`,
     grades: { mistake: 'erreur', blunder: 'gaffe', 'missed-win': 'gain manqué' },
     phases: { opening: 'ouverture', middlegame: 'milieu de partie', endgame: 'finale' },
     task: 'Écris les 3 leçons les plus utiles de cette partie pour le joueur.',
@@ -176,6 +182,8 @@ export function summaryPrompt(game: SummaryGame, options: PromptOptions): string
       ...terms(m.mistake.allowedMotifs, lang).map((term) => `${t.allowed}${t.sep}${term}`),
       ...hangingPieces(m.mistake, lang),
       ...(m.mistake.timeTrouble ? [t.timeTrouble] : []),
+      // One line per moment: the player's text must not break the list.
+      ...(m.mistake.reason ? [t.reason(m.mistake.reason.replace(/\s+/g, ' ').trim())] : []),
     ];
     lines.push(
       t.moment(m, grade(m.mistake.classification, lang), t.phases[m.mistake.phase]) +

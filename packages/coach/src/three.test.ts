@@ -75,6 +75,13 @@ describe('three things', () => {
     );
   });
 
+  it('answers the reason the player gave at a moment', () => {
+    expect(threeSystemPrompt('en', 'neutral', 2)).toContain("the player's reason");
+    expect(threeSystemPrompt('fr', 'neutral', 2)).toContain('la raison du joueur');
+    const said = { ...game, mistakes: [{ ...opening, reason: 'Open the bishop' }] };
+    expect(threePrompt(said, options)).toContain("player's reason: “Open the bishop”");
+  });
+
   it('matches the lines to the moments by the order played', () => {
     expect(parseThree('1. f3 opened your king.\n21. Ke2 missed Nc7+.', game)).toEqual([
       { ply: 40, text: '21. Ke2 missed Nc7+.' },

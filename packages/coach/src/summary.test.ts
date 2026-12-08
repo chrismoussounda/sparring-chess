@@ -108,6 +108,18 @@ describe('summaryPrompt', () => {
     );
   });
 
+  it('gives the reason the player said for a move, on one line', () => {
+    const said = { ...game, mistakes: [{ ...opening, reason: 'Open the\nbishop ' }] };
+    expect(summaryPrompt(said, options)).toContain(
+      "allowed: exposed king, player's reason: “Open the bishop”",
+    );
+    expect(summaryPrompt(said, { ...options, lang: 'fr' })).toContain(
+      'raison du joueur : « Open the bishop »',
+    );
+    expect(summaryPrompt(said, options).split('\n')).toHaveLength(8);
+    expect(summarySystemPrompt('en', 'neutral')).toContain("the player's reason");
+  });
+
   it('speaks French with French notation', () => {
     const prompt = summaryPrompt(game, { ...options, lang: 'fr' });
     expect(prompt).toContain('Couleur du joueur : les Blancs');
