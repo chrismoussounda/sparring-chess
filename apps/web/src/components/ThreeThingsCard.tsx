@@ -24,7 +24,8 @@ export function ThreeThingsCard({ gameId }: { gameId: string }) {
     return () => clearTimeout(timer);
   }, []);
   const query = useQuery({
-    queryKey: ['three', gameId, lang, tone],
+    // The server keeps one text per language whatever the tone, so the tone is not part of the key.
+    queryKey: ['three', gameId, lang],
     queryFn: () => fetchThreeThings(gameId, lang, tone),
     retry: false,
     refetchInterval: (q) => threePolling(q.state.data, q.state.error, gaveUp),
