@@ -1,6 +1,6 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
-import { lessonPositions, lessonProgress } from '../schema/lessons.js';
+import { learnSyncs, lessonPositions, lessonProgress } from '../schema/lessons.js';
 import type { EndgameReviewState, EndgameStatus } from './endgames.js';
 
 export interface LessonProgressRow {
@@ -33,6 +33,8 @@ export interface LessonRepo {
   positions(playerId: string, lessonId: string): Promise<LessonPositionRow[]>;
   /** Keeps the best score and the first pass. */
   record(playerId: string, lessonId: string, run: LessonRun): Promise<LessonProgressRow>;
+  synced(playerId: string, syncIds: readonly string[]): Promise<Set<string>>;
+  markSynced(playerId: string, syncId: string): Promise<void>;
 }
 
 export function lessonRepo(db: Db): LessonRepo {
@@ -86,5 +88,16 @@ export function lessonRepo(db: Db): LessonRepo {
         }
         return row!;
       }),
+    async synced(playerId, syncIds) {
+      if (syncIds.length === 0) return new Set();
+      const rows = await db
+        .select({ syncId: learnSyncs.syncId })
+        .from(learnSyncs)
+        .where(and(eq(learnSyncs.playerId, playerId), inArray(learnSyncs.syncId, [...syncIds])));
+      return new Set(rows.map((r) => r.syncId));
+    },
+    async markSynced(playerId, syncId) {
+      await db.insert(learnSyncs).values({ playerId, syncId }).onConflictDoNothing();
+    },
   };
 }

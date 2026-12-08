@@ -27,8 +27,13 @@ const auth = { authorization: 'Bearer ana-token' };
 function memoryLessons(): LessonRepo & { positionRows: Map<string, LessonPositionRow> } {
   const progress = new Map<string, LessonProgressRow>();
   const positionRows = new Map<string, LessonPositionRow>();
+  const syncs = new Set<string>();
   return {
     positionRows,
+    synced: async (_, ids) => new Set(ids.filter((id) => syncs.has(id))),
+    async markSynced(_, id) {
+      syncs.add(id);
+    },
     progress: async () => [...progress.values()],
     positions: async (_, lessonId) =>
       [...positionRows.entries()].filter(([k]) => k.startsWith(`${lessonId}:`)).map(([, v]) => v),
@@ -193,4 +198,34 @@ describe('learn routes', () => {
     const due = repo.positionRows.get('pieces-drills:0')!.nextDueAt!;
     expect(due.getTime()).toBeLessThan(new Date('2026-12-06T12:00:00Z').getTime());
   });
+
+  it('takes a resent run once, by its sync id', async () => {
+    const { view, sync, scores } = await setup();
+    const at = '2026-12-05T09:00:00Z';
+    const queue = {
+      lessons: [
+        {
+          id: 'rook-and-bishop',
+          answers: answers('rook-and-bishop'),
+          ms: 20_000,
+          at,
+          syncId: SYNC_IDS[0],
+        },
+        {
+          id: 'rook-and-bishop',
+          answers: answers('rook-and-bishop'),
+          ms: 20_000,
+          at,
+          syncId: SYNC_IDS[0],
+        },
+      ],
+      vision: [{ game: 'find-square', score: 14, ms: 30_000, at, syncId: SYNC_IDS[1] }],
+    };
+    expect((await sync(queue)).json<LearnSyncResult>()).toEqual({ lessons: 1, vision: 1 });
+    expect((await sync(queue)).json<LearnSyncResult>()).toEqual({ lessons: 0, vision: 0 });
+    expect(scores).toHaveLength(1);
+    expect((await view()).units[0]!.lessons[0]).toMatchObject({ status: 'passed' });
+  });
 });
+
+const SYNC_IDS = ['3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', '7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d'];

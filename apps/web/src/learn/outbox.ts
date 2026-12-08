@@ -44,14 +44,17 @@ export function pendingLearn(handle: string): number {
   return queue.lessons.length + queue.vision.length;
 }
 
-export function queueLessonAttempt(handle: string, attempt: QueuedLessonAttempt) {
+// The id stays with the run through every resend, so the server counts it once.
+export function queueLessonAttempt(handle: string, attempt: Omit<QueuedLessonAttempt, 'syncId'>) {
   const queue = readQueue(handle);
-  writeQueue(handle, { ...queue, lessons: [...queue.lessons, attempt] });
+  const run = { ...attempt, syncId: crypto.randomUUID() };
+  writeQueue(handle, { ...queue, lessons: [...queue.lessons, run] });
 }
 
-export function queueVisionScore(handle: string, score: QueuedVisionScore) {
+export function queueVisionScore(handle: string, score: Omit<QueuedVisionScore, 'syncId'>) {
   const queue = readQueue(handle);
-  writeQueue(handle, { ...queue, vision: [...queue.vision, score] });
+  const play = { ...score, syncId: crypto.randomUUID() };
+  writeQueue(handle, { ...queue, vision: [...queue.vision, play] });
 }
 
 const RETRY_STATUSES = new Set([401, 408, 429]);

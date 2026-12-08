@@ -52,8 +52,8 @@ describe('learn outbox', () => {
       headers: { authorization: 'Bearer ana-token' },
     });
     expect(JSON.parse(init.body as string)).toEqual({
-      lessons: [lessonRun],
-      vision: [visionPlay],
+      lessons: [{ ...lessonRun, syncId: expect.any(String) }],
+      vision: [{ ...visionPlay, syncId: expect.any(String) }],
     });
     expect(pendingLearn('ana')).toBe(0);
     expect(localStorage.getItem(learnOutboxKey('ana'))).toBeNull();
@@ -87,8 +87,25 @@ describe('learn outbox', () => {
     await flushLearnOutbox(second as typeof fetch);
     expect(JSON.parse(second.mock.calls[0]![1]!.body as string)).toEqual({
       lessons: [],
-      vision: [later],
+      vision: [{ ...later, syncId: expect.any(String) }],
     });
+  });
+
+  it('resends a run with the same sync id, and gives each run its own', async () => {
+    queueLessonAttempt('ana', lessonRun);
+    queueLessonAttempt('ana', lessonRun);
+    const lost = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response('', { status: 502 }),
+    );
+    await flushLearnOutbox(lost as typeof fetch);
+    await flushLearnOutbox(lost as typeof fetch);
+    const ids = lost.mock.calls.map(([, init]) =>
+      (JSON.parse(init.body as string) as { lessons: { syncId: string }[] }).lessons.map(
+        (run) => run.syncId,
+      ),
+    );
+    expect(ids[1]).toEqual(ids[0]);
+    expect(new Set(ids[0]).size).toBe(2);
   });
 
   it('sends nothing without a player', async () => {

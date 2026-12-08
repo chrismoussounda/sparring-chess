@@ -18,6 +18,19 @@ export const lessonProgress = pgTable(
   (t) => [primaryKey({ columns: [t.playerId, t.lessonId] })],
 );
 
+/** Runs played offline that the server already took, so a resent queue counts them once. */
+export const learnSyncs = pgTable(
+  'learn_syncs',
+  {
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    syncId: uuid().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.syncId] })],
+);
+
 export const lessonPositions = pgTable(
   'lesson_positions',
   {
