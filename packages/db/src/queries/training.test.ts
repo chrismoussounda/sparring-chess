@@ -1,7 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { lessonProgress } from '../schema/lessons.js';
 import { players } from '../schema/players.js';
 import { botGames } from '../schema/training.js';
+import { visionScores } from '../schema/vision.js';
 import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
 import { playerRepo } from './players.js';
 import { trainingRepo } from './training.js';
@@ -124,5 +126,42 @@ describe.skipIf(!testDatabaseUrl)('coach support', () => {
       expect(await people.findById(ann.id)).toMatchObject({ coachSupport: 2 });
       const { coachSupportAt } = (await people.findById(ann.id))!;
       expect(await repo.recentWarnings(ann.id, coachSupportAt, 3)).toEqual([]);
+    }));
+});
+
+describe.skipIf(!testDatabaseUrl)('trainingRepo.activity', () => {
+  it('counts each lesson and vision game once on the day of its last run', () =>
+    withRollback(async (db) => {
+      const [ana] = await db
+        .insert(players)
+        .values({ handle: 'rollback-ana', displayName: 'rollback-ana', origin: 'sparring' })
+        .returning({ id: players.id });
+      const playerId = ana!.id;
+      const day = (d: number, h = 10) => new Date(Date.UTC(2026, 11, d, h));
+      await db.insert(lessonProgress).values([
+        { playerId, lessonId: 'check', best: 3, attempts: 2, updatedAt: day(2) },
+        {
+          playerId,
+          lessonId: 'mate',
+          best: 1,
+          attempts: 1,
+          updatedAt: day(2, 23),
+          createdAt: day(1),
+        },
+        { playerId, lessonId: 'pawn', best: 1, attempts: 1, updatedAt: day(3) },
+      ]);
+      await db
+        .insert(visionScores)
+        .values([{ playerId, game: 'find-square', best: 5, last: 5, plays: 4, updatedAt: day(2) }]);
+      const repo = trainingRepo(db);
+      const days = await repo.activity(playerId, {
+        from: day(1, 0),
+        to: day(4, 0),
+        timeZone: 'Europe/Paris',
+        minPlies: 20,
+      });
+      expect(days.get('2026-12-02')).toMatchObject({ lessons: 1, vision: 1 });
+      expect(days.get('2026-12-03')).toMatchObject({ lessons: 2, vision: 0 });
+      expect(await repo.firstActivity(playerId)).toEqual(day(1));
     }));
 });
