@@ -24,6 +24,7 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   pitfall_encounters: [],
   revenge_encounters: [],
   thinking_runs: [],
+  guided_questions: [],
   coach_messages: [],
   placements: [],
   endgame_mistakes: [],

@@ -253,6 +253,13 @@
       "when": 1796705876479,
       "tag": "0035_coach_support",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796719999680,
+      "tag": "0036_guided_questions",
+      "breakpoints": true
     }
   ]
 }
