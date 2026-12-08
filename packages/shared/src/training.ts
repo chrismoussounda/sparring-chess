@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import type { DrillCounts } from './drill.js';
 import { isPuzzleTheme, type PuzzleTheme } from './lichessPuzzles.js';
+import { VISION_GAMES, visionGameSchema, type VisionGameId } from './vision/games.js';
 
 export const STREAK_RULES = ['any', 'full'] as const;
 export type StreakRule = (typeof STREAK_RULES)[number];
 
 export const PLAN_PUZZLES = 5;
+/** A new player's plan is 10 to 15 minutes: one lesson, a few puzzles, one vision game, one game. */
+export const PLAN_NEW_PUZZLES = 3;
 export const PLAN_ENDGAMES_MAX = 3;
 /** The most opening cards one plan asks for, however many are due. */
 export const PLAN_DRILL_MAX = 10;
@@ -27,7 +30,14 @@ export const planItemSchema = z.discriminatedUnion('kind', [
     kind: z.literal('game'),
     revenge: z.boolean(),
     theme: z.custom<PuzzleTheme>(isPuzzleTheme).nullable(),
+    adaptive: z.boolean().optional(),
   }),
+  z.object({
+    kind: z.literal('lesson'),
+    lessonId: z.string(),
+    title: z.object({ en: z.string(), fr: z.string() }),
+  }),
+  z.object({ kind: z.literal('vision'), game: visionGameSchema }),
   z.object({
     kind: z.literal('review'),
     gameId: z.uuid(),
@@ -45,13 +55,44 @@ export interface PlanInputs {
   endgames: { waiting: number; lessonsLeft: number };
   weakestTheme: PuzzleTheme | null;
   reviewGame: { id: string; opponent: string; playedAt: Date } | null;
+  /** Set for a player at the `new` level: their next lesson and how often they played each vision game. */
+  newPlayer?: {
+    nextLesson: { id: string; title: { en: string; fr: string } } | null;
+    visionPlays: Partial<Record<VisionGameId, number>>;
+  };
+}
+
+/** The vision game played least, the earliest in the list on a tie: the easy ones come first. */
+export function planVisionGame(plays: Partial<Record<VisionGameId, number>>): VisionGameId {
+  let pick: VisionGameId = VISION_GAMES[0].id;
+  for (const { id } of VISION_GAMES) if ((plays[id] ?? 0) < (plays[pick] ?? 0)) pick = id;
+  return pick;
+}
+
+function newPlayerPlan(
+  inputs: PlanInputs,
+  newPlayer: NonNullable<PlanInputs['newPlayer']>,
+): PlanItem[] {
+  const items: PlanItem[] = [];
+  const { nextLesson } = newPlayer;
+  if (nextLesson) items.push({ kind: 'lesson', lessonId: nextLesson.id, title: nextLesson.title });
+  items.push({ kind: 'puzzles', target: PLAN_NEW_PUZZLES });
+  items.push({ kind: 'vision', game: planVisionGame(newPlayer.visionPlays) });
+  items.push(
+    inputs.mistakesDue > 0
+      ? { kind: 'game', revenge: true, theme: null }
+      : { kind: 'game', revenge: false, theme: null, adaptive: true },
+  );
+  return items;
 }
 
 /**
  * The day's plan: an opening drill, puzzles, endgames, a game against the bot and a game to
  * review. Endgames come from the reviews waiting, else one new lesson until the curriculum is done.
+ * A new player gets a shorter plan built around the learning path.
  */
 export function buildPlan(inputs: PlanInputs): PlanItem[] {
+  if (inputs.newPlayer) return newPlayerPlan(inputs, inputs.newPlayer);
   const items: PlanItem[] = [];
   const { white, black } = inputs.drill;
   const waiting = (c: DrillCounts) => c.due + c.new;
@@ -85,6 +126,9 @@ export interface DayActivity {
   games: number;
   reviewed: string[];
   repertoireAdded: number;
+  /** Lessons and vision games played that day, each counted once however often it was replayed. */
+  lessons: number;
+  vision: number;
 }
 
 export const NO_ACTIVITY: DayActivity = {
@@ -94,6 +138,8 @@ export const NO_ACTIVITY: DayActivity = {
   games: 0,
   reviewed: [],
   repertoireAdded: 0,
+  lessons: 0,
+  vision: 0,
 };
 
 export function planProgress(items: readonly PlanItem[], activity: DayActivity): PlanItemView[] {
@@ -109,14 +155,25 @@ export function planProgress(items: readonly PlanItem[], activity: DayActivity):
               ? [Math.min(activity.endgames, item.target), item.target]
               : item.kind === 'game'
                 ? [Math.min(activity.games, 1), 1]
-                : [activity.reviewed.includes(item.gameId) ? 1 : 0, 1];
+                : item.kind === 'lesson'
+                  ? [Math.min(activity.lessons, 1), 1]
+                  : item.kind === 'vision'
+                    ? [Math.min(activity.vision, 1), 1]
+                    : [activity.reviewed.includes(item.gameId) ? 1 : 0, 1];
     return { ...item, progress, done: progress >= target };
   });
 }
 
 /** Finished training items, whatever the plan said: one puzzle is enough for the "any" rule. */
 export const trainingItems = (a: DayActivity) =>
-  a.puzzles + a.drills + a.endgames + a.games + a.reviewed.length + (a.repertoireAdded > 0 ? 1 : 0);
+  a.puzzles +
+  a.drills +
+  a.endgames +
+  a.games +
+  a.lessons +
+  a.vision +
+  a.reviewed.length +
+  (a.repertoireAdded > 0 ? 1 : 0);
 
 export function isTimeZone(timeZone: string): boolean {
   try {
