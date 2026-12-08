@@ -77,6 +77,7 @@ export const PRIVATE_PLAYER_TABLES = [
   'device_tokens',
   'verification_codes',
   'game_positions',
+  'learn_syncs',
 ] as const;
 
 function without<T extends object, K extends keyof T>(columns: T, key: K): Omit<T, K> {
