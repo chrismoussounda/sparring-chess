@@ -55,15 +55,19 @@ export function useEngineGame() {
         });
         return true;
       },
-      move(uci: string) {
+      /** With `ask`, the server may hold the move back with a beginner coach warning. */
+      move(uci: string, ask = false) {
         const { game, clocks, clocksAt } = stateRef.current;
         if (!game) return;
         const at = performance.now();
         const clockMs = clocks
           ? Math.round(clockTime(clocks, clocksAt, game.color, at))
           : undefined;
-        dispatch({ type: 'move', uci, at });
-        send({ type: 'move', uci, clockMs });
+        dispatch({ type: 'move', uci, at, ask });
+        send({ type: 'move', uci, clockMs, ...(ask && { ask }) });
+      },
+      dismissWarning() {
+        dispatch({ type: 'warning.dismiss' });
       },
       takeback() {
         dispatch({ type: 'takeback' });

@@ -4,6 +4,7 @@ import {
   type Clocks,
   type CoachMessage,
   type MoveReview,
+  type MoveWarning,
   type ErrorCode,
   type GameOver,
   type GameSnapshot,
@@ -44,6 +45,10 @@ export interface EngineGameState {
   local: boolean;
   /** The socket failed to open since it was last open. */
   unreachable: boolean;
+  /** A move sent for the beginner coach to check, with the clocks from before it. */
+  asked: { uci: string; clocks: Clocks; clocksAt: number } | null;
+  /** The coach held the move back: the player plays it anyway or takes it back. */
+  warning: MoveWarning | null;
 }
 
 export type EngineGameAction =
@@ -51,7 +56,8 @@ export type EngineGameAction =
   | { type: 'connection'; status: ConnectionStatus }
   | { type: 'local'; local: boolean }
   | { type: 'starting' }
-  | { type: 'move'; uci: string; at: number }
+  | { type: 'move'; uci: string; at: number; ask?: boolean }
+  | { type: 'warning.dismiss' }
   | { type: 'takeback' }
   | { type: 'draw.offer' }
   | { type: 'view'; ply: number | null }
@@ -80,6 +86,8 @@ export const initialEngineGame: EngineGameState = {
   revenge: null,
   local: false,
   unreachable: false,
+  asked: null,
+  warning: null,
 };
 
 const noRevenge: RevengeView = { target: null, pause: null, result: null, left: null };
@@ -150,10 +158,25 @@ function serverReducer(
         standIn: game.standIn ?? false,
         revenge: game.revenge,
         adaptive: null,
+        asked: null,
+        warning: null,
       };
     }
     case 'move.ack':
-      return { ...state, clocks: message.clocks, clocksAt: at };
+      return { ...state, clocks: message.clocks, clocksAt: at, asked: null };
+    case 'move.warning': {
+      const { asked } = state;
+      if (asked?.uci !== message.warning.uci || state.moves.at(-1) !== asked.uci) return state;
+      return {
+        ...state,
+        moves: state.moves.slice(0, -1),
+        clocks: asked.clocks,
+        clocksAt: asked.clocksAt,
+        asked: null,
+        warning: message.warning,
+        ...pruneCoach(state, state.moves.length - 1),
+      };
+    }
     case 'engine.move':
       return {
         ...state,
@@ -197,6 +220,8 @@ function serverReducer(
         clocksAt: at,
         drawPending: false,
         takebackPending: false,
+        asked: null,
+        warning: null,
       };
     case 'error':
       return {
@@ -283,10 +308,14 @@ export function engineGameReducer(
         error: null,
         viewPly: null,
         revenge: unpause(state.revenge),
+        asked: action.ask ? { uci: action.uci, clocks, clocksAt: state.clocksAt } : null,
+        warning: null,
       };
     }
+    case 'warning.dismiss':
+      return { ...state, warning: null };
     case 'takeback':
-      return { ...state, takebackPending: true };
+      return { ...state, takebackPending: true, warning: null };
     case 'draw.offer':
       return { ...state, drawPending: true, drawDeclined: false };
     case 'view': {

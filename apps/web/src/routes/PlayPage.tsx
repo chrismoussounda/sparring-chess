@@ -32,6 +32,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { PlayerBar } from '../components/PlayerBar.js';
 import { RevengePanel } from '../components/RevengePanel.js';
+import { MoveWarningPanel } from '../components/MoveWarningPanel.js';
 import { Sheet } from '../components/Sheet.js';
 import { Switch } from '../components/controls/Toggle.js';
 import { button, dangerButton, primaryButton } from '../components/ui.js';
@@ -62,6 +63,7 @@ import { Suggestions } from '../components/Suggestions.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
 import { useDevice } from '../players/device.js';
+import { usePlayer } from '../players/usePlayer.js';
 import { useBlindfold } from '../voice/blindfold.js';
 import type { VoiceCommands } from '../voice/voiceBoard.js';
 import { opponentPgnName } from '../play/pgnName.js';
@@ -116,6 +118,7 @@ export function PlayPage() {
   const [routine, setRoutine] = useState<(RoutineStart & { source: ThinkingSource }) | null>(null);
   const prefs = usePrefs();
   const device = useDevice();
+  const coachSupport = usePlayer(device?.username).data?.coachSupport ?? 0;
   const blindfold = useBlindfold();
   const navigate = useCallback((ply: number) => actions.view(ply), [actions]);
   const coach = useMemo(() => coachSettings(prefs, i18n.language), [prefs, i18n.language]);
@@ -204,7 +207,8 @@ export function PlayPage() {
   const submit = (uci: string) => {
     if (settings.blunderCheck && needsBlunderCheck(derived.fen, uci))
       setHeld({ fen: derived.fen, uci });
-    else actions.move(uci);
+    // A revenge pause tests the player's own old mistake: no warning gives it away.
+    else actions.move(uci, coachSupport > 0 && !state.local && !state.revenge?.pause);
   };
   const play = (from: string, to: string, promotion?: string) => {
     if (!derived.isPromotion(from, to)) submit(from + to);
@@ -396,6 +400,15 @@ export function PlayPage() {
                   actions.move(checking.uci);
                 }}
                 onCancel={() => setHeld(null)}
+              />
+            )}
+            {state.warning && canMove && (
+              <MoveWarningPanel
+                key={state.warning.uci}
+                fen={derived.fen}
+                warning={state.warning}
+                onPlay={() => actions.move(state.warning!.uci)}
+                onBack={actions.dismissWarning}
               />
             )}
             {cue && (

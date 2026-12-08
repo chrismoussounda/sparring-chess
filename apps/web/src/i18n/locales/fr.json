@@ -1290,6 +1290,23 @@
     "found_other": "Tu as trouvé {{found}} réponses forcées sur {{count}}.",
     "none": "Aucune réponse forcée : ça a l’air sûr."
   },
+  "moveWarning": {
+    "title": "Attends, regarde bien",
+    "mate": "Si tu joues {{move}}, ton adversaire peut te mater avec {{mate}}.",
+    "hanging": {
+      "p": "Si tu joues {{move}}, ton pion en {{square}} peut être pris.",
+      "n": "Si tu joues {{move}}, ton cavalier en {{square}} peut être pris.",
+      "b": "Si tu joues {{move}}, ton fou en {{square}} peut être pris.",
+      "r": "Si tu joues {{move}}, ta tour en {{square}} peut être prise.",
+      "q": "Si tu joues {{move}}, ta dame en {{square}} peut être prise."
+    },
+    "question": "Le jouer quand même ?",
+    "play": "Jouer quand même",
+    "back": "Reprendre",
+    "setting": "Me prévenir avant une gaffe",
+    "settingHint": "Les alertes se font plus rares quand tu fais moins de gaffes.",
+    "failed": "Impossible d’enregistrer. Réessaie."
+  },
   "scout": {
     "title": "Étudier un joueur",
     "intro": "Lis les dernières parties d’un adversaire avant de l’affronter : ses ouvertures, ses habitudes, sa gestion du temps. Puis joue contre un bot qui joue comme lui.",

@@ -110,6 +110,46 @@ describe('engineGameReducer', () => {
   });
 });
 
+describe('beginner coach warnings', () => {
+  const warning = {
+    uci: 'd1g4',
+    mate: null,
+    hanging: [{ square: 'g4', piece: 'q' as const }],
+    loss: 9,
+  };
+  const ticking = { white: 50_000, black: 55_000, running: 'white' as const };
+  const before = { ...started, moves: ['e2e4', 'd7d5'], clocks: ticking, clocksAt: 1_000 };
+  const warned = (message: ServerMessage) =>
+    engineGameReducer(
+      engineGameReducer(before, { type: 'move', uci: 'd1g4', at: 4_000, ask: true }),
+      {
+        type: 'server',
+        message,
+        at: 4_200,
+      },
+    );
+
+  it('takes the held move off the board and restores the running clock', () => {
+    const state = warned({ type: 'move.warning', warning });
+    expect(state.moves).toEqual(['e2e4', 'd7d5']);
+    expect(state.warning).toEqual(warning);
+    expect(clockTime(state.clocks, state.clocksAt, 'white', 5_000)).toBe(46_000);
+    expect(engineGameReducer(state, { type: 'warning.dismiss' }).warning).toBeNull();
+    const anyway = engineGameReducer(state, { type: 'move', uci: 'd1g4', at: 6_000 });
+    expect(anyway.moves.at(-1)).toBe('d1g4');
+    expect(anyway.warning).toBeNull();
+  });
+
+  it('keeps a move the server took and ignores a warning about another move', () => {
+    const acked = warned({ type: 'move.ack', uci: 'd1g4', clocks: ticking });
+    expect(acked.asked).toBeNull();
+    expect(acked.moves.at(-1)).toBe('d1g4');
+    const other = warned({ type: 'move.warning', warning: { ...warning, uci: 'g1f3' } });
+    expect(other.moves.at(-1)).toBe('d1g4');
+    expect(other.warning).toBeNull();
+  });
+});
+
 describe('clockTime', () => {
   it('counts down only the running clock', () => {
     const clocks = { white: 10_000, black: 5_000, running: 'white' as const };

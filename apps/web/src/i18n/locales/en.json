@@ -1290,6 +1290,23 @@
     "found_other": "You found {{found}} of {{count}} forcing replies.",
     "none": "No forcing reply: it looks safe."
   },
+  "moveWarning": {
+    "title": "Wait, look again",
+    "mate": "If you play {{move}}, your opponent can checkmate you with {{mate}}.",
+    "hanging": {
+      "p": "If you play {{move}}, your pawn on {{square}} can be taken.",
+      "n": "If you play {{move}}, your knight on {{square}} can be taken.",
+      "b": "If you play {{move}}, your bishop on {{square}} can be taken.",
+      "r": "If you play {{move}}, your rook on {{square}} can be taken.",
+      "q": "If you play {{move}}, your queen on {{square}} can be taken."
+    },
+    "question": "Play it anyway?",
+    "play": "Play anyway",
+    "back": "Take it back",
+    "setting": "Warn me before a blunder",
+    "settingHint": "The warnings come less often as you make fewer blunders.",
+    "failed": "Could not save. Try again."
+  },
   "scout": {
     "title": "Scout a player",
     "intro": "Read an opponent’s recent games before you meet them: their openings, their habits, their clock. Then play a bot that plays like them.",
