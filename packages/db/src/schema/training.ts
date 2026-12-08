@@ -28,6 +28,8 @@ export const botGames = pgTable(
     revenge: boolean().notNull(),
     opportunity: boolean().notNull(),
     imitate: boolean().notNull(),
+    /** Blunder warnings the beginner coach gave in the game. */
+    warnings: integer().notNull().default(0),
     endedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

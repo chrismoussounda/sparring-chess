@@ -246,6 +246,13 @@
       "when": 1796627386293,
       "tag": "0034_vision_scores",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796705876479,
+      "tag": "0035_coach_support",
+      "breakpoints": true
     }
   ]
 }

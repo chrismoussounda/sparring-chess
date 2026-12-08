@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { players } from '../schema/players.js';
 import { botGames } from '../schema/training.js';
 import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
+import { playerRepo } from './players.js';
 import { trainingRepo } from './training.js';
 
 describe.skipIf(!testDatabaseUrl)('trainingRepo.recordBotGame', () => {
@@ -79,5 +80,41 @@ describe.skipIf(!testDatabaseUrl)('trainingRepo plans', () => {
       expect(await repo.plan(bob!.id, '2026-12-03')).toEqual(second);
       await repo.replacePlan(bob!.id, '2026-12-04', first);
       expect(await repo.plan(bob!.id, '2026-12-04')).toEqual(first);
+    }));
+});
+
+describe.skipIf(!testDatabaseUrl)('coach support', () => {
+  const game = (n: number, warnings: number) => ({
+    sessionId: `6d1f4b8e-2a3c-4e5f-8a9b-0c1d2e3f4a${String(n).padStart(2, '0')}`,
+    result: 'loss' as const,
+    reason: 'checkmate',
+    plies: 30,
+    revenge: false,
+    opportunity: false,
+    imitate: false,
+    warnings,
+    endedAt: new Date(Date.UTC(2026, 11, 1, 9, n)),
+  });
+
+  it('starts new players at full support and lists warnings since the last change', () =>
+    withRollback(async (db) => {
+      const repo = trainingRepo(db);
+      const people = playerRepo(db);
+      const ann = (await people.createSparring('Ann', 'rollback-ann'))!;
+      expect(ann).toMatchObject({ coachSupport: 3, coachSupportAt: null });
+      for (const [n, warnings] of [
+        [1, 4],
+        [2, 0],
+        [3, 1],
+      ] as const)
+        await repo.recordBotGame(ann.id, game(n, warnings));
+      expect(await repo.recentWarnings(ann.id, null, 3)).toEqual([1, 0, 4]);
+      expect(await repo.recentWarnings(ann.id, new Date(Date.UTC(2026, 11, 1, 9, 1)), 3)).toEqual([
+        1, 0,
+      ]);
+      await people.setCoachSupport(ann.id, 2);
+      expect(await people.findById(ann.id)).toMatchObject({ coachSupport: 2 });
+      const { coachSupportAt } = (await people.findById(ann.id))!;
+      expect(await repo.recentWarnings(ann.id, coachSupportAt, 3)).toEqual([]);
     }));
 });

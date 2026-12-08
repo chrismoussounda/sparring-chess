@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, puzzleAttempts, repertoireMoves } from '../schema/games.js';
 import { players } from '../schema/players.js';
@@ -19,6 +19,7 @@ export interface BotGameRecord {
   revenge: boolean;
   opportunity: boolean;
   imitate: boolean;
+  warnings?: number;
   /** Now when left out; a game played offline ended earlier. */
   endedAt?: Date;
 }
@@ -66,6 +67,8 @@ export interface TrainingRepo {
     game: BotGameRecord,
     options?: { replace?: boolean },
   ): Promise<void>;
+  /** Warnings per bot game ended after `since`, newest first. */
+  recentWarnings(playerId: string, since: Date | null, limit: number): Promise<number[]>;
   /** The player's activity per local day, keyed YYYY-MM-DD. */
   activity(playerId: string, range: ActivityRange): Promise<Map<string, ActivityRow>>;
   firstActivity(playerId: string): Promise<Date | null>;
@@ -160,6 +163,7 @@ export function trainingRepo(db: Db): TrainingRepo {
               result: game.result,
               reason: game.reason,
               plies: game.plies,
+              warnings: game.warnings ?? 0,
               endedAt: game.endedAt ?? new Date(),
             },
             setWhere: and(
@@ -168,6 +172,17 @@ export function trainingRepo(db: Db): TrainingRepo {
             ),
           })
         : insert.onConflictDoNothing());
+    },
+    async recentWarnings(playerId, since, limit) {
+      const rows = await db
+        .select({ warnings: botGames.warnings })
+        .from(botGames)
+        .where(
+          and(eq(botGames.playerId, playerId), since ? gt(botGames.endedAt, since) : undefined),
+        )
+        .orderBy(desc(botGames.endedAt))
+        .limit(limit);
+      return rows.map((r) => r.warnings);
     },
     async activity(playerId, { from, to, timeZone, minPlies }) {
       const within = (column: Parameters<typeof gte>[0]) =>

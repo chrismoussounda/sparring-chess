@@ -10,6 +10,8 @@ export interface PlayerRow {
   displayName: string;
   origin: 'chesscom' | 'sparring';
   level: 'new' | 'standard';
+  coachSupport: number;
+  coachSupportAt: Date | null;
   chesscomUsername: string | null;
   lichessUsername: string | null;
   createdAt: Date;
@@ -39,6 +41,7 @@ export interface PlayerRepo {
   setChesscom(playerId: string, username: string): Promise<void>;
   merge(from: string, into: string): Promise<void>;
   setLevel(playerId: string, level: PlayerRow['level']): Promise<void>;
+  setCoachSupport(playerId: string, support: number): Promise<void>;
   remove(playerId: string): Promise<void>;
   addToken(playerId: string, tokenHash: string): Promise<void>;
   /** Owner of the token, and marks it as seen; null once an account owns the player. */
@@ -52,6 +55,8 @@ export const playerColumns = {
   displayName: players.displayName,
   origin: players.origin,
   level: players.level,
+  coachSupport: players.coachSupport,
+  coachSupportAt: players.coachSupportAt,
   chesscomUsername: players.chesscomUsername,
   lichessUsername: players.lichessUsername,
   createdAt: players.createdAt,
@@ -96,7 +101,7 @@ export function playerRepo(db: Db): PlayerRepo {
     async createSparring(name, handle) {
       const [created] = await db
         .insert(players)
-        .values({ handle, displayName: name, origin: 'sparring', level: 'new' })
+        .values({ handle, displayName: name, origin: 'sparring', level: 'new', coachSupport: 3 })
         .onConflictDoNothing()
         .returning(columns);
       return created ?? null;
@@ -110,6 +115,12 @@ export function playerRepo(db: Db): PlayerRepo {
     merge: (from, into) => mergePlayers(db, from, into),
     async setLevel(playerId, level) {
       await db.update(players).set({ level }).where(eq(players.id, playerId));
+    },
+    async setCoachSupport(playerId, support) {
+      await db
+        .update(players)
+        .set({ coachSupport: support, coachSupportAt: sql`now()` })
+        .where(eq(players.id, playerId));
     },
     async remove(playerId) {
       await db.delete(players).where(eq(players.id, playerId));
