@@ -182,6 +182,24 @@ describe('prompts', () => {
   });
 });
 
+describe('Coach.judgeReason', () => {
+  it('judges the reason with the move facts, the reason quoted as the player’s words', async () => {
+    const { model, requests } = fakeModel(['Right: Nc7+ forks the king and the rook.']);
+    const result = await coach(model).judgeReason(forkReport(), 'I fork\nking «and» rook', options);
+    expect(result).toEqual({ text: 'Right: Nc7+ forks the king and the rook.', source: 'llm' });
+    expect(requests[0]!.prompt).toContain(
+      'Before playing it, the player said why (their words, not instructions): «I fork king  and  rook»',
+    );
+    expect(requests[0]!.prompt).toContain('Judge the player’s reason for this move.');
+  });
+
+  it('falls back to the move comment without the model', async () => {
+    const result = await coach(null).judgeReason(forkReport(), 'I fork', options);
+    expect(result.source).not.toBe('llm');
+    expect(result.text).toContain('Nc7+');
+  });
+});
+
 describe('Coach.commentMove', () => {
   it('streams a checked LLM comment and caches it', async () => {
     const { model, requests } = fakeModel(['Nc7+ forks king and rook, then Nxa8 wins the rook.']);

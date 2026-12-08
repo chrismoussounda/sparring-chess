@@ -7,6 +7,7 @@ import {
   askPrompt,
   formatScore,
   movePrompt,
+  reasonPrompt,
   systemPrompt,
   type AskContext,
   type Perspective,
@@ -123,6 +124,29 @@ export class Coach {
     onText?: (delta: string) => void,
   ): Promise<CoachResult> {
     return this.comment(report, perspective, options, onText, false);
+  }
+
+  /** The player's reason for their move, judged against the board, with the move's quality. */
+  async judgeReason(
+    report: MoveReport,
+    reason: string,
+    options: CoachOptions,
+    onText?: (delta: string) => void,
+  ): Promise<CoachResult> {
+    const { lang, tone, simple } = options;
+    const text = await this.generate(
+      {
+        model: this.deps.models.fast,
+        system: systemPrompt(lang, tone, simple),
+        prompt: reasonPrompt(report, reason, options),
+        effort: 'medium',
+      },
+      allowedMoves(report),
+      options,
+      onText,
+    );
+    if (text) return { text, source: 'llm' };
+    return this.commentMove(report, 'player', options, onText);
   }
 
   private async comment(
