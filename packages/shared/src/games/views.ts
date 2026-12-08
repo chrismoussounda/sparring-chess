@@ -5,6 +5,7 @@ import type { Suggestion } from '../coach/human.js';
 import { coachToneSchema } from '../coach/settings.js';
 import type { Phase } from '../chess/structure.js';
 import type { MoveClass } from '../eval/classify.js';
+import type { MoveReason } from '../coach/reason.js';
 import { WEAKNESS_KINDS, type PlayerProfile, type Weakness } from '../profile.js';
 import { PUZZLE_THEMES, type PuzzleTheme } from '../lichessPuzzles.js';
 import type { PuzzleGoal, PuzzleMove } from '../puzzles.js';
@@ -126,6 +127,7 @@ export interface GameDetail extends Omit<GameListItem, 'mistakes'> {
   pgn: string;
   moves: MoveView[];
   mistakes: MistakeView[];
+  reasons: MoveReason[];
 }
 
 /** A mistake from the player's own games, a chance they missed against Sparring, or a Lichess puzzle. */
