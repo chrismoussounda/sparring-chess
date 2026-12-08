@@ -4,6 +4,7 @@ import type { CoachSupport } from '@sparring/tactics';
 import {
   gameRow,
   type GameRepo,
+  type GuideRepo,
   type OpportunityRepo,
   type PlayerRatingRow,
   type PlayerRepo,
@@ -18,6 +19,7 @@ import {
   automaticPitfall,
   clientMessageSchema,
   coachSupportAfter,
+  GUIDE_MASTERED_AFTER,
   pickPitfall,
   parsePgn,
   parseTimeControl,
@@ -54,6 +56,7 @@ import {
   type ImitateGoal,
   type RevengeGoal,
   type SessionCoachDeps,
+  type SessionGuide,
 } from './session.js';
 import type { SessionOwner, SessionStore } from './store.js';
 
@@ -81,6 +84,8 @@ export interface PlayRoutesOptions {
   support?: {
     players: Pick<PlayerRepo, 'findById' | 'setCoachSupport'>;
     warnings: Pick<TrainingRepo, 'recentWarnings'>;
+    /** The answers to guided questions; kinds the player has down are not asked again. */
+    guide?: Pick<GuideRepo, 'record' | 'mastered'> | null;
   } | null;
   ownCoach?: OwnCoach | null;
   adaptive?: AdaptiveDeps | null;
@@ -362,6 +367,24 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     }
   };
 
+  const guideFor = async (playerId: string): Promise<SessionGuide | null> => {
+    const repo = support?.guide;
+    if (!repo) return null;
+    let skip: SessionGuide['skip'] = [];
+    try {
+      skip = await repo.mastered(playerId, GUIDE_MASTERED_AFTER);
+    } catch (error) {
+      app.log.warn({ err: error }, "could not read the player's guided answers");
+    }
+    return {
+      skip,
+      answered: (kind, correct) =>
+        void repo
+          .record(playerId, kind, correct)
+          .catch((err: unknown) => app.log.warn({ err }, 'guided answer not stored')),
+    };
+  };
+
   const fadeSupport = async (playerId: string) => {
     const player = support && (await support.players.findById(playerId));
     if (!support || !player || player.coachSupport === 0) return;
@@ -469,7 +492,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       if (adaptiveGame && (!adaptive || !playerId || message.imitate)) {
         return send({ type: 'error', code: 'adaptive-unavailable' });
       }
-      const [level, choice, playerRating, target, imitate, ownService, coachSupport] =
+      const [level, choice, playerRating, target, imitate, ownService, coachSupport, guide] =
         await Promise.all([
           adaptiveGame && adaptive && playerId ? currentLevel(adaptive, playerId) : null,
           playerId && message.opportunity && message.opportunity !== 'off'
@@ -480,6 +503,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
           message.imitate ? findImitation(message.imitate, message.timeControl) : null,
           coach && coachFor(request, coach.service, ownCoach),
           playerId ? supportFor(playerId) : (0 as const),
+          playerId ? guideFor(playerId) : null,
         ]);
       if (closed || attempt !== starts) return;
       if (message.revenge && !target) return send({ type: 'error', code: 'revenge-unavailable' });
@@ -528,6 +552,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
               : revenge && revengeGoal(target.row, revenge, playerId, () => sessionId, app.log),
         imitate,
         coachSupport,
+        guide,
         ended: playerId
           ? (game) => {
               void (

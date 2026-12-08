@@ -41,8 +41,21 @@ import {
   type Opportunity,
   type OpportunityChoice,
 } from '@sparring/coach';
-import { COACH_OFF, WIN_DROP, type CoachSettings } from '@sparring/shared';
-import { blunderRisk, warns, type BlunderRisk, type CoachSupport } from '@sparring/tactics';
+import {
+  COACH_OFF,
+  GUIDE_MASTERED_AFTER,
+  WIN_DROP,
+  guideRate,
+  type CoachSettings,
+  type GuideKind,
+} from '@sparring/shared';
+import {
+  blunderRisk,
+  pickGuideQuestion,
+  warns,
+  type BlunderRisk,
+  type CoachSupport,
+} from '@sparring/tactics';
 import type { Chess } from 'chess.js';
 import type { z } from 'zod';
 import { GameCoach, type LineEngine } from '../coach/gameCoach.js';
@@ -91,7 +104,14 @@ export type SessionMessage =
   | { type: 'draw.offer' }
   | { type: 'revenge.help' }
   | { type: 'coach.settings'; coach: CoachSettings }
-  | { type: 'coach.ask'; id: string; question: string };
+  | { type: 'coach.ask'; id: string; question: string }
+  | { type: 'guide.answer'; ply: number; kind: GuideKind; correct: boolean };
+
+export interface SessionGuide {
+  /** Kinds the player has down, which are not asked. */
+  skip: GuideKind[];
+  answered(kind: GuideKind, correct: boolean): void;
+}
 
 /**
  * Positions this close to the target may stop the game. Past the one-move mark (about 2.5) the
@@ -172,6 +192,7 @@ export interface SessionDeps {
   imitate?: ImitateGoal | null;
   /** How readily the beginner coach holds back a losing move (0 never). */
   coachSupport?: CoachSupport;
+  guide?: SessionGuide | null;
 }
 
 export class PlaySession {
@@ -208,6 +229,9 @@ export class PlaySession {
   /** The ply where the player answered at the target itself; there is nothing left to jump to. */
   private targetAnswered: number | null = null;
   private warnings = 0;
+  private guideAsked: { ply: number; kind: GuideKind } | null = null;
+  private readonly guideStreaks = new Map<GuideKind, number>();
+  private readonly guideSkip: GuideKind[];
 
   private constructor(
     private readonly options: StartOptions & { startFen: string },
@@ -222,8 +246,10 @@ export class PlaySession {
     private readonly imitate: ImitateGoal | null,
     private readonly ended: ((game: EndedGame) => void) | null,
     private readonly coachSupport: CoachSupport,
+    private readonly guide: SessionGuide | null,
   ) {
     this.log = chances?.(this.id) ?? null;
+    this.guideSkip = [...(guide?.skip ?? [])];
     this.revenge = revenge;
     if (revenge)
       this.revengeView = { target: revenge.target, pause: null, result: null, left: null };
@@ -298,6 +324,7 @@ export class PlaySession {
       deps.imitate ?? null,
       deps.ended ?? null,
       deps.coachSupport ?? 0,
+      deps.guide ?? null,
     );
   }
 
@@ -401,6 +428,8 @@ export class PlaySession {
       case 'revenge.help':
         if (this.revengeView?.pause) this.helped = true;
         return;
+      case 'guide.answer':
+        return this.answerGuide(message.ply, message.kind, message.correct);
     }
   }
 
@@ -708,6 +737,29 @@ export class PlaySession {
     if (this.checkStatus()) return;
     if (steer === 'off') this.leaveTarget();
     if (trap) this.pause(trap);
+    else if (!offered) this.askGuide();
+  }
+
+  private askGuide() {
+    if (!this.guide || !this.coachSettings.guide || this.coachSupport === 0) return;
+    if (this.random() >= guideRate(this.coachSupport)) return;
+    const question = pickGuideQuestion(this.chess.fen(), this.guideSkip, this.random);
+    if (!question) return;
+    const ply = this.moves.length;
+    this.guideAsked = { ply, kind: question.kind };
+    this.send({ type: 'guide.question', ply, question });
+  }
+
+  /** Counts only the answer to the question still on the board, once. */
+  private answerGuide(ply: number, kind: GuideKind, correct: boolean) {
+    const asked = this.guideAsked;
+    if (!this.guide || !asked || asked.ply !== ply || ply !== this.moves.length) return;
+    if (asked.kind !== kind) return;
+    this.guideAsked = null;
+    this.guide.answered(kind, correct);
+    const streak = correct ? (this.guideStreaks.get(kind) ?? 0) + 1 : 0;
+    this.guideStreaks.set(kind, streak);
+    if (streak >= GUIDE_MASTERED_AFTER && !this.guideSkip.includes(kind)) this.guideSkip.push(kind);
   }
 
   /**

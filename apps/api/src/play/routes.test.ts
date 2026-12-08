@@ -430,6 +430,62 @@ describe('WS /ws/play', () => {
     client.ws.terminate();
   });
 
+  it('asks a guided question and stores the answer', async () => {
+    const noChances: ChancesRepo = {
+      offered: async () => {},
+      answered: async () => {},
+      truncate: async () => {},
+      setPuzzle: async () => {},
+      history: async () => [],
+    };
+    const players = memoryPlayerRepo();
+    const player = (await players.createSparring('Léa', 'lea.ab'))!;
+    await players.addToken(player.id, hashToken('secret'));
+    await players.setCoachSupport(player.id, 3);
+    const record = vi.fn(async () => {});
+    const mastered = vi.fn(async () => []);
+    const { open } = await connect(
+      { ...engine, play: async () => ({ uci: 'd8g5' }) },
+      new SessionStore(),
+      { players, repo: noChances, profile: async () => null },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        support: {
+          players,
+          warnings: { recentWarnings: async () => [] },
+          guide: { record, mastered },
+        },
+      },
+    );
+    // Below the question rate, and then a control question.
+    vi.spyOn(Math, 'random').mockReturnValue(0.2);
+    const client = await open();
+    client.send({
+      ...start,
+      moves: ['e2e4', 'e7e5'],
+      token: 'secret',
+      coach: { level: 'off', tone: 'encouraging', lang: 'en', guide: true },
+    });
+    await client.next();
+    client.send({ type: 'move', uci: 'g1f3' });
+    let message = await client.next();
+    while (message.type !== 'guide.question') message = await client.next();
+    expect(message).toEqual({
+      type: 'guide.question',
+      ply: 4,
+      question: { kind: 'attacked', answer: [] },
+    });
+    client.send({ type: 'guide.answer', ply: 4, kind: 'attacked', correct: true });
+    await vi.waitFor(() => expect(record).toHaveBeenCalledWith(player.id, 'attacked', true));
+    expect(mastered).toHaveBeenCalledWith(player.id, 3);
+    client.ws.terminate();
+  });
+
   it("stores a known player's finished game under their name and queues its analysis", async () => {
     const players = memoryPlayerRepo();
     const alice = (await players.createSparring('Alice', 'alice.k7'))!;

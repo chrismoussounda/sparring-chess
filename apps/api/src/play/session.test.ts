@@ -1,4 +1,5 @@
 import { replay, START_FEN, type ServerMessage } from '@sparring/shared';
+import { pickGuideQuestion } from '@sparring/tactics';
 import { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayEngine } from './engine.js';
@@ -934,5 +935,81 @@ describe('PlaySession blunder warnings', () => {
     for (const answer of answers) answer(900);
     await vi.advanceTimersByTimeAsync(0);
     expect(messages.map((m) => m.type)).toEqual(['game.over']);
+  });
+});
+
+describe('PlaySession guided questions', () => {
+  // After 1.e4 e5 2.Nf3 Qg5 the queen stands free on g5.
+  const QG5 = 'rnb1kbnr/pppp1ppp/8/4p1q1/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
+
+  // The first draws are the engine's think time and the question rate; the rest pick the question.
+  const draws = (rate: number) => {
+    let n = 0;
+    return () => (n++ < 2 ? rate : 0.5);
+  };
+
+  function guided(deps: Partial<SessionDeps> = {}, guide = true, random = draws(0.1)) {
+    const answered = vi.fn();
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'white',
+        rating: 1500,
+        personality: 'human',
+        timeControl: null,
+        moves: ['e2e4', 'e7e5'],
+        coach: { level: 'off', tone: 'encouraging', lang: 'en', guide },
+      },
+      {
+        engine: fakeEngine(['d8g5']),
+        random,
+        coachSupport: 3,
+        guide: { skip: [], answered },
+        ...deps,
+      },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    const messages: ServerMessage[] = [];
+    session.attach((m) => messages.push(m));
+    return { session, messages, answered };
+  }
+
+  async function reply(session: PlaySession) {
+    session.handle({ type: 'move', uci: 'g1f3' });
+    await vi.advanceTimersByTimeAsync(10_000);
+  }
+
+  it('asks a question after the engine moves and records the answer once', async () => {
+    const { session, messages, answered } = guided();
+    await reply(session);
+    const question = pickGuideQuestion(QG5, [], () => 0.5);
+    expect(question).not.toBeNull();
+    expect(messages.at(-1)).toEqual({ type: 'guide.question', ply: 4, question });
+
+    session.handle({ type: 'guide.answer', ply: 3, kind: question!.kind, correct: true });
+    session.handle({ type: 'guide.answer', ply: 4, kind: question!.kind, correct: false });
+    session.handle({ type: 'guide.answer', ply: 4, kind: question!.kind, correct: true });
+    expect(answered.mock.calls).toEqual([[question!.kind, false]]);
+  });
+
+  it('leaves out the kinds the player has down', async () => {
+    const kind = pickGuideQuestion(QG5, [], () => 0.5)!.kind;
+    const { session, messages } = guided({ guide: { skip: [kind], answered: vi.fn() } });
+    await reply(session);
+    const question = messages.find((m) => m.type === 'guide.question');
+    expect(question && question.type === 'guide.question' && question.question.kind).not.toBe(kind);
+  });
+
+  it('asks nothing when the switch is off, without support or now and then', async () => {
+    for (const [guide, coachSupport, random] of [
+      [false, 3, 0.1],
+      [true, 0, 0.1],
+      [true, 3, 0.9],
+    ] as const) {
+      const { session, messages } = guided({ coachSupport }, guide, draws(random));
+      await reply(session);
+      expect(messages.some((m) => m.type === 'engine.move')).toBe(true);
+      expect(messages.some((m) => m.type === 'guide.question')).toBe(false);
+    }
   });
 });

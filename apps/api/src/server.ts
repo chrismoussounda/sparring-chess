@@ -9,6 +9,7 @@ import {
   placementRepo,
   lessonRepo,
   visionRepo,
+  guideRepo,
   reviewRepo,
   adaptiveRepo,
   progressRepo,
@@ -209,7 +210,7 @@ const app = await buildApp(
     pitfalls,
     scouts,
     training,
-    support: { players, warnings: training },
+    support: { players, warnings: training, guide: guideRepo(db) },
     revengeOverview: { repo: revenge, players, pitfalls },
     thinking: { repo: thinkingRepo(db), players },
     plan: {
