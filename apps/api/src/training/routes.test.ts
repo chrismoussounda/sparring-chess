@@ -16,7 +16,7 @@ const GAME = '00000000-0000-4000-8000-0000000000aa';
 const OTHER = '00000000-0000-4000-8000-0000000000bb';
 
 type Event =
-  | { kind: 'puzzle' | 'drill' | 'endgame' | 'repertoire'; at: Date }
+  | { kind: 'puzzle' | 'drill' | 'endgame' | 'repertoire' | 'lesson' | 'vision'; at: Date }
   | { kind: 'game'; at: Date; plies: number }
   | { kind: 'review'; at: Date; gameId: string };
 
@@ -60,12 +60,16 @@ function memoryTraining() {
           games: 0,
           reviewed: [],
           repertoireAdded: 0,
+          lessons: 0,
+          vision: 0,
         };
         if (e.kind === 'puzzle') row.puzzles++;
         if (e.kind === 'drill') row.drills++;
         if (e.kind === 'endgame') row.endgames++;
         if (e.kind === 'game') row.games++;
         if (e.kind === 'repertoire') row.repertoireAdded++;
+        if (e.kind === 'lesson') row.lessons++;
+        if (e.kind === 'vision') row.vision++;
         if (e.kind === 'review') row.reviewed.push(e.gameId);
         days.set(day, row);
       }
@@ -88,6 +92,8 @@ async function setup(start = '2026-12-03T12:00:00Z') {
   const endgames = { due: 0, unseen: 0, completed: ENDGAME_LESSONS.length };
   const moves: RepertoireCardRow[] = [];
   const clock = { now: new Date(start) };
+  const lessons: { lessonId: string; best: number; attempts: number; passedAt: Date | null }[] = [];
+  const vision: { game: string; best: number; last: number; plays: number }[] = [];
   const deps: TrainingDeps = {
     repo: training.repo,
     players,
@@ -114,6 +120,9 @@ async function setup(start = '2026-12-03T12:00:00Z') {
           nextDueAt: null,
         })),
     },
+    lessons: { progress: async () => lessons },
+    placements: { last: async () => null },
+    vision: { scores: async () => vision },
     now: () => clock.now,
   };
   const app = Fastify();
@@ -133,6 +142,9 @@ async function setup(start = '2026-12-03T12:00:00Z') {
     training,
     moves,
     endgames,
+    lessons,
+    vision,
+    newLevel: () => players.setLevel(bob.id, 'new'),
     due: (n: number) => void (mistakesDue = n),
   };
 }
@@ -226,6 +238,36 @@ describe('training routes', () => {
     endgames.completed = 3;
     clock.now = new Date('2026-12-04T12:00:00Z');
     expect((await plan()).items.find((i) => i.kind === 'endgames')).toMatchObject({ target: 1 });
+  });
+
+  it('gives a new player a lesson, puzzles, a vision game and a game that grows with them', async () => {
+    const { plan, training, lessons, vision, newLevel } = await setup();
+    await newLevel();
+    lessons.push({ lessonId: 'rook-and-bishop', best: 3, attempts: 1, passedAt: new Date(0) });
+    vision.push({ game: 'find-square', best: 4, last: 4, plays: 3 });
+    const first = await plan();
+    expect(first.items.map(({ done: _, progress: __, ...item }) => item)).toEqual([
+      {
+        kind: 'lesson',
+        lessonId: 'knight-and-pawn',
+        title: expect.objectContaining({ en: expect.any(String) }),
+      },
+      { kind: 'puzzles', target: 3 },
+      { kind: 'vision', game: 'name-square' },
+      { kind: 'game', revenge: false, theme: null, adaptive: true },
+    ]);
+
+    training.events.push(
+      { kind: 'lesson', at: new Date('2026-12-03T12:01:00Z') },
+      { kind: 'vision', at: new Date('2026-12-03T12:02:00Z') },
+    );
+    const started = await plan();
+    expect(started.items.map((i) => [i.kind, i.done])).toEqual([
+      ['lesson', true],
+      ['puzzles', false],
+      ['vision', true],
+      ['game', false],
+    ]);
   });
 
   it('marks a reviewed game and finishes the plan with it', async () => {
