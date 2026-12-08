@@ -81,6 +81,13 @@ const SIMPLE: Record<Language, string> = {
   fr: '- Le joueur débute, et cette règle passe avant les autres : emploie des mots de tous les jours, pas de jargon sans l’expliquer en quelques mots (une fourchette, c’est une pièce qui en attaque deux à la fois). Une seule idée, en 2 phrases courtes au plus, puis le conseil.',
 };
 
+/** Repeated last in the user message: there the length rules of the task would win. */
+const SIMPLE_LAST: Record<Language, string> = {
+  en: 'The player is a beginner: everyday words, one idea in at most 2 short sentences and one move, then the tip.',
+  fr: 'Le joueur débute : des mots de tous les jours, une seule idée en 2 phrases courtes au plus et un seul coup, puis le conseil.',
+};
+const simpleLast = (options: PromptOptions) => (options.simple ? [SIMPLE_LAST[options.lang]] : []);
+
 export const systemPrompt = (lang: Language, tone: CoachTone, simple = false) =>
   [SYSTEM[lang](TONES[lang][tone]), ...(simple ? [SIMPLE[lang]] : [])].join('\n');
 
@@ -212,9 +219,14 @@ export function movePrompt(
 ): string {
   const l = LABELS[options.lang];
   const human = perspective === 'player' && report.suggestions.length > 0 ? [l.humanRule] : [];
-  return [...moveFactLines(report, options), '', l.task[perspective], ...human, l.length].join(
-    '\n',
-  );
+  return [
+    ...moveFactLines(report, options),
+    '',
+    l.task[perspective],
+    ...human,
+    l.length,
+    ...simpleLast(options),
+  ].join('\n');
 }
 
 function suggestionLabel(suggestion: HumanSuggestion, lang: Language): string {
@@ -406,7 +418,7 @@ export function askPrompt(context: AskContext, options: PromptOptions): string {
     );
     if (context.study.player) lines.push(a.player(SIDES[lang][context.study.player]));
   }
-  lines.push('', `${a.question}: ${context.question}`, '', a.task);
+  lines.push('', `${a.question}: ${context.question}`, '', a.task, ...simpleLast(options));
   return lines.join('\n');
 }
 

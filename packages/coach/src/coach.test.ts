@@ -209,6 +209,7 @@ describe('Coach.commentMove', () => {
     expect(simple.source).toBe('llm');
     expect(requests[0]!.system).not.toContain('beginner');
     expect(requests[1]!.system).toContain('The player is a beginner');
+    expect(requests[1]!.prompt.split('\n').at(-1)).toMatch(/^The player is a beginner/);
     expect(systemPrompt('fr', 'neutral', true)).toContain('Le joueur débute');
   });
 
