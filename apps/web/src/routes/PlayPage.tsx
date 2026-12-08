@@ -3,6 +3,7 @@ import {
   formatTimeControl,
   gameStatus,
   isValidFen,
+  MIN_STORED_PLIES,
   resultOf,
   type GuideQuestion,
   type Side,
@@ -525,7 +526,9 @@ export function PlayPage() {
             {!over && (
               <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
             )}
-            {over && <ThreeThingsCard gameId={game.gameId} />}
+            {over && device && gamePlies >= MIN_STORED_PLIES && (
+              <ThreeThingsCard gameId={game.gameId} />
+            )}
             {over && (
               <GameSummary
                 reviews={Object.values(state.reviews)}

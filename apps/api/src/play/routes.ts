@@ -20,6 +20,7 @@ import {
   clientMessageSchema,
   coachSupportAfter,
   GUIDE_MASTERED_AFTER,
+  MIN_STORED_PLIES,
   pickPitfall,
   parsePgn,
   parseTimeControl,
@@ -95,8 +96,6 @@ export interface PlayRoutesOptions {
     analyse(playerId: string): Promise<void>;
   } | null;
 }
-
-const MIN_STORED_PLIES = 2;
 
 type RevengeAim = { kind: 'mistake'; row: RevengeTargetRow } | { kind: 'pitfall'; aim: PitfallAim };
 
