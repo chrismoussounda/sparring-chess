@@ -112,6 +112,14 @@ describe.skipIf(!testDatabaseUrl)('coach support', () => {
       expect(await repo.recentWarnings(ann.id, new Date(Date.UTC(2026, 11, 1, 9, 1)), 3)).toEqual([
         1, 0,
       ]);
+
+      const offline = { ...game(4, 0), warnings: undefined };
+      await repo.recordBotGame(ann.id, offline, { replace: true });
+      await repo.recordBotGame(ann.id, { ...game(5, 2), reason: 'timeout' });
+      const cutShort = { ...offline, sessionId: game(5, 0).sessionId };
+      await repo.recordBotGame(ann.id, cutShort, { replace: true });
+      expect(await repo.recentWarnings(ann.id, null, 3)).toEqual([2, 1, 0]);
+
       await people.setCoachSupport(ann.id, 2);
       expect(await people.findById(ann.id)).toMatchObject({ coachSupport: 2 });
       const { coachSupportAt } = (await people.findById(ann.id))!;

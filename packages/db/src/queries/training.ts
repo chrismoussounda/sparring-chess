@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, puzzleAttempts, repertoireMoves } from '../schema/games.js';
 import { players } from '../schema/players.js';
@@ -163,7 +163,7 @@ export function trainingRepo(db: Db): TrainingRepo {
               result: game.result,
               reason: game.reason,
               plies: game.plies,
-              warnings: game.warnings ?? 0,
+              ...(game.warnings !== undefined && { warnings: game.warnings }),
               endedAt: game.endedAt ?? new Date(),
             },
             setWhere: and(
@@ -178,11 +178,15 @@ export function trainingRepo(db: Db): TrainingRepo {
         .select({ warnings: botGames.warnings })
         .from(botGames)
         .where(
-          and(eq(botGames.playerId, playerId), since ? gt(botGames.endedAt, since) : undefined),
+          and(
+            eq(botGames.playerId, playerId),
+            isNotNull(botGames.warnings),
+            since ? gt(botGames.endedAt, since) : undefined,
+          ),
         )
         .orderBy(desc(botGames.endedAt))
         .limit(limit);
-      return rows.map((r) => r.warnings);
+      return rows.flatMap((r) => (r.warnings === null ? [] : [r.warnings]));
     },
     async activity(playerId, { from, to, timeZone, minPlies }) {
       const within = (column: Parameters<typeof gte>[0]) =>
