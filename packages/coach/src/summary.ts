@@ -5,9 +5,10 @@ import {
   type Phase,
   type Side,
 } from '@sparring/shared';
-import { ENDGAME_MOTIFS, PLAIN_MOTIFS, type Motif } from '@sparring/tactics';
+import { blunderRisk, ENDGAME_MOTIFS, PLAIN_MOTIFS, type Motif } from '@sparring/tactics';
 import { systemPrompt, type PromptOptions } from './prompts.js';
 import { lineToSan, numberedLine } from './san.js';
+import { pieceWords } from './templates.js';
 import { motifTerms } from './terms.js';
 
 export const SUMMARY_LESSONS = 3;
@@ -104,6 +105,7 @@ const TEXT = {
       `- ${m.move} (${grade}, ${phase}, winning chances lost: ${Math.round(m.mistake.drop)}%). Better: ${m.best}`,
     missed: 'missed',
     allowed: 'allowed',
+    hanging: (piece: string, square: string) => `left hanging: ${piece} on ${square}`,
     timeTrouble: 'in time trouble',
     grades: { mistake: 'mistake', blunder: 'blunder', 'missed-win': 'missed win' },
     phases: { opening: 'opening', middlegame: 'middlegame', endgame: 'endgame' },
@@ -133,6 +135,7 @@ const TEXT = {
       `- ${m.move} (${grade}, ${phase}, chances de gain perdues : ${Math.round(m.mistake.drop)} %). Mieux : ${m.best}`,
     missed: 'manqué',
     allowed: 'permis',
+    hanging: (piece: string, square: string) => `laissé en prise : ${piece} en ${square}`,
     timeTrouble: 'en zeitnot',
     grades: { mistake: 'erreur', blunder: 'gaffe', 'missed-win': 'gain manqué' },
     phases: { opening: 'ouverture', middlegame: 'milieu de partie', endgame: 'finale' },
@@ -140,6 +143,12 @@ const TEXT = {
     unknown: '?',
   },
 } as const;
+
+/** The mover's most valuable piece the move leaves to be taken, so the coach can name it. */
+function hangingPieces(mistake: SummaryMistake, lang: Language): string[] {
+  const piece = blunderRisk(mistake.fen, mistake.played)?.hanging[0];
+  return piece ? [TEXT[lang].hanging(pieceWords(piece.piece, lang).the, piece.square)] : [];
+}
 
 const grade = (cls: MoveClass, lang: Language) =>
   (TEXT[lang].grades as Partial<Record<MoveClass, string>>)[cls] ?? cls;
@@ -165,6 +174,7 @@ export function summaryPrompt(game: SummaryGame, options: PromptOptions): string
     const details = [
       ...terms(m.mistake.missedMotifs, lang).map((term) => `${t.missed}${t.sep}${term}`),
       ...terms(m.mistake.allowedMotifs, lang).map((term) => `${t.allowed}${t.sep}${term}`),
+      ...hangingPieces(m.mistake, lang),
       ...(m.mistake.timeTrouble ? [t.timeTrouble] : []),
     ];
     lines.push(

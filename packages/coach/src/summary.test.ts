@@ -90,6 +90,24 @@ describe('summaryPrompt', () => {
     ]);
   });
 
+  it('names the piece a move leaves hanging', () => {
+    const queen: SummaryMistake = {
+      ...opening,
+      ply: 2,
+      fen: 'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2',
+      played: 'd1g4',
+      bestLine: ['e4d5'],
+      allowedMotifs: ['hangingPiece'],
+    };
+    const hung = { ...game, mistakes: [queen] };
+    expect(summaryPrompt(hung, options)).toContain(
+      'allowed: hanging piece, left hanging: the queen on g4',
+    );
+    expect(summaryPrompt(hung, { ...options, lang: 'fr' })).toContain(
+      'laissé en prise : la dame en g4',
+    );
+  });
+
   it('speaks French with French notation', () => {
     const prompt = summaryPrompt(game, { ...options, lang: 'fr' });
     expect(prompt).toContain('Couleur du joueur : les Blancs');
