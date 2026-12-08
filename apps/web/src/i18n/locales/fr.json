@@ -2311,5 +2311,15 @@
     "king-into-check": "Ton roi serait en échec sur cette case, par la pièce en {{square}}.",
     "still-in-check": "Ton roi est en échec par la pièce en {{square}}, et ce coup ne l’en sort pas.",
     "pinned": "Cette pièce est clouée : si elle bouge, ton roi est en échec par la pièce en {{square}}."
+  },
+  "threeThings": {
+    "title": "Trois choses à retenir",
+    "finding": "Je cherche tes trois choses à retenir…",
+    "clean": "Aucune erreur qui mérite une leçon dans cette partie. Bien joué !",
+    "limited": "Les résumés du coach du jour sont épuisés : ces phrases viennent du moteur.",
+    "lesson": "Leçon : {{title}}",
+    "puzzles": "Puzzles : {{theme}}",
+    "move": "Voir le coup",
+    "review": "Revue complète"
   }
 }

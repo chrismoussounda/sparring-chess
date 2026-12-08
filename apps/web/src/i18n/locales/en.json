@@ -2311,5 +2311,15 @@
     "king-into-check": "Your king would be in check there, from {{square}}.",
     "still-in-check": "Your king is in check from {{square}}: this move does not stop it.",
     "pinned": "This piece is pinned: moving it would leave your king in check from {{square}}."
+  },
+  "threeThings": {
+    "title": "Three things to remember",
+    "finding": "Finding your three things…",
+    "clean": "No mistake worth a lesson in this game. Well played!",
+    "limited": "Today's coach summaries are used up: these sentences come from the engine.",
+    "lesson": "Lesson: {{title}}",
+    "puzzles": "Puzzles: {{theme}}",
+    "move": "See the move",
+    "review": "Full review"
   }
 }

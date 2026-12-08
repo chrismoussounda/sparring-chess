@@ -38,6 +38,7 @@ import { RevengePanel } from '../components/RevengePanel.js';
 import { MoveWarningPanel } from '../components/MoveWarningPanel.js';
 import { Sheet } from '../components/Sheet.js';
 import { Switch } from '../components/controls/Toggle.js';
+import { ThreeThingsCard } from '../components/ThreeThingsCard.js';
 import { button, dangerButton, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { explainLine, useExplainReplay } from '../play/explain.js';
@@ -510,6 +511,7 @@ export function PlayPage() {
             {!over && (
               <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
             )}
+            {over && <ThreeThingsCard gameId={game.gameId} />}
             {over && (
               <GameSummary
                 reviews={Object.values(state.reviews)}
