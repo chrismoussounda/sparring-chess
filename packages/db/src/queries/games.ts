@@ -20,11 +20,19 @@ import {
   games,
   mistakeContexts,
   mistakes,
+  moveReasons,
   puzzleAttempts,
   type Analysis,
   type NewGame,
 } from '../schema/games.js';
 import { playerProfiles } from '../schema/players.js';
+
+export interface MoveReasonRow {
+  ply: number;
+  text: string;
+  comment: string;
+  verdict: { class: string; best: string | null };
+}
 
 export interface GameListRow {
   id: string;
@@ -168,6 +176,8 @@ export interface GameRepo {
   three(gameId: string, lang: string): Promise<SummaryRow | null>;
   saveThree(gameId: string, lang: string, texts: string[]): Promise<SummaryRow>;
   threesSince(playerId: string, since: Date): Promise<number>;
+  saveReasons(gameId: string, reasons: readonly MoveReasonRow[]): Promise<void>;
+  reasons(gameId: string): Promise<MoveReasonRow[]>;
 }
 
 const listColumns = {
@@ -560,6 +570,25 @@ export function gameRepo(db: Db): GameRepo {
         where ${games.playerId} = ${playerId}
           and (e.value ->> 'at')::timestamptz >= ${since.toISOString()}::timestamptz`);
       return row?.n ?? 0;
+    },
+    async saveReasons(gameId, reasons) {
+      if (reasons.length === 0) return;
+      await db
+        .insert(moveReasons)
+        .values(reasons.map((r) => ({ gameId, ...r })))
+        .onConflictDoNothing();
+    },
+    reasons(gameId) {
+      return db
+        .select({
+          ply: moveReasons.ply,
+          text: moveReasons.text,
+          comment: moveReasons.comment,
+          verdict: moveReasons.verdict,
+        })
+        .from(moveReasons)
+        .where(eq(moveReasons.gameId, gameId))
+        .orderBy(asc(moveReasons.ply));
     },
   };
 }

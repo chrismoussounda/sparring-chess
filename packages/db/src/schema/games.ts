@@ -385,3 +385,18 @@ export const pitfallEncounters = pgTable(
     index('pitfall_encounters_player_at_idx').on(t.playerId, t.at.desc()),
   ],
 );
+
+/** Why the player said they chose a move, before playing it, and the coach's answer. */
+export const moveReasons = pgTable(
+  'move_reasons',
+  {
+    gameId: uuid()
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    ply: integer().notNull(),
+    text: text().notNull(),
+    comment: text().notNull(),
+    verdict: jsonb().$type<{ class: string; best: string | null }>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.ply] })],
+);
