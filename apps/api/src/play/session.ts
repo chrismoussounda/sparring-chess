@@ -467,14 +467,19 @@ export class PlaySession {
     if (!this.isLegal(uci)) return this.send({ type: 'error', code: 'invalid-move' });
     if (ask && this.coachSupport > 0) {
       const risk = blunderRisk(this.chess.fen(), uci);
-      if (risk && warns(risk, this.coachSupport)) return void this.warn(uci, clockMs, risk);
+      if (risk && warns(risk, this.coachSupport)) return void this.warn(uci, clockMs, risk, reason);
     }
     this.reason = reason;
     this.playMove(uci, clockMs);
   }
 
   /** Board facts flag the move; the engine confirms it really loses before the player is warned. */
-  private async warn(uci: string, clockMs: number | undefined, risk: BlunderRisk) {
+  private async warn(
+    uci: string,
+    clockMs: number | undefined,
+    risk: BlunderRisk,
+    reason: string | undefined,
+  ) {
     const fen = this.chess.fen();
     let confirmed = true;
     if (!risk.mate) {
@@ -490,7 +495,10 @@ export class PlaySession {
       }
     }
     if (this.over || this.chess.fen() !== fen) return;
-    if (!confirmed) return this.playMove(uci, clockMs);
+    if (!confirmed) {
+      this.reason = reason;
+      return this.playMove(uci, clockMs);
+    }
     this.warnings++;
     this.send({
       type: 'move.warning',

@@ -937,6 +937,49 @@ describe('PlaySession blunder warnings', () => {
     expect(ended).toHaveBeenCalledWith(expect.objectContaining({ warnings: 0 }));
   });
 
+  it('keeps the reason of a flagged move the engine lets through', async () => {
+    const engine = fakeEngine(['e7e5']);
+    vi.mocked(engine.evaluate).mockResolvedValue(0);
+    const ended = vi.fn();
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'white',
+        rating: 1500,
+        personality: 'human',
+        timeControl: null,
+        moves: ['e2e4', 'd7d5'],
+        coach: { level: 'mistakes', tone: 'neutral', lang: 'en' },
+      },
+      {
+        engine,
+        ended,
+        coachSupport: 3,
+        coach: {
+          service: new Coach({
+            model: null,
+            budget: new CoachBudget(new MemoryStore(), { messagesPerPlayer: 9, tokensPerDay: 9 }),
+            cache: new MemoryStore(),
+            models: { fast: 'fast', deep: 'deep' },
+          }),
+          engine: {
+            lines: async (fen) => [
+              { moves: [new Chess(fen).moves({ verbose: true })[0]!.lan], score: { cp: 0 } },
+            ],
+          },
+          subject: 'test',
+        },
+      },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    session.attach(() => {});
+    session.handle({ type: 'move', uci: 'd1g4', ask: true, reason: 'Attack c8' });
+    await vi.advanceTimersByTimeAsync(0);
+    session.handle({ type: 'resign' });
+    const reasons = await ended.mock.calls[0]![0].reasons;
+    expect(reasons.map((r: { text: string }) => r.text)).toEqual(['Attack c8']);
+  });
+
   it('plays at once without the ask, without support, or on a safe move', async () => {
     for (const [uci, ask, coachSupport] of [
       ['d1g4', false, 3],
