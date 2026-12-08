@@ -68,12 +68,20 @@ function ItemText({ item }: { item: PlanItemView }) {
       return t('plan.items.puzzles', { count: item.target });
     case 'endgames':
       return t('plan.items.endgames', { count: item.target });
+    case 'lesson':
+      return t('plan.items.lesson', {
+        title: item.title[i18n.language.startsWith('fr') ? 'fr' : 'en'],
+      });
+    case 'vision':
+      return t('plan.items.vision', { game: t(`vision.games.${item.game}.title`) });
     case 'game':
       return item.revenge
         ? t('plan.items.revenge')
-        : item.theme
-          ? t('plan.items.gameTheme', { theme: motifName(t, item.theme) })
-          : t('plan.items.game');
+        : item.adaptive
+          ? t('plan.items.gameAdaptive')
+          : item.theme
+            ? t('plan.items.gameTheme', { theme: motifName(t, item.theme) })
+            : t('plan.items.game');
     case 'review':
       return t('plan.items.review', {
         opponent: item.opponent,
@@ -134,11 +142,29 @@ function ItemLink({ item, due }: { item: PlanItemView; due: RepertoireDue | null
           {body}
         </Link>
       );
+    case 'lesson':
+      return (
+        <Link to="/learn/$id" params={{ id: item.lessonId }} className={row}>
+          {body}
+        </Link>
+      );
+    case 'vision':
+      return (
+        <Link to="/learn/vision/$game" params={{ game: item.game }} className={row}>
+          {body}
+        </Link>
+      );
     case 'game':
       return (
         <Link
           to="/play"
-          search={item.revenge ? { revenge: 'auto' } : { opportunity: 'on' }}
+          search={
+            item.revenge
+              ? { revenge: 'auto' }
+              : item.adaptive
+                ? { adaptive: 'on' }
+                : { opportunity: 'on' }
+          }
           className={row}
         >
           {body}
@@ -164,6 +190,9 @@ export function PlanCard({ plan, due }: { plan: DailyPlanView; due: RepertoireDu
           {plan.done ? t('plan.allDone') : t('plan.left', { count: left })}
         </span>
       </div>
+      {plan.items.some((item) => item.kind === 'vision') && (
+        <p className="text-sm text-muted">{t('plan.short')}</p>
+      )}
       <ul className="-mx-2 flex flex-col divide-y divide-line">
         {plan.items.map((item) => (
           <li key={item.kind}>

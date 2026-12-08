@@ -1455,8 +1455,12 @@
       "game": "Play a game against the bot, with chances to spot",
       "gameTheme": "Play a game against the bot and look for chances ({{theme}})",
       "review": "Review your game against {{opponent}} ({{date}})",
-      "firstOpenings": "Load your first openings"
-    }
+      "firstOpenings": "Load your first openings",
+      "lesson": "Lesson: {{title}}",
+      "vision": "Board vision: {{game}}",
+      "gameAdaptive": "Play a game against the bot that grows with you"
+    },
+    "short": "About 10 to 15 minutes, one step at a time."
   },
   "streak": {
     "days_one": "day",

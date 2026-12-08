@@ -1455,8 +1455,12 @@
       "game": "Joue une partie contre le robot, avec des occasions à saisir",
       "gameTheme": "Joue une partie contre le robot et guette les occasions ({{theme}})",
       "review": "Revois ta partie contre {{opponent}} ({{date}})",
-      "firstOpenings": "Charge tes premières ouvertures"
-    }
+      "firstOpenings": "Charge tes premières ouvertures",
+      "lesson": "Leçon : {{title}}",
+      "vision": "Vision de l’échiquier : {{game}}",
+      "gameAdaptive": "Joue une partie contre le robot qui progresse avec toi"
+    },
+    "short": "Environ 10 à 15 minutes, une étape après l’autre."
   },
   "streak": {
     "days_one": "jour",
