@@ -1249,7 +1249,10 @@ describe('POST /games/:id/summary', () => {
 
   it('stores the lessons of the model and serves them again', async () => {
     const { model, prompts } = fakeModel([LESSONS]);
-    const { ask, games } = await analysedGame(model);
+    const { ask, games, game } = await analysedGame(model);
+    await games.repo.saveReasons(game.id, [
+      { ply: 6, text: 'Develop', comment: '', verdict: { class: 'blunder', best: 'd8e7' } },
+    ]);
 
     const first = (await ask({ lang: 'en' })).json<GameSummaryResponse>();
     expect(first).toEqual({
@@ -1263,6 +1266,7 @@ describe('POST /games/:id/summary', () => {
     });
     expect(prompts[0]).toContain('Player color: Black');
     expect(prompts[0]).toContain('Accuracy: player 40%');
+    expect(prompts[0]).toContain("player's reason: “Develop”");
     expect(games.summaries).toHaveLength(1);
 
     expect((await ask({ lang: 'en' })).json<GameSummaryResponse>()).toEqual(first);
@@ -1334,6 +1338,9 @@ describe('GET /games/:id/three', () => {
   it('waits for the analysis, then links each thing to its lesson and caches the words', async () => {
     const { model, prompts } = fakeModel([LINE]);
     const ctx = await analysedGame(model);
+    await ctx.games.repo.saveReasons(ctx.game.id, [
+      { ply: 6, text: 'Develop', comment: '', verdict: { class: 'blunder', best: 'd8e7' } },
+    ]);
     ctx.game.analysisStatus = 'running';
     expect((await three(ctx)).json<ThreeThingsResponse>()).toEqual({
       status: 'pending',
@@ -1353,6 +1360,7 @@ describe('GET /games/:id/three', () => {
       },
       limited: false,
     });
+    expect(prompts[0]).toContain("player's reason: “Develop”");
     expect((await three(ctx)).json<ThreeThingsResponse>()).toEqual(first);
     expect(prompts).toHaveLength(1);
     expect(ctx.games.threes).toHaveLength(1);

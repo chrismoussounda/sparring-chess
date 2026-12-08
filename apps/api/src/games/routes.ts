@@ -253,7 +253,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     const stored = await games.summary(game.id, lang);
     if (stored) return respond(stored.lessons, 'llm', stored.createdAt);
 
-    const facts = summaryGame(game);
+    const facts = summaryGame(game, await games.reasons(game.id));
     if (!coach) return respond(factsSummary(facts, lang), 'facts', now());
     const { service, own } = await coachFor(request, coach.service, ownCoach);
     if (
@@ -298,7 +298,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     }
 
     const { lang, tone } = query.data;
-    const facts = summaryGame(game);
+    const facts = summaryGame(game, await games.reasons(game.id));
     const mistakes = threeMistakes(facts);
     const respond = (
       things: readonly ThreeSentence[],
