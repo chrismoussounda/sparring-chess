@@ -163,6 +163,11 @@ export interface GameRepo {
     lessons: string[],
   ): Promise<SummaryRow>;
   summariesSince(playerId: string, since: Date): Promise<number>;
+  /** The id of the player's game the play session `sessionId` stored. */
+  appGame(playerId: string, sessionId: string): Promise<string | null>;
+  three(gameId: string, lang: string): Promise<SummaryRow | null>;
+  saveThree(gameId: string, lang: string, texts: string[]): Promise<SummaryRow>;
+  threesSince(playerId: string, since: Date): Promise<number>;
 }
 
 const listColumns = {
@@ -514,6 +519,46 @@ export function gameRepo(db: Db): GameRepo {
             gte(coachMessages.createdAt, since),
           ),
         );
+      return row?.n ?? 0;
+    },
+    async appGame(playerId, sessionId) {
+      const [row] = await db
+        .select({ id: games.id })
+        .from(games)
+        .where(
+          and(
+            eq(games.playerId, playerId),
+            eq(games.source, 'app'),
+            eq(games.externalId, sessionId),
+          ),
+        );
+      return row?.id ?? null;
+    },
+    async three(gameId, lang) {
+      const [row] = await db
+        .select({ three: games.threeThings })
+        .from(games)
+        .where(eq(games.id, gameId));
+      const stored = row?.three?.[lang];
+      return stored ? { lessons: stored.texts, createdAt: new Date(stored.at) } : null;
+    },
+    async saveThree(gameId, lang, texts) {
+      const createdAt = new Date();
+      const entry = { [lang]: { texts, at: createdAt.toISOString() } };
+      await db
+        .update(games)
+        .set({
+          threeThings: sql`coalesce(${games.threeThings}, '{}'::jsonb) || ${JSON.stringify(entry)}::jsonb`,
+        })
+        .where(eq(games.id, gameId));
+      return { lessons: texts, createdAt };
+    },
+    async threesSince(playerId, since) {
+      const [row] = await db.execute<{ n: number }>(sql`
+        select count(*)::int as n
+        from ${games}, jsonb_each(${games.threeThings}) as e
+        where ${games.playerId} = ${playerId}
+          and (e.value ->> 'at')::timestamptz >= ${since.toISOString()}::timestamptz`);
       return row?.n ?? 0;
     },
   };
