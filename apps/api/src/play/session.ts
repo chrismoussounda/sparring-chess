@@ -13,11 +13,13 @@ import {
   positionDistance,
   positionKey,
   replay,
+  scoreToCp,
   sideOf,
   START_FEN,
   winPercentFromCp,
   timeClassOfControl,
   toLichess,
+  type BlunderExplain,
   type Clocks,
   type ErrorCode,
   type GameOver,
@@ -52,6 +54,7 @@ import {
 import {
   blunderRisk,
   pickGuideQuestion,
+  refutation,
   warns,
   type BlunderRisk,
   type CoachSupport,
@@ -232,6 +235,7 @@ export class PlaySession {
   private guideAsked: { ply: number; kind: GuideKind } | null = null;
   private readonly guideStreaks = new Map<GuideKind, number>();
   private readonly guideSkip: GuideKind[];
+  private takingBack = false;
 
   private constructor(
     private readonly options: StartOptions & { startFen: string },
@@ -417,7 +421,7 @@ export class PlaySession {
       case 'move':
         return this.playerMove(message.uci, message.clockMs, message.ask);
       case 'takeback':
-        return this.takeback();
+        return void this.requestTakeback();
       case 'resign':
         return this.finish({
           result: this.color === 'white' ? '0-1' : '1-0',
@@ -895,15 +899,46 @@ export class PlaySession {
       .catch(() => settle(played === chance.opportunity.reply));
   }
 
+  /** The index of the player's last move, which a takeback undoes with what followed. */
+  private takebackTarget(): number | null {
+    const moverOf = (index: number): Side =>
+      index % 2 === 0 ? this.startTurn : other(this.startTurn);
+    let index = this.moves.length - 1;
+    while (index >= this.setupPlies && moverOf(index) !== this.color) index--;
+    return index < this.setupPlies ? null : index;
+  }
+
+  /** While the coach supports the player, a blunder taken back is explained before it is undone. */
+  private async requestTakeback() {
+    const target = this.takebackTarget();
+    if (target === null || this.coachSupport === 0 || !this.engine.line) return this.takeback();
+    if (this.takingBack) return;
+    this.takingBack = true;
+    const explain = await this.explainBlunder(target).catch(() => null);
+    this.takingBack = false;
+    if (this.over) return;
+    if (explain && this.takebackTarget() === explain.ply && this.moves[explain.ply] === explain.uci)
+      this.send({ type: 'blunder.explain', explain });
+    this.takeback();
+  }
+
+  private async explainBlunder(index: number): Promise<BlunderExplain | null> {
+    if (!this.engine.line) return null;
+    const before = replay(this.options.startFen, this.moves.slice(0, index)).chess.fen();
+    const uci = this.moves[index]!;
+    const after = replay(before, [uci]).chess.fen();
+    const [cp, best] = await Promise.all([this.engine.evaluate(before), this.engine.line(after)]);
+    const drop = winPercentFromCp(cp) - (100 - winPercentFromCp(scoreToCp(best.score)));
+    if (drop < WIN_DROP.blunder) return null;
+    const line = refutation(after, best.pv, 'mate' in best.score && best.score.mate > 0);
+    return line && { ply: index, uci, ...line };
+  }
+
   private takeback() {
     const moverOf = (index: number): Side =>
       index % 2 === 0 ? this.startTurn : other(this.startTurn);
-
-    let index = this.moves.length - 1;
-    while (index >= this.setupPlies && moverOf(index) !== this.color) index--;
-    if (index < this.setupPlies) {
-      return this.send({ type: 'error', code: 'invalid-move' });
-    }
+    const index = this.takebackTarget();
+    if (index === null) return this.send({ type: 'error', code: 'invalid-move' });
 
     if (this.clocks && this.clockRunning) {
       this.clocks[this.turn] -= Date.now() - this.turnStartedAt;

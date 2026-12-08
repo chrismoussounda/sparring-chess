@@ -1013,3 +1013,54 @@ describe('PlaySession guided questions', () => {
     }
   });
 });
+
+describe('explained takeback', () => {
+  // After 1.e4 d5 2.Qg4 e5, taking back Qg4 shows the c8 bishop taking the queen.
+  async function blundered(coachSupport: 0 | 3, score = { cp: 900 }) {
+    const engine = fakeEngine(['e7e5']);
+    vi.mocked(engine.evaluate).mockResolvedValue(0);
+    engine.line = vi.fn(async () => ({ score, pv: ['c8g4', 'g1f3'] }));
+    const session = PlaySession.create(
+      {
+        mode: 'normal',
+        color: 'white',
+        rating: 1500,
+        personality: 'human',
+        timeControl: null,
+        moves: ['e2e4', 'd7d5'],
+      },
+      { engine, coachSupport },
+    );
+    if (typeof session === 'string') throw new Error(session);
+    const messages: ServerMessage[] = [];
+    session.attach((m) => messages.push(m));
+    session.handle({ type: 'move', uci: 'd1g4' });
+    await engineThinks();
+    messages.length = 0;
+    session.handle({ type: 'takeback' });
+    await vi.advanceTimersByTimeAsync(0);
+    return { messages, engine };
+  }
+
+  it('explains a blunder before undoing it', async () => {
+    const { messages } = await blundered(3);
+    expect(messages).toEqual([
+      {
+        type: 'blunder.explain',
+        explain: { ply: 2, uci: 'd1g4', line: ['c8g4'], wins: 'q' },
+      },
+      { type: 'takeback.done', moves: ['e2e4', 'd7d5'], clocks: null },
+    ]);
+  });
+
+  it('undoes a move that did not lose at once', async () => {
+    const { messages } = await blundered(3, { cp: 0 });
+    expect(messages.map((m) => m.type)).toEqual(['takeback.done']);
+  });
+
+  it('asks the engine nothing once the coach no longer supports the player', async () => {
+    const { messages, engine } = await blundered(0);
+    expect(messages.map((m) => m.type)).toEqual(['takeback.done']);
+    expect(engine.line).not.toHaveBeenCalled();
+  });
+});
