@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { adaptiveLevelSchema } from '../adaptive.js';
 import { guideKindSchema, guideQuestionSchema } from '../coach/guide.js';
 import { suggestionSchema } from '../coach/human.js';
+import { moveReasonTextSchema } from '../coach/reason.js';
 import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
 import { MOVE_CLASSES } from '../eval/classify.js';
 import { playerHandleSchema } from '../players.schema.js';
@@ -80,6 +81,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     clockMs: z.number().int().nonnegative().optional(),
     /** Answer with `move.warning` instead of playing a move the beginner coach would warn about. */
     ask: z.boolean().optional(),
+    /** Why the player chose the move, said before playing it: the coach judges the idea. */
+    reason: moveReasonTextSchema.optional(),
   }),
   z.object({ type: z.literal('takeback') }),
   z.object({ type: z.literal('resign') }),
