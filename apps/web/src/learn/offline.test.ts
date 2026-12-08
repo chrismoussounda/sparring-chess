@@ -1,4 +1,11 @@
-import { learnView, lessonById, tryIndexes, type LearnView, type TryStep } from '@sparring/shared';
+import {
+  learnView,
+  lessonById,
+  tryIndexes,
+  VISION_GAMES,
+  type LearnView,
+  type TryStep,
+} from '@sparring/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -62,7 +69,7 @@ describe('offline learning', () => {
     const queryClient = new QueryClient();
     expect(cachedVisionView('ana')).toBeUndefined();
     keepVisionView('ana', { games: [{ game: 'find-square', best: 10, last: 10, plays: 1 }] });
-    expect(cachedVisionView('ana')!.games).toHaveLength(7);
+    expect(cachedVisionView('ana')!.games).toHaveLength(VISION_GAMES.length);
 
     const worse = saveVisionOffline(queryClient, 'ana', 'find-square', { score: 8, ms: 30_000 });
     expect(worse).toEqual({
