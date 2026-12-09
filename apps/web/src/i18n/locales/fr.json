@@ -2361,10 +2361,13 @@
     },
     "first": {
       "title": "Tes premières parties",
-      "slow": "Choisis des parties de 10 minutes ou plus : tu as le temps de vérifier chaque coup.",
+      "slow": "Choisis des parties en 15+10 ou 30+0, jamais de bullet : tu as le temps de vérifier chaque coup.",
       "check": "Avant chaque coup, cherche les pièces non défendues, les tiennes comme celles de l’adversaire.",
-      "rating": "Ton premier classement en ligne bouge beaucoup : c’est normal, le site apprend ton niveau.",
-      "review": "Après chaque partie, ouvre son analyse dans Sparring : tes erreurs deviennent des exercices."
+      "near": "Joue contre des joueurs proches de ton classement : les sites t’associent ainsi quand tu lances une partie depuis le salon.",
+      "nerves": "Tu stresses ? C’est normal. Respire, et prends ton temps sur les premiers coups : la pendule te le permet.",
+      "lost": "Une partie perdue est une leçon : ouvre son analyse dans Sparring, tes erreurs y deviennent des exercices.",
+      "rude": "Un adversaire impoli ? Ne réponds pas : coupe le chat, bloque-le ou signale-le, et passe à la partie suivante.",
+      "rating": "Ton premier classement en ligne bouge beaucoup : c’est normal, le site apprend ton niveau."
     }
   },
   "starters": {

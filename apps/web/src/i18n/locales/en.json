@@ -2361,10 +2361,13 @@
     },
     "first": {
       "title": "Your first games",
-      "slow": "Choose games of 10 minutes or more: you have time to check each move.",
+      "slow": "Pick 15+10 or 30+0 games, never bullet: you have time to check each move.",
       "check": "Before each move, look for pieces left undefended, yours and your opponent's.",
-      "rating": "Your first online rating moves a lot: that is normal while the site learns your level.",
-      "review": "After each game, open its review in Sparring: your mistakes turn into puzzles."
+      "near": "Play people near your rating: the sites pair you that way when you start a game from the lobby.",
+      "nerves": "Nervous? That is normal. Breathe, and take your time on the first moves: the clock is long enough.",
+      "lost": "A lost game is a lesson: open its review in Sparring, where your mistakes turn into puzzles.",
+      "rude": "A rude opponent? Do not answer: turn off the chat, block or report them, and play the next game.",
+      "rating": "Your first online rating moves a lot: that is normal while the site learns your level."
     }
   },
   "starters": {

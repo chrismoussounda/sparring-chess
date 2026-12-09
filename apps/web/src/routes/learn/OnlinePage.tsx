@@ -14,7 +14,7 @@ const SITES = [
   { key: 'chesscom', href: 'https://www.chess.com/register' },
   { key: 'lichess', href: 'https://lichess.org/signup' },
 ] as const;
-const TIPS = ['slow', 'check', 'rating', 'review'] as const;
+const TIPS = ['slow', 'near', 'check', 'nerves', 'lost', 'rude', 'rating'] as const;
 
 function Standing({ username }: { username: string }) {
   const { t } = useTranslation();
