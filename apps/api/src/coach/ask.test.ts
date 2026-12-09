@@ -1,6 +1,7 @@
+import { Coach, CoachBudget, MemoryStore } from '@sparring/coach';
 import { Chess } from 'chess.js';
-import { describe, expect, it } from 'vitest';
-import { namedMoves, opponentThreat, passedTurn } from './ask.js';
+import { describe, expect, it, vi } from 'vitest';
+import { askCoach, namedMoves, opponentThreat, passedTurn } from './ask.js';
 
 const SHILLING = 'e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+ Be2 Nf3#'.split(' ');
 
@@ -85,5 +86,29 @@ describe('opponentThreat', () => {
       expect.objectContaining({ moves: ['Qxf7#'] }),
     );
     expect(opponentThreat(passed, undefined, { cp: 0 })).toBeUndefined();
+  });
+});
+
+describe('askCoach', () => {
+  it('runs only one engine search when the coach cannot answer', async () => {
+    const store = new MemoryStore();
+    const coach = new Coach({
+      model: null,
+      budget: new CoachBudget(store, { messagesPerPlayer: 20, tokensPerDay: 1000 }),
+      cache: store,
+      models: { fast: 'fast', deep: 'deep' },
+    });
+    const lines = vi.fn(async () => [{ moves: ['e7e5'], score: { cp: -20 } }]);
+    const fen = fenAfter(['e4']);
+    const result = await askCoach({ lines }, coach, {
+      fen,
+      question: 'Is Nf6 good?',
+      history: ['e4'],
+      lang: 'en',
+      tone: 'encouraging',
+      subject: 'ip:1',
+    });
+    expect(result.source).toBe('facts');
+    expect(lines.mock.calls).toEqual([[fen, 1]]);
   });
 });
