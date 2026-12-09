@@ -99,28 +99,34 @@ export function initialPuzzleRating(lichessRating: number | null): PuzzleRating 
 }
 
 /**
- * Glicko-2 for one game against the puzzle, keeping the volatility fixed (the full update only
- * pays off over rating periods of many games). The puzzle's own rating does not move: Lichess
- * rates it from millions of plays.
+ * Glicko-2 for one game, keeping the volatility fixed (the full update only pays off over rating
+ * periods of many games). The opponent's rating does not move: a puzzle is rated by Lichess from
+ * millions of plays, an engine plays at its set level.
  */
-export function ratePuzzle(
+export function rateGame(
   player: PuzzleRating,
-  puzzle: { rating: number; deviation: number },
-  won: boolean,
+  opponent: { rating: number; deviation: number },
+  score: number,
 ): PuzzleRating {
   const mu = (player.rating - 1500) / SCALE;
   const phi = player.deviation / SCALE;
-  const muJ = (puzzle.rating - 1500) / SCALE;
-  const phiJ = puzzle.deviation / SCALE;
+  const muJ = (opponent.rating - 1500) / SCALE;
+  const phiJ = opponent.deviation / SCALE;
   const g = 1 / Math.sqrt(1 + (3 * phiJ * phiJ) / (Math.PI * Math.PI));
   const expected = 1 / (1 + Math.exp(-g * (mu - muJ)));
   const v = 1 / (g * g * expected * (1 - expected));
   const before = Math.sqrt(phi * phi + player.volatility * player.volatility);
   const after = 1 / Math.sqrt(1 / (before * before) + 1 / v);
-  const rating = 1500 + SCALE * (mu + after * after * g * ((won ? 1 : 0) - expected));
+  const rating = 1500 + SCALE * (mu + after * after * g * (score - expected));
   const deviation = Math.min(MAX_DEVIATION, Math.max(MIN_DEVIATION, SCALE * after));
   return { rating, deviation, volatility: player.volatility, games: player.games + 1 };
 }
+
+export const ratePuzzle = (
+  player: PuzzleRating,
+  puzzle: { rating: number; deviation: number },
+  won: boolean,
+): PuzzleRating => rateGame(player, puzzle, won ? 1 : 0);
 
 export interface ThemeWeight {
   theme: PuzzleTheme;

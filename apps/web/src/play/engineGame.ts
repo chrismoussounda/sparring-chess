@@ -1,6 +1,7 @@
 import {
   sideOf,
   type AdaptiveView,
+  type BadgeView,
   type BlunderExplain,
   type Clocks,
   type CoachMessage,
@@ -43,6 +44,7 @@ export interface EngineGameState {
   standIn: boolean;
   revenge: RevengeView | null;
   adaptive: { previous: number; level: AdaptiveView } | null;
+  badges: BadgeView[];
   /** The game runs in the browser because the server is out of reach. */
   local: boolean;
   /** The socket failed to open since it was last open. */
@@ -100,6 +102,7 @@ export const initialEngineGame: EngineGameState = {
   drawDeclined: false,
   error: null,
   adaptive: null,
+  badges: [],
   viewPly: null,
   reviews: {},
   opportunities: [],
@@ -184,6 +187,7 @@ function serverReducer(
         standIn: game.standIn ?? false,
         revenge: game.revenge,
         adaptive: null,
+        badges: [],
         asked: null,
         warning: null,
         guide: null,
@@ -302,6 +306,8 @@ function serverReducer(
       return { ...state, revenge: { ...(state.revenge ?? noRevenge), left: message.ply } };
     case 'adaptive.level':
       return { ...state, adaptive: { previous: message.previous, level: message.level } };
+    case 'badges':
+      return { ...state, badges: [...state.badges, ...message.badges] };
   }
 }
 

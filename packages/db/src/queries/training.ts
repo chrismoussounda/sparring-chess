@@ -1,8 +1,10 @@
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, puzzleAttempts, repertoireMoves } from '../schema/games.js';
+import { lessonProgress } from '../schema/lessons.js';
 import { players } from '../schema/players.js';
 import { botGames, dailyPlans, trainingDays } from '../schema/training.js';
+import { visionScores } from '../schema/vision.js';
 
 export type StreakRuleValue = 'any' | 'full';
 
@@ -31,6 +33,8 @@ export interface ActivityRow {
   games: number;
   reviewed: string[];
   repertoireAdded: number;
+  lessons: number;
+  vision: number;
 }
 
 export interface TrainingDayRow {
@@ -83,6 +87,8 @@ const emptyActivity = (): ActivityRow => ({
   games: 0,
   reviewed: [],
   repertoireAdded: 0,
+  lessons: 0,
+  vision: 0,
 });
 
 export function trainingRepo(db: Db): TrainingRepo {
@@ -195,7 +201,10 @@ export function trainingRepo(db: Db): TrainingRepo {
       const gameDay = localDate(botGames.endedAt, timeZone);
       const reviewDay = localDate(games.reviewedAt, timeZone);
       const moveDay = localDate(repertoireMoves.createdAt, timeZone);
-      const [attempts, played, reviewed, added] = await Promise.all([
+      const lessonDay = localDate(lessonProgress.updatedAt, timeZone);
+      const visionDay = localDate(visionScores.updatedAt, timeZone);
+      // Only the last run of a lesson or a vision game keeps its day, so each counts once.
+      const [attempts, played, reviewed, added, lessons, vision] = await Promise.all([
         db
           .select({
             day: attemptDay,
@@ -242,6 +251,16 @@ export function trainingRepo(db: Db): TrainingRepo {
             ),
           )
           .groupBy(sql`1`),
+        db
+          .select({ day: lessonDay, n: sql<number>`count(*)`.mapWith(Number) })
+          .from(lessonProgress)
+          .where(and(eq(lessonProgress.playerId, playerId), within(lessonProgress.updatedAt)))
+          .groupBy(sql`1`),
+        db
+          .select({ day: visionDay, n: sql<number>`count(*)`.mapWith(Number) })
+          .from(visionScores)
+          .where(and(eq(visionScores.playerId, playerId), within(visionScores.updatedAt)))
+          .groupBy(sql`1`),
       ]);
       const days = new Map<string, ActivityRow>();
       const at = (day: string) => {
@@ -255,6 +274,8 @@ export function trainingRepo(db: Db): TrainingRepo {
       for (const r of played) at(r.day).games = r.n;
       for (const r of reviewed) at(r.day).reviewed = r.ids;
       for (const r of added) at(r.day).repertoireAdded = r.n;
+      for (const r of lessons) at(r.day).lessons = r.n;
+      for (const r of vision) at(r.day).vision = r.n;
       return days;
     },
     async firstActivity(playerId) {
@@ -279,6 +300,14 @@ export function trainingRepo(db: Db): TrainingRepo {
           .select({ at: sql<string | null>`min(${repertoireMoves.createdAt})` })
           .from(repertoireMoves)
           .where(and(eq(repertoireMoves.playerId, playerId), eq(repertoireMoves.own, true))),
+        db
+          .select({ at: sql<string | null>`min(${lessonProgress.createdAt})` })
+          .from(lessonProgress)
+          .where(eq(lessonProgress.playerId, playerId)),
+        db
+          .select({ at: sql<string | null>`min(${visionScores.updatedAt})` })
+          .from(visionScores)
+          .where(eq(visionScores.playerId, playerId)),
       ]);
       const dates = firsts.flatMap((rows) => rows.flatMap((r) => (r.at ? [new Date(r.at)] : [])));
       return dates.length ? new Date(Math.min(...dates.map((d) => d.getTime()))) : null;

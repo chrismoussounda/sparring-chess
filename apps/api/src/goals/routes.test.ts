@@ -16,6 +16,10 @@ function memoryGoals() {
     accuracies: [] as { at: Date; accuracy: number }[],
     solved: [] as Date[],
     families: { fixed: 0, open: 0 },
+    games: [] as Date[],
+    themeSolved: [] as { theme: string; at: Date }[],
+    lessons: [] as Date[],
+    adaptive: null as number | null,
   };
   let next = 1;
   const repo: GoalRepo = {
@@ -50,6 +54,11 @@ function memoryGoals() {
         .map((a) => a.accuracy),
     puzzlesSolved: async (_, since) => data.solved.filter((at) => at >= since).length,
     families: async () => data.families,
+    gamesPlayed: async (_, since) => data.games.filter((at) => at >= since).length,
+    themePuzzles: async (_, theme, since) =>
+      data.themeSolved.filter((p) => p.theme === theme && p.at >= since).length,
+    lessonsPassed: async (_, since) => data.lessons.filter((at) => at >= since).length,
+    adaptiveRating: async () => data.adaptive,
   };
   const clock = { now: new Date('2026-12-03T12:00:00Z') };
   return { repo, rows, data, clock };
@@ -76,7 +85,15 @@ async function setup() {
   };
   const create = (payload: object) =>
     app.inject({ method: 'POST', url: '/goals', headers: auth, payload });
-  return { app, list, create, ...goals, setProfile: (p: unknown) => void (profile = p) };
+  const makeNew = () => players.setLevel(bob.id, 'new');
+  return {
+    app,
+    list,
+    create,
+    makeNew,
+    ...goals,
+    setProfile: (p: unknown) => void (profile = p),
+  };
 }
 
 describe('goal routes', () => {
@@ -211,6 +228,66 @@ describe('goal routes', () => {
     ]);
     await create({ kind: 'clean-games', target: 5 });
     expect((await list()).suggestions).toEqual([]);
+  });
+
+  it('suggests early goals first to a new player', async () => {
+    const { list, data, makeNew, setProfile } = await setup();
+    expect((await list()).suggestions.map((s) => s.kind)).toEqual(['puzzles-week']);
+    await makeNew();
+    data.adaptive = 550;
+    expect((await list()).suggestions).toEqual([
+      { kind: 'lessons-passed', target: 3 },
+      { kind: 'games-played', target: 5 },
+      { kind: 'adaptive-level', target: 650 },
+      { kind: 'theme-puzzles', theme: 'mateIn1', target: 10 },
+      { kind: 'puzzles-week', target: 20 },
+    ]);
+    setProfile({
+      perGame: { mistakes: 0, blunders: 0, missedWins: 0, notes: 0 },
+      timeClasses: [],
+      weaknesses: [{ kind: 'idea', key: 'fork', cost: 0.4 }],
+    });
+    expect((await list()).suggestions).toContainEqual({
+      kind: 'theme-puzzles',
+      theme: 'fork',
+      target: 10,
+    });
+  });
+
+  it('counts early goals from the day they are set', async () => {
+    const { create, list, data, clock } = await setup();
+    const old = new Date('2026-12-01T12:00Z');
+    data.games.push(old);
+    data.lessons.push(old);
+    data.themeSolved.push({ theme: 'fork', at: old });
+    data.adaptive = 500;
+    expect((await create({ kind: 'theme-puzzles', target: 2 })).statusCode).toBe(400);
+    for (const goal of [
+      { kind: 'games-played', target: 2 },
+      { kind: 'lessons-passed', target: 1 },
+      { kind: 'theme-puzzles', target: 2, theme: 'fork' },
+    ]) {
+      expect((await create(goal)).statusCode).toBe(201);
+    }
+    clock.now = new Date('2026-12-04T12:00Z');
+    data.games.push(clock.now);
+    data.lessons.push(clock.now);
+    data.themeSolved.push({ theme: 'fork', at: clock.now }, { theme: 'pin', at: clock.now });
+    const goals = (await list()).goals;
+    expect(goals.map((g) => [g.kind, g.current, g.theme, !!g.achievedAt])).toEqual([
+      ['games-played', 1, null, false],
+      ['lessons-passed', 1, null, true],
+      ['theme-puzzles', 1, 'fork', false],
+    ]);
+  });
+
+  it('starts a level goal from the grows-with-me rating', async () => {
+    const { create, list, data } = await setup();
+    data.adaptive = 500;
+    const res = await create({ kind: 'adaptive-level', target: 600 });
+    expect(res.json<GoalView>()).toMatchObject({ start: 500, current: 500, achievedAt: null });
+    data.adaptive = 600;
+    expect((await list()).goals[0]).toMatchObject({ current: 600, achievedAt: expect.any(String) });
   });
 
   it('deletes only the player’s own goals', async () => {

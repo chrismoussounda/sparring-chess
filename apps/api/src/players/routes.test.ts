@@ -14,6 +14,7 @@ async function setup(chesscomExists: (u: string) => Promise<boolean> = async () 
   const repo = memoryPlayerRepo();
   const synced: string[] = [];
   const analysed: string[] = [];
+  const rebuilt: string[] = [];
   const owned = new Set<string>();
   const app = Fastify();
   app.decorateRequest('account', null);
@@ -31,10 +32,11 @@ async function setup(chesscomExists: (u: string) => Promise<boolean> = async () 
     jobs: {
       sync: async (id) => void synced.push(id),
       analyse: async (id) => void analysed.push(id),
+      skills: async (id) => void rebuilt.push(id),
     },
     chesscomExists,
   });
-  return { app, repo, synced, analysed, owned };
+  return { app, repo, synced, analysed, rebuilt, owned };
 }
 
 const create = (app: Awaited<ReturnType<typeof setup>>['app'], username: string, token?: string) =>
@@ -326,7 +328,7 @@ describe('POST /players/:handle/link', () => {
   });
 
   it('merges into the other player when the account owns it', async () => {
-    const { app, repo, owned, synced, analysed } = await setup();
+    const { app, repo, owned, synced, analysed, rebuilt } = await setup();
     await create(app, 'ana_k');
     const { player, token } = await newPlayer(app, 'Ana');
     owned.add('p1');
@@ -344,6 +346,7 @@ describe('POST /players/:handle/link', () => {
     expect(repo.merged).toEqual([['p2', 'p1']]);
     expect(repo.rows.map((r) => r.handle)).toEqual(['ana_k']);
     expect(synced).toEqual(['p1', 'p1']);
+    expect(rebuilt).toEqual(['p1']);
     expect(analysed).toEqual(['p1']);
   });
 

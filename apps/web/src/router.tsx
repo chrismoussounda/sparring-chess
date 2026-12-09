@@ -52,6 +52,7 @@ const routeTree = rootRoute.addChildren([
       pitfall?: string;
       imitate?: string;
       opportunity?: 'on';
+      adaptive?: 'on';
     } => ({
       ...(typeof search.fen === 'string' && { fen: search.fen }),
       ...(typeof search.revenge === 'string' &&
@@ -61,6 +62,7 @@ const routeTree = rootRoute.addChildren([
       ...(typeof search.imitate === 'string' &&
         /^[0-9a-f-]{36}$/.test(search.imitate) && { imitate: search.imitate }),
       ...(search.opportunity === 'on' && { opportunity: 'on' as const }),
+      ...(search.adaptive === 'on' && { adaptive: 'on' as const }),
     }),
   }),
   createRoute({
@@ -173,6 +175,11 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/learn/openings',
     component: lazyRouteComponent(() => import('./routes/learn/StartersPage.js'), 'StartersPage'),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/learn/online',
+    component: lazyRouteComponent(() => import('./routes/learn/OnlinePage.js'), 'OnlinePage'),
   }),
   createRoute({
     getParentRoute: () => rootRoute,

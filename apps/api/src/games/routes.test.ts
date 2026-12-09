@@ -24,6 +24,7 @@ import type {
   GameDetail,
   GameListItem,
   GameSummaryResponse,
+  MoveCommentsResponse,
   ThreeThingsResponse,
   ProfileResponse,
   PuzzleSessionView,
@@ -46,6 +47,8 @@ function memoryGameRepo() {
   const summaries: (SummaryRow & { playerId: string; gameId: string; lang: string })[] = [];
   const threes: (ThreeRow & { gameId: string; lang: string })[] = [];
   const reasons: (MoveReasonRow & { gameId: string })[] = [];
+  const comments: { playerId: string; gameId: string; ply: number; lang: string; text: string }[] =
+    [];
   const listRow = (row: (typeof rows)[0]): GameListRow => ({
     ...row,
     mistakeCount: row.mistakes.length,
@@ -114,6 +117,7 @@ function memoryGameRepo() {
           analysisStatus: 'pending',
           whiteAccuracy: null,
           blackAccuracy: null,
+          firstOnline: false,
           analyses: [],
           mistakes: [],
         });
@@ -199,6 +203,14 @@ function memoryGameRepo() {
     async summariesSince(playerId, since) {
       return summaries.filter((s) => s.playerId === playerId && s.createdAt >= since).length;
     },
+    async comments(gameId, lang) {
+      return comments
+        .filter((c) => c.gameId === gameId && c.lang === lang)
+        .map(({ ply, text }) => ({ ply, text }));
+    },
+    async saveComment(playerId, gameId, ply, lang, text) {
+      comments.push({ playerId, gameId, ply, lang, text });
+    },
     async appGame(playerId, sessionId) {
       const row = rows.find(
         (g) => g.playerId === playerId && g.source === 'app' && g.externalId === sessionId,
@@ -227,7 +239,7 @@ function memoryGameRepo() {
       return reasons.filter((r) => r.gameId === gameId).map(({ gameId: _, ...r }) => r);
     },
   };
-  return { repo, rows, attempts, profiles, summaries, threes, reasons };
+  return { repo, rows, attempts, profiles, summaries, threes, reasons, comments };
 }
 
 type MemoryMistake = MistakeRow & { nextDueAt?: Date };
@@ -366,6 +378,7 @@ async function setup(
   };
   const lichess = memoryLichessRepo(sources);
   const analysed: string[] = [];
+  const rebuilt: string[] = [];
   const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
   const eve = await players.createChesscom('eve');
@@ -384,6 +397,14 @@ async function setup(
     waiting: async () => ({ review: 0, unseen: chanceRows.length }),
   };
   const botGames: { playerId: string; game: BotGameRecord; options?: { replace?: boolean } }[] = [];
+  const awarded: string[] = [];
+  const badges: GamesDeps['badges'] = {
+    addBadges: async (playerId, keys) => {
+      const earned = keys.filter((key) => !awarded.includes(`${playerId}|${key}`));
+      awarded.push(...earned.map((key) => `${playerId}|${key}`));
+      return earned.map((key) => ({ key, earnedAt: NOW }));
+    },
+  };
   const app = Fastify();
   // Stands in for the sessions plugin: the header names the signed-in account.
   app.decorateRequest('account', null);
@@ -402,7 +423,11 @@ async function setup(
         void botGames.push({ playerId, game, ...(options && { options }) }),
     },
     lichess: withLichess ? lichess.repo : null,
-    jobs: { analyse: async (id) => void analysed.push(id) },
+    badges,
+    jobs: {
+      analyse: async (id) => void analysed.push(id),
+      skills: async (id) => void rebuilt.push(id),
+    },
     coach,
     ownCoach,
     now: () => NOW,
@@ -411,6 +436,7 @@ async function setup(
     app,
     games,
     analysed,
+    rebuilt,
     bob,
     eve,
     ana,
@@ -419,6 +445,7 @@ async function setup(
     chanceAttempts,
     lichess,
     botGames,
+    awarded,
   };
 }
 
@@ -469,9 +496,13 @@ describe('POST /games/offline', () => {
   ) => app.inject({ method: 'POST', url: '/games/offline', headers: auth(token), payload });
 
   it('records the bot game when it ended and stores the game for review, once', async () => {
-    const { app, games, analysed, botGames, bob } = await setup();
+    const { app, games, analysed, botGames, bob, awarded } = await setup();
     const first = await send(app, offline);
-    expect(first.json()).toEqual({ added: true });
+    expect(first.json()).toEqual({
+      added: true,
+      badges: [{ key: 'first-mate', earnedAt: NOW.toISOString() }],
+    });
+    expect(awarded).toEqual([`${bob.id}|first-mate`]);
     expect(botGames).toEqual([
       {
         playerId: bob.id,
@@ -492,7 +523,7 @@ describe('POST /games/offline', () => {
     const stored = await games.repo.list(bob.id, { limit: 10 });
     expect(stored[0]).toMatchObject({ white: 'bob', black: 'Sparring', result: '1-0' });
 
-    expect((await send(app, offline)).json()).toEqual({ added: false });
+    expect((await send(app, offline)).json()).toEqual({ added: false, badges: [] });
     expect(analysed).toHaveLength(1);
   });
 
@@ -503,8 +534,8 @@ describe('POST /games/offline', () => {
       moves: offline.moves.slice(0, 4),
       over: { result: '0-1', reason: 'timeout' },
     };
-    expect((await send(app, cut)).json()).toEqual({ added: true });
-    expect((await send(app, offline)).json()).toEqual({ added: true });
+    expect((await send(app, cut)).json()).toMatchObject({ added: true });
+    expect((await send(app, offline)).json()).toMatchObject({ added: true });
     const stored = await games.repo.list(bob.id, { limit: 10 });
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ result: '1-0' });
@@ -513,7 +544,7 @@ describe('POST /games/offline', () => {
 
   it("stores a Sparring player's game under their name and links the review to their handle", async () => {
     const { app, games, ana } = await setup();
-    expect((await send(app, offline, 'ana-token')).json()).toEqual({ added: true });
+    expect((await send(app, offline, 'ana-token')).json()).toMatchObject({ added: true });
     const [stored] = await games.repo.list(ana.id, { limit: 10 });
     expect(stored).toMatchObject({ white: 'Ana', black: 'Sparring', myColor: 'white' });
 
@@ -526,7 +557,7 @@ describe('POST /games/offline', () => {
   it('counts a game resigned at once without storing it', async () => {
     const { app, botGames, analysed } = await setup();
     const resigned = { ...offline, moves: ['e2e4'], over: { result: '0-1', reason: 'resign' } };
-    expect((await send(app, resigned)).json()).toEqual({ added: false });
+    expect((await send(app, resigned)).json()).toMatchObject({ added: false });
     expect(botGames).toHaveLength(1);
     expect(analysed).toEqual([]);
   });
@@ -538,7 +569,7 @@ describe('POST /games/offline', () => {
       moves: ['e2e4', 'e7e5'],
       over: { result: '0-1', reason: 'resign' },
     };
-    expect((await send(app, handedOver)).json()).toEqual({ added: true });
+    expect((await send(app, handedOver)).json()).toMatchObject({ added: true });
     expect(analysed).toHaveLength(1);
   });
 
@@ -1091,6 +1122,16 @@ describe('lichess puzzles', () => {
     expect(await next('?theme=nope')).toBe(400);
   });
 
+  it('awards the puzzle rating badges once the rating is settled, showing the highest', async () => {
+    const { attempt, lichess, bob, awarded } = await withLichess(SCHOLAR_MATE);
+    lichess.ratings.set(bob.id, { rating: 790, deviation: 80, volatility: 0.06, games: 30 });
+
+    const solved = (await attempt('Mate1', { success: true, timeMs: 3000 })).json();
+    expect(solved.rating.after).toBeGreaterThanOrEqual(800);
+    expect(solved.badges).toEqual([{ key: 'puzzle:800', earnedAt: NOW.toISOString() }]);
+    expect(awarded).toEqual([`${bob.id}|puzzle:600`, `${bob.id}|puzzle:800`]);
+  });
+
   it('serves due reviews first, then alternates new lichess puzzles with the own', async () => {
     const { next, attempt, row, lichess, bob } = await withLichess(SCHOLAR_MATE);
 
@@ -1120,7 +1161,10 @@ describe('lichess puzzles', () => {
   });
 
   it('rates only the first try and drops a puzzle solved cleanly at once', async () => {
-    const { attempt, lichess, bob } = await withLichess(SCHOLAR_MATE, { ...FORK, rating: 1500 });
+    const { attempt, lichess, bob, rebuilt } = await withLichess(SCHOLAR_MATE, {
+      ...FORK,
+      rating: 1500,
+    });
 
     const solved = await attempt('Mate1', { success: true, timeMs: 3000 });
     const first = solved.json();
@@ -1128,14 +1172,18 @@ describe('lichess puzzles', () => {
     expect(first.rating.before).toBe(1500);
     expect(first.rating.after).toBeGreaterThan(1500);
     expect(lichess.ratings.get(bob.id)).toMatchObject({ games: 1 });
+    // A new rating is provisional: no badge yet.
+    expect(first.badges).toEqual([]);
 
     const again = (await attempt('Mate1', { success: false, timeMs: 3000 })).json();
     expect(again.rating).toEqual({ before: first.rating.after, after: first.rating.after });
     expect(again.nextDueAt).toEqual(expect.any(String));
+    expect(again.badges).toEqual([]);
 
     const helped = (await attempt('Fork1', { success: true, timeMs: 3000, hints: 1 })).json();
     expect(helped.rating.after).toBeLessThan(helped.rating.before);
     expect(helped.nextDueAt).toEqual(expect.any(String));
+    expect(rebuilt).toEqual([bob.id, bob.id, bob.id]);
 
     expect((await attempt('Nope1', { success: true, timeMs: 1 })).statusCode).toBe(404);
     expect((await attempt('x', { success: true, timeMs: 1 })).statusCode).toBe(404);
@@ -1434,41 +1482,115 @@ describe('GET /games/:id/three', () => {
   });
 });
 
-describe('POST /games/:id/moves/:ply/comment', () => {
-  const NF6 = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
-  const row = (ply: number, fen: string, moveUci: string, multipv: object[]) => ({
-    ply,
-    fen,
-    moveUci,
-    evalCp: 0,
-    mate: null,
-    bestMove: null,
-    pv: [],
-    multipv,
-    classification: 'best',
-    winBefore: 50,
-    winAfter: 50,
-    depth: 18,
-    clockMs: null,
-    note: null,
-    explanation: null,
-    human: null,
+const NF6 = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
+const analysisRow = (ply: number, fen: string, moveUci: string, multipv: object[]) => ({
+  ply,
+  fen,
+  moveUci,
+  evalCp: 0,
+  mate: null,
+  bestMove: null,
+  pv: [],
+  multipv,
+  classification: 'best',
+  winBefore: 50,
+  winAfter: 50,
+  depth: 18,
+  clockMs: null,
+  note: null,
+  explanation: null,
+  human: null,
+});
+
+const scholarAnalyses = (gameId: string) => [
+  { gameId, ...analysisRow(6, NF6, 'g8f6', [{ moves: ['d8e7', 'h5e5'], score: { cp: 0 } }]) },
+  {
+    gameId,
+    ...analysisRow(
+      7,
+      'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
+      'h5f7',
+      [{ moves: ['h5f7'], score: { mate: 1 } }],
+    ),
+  },
+];
+
+describe('POST /games/:id/comments', () => {
+  async function firstOnline(model: CoachModel | null, withCoach = true) {
+    const ctx = await analysedGame(model, withCoach);
+    ctx.game.analyses = scholarAnalyses(ctx.game.id);
+    // A quiet reply that keeps White better: no template fits, so the model is asked.
+    ctx.game.analyses[1]!.multipv = [{ moves: ['d2d3'], score: { cp: 250 } }];
+    ctx.game.firstOnline = true;
+    const comments = (payload: object = { lang: 'en' }, token = 'bob-token', id = ctx.game.id) =>
+      ctx.app.inject({
+        method: 'POST',
+        url: `/games/${id}/comments`,
+        headers: auth(token),
+        payload,
+      });
+    return { ...ctx, comments };
+  }
+
+  it("comments each of the player's mistakes once and serves the stored comment", async () => {
+    const { model, prompts, systems } = fakeModel(['Nf6 lets the queen take on f7.']);
+    const { comments, games } = await firstOnline(model);
+    const first = (await comments({ lang: 'en', simple: true })).json<MoveCommentsResponse>();
+    expect(first.limited).toBe(false);
+    expect(first.comments).toEqual([
+      { ply: 6, text: 'Nf6 lets the queen take on f7.', source: 'coach' },
+    ]);
+    expect(systems[0]).toContain('The player is a beginner');
+    expect(games.comments).toHaveLength(1);
+
+    expect((await comments({ lang: 'en' })).json<MoveCommentsResponse>()).toEqual(first);
+    expect(prompts).toHaveLength(1);
+    expect(games.comments).toHaveLength(1);
   });
 
+  it('still answers with a comment it could not save', async () => {
+    const { comments, games } = await firstOnline(
+      fakeModel(['Nf6 lets the queen take on f7.']).model,
+    );
+    games.repo.saveComment = () => Promise.reject(new Error('db down'));
+    const res = await comments();
+    expect(res.statusCode).toBe(200);
+    expect(res.json<MoveCommentsResponse>().comments[0]).toMatchObject({ ply: 6, source: 'coach' });
+  });
+
+  it('gives facts for now, unsaved, when the coach writes nothing', async () => {
+    const refusing = await firstOnline(fakeModel(['No.', 'No.'], true).model);
+    const refused = (await refusing.comments()).json<MoveCommentsResponse>();
+    expect(refused.comments.map((c) => c.ply)).toEqual([6]);
+    expect(refused.comments[0]!.source).toBe('facts');
+    expect(refused.comments[0]!.text.length).toBeGreaterThan(0);
+    expect(refused.limited).toBe(true);
+    expect(refusing.games.comments).toHaveLength(0);
+
+    const noCoach = await firstOnline(null, false);
+    expect((await noCoach.comments()).json<MoveCommentsResponse>()).toMatchObject({
+      comments: [{ ply: 6, source: 'facts' }],
+      limited: false,
+    });
+  });
+
+  it('answers only the owner of an analysed first online game', async () => {
+    const { comments, game } = await firstOnline(null);
+    expect((await comments({ lang: 'en' }, 'nobody')).statusCode).toBe(401);
+    expect((await comments({ lang: 'en' }, 'eve-token')).statusCode).toBe(404);
+    expect((await comments({ lang: 'de' })).statusCode).toBe(400);
+    game.analysisStatus = 'running';
+    expect((await comments()).statusCode).toBe(409);
+    game.analysisStatus = 'done';
+    game.firstOnline = false;
+    expect((await comments()).statusCode).toBe(404);
+  });
+});
+
+describe('POST /games/:id/moves/:ply/comment', () => {
   async function commented(model: CoachModel | null, withCoach = true) {
     const ctx = await analysedGame(model, withCoach);
-    ctx.game.analyses = [
-      {
-        gameId: ctx.game.id,
-        ...row(6, NF6, 'g8f6', [{ moves: ['d8e7', 'h5e5'], score: { cp: 0 } }]),
-      },
-      {
-        gameId: ctx.game.id,
-        ...row(7, 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', 'h5f7', [
-          { moves: ['h5f7'], score: { mate: 1 } },
-        ]),
-      },
-    ];
+    ctx.game.analyses = scholarAnalyses(ctx.game.id);
     const comment = (ply: number, token = 'bob-token', simple?: boolean) =>
       ctx.app.inject({
         method: 'POST',

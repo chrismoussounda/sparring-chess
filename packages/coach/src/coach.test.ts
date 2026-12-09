@@ -50,9 +50,12 @@ describe('prompts', () => {
     expect(prompt).toContain('White played: Nc7+');
     expect(prompt).toContain('Motifs in the best line: fork');
     expect(prompt).toContain('Engine best move and line: 1. Nc7+ Ke7 2. Nxa8');
+    expect(prompt).toContain('The move played moves the knight from ');
+    expect(prompt).toContain('The best move moves the knight from ');
     expect(prompt.split('\n').at(-1)).toMatch(/^Write at most 4 short sentences/);
     const fr = movePrompt(forkReport(), 'player', { ...options, lang: 'fr' });
     expect(fr).toContain('Coup joué par les Blancs : Cc7+');
+    expect(fr).toContain('Le coup joué déplace le cavalier de ');
     expect(fr).toContain('fourchette');
     expect(systemPrompt('fr', 'strict')).toContain('exigeant');
     expect(systemPrompt('en', 'neutral')).toContain('Never quote evaluation numbers');

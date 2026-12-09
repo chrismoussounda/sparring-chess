@@ -654,6 +654,7 @@
   },
   "games": {
     "title": "Games",
+    "firstOnline": "First online game · detailed review",
     "empty": "No games yet.",
     "more": "Load more",
     "vs": "vs {{opponent}}",
@@ -768,6 +769,14 @@
     "limited": "You have used today’s AI summary: these lessons come from the engine alone.",
     "lessonsFailed": "The lessons could not be written.",
     "scout": "Prepare a rematch against {{name}}",
+    "first": {
+      "label": "First online game: detailed review.",
+      "note": "The coach explains each of your mistakes in plain words.",
+      "coach": "Coach",
+      "writing": "The coach is writing…",
+      "limited": "Some mistakes only get a short note for now: the coach has written enough for today. Open this game again tomorrow for the full comments.",
+      "failed": "The coach’s comments could not be written."
+    },
     "ask": {
       "placeholder": "Ask about {{move}}"
     },
@@ -1455,8 +1464,12 @@
       "game": "Play a game against the bot, with chances to spot",
       "gameTheme": "Play a game against the bot and look for chances ({{theme}})",
       "review": "Review your game against {{opponent}} ({{date}})",
-      "firstOpenings": "Load your first openings"
-    }
+      "firstOpenings": "Load your first openings",
+      "lesson": "Lesson: {{title}}",
+      "vision": "Board vision: {{game}}",
+      "gameAdaptive": "Play a game against the bot that grows with you"
+    },
+    "short": "About 10 to 15 minutes, one step at a time."
   },
   "streak": {
     "days_one": "day",
@@ -1497,32 +1510,81 @@
       "puzzles-week_other": "Solve {{count}} puzzles this week",
       "accuracy": "Average {{count}}% accuracy",
       "fix-mistakes_one": "Fix {{count}} recurring mistake",
-      "fix-mistakes_other": "Fix {{count}} recurring mistakes"
+      "fix-mistakes_other": "Fix {{count}} recurring mistakes",
+      "games-played_one": "Play {{count}} game",
+      "games-played_other": "Play {{count}} games",
+      "theme-puzzles_one": "{{theme}}: solve {{count}} puzzle",
+      "theme-puzzles_other": "{{theme}}: solve {{count}} puzzles",
+      "lessons-passed_one": "Pass {{count}} lesson",
+      "lessons-passed_other": "Pass {{count}} lessons",
+      "adaptive-level": "Grows with me: reach {{count}}"
     },
     "targets": {
       "rating": "Rating to reach in {{timeClass}}",
       "clean-games": "Games without a blunder",
       "puzzles-week": "Puzzles per week",
       "accuracy": "Accuracy (%)",
-      "fix-mistakes": "Recurring mistakes to fix"
+      "fix-mistakes": "Recurring mistakes to fix",
+      "games-played": "Games to play",
+      "theme-puzzles": "Puzzles to solve ({{theme}})",
+      "lessons-passed": "Lessons to pass",
+      "adaptive-level": "Bot level to reach"
     },
     "waiting": {
       "rating": "No rated game in this time control yet.",
       "clean-games": "Waiting for your next analysed game.",
       "puzzles-week": "No puzzle solved this week yet.",
       "accuracy": "Needs 5 analysed games since you set it.",
-      "fix-mistakes": "No mistake fixed yet."
+      "fix-mistakes": "No mistake fixed yet.",
+      "games-played": "No game played since you set it.",
+      "theme-puzzles": "No puzzle of this theme solved since you set it.",
+      "lessons-passed": "No lesson passed since you set it.",
+      "adaptive-level": "Play a game in “Grows with me” to start."
     },
     "now": {
       "rating": "Now {{current}}, goal {{target}}",
       "clean-games": "{{current}} of {{target}} so far",
       "puzzles-week": "{{current}} of {{target}} this week",
       "accuracy": "Now {{current}}% over your last games",
-      "fix-mistakes": "{{current}} of {{target}} fixed"
+      "fix-mistakes": "{{current}} of {{target}} fixed",
+      "games-played": "{{current}} of {{target}} played",
+      "theme-puzzles": "{{current}} of {{target}} solved",
+      "lessons-passed": "{{current}} of {{target}} passed",
+      "adaptive-level": "The bot plays at {{current}}, goal {{target}}"
     }
   },
   "progress": {
     "title": "Progress",
+    "skills": {
+      "title": "Skill map",
+      "note": "Lessons, puzzles and your games move each skill forward.",
+      "solid": "{{solid}} of {{total}} solid",
+      "failed": "Your skills could not be loaded.",
+      "levels": { "0": "Not started", "1": "Started", "2": "On its way", "3": "Solid" },
+      "groups": {
+        "basics": "Basics",
+        "mates": "Checkmates",
+        "tactics": "Tactics",
+        "endgames": "Endgames",
+        "openings": "Openings"
+      }
+    },
+    "badges": {
+      "title": "Badges",
+      "empty": "Earn badges by making skills solid, winning games and solving puzzles.",
+      "failed": "Your badges could not be loaded.",
+      "firstMate": "First checkmate",
+      "cleanGame": "Blunder-free game",
+      "win": "Beat level {{rating}}",
+      "puzzle": "Puzzles {{rating}}",
+      "new": "New badge: {{name}}"
+    },
+    "estimate": {
+      "label": "Estimated rating",
+      "value": "about {{rating}}",
+      "note": "From your games against Sparring. It gets sharper with each game.",
+      "none": "Play a game against Sparring to get an estimated rating."
+    },
     "open": "See your progress",
     "games": "Your games",
     "gameCount_one": "{{count}} game",
@@ -2270,6 +2332,51 @@
         "title": "Write the move",
         "text": "An arrow shows a move: pick the way it is written."
       }
+    }
+  },
+  "online": {
+    "title": "Playing online",
+    "intro": "Games against people are the next step. Your imported games then become what Sparring trains you on.",
+    "card": {
+      "eyebrow": "Next step",
+      "title": "Ready for online games",
+      "body": "Your core skills are solid and your estimated rating has settled at about {{rating}}. Games against people will teach you even more.",
+      "bodyShort": "Your core skills are solid and your estimated rating has settled. Games against people will teach you even more.",
+      "open": "How to start",
+      "later": "Not now"
+    },
+    "standing": {
+      "title": "Where you stand",
+      "ready": "You are ready",
+      "solid": "solid",
+      "notYet": "not solid yet",
+      "noEstimate": "Play games against Sparring to get an estimated rating.",
+      "settled": "Your estimated rating has settled at about {{rating}}.",
+      "settling_one": "Your estimated rating is still settling: {{count}} game so far.",
+      "settling_other": "Your estimated rating is still settling: {{count}} games so far."
+    },
+    "account": {
+      "title": "1. Create a free account",
+      "body": "Both sites are free. Pick the one you like, or both.",
+      "chesscom": "Chess.com",
+      "chesscomNote": "The biggest site, with an app for your phone.",
+      "lichess": "Lichess",
+      "lichessNote": "Free and open source, with no ads."
+    },
+    "link": {
+      "title": "2. Link it to Sparring",
+      "body": "Give Sparring your username: your online games are imported and analysed, and your plan is built from your own mistakes.",
+      "done": "Your account is linked."
+    },
+    "first": {
+      "title": "Your first games",
+      "slow": "Pick 15+10 or 30+0 games, never bullet: you have time to check each move.",
+      "check": "Before each move, look for pieces left undefended, yours and your opponent's.",
+      "near": "Play people near your rating: the sites pair you that way when you start a game from the lobby.",
+      "nerves": "Nervous? That is normal. Breathe, and take your time on the first moves: the clock is long enough.",
+      "lost": "A lost game is a lesson: open its review in Sparring, where your mistakes turn into puzzles.",
+      "rude": "A rude opponent? Do not answer: turn off the chat, block or report them, and play the next game.",
+      "rating": "Your first online rating moves a lot: that is normal while the site learns your level."
     }
   },
   "starters": {

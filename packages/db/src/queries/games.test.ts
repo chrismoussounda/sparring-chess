@@ -117,3 +117,38 @@ describe.skipIf(!testDatabaseUrl)('gameRepo move reasons', () => {
       expect(await repo.reasons(id)).toEqual([centre, queen]);
     }));
 });
+
+describe.skipIf(!testDatabaseUrl)('gameRepo move comments', () => {
+  it('keeps the coach comments of a game per language, in move order', () =>
+    withRollback(async (db) => {
+      const [ann] = await db
+        .insert(players)
+        .values({ handle: 'comments.t1', displayName: 'Comments', origin: 'sparring' })
+        .returning({ id: players.id });
+      const [game] = await db
+        .insert(games)
+        .values({
+          playerId: ann!.id,
+          source: 'lichess',
+          externalId: 'comments-1',
+          pgn: '1. e4 e5 0-1',
+          white: 'Comments',
+          black: 'Other',
+          result: '0-1',
+          playedAt: new Date(Date.UTC(2026, 11, 8, 9)),
+          myColor: 'white',
+        })
+        .returning({ id: games.id });
+      const repo = gameRepo(db);
+      expect(await repo.comments(game!.id, 'en')).toEqual([]);
+      await repo.saveComment(ann!.id, game!.id, 7, 'en', 'Later.');
+      await repo.saveComment(ann!.id, game!.id, 3, 'en', 'Sooner.');
+      await repo.saveComment(ann!.id, game!.id, 3, 'fr', 'Plus tôt.');
+      await repo.saveComment(ann!.id, game!.id, 3, 'en', 'Written twice.');
+      expect(await repo.comments(game!.id, 'en')).toEqual([
+        { ply: 3, text: 'Sooner.' },
+        { ply: 7, text: 'Later.' },
+      ]);
+      expect(await repo.comments(game!.id, 'fr')).toEqual([{ ply: 3, text: 'Plus tôt.' }]);
+    }));
+});

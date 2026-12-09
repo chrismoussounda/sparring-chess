@@ -68,6 +68,8 @@ export const games = pgTable(
     positionsIndexed: boolean().notNull().default(false),
     endgamesScanned: boolean().notNull().default(false),
     endgameScanFailures: integer().notNull().default(0),
+    /** One of a new player's first ten online games: the review comments every mistake. */
+    firstOnline: boolean().notNull().default(false),
     /** The coach's three things by language, cached: one sentence each, costliest first. */
     threeThings: jsonb().$type<Record<string, { texts: string[]; at: string; source?: 'facts' }>>(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -245,7 +247,12 @@ export const coachMessages = pgTable(
     lang: text().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('coach_messages_game_idx').on(t.gameId, t.role)],
+  (t) => [
+    index('coach_messages_game_idx').on(t.gameId, t.role),
+    uniqueIndex('coach_messages_comment_idx')
+      .on(t.gameId, t.ply, t.lang)
+      .where(sql`${t.role} = 'comment'`),
+  ],
 );
 
 export const engineCache = pgTable('engine_cache', {

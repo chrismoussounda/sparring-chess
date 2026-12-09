@@ -13,6 +13,7 @@ import {
   reviewRepo,
   adaptiveRepo,
   progressRepo,
+  skillRepo,
   exportRepo,
   lichessTrainingRepo,
   opportunityRepo,
@@ -27,7 +28,7 @@ import {
 } from '@sparring/db';
 import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
-import { QUEUES, type PlayerProfile } from '@sparring/shared';
+import { QUEUES, skillsJob, type PlayerProfile } from '@sparring/shared';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
@@ -53,6 +54,7 @@ const redis = new Redis(config.REDIS_URL, { lazyConnect: true, maxRetriesPerRequ
 const syncQueue = new Queue(QUEUES.sync, { connection: { url: config.REDIS_URL } });
 const analysisQueue = new Queue(QUEUES.analysis, { connection: { url: config.REDIS_URL } });
 const scoutQueue = new Queue(QUEUES.scout, { connection: { url: config.REDIS_URL } });
+const skillsQueue = new Queue(QUEUES.skills, { connection: { url: config.REDIS_URL } });
 // One queued job per player; removing finished jobs frees the id for the next one.
 const once = { removeOnComplete: true, removeOnFail: true };
 const players = playerRepo(db);
@@ -61,9 +63,13 @@ const opportunities = opportunityRepo(db);
 const revenge = revengeRepo(db);
 const training = trainingRepo(db);
 const adaptive = { repo: adaptiveRepo(db), placements: placementRepo(db) };
+const skills = skillRepo(db);
 const endgames = endgameRepo(db);
 const scouts = scoutStore(db);
 const accounts = accountRepo(db);
+const enqueueSkills = async (playerId: string) => {
+  await skillsQueue.add('rebuild-skills', { playerId }, skillsJob(playerId));
+};
 
 const syzygy = syzygyOptions(config.SYZYGY_PATH);
 let pool: EnginePool | null = null;
@@ -172,6 +178,7 @@ const app = await buildApp(
             { jobId: `analyse-${playerId}`, ...once },
           );
         },
+        skills: enqueueSkills,
       },
       chesscomExists: async (username) => !!(await chesscomPlayer(fetch, username)),
     },
@@ -181,6 +188,7 @@ const app = await buildApp(
       lichess: lichessTrainingRepo(db),
       players,
       training,
+      badges: skills,
       coach: {
         service: coach,
         summariesPerDay: config.COACH_SUMMARIES_PER_DAY,
@@ -194,6 +202,7 @@ const app = await buildApp(
             { jobId: `analyse-${playerId}`, ...once },
           );
         },
+        skills: enqueueSkills,
       },
     },
     explorer: { lichess: lichessExplorer, positions: positionIndex(db), players },
@@ -223,11 +232,17 @@ const app = await buildApp(
       games,
       repertoire: repertoireRepo(db),
       endgames,
+      lessons: lessonRepo(db),
+      placements: placementRepo(db),
+      vision: visionRepo(db),
     },
     goals: { repo: goalRepo(db), players, training, games },
     placement: { repo: placementRepo(db), players, adaptive },
     adaptive: { ...adaptive, players },
     progress: { repo: progressRepo(db), players, games },
+    skills: { repo: skills, players },
+    badges: skills,
+    estimate: skills,
     exports: { repo: exportRepo(db), players },
     tablebase: { tablebase },
     endgames: { repo: endgames, players },
@@ -236,6 +251,7 @@ const app = await buildApp(
       placements: adaptive.placements,
       players,
       vision: visionRepo(db),
+      jobs: { skills: enqueueSkills },
     },
     vision: { repo: visionRepo(db), players },
     review: { repo: reviewRepo(db), players },
@@ -349,7 +365,9 @@ async function shutdown(signal: string) {
   await app.close();
   await endgameScans.close();
   await pool?.close();
-  await Promise.all([syncQueue.close(), analysisQueue.close(), scoutQueue.close()]);
+  await Promise.all(
+    [syncQueue, analysisQueue, scoutQueue, skillsQueue].map((queue) => queue.close()),
+  );
   redis.disconnect();
   await closeDb();
   process.exit(0);

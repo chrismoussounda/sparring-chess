@@ -17,6 +17,7 @@ import { hashToken, newToken, toView } from './repo.js';
 export interface PlayerJobs {
   sync(playerId: string): Promise<void>;
   analyse(playerId: string): Promise<void>;
+  skills?(playerId: string): Promise<void>;
 }
 
 export interface PlayersDeps {
@@ -159,7 +160,7 @@ export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) 
         return refuse(reply, { error: 'taken', handle: other.handle });
       }
       await repo.merge(player.id, other.id);
-      await Promise.all([jobs.sync(other.id), jobs.analyse(other.id)]);
+      await Promise.all([jobs.sync(other.id), jobs.analyse(other.id), jobs.skills?.(other.id)]);
       return linked((await repo.findById(other.id))!, true);
     }
 

@@ -9,12 +9,14 @@ import {
   localDay,
   MAX_ACTIVE_GOALS,
   suggestGoals,
+  themeWeights,
   weekOf,
   type GoalMetrics,
   type GoalParams,
   type GoalsResponse,
   type GoalView,
   type PlayerProfile,
+  type PuzzleTheme,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -30,6 +32,11 @@ export interface GoalDeps {
 
 const idSchema = z.object({ id: z.uuid() });
 const DAY_MS = 86_400_000;
+/** A new player's theme before any game shows a weakness: the first puzzles the lessons lead to. */
+const FIRST_THEME: PuzzleTheme = 'mateIn1';
+
+const weakestTheme = (profile: PlayerProfile | null) =>
+  themeWeights(profile?.weaknesses ?? []).sort((a, b) => b.weight - a.weight)[0]?.theme;
 
 export const goalRoutes: FastifyPluginAsync<GoalDeps> = async (app, deps) => {
   const { repo, players, training, games } = deps;
@@ -58,6 +65,10 @@ export const goalRoutes: FastifyPluginAsync<GoalDeps> = async (app, deps) => {
       puzzlesThisWeek: 0,
       accuracies: [],
       fixed: 0,
+      gamesPlayed: 0,
+      themePuzzles: 0,
+      lessonsPassed: 0,
+      adaptiveRating: null,
     };
     switch (goal.kind) {
       case 'rating':
@@ -82,6 +93,20 @@ export const goalRoutes: FastifyPluginAsync<GoalDeps> = async (app, deps) => {
       case 'fix-mistakes':
         metrics.fixed = (await repo.families(playerId)).fixed;
         break;
+      case 'games-played':
+        metrics.gamesPlayed = await repo.gamesPlayed(playerId, goal.createdAt);
+        break;
+      case 'theme-puzzles':
+        metrics.themePuzzles = params.theme
+          ? await repo.themePuzzles(playerId, params.theme, goal.createdAt)
+          : 0;
+        break;
+      case 'lessons-passed':
+        metrics.lessonsPassed = await repo.lessonsPassed(playerId, goal.createdAt);
+        break;
+      case 'adaptive-level':
+        metrics.adaptiveRating = await repo.adaptiveRating(playerId);
+        break;
     }
     return metrics;
   }
@@ -99,6 +124,7 @@ export const goalRoutes: FastifyPluginAsync<GoalDeps> = async (app, deps) => {
       kind: goal.kind,
       target: goal.target,
       timeClass: params.timeClass ?? null,
+      theme: params.theme ?? null,
       start: params.start ?? null,
       current: progress.current,
       createdAt: goal.createdAt.toISOString(),
@@ -116,11 +142,12 @@ export const goalRoutes: FastifyPluginAsync<GoalDeps> = async (app, deps) => {
     const active = views.filter((g) => !g.achievedAt).map((g) => g.kind);
     let suggestions: GoalsResponse['suggestions'] = [];
     if (active.length < MAX_ACTIVE_GOALS) {
-      const [profile, ratings, families, weeks] = await Promise.all([
+      const [profile, ratings, families, weeks, player] = await Promise.all([
         games.profile(playerId) as Promise<PlayerProfile | null>,
         repo.ratings(playerId),
         repo.families(playerId),
         weekStarts(playerId, at),
+        players.findById(playerId),
       ]);
       const [sinceLastWeek, thisWeek] = await Promise.all([
         repo.puzzlesSolved(playerId, weeks.lastWeek),
@@ -133,6 +160,13 @@ export const goalRoutes: FastifyPluginAsync<GoalDeps> = async (app, deps) => {
         puzzlesLastWeek: sinceLastWeek - thisWeek,
         openFamilies: families.open,
         active,
+        newPlayer:
+          player?.level === 'new'
+            ? {
+                adaptiveRating: await repo.adaptiveRating(playerId),
+                theme: weakestTheme(profile) ?? FIRST_THEME,
+              }
+            : undefined,
       });
     }
     const response: GoalsResponse = { goals: views, suggestions };
@@ -158,6 +192,10 @@ export const goalRoutes: FastifyPluginAsync<GoalDeps> = async (app, deps) => {
       params = { timeClass: goal.timeClass, source: rating?.source, start: rating?.rating ?? null };
     } else if (goal.kind === 'fix-mistakes') {
       params = { start: (await repo.families(playerId)).fixed };
+    } else if (goal.kind === 'theme-puzzles') {
+      params = { theme: goal.theme };
+    } else if (goal.kind === 'adaptive-level') {
+      params = { start: await repo.adaptiveRating(playerId) };
     }
     // A request racing this one may have set the same kind since the check above.
     const row = await repo.create(playerId, { kind: goal.kind, target: goal.target, params });

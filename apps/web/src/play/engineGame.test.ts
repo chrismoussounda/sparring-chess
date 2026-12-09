@@ -45,6 +45,27 @@ describe('engineGameReducer', () => {
     expect(next.adaptive).toBeNull();
   });
 
+  it('collects the badges earned after the game and clears them for the next', () => {
+    const badge = (key: string) => ({ key, earnedAt: '2026-12-09T10:00:00.000Z' });
+    let state = engineGameReducer(started, {
+      type: 'server',
+      message: { type: 'badges', badges: [badge('first-mate')] },
+      at: 0,
+    });
+    state = engineGameReducer(state, {
+      type: 'server',
+      message: { type: 'badges', badges: [badge('clean-game')] },
+      at: 0,
+    });
+    expect(state.badges).toEqual([badge('first-mate'), badge('clean-game')]);
+    const next = engineGameReducer(state, {
+      type: 'server',
+      message: { type: 'game.started', game: snapshot },
+      at: 0,
+    });
+    expect(next.badges).toEqual([]);
+  });
+
   it('starts the opponent clock once both sides have moved', () => {
     const first = engineGameReducer(started, { type: 'move', uci: 'e2e4', at: 100 });
     expect(first.clocks).toMatchObject({ white: 60_000, running: null });

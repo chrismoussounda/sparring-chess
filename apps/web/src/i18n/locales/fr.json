@@ -654,6 +654,7 @@
   },
   "games": {
     "title": "Parties",
+    "firstOnline": "Première partie en ligne · revue détaillée",
     "empty": "Aucune partie pour l’instant.",
     "more": "Voir plus",
     "vs": "contre {{opponent}}",
@@ -768,6 +769,14 @@
     "limited": "Tu as déjà utilisé le résumé IA du jour : ces leçons viennent seulement du moteur.",
     "lessonsFailed": "Les leçons n’ont pas pu être rédigées.",
     "scout": "Préparer la revanche contre {{name}}",
+    "first": {
+      "label": "Première partie en ligne : revue détaillée.",
+      "note": "Le coach t’explique chacune de tes erreurs avec des mots simples.",
+      "coach": "Coach",
+      "writing": "Le coach écrit…",
+      "limited": "Certaines erreurs n’ont qu’une courte note pour l’instant : le coach a assez écrit pour aujourd’hui. Rouvre cette partie demain pour les commentaires complets.",
+      "failed": "Les commentaires du coach n’ont pas pu être écrits."
+    },
     "ask": {
       "placeholder": "Question sur {{move}}"
     },
@@ -1455,8 +1464,12 @@
       "game": "Joue une partie contre le robot, avec des occasions à saisir",
       "gameTheme": "Joue une partie contre le robot et guette les occasions ({{theme}})",
       "review": "Revois ta partie contre {{opponent}} ({{date}})",
-      "firstOpenings": "Charge tes premières ouvertures"
-    }
+      "firstOpenings": "Charge tes premières ouvertures",
+      "lesson": "Leçon : {{title}}",
+      "vision": "Vision de l’échiquier : {{game}}",
+      "gameAdaptive": "Joue une partie contre le robot qui progresse avec toi"
+    },
+    "short": "Environ 10 à 15 minutes, une étape après l’autre."
   },
   "streak": {
     "days_one": "jour",
@@ -1497,32 +1510,81 @@
       "puzzles-week_other": "Résoudre {{count}} exercices cette semaine",
       "accuracy": "Atteindre {{count}} % de précision en moyenne",
       "fix-mistakes_one": "Corriger {{count}} erreur récurrente",
-      "fix-mistakes_other": "Corriger {{count}} erreurs récurrentes"
+      "fix-mistakes_other": "Corriger {{count}} erreurs récurrentes",
+      "games-played_one": "Jouer {{count}} partie",
+      "games-played_other": "Jouer {{count}} parties",
+      "theme-puzzles_one": "{{theme}} : résoudre {{count}} exercice",
+      "theme-puzzles_other": "{{theme}} : résoudre {{count}} exercices",
+      "lessons-passed_one": "Réussir {{count}} leçon",
+      "lessons-passed_other": "Réussir {{count}} leçons",
+      "adaptive-level": "Évolue avec moi : atteindre {{count}}"
     },
     "targets": {
       "rating": "Classement à atteindre en {{timeClass}}",
       "clean-games": "Parties sans gaffe",
       "puzzles-week": "Exercices par semaine",
       "accuracy": "Précision (%)",
-      "fix-mistakes": "Erreurs récurrentes à corriger"
+      "fix-mistakes": "Erreurs récurrentes à corriger",
+      "games-played": "Parties à jouer",
+      "theme-puzzles": "Exercices à résoudre ({{theme}})",
+      "lessons-passed": "Leçons à réussir",
+      "adaptive-level": "Niveau du robot à atteindre"
     },
     "waiting": {
       "rating": "Pas encore de partie classée à cette cadence.",
       "clean-games": "En attente de ta prochaine partie analysée.",
       "puzzles-week": "Aucun exercice résolu cette semaine.",
       "accuracy": "Il faut 5 parties analysées depuis que tu l’as fixé.",
-      "fix-mistakes": "Aucune erreur corrigée pour l’instant."
+      "fix-mistakes": "Aucune erreur corrigée pour l’instant.",
+      "games-played": "Aucune partie jouée depuis que tu l’as fixé.",
+      "theme-puzzles": "Aucun exercice de ce thème résolu depuis que tu l’as fixé.",
+      "lessons-passed": "Aucune leçon réussie depuis que tu l’as fixé.",
+      "adaptive-level": "Joue une partie en « Évolue avec moi » pour commencer."
     },
     "now": {
       "rating": "Actuellement {{current}}, objectif {{target}}",
       "clean-games": "{{current}} sur {{target}} pour l’instant",
       "puzzles-week": "{{current}} sur {{target}} cette semaine",
       "accuracy": "Actuellement {{current}} % sur tes dernières parties",
-      "fix-mistakes": "{{current}} sur {{target}} corrigées"
+      "fix-mistakes": "{{current}} sur {{target}} corrigées",
+      "games-played": "{{current}} sur {{target}} jouées",
+      "theme-puzzles": "{{current}} sur {{target}} résolus",
+      "lessons-passed": "{{current}} sur {{target}} réussies",
+      "adaptive-level": "Le robot joue à {{current}}, objectif {{target}}"
     }
   },
   "progress": {
     "title": "Progression",
+    "skills": {
+      "title": "Tes compétences",
+      "note": "Les leçons, les exercices et tes parties font avancer chaque compétence.",
+      "solid": "{{solid}} sur {{total}} maîtrisées",
+      "failed": "Impossible de charger tes compétences.",
+      "levels": { "0": "Pas commencée", "1": "Commencée", "2": "En bonne voie", "3": "Maîtrisée" },
+      "groups": {
+        "basics": "Les bases",
+        "mates": "Les mats",
+        "tactics": "La tactique",
+        "endgames": "Les finales",
+        "openings": "Les ouvertures"
+      }
+    },
+    "badges": {
+      "title": "Badges",
+      "empty": "Gagne des badges en maîtrisant des compétences, en gagnant des parties et en résolvant des exercices.",
+      "failed": "Impossible de charger tes badges.",
+      "firstMate": "Premier mat",
+      "cleanGame": "Partie sans gaffe",
+      "win": "Victoire au niveau {{rating}}",
+      "puzzle": "Exercices {{rating}}",
+      "new": "Nouveau badge : {{name}}"
+    },
+    "estimate": {
+      "label": "Classement estimé",
+      "value": "environ {{rating}}",
+      "note": "D’après tes parties contre Sparring. Il se précise à chaque partie.",
+      "none": "Joue une partie contre Sparring pour obtenir un classement estimé."
+    },
     "open": "Voir ta progression",
     "games": "Tes parties",
     "gameCount_one": "{{count}} partie",
@@ -2270,6 +2332,51 @@
         "title": "Écrire le coup",
         "text": "Une flèche montre un coup : choisis comment il s’écrit."
       }
+    }
+  },
+  "online": {
+    "title": "Jouer en ligne",
+    "intro": "Les parties contre d’autres joueurs sont la prochaine étape. Sparring t’entraîne ensuite à partir de tes parties importées.",
+    "card": {
+      "eyebrow": "Prochaine étape",
+      "title": "Place aux parties en ligne",
+      "body": "Tes compétences de base sont maîtrisées et ton classement estimé s’est stabilisé autour de {{rating}}. Jouer contre d’autres joueurs va te faire progresser encore plus.",
+      "bodyShort": "Tes compétences de base sont maîtrisées et ton classement estimé s’est stabilisé. Jouer contre d’autres joueurs va te faire progresser encore plus.",
+      "open": "Comment commencer",
+      "later": "Plus tard"
+    },
+    "standing": {
+      "title": "Où tu en es",
+      "ready": "C’est le moment",
+      "solid": "maîtrisée",
+      "notYet": "pas encore maîtrisée",
+      "noEstimate": "Joue des parties contre Sparring pour obtenir un classement estimé.",
+      "settled": "Ton classement estimé s’est stabilisé autour de {{rating}}.",
+      "settling_one": "Ton classement estimé se précise encore : {{count}} partie pour l’instant.",
+      "settling_other": "Ton classement estimé se précise encore : {{count}} parties pour l’instant."
+    },
+    "account": {
+      "title": "1. Crée un compte gratuit",
+      "body": "Les deux sites sont gratuits. Choisis celui qui te plaît, ou les deux.",
+      "chesscom": "Chess.com",
+      "chesscomNote": "Le plus grand site, avec une appli pour ton téléphone.",
+      "lichess": "Lichess",
+      "lichessNote": "Gratuit et libre, sans publicité."
+    },
+    "link": {
+      "title": "2. Relie-le à Sparring",
+      "body": "Donne ton nom d’utilisateur à Sparring : tes parties en ligne sont importées et analysées, et ton plan se construit à partir de tes propres erreurs.",
+      "done": "Ton compte est relié."
+    },
+    "first": {
+      "title": "Tes premières parties",
+      "slow": "Choisis des parties en 15+10 ou 30+0, jamais de bullet : tu as le temps de vérifier chaque coup.",
+      "check": "Avant chaque coup, cherche les pièces non défendues, les tiennes comme celles de l’adversaire.",
+      "near": "Joue contre des joueurs proches de ton classement : les sites t’associent ainsi quand tu lances une partie depuis le salon.",
+      "nerves": "Tu stresses ? C’est normal. Respire, et prends ton temps sur les premiers coups : la pendule te le permet.",
+      "lost": "Une partie perdue est une leçon : ouvre son analyse dans Sparring, tes erreurs y deviennent des exercices.",
+      "rude": "Un adversaire impoli ? Ne réponds pas : coupe le chat, bloque-le ou signale-le, et passe à la partie suivante.",
+      "rating": "Ton premier classement en ligne bouge beaucoup : c’est normal, le site apprend ton niveau."
     }
   },
   "starters": {

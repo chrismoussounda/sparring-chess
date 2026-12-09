@@ -36,6 +36,9 @@ export async function patiently<T>(
   }
 }
 
+/** How many of a new player's first online games get the detailed review. */
+export const FIRST_ONLINE_GAMES = 10;
+
 const monthOf = (archiveUrl: string) =>
   archiveUrl
     .match(/(\d{4})\/(\d{2})$/)
@@ -123,6 +126,7 @@ export async function syncPlayer(deps: SyncDeps, playerId: string) {
       });
     }
   }
+  await deps.store.markFirstOnline(playerId, FIRST_ONLINE_GAMES);
   await deps.store.markSynced(playerId);
   await deps.enqueueAnalysis(playerId);
   return { added };

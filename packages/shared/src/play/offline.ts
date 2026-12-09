@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { gameStatus, hasMatingMaterial, isValidFen, parseUci, type Side } from '../chess/game.js';
 import type { GameRecord } from '../games/record.js';
 import { namedOpening } from '../games/sources.js';
+import type { BadgeView } from '../skills.js';
 import { gameOverSchema, gameSnapshotSchema, type GameOver } from './protocol.js';
 import { MAX_RATING, MIN_RATING } from './strength.js';
 import { timeClassOfControl, type TimeControl } from './time-control.js';
@@ -45,6 +46,7 @@ export const OFFLINE_GAME_MAX_AGE_DAYS = 30;
 export interface OfflineGameResponse {
   /** False when the game was already stored, or too short to review. */
   added: boolean;
+  badges: BadgeView[];
 }
 
 export const BOT_NAME = 'Sparring';

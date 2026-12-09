@@ -1,16 +1,16 @@
-import { lessonById, pickLanguage, type ThreeLink } from '@sparring/shared';
+import { pickLanguage } from '@sparring/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { fetchThreeThings } from '../games/api.js';
-import { motifName } from '../i18n/motifs.js';
 import { THREE_MAX_WAIT_MS, threePolling } from '../play/three.js';
 import { usePrefs } from '../prefs.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
-import { button, card, eyebrow } from './ui.js';
+import { LearnLink } from './LearnLink.js';
+import { card, eyebrow } from './ui.js';
 
 /** The game's three costliest moments in plain words, each with something to practise. */
 export function ThreeThingsCard({ gameId }: { gameId: string }) {
@@ -37,13 +37,6 @@ export function ThreeThingsCard({ gameId }: { gameId: string }) {
   const polling = threePolling(query.data, query.error, gaveUp);
   if (!ready && !polling) return null;
 
-  const linkLabel = (link: ThreeLink) =>
-    link.kind === 'lesson'
-      ? t('threeThings.lesson', { title: lessonById(link.id)?.title[lang] ?? link.id })
-      : link.kind === 'puzzles'
-        ? t('threeThings.puzzles', { theme: motifName(t, link.theme) })
-        : t('threeThings.move');
-
   return (
     <section aria-live="polite" className={card}>
       <p className={eyebrow}>{t('threeThings.title')}</p>
@@ -56,24 +49,7 @@ export function ThreeThingsCard({ gameId }: { gameId: string }) {
           {ready.three.things.map(({ ply, text, link }) => (
             <li key={ply} className="flex flex-col items-start gap-2 text-sm">
               <p>{text}</p>
-              {link.kind === 'lesson' ? (
-                <Link to="/learn/$id" params={{ id: link.id }} className={button}>
-                  {linkLabel(link)}
-                </Link>
-              ) : link.kind === 'puzzles' ? (
-                <Link to="/puzzles" search={{ theme: link.theme }} className={button}>
-                  {linkLabel(link)}
-                </Link>
-              ) : (
-                <Link
-                  to="/games/$id"
-                  params={{ id: ready.gameId }}
-                  search={{ ply: link.ply }}
-                  className={button}
-                >
-                  {linkLabel(link)}
-                </Link>
-              )}
+              <LearnLink link={link} gameId={ready.gameId} />
             </li>
           ))}
         </ol>

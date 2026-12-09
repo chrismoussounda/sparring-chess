@@ -1,10 +1,22 @@
-import type { EndgameRepo, GameRepo, PlayerRepo, RepertoireRepo, TrainingRepo } from '@sparring/db';
+import type {
+  EndgameRepo,
+  GameRepo,
+  LessonRepo,
+  PlacementRepo,
+  PlayerRepo,
+  RepertoireRepo,
+  TrainingRepo,
+  VisionRepo,
+} from '@sparring/db';
 import {
   addDays,
   buildPlan,
   dayStart,
   drillCounts,
   ENDGAME_LESSONS,
+  isVisionGame,
+  learnView,
+  lessonById,
   localDay,
   NO_ACTIVITY,
   PLAN_GAME_MIN_PLIES,
@@ -17,6 +29,8 @@ import {
   trainingItems,
   trainingSettingsSchema,
   type DailyPlanView,
+  type PlacementResult,
+  type PlanInputs,
   type PlanItem,
   type PlayerProfile,
   type SrsCard,
@@ -32,6 +46,9 @@ export interface TrainingDeps {
   games: Pick<GameRepo, 'puzzlesWaiting' | 'profile'>;
   repertoire: Pick<RepertoireRepo, 'moves'>;
   endgames: Pick<EndgameRepo, 'lessons' | 'waiting'>;
+  lessons: Pick<LessonRepo, 'progress'>;
+  placements: Pick<PlacementRepo, 'last'>;
+  vision: Pick<VisionRepo, 'scores'>;
   now?: () => Date;
 }
 
@@ -39,13 +56,37 @@ const planSchema = planItemSchema.array();
 const idSchema = z.object({ id: z.uuid() });
 
 export const trainingRoutes: FastifyPluginAsync<TrainingDeps> = async (app, deps) => {
-  const { repo, players, games, repertoire, endgames } = deps;
+  const { repo, players, games, repertoire, endgames, lessons, placements, vision } = deps;
   const now = deps.now ?? (() => new Date());
 
   async function owner(request: FastifyRequest, reply: FastifyReply) {
     const playerId = await editorOf(players, request);
     if (!playerId) await reply.code(401).send({ error: 'this device has no player' });
     return playerId;
+  }
+
+  async function newPlayerInputs(playerId: string): Promise<PlanInputs['newPlayer']> {
+    const player = await players.findById(playerId);
+    if (player?.level !== 'new') return undefined;
+    const [progress, placement, scores] = await Promise.all([
+      lessons.progress(playerId),
+      placements.last(playerId),
+      vision.scores(playerId),
+    ]);
+    const startUnit = (placement?.result as PlacementResult | undefined)?.startUnit ?? 'pieces';
+    const records = progress.map((r) => ({
+      lessonId: r.lessonId,
+      passed: !!r.passedAt,
+      best: r.best,
+    }));
+    const next = learnView(records, startUnit).next;
+    const lesson = next ? lessonById(next) : undefined;
+    return {
+      nextLesson: lesson ? { id: lesson.id, title: lesson.title } : null,
+      visionPlays: Object.fromEntries(
+        scores.filter((s) => isVisionGame(s.game)).map((s) => [s.game, s.plays]),
+      ),
+    };
   }
 
   async function newPlan(playerId: string, at: Date): Promise<PlanItem[]> {
@@ -57,7 +98,7 @@ export const trainingRoutes: FastifyPluginAsync<TrainingDeps> = async (app, deps
         })),
         at,
       );
-    const [white, black, waiting, profile, reviewGame, endgamesWaiting, lessons] =
+    const [white, black, waiting, profile, reviewGame, endgamesWaiting, endgameLessons, newPlayer] =
       await Promise.all([
         drill('white'),
         drill('black'),
@@ -66,8 +107,9 @@ export const trainingRoutes: FastifyPluginAsync<TrainingDeps> = async (app, deps
         repo.newestUnreviewed(playerId),
         endgames.waiting(playerId, at),
         endgames.lessons(playerId),
+        newPlayerInputs(playerId),
       ]);
-    const completed = new Set(lessons.filter((l) => l.completedAt).map((l) => l.lessonId));
+    const completed = new Set(endgameLessons.filter((l) => l.completedAt).map((l) => l.lessonId));
     const weakest = themeWeights(profile?.weaknesses ?? []).sort((a, b) => b.weight - a.weight)[0];
     return buildPlan({
       drill: { white, black },
@@ -78,6 +120,7 @@ export const trainingRoutes: FastifyPluginAsync<TrainingDeps> = async (app, deps
       },
       weakestTheme: weakest?.theme ?? null,
       reviewGame,
+      newPlayer,
     });
   }
 

@@ -34,6 +34,7 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   player_profiles: [{ keys: [], newer: (a) => `${a}.updated_at` }],
   // A placement seeds a rating with no games, which must not beat one earned over many puzzles.
   puzzle_ratings: [{ keys: [], newer: (a) => `(${a}.games, ${a}.updated_at)` }],
+  play_ratings: [{ keys: [], newer: (a) => `(${a}.games, ${a}.updated_at)` }],
   adaptive_levels: [{ keys: [], newer: (a) => `${a}.updated_at` }],
   imports: [{ keys: ['source'], newer: (a) => `coalesce(${a}.last_sync_at, '-infinity')` }],
   lichess_puzzle_reviews: [{ keys: ['puzzle_id'], newer: reviewed }],
@@ -42,6 +43,9 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   // `into`'s row, already holding both players' scores (mergePlayers), is the one kept.
   lesson_progress: [{ keys: ['lesson_id'], newer: () => 'false' }],
   vision_scores: [{ keys: ['game'], newer: () => 'false' }],
+  player_skills: [{ keys: ['skill'], newer: (a) => `${a}.level` }],
+  // The first time either player earned it.
+  badges: [{ keys: ['key'], newer: (a) => `-extract(epoch from ${a}.earned_at)` }],
   repertoire_moves: [
     { keys: ['color', 'position'], newer: reviewed, where: (a) => `${a}.own` },
     { keys: ['color', 'position', 'uci'], newer: reviewed },

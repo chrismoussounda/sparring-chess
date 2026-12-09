@@ -32,6 +32,7 @@ export interface LearnDeps {
   placements: PlacementRepo;
   players: PlayerRepo;
   vision: VisionRepo;
+  jobs?: { skills(playerId: string): Promise<void> };
   now?: () => Date;
 }
 
@@ -44,7 +45,7 @@ const UNSEEN = { status: 'new', timesSeen: 0, timesFixed: 0, card: null, nextDue
 
 export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
   app,
-  { repo, placements, players, vision, now = () => new Date() },
+  { repo, placements, players, vision, jobs, now = () => new Date() },
 ) => {
   async function startUnit(playerId: string): Promise<LessonUnit> {
     const last = await placements.last(playerId);
@@ -75,6 +76,10 @@ export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
       return { idx: answer.idx, ...next };
     });
     await repo.record(playerId, lesson.id, { right: score.right, passed: score.passed, positions });
+    // The lesson is saved: a skill map not queued must not report it failed.
+    await jobs
+      ?.skills(playerId)
+      .catch((err: unknown) => app.log.warn({ err }, 'skill map not queued'));
   }
 
   app.get('/learn', async (request, reply) => {

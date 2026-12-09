@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 import {
+  factsComment,
   factsSummary,
   threeFacts,
   threeMistakes,
@@ -14,20 +15,26 @@ import {
   type OpportunityRepo,
   type PlayerRepo,
   type PlayerRow,
+  type SkillRepo,
   type TrainingRepo,
 } from '@sparring/db';
 import {
   CHANCE_RECENT_DAYS,
   playerHandleSchema,
   fromPgn,
+  gameMilestones,
   gamesQuerySchema,
   initialPuzzleRating,
+  isError,
   isPuzzleTheme,
+  MIN_STORED_PLIES,
   offlineGameRecord,
   offlineGameSchema,
   OFFLINE_GAME_MAX_AGE_DAYS,
   playerResult,
   pickTheme,
+  puzzleMilestones,
+  withTopPuzzleBadge,
   PUZZLE_RATING_WINDOW,
   ratePuzzle,
   themeWeights,
@@ -46,6 +53,8 @@ import {
   type ChancesResponse,
   type GameRecord,
   type GameSummaryResponse,
+  type MoveCommentView,
+  type MoveCommentsResponse,
   type OfflineGameResponse,
   type PlayerProfile,
   type ProfileResponse,
@@ -85,9 +94,10 @@ export interface GamesDeps {
   >;
   /** Lichess puzzles mixed into the player's own; none when the table is not there. */
   lichess?: LichessTrainingRepo | null;
-  jobs: { analyse(playerId: string): Promise<void> };
+  jobs: { analyse(playerId: string): Promise<void>; skills?(playerId: string): Promise<void> };
   /** Where games played offline count toward the streak. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
+  badges?: Pick<SkillRepo, 'addBadges'> | null;
   coach?: { service: Coach; summariesPerDay: number; threesPerDay: number } | null;
   ownCoach?: OwnCoach | null;
   now?: () => Date;
@@ -99,12 +109,39 @@ const lichessIdSchema = z.object({ id: z.string().regex(/^[A-Za-z0-9]{5,8}$/) })
 const WIDE_WINDOW = 500;
 const moveSchema = z.object({ id: z.uuid(), ply: z.coerce.number().int().min(1) });
 
+// A first look at a game asks for all its comments at once; a few at a time keeps the model calm.
+const COMMENT_CONCURRENCY = 3;
+
+async function inPool<T, R>(items: readonly T[], size: number, run: (item: T) => Promise<R>) {
+  const results: R[] = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await run(items[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
+  return results;
+}
+
 const utcMidnight = (date: Date) =>
   new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 
 export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
   const { games, players, chances, lichess, jobs, coach, ownCoach } = deps;
   const now = deps.now ?? (() => new Date());
+
+  async function award(playerId: string, keys: string[]) {
+    if (!deps.badges || keys.length === 0) return [];
+    try {
+      const earned = await deps.badges.addBadges(playerId, keys);
+      return earned.map((b) => ({ key: b.key, earnedAt: b.earnedAt.toISOString() }));
+    } catch (err) {
+      app.log.warn({ err }, 'milestones not recorded');
+      return [];
+    }
+  }
 
   async function byHandle(value: unknown, reply: FastifyReply): Promise<PlayerRow | null> {
     const handle = playerHandleSchema.safeParse(value);
@@ -218,9 +255,22 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
       { replace: true },
     );
     // The server may already hold this game, cut short when the device lost the connection.
-    const added = plies >= 2 ? await games.replaceGame(gameRow(player.id, record)) : false;
+    const added =
+      plies >= MIN_STORED_PLIES ? await games.replaceGame(gameRow(player.id, record)) : false;
     if (added) await jobs.analyse(player.id);
-    const response: OfflineGameResponse = { added };
+    const badges =
+      plies >= MIN_STORED_PLIES
+        ? await award(
+            player.id,
+            gameMilestones({
+              won: playerResult(game.over, game.color) === 'win',
+              reason: game.over.reason,
+              // The device states the engine's level and could take moves back: no win badge.
+              engineRating: null,
+            }),
+          )
+        : [];
+    const response: OfflineGameResponse = { added, badges };
     return response;
   });
 
@@ -355,6 +405,62 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
       three.things.map((t) => t.text),
     );
     return respond(three.things, 'llm', saved.createdAt);
+  });
+
+  app.post('/games/:id/comments', async (request, reply) => {
+    const params = idSchema.safeParse(request.params);
+    const body = commentRequestSchema.safeParse(request.body ?? {});
+    if (!body.success) return reply.code(400).send({ error: 'invalid comment request' });
+    const player = await owner(request, reply);
+    if (!player) return;
+    const game = params.success ? await games.detail(params.data.id) : null;
+    if (!game || game.playerId !== player.id || !game.firstOnline) {
+      return reply.code(404).send({ error: 'unknown game' });
+    }
+    if (game.analysisStatus !== 'done') {
+      return reply.code(409).send({ error: 'the game is not analysed yet' });
+    }
+
+    const { lang } = body.data;
+    const mistakes = game.analyses.flatMap(({ ply }) => {
+      const report = moveReport(game, ply);
+      return report?.color === game.myColor && isError(report.classification.class)
+        ? [{ ply, report }]
+        : [];
+    });
+    const stored = new Map((await games.comments(game.id, lang)).map((c) => [c.ply, c.text]));
+    const service = coach && (await coachFor(request, coach.service, ownCoach)).service;
+    const rating = game.myColor === 'white' ? game.whiteRating : game.blackRating;
+    const options = {
+      ...body.data,
+      subject: `player:${player.id}`,
+      ...(rating && { rating }),
+      ...(game.openingName && { opening: game.openingName }),
+    };
+    const comments = await inPool(
+      mistakes,
+      COMMENT_CONCURRENCY,
+      async ({ ply, report }): Promise<MoveCommentView> => {
+        const saved = stored.get(ply);
+        if (saved) return { ply, text: saved, source: 'coach' };
+        const result = service
+          ? await service.commentMove(report, 'player', options).catch(() => null)
+          : null;
+        if (!result || result.source === 'facts') {
+          return { ply, text: result?.text ?? factsComment(report, lang), source: 'facts' };
+        }
+        // Written and paid for: a failed save only means it is written again next time.
+        await games
+          .saveComment(player.id, game.id, ply, lang, result.text)
+          .catch((err: unknown) => app.log.warn({ err }, 'move comment not saved'));
+        return { ply, text: result.text, source: 'coach' };
+      },
+    );
+    const response: MoveCommentsResponse = {
+      comments,
+      limited: !!service && comments.some((c) => c.source === 'facts'),
+    };
+    return response;
   });
 
   app.post('/games/:id/moves/:ply/comment', async (request, reply) => {
@@ -634,11 +740,17 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
             attempt.hints,
           );
     await lichess!.recordAttempt(playerId, id, { ...attempt, ...next, rating });
+    // The attempt is saved: a skill map not queued must not report it failed.
+    await jobs
+      .skills?.(playerId)
+      .catch((err: unknown) => app.log.warn({ err }, 'skill map not queued'));
+    const badges = first ? withTopPuzzleBadge(await award(playerId, puzzleMilestones(rating))) : [];
     return {
       status: next.status,
       timesFixed: next.timesFixed,
       nextDueAt: next.nextDueAt?.toISOString() ?? null,
       rating: { before: Math.round(before.rating), after: Math.round(rating.rating) },
+      badges,
     };
   }
 };

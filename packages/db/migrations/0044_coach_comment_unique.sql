@@ -1,0 +1,2 @@
+DELETE FROM "coach_messages" a USING "coach_messages" b WHERE a."role" = 'comment' AND b."role" = 'comment' AND a."game_id" = b."game_id" AND a."ply" = b."ply" AND a."lang" = b."lang" AND (a."created_at", a."id") > (b."created_at", b."id");--> statement-breakpoint
+CREATE UNIQUE INDEX "coach_messages_comment_idx" ON "coach_messages" USING btree ("game_id","ply","lang") WHERE "coach_messages"."role" = 'comment';

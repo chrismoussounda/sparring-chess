@@ -71,12 +71,20 @@ async function setup(placement: PlacementRow | null = null) {
       return row;
     },
   };
+  const rebuilt: string[] = [];
+  const queue = { down: false };
   const app = Fastify();
   await app.register(learnRoutes, {
     repo,
     placements,
     players,
     vision,
+    jobs: {
+      skills: async (playerId) => {
+        if (queue.down) throw new Error('queue down');
+        rebuilt.push(playerId);
+      },
+    },
     now: () => new Date('2026-12-06T12:00:00Z'),
   });
   const view = async () => (await app.inject({ url: '/learn', headers: auth })).json<LearnView>();
@@ -89,7 +97,7 @@ async function setup(placement: PlacementRow | null = null) {
     });
   const sync = (payload: object, headers: Record<string, string> = auth) =>
     app.inject({ method: 'POST', url: '/learn/sync', headers, payload });
-  return { app, repo, scores, view, attempt, sync };
+  return { app, repo, scores, view, attempt, sync, rebuilt, queue, playerId: ana!.id };
 }
 
 function answers(id: string, wrong = 0): LessonAnswer[] {
@@ -138,8 +146,18 @@ describe('learn routes', () => {
     expect(view.units.map((u) => u.status).slice(0, 4)).toEqual(['open', 'open', 'open', 'locked']);
   });
 
+  it('keeps a lesson run when the skill map cannot be queued', async () => {
+    const { attempt, queue, view } = await setup();
+    queue.down = true;
+    const res = await attempt('pieces-drills', answers('pieces-drills'));
+    expect(res.statusCode).toBe(200);
+    expect((await view()).units[0]!.lessons.find((l) => l.id === 'pieces-drills')?.best).not.toBe(
+      null,
+    );
+  });
+
   it('opens the next unit when the drills pass, and keeps the best run', async () => {
-    const { view, attempt, repo } = await setup();
+    const { view, attempt, repo, rebuilt, playerId } = await setup();
     const failed = await attempt('pieces-drills', answers('pieces-drills', 2));
     expect(failed.json()).toEqual({ right: 3, total: 5, passed: false, status: 'open' });
     expect((await view()).units[1]!.status).toBe('locked');
@@ -159,6 +177,7 @@ describe('learn routes', () => {
       status: 'improving',
       timesFixed: 2,
     });
+    expect(rebuilt).toEqual([playerId, playerId]);
   });
 
   it('refuses unknown, locked and broken attempts', async () => {

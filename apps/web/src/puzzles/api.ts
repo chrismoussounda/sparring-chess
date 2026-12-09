@@ -1,4 +1,5 @@
 import type {
+  BadgeView,
   PuzzleSchedule,
   PuzzleSessionView,
   PuzzleTheme,
@@ -12,6 +13,7 @@ export type AttemptResult = Pick<PuzzleSchedule, 'status' | 'timesFixed'> & {
   nextDueAt: string | null;
   /** The puzzle rating before and after a Lichess puzzle. */
   rating?: { before: number; after: number };
+  badges?: BadgeView[];
 };
 
 /** What the player trains: everything, one weakness, or Lichess puzzles of one theme. */

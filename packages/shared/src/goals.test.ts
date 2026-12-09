@@ -9,6 +9,10 @@ const metrics = (over: Partial<GoalMetrics> = {}): GoalMetrics => ({
   puzzlesThisWeek: 0,
   accuracies: [],
   fixed: 0,
+  gamesPlayed: 0,
+  themePuzzles: 0,
+  lessonsPassed: 0,
+  adaptiveRating: null,
   ...over,
 });
 const ctx = (over: Partial<SuggestionContext> = {}): SuggestionContext => ({
@@ -49,6 +53,15 @@ describe('goalInputSchema', () => {
     expect(goalInputSchema.safeParse({ kind: 'accuracy', target: 100 }).success).toBe(false);
     expect(goalInputSchema.safeParse({ kind: 'clean-games', target: 0 }).success).toBe(false);
     expect(goalInputSchema.safeParse({ kind: 'puzzles-week', target: 2.5 }).success).toBe(false);
+    expect(goalInputSchema.safeParse({ kind: 'adaptive-level', target: 400 }).success).toBe(false);
+    expect(goalInputSchema.safeParse({ kind: 'adaptive-level', target: 450 }).success).toBe(true);
+  });
+
+  it('needs a Lichess theme for a theme goal', () => {
+    const goal = { kind: 'theme-puzzles', target: 10 };
+    expect(goalInputSchema.safeParse(goal).success).toBe(false);
+    expect(goalInputSchema.safeParse({ ...goal, theme: 'nope' }).success).toBe(false);
+    expect(goalInputSchema.safeParse({ ...goal, theme: 'fork' }).success).toBe(true);
   });
 });
 
@@ -89,6 +102,28 @@ describe('goalProgress', () => {
     expect(goalProgress(goal, metrics({ fixed: 6 }))).toEqual({ current: 2, done: false });
     expect(goalProgress(goal, metrics({ fixed: 7 })).done).toBe(true);
     expect(goalProgress(goal, metrics({ fixed: 2 })).current).toBe(0);
+  });
+});
+
+describe('goalProgress for early goals', () => {
+  const at = (
+    kind: 'games-played' | 'theme-puzzles' | 'lessons-passed',
+    over: Partial<GoalMetrics>,
+  ) => goalProgress({ kind, target: 3, params: {} }, metrics(over));
+
+  it('counts games, theme puzzles and lessons since the goal was set', () => {
+    expect(at('games-played', { gamesPlayed: 2 })).toEqual({ current: 2, done: false });
+    expect(at('theme-puzzles', { themePuzzles: 3 })).toEqual({ current: 3, done: true });
+    expect(at('lessons-passed', { lessonsPassed: 4 })).toEqual({ current: 4, done: true });
+  });
+
+  it('reads the grows-with-me rating, none before the first game', () => {
+    const goal = { kind: 'adaptive-level' as const, target: 500, params: { start: 400 } };
+    expect(goalProgress(goal, metrics())).toEqual({ current: null, done: false });
+    expect(goalProgress(goal, metrics({ adaptiveRating: 500 }))).toEqual({
+      current: 500,
+      done: true,
+    });
   });
 });
 
@@ -143,5 +178,34 @@ describe('suggestGoals', () => {
   it('leaves out kinds that already have a goal', () => {
     const out = suggestGoals(profile(), ctx({ active: ['puzzles-week', 'accuracy'] }));
     expect(out.map((g) => g.kind)).toEqual(['clean-games']);
+  });
+
+  it('puts the early goals first for a new player', () => {
+    const out = suggestGoals(null, ctx({ newPlayer: { adaptiveRating: 550, theme: 'mateIn1' } }));
+    expect(out).toEqual([
+      { kind: 'lessons-passed', target: 3 },
+      { kind: 'games-played', target: 5 },
+      { kind: 'adaptive-level', target: 650 },
+      { kind: 'theme-puzzles', theme: 'mateIn1', target: 10 },
+      { kind: 'puzzles-week', target: 20 },
+    ]);
+  });
+
+  it('starts the level goal from the first level and stops at the top', () => {
+    const level = (adaptiveRating: number | null) =>
+      suggestGoals(null, ctx({ newPlayer: { adaptiveRating, theme: 'fork' } })).find(
+        (g) => g.kind === 'adaptive-level',
+      );
+    expect(level(null)).toEqual({ kind: 'adaptive-level', target: 500 });
+    expect(level(2750)).toEqual({ kind: 'adaptive-level', target: 2800 });
+    expect(level(2800)).toBeUndefined();
+  });
+
+  it('leaves out early kinds that already have a goal', () => {
+    const out = suggestGoals(
+      null,
+      ctx({ active: ['lessons-passed'], newPlayer: { adaptiveRating: null, theme: 'fork' } }),
+    );
+    expect(out.map((g) => g.kind)).not.toContain('lessons-passed');
   });
 });

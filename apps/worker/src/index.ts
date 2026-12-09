@@ -5,11 +5,12 @@ import {
   mistakeStore,
   positionIndex,
   scoutStore,
+  skillRepo,
   syncStore,
 } from '@sparring/db';
 import type { HumanModel } from '@sparring/coach';
 import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
-import { endgameScanJob, QUEUES, SCOUT_ENGINE } from '@sparring/shared';
+import { endgameScanJob, QUEUES, SCOUT_ENGINE, skillsJob } from '@sparring/shared';
 import { Queue, Worker } from 'bullmq';
 import { pino } from 'pino';
 import { loadConfig } from './config.js';
@@ -19,6 +20,7 @@ import { extractMistakes } from './jobs/mistakes.js';
 import { withPuzzles } from './jobs/puzzles.js';
 import { indexPositions } from './jobs/positions.js';
 import { profileDue, rebuildProfile } from './jobs/profile.js';
+import { rebuildSkills } from './jobs/skills.js';
 import { analyseScoutGame, fetchScout, type ScoutStep } from './jobs/scout.js';
 import { syncPlayer } from './jobs/sync.js';
 import { processSystemJob } from './jobs/system.js';
@@ -34,6 +36,7 @@ const mistakes = mistakeStore(db);
 const positions = positionIndex(db);
 const lichessPuzzles = lichessPuzzleStore(db);
 const scouts = scoutStore(db);
+const skills = skillRepo(db);
 const pool = await EnginePool.create({
   path: config.STOCKFISH_PATH,
   size: config.ENGINE_POOL_BATCH,
@@ -87,6 +90,7 @@ const systemQueue = new Queue(QUEUES.system, { connection });
 const puzzleQueue = new Queue(QUEUES.puzzles, { connection });
 const scoutQueue = new Queue(QUEUES.scout, { connection });
 const endgamesQueue = new Queue(QUEUES.endgames, { connection });
+const skillsQueue = new Queue(QUEUES.skills, { connection });
 const once = { removeOnComplete: true, removeOnFail: true };
 
 async function enqueueSync(playerId: string) {
@@ -123,6 +127,10 @@ async function enqueueEndgameScan(playerId: string) {
     { playerId },
     { ...endgameScanJob(playerId), delay: 5000 },
   );
+}
+
+async function enqueueSkills(playerId: string) {
+  await skillsQueue.add('rebuild-skills', { playerId }, skillsJob(playerId));
 }
 
 async function enqueueScout(scoutId: string, name: 'scout-fetch' | 'scout-analyse', delay = 0) {
@@ -203,6 +211,10 @@ const workers = [
     connection,
     concurrency: 2,
   }),
+  new Worker(QUEUES.skills, (job) => rebuildSkills(skills, job.data.playerId), {
+    connection,
+    concurrency: 2,
+  }),
   new Worker(
     QUEUES.puzzles,
     () =>
@@ -223,6 +235,7 @@ async function afterAnalysis(playerId: string, result: { gameId: string | null; 
   if (result.more) await enqueueAnalysis(playerId);
   if (!result.gameId) return;
   await enqueueEndgameScan(playerId);
+  await enqueueSkills(playerId);
   if (profileDue(await analyses.analysedCount(playerId), result.more)) {
     await enqueueProfile(playerId);
   }
@@ -289,6 +302,7 @@ async function shutdown(signal: string) {
       puzzleQueue,
       scoutQueue,
       endgamesQueue,
+      skillsQueue,
     ].map((queue) => queue.close()),
   );
   await pool.close();

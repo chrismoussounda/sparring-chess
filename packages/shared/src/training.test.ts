@@ -8,6 +8,7 @@ import {
   NO_ACTIVITY,
   planItemSchema,
   planProgress,
+  planVisionGame,
   streakOf,
   trainingItems,
   type PlanInputs,
@@ -97,6 +98,8 @@ describe('planProgress', () => {
       games: 1,
       reviewed: [gameId],
       repertoireAdded: 0,
+      lessons: 0,
+      vision: 0,
     });
     expect(view.map((i) => [i.kind, i.progress, i.done])).toEqual([
       ['drill', 2, false],
@@ -118,6 +121,64 @@ describe('planProgress', () => {
     });
     expect(built).toMatchObject({ progress: 1, done: true });
     expect(trainingItems({ ...NO_ACTIVITY, repertoireAdded: 4, puzzles: 1, endgames: 2 })).toBe(4);
+  });
+});
+
+describe('a new player plan', () => {
+  const title = { en: 'Check', fr: 'L’échec' };
+  const newPlayer = (over: Partial<NonNullable<PlanInputs['newPlayer']>> = {}) => ({
+    nextLesson: { id: 'check', title },
+    visionPlays: {},
+    ...over,
+  });
+
+  it('is one lesson, a few puzzles, one vision game and a game that grows with the player', () => {
+    const plan = buildPlan(
+      inputs({ newPlayer: newPlayer(), drill: { white: counts(3, 0), black: counts(0, 0) } }),
+    );
+    expect(plan).toEqual([
+      { kind: 'lesson', lessonId: 'check', title },
+      { kind: 'puzzles', target: 3 },
+      { kind: 'vision', game: 'find-square' },
+      { kind: 'game', revenge: false, theme: null, adaptive: true },
+    ]);
+    expect(plan.every((item) => planItemSchema.safeParse(item).success)).toBe(true);
+  });
+
+  it('drops the lesson once the path is done and brings back a mistake when one is due', () => {
+    const plan = buildPlan(inputs({ newPlayer: newPlayer({ nextLesson: null }), mistakesDue: 2 }));
+    expect(plan.map((i) => i.kind)).toEqual(['puzzles', 'vision', 'game']);
+    expect(plan.at(-1)).toEqual({ kind: 'game', revenge: true, theme: null });
+  });
+
+  it('picks the vision game played least, the easiest on a tie', () => {
+    expect(planVisionGame({})).toBe('find-square');
+    expect(planVisionGame({ 'find-square': 2, 'name-square': 1 })).toBe('square-colour');
+    expect(
+      planVisionGame({
+        'find-square': 1,
+        'name-square': 1,
+        'square-colour': 1,
+        'knight-route': 1,
+        'capture-pawns': 1,
+        'find-checks': 1,
+        'attacked-pieces': 0,
+        'read-move': 1,
+        'write-move': 1,
+      }),
+    ).toBe('attacked-pieces');
+  });
+
+  it('ticks the lesson and the vision game from the day activity', () => {
+    const plan = buildPlan(inputs({ newPlayer: newPlayer() }));
+    const done = planProgress(plan, { ...NO_ACTIVITY, lessons: 2, vision: 1, puzzles: 1 });
+    expect(done.map((i) => [i.kind, i.progress, i.done])).toEqual([
+      ['lesson', 1, true],
+      ['puzzles', 1, false],
+      ['vision', 1, true],
+      ['game', 0, false],
+    ]);
+    expect(trainingItems({ ...NO_ACTIVITY, lessons: 2, vision: 1 })).toBe(3);
   });
 });
 

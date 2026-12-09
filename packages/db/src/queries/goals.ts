@@ -1,5 +1,6 @@
 import {
   and,
+  arrayContains,
   desc,
   eq,
   gte,
@@ -12,8 +13,11 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { Db } from '../client.js';
+import { adaptiveLevels } from '../schema/adaptive.js';
 import { games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
 import { goals } from '../schema/goals.js';
+import { lessonProgress } from '../schema/lessons.js';
+import { lichessPuzzles } from '../schema/puzzles.js';
 
 export type GoalKindValue = (typeof goals.kind.enumValues)[number];
 
@@ -51,6 +55,13 @@ export interface GoalRepo {
   puzzlesSolved(playerId: string, since: Date): Promise<number>;
   /** Mistake families, fixed when every mistake in them is. */
   families(playerId: string): Promise<{ fixed: number; open: number }>;
+  /** Games played since, from any source. */
+  gamesPlayed(playerId: string, since: Date): Promise<number>;
+  /** Lichess puzzles of the theme solved since. */
+  themePuzzles(playerId: string, theme: string, since: Date): Promise<number>;
+  /** Lessons passed for the first time since. */
+  lessonsPassed(playerId: string, since: Date): Promise<number>;
+  adaptiveRating(playerId: string): Promise<number | null>;
 }
 
 const goalColumns = {
@@ -66,6 +77,7 @@ export function goalRepo(db: Db): GoalRepo {
   const imported = (playerId: string) =>
     and(eq(games.playerId, playerId), inArray(games.source, ['chesscom', 'lichess']));
   const myRating = sql<number>`case when ${games.myColor} = 'white' then ${games.whiteRating} else ${games.blackRating} end`;
+  const count = sql<number>`count(*)`.mapWith(Number);
   const myAccuracy = sql<number>`case when ${games.myColor} = 'white' then ${games.whiteAccuracy} else ${games.blackAccuracy} end`;
 
   return {
@@ -173,6 +185,43 @@ export function goalRepo(db: Db): GoalRepo {
             .as('f'),
         );
       return { fixed: row?.fixed ?? 0, open: row?.open ?? 0 };
+    },
+    async gamesPlayed(playerId, since) {
+      const [row] = await db
+        .select({ n: count })
+        .from(games)
+        .where(and(eq(games.playerId, playerId), gte(games.playedAt, since)));
+      return row?.n ?? 0;
+    },
+    async themePuzzles(playerId, theme, since) {
+      const [row] = await db
+        .select({ n: count })
+        .from(puzzleAttempts)
+        .innerJoin(lichessPuzzles, eq(lichessPuzzles.id, puzzleAttempts.puzzleId))
+        .where(
+          and(
+            eq(puzzleAttempts.playerId, playerId),
+            eq(puzzleAttempts.source, 'lichess'),
+            eq(puzzleAttempts.success, true),
+            gte(puzzleAttempts.at, since),
+            arrayContains(lichessPuzzles.themes, [theme]),
+          ),
+        );
+      return row?.n ?? 0;
+    },
+    async lessonsPassed(playerId, since) {
+      const [row] = await db
+        .select({ n: count })
+        .from(lessonProgress)
+        .where(and(eq(lessonProgress.playerId, playerId), gte(lessonProgress.passedAt, since)));
+      return row?.n ?? 0;
+    },
+    async adaptiveRating(playerId) {
+      const [row] = await db
+        .select({ rating: adaptiveLevels.rating })
+        .from(adaptiveLevels)
+        .where(eq(adaptiveLevels.playerId, playerId));
+      return row?.rating ?? null;
     },
   };
 }

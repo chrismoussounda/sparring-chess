@@ -1,4 +1,9 @@
-import { offlineGameSchema, type OfflineGame, type OfflineGameResponse } from '@sparring/shared';
+import {
+  offlineGameSchema,
+  type BadgeView,
+  type OfflineGame,
+  type OfflineGameResponse,
+} from '@sparring/shared';
 import { API_BASE } from '../api.js';
 import { authHeaders, getDevice } from '../players/device.js';
 import { readStorage, writeStorage } from '../storage.js';
@@ -29,10 +34,17 @@ export function pendingOfflineGames(): number {
 export type OfflineGameStatus = 'queued' | 'added' | 'recorded' | 'refused';
 
 const outcomes = new Map<string, Exclude<OfflineGameStatus, 'queued'>>();
+const earned = new Map<string, BadgeView[]>();
+const NO_BADGES: BadgeView[] = [];
 
 /** Where a game finished offline in this tab stands; null once it is unknown here. */
 export function offlineGameStatus(id: string): OfflineGameStatus | null {
   return readOutbox().some((g) => g.id === id) ? 'queued' : (outcomes.get(id) ?? null);
+}
+
+/** Badges a game sent from this tab earned; the same array each time, for useSyncExternalStore. */
+export function offlineGameBadges(id: string): BadgeView[] {
+  return earned.get(id) ?? NO_BADGES;
 }
 
 export function subscribeOutbox(listener: () => void) {
@@ -78,10 +90,9 @@ async function send(fetcher: typeof fetch): Promise<number> {
       break;
     }
     if (response.status >= 500 || RETRY_STATUSES.has(response.status)) break;
-    outcomes.set(
-      game.id,
-      !response.ok ? 'refused' : (await wasAdded(response)) ? 'added' : 'recorded',
-    );
+    const answer = response.ok ? await answerOf(response) : null;
+    outcomes.set(game.id, !answer ? 'refused' : answer.added ? 'added' : 'recorded');
+    if (answer?.badges.length) earned.set(game.id, answer.badges);
     writeOutbox(readOutbox().filter((g) => g.id !== game.id));
     if (response.ok) sent++;
   }
@@ -90,11 +101,12 @@ async function send(fetcher: typeof fetch): Promise<number> {
 
 const RETRY_STATUSES = new Set([401, 408, 429]);
 
-async function wasAdded(response: Response): Promise<boolean> {
+async function answerOf(response: Response): Promise<OfflineGameResponse> {
   try {
-    return ((await response.json()) as Partial<OfflineGameResponse>).added === true;
+    const body = (await response.json()) as Partial<OfflineGameResponse>;
+    return { added: body.added === true, badges: body.badges ?? [] };
   } catch {
-    return false;
+    return { added: false, badges: [] };
   }
 }
 

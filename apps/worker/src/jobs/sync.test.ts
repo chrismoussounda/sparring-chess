@@ -2,7 +2,7 @@ import type { ImportState, NewGame, SyncStore } from '@sparring/db';
 import type { Fetch } from '@sparring/import';
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
-import { syncPlayer } from './sync.js';
+import { FIRST_ONLINE_GAMES, syncPlayer } from './sync.js';
 
 function memoryStore(
   lichessUsername: string | null = null,
@@ -10,6 +10,7 @@ function memoryStore(
 ) {
   const states = new Map<string, ImportState & { status?: string; error?: string | null }>();
   const games: NewGame[] = [];
+  const firstOnline: number[] = [];
   const store: SyncStore = {
     player: async () => ({ chesscomUsername, lichessUsername }),
     importState: async (_p, source) => {
@@ -27,9 +28,13 @@ function memoryStore(
     },
     countGames: async (_p, source) => games.filter((g) => g.source === source).length,
     markSynced: async () => {},
+    markFirstOnline: async (_p, limit) => {
+      firstOnline.push(limit);
+      return 0;
+    },
     activePlayers: async () => [],
   };
-  return { store, states, games };
+  return { store, states, games, firstOnline };
 }
 
 const pgn = (n: number) =>
@@ -83,7 +88,7 @@ const log = pino({ level: 'silent' });
 
 describe('syncPlayer', () => {
   it('imports newest first up to the cap, then only revalidates', async () => {
-    const { store, states, games } = memoryStore();
+    const { store, states, games, firstOnline } = memoryStore();
     const { fetchFn, calls } = chesscom();
     const analysed: string[] = [];
     const deps = {
@@ -103,6 +108,7 @@ describe('syncPlayer', () => {
     ]);
     expect(states.get('chesscom')).toMatchObject({ doneArchives: [ARCHIVES[0]], status: 'idle' });
     expect(analysed).toEqual(['p1']);
+    expect(firstOnline).toEqual([FIRST_ONLINE_GAMES]);
 
     calls.length = 0;
     expect(await syncPlayer(deps, 'p1')).toEqual({ added: 0 });

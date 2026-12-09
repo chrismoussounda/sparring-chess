@@ -20,6 +20,7 @@ import { goals } from '../schema/goals.js';
 import { lessonPositions, lessonProgress } from '../schema/lessons.js';
 import { adaptiveLevels } from '../schema/adaptive.js';
 import { guidedQuestions } from '../schema/guide.js';
+import { badges, playerSkills, playRatings } from '../schema/skills.js';
 import { visionScores } from '../schema/vision.js';
 import { placements } from '../schema/placements.js';
 import { playerProfiles, players } from '../schema/players.js';
@@ -70,6 +71,9 @@ export const PLAYER_TABLES = {
   lesson_positions: lessonPositions,
   vision_scores: visionScores,
   guided_questions: guidedQuestions,
+  player_skills: playerSkills,
+  badges,
+  play_ratings: playRatings,
 } satisfies Record<string, PlayerTable>;
 
 // Secrets, and positions rebuilt from the games.

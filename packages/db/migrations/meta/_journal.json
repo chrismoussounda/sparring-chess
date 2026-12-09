@@ -288,6 +288,34 @@
       "when": 1796749201577,
       "tag": "0040_learn_syncs",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796775777945,
+      "tag": "0041_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796781933863,
+      "tag": "0042_play_ratings",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796805753123,
+      "tag": "0043_games_first_online",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796814935738,
+      "tag": "0044_coach_comment_unique",
+      "breakpoints": true
     }
   ]
 }

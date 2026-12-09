@@ -51,7 +51,7 @@ import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { materialDiff } from '../game/material.js';
 import { clockTime, hasPlayerMove, type EngineGameState } from '../play/engineGame.js';
-import { offlineGameStatus, subscribeOutbox } from '../play/outbox.js';
+import { offlineGameBadges, offlineGameStatus, subscribeOutbox } from '../play/outbox.js';
 import { gameOverText } from '../play/gameOver.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
 import {
@@ -76,6 +76,7 @@ import { usePlayer } from '../players/usePlayer.js';
 import { useBlindfold } from '../voice/blindfold.js';
 import type { VoiceCommands } from '../voice/voiceBoard.js';
 import { opponentPgnName } from '../play/pgnName.js';
+import { NewBadges } from '../progress/NewBadges.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 const localNote = 'rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink';
@@ -102,9 +103,17 @@ export function PlayPage() {
     pitfall: pitfallLink,
     imitate: imitateLink,
     opportunity: opportunityLink,
+    adaptive: adaptiveLink,
   } = useSearch({ from: '/play' });
   const fromFen = linkFen && isValidFen(linkFen) ? linkFen : undefined;
-  const fromLink = !!(fromFen || revengeLink || pitfallLink || imitateLink || opportunityLink);
+  const fromLink = !!(
+    fromFen ||
+    revengeLink ||
+    pitfallLink ||
+    imitateLink ||
+    opportunityLink ||
+    adaptiveLink
+  );
   const routerNavigate = useNavigate({ from: '/play' });
   const [settings, setSettings] = useState(() => {
     const saved = loadSettings();
@@ -114,6 +123,7 @@ export function PlayPage() {
       return revengeOn(saved, revengeLink === 'auto' ? null : { kind: 'mistake', id: revengeLink });
     if (opportunityLink && saved.opportunity === 'off')
       return { ...saved, opportunity: 'on' as const };
+    if (adaptiveLink) return { ...saved, adaptive: true };
     return fromFen ? playFrom(saved, fromFen) : saved;
   });
   const [dialogOpen, setDialogOpen] = useState(fromLink);
@@ -142,6 +152,9 @@ export function PlayPage() {
   );
   const gameId = state.game?.gameId;
   const sending = useSyncExternalStore(subscribeOutbox, () => gameId && offlineGameStatus(gameId));
+  const offlineBadges = useSyncExternalStore(subscribeOutbox, () =>
+    offlineGameBadges(gameId ?? ''),
+  );
   useEffect(() => {
     if (gameId) actions.setCoach(coach);
   }, [gameId, coach, actions]);
@@ -434,6 +447,7 @@ export function PlayPage() {
               <ReasonField reason={state.reason} onChange={actions.setReason} asked={reasonAsked} />
             )}
             {over && state.adaptive && <AdaptiveChange change={state.adaptive} />}
+            {over && <NewBadges badges={state.local ? offlineBadges : state.badges} />}
             {state.local && (!over || device) && (
               <p className={localNote}>
                 {!over

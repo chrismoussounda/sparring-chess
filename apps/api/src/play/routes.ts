@@ -12,6 +12,7 @@ import {
   type RevengeTargetRow,
   type ScoutRow,
   type ScoutStore,
+  type SkillRepo,
   type TrainingRepo,
 } from '@sparring/db';
 import {
@@ -19,6 +20,7 @@ import {
   automaticPitfall,
   clientMessageSchema,
   coachSupportAfter,
+  gameMilestones,
   GUIDE_MASTERED_AFTER,
   MIN_STORED_PLIES,
   pickPitfall,
@@ -44,6 +46,7 @@ import type { z } from 'zod';
 import type { FastifyBaseLogger, FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { lichessRating } from '../players/rating.js';
 import { currentLevel, recordResult, type AdaptiveDeps } from '../adaptive/level.js';
+import { recordPlayedGame, type EstimateRepo } from '../skills/estimate.js';
 import { editorOf, PLAYER_HEADER } from '../auth/editor.js';
 import { coachSubject } from '../coach/subject.js';
 import type { LineEngine } from '../coach/gameCoach.js';
@@ -90,6 +93,8 @@ export interface PlayRoutesOptions {
   } | null;
   ownCoach?: OwnCoach | null;
   adaptive?: AdaptiveDeps | null;
+  badges?: Pick<SkillRepo, 'addBadges'> | null;
+  estimate?: EstimateRepo | null;
   games?: {
     players: Pick<PlayerRepo, 'findById'>;
     repo: Pick<GameRepo, 'insertGames' | 'appGame' | 'saveReasons'>;
@@ -311,6 +316,8 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     ownCoach,
     games,
     adaptive,
+    badges,
+    estimate,
   },
 ) => {
   const storeGame = async (playerId: string, game: EndedGame) => {
@@ -580,8 +587,37 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
               );
               // A flag with no device connected may be a handover: the page plays on offline.
               const handedOver = !game.attended && game.over.reason.startsWith('timeout');
-              if (level && adaptive && game.plies >= MIN_STORED_PLIES && !handedOver) {
-                recordResult(adaptive, playerId, playerResult(game.over, game.color))
+              const counted = game.plies >= MIN_STORED_PLIES && !handedOver;
+              const result = playerResult(game.over, game.color);
+              // Revenge and scouted opponents do not play at an engine level.
+              const engineRating = target || imitate || !game.measured ? null : game.rating;
+              if (estimate && counted && engineRating !== null) {
+                recordPlayedGame(estimate, playerId, engineRating, result).catch((err: unknown) =>
+                  app.log.warn({ err }, 'estimated rating not updated'),
+                );
+              }
+              if (badges && counted) {
+                const keys = gameMilestones({
+                  won: result === 'win',
+                  reason: game.over.reason,
+                  engineRating,
+                });
+                badges
+                  .addBadges(playerId, keys)
+                  .then((earned) => {
+                    if (earned.length === 0) return;
+                    live?.notify({
+                      type: 'badges',
+                      badges: earned.map((b) => ({
+                        key: b.key,
+                        earnedAt: b.earnedAt.toISOString(),
+                      })),
+                    });
+                  })
+                  .catch((err: unknown) => app.log.warn({ err }, 'milestones not recorded'));
+              }
+              if (level && adaptive && counted) {
+                recordResult(adaptive, playerId, result)
                   .then(({ previous, level: next }) =>
                     live?.notify({
                       type: 'adaptive.level',
