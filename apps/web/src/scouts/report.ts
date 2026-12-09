@@ -46,7 +46,7 @@ export function scoutItemText(
       return t('scout.items.blunders', {
         ...base,
         perGame: new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(item.perGame),
-        games: item.games,
+        count: item.games,
       });
     case 'clock':
       return t('scout.items.clock', {
