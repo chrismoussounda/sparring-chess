@@ -39,13 +39,15 @@ export function LessonList({ unit }: { unit: LearnUnitView }) {
       {unit.lessons.map((lesson) => {
         const title = lessonById(lesson.id)?.title[language] ?? lesson.id;
         const locked = lesson.status === 'locked';
+        const kind =
+          lesson.kind === 'drills' && title !== t('learn.drills') ? t('learn.drills') : null;
         const body = (
           <>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className={`font-semibold ${locked ? 'text-muted' : 'text-ink'}`}>{title}</span>
               <span className="text-xs text-muted">
-                {lesson.kind === 'drills' ? t('learn.drills') : null}
-                {lesson.kind === 'drills' && lesson.best !== null ? ' · ' : null}
+                {kind}
+                {kind && lesson.best !== null ? ' · ' : null}
                 {lesson.best !== null
                   ? t('learn.best', { right: lesson.best, total: lesson.total })
                   : null}
