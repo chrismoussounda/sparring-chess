@@ -30,7 +30,7 @@ export function BoardScreen({ title, children }: { title: string; children: Reac
 export function BoardPanes({ board, under, strip, bar, barLabel, children }: PanesProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6">
-      <div className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),calc(100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal]">
+      <div className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),max(55%,100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal]">
         <div className="flex w-[min(100cqw,100cqh)] flex-col gap-2 md:w-full">
           <div className="relative">{board}</div>
           {under && <div className="hidden flex-col gap-2 md:flex">{under}</div>}

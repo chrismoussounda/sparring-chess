@@ -17,7 +17,7 @@ export function BoardSkeleton({ label }: { label: string }) {
       aria-label={label}
       className="flex min-h-0 flex-1 animate-pulse flex-col gap-4 md:flex-row md:gap-6"
     >
-      <div className="aspect-square w-full shrink-0 rounded-sm bg-soft md:w-[min(calc(100dvh-8rem),calc(100%-24rem))]" />
+      <div className="aspect-square w-full shrink-0 rounded-sm bg-soft md:w-[min(calc(100dvh-8rem),max(55%,100%-24rem))]" />
       <div className="flex flex-1 flex-col gap-4">
         <div className="h-32 rounded-2xl bg-soft" />
         <div className="h-56 rounded-2xl bg-soft" />

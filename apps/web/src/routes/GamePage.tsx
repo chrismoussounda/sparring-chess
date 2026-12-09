@@ -196,7 +196,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
         {/* On phones the board stays in view while the review scrolls beneath it. */}
         <div
           ref={boardRef}
-          className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),calc(100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal]"
+          className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),max(55%,100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal]"
         >
           <div className="flex w-[min(100cqw,100cqh)] flex-col gap-2 md:w-full">
             <div className="flex gap-1.5">
