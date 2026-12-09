@@ -24,6 +24,7 @@ export function ProfileSection({
   }
   const { results, perGame, mistakesByPhase } = profile;
   const totalPhase = PHASES.reduce((sum, phase) => sum + mistakesByPhase[phase], 0);
+  const noTrend = profile.weaknesses.every((weakness) => !weakness.trend);
   const oneDecimal = new Intl.NumberFormat(i18n.language, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
@@ -59,6 +60,11 @@ export function ProfileSection({
       {profile.weaknesses.length > 0 && (
         <>
           <h3 className="mt-2 text-sm font-semibold">{t('profile.weaknesses')}</h3>
+          {noTrend && (
+            <p className="text-xs text-muted">
+              {trendText(t, profile.weaknesses[0]!, i18n.language)}
+            </p>
+          )}
           <ol className="flex flex-col gap-2">
             {profile.weaknesses.map((weakness) => (
               <li key={`${weakness.kind}:${weakness.key}`}>
@@ -85,7 +91,9 @@ export function ProfileSection({
                   <p className="text-xs text-muted">
                     {weaknessCounts(t, weakness)} · {fixedText(t, weakness)}
                   </p>
-                  <p className="text-xs text-muted">{trendText(t, weakness, i18n.language)}</p>
+                  {!noTrend && (
+                    <p className="text-xs text-muted">{trendText(t, weakness, i18n.language)}</p>
+                  )}
                 </Link>
               </li>
             ))}
