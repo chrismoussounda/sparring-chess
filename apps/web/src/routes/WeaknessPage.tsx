@@ -26,7 +26,7 @@ export function WeaknessPage() {
   const { t } = useTranslation();
   const { handle: username, kind } = useParams({ from: '/u/$handle/weaknesses/$kind' });
   const { key } = useSearch({ from: '/u/$handle/weaknesses/$kind' });
-  const valid = isWeaknessKind(kind);
+  const valid = isWeaknessKind(kind) && (kind === 'time-trouble' || key !== '');
   const name = usePlayer(username).data?.displayName ?? username;
   const data = useQuery({
     queryKey: ['weakness', username, kind, key],
@@ -130,6 +130,7 @@ function WeaknessContent({
         <h2 id="positions-title" className={`${heading} text-lg`}>
           {t('weakness.positions', { count: positions.length })}
         </h2>
+        {positions.length > 1 && <p className="text-sm text-muted">{t('weakness.order')}</p>}
         <ul className="-mx-2 flex flex-col divide-y divide-line">
           {positions.slice(0, shown).map((position) => (
             <li key={position.mistakeId}>
@@ -164,7 +165,7 @@ function PositionRow({ position }: { position: WeaknessPosition }) {
       className="flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-soft"
     >
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">
+        <p className="text-sm break-words font-medium">
           {t('weakness.from', {
             opponent: position.opponent,
             date: new Date(position.playedAt).toLocaleDateString(i18n.language, {

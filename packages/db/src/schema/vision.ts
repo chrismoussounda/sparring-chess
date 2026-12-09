@@ -11,6 +11,7 @@ export const visionScores = pgTable(
     best: integer().notNull(),
     last: integer().notNull(),
     plays: integer().notNull().default(1),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.playerId, t.game] })],

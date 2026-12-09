@@ -241,11 +241,13 @@ describe('GameCoach', () => {
     const lines: string[] = [];
     const engine = fakeEngine();
     const messages: ServerMessage[] = [];
+    const service = coachService();
+    vi.spyOn(service, 'canAsk').mockResolvedValue(true);
     const coach = new GameCoach(
       { level: 'every', tone: 'neutral', lang: 'en' },
       {
         engine: { lines: (fen, n) => (lines.push(fen), engine.lines(fen, n)) },
-        coach: coachService(),
+        coach: service,
         subject: 'test',
         rating: 1200,
         send: (m) => messages.push(m),

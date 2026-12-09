@@ -77,14 +77,23 @@ export function AppShell({ children }: { children: ReactNode }) {
       <nav
         aria-label={t('nav.label')}
         className={`fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-side px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:sticky md:top-0 md:flex md:h-dvh md:flex-none md:flex-col md:gap-1 md:border-t-0 md:border-r md:pt-5 ${
-          rail ? 'md:w-19 md:items-center md:px-2' : 'md:w-58 md:px-3.5'
+          rail
+            ? 'md:w-19 md:items-center md:px-2 xl:w-58 xl:items-stretch xl:px-3.5'
+            : 'md:w-58 md:px-3.5'
         }`}
       >
         <Link
           to="/"
-          className={`hidden pb-4 text-2xl font-semibold text-ink md:block ${rail ? '' : 'px-3'}`}
+          className={`hidden pb-4 text-2xl font-semibold text-ink md:block ${rail ? 'xl:px-3' : 'px-3'}`}
         >
-          {rail ? 'S' : 'Sparring'}
+          {rail ? (
+            <>
+              <span className="xl:hidden">S</span>
+              <span className="hidden xl:inline">Sparring</span>
+            </>
+          ) : (
+            'Sparring'
+          )}
         </Link>
         {SECTIONS.map((section) => {
           const on = section === active;
@@ -97,13 +106,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-current={on ? 'page' : undefined}
                 className={`flex h-13 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold ${
                   on ? 'text-accent md:bg-soft md:text-soft-ink' : 'text-muted md:text-ink'
-                } ${rail ? 'md:w-15 md:h-14' : 'md:h-10 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-[15px] md:font-medium'}`}
+                } ${rail ? 'md:h-14 md:w-15 xl:h-10 xl:w-auto xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-[15px] xl:font-medium' : 'md:h-10 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-[15px] md:font-medium'}`}
               >
                 <Icon path={ICONS[section]} />
                 {link.label}
               </Link>
-              {on && !rail && subs[section] && (
-                <div className="hidden flex-col md:flex">
+              {on && subs[section] && (
+                <div className={`hidden flex-col ${rail ? 'xl:flex' : 'md:flex'}`}>
                   {subs[section].map((sub) => {
                     const here = sub.params
                       ? path === sub.to.replace('$handle', sub.params.handle ?? '')

@@ -6,6 +6,8 @@ export interface SessionOwner {
 
 export interface SessionStoreOptions {
   maxSessions?: number;
+  /** Games one address may hold, so a single client cannot take every slot. */
+  maxPerClient?: number;
   /** How long a game with no connected player is kept for a reconnect. */
   idleTtlMs?: number;
 }
@@ -13,13 +15,19 @@ export interface SessionStoreOptions {
 export class SessionStore {
   private sessions = new Map<
     string,
-    { session: PlaySession; owner?: SessionOwner; expiry?: NodeJS.Timeout }
+    { session: PlaySession; client: string; owner?: SessionOwner; expiry?: NodeJS.Timeout }
   >();
   private readonly maxSessions: number;
+  private readonly maxPerClient: number;
   private readonly idleTtlMs: number;
 
-  constructor({ maxSessions = 200, idleTtlMs = 10 * 60_000 }: SessionStoreOptions = {}) {
+  constructor({
+    maxSessions = 200,
+    maxPerClient = 5,
+    idleTtlMs = 10 * 60_000,
+  }: SessionStoreOptions = {}) {
     this.maxSessions = maxSessions;
+    this.maxPerClient = maxPerClient;
     this.idleTtlMs = idleTtlMs;
   }
 
@@ -31,8 +39,21 @@ export class SessionStore {
     return this.sessions.size >= this.maxSessions;
   }
 
-  add(session: PlaySession, owner: SessionOwner) {
-    this.sessions.set(session.id, { session, owner });
+  /**
+   * Whether a client may start one more game. At its limit, its oldest game no device is
+   * connected to makes way; with every one of them connected, it may not.
+   */
+  roomFor(client: string): boolean {
+    const own = [...this.sessions.values()].filter((e) => e.client === client);
+    if (own.length < this.maxPerClient) return true;
+    const idle = own.find((e) => !e.owner);
+    if (!idle) return false;
+    this.remove(idle.session);
+    return true;
+  }
+
+  add(session: PlaySession, owner: SessionOwner, client: string) {
+    this.sessions.set(session.id, { session, owner, client });
   }
 
   /** Takes a game for a connection, evicting the one that had it, and stops its expiry. */

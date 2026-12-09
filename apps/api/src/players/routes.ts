@@ -12,6 +12,7 @@ import {
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { editorOf } from '../auth/editor.js';
+import { newPlayerLimit } from '../rateLimit.js';
 import { hashToken, newToken, toView } from './repo.js';
 
 export interface PlayerJobs {
@@ -46,7 +47,14 @@ export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) 
     return player;
   }
 
-  app.post('/players', async (request, reply) => {
+  const rateLimit = newPlayerLimit(async (request) => {
+    const body = createPlayerSchema.safeParse(request.body);
+    return (
+      body.success && 'username' in body.data && !(await repo.findByChesscom(body.data.username))
+    );
+  });
+
+  app.post('/players', { config: { rateLimit } }, async (request, reply) => {
     const body = createPlayerSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid username' });
     if ('name' in body.data) return createSparring(body.data.name, reply);

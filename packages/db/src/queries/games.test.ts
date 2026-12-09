@@ -140,15 +140,22 @@ describe.skipIf(!testDatabaseUrl)('gameRepo move comments', () => {
         })
         .returning({ id: games.id });
       const repo = gameRepo(db);
-      expect(await repo.comments(game!.id, 'en')).toEqual([]);
-      await repo.saveComment(ann!.id, game!.id, 7, 'en', 'Later.');
-      await repo.saveComment(ann!.id, game!.id, 3, 'en', 'Sooner.');
-      await repo.saveComment(ann!.id, game!.id, 3, 'fr', 'Plus tôt.');
-      await repo.saveComment(ann!.id, game!.id, 3, 'en', 'Written twice.');
-      expect(await repo.comments(game!.id, 'en')).toEqual([
+      const en = { lang: 'en', style: 'neutral' };
+      expect(await repo.comments(game!.id, 'en', 'neutral')).toEqual([]);
+      await repo.saveComment(ann!.id, game!.id, 7, en, 'Later.');
+      await repo.saveComment(ann!.id, game!.id, 3, en, 'Sooner.');
+      await repo.saveComment(ann!.id, game!.id, 3, { lang: 'fr', style: 'neutral' }, 'Plus tôt.');
+      await repo.saveComment(ann!.id, game!.id, 3, { lang: 'en', style: 'strict' }, 'Strictly.');
+      await repo.saveComment(ann!.id, game!.id, 3, en, 'Written twice.');
+      expect(await repo.comments(game!.id, 'en', 'neutral')).toEqual([
         { ply: 3, text: 'Sooner.' },
         { ply: 7, text: 'Later.' },
       ]);
-      expect(await repo.comments(game!.id, 'fr')).toEqual([{ ply: 3, text: 'Plus tôt.' }]);
+      expect(await repo.comments(game!.id, 'en', 'strict')).toEqual([
+        { ply: 3, text: 'Strictly.' },
+      ]);
+      expect(await repo.comments(game!.id, 'fr', 'neutral')).toEqual([
+        { ply: 3, text: 'Plus tôt.' },
+      ]);
     }));
 });

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { EMAIL_LINK_ERRORS, errorKey, LINK_ERRORS, type ErrorKeys } from '../account/account.js';
+import { EMAIL_LINK_ERRORS, errorKey, VERIFY_ERRORS, type ErrorKeys } from '../account/account.js';
 import { confirmEmailChange, verifyEmail } from '../account/api.js';
 import { ACCOUNT_KEY } from '../account/useAccount.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -13,7 +13,7 @@ export function VerifyEmailPage() {
     <MailLinkPage
       token={token}
       run={verifyEmail}
-      errors={LINK_ERRORS}
+      errors={VERIFY_ERRORS}
       titleKey="account.verifyTitle"
       doneKey="account.verifyDone"
     />
@@ -63,14 +63,23 @@ function MailLinkPage({ token, run, errors, titleKey, doneKey }: MailLinkProps) 
 
   return (
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
-      <PageHeader title={t('account.title')} />
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
-        <h1 className={`${heading} text-2xl md:text-3xl`}>{t(titleKey)}</h1>
+      <PageHeader
+        title={
+          <>
+            <span className="md:hidden">{t('account.title')}</span>
+            <span className="max-md:hidden">{t(titleKey)}</span>
+          </>
+        }
+      />
+      <h1 className={`${heading} text-2xl md:sr-only`}>{t(titleKey)}</h1>
+      <div className="flex w-full max-w-md flex-col gap-3">
         <section className={`${card} p-5`}>
           <p role={error ? 'alert' : 'status'} className={error ? 'text-danger' : undefined}>
             {error ? t(error) : query.isSuccess ? t(doneKey) : t('account.verifying')}
           </p>
-          {error && <p className="text-sm text-muted">{t('account.verifyAgain')}</p>}
+          {error && error !== 'account.errors.verifySignIn' && (
+            <p className="text-sm text-muted">{t('account.verifyAgain')}</p>
+          )}
           <Link to="/account" className={`${primaryButton} text-center`}>
             {t('account.open')}
           </Link>

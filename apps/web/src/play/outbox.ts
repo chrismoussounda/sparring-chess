@@ -5,27 +5,51 @@ import {
   type OfflineGameResponse,
 } from '@sparring/shared';
 import { API_BASE } from '../api.js';
-import { authHeaders, getDevice } from '../players/device.js';
+import {
+  authHeaders,
+  getDevice,
+  parseDevice,
+  subscribeDevice,
+  type Device,
+} from '../players/device.js';
 import { readStorage, writeStorage } from '../storage.js';
 
 export const OUTBOX_KEY = 'sparring.offlineGames';
 const MAX_GAMES = 50;
 
-function readOutbox(): OfflineGame[] {
+/** A game waits with the player who played it: the device may switch players before it is sent. */
+interface Queued {
+  game: OfflineGame;
+  player: Device | null;
+}
+
+function readOutbox(): Queued[] {
+  let stored: unknown;
   try {
-    const parsed = offlineGameSchema.array().safeParse(JSON.parse(readStorage(OUTBOX_KEY) ?? '[]'));
-    return parsed.success ? parsed.data : [];
+    stored = JSON.parse(readStorage(OUTBOX_KEY) ?? '[]');
   } catch {
     return [];
   }
+  if (!Array.isArray(stored)) return [];
+  return stored.flatMap((item: unknown) => {
+    const game = offlineGameSchema.safeParse(item);
+    if (!game.success) return [];
+    const player = (item as { player?: unknown }).player;
+    return [{ game: game.data, player: player ? parseDevice(JSON.stringify(player)) : null }];
+  });
 }
 
 const listeners = new Set<() => void>();
 
-function writeOutbox(games: OfflineGame[]) {
-  writeStorage(OUTBOX_KEY, JSON.stringify(games));
+function writeOutbox(queue: Queued[]) {
+  writeStorage(OUTBOX_KEY, JSON.stringify(queue.map(({ game, player }) => ({ ...game, player }))));
   for (const listener of listeners) listener();
 }
+
+// Queued games hold their player's token: forgetting the player must not leave it behind.
+subscribeDevice(() => {
+  if (!getDevice() && readOutbox().length > 0) writeOutbox([]);
+});
 
 export function pendingOfflineGames(): number {
   return readOutbox().length;
@@ -39,7 +63,7 @@ const NO_BADGES: BadgeView[] = [];
 
 /** Where a game finished offline in this tab stands; null once it is unknown here. */
 export function offlineGameStatus(id: string): OfflineGameStatus | null {
-  return readOutbox().some((g) => g.id === id) ? 'queued' : (outcomes.get(id) ?? null);
+  return readOutbox().some((q) => q.game.id === id) ? 'queued' : (outcomes.get(id) ?? null);
 }
 
 /** Badges a game sent from this tab earned; the same array each time, for useSyncExternalStore. */
@@ -54,9 +78,10 @@ export function subscribeOutbox(listener: () => void) {
 
 /** Keeps a finished offline game to send later; only a known player has somewhere to send it. */
 export function queueOfflineGame(game: OfflineGame): boolean {
-  if (!getDevice()) return false;
-  const games = readOutbox().filter((g) => g.id !== game.id);
-  writeOutbox([...games, game].slice(-MAX_GAMES));
+  const player = getDevice();
+  if (!player) return false;
+  const queue = readOutbox().filter((q) => q.game.id !== game.id);
+  writeOutbox([...queue, { game, player }].slice(-MAX_GAMES));
   return true;
 }
 
@@ -75,14 +100,15 @@ export function flushOutbox(fetcher: typeof fetch = fetch): Promise<number> {
 }
 
 async function send(fetcher: typeof fetch): Promise<number> {
-  if (!getDevice()) return 0;
   let sent = 0;
-  for (const game of readOutbox()) {
+  for (const { game, player } of readOutbox()) {
+    const device = player ?? getDevice();
+    if (!device) continue;
     let response: Response;
     try {
       response = await fetcher(`${API_BASE}/games/offline`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...authHeaders() },
+        headers: { 'content-type': 'application/json', ...authHeaders(device) },
         credentials: 'include',
         body: JSON.stringify(game),
       });
@@ -93,7 +119,7 @@ async function send(fetcher: typeof fetch): Promise<number> {
     const answer = response.ok ? await answerOf(response) : null;
     outcomes.set(game.id, !answer ? 'refused' : answer.added ? 'added' : 'recorded');
     if (answer?.badges.length) earned.set(game.id, answer.badges);
-    writeOutbox(readOutbox().filter((g) => g.id !== game.id));
+    writeOutbox(readOutbox().filter((q) => q.game.id !== game.id));
     if (response.ok) sent++;
   }
   return sent;

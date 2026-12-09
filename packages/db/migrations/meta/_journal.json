@@ -316,6 +316,20 @@
       "when": 1796814935738,
       "tag": "0044_coach_comment_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796820941981,
+      "tag": "0045_vision_created_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796821414772,
+      "tag": "0046_coach_comment_style",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,7 @@ import {
   oauthNotice,
   parseAccountSearch,
   SIGN_IN_ERRORS,
+  VERIFY_ERRORS,
 } from './account.js';
 
 const account = (players: string[]): AccountView => ({
@@ -138,6 +139,7 @@ describe('errorKey', () => {
     expect(errorKey(new ApiError(428), PASSWORD_ERRORS)).toBe('account.errors.signInAgain');
     expect(errorKey(new ApiError(400), EMAIL_LINK_ERRORS)).toBe('account.errors.linkExpired');
     expect(errorKey(new ApiError(409), EMAIL_LINK_ERRORS)).toBe('account.errors.emailInUse');
+    expect(errorKey(new ApiError(401), VERIFY_ERRORS)).toBe('account.errors.verifySignIn');
     expect(errorKey(new TypeError('Failed to fetch'), SIGN_IN_ERRORS)).toBe(
       'account.errors.failed',
     );

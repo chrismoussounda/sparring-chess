@@ -24,6 +24,10 @@ export const isVisionGame = (id: string): id is VisionGameId =>
 export const visionSeconds = (game: VisionGameId) =>
   VISION_GAMES.find((g) => g.id === game)!.seconds;
 
+// Three answers a second is past what a person keeps up for a whole game.
+export const plausibleVisionScore = (game: VisionGameId, score: number) =>
+  score <= visionSeconds(game) * 3;
+
 export const visionScoreSchema = z.object({
   score: z.number().int().min(0).max(500),
   ms: z.number().int().min(0).max(120_000),

@@ -150,9 +150,17 @@ describe.skipIf(!testDatabaseUrl)('trainingRepo.activity', () => {
         },
         { playerId, lessonId: 'pawn', best: 1, attempts: 1, updatedAt: day(3) },
       ]);
-      await db
-        .insert(visionScores)
-        .values([{ playerId, game: 'find-square', best: 5, last: 5, plays: 4, updatedAt: day(2) }]);
+      await db.insert(visionScores).values([
+        {
+          playerId,
+          game: 'find-square',
+          best: 5,
+          last: 5,
+          plays: 4,
+          updatedAt: day(2),
+          createdAt: new Date(Date.UTC(2026, 10, 30, 10)),
+        },
+      ]);
       const repo = trainingRepo(db);
       const days = await repo.activity(playerId, {
         from: day(1, 0),
@@ -162,6 +170,6 @@ describe.skipIf(!testDatabaseUrl)('trainingRepo.activity', () => {
       });
       expect(days.get('2026-12-02')).toMatchObject({ lessons: 1, vision: 1 });
       expect(days.get('2026-12-03')).toMatchObject({ lessons: 2, vision: 0 });
-      expect(await repo.firstActivity(playerId)).toEqual(day(1));
+      expect(await repo.firstActivity(playerId)).toEqual(new Date(Date.UTC(2026, 10, 30, 10)));
     }));
 });

@@ -197,12 +197,14 @@ export async function askCoach(
   onText?: (delta: string) => void,
 ): Promise<CoachResult> {
   const { fen, question, lang, tone, simple } = request;
-  const passed = passedTurn(fen);
+  // Past the quota the answer is only the engine's best line: no other search is needed.
+  const open = await coach.canAsk(request.subject);
+  const passed = open ? passedTurn(fen) : null;
   const [lines, passedLines, asked] = await Promise.all([
-    engine.lines(fen, MULTI_PV),
+    engine.lines(fen, open ? MULTI_PV : 1),
     passed ? engine.lines(passed, 1) : [],
     Promise.all(
-      namedMoves(fen, question, lang, request.history).map(async (move) => {
+      (open ? namedMoves(fen, question, lang, request.history) : []).map(async (move) => {
         const [best] = await engine.lines(move.after, 1);
         return {
           move: move.san,

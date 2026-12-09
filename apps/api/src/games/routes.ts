@@ -421,14 +421,17 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
       return reply.code(409).send({ error: 'the game is not analysed yet' });
     }
 
-    const { lang } = body.data;
+    const { lang, tone, simple } = body.data;
+    const voice = { lang, style: simple ? `${tone}-simple` : tone };
     const mistakes = game.analyses.flatMap(({ ply }) => {
       const report = moveReport(game, ply);
       return report?.color === game.myColor && isError(report.classification.class)
         ? [{ ply, report }]
         : [];
     });
-    const stored = new Map((await games.comments(game.id, lang)).map((c) => [c.ply, c.text]));
+    const stored = new Map(
+      (await games.comments(game.id, lang, voice.style)).map((c) => [c.ply, c.text]),
+    );
     const service = coach && (await coachFor(request, coach.service, ownCoach)).service;
     const rating = game.myColor === 'white' ? game.whiteRating : game.blackRating;
     const options = {
@@ -451,7 +454,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
         }
         // Written and paid for: a failed save only means it is written again next time.
         await games
-          .saveComment(player.id, game.id, ply, lang, result.text)
+          .saveComment(player.id, game.id, ply, voice, result.text)
           .catch((err: unknown) => app.log.warn({ err }, 'move comment not saved'));
         return { ply, text: result.text, source: 'coach' };
       },

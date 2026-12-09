@@ -24,13 +24,19 @@ export function DrillLinks({
       >
         {t('drill.reviewCount', { count: counts.due })}
       </Link>
-      <Link
-        to="/openings/drill"
-        search={{ color, mode: 'learn' }}
-        className={`${counts.new > 0 && counts.due === 0 ? primaryButton : button} flex items-center justify-center px-2 text-center ${pad}`}
-      >
-        {t('drill.learnCount', { count: counts.new })}
-      </Link>
+      {counts.new === 0 ? (
+        <button type="button" disabled className={`${button} px-2 ${pad}`}>
+          {t('drill.learnCount', { count: 0 })}
+        </button>
+      ) : (
+        <Link
+          to="/openings/drill"
+          search={{ color, mode: 'learn' }}
+          className={`${counts.due === 0 ? primaryButton : button} flex items-center justify-center px-2 text-center ${pad}`}
+        >
+          {t('drill.learnCount', { count: counts.new })}
+        </Link>
+      )}
     </div>
   );
 }

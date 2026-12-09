@@ -9,7 +9,7 @@ import { button, card, heading } from './ui.js';
 const OUTCOME_STYLE: Record<Outcome, string> = {
   win: 'bg-accent text-accent-ink',
   loss: 'bg-danger text-surface',
-  draw: 'bg-line text-ink',
+  draw: 'bg-muted text-surface',
 };
 
 export function GameList({ username, refreshKey }: { username: string; refreshKey: number }) {

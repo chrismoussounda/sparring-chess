@@ -1,6 +1,7 @@
 import {
   ACCURACY_WINDOW,
   accuracyTrend,
+  inSeries,
   progressTrend,
   ratingSeries,
   rollingMean,
@@ -75,7 +76,7 @@ function ProgressContent({ username, data }: { username: string; data: ProgressR
   const series = ratingSeries(data.games);
   const [picked, setPicked] = useState<string | null>(null);
   const current = series.find((s) => seriesKey(s) === picked) ?? series[0] ?? null;
-  const games = current ? data.games.filter((g) => g.timeClass === current.timeClass) : data.games;
+  const games = current ? data.games.filter((g) => inSeries(g, current)) : data.games;
   const trend = progressTrend(games, new Date());
   const accuracy = accuracyTrend(games);
   const short = (at: string | number) =>
@@ -270,7 +271,7 @@ function Openings({ openings }: { openings: OpeningStats[] }) {
           return (
             <li key={`${o.color}|${o.name}`} className="flex flex-col gap-1">
               <div className="flex items-baseline gap-2 text-sm">
-                <span className="min-w-0 flex-1 truncate">
+                <span className="min-w-0 flex-1">
                   {o.name} <span className="text-xs text-muted">· {t(`colors.${o.color}`)}</span>
                 </span>
                 <span className="shrink-0 text-xs text-muted tabular-nums">

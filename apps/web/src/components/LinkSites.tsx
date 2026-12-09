@@ -30,6 +30,7 @@ export function LinkSites({ player }: { player: PlayerView }) {
     source === 'chesscom' ? !player.chesscomUsername : !player.lichessUsername,
   );
   const [picked, setPicked] = useState<LinkSource>('chesscom');
+  const only = missing.length === 1 ? missing[0] : undefined;
   const source = missing.includes(picked) ? picked : (missing[0] ?? picked);
   const [username, setUsername] = useState('');
   const mergedVia = useRouterState({ select: (state) => state.location.state.mergedVia });
@@ -80,9 +81,13 @@ export function LinkSites({ player }: { player: PlayerView }) {
   return (
     <section aria-labelledby="link-title" className={card}>
       <h2 id="link-title" className={`${heading} text-lg`}>
-        {t('link.title')}
+        {only ? t('link.titleOne', { source: t(`sources.${only}`) }) : t('link.title')}
       </h2>
-      {missing.length > 0 && <p className="text-sm text-muted">{t('link.intro')}</p>}
+      {missing.length > 0 && (
+        <p className="text-sm text-muted">
+          {only ? t('link.introOne', { source: t(`sources.${only}`) }) : t('link.intro')}
+        </p>
+      )}
       <form
         className="@container flex flex-col gap-2"
         onSubmit={(event) => {

@@ -320,7 +320,7 @@ export const OPENING_TRAPS: readonly OpeningTrap[] = [
     safe: 'Nc3',
     text: {
       en: {
-        name: 'Englund Gambit trap',
+        name: 'Englund Gambit Trap',
         idea: 'The queen raids b2; if White attacks it with Bc3, ...Bb4 pins the bishop to the king and the a1 rook still falls; if 7.Qd2?, ...Bxc3 8.Qxc3 Qc1 is mate.',
         lesson:
           'After ...Qxb2, play Nc3: the d1 queen now guards a1 and c1 stays covered. Material is level, but White is well ahead in development and will chase the black queen.',
@@ -362,7 +362,7 @@ export const OPENING_TRAPS: readonly OpeningTrap[] = [
     safe: 'Ndf6',
     text: {
       en: {
-        name: 'Caro-Kann smothered mate',
+        name: 'Caro-Kann Smothered Mate',
         idea: 'With the queen on e2, Nd6 is mate: the e7 pawn is pinned and the king has no square.',
         lesson: 'With a White queen on e2 and a knight on e4, play ...Ndf6, never ...Ngf6.',
       },

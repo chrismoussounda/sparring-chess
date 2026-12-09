@@ -5,6 +5,7 @@ import { goals } from '../schema/goals.js';
 import { lessonProgress } from '../schema/lessons.js';
 import { visionScores } from '../schema/vision.js';
 import {
+  coachMessages,
   games,
   mistakeContexts,
   mistakes,
@@ -123,6 +124,40 @@ describe.skipIf(!testDatabaseUrl)('mergePlayers', () => {
         .from(deviceTokens)
         .where(eq(deviceTokens.tokenHash, 'merge-token'));
       expect(tokens).toEqual([{ playerId: into }]);
+    }));
+
+  it('keeps one comment per move and language of a shared game', () =>
+    withRollback(async (db) => {
+      const from = await player(db, 'merge.c1');
+      const into = await player(db, 'merge-c', 'merge-c');
+      const sharedFrom = await game(db, from, 'commented');
+      const sharedInto = await game(db, into, 'commented');
+      const comment = (playerId: string, gameId: string, ply: number, lang: string) => ({
+        playerId,
+        gameId,
+        ply,
+        lang,
+        role: 'comment' as const,
+        text: `${playerId === from ? 'from' : 'into'} ${ply} ${lang}`,
+      });
+      await db
+        .insert(coachMessages)
+        .values([
+          comment(from, sharedFrom, 3, 'en'),
+          comment(from, sharedFrom, 5, 'en'),
+          comment(into, sharedInto, 3, 'en'),
+          comment(into, sharedInto, 3, 'fr'),
+        ]);
+
+      await mergePlayers(db, from, into);
+
+      const kept = await db
+        .select({ text: coachMessages.text })
+        .from(coachMessages)
+        .where(eq(coachMessages.gameId, sharedInto));
+      expect(kept.map((m) => m.text).sort()).toEqual(
+        ['from 5 en', 'into 3 en', 'into 3 fr'].sort(),
+      );
     }));
 
   it('keeps the revenge history of the card that goes, once per game', () =>

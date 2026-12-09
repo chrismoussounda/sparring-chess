@@ -123,6 +123,11 @@ export async function mergePlayers(db: Db, from: string, into: string): Promise<
       )
       delete from endgame_mistakes
       where id in (select case when from_wins then i else f end from pairs)`);
+    await tx.execute(sql`
+      with dup as (${dup})
+      delete from coach_messages f using dup, coach_messages i
+      where f.game_id = dup.fg and i.game_id = dup.ig and f.role = 'comment' and i.role = 'comment'
+        and f.ply = i.ply and f.lang = i.lang and f.style = i.style`);
     for (const table of ['endgame_mistakes', 'coach_messages']) {
       await tx.execute(sql`
         with dup as (${dup})
@@ -143,6 +148,7 @@ export async function mergePlayers(db: Db, from: string, into: string): Promise<
         best = greatest(i.best, f.best),
         plays = i.plays + f.plays,
         last = case when f.updated_at > i.updated_at then f.last else i.last end,
+        created_at = least(i.created_at, f.created_at),
         updated_at = greatest(i.updated_at, f.updated_at)
       from vision_scores f
       where f.player_id = ${from} and i.player_id = ${into} and f.game = i.game`);

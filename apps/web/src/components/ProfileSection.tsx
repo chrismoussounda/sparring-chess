@@ -24,10 +24,12 @@ export function ProfileSection({
   }
   const { results, perGame, mistakesByPhase } = profile;
   const totalPhase = PHASES.reduce((sum, phase) => sum + mistakesByPhase[phase], 0);
-  const oneDecimal = new Intl.NumberFormat(i18n.language, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
+  const noTrend = profile.weaknesses.every((weakness) => !weakness.trend);
+  const oneDecimal = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
+  const perGameText = (key: string, value: number) => {
+    const count = Math.round(value * 10) / 10;
+    return t(key, { count, value: oneDecimal.format(count) });
+  };
   const openings = [...profile.openings].sort((a, b) => b.games - a.games).slice(0, OPENINGS_SHOWN);
 
   return (
@@ -42,8 +44,8 @@ export function ProfileSection({
       </p>
       <p className="text-sm text-muted">
         {t('profile.perGame', {
-          mistakes: oneDecimal.format(perGame.mistakes),
-          blunders: oneDecimal.format(perGame.blunders),
+          mistakes: perGameText('profile.perGameMistakes', perGame.mistakes),
+          blunders: perGameText('profile.perGameBlunders', perGame.blunders),
         })}
       </p>
       {profile.notes && profile.notes.won + profile.notes.lost > 0 && (
@@ -59,6 +61,11 @@ export function ProfileSection({
       {profile.weaknesses.length > 0 && (
         <>
           <h3 className="mt-2 text-sm font-semibold">{t('profile.weaknesses')}</h3>
+          {noTrend && (
+            <p className="text-xs text-muted">
+              {trendText(t, profile.weaknesses[0]!, i18n.language)}
+            </p>
+          )}
           <ol className="flex flex-col gap-2">
             {profile.weaknesses.map((weakness) => (
               <li key={`${weakness.kind}:${weakness.key}`}>
@@ -69,7 +76,7 @@ export function ProfileSection({
                   className="flex flex-col gap-0.5 rounded-xl border border-line px-3 py-2.5 hover:bg-soft"
                 >
                   <div className="flex items-center gap-3">
-                    <p className="min-w-0 flex-1 truncate font-medium first-letter:uppercase">
+                    <p className="min-w-0 flex-1 font-medium break-words first-letter:uppercase">
                       {weaknessTitle(t, weakness.kind, weakness.key)}
                     </p>
                     <abbr
@@ -85,7 +92,9 @@ export function ProfileSection({
                   <p className="text-xs text-muted">
                     {weaknessCounts(t, weakness)} · {fixedText(t, weakness)}
                   </p>
-                  <p className="text-xs text-muted">{trendText(t, weakness, i18n.language)}</p>
+                  {!noTrend && (
+                    <p className="text-xs text-muted">{trendText(t, weakness, i18n.language)}</p>
+                  )}
                 </Link>
               </li>
             ))}
@@ -118,13 +127,13 @@ export function ProfileSection({
           <h3 className="mt-2 text-sm font-semibold">{t('profile.openings')}</h3>
           <ul className="flex flex-col gap-1 text-sm">
             {openings.map((opening) => (
-              <li key={`${opening.color}|${opening.name}`} className="flex items-center gap-2">
+              <li key={`${opening.color}|${opening.name}`} className="flex items-start gap-2">
                 <span
                   aria-label={t(`colors.${opening.color}`)}
-                  className={`size-3 shrink-0 rounded-full border border-muted ${opening.color === 'white' ? 'bg-white' : 'bg-black'}`}
+                  className={`mt-1 size-3 shrink-0 rounded-full border border-muted ${opening.color === 'white' ? 'bg-white' : 'bg-black'}`}
                 />
-                <span className="min-w-0 flex-1 truncate">{opening.name}</span>
-                <span className="shrink-0 text-xs text-muted">
+                <span className="min-w-0 flex-1">{opening.name}</span>
+                <span className="shrink-0 pt-0.5 text-xs text-muted">
                   {t('profile.openingScore', {
                     count: opening.games,
                     score: Math.round(opening.score * 100),

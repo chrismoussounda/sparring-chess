@@ -1,4 +1,4 @@
-import rateLimit, { type RateLimitOptions } from '@fastify/rate-limit';
+import rateLimit, { normalizeIP, type RateLimitOptions } from '@fastify/rate-limit';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
 
@@ -72,6 +72,9 @@ export const RULES: Rule[] = [
     url: /^\/players\/:handle\/export\.(pgn|json)$/,
     limit: { max: 10, timeWindow: 10 * MINUTE },
   },
+  { method: 'POST', url: '/players/:handle/sync', limit: { max: 10, timeWindow: 10 * MINUTE } },
+  // A scout fetches a year of games and may run the engine for an hour.
+  { method: 'POST', url: '/scouts', limit: { max: 10, timeWindow: HOUR } },
   { method: 'POST', url: '/coach/ask', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/summary', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/moves/:ply/comment', limit: { max: 20, timeWindow: MINUTE } },
@@ -98,6 +101,23 @@ function routeConfig(limit: Limit): RateLimitOptions {
   const { perAccount, ...rest } = limit;
   // Late enough that the sessions hook has set the account.
   return perAccount ? { ...rest, hook: 'preHandler', keyGenerator: accountKey } : rest;
+}
+
+// Each new chess.com player is checked with chess.com and then imports its games.
+const NEW_CHESSCOM_LIMIT = { max: 10, timeWindow: HOUR };
+
+export function newPlayerLimit(
+  isNewChesscom: (request: FastifyRequest) => Promise<boolean>,
+): RateLimitOptions {
+  const limitOf = (key: string) => (key.startsWith('new:') ? NEW_CHESSCOM_LIMIT : GLOBAL_LIMIT);
+  return {
+    // Late enough that the body is parsed.
+    hook: 'preHandler',
+    keyGenerator: async (request) =>
+      `${(await isNewChesscom(request)) ? 'new:' : ''}${normalizeIP(request.ip)}`,
+    max: (_request, key) => limitOf(key).max,
+    timeWindow: (_request, key) => limitOf(key).timeWindow,
+  };
 }
 
 /**

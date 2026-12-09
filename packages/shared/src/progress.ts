@@ -57,6 +57,9 @@ export function ratingSeries(games: ProgressGame[]): RatingSeries[] {
   );
 }
 
+export const inSeries = (game: ProgressGame, series: RatingSeries) =>
+  game.source === series.source && game.timeClass === series.timeClass;
+
 /** Mean of each value and the ones before it, up to `window` values. */
 export function rollingMean(values: number[], window: number): number[] {
   let sum = 0;
@@ -72,7 +75,7 @@ export interface ProgressTrend {
   rating: number;
   /** Against the last rating from before the trend window; null when there is none. */
   change: number | null;
-  /** Mean accuracy of the series' time class: the last {@link ACCURACY_WINDOW} analysed games, and the ones before. */
+  /** Mean accuracy of the series' games: the last {@link ACCURACY_WINDOW} analysed games, and the ones before. */
   accuracy: { recent: number; before: number | null } | null;
 }
 
@@ -88,7 +91,7 @@ export function progressTrend(games: ProgressGame[], now: Date): ProgressTrend |
     series,
     rating: last.rating,
     change: before ? last.rating - before.rating : null,
-    accuracy: accuracyTrend(games.filter((g) => g.timeClass === series.timeClass)),
+    accuracy: accuracyTrend(games.filter((g) => inSeries(g, series))),
   };
 }
 

@@ -62,6 +62,7 @@ export type ErrorKeys = Partial<Record<number, string>>;
 export const SIGN_IN_ERRORS: ErrorKeys = { 400: 'wrongCredentials', 401: 'wrongCredentials' };
 export const SIGN_UP_ERRORS: ErrorKeys = { 400: 'invalidSignUp', 409: 'emailTaken' };
 export const LINK_ERRORS: ErrorKeys = { 400: 'linkExpired' };
+export const VERIFY_ERRORS: ErrorKeys = { ...LINK_ERRORS, 401: 'verifySignIn' };
 export const CODE_ERRORS: ErrorKeys = {
   404: 'unknownPlayer',
   409: 'alreadyYours',

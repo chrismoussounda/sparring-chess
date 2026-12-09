@@ -245,12 +245,14 @@ export const coachMessages = pgTable(
     role: text({ enum: ['summary', 'comment', 'answer'] }).notNull(),
     text: text().notNull(),
     lang: text().notNull(),
+    /** A comment's tone, plus `-simple` for simple words: each setting gets its own comment. */
+    style: text().notNull().default('neutral'),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index('coach_messages_game_idx').on(t.gameId, t.role),
     uniqueIndex('coach_messages_comment_idx')
-      .on(t.gameId, t.ply, t.lang)
+      .on(t.gameId, t.ply, t.lang, t.style)
       .where(sql`${t.role} = 'comment'`),
   ],
 );

@@ -34,9 +34,13 @@ export interface AccountRepo {
   ): Promise<void>;
   /**
    * Uses the token up with the account's others of its kind; null when it is unknown or expired.
-   * One of another kind is kept.
+   * One of another kind is kept, and so is one sent to another account than `accountId`.
    */
-  takeEmailToken(tokenHash: string, kind: EmailTokenKind): Promise<string | null>;
+  takeEmailToken(
+    tokenHash: string,
+    kind: EmailTokenKind,
+    accountId?: string,
+  ): Promise<string | null>;
   /**
    * The account signed in with this provider; else the one whose email was verified and matches
    * the provider's, which gets the provider linked; else a new one. `email` must be one the
@@ -153,10 +157,16 @@ export function accountRepo(db: Db): AccountRepo {
     async addEmailToken(accountId, kind, tokenHash, expiresAt) {
       await db.insert(emailTokens).values({ tokenHash, accountId, kind, expiresAt });
     },
-    async takeEmailToken(tokenHash, kind) {
+    async takeEmailToken(tokenHash, kind, accountId) {
       const [row] = await db
         .delete(emailTokens)
-        .where(and(eq(emailTokens.tokenHash, tokenHash), eq(emailTokens.kind, kind)))
+        .where(
+          and(
+            eq(emailTokens.tokenHash, tokenHash),
+            eq(emailTokens.kind, kind),
+            accountId ? eq(emailTokens.accountId, accountId) : undefined,
+          ),
+        )
         .returning();
       if (!row || row.expiresAt <= new Date()) return null;
       await db

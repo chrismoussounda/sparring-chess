@@ -11,6 +11,7 @@ import { memoryAccountRepo, ownedTokens } from '../auth/memory.js';
 import { SESSION_COOKIE } from '../auth/sessions.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import type { PitfallAim, PlayerPitfalls } from '../revenge/pitfalls.js';
+import type { EstimateRepo } from '../skills/estimate.js';
 import type { PlayEngine, PlayRequest } from './engine.js';
 import { SessionStore } from './store.js';
 
@@ -786,14 +787,17 @@ describe('WS /ws/play', () => {
     });
     let play: PlayRatingRow | null = null;
     const estimate = {
-      playRating: async () => ({
-        play,
-        puzzle: { rating: 900, deviation: 80, volatility: 0.06, games: 30 },
-      }),
-      savePlayRating: vi.fn(async (_playerId: string, row: PlayRatingRow) => void (play = row)),
+      updatePlayRating: vi.fn(
+        async (_playerId: string, change: Parameters<EstimateRepo['updatePlayRating']>[1]) =>
+          (play = change({
+            play,
+            puzzle: { rating: 900, deviation: 80, volatility: 0.06, games: 30 },
+          })),
+      ),
     };
+    let engineMoves = 0;
     const { open } = await connect(
-      { ...engine, play: async () => ({ uci: 'g2g4' }) },
+      { ...engine, play: async () => ({ uci: engineMoves++ % 2 ? 'g2g4' : 'f2f3' }) },
       new SessionStore(),
       {
         players,
@@ -817,8 +821,8 @@ describe('WS /ws/play', () => {
     const mate = async () => {
       const client = await open();
       // Fool's mate with the player as Black.
-      client.send({ ...start, color: 'black', rating: 1450, token: 'secret', moves: ['f2f3'] });
-      await client.next();
+      client.send({ ...start, color: 'black', rating: 1450, token: 'secret' });
+      while ((await client.next()).type !== 'engine.move');
       client.send({ type: 'move', uci: 'e7e5' });
       while ((await client.next()).type !== 'engine.move');
       client.send({ type: 'move', uci: 'd8h4' });
@@ -840,7 +844,7 @@ describe('WS /ws/play', () => {
     const again = await mate();
     await vi.waitFor(() => expect(addBadges).toHaveBeenCalledTimes(2));
     expect(addBadges).toHaveBeenLastCalledWith('p1', ['first-mate', 'win:1400']);
-    await vi.waitFor(() => expect(estimate.savePlayRating).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(estimate.updatePlayRating).toHaveBeenCalledTimes(2));
     // Seeded from the puzzle rating, then up after two wins against 1450.
     expect(play).toMatchObject({ games: 2 });
     expect(play!.rating).toBeGreaterThan(900);

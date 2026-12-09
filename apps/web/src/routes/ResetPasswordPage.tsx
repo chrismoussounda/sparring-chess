@@ -29,12 +29,30 @@ export function ResetPasswordPage() {
       ? errorKey(reset.error, LINK_ERRORS)
       : null;
 
+  const expired = error === 'account.errors.linkExpired';
+
   return (
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
-      <PageHeader title={t('account.title')} />
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
-        <h1 className={`${heading} text-2xl md:text-3xl`}>{t('account.resetTitle')}</h1>
-        <div className="flex flex-col gap-3">
+      <PageHeader
+        title={
+          <>
+            <span className="md:hidden">{t('account.title')}</span>
+            <span className="max-md:hidden">{t('account.resetTitle')}</span>
+          </>
+        }
+      />
+      <h1 className={`${heading} text-2xl md:sr-only`}>{t('account.resetTitle')}</h1>
+      <div className="flex w-full max-w-md flex-col gap-3">
+        {expired ? (
+          <section className={`${card} p-5`}>
+            <p role="alert" className="text-danger">
+              {t(error)}
+            </p>
+            <Link to="/account" className={`${primaryButton} text-center`}>
+              {t('account.resetAgain')}
+            </Link>
+          </section>
+        ) : (
           <form
             className={`${card} p-5`}
             onSubmit={(event) => {
@@ -63,16 +81,11 @@ export function ResetPasswordPage() {
                 t('account.passwordHelp', { count: PASSWORD_MIN })
               )}
             </p>
-            <button type="submit" className={primaryButton} disabled={!token || reset.isPending}>
+            <button type="submit" className={primaryButton} disabled={reset.isPending}>
               {reset.isPending ? t('account.sending') : t('account.resetSubmit')}
             </button>
           </form>
-          {error && (
-            <Link to="/account" className="self-center text-sm underline underline-offset-4">
-              {t('account.resetAgain')}
-            </Link>
-          )}
-        </div>
+        )}
       </div>
     </main>
   );

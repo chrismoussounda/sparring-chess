@@ -95,25 +95,28 @@ function VisionGame({ game }: { game: VisionGameId }) {
           <div aria-hidden className="mb-1.5 h-1.5 overflow-hidden rounded-full bg-line/60">
             <div className="h-full bg-accent" style={{ width: `${(left / limit) * 100}%` }} />
           </div>
-          {game === 'square-colour' ? (
-            <div className="flex aspect-square w-full items-center justify-center rounded-2xl border border-line bg-surface">
-              <span className="text-7xl font-semibold tracking-tight md:text-8xl">
-                {square ?? '?'}
-              </span>
-            </div>
-          ) : (
-            <Board
-              fen={board.fen}
-              orientation={board.orientation}
-              turn={board.turn}
-              movable={board.movable}
-              dests={board.dests}
-              check={board.check}
-              shapes={board.shapes}
-              onMove={(from, to) => play.choose({ kind: 'move', from, to })}
-              onSelect={(at) => play.choose({ kind: 'square', square: at })}
-            />
-          )}
+          {/* On phones the board slot is a square: leave room for the timer bar above. */}
+          <div className="mx-auto w-[calc(100%-0.75rem)] md:w-full">
+            {game === 'square-colour' ? (
+              <div className="flex aspect-square w-full items-center justify-center rounded-2xl border border-line bg-surface">
+                <span className="text-7xl font-semibold tracking-tight md:text-8xl">
+                  {square ?? '?'}
+                </span>
+              </div>
+            ) : (
+              <Board
+                fen={board.fen}
+                orientation={board.orientation}
+                turn={board.turn}
+                movable={board.movable}
+                dests={board.dests}
+                check={board.check}
+                shapes={board.shapes}
+                onMove={(from, to) => play.choose({ kind: 'move', from, to })}
+                onSelect={(at) => play.choose({ kind: 'square', square: at })}
+              />
+            )}
+          </div>
         </>
       }
       strip={

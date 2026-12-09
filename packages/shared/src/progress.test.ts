@@ -70,12 +70,13 @@ describe('progressTrend', () => {
     expect(progressTrend([game({ playedAt: '2026-12-01T00:00:00Z' })], now)?.change).toBeNull();
   });
 
-  it('compares the last ten accuracies of the time class with the ten before', () => {
+  it('compares the last ten accuracies of the series with the ten before', () => {
     const games = [
       ...Array.from({ length: 5 }, () => game({ accuracy: 50 })),
       ...Array.from({ length: 10 }, () => game({ accuracy: 70 })),
       ...Array.from({ length: 10 }, () => game({ accuracy: 80, rating: null })),
       game({ timeClass: 'blitz', accuracy: 10 }),
+      game({ source: 'app', rating: null, accuracy: 10 }),
     ];
     expect(progressTrend(games, now)?.accuracy).toEqual({ recent: 80, before: 70 });
     expect(progressTrend(games.slice(0, 3), now)?.accuracy).toEqual({ recent: 50, before: null });

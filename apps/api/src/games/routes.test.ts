@@ -47,8 +47,14 @@ function memoryGameRepo() {
   const summaries: (SummaryRow & { playerId: string; gameId: string; lang: string })[] = [];
   const threes: (ThreeRow & { gameId: string; lang: string })[] = [];
   const reasons: (MoveReasonRow & { gameId: string })[] = [];
-  const comments: { playerId: string; gameId: string; ply: number; lang: string; text: string }[] =
-    [];
+  const comments: {
+    playerId: string;
+    gameId: string;
+    ply: number;
+    lang: string;
+    style: string;
+    text: string;
+  }[] = [];
   const listRow = (row: (typeof rows)[0]): GameListRow => ({
     ...row,
     mistakeCount: row.mistakes.length,
@@ -203,13 +209,13 @@ function memoryGameRepo() {
     async summariesSince(playerId, since) {
       return summaries.filter((s) => s.playerId === playerId && s.createdAt >= since).length;
     },
-    async comments(gameId, lang) {
+    async comments(gameId, lang, style) {
       return comments
-        .filter((c) => c.gameId === gameId && c.lang === lang)
+        .filter((c) => c.gameId === gameId && c.lang === lang && c.style === style)
         .map(({ ply, text }) => ({ ply, text }));
     },
-    async saveComment(playerId, gameId, ply, lang, text) {
-      comments.push({ playerId, gameId, ply, lang, text });
+    async saveComment(playerId, gameId, ply, { lang, style }, text) {
+      comments.push({ playerId, gameId, ply, lang, style, text });
     },
     async appGame(playerId, sessionId) {
       const row = rows.find(
@@ -1532,8 +1538,11 @@ describe('POST /games/:id/comments', () => {
     return { ...ctx, comments };
   }
 
-  it("comments each of the player's mistakes once and serves the stored comment", async () => {
-    const { model, prompts, systems } = fakeModel(['Nf6 lets the queen take on f7.']);
+  it("comments each of the player's mistakes once per setting and serves the stored comment", async () => {
+    const { model, prompts, systems } = fakeModel([
+      'Nf6 lets the queen take on f7.',
+      'Nf6 leaves f7 to the queen.',
+    ]);
     const { comments, games } = await firstOnline(model);
     const first = (await comments({ lang: 'en', simple: true })).json<MoveCommentsResponse>();
     expect(first.limited).toBe(false);
@@ -1543,9 +1552,16 @@ describe('POST /games/:id/comments', () => {
     expect(systems[0]).toContain('The player is a beginner');
     expect(games.comments).toHaveLength(1);
 
-    expect((await comments({ lang: 'en' })).json<MoveCommentsResponse>()).toEqual(first);
+    expect((await comments({ lang: 'en', simple: true })).json<MoveCommentsResponse>()).toEqual(
+      first,
+    );
     expect(prompts).toHaveLength(1);
     expect(games.comments).toHaveLength(1);
+
+    expect((await comments({ lang: 'en' })).json<MoveCommentsResponse>().comments).toEqual([
+      { ply: 6, text: 'Nf6 leaves f7 to the queen.', source: 'coach' },
+    ]);
+    expect(games.comments.map((c) => c.style)).toEqual(['neutral-simple', 'neutral']);
   });
 
   it('still answers with a comment it could not save', async () => {

@@ -54,8 +54,9 @@ describe('scoutItemText', () => {
   });
 
   it('rounds blunders per game in the language’s decimals', () => {
-    expect(text('en', items[6]!)).toContain('1.8 times');
-    expect(text('fr', items[6]!)).toContain('1,8 gaffes');
+    expect(text('en', items[6]!)).toContain('makes 1.8 blunders per game');
+    expect(text('fr', items[6]!)).toContain('1,8 gaffe par partie');
+    expect(text('en', items[6]!)).toContain('in the 50 games with an engine analysis');
   });
 
   it('says which way a style leans', () => {

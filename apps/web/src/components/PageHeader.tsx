@@ -41,7 +41,7 @@ export function PageHeader({ title }: { title: ReactNode }) {
       <Link to="/" className="text-xl font-semibold md:hidden">
         Sparring
       </Link>
-      <span className="ml-auto truncate text-sm text-muted md:mr-auto md:ml-0 md:text-2xl md:font-semibold md:text-ink">
+      <span className="ml-auto line-clamp-2 min-w-0 text-right text-sm leading-tight text-muted md:mr-auto md:ml-0 md:truncate md:text-left md:text-2xl md:leading-normal md:font-semibold md:text-ink">
         {title}
       </span>
       <button

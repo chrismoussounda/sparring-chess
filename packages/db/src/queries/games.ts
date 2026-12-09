@@ -183,12 +183,12 @@ export interface GameRepo {
   ): Promise<SummaryRow>;
   summariesSince(playerId: string, since: Date): Promise<number>;
   /** The coach's stored comments on the game's moves, in this language. */
-  comments(gameId: string, lang: string): Promise<CommentRow[]>;
+  comments(gameId: string, lang: string, style: string): Promise<CommentRow[]>;
   saveComment(
     playerId: string,
     gameId: string,
     ply: number,
-    lang: string,
+    voice: { lang: string; style: string },
     text: string,
   ): Promise<void>;
   /** The id of the player's game the play session `sessionId` stored. */
@@ -558,7 +558,7 @@ export function gameRepo(db: Db): GameRepo {
         );
       return row?.n ?? 0;
     },
-    comments: (gameId, lang) =>
+    comments: (gameId, lang, style) =>
       db
         .select({ ply: sql<number>`${coachMessages.ply}`, text: coachMessages.text })
         .from(coachMessages)
@@ -567,15 +567,16 @@ export function gameRepo(db: Db): GameRepo {
             eq(coachMessages.gameId, gameId),
             eq(coachMessages.role, 'comment'),
             eq(coachMessages.lang, lang),
+            eq(coachMessages.style, style),
             isNotNull(coachMessages.ply),
           ),
         )
         .orderBy(asc(coachMessages.ply)),
-    async saveComment(playerId, gameId, ply, lang, text) {
+    async saveComment(playerId, gameId, ply, { lang, style }, text) {
       // Two views of the same game can write the same comment; the first one stays.
       await db
         .insert(coachMessages)
-        .values({ playerId, gameId, ply, role: 'comment', lang, text })
+        .values({ playerId, gameId, ply, role: 'comment', lang, style, text })
         .onConflictDoNothing();
     },
     async appGame(playerId, sessionId) {

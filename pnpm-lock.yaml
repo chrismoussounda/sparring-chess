@@ -208,6 +208,9 @@ importers:
       chess.js:
         specifier: ^1.4.0
         version: 1.4.0
+      ioredis:
+        specifier: ^6.1.0
+        version: 6.1.0
       pino:
         specifier: ^10.4.0
         version: 10.4.0

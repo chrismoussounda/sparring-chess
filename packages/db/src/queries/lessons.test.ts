@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { players } from '../schema/players.js';
 import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
@@ -50,5 +51,28 @@ describe.skipIf(!testDatabaseUrl)('lessonRepo', () => {
         [1, 1, 'new'],
       ]);
       expect(await repo.positions(id, 'pin')).toEqual([]);
+    }));
+
+  it('lets only the released sync of a player be claimed again', () =>
+    withRollback(async (db) => {
+      const rows = await db
+        .insert(players)
+        .values([
+          { handle: 'lesson.t2', displayName: 'Ann', origin: 'sparring' },
+          { handle: 'lesson.t3', displayName: 'Bob', origin: 'sparring' },
+        ])
+        .returning({ id: players.id });
+      const [ann, bob] = rows.map((r) => r.id) as [string, string];
+      const repo = lessonRepo(db);
+      const [one, two] = [randomUUID(), randomUUID()];
+      expect(await repo.claimSync(ann, one)).toBe(true);
+      expect(await repo.claimSync(ann, two)).toBe(true);
+      expect(await repo.claimSync(bob, one)).toBe(true);
+      expect(await repo.claimSync(ann, one)).toBe(false);
+
+      await repo.releaseSync(ann, one);
+      expect(await repo.claimSync(bob, one)).toBe(false);
+      expect(await repo.claimSync(ann, two)).toBe(false);
+      expect(await repo.claimSync(ann, one)).toBe(true);
     }));
 });

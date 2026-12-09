@@ -55,6 +55,8 @@ describe('vision routes', () => {
     expect((await post('blitz', { score: 3, ms: 30_000 })).statusCode).toBe(404);
     expect((await post('find-square', { score: -2, ms: 30_000 })).statusCode).toBe(400);
     expect((await post('find-square', { score: 3 })).statusCode).toBe(400);
+    expect((await post('find-square', { score: 179, ms: 30_000 })).statusCode).toBe(400);
+    expect((await post('find-square', { score: 90, ms: 30_000 })).statusCode).toBe(200);
   });
 
   it('keeps the best score and says when it is beaten', async () => {

@@ -273,6 +273,12 @@ export class Coach {
     }
   }
 
+  /** Whether a question for this subject would reach the model today. */
+  async canAsk(subject: string): Promise<boolean> {
+    const { model, budget } = this.deps;
+    return !!model && (await budget.check(subject)) === 'ok';
+  }
+
   async ask(
     context: AskContext,
     options: CoachOptions,

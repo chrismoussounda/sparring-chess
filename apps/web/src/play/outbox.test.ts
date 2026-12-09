@@ -84,6 +84,33 @@ describe('offline game outbox', () => {
     });
   });
 
+  it('sends each game for the player who played it, after the device switched player', async () => {
+    setDevice({ username: 'bob', token: 'bob-token' });
+    queueOfflineGame(game(ids[0]!));
+    setDevice({ username: 'ann', token: null });
+    queueOfflineGame(game(ids[1]!));
+    const fetcher = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
+    expect(await flushOutbox(fetcher as typeof fetch)).toBe(2);
+    expect(fetcher.mock.calls.map(([, init]) => init.headers)).toEqual([
+      {
+        'content-type': 'application/json',
+        'x-sparring-player': 'bob',
+        authorization: 'Bearer bob-token',
+      },
+      { 'content-type': 'application/json', 'x-sparring-player': 'ann' },
+    ]);
+  });
+
+  it('drops the queued games and their tokens when the device forgets its player', () => {
+    setDevice({ username: 'bob', token: 'bob-token' });
+    queueOfflineGame(game(ids[0]!));
+    setDevice({ username: 'ann', token: null });
+    expect(pendingOfflineGames()).toBe(1);
+    setDevice(null);
+    expect(pendingOfflineGames()).toBe(0);
+    expect(localStorage.getItem(OUTBOX_KEY)).not.toContain('bob-token');
+  });
+
   it('tells listeners when a game is queued and when it is sent', async () => {
     setDevice({ username: 'bob', token: 'bob-token' });
     const listener = vi.fn();

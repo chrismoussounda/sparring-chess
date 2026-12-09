@@ -46,6 +46,26 @@ describe('rate limits', () => {
     expect((await check(eve, '10.0.2.1')).statusCode).toBe(409);
   });
 
+  it('counts only new chess.com players per address', async () => {
+    const { app } = await setup({ rateLimits: true });
+    const add = async (payload: object, remoteAddress = '10.0.0.1') =>
+      (await app.inject({ method: 'POST', url: '/players', payload, remoteAddress })).statusCode;
+    for (let i = 0; i < 10; i++) expect(await add({ username: `player${i}` })).toBe(201);
+    expect(await add({ username: 'player10' })).toBe(429);
+    for (let i = 0; i < 11; i++) expect(await add({ username: 'Player0' })).toBe(200);
+    for (let i = 0; i < 11; i++) expect(await add({ name: 'Ann', new: true })).toBe(201);
+    expect(await add({ username: 'player10' })).toBe(429);
+    expect(await add({ username: 'player10' }, '10.0.0.2')).toBe(201);
+  });
+
+  it('holds existing players to the global limit', async () => {
+    const { app } = await setup({ rateLimits: true });
+    const add = async () => (await post(app, '/players', { username: 'ann' })).statusCode;
+    expect(await add()).toBe(201);
+    for (let i = 0; i < GLOBAL_LIMIT.max; i++) expect(await add()).toBe(200);
+    expect(await add()).toBe(429);
+  });
+
   it('leaves the health check alone and limits everything else globally', async () => {
     const app = await buildApp({
       webOrigin: 'http://localhost:5173',
@@ -79,6 +99,8 @@ describe('rate limits', () => {
     expect(ruleFor('GET', '/players/:handle/export.json')).toMatchObject({ max: 10 });
     expect(ruleFor('GET', '/players/:handle/progress')).toBeUndefined();
     expect(ruleFor('POST', '/games/:id/comments')).toMatchObject({ max: 30, perAccount: true });
+    expect(ruleFor('POST', '/players/:handle/sync')).toMatchObject({ max: 10 });
+    expect(ruleFor('POST', '/scouts')).toMatchObject({ max: 10 });
   });
 });
 
