@@ -3,7 +3,7 @@ import { LESSONS, SKILLS } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
 import { rebuildSkills } from './skills.js';
 
-function memoryRepo(evidence: (q: SkillQuery) => Omit<SkillEvidenceRow, 'key'>) {
+function memoryRepo(evidence: (q: SkillQuery) => Omit<SkillEvidenceRow, 'key'>, clean = false) {
   const levels = new Map<string, number>();
   const earned = new Map<string, Date>();
   const asked: SkillQuery[] = [];
@@ -18,8 +18,13 @@ function memoryRepo(evidence: (q: SkillQuery) => Omit<SkillEvidenceRow, 'key'>) 
     },
     badges: async () => [...earned].map(([key, earnedAt]) => ({ key, earnedAt })),
     addBadges: async (_playerId, keys) => {
-      for (const k of keys) if (!earned.has(k)) earned.set(k, new Date());
+      const added = keys
+        .filter((k) => !earned.has(k))
+        .map((key) => ({ key, earnedAt: new Date() }));
+      for (const b of added) earned.set(b.key, b.earnedAt);
+      return added;
     },
+    cleanGame: async () => clean,
   };
   return { repo, levels, earned, asked };
 }
@@ -46,5 +51,12 @@ describe('rebuildSkills', () => {
     expect(levels.get('forks')).toBe(0);
     expect(await rebuildSkills(repo, 'p')).toEqual({ solid: 1, badges: [] });
     expect([...earned.keys()]).toEqual(['skill:pieces']);
+  });
+
+  it('awards the clean game badge once', async () => {
+    const { repo, earned } = memoryRepo(() => none, true);
+    expect((await rebuildSkills(repo, 'p')).badges).toEqual(['clean-game']);
+    expect((await rebuildSkills(repo, 'p')).badges).toEqual([]);
+    expect([...earned.keys()]).toEqual(['clean-game']);
   });
 });

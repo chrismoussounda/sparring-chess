@@ -1,5 +1,6 @@
 import type { SkillRepo } from '@sparring/db';
 import {
+  CLEAN_GAME_BADGE,
   LESSONS,
   SKILL_GAME_WINDOW,
   SKILL_PUZZLE_WINDOW,
@@ -33,6 +34,9 @@ export async function rebuildSkills(repo: SkillRepo, playerId: string) {
   );
   const earned = new Set((await repo.badges(playerId)).map((b) => b.key));
   const badges = newSkillBadges(levels, earned);
+  if (!earned.has(CLEAN_GAME_BADGE) && (await repo.cleanGame(playerId))) {
+    badges.push(CLEAN_GAME_BADGE);
+  }
   await repo.addBadges(playerId, badges);
   return { solid: levels.filter((l) => l.level === 3).length, badges };
 }
