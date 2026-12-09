@@ -2,6 +2,7 @@ import type { PlayerRepo, VisionRepo, VisionScoreRow } from '@sparring/db';
 import {
   isVisionGame,
   VISION_GAME_IDS,
+  plausibleVisionScore,
   visionScoreSchema,
   type VisionGameId,
   type VisionGameView,
@@ -40,7 +41,9 @@ export const visionRoutes: FastifyPluginAsync<VisionDeps> = async (app, { repo, 
     const { game } = request.params as { game: string };
     if (!isVisionGame(game)) return reply.code(404).send({ error: 'unknown game' });
     const input = visionScoreSchema.safeParse(request.body);
-    if (!input.success) return reply.code(400).send({ error: 'invalid score' });
+    if (!input.success || !plausibleVisionScore(game, input.data.score)) {
+      return reply.code(400).send({ error: 'invalid score' });
+    }
     const before = (await repo.scores(playerId)).find((r) => r.game === game);
     const row = await repo.record(playerId, game, input.data.score);
     const result: VisionScoreResult = {

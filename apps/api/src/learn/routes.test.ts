@@ -205,7 +205,10 @@ describe('learn routes', () => {
         run('check'),
         { ...run('pieces-drills'), answers: [] },
       ],
-      vision: [{ game: 'find-square', score: 14, ms: 30_000, at }],
+      vision: [
+        { game: 'find-square', score: 14, ms: 30_000, at },
+        { game: 'find-square', score: 179, ms: 30_000, at },
+      ],
     });
     expect(response.json<LearnSyncResult>()).toEqual({ lessons: 2, vision: 1 });
     expect(scores).toEqual([{ game: 'find-square', best: 14, last: 14, plays: 1 }]);

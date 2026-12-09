@@ -12,6 +12,7 @@ import {
   learnView,
   lessonById,
   lessonStatuses,
+  plausibleVisionScore,
   schedulePuzzle,
   scoreLesson,
   type Lesson,
@@ -140,6 +141,7 @@ export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
       result.lessons++;
     }
     for (const play of plays) {
+      if (!plausibleVisionScore(play.game, play.score)) continue;
       if (!(await fresh(play.syncId))) continue;
       await vision.record(playerId, play.game, play.score);
       result.vision++;
