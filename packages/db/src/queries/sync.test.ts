@@ -8,10 +8,16 @@ import { syncStore } from './sync.js';
 
 const day = (d: number) => new Date(Date.UTC(2026, 10, d, 9));
 
-async function playerWith(db: Db, handle: string, level: 'new' | 'standard', count: number) {
+async function playerWith(
+  db: Db,
+  handle: string,
+  level: 'new' | 'standard',
+  count: number,
+  createdAt = day(0),
+) {
   const [player] = await db
     .insert(players)
-    .values({ handle, displayName: handle, origin: 'sparring', level })
+    .values({ handle, displayName: handle, origin: 'sparring', level, createdAt })
     .returning({ id: players.id });
   const rows = Array.from({ length: count }, (_, i) => ({
     playerId: player!.id,
@@ -44,6 +50,13 @@ describe.skipIf(!testDatabaseUrl)('syncStore.markFirstOnline', () => {
       expect(await store.markFirstOnline(id, 2)).toBe(0);
       expect(await store.markFirstOnline(id, 5)).toBe(1);
       expect(await marked(db, id)).toEqual(['first.t1-1', 'first.t1-2', 'first.t1-3']);
+    }));
+
+  it('leaves out online games played before the player joined', () =>
+    withRollback(async (db) => {
+      const id = await playerWith(db, 'first.t3', 'new', 5, day(3));
+      expect(await syncStore(db).markFirstOnline(id, 10)).toBe(3);
+      expect(await marked(db, id)).toEqual(['first.t3-2', 'first.t3-3', 'first.t3-4']);
     }));
 
   it('leaves other players alone', () =>

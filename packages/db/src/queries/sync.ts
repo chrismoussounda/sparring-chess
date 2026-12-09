@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, gte, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, imports, type NewGame } from '../schema/games.js';
 import { deviceTokens, players } from '../schema/players.js';
@@ -115,7 +115,7 @@ export function syncStore(db: Db): SyncStore {
     markFirstOnline: (playerId, limit) =>
       db.transaction(async (tx) => {
         const [player] = await tx
-          .select({ level: players.level })
+          .select({ level: players.level, joinedAt: players.createdAt })
           .from(players)
           .where(eq(players.id, playerId))
           .for('update');
@@ -134,6 +134,8 @@ export function syncStore(db: Db): SyncStore {
               eq(games.playerId, playerId),
               inArray(games.source, ['chesscom', 'lichess']),
               eq(games.firstOnline, false),
+              // An account linked with years of games: the review is for what they play now.
+              gte(games.playedAt, player.joinedAt),
             ),
           )
           .orderBy(asc(games.playedAt))
