@@ -149,7 +149,7 @@ function Dashboard({ username }: { username: string }) {
             <p className="text-sm text-muted">{t('plan.loading')}</p>
           )}
         </div>
-        <GoalsCard className="order-7 md:order-none md:min-h-0 md:flex-1" />
+        <GoalsCard className="order-7 md:order-none md:shrink-0" />
       </div>
       <div className="contents min-h-0 flex-col gap-4 md:flex md:overflow-y-auto">
         <div className="order-6 md:order-none">
