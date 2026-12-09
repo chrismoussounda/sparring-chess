@@ -654,6 +654,7 @@
   },
   "games": {
     "title": "Parties",
+    "firstOnline": "Première partie en ligne · revue détaillée",
     "empty": "Aucune partie pour l’instant.",
     "more": "Voir plus",
     "vs": "contre {{opponent}}",
@@ -768,6 +769,14 @@
     "limited": "Tu as déjà utilisé le résumé IA du jour : ces leçons viennent seulement du moteur.",
     "lessonsFailed": "Les leçons n’ont pas pu être rédigées.",
     "scout": "Préparer la revanche contre {{name}}",
+    "first": {
+      "label": "Première partie en ligne : revue détaillée.",
+      "note": "Le coach t’explique chacune de tes erreurs avec des mots simples.",
+      "coach": "Coach",
+      "writing": "Le coach écrit…",
+      "limited": "Certaines erreurs n’ont qu’une courte note pour l’instant : le coach a assez écrit pour aujourd’hui. Rouvre cette partie demain pour les commentaires complets.",
+      "failed": "Les commentaires du coach n’ont pas pu être écrits."
+    },
     "ask": {
       "placeholder": "Question sur {{move}}"
     },

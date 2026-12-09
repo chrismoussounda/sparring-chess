@@ -83,6 +83,9 @@ function GameRow({ game }: { game: GameListItem }) {
           {game.timeClass && ` · ${t(`timeClasses.${game.timeClass}`)}`}
           {game.openingName && ` · ${game.openingName}`}
         </p>
+        {game.firstOnline && (
+          <p className="truncate text-xs font-medium text-soft-ink">{t('games.firstOnline')}</p>
+        )}
       </div>
       <div className="shrink-0 text-right text-xs">
         {done ? (

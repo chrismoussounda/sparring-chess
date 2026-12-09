@@ -654,6 +654,7 @@
   },
   "games": {
     "title": "Games",
+    "firstOnline": "First online game · detailed review",
     "empty": "No games yet.",
     "more": "Load more",
     "vs": "vs {{opponent}}",
@@ -768,6 +769,14 @@
     "limited": "You have used today’s AI summary: these lessons come from the engine alone.",
     "lessonsFailed": "The lessons could not be written.",
     "scout": "Prepare a rematch against {{name}}",
+    "first": {
+      "label": "First online game: detailed review.",
+      "note": "The coach explains each of your mistakes in plain words.",
+      "coach": "Coach",
+      "writing": "The coach is writing…",
+      "limited": "Some mistakes only get a short note for now: the coach has written enough for today. Open this game again tomorrow for the full comments.",
+      "failed": "The coach’s comments could not be written."
+    },
     "ask": {
       "placeholder": "Ask about {{move}}"
     },

@@ -3,8 +3,10 @@ import {
   isPromotionMove,
   legalDests,
   pickLanguage,
+  threeLink,
   type CoachStep,
   type GameDetail,
+  type MoveCommentView,
   type Side,
 } from '@sparring/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -21,6 +23,7 @@ import { Board } from '../components/board/Board.js';
 import { PromotionDialog } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
 import { EvalGraph } from '../components/EvalGraph.js';
+import { LearnLink } from '../components/LearnLink.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
 import { MovePanel } from '../components/MovePanel.js';
@@ -28,7 +31,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { button, card, eyebrow, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
-import { fetchGame, summarizeGame } from '../games/api.js';
+import { fetchGame, fetchMoveComments, summarizeGame } from '../games/api.js';
 import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
 import { explanationText } from '../games/explain.js';
 import { stepShapes } from '../games/steps.js';
@@ -382,6 +385,48 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   );
 }
 
+/** A new player's first online games get a coach comment on each mistake, written on first view. */
+function useMoveComments(game: GameDetail, enabled: boolean) {
+  const { i18n } = useTranslation();
+  const prefs = usePrefs();
+  const coach = coachSettings(prefs, i18n.language, true);
+  return useQuery({
+    queryKey: ['comments', game.id, coach.lang],
+    queryFn: () =>
+      fetchMoveComments(game.id, {
+        lang: coach.lang,
+        tone: coach.tone,
+        ...(coach.simple && { simple: true }),
+      }),
+    enabled,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+function MomentComment({
+  comment,
+  pending,
+}: {
+  comment: MoveCommentView | undefined;
+  pending: boolean;
+}) {
+  const { t } = useTranslation();
+  if (!comment && !pending) return null;
+  return (
+    <div className="flex flex-col gap-0.5 rounded-xl bg-soft px-3 py-2 text-sm">
+      <p className={eyebrow}>{t('review.first.coach')}</p>
+      {comment ? (
+        <p>{comment.text}</p>
+      ) : (
+        <p role="status" className="text-muted">
+          {t('review.first.writing')}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function KeyMoments({
   game,
   review,
@@ -395,6 +440,9 @@ function KeyMoments({
 }) {
   const { t } = useTranslation();
   const san = useSan();
+  const detailed = game.firstOnline && game.canEdit;
+  const comments = useMoveComments(game, detailed);
+  const byPly = new Map(comments.data?.comments.map((c) => [c.ply, c]));
 
   const moments = game.moves.filter((m) => {
     const mover: Side = fenAt(review, m.ply - 1).split(' ')[1] === 'w' ? 'white' : 'black';
@@ -406,6 +454,11 @@ function KeyMoments({
       <h2 id="moments-title" className={eyebrow}>
         {t('review.moments')}
       </h2>
+      {detailed && (
+        <p className="text-sm">
+          <span className="font-semibold">{t('review.first.label')}</span> {t('review.first.note')}
+        </p>
+      )}
       {moments.length === 0 ? (
         <p className="text-sm text-muted">{t('review.noMoments')}</p>
       ) : (
@@ -414,8 +467,10 @@ function KeyMoments({
             const mark = MARKS[m.classification];
             const chance = chanceAt(game.moves, m.ply - 1);
             const missed = chance?.outcome === 'missed' ? chance : null;
+            const mistake = game.mistakes.find((x) => x.ply === m.ply);
+            const link = mistake && threeLink(mistake);
             return (
-              <li key={m.ply}>
+              <li key={m.ply} className="flex flex-col items-start gap-1.5">
                 <button
                   type="button"
                   aria-current={ply === m.ply ? 'step' : undefined}
@@ -458,10 +513,22 @@ function KeyMoments({
                       : m.bestMove && t('review.best', { move: san(sanOf(m.fen, m.bestMove)) })}
                   </span>
                 </button>
+                {detailed && isError(m.classification) && (
+                  <>
+                    <MomentComment comment={byPly.get(m.ply)} pending={comments.isPending} />
+                    {link && link.kind !== 'review' && <LearnLink link={link} gameId={game.id} />}
+                  </>
+                )}
               </li>
             );
           })}
         </ol>
+      )}
+      {comments.data?.limited && <p className="text-xs text-muted">{t('review.first.limited')}</p>}
+      {comments.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {t('review.first.failed')}
+        </p>
       )}
     </section>
   );

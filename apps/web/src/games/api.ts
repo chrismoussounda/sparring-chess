@@ -4,6 +4,7 @@ import type {
   GameDetail,
   GameSummaryResponse,
   Language,
+  MoveCommentsResponse,
   ThreeThingsResponse,
 } from '@sparring/shared';
 import { API_BASE } from '../api.js';
@@ -23,6 +24,15 @@ export const fetchThreeThings = async (id: string, lang: Language, tone: CoachTo
   (await apiFetch<ThreeThingsResponse>(
     `/games/${id}/three?${new URLSearchParams({ lang, tone }).toString()}`,
   ))!;
+
+export const fetchMoveComments = async (
+  id: string,
+  body: { lang: Language; tone: CoachTone; simple?: boolean },
+) =>
+  (await apiFetch<MoveCommentsResponse>(`/games/${id}/comments`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  }))!;
 
 export async function commentMove(
   id: string,
