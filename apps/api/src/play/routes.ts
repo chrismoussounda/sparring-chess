@@ -529,7 +529,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
         store.remove(current);
         current = null;
       }
-      if (store.full) return send({ type: 'error', code: 'busy' });
+      if (store.full || !store.roomFor(request.ip)) return send({ type: 'error', code: 'busy' });
       let sessionId = '';
       let live: PlaySession | null = null;
       // Maia plays the scouted player; Stockfish has no style to lean.
@@ -633,7 +633,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
       if (typeof session === 'string') return send({ type: 'error', code: session });
       sessionId = session.id;
       live = session;
-      store.add(session, owner);
+      store.add(session, owner, request.ip);
       join(session);
     };
     socket.on('message', (raw) => {
