@@ -454,7 +454,7 @@ function KeyMoments({
       <h2 id="moments-title" className={eyebrow}>
         {t('review.moments')}
       </h2>
-      {detailed && (
+      {detailed && moments.length > 0 && (
         <p className="text-sm">
           <span className="font-semibold">{t('review.first.label')}</span> {t('review.first.note')}
         </p>
