@@ -51,7 +51,7 @@ import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { materialDiff } from '../game/material.js';
 import { clockTime, hasPlayerMove, type EngineGameState } from '../play/engineGame.js';
-import { offlineGameStatus, subscribeOutbox } from '../play/outbox.js';
+import { offlineGameBadges, offlineGameStatus, subscribeOutbox } from '../play/outbox.js';
 import { gameOverText } from '../play/gameOver.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
 import {
@@ -152,6 +152,9 @@ export function PlayPage() {
   );
   const gameId = state.game?.gameId;
   const sending = useSyncExternalStore(subscribeOutbox, () => gameId && offlineGameStatus(gameId));
+  const offlineBadges = useSyncExternalStore(subscribeOutbox, () =>
+    offlineGameBadges(gameId ?? ''),
+  );
   useEffect(() => {
     if (gameId) actions.setCoach(coach);
   }, [gameId, coach, actions]);
@@ -444,7 +447,7 @@ export function PlayPage() {
               <ReasonField reason={state.reason} onChange={actions.setReason} asked={reasonAsked} />
             )}
             {over && state.adaptive && <AdaptiveChange change={state.adaptive} />}
-            {over && <NewBadges badges={state.badges} />}
+            {over && <NewBadges badges={state.local ? offlineBadges : state.badges} />}
             {state.local && (!over || device) && (
               <p className={localNote}>
                 {!over

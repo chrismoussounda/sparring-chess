@@ -272,17 +272,18 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
         playerResult(game.over, game.color),
       ).catch((err: unknown) => app.log.warn({ err }, 'estimated rating not updated'));
     }
-    if (plies >= MIN_STORED_PLIES) {
-      await award(
-        player.id,
-        gameMilestones({
-          won: playerResult(game.over, game.color) === 'win',
-          reason: game.over.reason,
-          engineRating: measured ? game.rating : null,
-        }),
-      );
-    }
-    const response: OfflineGameResponse = { added };
+    const badges =
+      plies >= MIN_STORED_PLIES
+        ? await award(
+            player.id,
+            gameMilestones({
+              won: playerResult(game.over, game.color) === 'win',
+              reason: game.over.reason,
+              engineRating: measured ? game.rating : null,
+            }),
+          )
+        : [];
+    const response: OfflineGameResponse = { added, badges };
     return response;
   });
 

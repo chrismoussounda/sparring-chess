@@ -4,6 +4,7 @@ import { setDevice } from '../players/device.js';
 import {
   OUTBOX_KEY,
   flushOutbox,
+  offlineGameBadges,
   offlineGameStatus,
   pendingOfflineGames,
   queueOfflineGame,
@@ -111,5 +112,20 @@ describe('offline game outbox', () => {
     ];
     expect(await flushOutbox(vi.fn(async () => answers.shift()!))).toBe(2);
     expect(ids.map(offlineGameStatus)).toEqual(['added', 'recorded', 'refused']);
+  });
+
+  it('keeps the badges a sent game earned', async () => {
+    setDevice({ username: 'bob', token: 'bob-token' });
+    queueOfflineGame(game(ids[0]!));
+    queueOfflineGame(game(ids[1]!));
+    const badge = { key: 'first-mate', earnedAt: '2026-12-04T09:02:00.000Z' };
+    const answers = [
+      new Response(JSON.stringify({ added: true, badges: [badge] })),
+      new Response('{"added":true}'),
+    ];
+    await flushOutbox(vi.fn(async () => answers.shift()!));
+    expect(offlineGameBadges(ids[0]!)).toEqual([badge]);
+    expect(offlineGameBadges(ids[1]!)).toEqual([]);
+    expect(offlineGameBadges(ids[1]!)).toBe(offlineGameBadges(ids[2]!));
   });
 });

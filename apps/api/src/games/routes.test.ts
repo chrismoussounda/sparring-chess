@@ -506,7 +506,13 @@ describe('POST /games/offline', () => {
   it('records the bot game when it ended and stores the game for review, once', async () => {
     const { app, games, analysed, botGames, bob, awarded, estimates } = await setup();
     const first = await send(app, offline);
-    expect(first.json()).toEqual({ added: true });
+    expect(first.json()).toEqual({
+      added: true,
+      badges: [
+        { key: 'first-mate', earnedAt: NOW.toISOString() },
+        { key: 'win:1200', earnedAt: NOW.toISOString() },
+      ],
+    });
     expect(awarded).toEqual([`${bob.id}|first-mate`, `${bob.id}|win:1200`]);
     expect(estimates.get(bob.id)).toMatchObject({ games: 1 });
     expect(estimates.get(bob.id)!.rating).toBeGreaterThan(1500);
@@ -530,7 +536,7 @@ describe('POST /games/offline', () => {
     const stored = await games.repo.list(bob.id, { limit: 10 });
     expect(stored[0]).toMatchObject({ white: 'bob', black: 'Sparring', result: '1-0' });
 
-    expect((await send(app, offline)).json()).toEqual({ added: false });
+    expect((await send(app, offline)).json()).toEqual({ added: false, badges: [] });
     expect(analysed).toHaveLength(1);
     expect(estimates.get(bob.id)).toMatchObject({ games: 1 });
   });
@@ -543,7 +549,7 @@ describe('POST /games/offline', () => {
       moves: ['h2h3', 'a7a6', 'd1d8'],
       setupPlies: 0,
     });
-    expect(res.json()).toEqual({ added: true });
+    expect(res.json()).toMatchObject({ added: true });
     expect(estimates.get(bob.id)).toBeUndefined();
     expect(awarded).toEqual([`${bob.id}|first-mate`]);
   });
@@ -555,8 +561,8 @@ describe('POST /games/offline', () => {
       moves: offline.moves.slice(0, 4),
       over: { result: '0-1', reason: 'timeout' },
     };
-    expect((await send(app, cut)).json()).toEqual({ added: true });
-    expect((await send(app, offline)).json()).toEqual({ added: true });
+    expect((await send(app, cut)).json()).toMatchObject({ added: true });
+    expect((await send(app, offline)).json()).toMatchObject({ added: true });
     const stored = await games.repo.list(bob.id, { limit: 10 });
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ result: '1-0' });
@@ -565,7 +571,7 @@ describe('POST /games/offline', () => {
 
   it("stores a Sparring player's game under their name and links the review to their handle", async () => {
     const { app, games, ana } = await setup();
-    expect((await send(app, offline, 'ana-token')).json()).toEqual({ added: true });
+    expect((await send(app, offline, 'ana-token')).json()).toMatchObject({ added: true });
     const [stored] = await games.repo.list(ana.id, { limit: 10 });
     expect(stored).toMatchObject({ white: 'Ana', black: 'Sparring', myColor: 'white' });
 
@@ -578,7 +584,7 @@ describe('POST /games/offline', () => {
   it('counts a game resigned at once without storing it', async () => {
     const { app, botGames, analysed } = await setup();
     const resigned = { ...offline, moves: ['e2e4'], over: { result: '0-1', reason: 'resign' } };
-    expect((await send(app, resigned)).json()).toEqual({ added: false });
+    expect((await send(app, resigned)).json()).toMatchObject({ added: false });
     expect(botGames).toHaveLength(1);
     expect(analysed).toEqual([]);
   });
@@ -590,7 +596,7 @@ describe('POST /games/offline', () => {
       moves: ['e2e4', 'e7e5'],
       over: { result: '0-1', reason: 'resign' },
     };
-    expect((await send(app, handedOver)).json()).toEqual({ added: true });
+    expect((await send(app, handedOver)).json()).toMatchObject({ added: true });
     expect(analysed).toHaveLength(1);
   });
 
