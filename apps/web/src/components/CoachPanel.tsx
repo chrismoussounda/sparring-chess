@@ -1,8 +1,10 @@
 import type { CoachLevel, CoachMessage, PlayedMove } from '@sparring/shared';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSan } from '../i18n/useSan.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { AskCoach } from './AskCoach.js';
+import { CoachText } from './CoachText.js';
 import { moveLabel } from '../games/moveNumber.js';
 
 type Draft = Omit<CoachMessage, 'source'>;
@@ -45,13 +47,37 @@ export function CoachPanel({
       undefined,
     );
   useSpeak(newest?.text, { channel: 'move', skipInitial: true });
+  const positions = (last: number) =>
+    [last, last - 1, last - 2]
+      .filter((p) => p >= 0)
+      .map((p) => (p === 0 ? startFen : (moves[p - 1]?.fenAfter ?? startFen)));
+  const commentFens = (at: number) => [positions(at - 1)[0]!, ...positions(at)];
+  // An answer does not say which position it is about: the one on the board when it was asked.
+  const [askedAt, setAskedAt] = useState<Record<string, number>>({});
+  const asked = (question: string) => {
+    setAskedAt((all) => ({ ...all, [question]: ply }));
+    onAsk(question);
+  };
+  const fensOf = (question: string) => positions(askedAt[question] ?? ply);
   const answers = [
     ...comments
       .filter((c) => c.ply === null && c.question !== null)
-      .map((c) => ({ id: c.id, question: c.question!, text: c.text, pending: false })),
+      .map((c) => ({
+        id: c.id,
+        question: c.question!,
+        text: c.text,
+        pending: false,
+        fens: fensOf(c.question!),
+      })),
     ...Object.values(drafts)
       .filter((d) => d.ply === null && d.question !== null)
-      .map((d) => ({ id: d.id, question: d.question!, text: d.text, pending: true })),
+      .map((d) => ({
+        id: d.id,
+        question: d.question!,
+        text: d.text,
+        pending: true,
+        fens: fensOf(d.question!),
+      })),
   ];
 
   return (
@@ -69,10 +95,19 @@ export function CoachPanel({
           <p className="text-muted italic">{t('reason.said', { reason: shown.question })}</p>
         )}
         <p className="whitespace-pre-line">
-          {shown ? shown.text || t('coach.thinking') : t(`coach.idle.${level}`)}
+          {shown ? (
+            shown.text ? (
+              // A comment is mostly about what to play instead, so the position before comes first.
+              <CoachText text={shown.text} fens={commentFens(shown.ply!)} />
+            ) : (
+              t('coach.thinking')
+            )
+          ) : (
+            t(`coach.idle.${level}`)
+          )}
         </p>
       </div>
-      <AskCoach answers={answers} onAsk={onAsk} disabled={askDisabled} />
+      <AskCoach answers={answers} onAsk={asked} disabled={askDisabled} />
     </section>
   );
 }

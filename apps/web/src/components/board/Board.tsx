@@ -7,6 +7,7 @@ import type { DrawShape } from 'chessground/draw';
 import type { Dests, Key } from 'chessground/types';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { clearPreview, usePreviewedMove } from '../../game/movePreview.js';
 import { usePrefs } from '../../prefs.js';
 import { ANIMATION_SPEEDS, animationSpeed, coordinates } from '../../boardOptions.js';
 import { boardBackground, boardTheme, pieceCss, pieceSet } from '../../themes.js';
@@ -84,24 +85,34 @@ export function Board({
     return () => clearTimeout(timer);
   }, [shown]);
 
+  const previewed = usePreviewedMove();
+  const preview = blindfold === 'off' ? previewed?.move : undefined;
+  useEffect(() => clearPreview, [fen]);
+
   const prefs = usePrefs();
   const coords = coordinates(prefs.coordinates);
   const duration = ANIMATION_SPEEDS[animationSpeed(prefs.animation)];
   const config: Config = {
-    fen,
+    fen: preview?.fenAfter ?? fen,
     coordinates: coords !== 'off',
     animation: { enabled: duration > 0, duration },
     orientation,
     turnColor: turn,
-    check: check ? turn : false,
-    lastMove: lastMove ? ([...lastMove] as Key[]) : undefined,
+    check: check && !preview ? turn : false,
+    lastMove: preview
+      ? ([preview.from, preview.to] as Key[])
+      : lastMove
+        ? ([...lastMove] as Key[])
+        : undefined,
     movable: {
       free: false,
-      color: movable,
-      dests: (movable ? dests : new Map()) as Dests,
+      color: preview ? undefined : movable,
+      dests: (movable && !preview ? dests : new Map()) as Dests,
       showDests: prefs.moveDots,
     },
-    drawable: { autoShapes: shown?.by ? [...shapes, circle(shown.by, 'red')] : shapes },
+    drawable: {
+      autoShapes: preview ? [] : shown?.by ? [...shapes, circle(shown.by, 'red')] : shapes,
+    },
   };
 
   useEffect(() => {
@@ -184,7 +195,9 @@ export function Board({
     >
       <style>{pieceCss(pieces)}</style>
       {/* Not on the board element: chessground keeps its own classes there. */}
-      <div className={`relative ${blindfold === 'pieces' ? 'blindfold-pieces' : ''}`}>
+      <div
+        className={`relative ${preview ? 'rounded-sm ring-3 ring-accent' : ''} ${blindfold === 'pieces' ? 'blindfold-pieces' : ''}`}
+      >
         <div ref={element} inert={blindfold === 'board'} className="aspect-square w-full" />
         {shown && (
           <p

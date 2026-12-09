@@ -19,7 +19,7 @@ export function useAsk(about?: StudyRef) {
       const id = `q-${Date.now().toString(36)}`;
       const update = (patch: Partial<Answer>) =>
         setAnswers((list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a)));
-      setAnswers((list) => [...list, { id, question, text: '', pending: true }]);
+      setAnswers((list) => [...list, { id, question, text: '', pending: true, fens: [fen] }]);
       const { lang, tone, simple } = coachSettings(prefs, i18n.language, isNew);
       let streamed = '';
       askCoach(

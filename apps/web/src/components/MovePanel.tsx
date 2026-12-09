@@ -11,8 +11,8 @@ import { useMutation } from '@tanstack/react-query';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
+import { CoachText } from './CoachText.js';
 import { MoveButton } from './MoveButton.js';
-import { useMovePreview, type MovePreview } from '../game/useMovePreview.js';
 import { Suggestions } from './Suggestions.js';
 import { AskCoach } from './AskCoach.js';
 import { useAsk } from '../coach/useAsk.js';
@@ -46,19 +46,15 @@ interface Props {
 }
 
 function Line({
-  id,
   moves,
   firstPly,
   active,
-  preview,
   describedBy,
   onPick,
 }: {
-  id: string;
   moves: PlayedMove[];
   firstPly: number;
   active: number | null;
-  preview: MovePreview;
   describedBy: string;
   onPick: (index: number) => void;
 }) {
@@ -70,11 +66,9 @@ function Line({
         return (
           <li key={i}>
             <MoveButton
-              id={`${id}-${i}`}
               move={move}
               label={lineText([move.san], ply, san, i === 0)}
               active={active === i + 1}
-              preview={preview}
               describedBy={describedBy}
               onPlay={() => onPick(i + 1)}
             />
@@ -103,7 +97,6 @@ function Explanation({
   ply,
   startFen,
   exploration,
-  preview,
   describedBy,
   onExplore,
 }: {
@@ -111,7 +104,6 @@ function Explanation({
   ply: number;
   startFen: string;
   exploration: Exploration | null;
-  preview: MovePreview;
   describedBy: string;
   onExplore: (exploration: Exploration) => void;
 }) {
@@ -139,11 +131,9 @@ function Explanation({
               const movePly = part.firstPly + index;
               const button = (
                 <MoveButton
-                  id={`${part.kind}-${index}`}
                   move={move}
                   label={lineText([move.san], movePly, san, i === 0)}
                   active={active === index + 1}
-                  preview={preview}
                   describedBy={describedBy}
                   onPlay={() => onExplore({ kind: part.kind, startFen, moves, index: index + 1 })}
                 />
@@ -172,9 +162,11 @@ function Explanation({
 
 function Steps({
   steps,
+  fens,
   onStep,
 }: {
   steps: CoachStep[];
+  fens: readonly string[];
   onStep: (step: CoachStep | null) => void;
 }) {
   const { t } = useTranslation();
@@ -189,7 +181,9 @@ function Steps({
       <p className="text-xs text-muted">
         {t('review.comment.step', { n: index + 1, total: steps.length })}
       </p>
-      <p aria-live="polite">{step.text}</p>
+      <p aria-live="polite">
+        <CoachText text={step.text} fens={fens} />
+      </p>
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -239,10 +233,12 @@ function Progress({ stage }: { stage: CoachStage }) {
 function MoveComment({
   gameId,
   ply,
+  fens,
   onStep,
 }: {
   gameId: string;
   ply: number;
+  fens: readonly string[];
   onStep: (step: CoachStep | null) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -275,9 +271,11 @@ function MoveComment({
   return (
     <div className="flex flex-col gap-1 rounded-xl bg-soft px-3 py-2">
       {steps && steps.length > 0 ? (
-        <Steps steps={steps} onStep={onStep} />
+        <Steps steps={steps} fens={fens} onStep={onStep} />
       ) : answer ? (
-        <p aria-live="polite">{answer}</p>
+        <p aria-live="polite">
+          <CoachText text={answer} fens={fens} />
+        </p>
       ) : comment.isPending ? (
         <Progress stage={stage} />
       ) : (
@@ -301,7 +299,6 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
   const { t } = useTranslation();
   const san = useSan();
   const hint = useId();
-  const { preview, board } = useMovePreview(game.myColor);
   const view = game.moves.find((m) => m.ply === ply);
   const move = review.moves[ply - 1];
   if (!view || !move) return null;
@@ -352,7 +349,6 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       <p id={hint} hidden>
         {t('review.preview.hint')}
       </p>
-      {board}
       <p className="flex flex-wrap items-baseline gap-x-2">
         <span className="tabular-nums font-semibold">
           {moveNumber(ply)} {san(move.san)}
@@ -385,7 +381,9 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       {reason && (
         <div aria-label={t('reason.review')} role="group" className="flex flex-col gap-1">
           <p className="text-muted italic">{t('reason.said', { reason: reason.text })}</p>
-          <p>{reason.comment}</p>
+          <p>
+            <CoachText text={reason.comment} fens={[before, move.fenAfter]} />
+          </p>
         </div>
       )}
       <Say
@@ -398,14 +396,17 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
         ])}
       />
       {noteText && <p className="text-soft-ink">{noteText}</p>}
-      {missedText && <p className="text-warn-ink">{missedText}</p>}
+      {missedText && (
+        <p className="text-warn-ink">
+          <CoachText text={missedText} fens={[before]} />
+        </p>
+      )}
       {view.explanation && (
         <Explanation
           explanation={view.explanation}
           ply={ply}
           startFen={lineStartsAfter(view.explanation) ? move.fenAfter : before}
           exploration={exploration}
-          preview={preview}
           describedBy={hint}
           onExplore={onExplore}
         />
@@ -414,7 +415,13 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
         <p className={chance.outcome === 'punished' ? 'text-soft-ink' : ''}>{chanceLine}</p>
       )}
       {game.canEdit && (
-        <MoveComment key={`comment-${ply}`} gameId={game.id} ply={ply} onStep={onStep} />
+        <MoveComment
+          key={`comment-${ply}`}
+          gameId={game.id}
+          ply={ply}
+          fens={[before, move.fenAfter]}
+          onStep={onStep}
+        />
       )}
       <AskAboutMove
         key={`ask-${ply}`}
@@ -423,13 +430,16 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
         move={`${moveNumber(ply)} ${san(move.san)}`}
       />
 
-      <Suggestions key={`suggestions-${ply}`} suggestions={view.suggestions} played={move.uci} />
+      <Suggestions
+        key={`suggestions-${ply}`}
+        suggestions={view.suggestions}
+        fen={before}
+        played={move.uci}
+      />
       {best.length > 0 && (
         <div className="flex flex-col gap-1">
           <p>{t('review.best', { move: san(best[0]!.san) })}</p>
           <Line
-            id="best"
-            preview={preview}
             describedBy={hint}
             moves={best}
             firstPly={ply}
@@ -442,8 +452,6 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
         <div className="flex flex-col gap-1">
           <p className="text-muted">{t('review.panel.after', { move: san(move.san) })}</p>
           <Line
-            id="after"
-            preview={preview}
             describedBy={hint}
             moves={follow}
             firstPly={ply + 1}
