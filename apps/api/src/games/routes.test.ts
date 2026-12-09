@@ -12,7 +12,6 @@ import type {
   LichessTrainingRow,
   MistakeRow,
   NewGame,
-  PlayRatingRow,
   PuzzleRow,
   PuzzleUpdate,
   SummaryRow,
@@ -406,11 +405,6 @@ async function setup(
       return earned.map((key) => ({ key, earnedAt: NOW }));
     },
   };
-  const estimates = new Map<string, PlayRatingRow>();
-  const estimate: GamesDeps['estimate'] = {
-    playRating: async (playerId) => ({ play: estimates.get(playerId) ?? null, puzzle: null }),
-    savePlayRating: async (playerId, row) => void estimates.set(playerId, row),
-  };
   const app = Fastify();
   // Stands in for the sessions plugin: the header names the signed-in account.
   app.decorateRequest('account', null);
@@ -430,7 +424,6 @@ async function setup(
     },
     lichess: withLichess ? lichess.repo : null,
     badges,
-    estimate,
     jobs: {
       analyse: async (id) => void analysed.push(id),
       skills: async (id) => void rebuilt.push(id),
@@ -453,7 +446,6 @@ async function setup(
     lichess,
     botGames,
     awarded,
-    estimates,
   };
 }
 
@@ -504,18 +496,13 @@ describe('POST /games/offline', () => {
   ) => app.inject({ method: 'POST', url: '/games/offline', headers: auth(token), payload });
 
   it('records the bot game when it ended and stores the game for review, once', async () => {
-    const { app, games, analysed, botGames, bob, awarded, estimates } = await setup();
+    const { app, games, analysed, botGames, bob, awarded } = await setup();
     const first = await send(app, offline);
     expect(first.json()).toEqual({
       added: true,
-      badges: [
-        { key: 'first-mate', earnedAt: NOW.toISOString() },
-        { key: 'win:1200', earnedAt: NOW.toISOString() },
-      ],
+      badges: [{ key: 'first-mate', earnedAt: NOW.toISOString() }],
     });
-    expect(awarded).toEqual([`${bob.id}|first-mate`, `${bob.id}|win:1200`]);
-    expect(estimates.get(bob.id)).toMatchObject({ games: 1 });
-    expect(estimates.get(bob.id)!.rating).toBeGreaterThan(1500);
+    expect(awarded).toEqual([`${bob.id}|first-mate`]);
     expect(botGames).toEqual([
       {
         playerId: bob.id,
@@ -538,20 +525,6 @@ describe('POST /games/offline', () => {
 
     expect((await send(app, offline)).json()).toEqual({ added: false, badges: [] });
     expect(analysed).toHaveLength(1);
-    expect(estimates.get(bob.id)).toMatchObject({ games: 1 });
-  });
-
-  it('keeps a game from another start out of the estimate and the win badges', async () => {
-    const { app, bob, awarded, estimates } = await setup();
-    const res = await send(app, {
-      ...offline,
-      startFen: '6k1/p4ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1',
-      moves: ['h2h3', 'a7a6', 'd1d8'],
-      setupPlies: 0,
-    });
-    expect(res.json()).toMatchObject({ added: true });
-    expect(estimates.get(bob.id)).toBeUndefined();
-    expect(awarded).toEqual([`${bob.id}|first-mate`]);
   });
 
   it('replaces the same game the server stored when the device lost it partway', async () => {

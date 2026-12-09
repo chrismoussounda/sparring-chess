@@ -189,7 +189,6 @@ const app = await buildApp(
       players,
       training,
       badges: skills,
-      estimate: skills,
       coach: {
         service: coach,
         summariesPerDay: config.COACH_SUMMARIES_PER_DAY,

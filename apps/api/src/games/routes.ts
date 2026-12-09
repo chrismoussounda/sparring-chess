@@ -45,7 +45,6 @@ import {
   puzzleSessionQuerySchema,
   schedulePuzzle,
   splitPgn,
-  START_FEN,
   summaryRequestSchema,
   threeLink,
   commentRequestSchema,
@@ -72,7 +71,6 @@ import { z } from 'zod';
 import { lichessRating } from '../players/rating.js';
 import { coachFor, type OwnCoach } from '../auth/coachKey.js';
 import { editorOf } from '../auth/editor.js';
-import { recordPlayedGame, type EstimateRepo } from '../skills/estimate.js';
 import {
   gameDetail,
   listItem,
@@ -100,7 +98,6 @@ export interface GamesDeps {
   /** Where games played offline count toward the streak. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
   badges?: Pick<SkillRepo, 'addBadges'> | null;
-  estimate?: EstimateRepo | null;
   coach?: { service: Coach; summariesPerDay: number; threesPerDay: number } | null;
   ownCoach?: OwnCoach | null;
   now?: () => Date;
@@ -261,17 +258,6 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     const added =
       plies >= MIN_STORED_PLIES ? await games.replaceGame(gameRow(player.id, record)) : false;
     if (added) await jobs.analyse(player.id);
-    // A game set up from another position says little about the player's strength.
-    const measured = game.startFen === START_FEN;
-    // `added` is false for a game sent again after a lost response: it is already counted.
-    if (added && measured && deps.estimate) {
-      await recordPlayedGame(
-        deps.estimate,
-        player.id,
-        game.rating,
-        playerResult(game.over, game.color),
-      ).catch((err: unknown) => app.log.warn({ err }, 'estimated rating not updated'));
-    }
     const badges =
       plies >= MIN_STORED_PLIES
         ? await award(
@@ -279,7 +265,8 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
             gameMilestones({
               won: playerResult(game.over, game.color) === 'win',
               reason: game.over.reason,
-              engineRating: measured ? game.rating : null,
+              // The device states the engine's level and could take moves back: no win badge.
+              engineRating: null,
             }),
           )
         : [];
