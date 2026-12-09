@@ -101,7 +101,7 @@ export function OnlinePage() {
           </section>
           {linking ? (
             <section className="flex flex-col gap-2" aria-labelledby="online-link">
-              <h2 id="online-link" className={`${heading} px-1 text-lg`}>
+              <h2 id="online-link" className={`${heading} text-lg`}>
                 {t('online.link.title')}
               </h2>
               <LinkSites player={player} />
