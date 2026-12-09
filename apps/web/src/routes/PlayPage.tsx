@@ -574,7 +574,12 @@ export function PlayPage() {
             )}
 
             {!over && (
-              <HintPanel level={hints.level} hint={hinting ? hint : null} used={hints.used} />
+              <HintPanel
+                level={hints.level}
+                hint={hinting ? hint : null}
+                fen={derived.fen}
+                used={hints.used}
+              />
             )}
             {over && device && gamePlies >= MIN_STORED_PLIES && (
               <ThreeThingsCard gameId={game.gameId} />

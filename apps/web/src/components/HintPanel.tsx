@@ -1,15 +1,17 @@
 import { useTranslation } from 'react-i18next';
 import type { Hint, HintLevel } from '../engine/hints.js';
+import { CoachText } from './CoachText.js';
 import { useSan } from '../i18n/useSan.js';
 import { useSpeak } from '../voice/useSpeech.js';
 
 interface Props {
   level: HintLevel;
   hint: Hint | null;
+  fen: string;
   used: number;
 }
 
-export function HintPanel({ level, hint, used }: Props) {
+export function HintPanel({ level, hint, fen, used }: Props) {
   const { t } = useTranslation();
   const san = useSan();
   const lines = hint
@@ -30,7 +32,11 @@ export function HintPanel({ level, hint, used }: Props) {
         <>
           <p>{lines[0]}</p>
           {level >= 2 && <p>{lines[1]}</p>}
-          {level >= 3 && <p className="font-semibold">{lines[2]}</p>}
+          {level >= 3 && (
+            <p className="font-semibold">
+              <CoachText text={lines[2]!} fens={[fen]} />
+            </p>
+          )}
         </>
       ) : (
         <p className="text-muted">{t('hints.thinking')}</p>
