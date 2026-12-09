@@ -66,6 +66,7 @@ describe('account routes', () => {
     expect((await post(app, '/account/verify', { token }, other.cookie)).statusCode).toBe(400);
     const me = await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } });
     expect(me.json<AccountView>().emailVerified).toBe(false);
+    expect((await post(app, '/account/verify', { token }, cookie)).statusCode).toBe(204);
   });
 
   it('sends the verification mail again on request, only to a signed-in account', async () => {

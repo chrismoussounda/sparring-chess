@@ -34,6 +34,11 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       expect(await repo.takeEmailToken('r2', 'reset')).toBe(ann.id);
       expect(await repo.takeEmailToken('r1', 'reset')).toBeNull();
       expect(await repo.takeEmailToken('v3', 'verify')).toBe(ann.id);
+
+      const bob = (await repo.createWithPassword('bob@example.com', 'hash'))!;
+      await repo.addEmailToken(ann.id, 'verify', 'v4', later);
+      expect(await repo.takeEmailToken('v4', 'verify', bob.id)).toBeNull();
+      expect(await repo.takeEmailToken('v4', 'verify', ann.id)).toBe(ann.id);
     }));
 
   it('changes the email through the last link sent, voiding the links sent before', () =>

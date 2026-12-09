@@ -212,9 +212,9 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     const account = await current(request);
     if (!account) return reply.code(401).send({ error: 'not signed in' });
     const accountId = body.success
-      ? await accounts.takeEmailToken(hashToken(body.data.token), 'verify')
+      ? await accounts.takeEmailToken(hashToken(body.data.token), 'verify', account.id)
       : null;
-    if (!accountId || accountId !== account.id) {
+    if (!accountId) {
       return reply.code(400).send({ error: 'invalid or expired link' });
     }
     await accounts.markEmailVerified(accountId);

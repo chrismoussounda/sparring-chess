@@ -75,9 +75,9 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
     async addEmailToken(accountId, kind, tokenHash, expiresAt) {
       tokens.set(tokenHash, { accountId, kind, expiresAt });
     },
-    async takeEmailToken(tokenHash, kind) {
+    async takeEmailToken(tokenHash, kind, accountId) {
       const token = tokens.get(tokenHash);
-      if (token?.kind !== kind) return null;
+      if (token?.kind !== kind || (accountId && token.accountId !== accountId)) return null;
       tokens.delete(tokenHash);
       if (token.expiresAt <= new Date()) return null;
       for (const [hash, other] of tokens) {
