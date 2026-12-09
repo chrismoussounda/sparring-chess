@@ -22,8 +22,16 @@ async function setup() {
         playerId === bob.id
           ? [{ key: 'skill:pieces', earnedAt: new Date('2026-12-01T10:00:00Z') }]
           : [],
+      playRating: async (playerId) => ({
+        play:
+          playerId === bob.id
+            ? { rating: 812.4, deviation: 180.6, volatility: 0.06, games: 3 }
+            : null,
+        puzzle: null,
+      }),
     },
   });
+  await players.createChesscom('ann');
   return app;
 }
 
@@ -40,6 +48,14 @@ describe('skills routes', () => {
       level: 2,
     });
     expect(skills.find((s) => s.key === 'pieces')!.level).toBe(0);
+  });
+
+  it('gives the estimated rating once a game counted, null before', async () => {
+    const app = await setup();
+    const bob = await app.inject({ url: '/players/bob/skills' });
+    expect(bob.json<SkillsResponse>().estimate).toEqual({ rating: 812, deviation: 181, games: 3 });
+    const ann = await app.inject({ url: '/players/ann/skills' });
+    expect(ann.json<SkillsResponse>().estimate).toBeNull();
   });
 
   it('lists the badges', async () => {

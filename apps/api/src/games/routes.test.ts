@@ -12,6 +12,7 @@ import type {
   LichessTrainingRow,
   MistakeRow,
   NewGame,
+  PlayRatingRow,
   PuzzleRow,
   PuzzleUpdate,
   SummaryRow,
@@ -393,6 +394,11 @@ async function setup(
       return earned.map((key) => ({ key, earnedAt: NOW }));
     },
   };
+  const estimates = new Map<string, PlayRatingRow>();
+  const estimate: GamesDeps['estimate'] = {
+    playRating: async (playerId) => ({ play: estimates.get(playerId) ?? null, puzzle: null }),
+    savePlayRating: async (playerId, row) => void estimates.set(playerId, row),
+  };
   const app = Fastify();
   // Stands in for the sessions plugin: the header names the signed-in account.
   app.decorateRequest('account', null);
@@ -412,6 +418,7 @@ async function setup(
     },
     lichess: withLichess ? lichess.repo : null,
     badges,
+    estimate,
     jobs: {
       analyse: async (id) => void analysed.push(id),
       skills: async (id) => void rebuilt.push(id),
@@ -434,6 +441,7 @@ async function setup(
     lichess,
     botGames,
     awarded,
+    estimates,
   };
 }
 
@@ -484,10 +492,12 @@ describe('POST /games/offline', () => {
   ) => app.inject({ method: 'POST', url: '/games/offline', headers: auth(token), payload });
 
   it('records the bot game when it ended and stores the game for review, once', async () => {
-    const { app, games, analysed, botGames, bob, awarded } = await setup();
+    const { app, games, analysed, botGames, bob, awarded, estimates } = await setup();
     const first = await send(app, offline);
     expect(first.json()).toEqual({ added: true });
     expect(awarded).toEqual([`${bob.id}|first-mate`, `${bob.id}|win:1200`]);
+    expect(estimates.get(bob.id)).toMatchObject({ games: 1 });
+    expect(estimates.get(bob.id)!.rating).toBeGreaterThan(1500);
     expect(botGames).toEqual([
       {
         playerId: bob.id,
@@ -510,6 +520,7 @@ describe('POST /games/offline', () => {
 
     expect((await send(app, offline)).json()).toEqual({ added: false });
     expect(analysed).toHaveLength(1);
+    expect(estimates.get(bob.id)).toMatchObject({ games: 1 });
   });
 
   it('replaces the same game the server stored when the device lost it partway', async () => {

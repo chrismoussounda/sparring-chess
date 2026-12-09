@@ -189,6 +189,7 @@ const app = await buildApp(
       players,
       training,
       badges: skills,
+      estimate: skills,
       coach: {
         service: coach,
         summariesPerDay: config.COACH_SUMMARIES_PER_DAY,
@@ -242,6 +243,7 @@ const app = await buildApp(
     progress: { repo: progressRepo(db), players, games },
     skills: { repo: skills, players },
     badges: skills,
+    estimate: skills,
     exports: { repo: exportRepo(db), players },
     tablebase: { tablebase },
     endgames: { repo: endgames, players },

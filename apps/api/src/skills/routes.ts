@@ -7,9 +7,10 @@ import {
   type SkillsResponse,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import { playEstimate } from './estimate.js';
 
 export interface SkillsDeps {
-  repo: Pick<SkillRepo, 'levels' | 'badges'>;
+  repo: Pick<SkillRepo, 'levels' | 'badges' | 'playRating'>;
   players: PlayerRepo;
 }
 
@@ -24,13 +25,18 @@ export const skillsRoutes: FastifyPluginAsync<SkillsDeps> = async (app, { repo, 
   app.get('/players/:handle/skills', async (request, reply) => {
     const player = await load(request, reply);
     if (!player) return;
-    const levels = new Map((await repo.levels(player.id)).map((r) => [r.skill, r.level]));
+    const [rows, { play }] = await Promise.all([
+      repo.levels(player.id),
+      repo.playRating(player.id),
+    ]);
+    const levels = new Map(rows.map((r) => [r.skill, r.level]));
     const response: SkillsResponse = {
       skills: SKILLS.map((s) => ({
         key: s.key,
         group: s.group,
         level: (levels.get(s.key) ?? 0) as SkillLevel,
       })),
+      estimate: playEstimate(play),
     };
     return response;
   });

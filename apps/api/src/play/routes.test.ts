@@ -1,5 +1,5 @@
 import type { Opportunity } from '@sparring/coach';
-import type { OfferedOpportunity, RevengeTargetRow, ScoutRow } from '@sparring/db';
+import type { OfferedOpportunity, PlayRatingRow, RevengeTargetRow, ScoutRow } from '@sparring/db';
 import { parsePgn, toLichess, type PlayerProfile, type ServerMessage } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import type { GameRepo } from '@sparring/db';
@@ -775,7 +775,7 @@ describe('WS /ws/play', () => {
     });
   });
 
-  it('awards milestone badges once after a win', async () => {
+  it('awards milestone badges once after a win and moves the estimated rating', async () => {
     const players = memoryPlayerRepo();
     await players.addToken('p1', hashToken('secret'));
     const owned = new Set<string>();
@@ -784,6 +784,14 @@ describe('WS /ws/play', () => {
       earned.forEach((key) => owned.add(key));
       return earned.map((key) => ({ key, earnedAt: new Date('2026-12-09T10:00:00Z') }));
     });
+    let play: PlayRatingRow | null = null;
+    const estimate = {
+      playRating: async () => ({
+        play,
+        puzzle: { rating: 900, deviation: 80, volatility: 0.06, games: 30 },
+      }),
+      savePlayRating: vi.fn(async (_playerId: string, row: PlayRatingRow) => void (play = row)),
+    };
     const { open } = await connect(
       { ...engine, play: async () => ({ uci: 'g2g4' }) },
       new SessionStore(),
@@ -804,7 +812,7 @@ describe('WS /ws/play', () => {
       null,
       null,
       null,
-      { badges: { addBadges } },
+      { badges: { addBadges }, estimate },
     );
     const mate = async () => {
       const client = await open();
@@ -832,6 +840,11 @@ describe('WS /ws/play', () => {
     const again = await mate();
     await vi.waitFor(() => expect(addBadges).toHaveBeenCalledTimes(2));
     expect(addBadges).toHaveBeenLastCalledWith('p1', ['first-mate', 'win:1400']);
+    await vi.waitFor(() => expect(estimate.savePlayRating).toHaveBeenCalledTimes(2));
+    // Seeded from the puzzle rating, then up after two wins against 1450.
+    expect(play).toMatchObject({ games: 2 });
+    expect(play!.rating).toBeGreaterThan(900);
+    expect(play!.deviation).toBeLessThan(250);
     again.ws.terminate();
   });
 
