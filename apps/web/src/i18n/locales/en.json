@@ -609,7 +609,7 @@
     "cost": "−{{cost}}% per game",
     "costHelp": "Winning chances lost to it per analysed game",
     "missedAllowed": "Missed {{missed}} · allowed {{allowed}}",
-    "fixed": "{{fixed}} of {{count}} fixed",
+    "fixed": "{{fixed}} of {{count}} positions fixed",
     "trendRecent_one": "Last {{days}} days: {{value}}% lost per game ({{count}} game)",
     "trendRecent_other": "Last {{days}} days: {{value}}% lost per game ({{count}} games)",
     "trendBefore_one": "before: {{value}}% ({{count}} game)",

@@ -167,7 +167,7 @@
     "beginnerGifts": "Des cadeaux plus gros, pour débuter",
     "blunderCheck": "Vérification anti-gaffe",
     "blunderCheckHint": "Avant chacun de tes coups, repère les échecs, prises et menaces de l’adversaire.",
-    "revenge": "Revanche",
+    "revenge": "Rejouer une erreur",
     "revenges": {
       "off": "Non",
       "auto": "Automatique",
@@ -608,8 +608,8 @@
     "weaknesses": "Tes principaux points faibles",
     "cost": "−{{cost}} % par partie",
     "costHelp": "Chances de gain perdues à cause de ça, par partie analysée",
-    "missedAllowed": "Manqué {{missed}} fois · subi {{allowed}} fois",
-    "fixed": "Corrigées : {{fixed}} sur {{count}}",
+    "missedAllowed": "Idée manquée {{missed}} fois · subie {{allowed}} fois",
+    "fixed": "Positions corrigées : {{fixed}} sur {{count}}",
     "trendRecent_one": "{{days}} derniers jours : {{value}} % perdus par partie ({{count}} partie)",
     "trendRecent_other": "{{days}} derniers jours : {{value}} % perdus par partie ({{count}} parties)",
     "trendBefore_one": "avant : {{value}} % ({{count}} partie)",
@@ -1157,9 +1157,9 @@
     "title": "Occasions saisies",
     "intro": "Combien de fois tu saisis les occasions que ton partenaire te donne, thème par thème.",
     "empty": "Active les occasions dans une nouvelle partie : ce que tu saisis, thème par thème, s’affichera ici.",
-    "recent": "Ces 4 dernières semaines : {{recent}} · avant : {{before}}",
-    "noneRecent": "Aucune ces 4 dernières semaines · avant : {{before}}",
-    "allRecent": "Toutes ces 4 dernières semaines",
+    "recent": "Sur les 4 dernières semaines : {{recent}} · avant : {{before}}",
+    "noneRecent": "Aucune sur les 4 dernières semaines · avant : {{before}}",
+    "allRecent": "Toutes sur les 4 dernières semaines",
     "puzzles": "Les occasions que tu as manquées reviennent en exercices, avec tes erreurs.",
     "openPuzzles": "Ouvrir tes exercices"
   },
@@ -1197,7 +1197,7 @@
       "text": "Dans une partie revanche, ton adversaire te ramène vers une position où tu as déjà fait une erreur. Chaque erreur passe de nouvelle à corrigée à mesure que tu trouves le bon coup.",
       "next": "À venir",
       "play": "Jouer une partie revanche",
-      "rematch": "Revanche"
+      "rematch": "Rejouer"
     },
     "steering": "Partie revanche : ton adversaire te ramène vers ta partie du {{date}} contre {{opponent}}.",
     "notReached": "Cette fois, la partie n’est pas arrivée jusqu’à ton erreur contre {{opponent}}.",
