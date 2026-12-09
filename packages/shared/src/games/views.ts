@@ -53,6 +53,8 @@ export interface GameListItem {
   openingName: string | null;
   analysisStatus: AnalysisStatus;
   accuracy: { white: number | null; black: number | null };
+  /** One of a new player's first online games: the review comments every mistake. */
+  firstOnline: boolean;
   mistakes: number;
 }
 
@@ -271,6 +273,20 @@ export const summaryRequestSchema = z.object({
 export const commentRequestSchema = summaryRequestSchema.extend({
   simple: z.boolean().optional(),
 });
+
+export interface MoveCommentView {
+  ply: number;
+  text: string;
+  /** `facts` when the coach could not write it now; it is written on a later visit. */
+  source: 'coach' | 'facts';
+}
+
+export interface MoveCommentsResponse {
+  /** Every mistake of the player, in move order. */
+  comments: MoveCommentView[];
+  /** The player used today's coach messages: some comments are facts for now. */
+  limited: boolean;
+}
 
 export interface GameSummaryView {
   lang: Language;
