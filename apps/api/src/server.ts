@@ -28,7 +28,13 @@ import {
 } from '@sparring/db';
 import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
-import { analysisJob, QUEUES, skillsJob, type PlayerProfile } from '@sparring/shared';
+import {
+  analysisJob,
+  QUEUES,
+  skillsAgainKey,
+  skillsJob,
+  type PlayerProfile,
+} from '@sparring/shared';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
@@ -68,6 +74,7 @@ const endgames = endgameRepo(db);
 const scouts = scoutStore(db);
 const accounts = accountRepo(db);
 const enqueueSkills = async (playerId: string) => {
+  await redis.set(skillsAgainKey(playerId), '1', 'EX', 3600);
   await skillsQueue.add('rebuild-skills', { playerId }, skillsJob(playerId));
 };
 

@@ -10,8 +10,16 @@ import {
 } from '@sparring/db';
 import type { HumanModel } from '@sparring/coach';
 import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
-import { analysisJob, endgameScanJob, QUEUES, SCOUT_ENGINE, skillsJob } from '@sparring/shared';
+import {
+  analysisJob,
+  endgameScanJob,
+  QUEUES,
+  SCOUT_ENGINE,
+  skillsAgainKey,
+  skillsJob,
+} from '@sparring/shared';
 import { Queue, Worker } from 'bullmq';
+import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { loadConfig } from './config.js';
 import { analyseNextGame, cachedLines, MULTI_PV } from './jobs/analyse.js';
@@ -29,6 +37,7 @@ const config = loadConfig();
 const log = pino({ level: config.LOG_LEVEL });
 // BullMQ workers require maxRetriesPerRequest: null.
 const connection = { url: config.REDIS_URL, maxRetriesPerRequest: null };
+const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 1 });
 const { db, close: closeDb } = createDb(config.DATABASE_URL, { max: 5 });
 const store = syncStore(db);
 const analyses = analysisStore(db);
@@ -126,6 +135,7 @@ async function enqueueEndgameScan(playerId: string) {
 }
 
 async function enqueueSkills(playerId: string) {
+  await redis.set(skillsAgainKey(playerId), '1', 'EX', 3600);
   await skillsQueue.add('rebuild-skills', { playerId }, skillsJob(playerId));
 }
 
@@ -207,10 +217,14 @@ const workers = [
     connection,
     concurrency: 2,
   }),
-  new Worker(QUEUES.skills, (job) => rebuildSkills(skills, job.data.playerId), {
-    connection,
-    concurrency: 2,
-  }),
+  new Worker(
+    QUEUES.skills,
+    async (job) => {
+      await redis.del(skillsAgainKey(job.data.playerId));
+      return rebuildSkills(skills, job.data.playerId);
+    },
+    { connection, concurrency: 2 },
+  ),
   new Worker(
     QUEUES.puzzles,
     () =>
@@ -246,6 +260,14 @@ workers[0]!.on('completed', (job) => {
     .unindexedGames(1)
     .then((left) => (left.length > 0 ? enqueueIndexing() : undefined))
     .catch((err: unknown) => log.error({ err }, 'could not queue the indexing again'));
+});
+
+workers[4]!.on('completed', (job) => {
+  const { playerId } = job.data;
+  redis
+    .exists(skillsAgainKey(playerId))
+    .then((again) => (again ? enqueueSkills(playerId) : undefined))
+    .catch((err: unknown) => log.error({ err, playerId }, 'could not queue the skills again'));
 });
 
 workers[2]!.on('completed', (job, result) => {
@@ -303,6 +325,7 @@ async function shutdown(signal: string) {
       skillsQueue,
     ].map((queue) => queue.close()),
   );
+  redis.disconnect();
   await pool.close();
   await closeDb();
   process.exit(0);

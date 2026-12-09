@@ -45,3 +45,9 @@ export const skillsJob = (playerId: string) => ({
   removeOnComplete: true,
   removeOnFail: true,
 });
+
+/**
+ * Set on every request for a rebuild and cleared when one starts: the fixed id refuses a request
+ * while that player's rebuild runs, so the worker queues another if it is still set at the end.
+ */
+export const skillsAgainKey = (playerId: string) => `sparring:skills-again:${playerId}`;
