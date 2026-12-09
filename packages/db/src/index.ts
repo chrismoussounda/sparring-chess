@@ -26,3 +26,4 @@ export * from './queries/guide.js';
 export * from './queries/review.js';
 export * from './queries/adaptive.js';
 export * from './queries/merge.js';
+export * from './queries/skills.js';

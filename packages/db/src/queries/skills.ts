@@ -1,0 +1,142 @@
+import { and, arrayOverlaps, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import type { Db } from '../client.js';
+import { games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
+import { lessonProgress } from '../schema/lessons.js';
+import { lichessPuzzles } from '../schema/puzzles.js';
+import { badges, playerSkills } from '../schema/skills.js';
+
+export interface SkillQuery {
+  key: string;
+  lessonIds: readonly string[];
+  themes: readonly string[];
+}
+
+export interface SkillEvidenceRow {
+  key: string;
+  lessons: { passed: number; total: number };
+  puzzles: { solved: number; tried: number };
+  mistakes: number;
+}
+
+export interface SkillWindows {
+  /** Latest Lichess attempts of the skill's themes. */
+  puzzles: number;
+  /** Latest analysed games whose mistakes count. */
+  games: number;
+}
+
+export interface SkillRepo {
+  evidence(
+    playerId: string,
+    skills: readonly SkillQuery[],
+    windows: SkillWindows,
+  ): Promise<SkillEvidenceRow[]>;
+  levels(playerId: string): Promise<{ skill: string; level: number }[]>;
+  /** Upserts each level; `updated_at` moves only when the level changes. */
+  saveLevels(playerId: string, levels: readonly { skill: string; level: number }[]): Promise<void>;
+  badges(playerId: string): Promise<{ key: string; earnedAt: Date }[]>;
+  addBadges(playerId: string, keys: readonly string[]): Promise<void>;
+}
+
+export function skillRepo(db: Db): SkillRepo {
+  return {
+    async evidence(playerId, skills, windows) {
+      const lessonIds = skills.flatMap((s) => s.lessonIds);
+      const passed = new Set(
+        lessonIds.length === 0
+          ? []
+          : (
+              await db
+                .select({ id: lessonProgress.lessonId })
+                .from(lessonProgress)
+                .where(
+                  and(
+                    eq(lessonProgress.playerId, playerId),
+                    inArray(lessonProgress.lessonId, lessonIds),
+                    isNotNull(lessonProgress.passedAt),
+                  ),
+                )
+            ).map((r) => r.id),
+      );
+
+      const recentGames = db
+        .select({ id: games.id })
+        .from(games)
+        .where(and(eq(games.playerId, playerId), eq(games.analysisStatus, 'done')))
+        .orderBy(desc(games.playedAt))
+        .limit(windows.games);
+      const tags = await db
+        .select({ tags: mistakeContexts.motifTags })
+        .from(mistakes)
+        .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
+        .where(and(eq(mistakes.playerId, playerId), inArray(mistakes.gameId, recentGames)));
+
+      return Promise.all(
+        skills.map(async (skill) => {
+          let puzzles = { solved: 0, tried: 0 };
+          if (skill.themes.length > 0) {
+            const latest = db
+              .select({ success: puzzleAttempts.success })
+              .from(puzzleAttempts)
+              .innerJoin(lichessPuzzles, eq(lichessPuzzles.id, puzzleAttempts.puzzleId))
+              .where(
+                and(
+                  eq(puzzleAttempts.playerId, playerId),
+                  eq(puzzleAttempts.source, 'lichess'),
+                  arrayOverlaps(lichessPuzzles.themes, [...skill.themes]),
+                ),
+              )
+              .orderBy(desc(puzzleAttempts.at))
+              .limit(windows.puzzles)
+              .as('latest');
+            const [row] = await db
+              .select({
+                solved: sql<number>`count(*) filter (where ${latest.success})`.mapWith(Number),
+                tried: sql<number>`count(*)`.mapWith(Number),
+              })
+              .from(latest);
+            puzzles = { solved: row?.solved ?? 0, tried: row?.tried ?? 0 };
+          }
+          return {
+            key: skill.key,
+            lessons: {
+              passed: skill.lessonIds.filter((id) => passed.has(id)).length,
+              total: skill.lessonIds.length,
+            },
+            puzzles,
+            mistakes: tags.filter((m) => m.tags.some((t) => skill.themes.includes(t))).length,
+          };
+        }),
+      );
+    },
+    levels: (playerId) =>
+      db
+        .select({ skill: playerSkills.skill, level: playerSkills.level })
+        .from(playerSkills)
+        .where(eq(playerSkills.playerId, playerId)),
+    async saveLevels(playerId, levels) {
+      if (levels.length === 0) return;
+      await db
+        .insert(playerSkills)
+        .values(levels.map((l) => ({ playerId, ...l })))
+        .onConflictDoUpdate({
+          target: [playerSkills.playerId, playerSkills.skill],
+          set: { level: sql`excluded.level`, updatedAt: sql`now()` },
+          setWhere: sql`${playerSkills.level} <> excluded.level`,
+        });
+    },
+    badges: (playerId) =>
+      db
+        .select({ key: badges.key, earnedAt: badges.earnedAt })
+        .from(badges)
+        .where(eq(badges.playerId, playerId))
+        .orderBy(badges.earnedAt, badges.key),
+    async addBadges(playerId, keys) {
+      if (keys.length === 0) return;
+      await db
+        .insert(badges)
+        .values(keys.map((key) => ({ playerId, key })))
+        .onConflictDoNothing();
+    },
+  };
+}
