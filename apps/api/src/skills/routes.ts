@@ -1,8 +1,11 @@
 import type { PlayerRepo, SkillRepo } from '@sparring/db';
 import {
+  onlineReadiness,
   playerHandleSchema,
   SKILLS,
   type BadgesResponse,
+  type ReadinessResponse,
+  type SkillKey,
   type SkillLevel,
   type SkillsResponse,
 } from '@sparring/shared';
@@ -38,6 +41,23 @@ export const skillsRoutes: FastifyPluginAsync<SkillsDeps> = async (app, { repo, 
       })),
       estimate: playEstimate(play),
     };
+    return response;
+  });
+
+  app.get('/players/:handle/readiness', async (request, reply) => {
+    const player = await load(request, reply);
+    if (!player) return;
+    const [levels, { play }] = await Promise.all([
+      repo.levels(player.id),
+      repo.playRating(player.id),
+    ]);
+    const known = new Set<string>(SKILLS.map((s) => s.key));
+    const response: ReadinessResponse = onlineReadiness(
+      levels
+        .filter((l) => known.has(l.skill))
+        .map((l) => ({ key: l.skill as SkillKey, level: l.level as SkillLevel })),
+      playEstimate(play),
+    );
     return response;
   });
 

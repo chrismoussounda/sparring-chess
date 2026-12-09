@@ -1,4 +1,10 @@
-import { SKILLS, type BadgesResponse, type SkillsResponse } from '@sparring/shared';
+import {
+  ONLINE_CORE_SKILLS,
+  SKILLS,
+  type BadgesResponse,
+  type ReadinessResponse,
+  type SkillsResponse,
+} from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { memoryPlayerRepo } from '../players/repo.js';
@@ -7,17 +13,20 @@ import { skillsRoutes } from './routes.js';
 async function setup() {
   const players = memoryPlayerRepo();
   const bob = await players.createChesscom('bob');
+  const cat = await players.createChesscom('cat');
   const app = Fastify();
   await app.register(skillsRoutes, {
     players,
     repo: {
       levels: async (playerId) =>
-        playerId === bob.id
-          ? [
-              { skill: 'forks', level: 2 },
-              { skill: 'retired', level: 3 },
-            ]
-          : [],
+        playerId === cat.id
+          ? [...ONLINE_CORE_SKILLS, 'retired'].map((skill) => ({ skill, level: 3 }))
+          : playerId === bob.id
+            ? [
+                { skill: 'forks', level: 2 },
+                { skill: 'retired', level: 3 },
+              ]
+            : [],
       badges: async (playerId) =>
         playerId === bob.id
           ? [{ key: 'skill:pieces', earnedAt: new Date('2026-12-01T10:00:00Z') }]
@@ -26,7 +35,9 @@ async function setup() {
         play:
           playerId === bob.id
             ? { rating: 812.4, deviation: 180.6, volatility: 0.06, games: 3 }
-            : null,
+            : playerId === cat.id
+              ? { rating: 950, deviation: 115, volatility: 0.06, games: 9 }
+              : null,
         puzzle: null,
       }),
     },
@@ -66,11 +77,29 @@ describe('skills routes', () => {
     });
   });
 
+  it('tells whether the player is ready for online games', async () => {
+    const app = await setup();
+    const bob = await app.inject({ url: '/players/bob/readiness' });
+    expect(bob.json<ReadinessResponse>()).toEqual({
+      ready: false,
+      missing: ['pieces', 'checkmate', 'mate-patterns', 'hanging', 'forks', 'endgames'],
+      solid: 0,
+      total: 6,
+      stable: false,
+      games: 3,
+    });
+    const cat = await app.inject({ url: '/players/cat/readiness' });
+    expect(cat.json<ReadinessResponse>()).toMatchObject({ ready: true, missing: [], solid: 6 });
+    const ann = await app.inject({ url: '/players/ann/readiness' });
+    expect(ann.json<ReadinessResponse>()).toMatchObject({ ready: false, games: 0 });
+  });
+
   it('answers 404 for an unknown player', async () => {
     const app = await setup();
     for (const url of [
       '/players/nobody/skills',
       '/players/nobody/badges',
+      '/players/nobody/readiness',
       '/players/A%20B/skills',
     ]) {
       expect((await app.inject({ url })).statusCode).toBe(404);
