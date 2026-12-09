@@ -34,6 +34,7 @@ jobs:
             echo POSTGRES_PASSWORD=smoketest
             echo "SESSION_SECRET=$(openssl rand -hex 32)"
             echo ENGINE_POOL_BATCH=1
+            echo PUZZLES_LIMIT=1000
           } > infra/.env.prod
       - run: $COMPOSE build
       - name: Start the stack
@@ -41,6 +42,7 @@ jobs:
           $COMPOSE run --rm migrate
           $COMPOSE up -d --wait --wait-timeout 240 web worker maia3
       - run: bash infra/scripts/smoke.sh https://localhost
+      - run: bash infra/scripts/test-deploy.sh https://localhost
       - name: Show the logs
         if: failure()
         run: |
