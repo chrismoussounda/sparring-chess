@@ -106,12 +106,14 @@ function Dashboard({ username }: { username: string }) {
   const due = useDue();
   const now = new Date();
   const greeting = t(`home.greeting.${greetingKey(now.getHours())}`, { username: name });
-  const day = now.toLocaleDateString(i18n.language, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-  const date = day.charAt(0).toUpperCase() + day.slice(1);
+  const dateIn = (length: 'long' | 'short') => {
+    const day = now.toLocaleDateString(i18n.language, {
+      weekday: length,
+      day: 'numeric',
+      month: length,
+    });
+    return day.charAt(0).toUpperCase() + day.slice(1);
+  };
   const forget = () =>
     void confirm({
       title: t('home.forgetConfirm', { username: name }),
@@ -128,13 +130,13 @@ function Dashboard({ username }: { username: string }) {
           <PageHeader
             title={
               <>
-                <span className="md:hidden">{date}</span>
+                <span className="md:hidden">{dateIn('short')}</span>
                 <span className="hidden md:inline">{greeting}</span>
               </>
             }
           />
           <h1 className={`${heading} text-2xl md:hidden`}>{greeting}</h1>
-          <p className="hidden text-sm text-muted md:block">{date}</p>
+          <p className="hidden text-sm text-muted md:block">{dateIn('long')}</p>
         </div>
         <div className="order-2 flex flex-col gap-4 md:order-none">
           <ReadyCard username={username} />
