@@ -211,7 +211,10 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/endgames',
     component: lazyRouteComponent(() => import('./routes/EndgamesPage.js'), 'EndgamesPage'),
-    validateSearch: (search: Record<string, unknown>): { lesson?: string; own?: string } => ({
+    validateSearch: (
+      search: Record<string, unknown>,
+    ): { lesson?: string; own?: string; next?: 'on' } => ({
+      ...(search.next === 'on' && { next: 'on' as const }),
       ...(typeof search.lesson === 'string' &&
         /^[a-z-]+$/.test(search.lesson) && { lesson: search.lesson }),
       ...(typeof search.own === 'string' &&

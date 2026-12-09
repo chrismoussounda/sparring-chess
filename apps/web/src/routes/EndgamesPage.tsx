@@ -11,7 +11,7 @@ import {
   type EndgamesView,
   type OwnEndgameView,
 } from '@sparring/shared';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate, useSearch } from '@tanstack/react-router';
 import { Chess } from 'chess.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -31,20 +31,29 @@ import { useSan } from '../i18n/useSan.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { shortDate } from '../i18n/dates.js';
+import { nextEndgame, type EndgameSearch } from '../endgames/next.js';
 import { useEndgames } from '../endgames/useEndgames.js';
 import { useEndgameTrainer, type EndgameRecord } from '../endgames/useEndgameTrainer.js';
 
 const OWN_SHOWN = 5;
 
 export function EndgamesPage() {
-  const { lesson, own } = useSearch({ from: '/endgames' });
+  const { lesson, own, next } = useSearch({ from: '/endgames' });
   const found = lesson ? endgameLesson(lesson) : undefined;
-  const data = useEndgames(!found && !own);
-  if (found) return <LessonTrainer key={found.id} lesson={found} signedIn={data.signedIn} />;
+  const data = useEndgames(found?.id ?? own ?? 'list');
+  if (found)
+    return (
+      <LessonTrainer key={found.id} lesson={found} signedIn={data.signedIn} view={data.view} />
+    );
   if (own) {
     const item = data.view?.own.find((o) => o.id === own);
-    if (item) return <OwnTrainer key={item.id} own={item} />;
+    if (item) return <OwnTrainer key={item.id} own={item} view={data.view!} />;
     if (data.signedIn && !data.view && !data.failed) return <Loading />;
+  }
+  if (next && data.signedIn && !data.failed) {
+    if (!data.view) return <Loading />;
+    const pick = nextEndgame(data.view);
+    if (pick) return <Navigate to="/endgames" search={pick} replace />;
   }
   return <EndgameList {...data} />;
 }
@@ -69,21 +78,36 @@ function EndgameList({
   signedIn: boolean;
 }) {
   const { t } = useTranslation();
+  const next = view && nextEndgame(view);
+  const hasOwn = !!view && view.own.length > 0;
   const states = new Map(view?.lessons.map((l) => [l.id, l]));
   return (
     <main className="flex flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('endgames.title')} />
       <h1 className="sr-only">{t('endgames.title')}</h1>
-      <p className="max-w-prose text-sm text-muted">{t('endgames.intro')}</p>
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <p className="max-w-prose text-sm text-muted">{t('endgames.intro')}</p>
+        {next && (
+          <Link
+            to="/endgames"
+            search={next}
+            className={`${primaryButton} shrink-0 py-2.5 text-center`}
+          >
+            {t('endgames.trainNext')}
+          </Link>
+        )}
+      </div>
       {failed && <p className="text-sm text-danger">{t('endgames.failed')}</p>}
       {signedIn && !view && !failed && <Skeleton label={t('endgames.loading')} />}
-      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
-        {view && view.own.length > 0 && (
+      <div
+        className={`flex flex-col gap-5 ${hasOwn ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6' : ''}`}
+      >
+        {hasOwn && (
           <div className="lg:order-2">
             <OwnList own={view.own} />
           </div>
         )}
-        <div className="grid gap-4 md:grid-cols-2 lg:order-1">
+        <div className={`grid gap-4 md:grid-cols-2 lg:order-1 ${hasOwn ? '' : 'xl:grid-cols-3'}`}>
           {ENDGAME_CHAPTERS.map((chapter) => (
             <section key={chapter} className={card}>
               <h2 className={heading}>{t(`endgames.chapters.${chapter}`)}</h2>
@@ -191,11 +215,20 @@ function OwnList({ own }: { own: OwnEndgameView[] }) {
   );
 }
 
-function LessonTrainer({ lesson, signedIn }: { lesson: EndgameLesson; signedIn: boolean }) {
+function LessonTrainer({
+  lesson,
+  signedIn,
+  view,
+}: {
+  lesson: EndgameLesson;
+  signedIn: boolean;
+  view: EndgamesView | null;
+}) {
   const { i18n } = useTranslation();
   const text = lesson.text[pickLanguage([i18n.language])];
   const index = ENDGAME_LESSONS.indexOf(lesson);
-  const next = ENDGAME_LESSONS[index + 1];
+  const following = ENDGAME_LESSONS[index + 1];
+  const next = view ? nextEndgame(view, lesson.id) : following && { lesson: following.id };
   return (
     <Trainer
       task={lesson}
@@ -203,12 +236,12 @@ function LessonTrainer({ lesson, signedIn }: { lesson: EndgameLesson; signedIn: 
       goal={text.goal}
       method={text.method}
       record={signedIn ? (attempt) => recordEndgameAttempt({ lesson: lesson.id }, attempt) : null}
-      next={next && { lesson: next.id }}
+      next={next}
     />
   );
 }
 
-function OwnTrainer({ own }: { own: OwnEndgameView }) {
+function OwnTrainer({ own, view }: { own: OwnEndgameView; view: EndgamesView }) {
   const { t, i18n } = useTranslation();
   const san = useSan();
   const played = new Chess(own.fen).move({
@@ -226,6 +259,7 @@ function OwnTrainer({ own }: { own: OwnEndgameView }) {
       goal={t(`endgames.holdGoal.${own.before}`, { count: HOLD_MOVES })}
       inGame={t('endgames.inGame', { move: san(played) })}
       record={(attempt) => recordEndgameAttempt({ own: own.id }, attempt)}
+      next={nextEndgame(view, own.id)}
     />
   );
 }
@@ -245,7 +279,7 @@ function Trainer({
   method?: string;
   inGame?: string;
   record: EndgameRecord | null;
-  next?: { lesson: string };
+  next?: EndgameSearch | null;
 }) {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
