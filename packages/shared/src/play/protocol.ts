@@ -349,5 +349,10 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
     previous: z.number().int(),
     level: adaptiveLevelSchema,
   }),
+  // Milestones the finished game earned for the first time.
+  z.object({
+    type: z.literal('badges'),
+    badges: z.array(z.object({ key: z.string(), earnedAt: z.string() })),
+  }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
