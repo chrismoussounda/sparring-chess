@@ -2225,7 +2225,7 @@
       "lesson": "This position is trained in its lesson.",
       "endgameLesson": "This endgame is trained with the endgame lessons.",
       "ownEndgame": "This endgame from one of your games is trained in the endgame trainer.",
-      "opening": "This move of your repertoire is trained in the opening drill."
+      "opening": "Time to replay your repertoire move from this position: open the opening drill to play it."
     },
     "missing": "This exercise could not be loaded. Skip it for now.",
     "open": "Open",
