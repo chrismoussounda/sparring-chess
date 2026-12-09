@@ -16,14 +16,7 @@ export function PrivacyPage() {
   const { t } = useTranslation();
   return (
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
-      <PageHeader
-        title={
-          <>
-            <span className="md:hidden">{t('account.title')}</span>
-            <span className="max-md:hidden">{t('privacy.title')}</span>
-          </>
-        }
-      />
+      <PageHeader title={t('privacy.title')} shortTitle={t('account.title')} />
       <h1 className={`${heading} text-2xl md:sr-only`}>{t('privacy.title')}</h1>
       <p className="text-muted lg:text-lg">{t('privacy.intro')}</p>
       <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">

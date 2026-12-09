@@ -33,14 +33,7 @@ export function ResetPasswordPage() {
 
   return (
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
-      <PageHeader
-        title={
-          <>
-            <span className="md:hidden">{t('account.title')}</span>
-            <span className="max-md:hidden">{t('account.resetTitle')}</span>
-          </>
-        }
-      />
+      <PageHeader title={t('account.resetTitle')} shortTitle={t('account.title')} />
       <h1 className={`${heading} text-2xl md:sr-only`}>{t('account.resetTitle')}</h1>
       <div className="flex w-full max-w-md flex-col gap-3">
         {expired ? (

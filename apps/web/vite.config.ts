@@ -49,7 +49,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,mp3,wasm}'],
         // Only the default sound set is installed up front; the others are cached once picked.
-        globIgnores: ['sound/{piano,nes,futuristic}/**'],
+        globIgnores: ['sound/{piano,nes,futuristic}/**', 'og.png'],
         // The lite engine's WASM files are about 1.8 MB each.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api\//],
