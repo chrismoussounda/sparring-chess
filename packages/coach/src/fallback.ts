@@ -1,5 +1,4 @@
-import { type Language, localSan } from '@sparring/shared';
-import { formatScore } from './prompts.js';
+import { type Language, localSan, type Score } from '@sparring/shared';
 import type { MoveReport } from './report.js';
 import { numberedLine } from './san.js';
 import { pieceWords, templateComment } from './templates.js';
@@ -19,6 +18,32 @@ const GRADES = {
   },
 } as const;
 
+const KEEPS = {
+  en: {
+    mate: (n: number) => `mates in ${n}`,
+    winning: 'keeps a winning position',
+    better: 'keeps the upper hand',
+    level: 'keeps the balance',
+    worse: 'holds out best',
+  },
+  fr: {
+    mate: (n: number) => `mate en ${n} coup${n > 1 ? 's' : ''}`,
+    winning: 'garde une position gagnante',
+    better: 'garde l’avantage',
+    level: 'garde l’équilibre',
+    worse: 'résiste le mieux',
+  },
+} as const;
+
+/** What the best line leaves the mover, in words: players read evaluation numbers poorly. */
+function keeps(score: Score, lang: Language): string {
+  const say = KEEPS[lang];
+  if ('mate' in score) return score.mate > 0 ? say.mate(score.mate) : say.worse;
+  if (score.cp >= 300) return say.winning;
+  if (score.cp >= 100) return say.better;
+  return score.cp > -100 ? say.level : say.worse;
+}
+
 /** A comment from the facts alone, used when the LLM is off, over budget or failing. */
 export function factsComment(report: MoveReport, lang: Language): string {
   const template = templateComment(report, lang);
@@ -28,9 +53,10 @@ export function factsComment(report: MoveReport, lang: Language): string {
   const cls = report.classification.class;
   if (cls in GRADES[lang]) {
     const grade = GRADES[lang][cls as keyof (typeof GRADES)['en']];
+    const outcome = keeps(report.scoreBefore, lang);
     return lang === 'en'
-      ? `${played} is ${grade}. Better was ${line} (${formatScore(report.scoreBefore, lang)}).`
-      : `${played} est ${grade}. Il fallait jouer ${line} (${formatScore(report.scoreBefore, lang)}).`;
+      ? `${played} is ${grade}. Better was ${line}, which ${outcome}.`
+      : `${played} est ${grade}. Il fallait jouer ${line}, qui ${outcome}.`;
   }
   return lang === 'en' ? `${played} is a good move.` : `${played} est un bon coup.`;
 }
