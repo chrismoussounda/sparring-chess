@@ -40,43 +40,45 @@ export function LearnPage() {
         <p className="text-sm text-muted">{t('learn.loading')}</p>
       ) : (
         <>
-          <section className={`${card} max-w-xl`} aria-labelledby="learn-next">
-            {next ? (
-              <>
-                <h2 id="learn-next" className={eyebrow}>
-                  {t('learn.upNext')}
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className={card} aria-labelledby="learn-next">
+              {next ? (
+                <>
+                  <h2 id="learn-next" className={eyebrow}>
+                    {t('learn.upNext')}
+                  </h2>
+                  <div className="flex flex-col">
+                    <span className="text-sm text-muted">{t(`placement.units.${next.unit}`)}</span>
+                    <span className={`${heading} text-lg`}>
+                      {lessonById(next.lesson.id)?.title[language]}
+                    </span>
+                  </div>
+                  <Link
+                    to="/learn/$id"
+                    params={{ id: next.lesson.id }}
+                    className={`${primaryButton} self-start`}
+                  >
+                    {t('learn.start')}
+                  </Link>
+                </>
+              ) : (
+                <p id="learn-next" className="text-sm">
+                  {t('learn.allDone')}
+                </p>
+              )}
+            </section>
+            <section className={card} aria-labelledby="learn-vision">
+              <div className="flex flex-col gap-1">
+                <h2 id="learn-vision" className={`${heading} text-lg`}>
+                  {t('vision.card.title')}
                 </h2>
-                <div className="flex flex-col">
-                  <span className="text-sm text-muted">{t(`placement.units.${next.unit}`)}</span>
-                  <span className={`${heading} text-lg`}>
-                    {lessonById(next.lesson.id)?.title[language]}
-                  </span>
-                </div>
-                <Link
-                  to="/learn/$id"
-                  params={{ id: next.lesson.id }}
-                  className={`${primaryButton} self-start`}
-                >
-                  {t('learn.start')}
-                </Link>
-              </>
-            ) : (
-              <p id="learn-next" className="text-sm">
-                {t('learn.allDone')}
-              </p>
-            )}
-          </section>
-          <section className={`${card} max-w-xl`} aria-labelledby="learn-vision">
-            <div className="flex flex-col gap-1">
-              <h2 id="learn-vision" className={`${heading} text-lg`}>
-                {t('vision.card.title')}
-              </h2>
-              <p className="text-sm text-muted">{t('vision.card.text')}</p>
-            </div>
-            <Link to="/learn/vision" className={`${button} self-start`}>
-              {t('vision.card.open')}
-            </Link>
-          </section>
+                <p className="text-sm text-muted">{t('vision.card.text')}</p>
+              </div>
+              <Link to="/learn/vision" className={`${button} self-start`}>
+                {t('vision.card.open')}
+              </Link>
+            </section>
+          </div>
           <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,440px)] lg:items-start lg:gap-6">
             <section aria-labelledby="learn-path" className="flex flex-col gap-3">
               <h2 id="learn-path" className={heading}>
