@@ -1,4 +1,5 @@
 import {
+  START_FEN,
   asksForReason,
   formatTimeControl,
   gameStatus,
@@ -91,6 +92,26 @@ function AdaptiveChange({ change }: { change: NonNullable<EngineGameState['adapt
       {streak === 1 && ` ${t('game.adaptive.oneMoreWin')}`}
       {streak === -1 && ` ${t('game.adaptive.oneMoreLoss')}`}
     </p>
+  );
+}
+
+const NO_DESTS = new Map<string, string[]>();
+const ignoreMove = () => {};
+
+function SetupSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-label={label}
+      className="flex animate-pulse flex-col gap-6 rounded-2xl border border-line bg-surface p-5"
+    >
+      {Array.from({ length: 5 }, (_, i) => (
+        <div key={i} className="flex flex-col gap-2">
+          <div className="h-4 w-28 rounded bg-soft" />
+          <div className="h-10 rounded-xl bg-soft" />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -213,23 +234,38 @@ export function PlayPage() {
     const restoring =
       state.connection !== 'open' && !state.unreachable && !state.error && !state.starting;
     return (
-      <main className="mx-auto flex w-full grow max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+      <main className="flex grow flex-col gap-4 px-4 py-4 md:h-dvh md:gap-3 md:overflow-hidden md:px-8">
         <PageHeader title={t('play.title')} />
-        {restoring ? (
-          <p className="text-sm text-muted">{t('game.connecting')}</p>
-        ) : (
-          <>
-            {state.connection !== 'open' && state.unreachable && (
-              <p className={localNote}>{t('game.local.dialog')}</p>
-            )}
-            <NewGameDialog
-              initial={settings}
-              onStart={start}
-              busy={state.starting}
-              error={errorText}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 md:flex-row md:gap-6">
+          <div className="hidden w-[min(calc(100dvh-6rem),calc(100%-24rem))] shrink-0 md:block">
+            <Board
+              fen={START_FEN}
+              orientation="white"
+              turn="white"
+              dests={NO_DESTS}
+              check={false}
+              onMove={ignoreMove}
             />
-          </>
-        )}
+          </div>
+          <div className="flex min-w-0 flex-col gap-3 md:min-h-0 md:max-w-xl md:flex-1">
+            {restoring ? (
+              <SetupSkeleton label={t('game.connecting')} />
+            ) : (
+              <>
+                {state.connection !== 'open' && state.unreachable && (
+                  <p className={localNote}>{t('game.local.dialog')}</p>
+                )}
+                <NewGameDialog
+                  inline
+                  initial={settings}
+                  onStart={start}
+                  busy={state.starting}
+                  error={errorText}
+                />
+              </>
+            )}
+          </div>
+        </div>
       </main>
     );
   }
@@ -570,6 +606,7 @@ export function PlayPage() {
               <Suggestions
                 key={selectedReview.ply}
                 suggestions={selectedReview.suggestions}
+                fen={derived.moves[selectedReview.ply - 2]?.fenAfter ?? game.startFen}
                 played={state.moves[selectedReview.ply - 1]!}
                 className="rounded-xl border border-line px-3 py-2 text-sm"
               />
