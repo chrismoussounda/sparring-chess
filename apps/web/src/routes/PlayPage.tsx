@@ -70,6 +70,7 @@ import { useGameSounds } from '../play/useGameSounds.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import { playSound } from '../sound.js';
 import { Suggestions } from '../components/Suggestions.js';
+import { BoardScreen } from '../components/BoardLayout.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
 import { useDevice } from '../players/device.js';
@@ -237,7 +238,7 @@ export function PlayPage() {
       <main className="flex grow flex-col gap-4 px-4 py-4 md:h-dvh md:gap-3 md:overflow-hidden md:px-8">
         <PageHeader title={t('play.title')} />
         <div className="flex min-h-0 flex-1 flex-col gap-4 md:flex-row md:gap-6">
-          <div className="hidden w-[min(calc(100dvh-6rem),calc(100%-24rem))] shrink-0 md:block">
+          <div className="hidden w-[min(calc(100dvh-6rem),max(55%,100%-24rem))] shrink-0 md:block">
             <Board
               fen={START_FEN}
               orientation="white"
@@ -406,12 +407,23 @@ export function PlayPage() {
     playerToMove &&
     openChance?.taken === null &&
     openChance.ply === state.moves.length;
+  if (routine)
+    return (
+      <BoardScreen title={t('thinking.title')}>
+        <ThinkingRoutine
+          source={routine.source}
+          fen={routine.fen}
+          last={routine.last}
+          onClose={() => setRoutine(null)}
+        />
+      </BoardScreen>
+    );
   return (
     <main className="flex h-[calc(100dvh-5rem-var(--guide-h,0px))] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:px-8 md:py-4">
       <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
       <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6">
         {/* On phones the board takes what the panel leaves, as a square that fits both ways. */}
-        <div className="flex min-h-0 shrink basis-[calc(100vw+2.5rem)] justify-center [container-type:size] md:block md:shrink-0 md:basis-auto md:w-[min(calc(100dvh-9.5rem),calc(100%-22rem))] md:[container-type:normal]">
+        <div className="flex min-h-0 shrink basis-[calc(100vw+2.5rem)] justify-center [container-type:size] md:block md:shrink-0 md:basis-auto md:w-[min(calc(100dvh-9.5rem),max(55%,100%-22rem))] md:[container-type:normal]">
           <div className="w-[min(100cqw,calc(100cqh-4.5rem))] md:w-full">
             {bar(other(orientation))}
             <div className="flex gap-1.5">
@@ -810,14 +822,6 @@ export function PlayPage() {
           onCancel={cancelDialog}
           busy={state.starting}
           error={errorText}
-        />
-      )}
-      {routine && (
-        <ThinkingRoutine
-          source={routine.source}
-          fen={routine.fen}
-          last={routine.last}
-          onClose={() => setRoutine(null)}
         />
       )}
     </main>

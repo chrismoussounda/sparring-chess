@@ -4,6 +4,7 @@ import {
   routinePlan,
   scoreCandidates,
   scorePicks,
+  sideOf,
   winPercent,
   type Side,
   type ThinkingProfile,
@@ -14,7 +15,7 @@ import { routineAnswers } from '@sparring/tactics';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Chess } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browserEngine } from '../engine/worker.js';
 import { sanOf } from '../games/review.js';
@@ -29,6 +30,9 @@ import {
   type Chip,
 } from '../thinking/routine.js';
 import { winAfter } from '../thinking/winAfter.js';
+import { BarButton } from './ActionBar.js';
+import { BAR_ICONS } from './barIcons.js';
+import { BoardPanes } from './BoardLayout.js';
 import { Board } from './board/Board.js';
 import { Say } from '../voice/Say.js';
 import { sentences } from '../voice/spoken.js';
@@ -37,6 +41,7 @@ import { arrow, circle } from './board/shapes.js';
 
 const DEPTH = 14;
 const MAX_CANDIDATES = 3;
+const NO_DESTS = new Map<string, string[]>();
 
 export interface ThinkingRoutineProps {
   source: ThinkingSource;
@@ -59,33 +64,50 @@ export function ThinkingRoutine({ source, fen, last = null, onClose }: ThinkingR
   const plan =
     full || profile.isError ? { kind: 'full' as const } : routinePlan(profile.data ?? null);
 
+  if (profile.isPending)
+    return (
+      <StillPanes fen={fen} bar={null}>
+        <p className="text-sm text-muted">{t('player.loading')}</p>
+      </StillPanes>
+    );
+  if (plan.kind === 'reminder')
+    return <Reminder fen={fen} onClose={onClose} onFull={() => setFull(true)} />;
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={t('thinking.title')}
-      className="fixed inset-0 z-40 overflow-y-auto bg-page"
+    <Walk
+      key={plan.kind}
+      source={source}
+      fen={fen}
+      last={last}
+      steps={routineSteps(plan, routineAnswers(fen, last), !!last)}
+      guided={plan.kind === 'full'}
+      onFull={plan.kind === 'focus' ? () => setFull(true) : null}
+      onClose={onClose}
+    />
+  );
+}
+
+/** A routine screen whose board is only there to look at. */
+function StillPanes({ fen, bar, children }: { fen: string; bar: ReactNode; children: ReactNode }) {
+  const { t } = useTranslation();
+  const chess = useMemo(() => new Chess(fen), [fen]);
+  const color = sideOf(chess.turn());
+  return (
+    <BoardPanes
+      barLabel={t('thinking.title')}
+      bar={bar}
+      board={
+        <Board
+          fen={fen}
+          orientation={color}
+          turn={color}
+          dests={NO_DESTS}
+          onMove={() => undefined}
+          check={chess.inCheck()}
+        />
+      }
     >
-      {/* Room under the last buttons for the floating microphone and stop button. */}
-      <div className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-3 px-4 pt-3 pb-24 md:pb-3">
-        {profile.isPending ? (
-          <p className="text-sm text-muted">{t('player.loading')}</p>
-        ) : plan.kind === 'reminder' ? (
-          <Reminder onClose={onClose} onFull={() => setFull(true)} />
-        ) : (
-          <Walk
-            key={plan.kind}
-            source={source}
-            fen={fen}
-            last={last}
-            steps={routineSteps(plan, routineAnswers(fen, last), !!last)}
-            guided={plan.kind === 'full'}
-            onFull={plan.kind === 'focus' ? () => setFull(true) : null}
-            onClose={onClose}
-          />
-        )}
-      </div>
-    </div>
+      {children}
+    </BoardPanes>
   );
 }
 
@@ -104,10 +126,28 @@ function Header({ step, onClose }: { step: string | null; onClose: () => void })
   );
 }
 
-function Reminder({ onClose, onFull }: { onClose: () => void; onFull: () => void }) {
+function Reminder({
+  fen,
+  onClose,
+  onFull,
+}: {
+  fen: string;
+  onClose: () => void;
+  onFull: () => void;
+}) {
   const { t } = useTranslation();
   return (
-    <>
+    <StillPanes
+      fen={fen}
+      bar={
+        <BarButton
+          icon={BAR_ICONS.saved}
+          tone="primary"
+          label={t('thinking.reminder.ok')}
+          onClick={onClose}
+        />
+      }
+    >
       <Header step={null} onClose={onClose} />
       <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 text-sm">
         <p className="font-semibold">{t('thinking.reminder.title')}</p>
@@ -118,13 +158,13 @@ function Reminder({ onClose, onFull }: { onClose: () => void; onFull: () => void
         </ol>
         <p className="text-muted">{t('thinking.reminder.text')}</p>
       </section>
-      <button type="button" className={primaryButton} onClick={onClose}>
+      <button type="button" className={`${primaryButton} max-md:hidden`} onClick={onClose}>
         {t('thinking.reminder.ok')}
       </button>
       <button type="button" className={button} onClick={onFull}>
         {t('thinking.full')}
       </button>
-    </>
+    </StillPanes>
   );
 }
 
@@ -208,7 +248,7 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
     setPicks([]);
   };
 
-  if (done) return <Summary steps={steps} scores={scores} onClose={onClose} />;
+  if (done) return <Summary fen={fen} steps={steps} scores={scores} onClose={onClose} />;
 
   const expected: string[] =
     step === 'change'
@@ -290,25 +330,56 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
         : expected.length === 0
           ? t(picks.length === 0 ? 'thinking.none' : 'thinking.noneHere')
           : t('thinking.found', { count: expected.length, found: pickedRight });
+  const nextLabel = t(index + 1 < steps.length ? 'thinking.next' : 'thinking.finish');
+  const canCheck = ready && !(step === 'plan' && picks.length === 0);
   return (
-    <>
+    <BoardPanes
+      barLabel={t('thinking.title')}
+      bar={
+        checked ? (
+          <BarButton
+            icon={BAR_ICONS.next}
+            tone="primary"
+            label={nextLabel}
+            onClick={() => advance(score())}
+          />
+        ) : (
+          <>
+            <BarButton
+              icon={BAR_ICONS.next}
+              label={t('thinking.skip')}
+              onClick={() => advance(null)}
+            />
+            <BarButton
+              icon={BAR_ICONS.saved}
+              tone="primary"
+              label={t('thinking.check')}
+              disabled={!canCheck}
+              onClick={() => setChecked(true)}
+            />
+          </>
+        )
+      }
+      board={
+        <Board
+          fen={fen}
+          orientation={color}
+          turn={color}
+          movable={step === 'candidates' && !checked ? color : undefined}
+          dests={legalDests(chess)}
+          lastMove={
+            step === 'change' && last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined
+          }
+          check={chess.inCheck()}
+          shapes={shapes}
+          onMove={tryCandidate}
+          onSelect={tapSquare}
+        />
+      }
+    >
       <Header
         step={t('thinking.stepOf', { n: index + 1, total: steps.length })}
         onClose={onClose}
-      />
-      <Board
-        fen={fen}
-        orientation={color}
-        turn={color}
-        movable={step === 'candidates' && !checked ? color : undefined}
-        dests={legalDests(chess)}
-        lastMove={
-          step === 'change' && last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined
-        }
-        check={chess.inCheck()}
-        shapes={shapes}
-        onMove={tryCandidate}
-        onSelect={tapSquare}
       />
       <section
         aria-live="polite"
@@ -374,18 +445,22 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
         {checked && step === 'plan' && <p className="text-muted">{t('thinking.plan.next')}</p>}
       </section>
       {checked ? (
-        <button type="button" className={primaryButton} onClick={() => advance(score())}>
-          {t(index + 1 < steps.length ? 'thinking.next' : 'thinking.finish')}
+        <button
+          type="button"
+          className={`${primaryButton} max-md:hidden`}
+          onClick={() => advance(score())}
+        >
+          {nextLabel}
         </button>
       ) : (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="hidden grid-cols-2 gap-2 md:grid">
           <button type="button" className={button} onClick={() => advance(null)}>
             {t('thinking.skip')}
           </button>
           <button
             type="button"
             className={primaryButton}
-            disabled={!ready || (step === 'plan' && picks.length === 0)}
+            disabled={!canCheck}
             onClick={() => setChecked(true)}
           >
             {t('thinking.check')}
@@ -397,7 +472,7 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
           {t('thinking.full')}
         </button>
       )}
-    </>
+    </BoardPanes>
   );
 }
 
@@ -451,10 +526,12 @@ export function ChipGroup({
 }
 
 function Summary({
+  fen,
   steps,
   scores,
   onClose,
 }: {
+  fen: string;
   steps: ThinkingStep[];
   scores: Partial<Record<ThinkingStep, number | null>>;
   onClose: () => void;
@@ -467,7 +544,17 @@ function Summary({
       : t('thinking.summary.score', { percent: Math.round(score * 100) });
   };
   return (
-    <>
+    <StillPanes
+      fen={fen}
+      bar={
+        <BarButton
+          icon={BAR_ICONS.back}
+          tone="primary"
+          label={t('thinking.back')}
+          onClick={onClose}
+        />
+      }
+    >
       <Header step={null} onClose={onClose} />
       <Say
         channel="summary"
@@ -489,9 +576,9 @@ function Summary({
         </ul>
         <p className="text-muted">{t('thinking.summary.text')}</p>
       </section>
-      <button type="button" className={primaryButton} onClick={onClose}>
+      <button type="button" className={`${primaryButton} max-md:hidden`} onClick={onClose}>
         {t('thinking.back')}
       </button>
-    </>
+    </StillPanes>
   );
 }
