@@ -642,6 +642,7 @@ export class PlaySession {
       measured:
         this.options.personality !== 'full' &&
         (this.options.startFen ?? START_FEN) === START_FEN &&
+        this.setupPlies === 0 &&
         this.takebacks === 0,
       reasons: this.reasonsOfGame(),
     });

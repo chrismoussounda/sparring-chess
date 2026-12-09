@@ -172,6 +172,7 @@ describe('PlaySession opportunities', () => {
       await play({ startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' }, false),
     ).toBe(true);
     expect(await play({ startFen: '4k3/8/8/8/8/8/8/3QK3 w - - 0 1' }, false)).toBe(false);
+    expect(await play({ moves: ['d2d4', 'd7d5'] }, false)).toBe(false);
   });
 
   it("keeps a known player's chances as they are offered, answered and taken back", async () => {
