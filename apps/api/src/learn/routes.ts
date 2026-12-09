@@ -76,7 +76,10 @@ export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
       return { idx: answer.idx, ...next };
     });
     await repo.record(playerId, lesson.id, { right: score.right, passed: score.passed, positions });
-    await jobs?.skills(playerId);
+    // The lesson is saved: a skill map not queued must not report it failed.
+    await jobs
+      ?.skills(playerId)
+      .catch((err: unknown) => app.log.warn({ err }, 'skill map not queued'));
   }
 
   app.get('/learn', async (request, reply) => {

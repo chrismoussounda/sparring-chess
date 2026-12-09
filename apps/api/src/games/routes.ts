@@ -748,7 +748,10 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
             attempt.hints,
           );
     await lichess!.recordAttempt(playerId, id, { ...attempt, ...next, rating });
-    await jobs.skills?.(playerId);
+    // The attempt is saved: a skill map not queued must not report it failed.
+    await jobs
+      .skills?.(playerId)
+      .catch((err: unknown) => app.log.warn({ err }, 'skill map not queued'));
     const badges = first ? await award(playerId, puzzleMilestones(rating)) : [];
     return {
       status: next.status,
