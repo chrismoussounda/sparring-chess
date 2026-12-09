@@ -142,6 +142,38 @@ describe('PlaySession opportunities', () => {
     expect(long.offer).toHaveBeenCalled();
   });
 
+  it('measures the player only at an engine level from the usual start with no takeback', async () => {
+    const play = async (options: Partial<StartOptions>, takeback: boolean) => {
+      const ended = vi.fn();
+      const session = PlaySession.create(
+        {
+          mode: 'normal',
+          color: 'white',
+          rating: 1500,
+          personality: 'human',
+          timeControl: null,
+          moves: [],
+          ...options,
+        },
+        { engine: fakeEngine(), random: () => 0.5, ended },
+      );
+      if (typeof session === 'string') throw new Error(session);
+      session.attach(() => {});
+      session.handle({ type: 'move', uci: 'e2e4' });
+      await engineThinks();
+      if (takeback) session.handle({ type: 'takeback' });
+      session.handle({ type: 'resign' });
+      return (ended.mock.calls[0]![0] as { measured: boolean }).measured;
+    };
+    expect(await play({}, false)).toBe(true);
+    expect(await play({}, true)).toBe(false);
+    expect(await play({ personality: 'full' }, false)).toBe(false);
+    expect(
+      await play({ startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' }, false),
+    ).toBe(true);
+    expect(await play({ startFen: '4k3/8/8/8/8/8/8/3QK3 w - - 0 1' }, false)).toBe(false);
+  });
+
   it("keeps a known player's chances as they are offered, answered and taken back", async () => {
     const log = { offered: vi.fn(), answered: vi.fn(), truncate: vi.fn() };
     const { session } = setup(

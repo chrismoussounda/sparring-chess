@@ -590,7 +590,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
               const counted = game.plies >= MIN_STORED_PLIES && !handedOver;
               const result = playerResult(game.over, game.color);
               // Revenge and scouted opponents do not play at an engine level.
-              const engineRating = target || imitate ? null : game.rating;
+              const engineRating = target || imitate || !game.measured ? null : game.rating;
               if (estimate && counted && engineRating !== null) {
                 recordPlayedGame(estimate, playerId, engineRating, result).catch((err: unknown) =>
                   app.log.warn({ err }, 'estimated rating not updated'),

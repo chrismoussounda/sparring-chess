@@ -181,6 +181,8 @@ export interface EndedGame {
   /** False when no device was connected, as when the page plays on offline after a handover. */
   attended: boolean;
   warnings: number;
+  /** At its engine level from the usual start with no takeback, so it measures the player. */
+  measured: boolean;
   /** The reasons the player gave for their moves, numbered like `moves`, once all are judged. */
   reasons: Promise<MoveReason[]>;
 }
@@ -235,6 +237,7 @@ export class PlaySession {
   /** The ply where the player answered at the target itself; there is nothing left to jump to. */
   private targetAnswered: number | null = null;
   private warnings = 0;
+  private takebacks = 0;
   /** Why the player said they chose the move they are sending, until it is played. */
   private reason: string | undefined;
   private guideAsked: { ply: number; kind: GuideKind } | null = null;
@@ -636,6 +639,10 @@ export class PlaySession {
       startedAt: this.startedAt,
       attended: this.listener !== null,
       warnings: this.warnings,
+      measured:
+        this.options.personality !== 'full' &&
+        (this.options.startFen ?? START_FEN) === START_FEN &&
+        this.takebacks === 0,
       reasons: this.reasonsOfGame(),
     });
   }
@@ -970,6 +977,7 @@ export class PlaySession {
       index % 2 === 0 ? this.startTurn : other(this.startTurn);
     const index = this.takebackTarget();
     if (index === null) return this.send({ type: 'error', code: 'invalid-move' });
+    this.takebacks++;
 
     if (this.clocks && this.clockRunning) {
       this.clocks[this.turn] -= Date.now() - this.turnStartedAt;
