@@ -1501,28 +1501,47 @@
       "puzzles-week_other": "Résoudre {{count}} exercices cette semaine",
       "accuracy": "Atteindre {{count}} % de précision en moyenne",
       "fix-mistakes_one": "Corriger {{count}} erreur récurrente",
-      "fix-mistakes_other": "Corriger {{count}} erreurs récurrentes"
+      "fix-mistakes_other": "Corriger {{count}} erreurs récurrentes",
+      "games-played_one": "Jouer {{count}} partie",
+      "games-played_other": "Jouer {{count}} parties",
+      "theme-puzzles_one": "{{theme}} : résoudre {{count}} exercice",
+      "theme-puzzles_other": "{{theme}} : résoudre {{count}} exercices",
+      "lessons-passed_one": "Réussir {{count}} leçon",
+      "lessons-passed_other": "Réussir {{count}} leçons",
+      "adaptive-level": "Évolue avec moi : atteindre {{count}}"
     },
     "targets": {
       "rating": "Classement à atteindre en {{timeClass}}",
       "clean-games": "Parties sans gaffe",
       "puzzles-week": "Exercices par semaine",
       "accuracy": "Précision (%)",
-      "fix-mistakes": "Erreurs récurrentes à corriger"
+      "fix-mistakes": "Erreurs récurrentes à corriger",
+      "games-played": "Parties à jouer",
+      "theme-puzzles": "Exercices à résoudre ({{theme}})",
+      "lessons-passed": "Leçons à réussir",
+      "adaptive-level": "Niveau du robot à atteindre"
     },
     "waiting": {
       "rating": "Pas encore de partie classée à cette cadence.",
       "clean-games": "En attente de ta prochaine partie analysée.",
       "puzzles-week": "Aucun exercice résolu cette semaine.",
       "accuracy": "Il faut 5 parties analysées depuis que tu l’as fixé.",
-      "fix-mistakes": "Aucune erreur corrigée pour l’instant."
+      "fix-mistakes": "Aucune erreur corrigée pour l’instant.",
+      "games-played": "Aucune partie jouée depuis que tu l’as fixé.",
+      "theme-puzzles": "Aucun exercice de ce thème résolu depuis que tu l’as fixé.",
+      "lessons-passed": "Aucune leçon réussie depuis que tu l’as fixé.",
+      "adaptive-level": "Joue une partie en « Évolue avec moi » pour commencer."
     },
     "now": {
       "rating": "Actuellement {{current}}, objectif {{target}}",
       "clean-games": "{{current}} sur {{target}} pour l’instant",
       "puzzles-week": "{{current}} sur {{target}} cette semaine",
       "accuracy": "Actuellement {{current}} % sur tes dernières parties",
-      "fix-mistakes": "{{current}} sur {{target}} corrigées"
+      "fix-mistakes": "{{current}} sur {{target}} corrigées",
+      "games-played": "{{current}} sur {{target}} jouées",
+      "theme-puzzles": "{{current}} sur {{target}} résolus",
+      "lessons-passed": "{{current}} sur {{target}} réussies",
+      "adaptive-level": "Le robot joue à {{current}}, objectif {{target}}"
     }
   },
   "progress": {

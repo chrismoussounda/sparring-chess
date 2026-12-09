@@ -7,6 +7,7 @@ const goal = (over: Partial<GoalView>): GoalView => ({
   kind: 'clean-games',
   target: 4,
   timeClass: null,
+  theme: null,
   start: null,
   current: 1,
   createdAt: '2026-12-03T10:00:00Z',
@@ -23,6 +24,12 @@ describe('goalShare', () => {
   it('measures a rating goal from where it started', () => {
     expect(goalShare(goal({ kind: 'rating', start: 1000, target: 1100, current: 1050 }))).toBe(0.5);
     expect(goalShare(goal({ kind: 'rating', start: 1000, target: 1100, current: 980 }))).toBe(0);
+  });
+
+  it('measures a level goal from the level it was set at', () => {
+    const level = { kind: 'adaptive-level' as const, target: 600 };
+    expect(goalShare(goal({ ...level, start: 500, current: 550 }))).toBe(0.5);
+    expect(goalShare(goal({ ...level, start: null, current: 450 }))).toBe(0);
   });
 
   it('is full once reached, even if it slipped back', () => {

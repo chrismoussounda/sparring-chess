@@ -1501,28 +1501,47 @@
       "puzzles-week_other": "Solve {{count}} puzzles this week",
       "accuracy": "Average {{count}}% accuracy",
       "fix-mistakes_one": "Fix {{count}} recurring mistake",
-      "fix-mistakes_other": "Fix {{count}} recurring mistakes"
+      "fix-mistakes_other": "Fix {{count}} recurring mistakes",
+      "games-played_one": "Play {{count}} game",
+      "games-played_other": "Play {{count}} games",
+      "theme-puzzles_one": "{{theme}}: solve {{count}} puzzle",
+      "theme-puzzles_other": "{{theme}}: solve {{count}} puzzles",
+      "lessons-passed_one": "Pass {{count}} lesson",
+      "lessons-passed_other": "Pass {{count}} lessons",
+      "adaptive-level": "Grows with me: reach {{count}}"
     },
     "targets": {
       "rating": "Rating to reach in {{timeClass}}",
       "clean-games": "Games without a blunder",
       "puzzles-week": "Puzzles per week",
       "accuracy": "Accuracy (%)",
-      "fix-mistakes": "Recurring mistakes to fix"
+      "fix-mistakes": "Recurring mistakes to fix",
+      "games-played": "Games to play",
+      "theme-puzzles": "Puzzles to solve ({{theme}})",
+      "lessons-passed": "Lessons to pass",
+      "adaptive-level": "Bot level to reach"
     },
     "waiting": {
       "rating": "No rated game in this time control yet.",
       "clean-games": "Waiting for your next analysed game.",
       "puzzles-week": "No puzzle solved this week yet.",
       "accuracy": "Needs 5 analysed games since you set it.",
-      "fix-mistakes": "No mistake fixed yet."
+      "fix-mistakes": "No mistake fixed yet.",
+      "games-played": "No game played since you set it.",
+      "theme-puzzles": "No puzzle of this theme solved since you set it.",
+      "lessons-passed": "No lesson passed since you set it.",
+      "adaptive-level": "Play a game in “Grows with me” to start."
     },
     "now": {
       "rating": "Now {{current}}, goal {{target}}",
       "clean-games": "{{current}} of {{target}} so far",
       "puzzles-week": "{{current}} of {{target}} this week",
       "accuracy": "Now {{current}}% over your last games",
-      "fix-mistakes": "{{current}} of {{target}} fixed"
+      "fix-mistakes": "{{current}} of {{target}} fixed",
+      "games-played": "{{current}} of {{target}} played",
+      "theme-puzzles": "{{current}} of {{target}} solved",
+      "lessons-passed": "{{current}} of {{target}} passed",
+      "adaptive-level": "The bot plays at {{current}}, goal {{target}}"
     }
   },
   "progress": {

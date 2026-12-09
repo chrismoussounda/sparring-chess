@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { button, card, field, heading, primaryButton } from '../components/ui.js';
 import { createGoal, fetchGoals, removeGoal } from './api.js';
-import { goalShare, goalText } from './goals.js';
+import { goalShare, goalText, goalWords } from './goals.js';
 
 function GoalRow({ goal, onRemove }: { goal: GoalView; onRemove: () => void }) {
   const { t, i18n } = useTranslation();
@@ -61,7 +61,10 @@ function Suggestion({ goal, onAdd }: { goal: GoalInput; onAdd: (goal: GoalInput)
   const [value, setValue] = useState(String(goal.target));
   const [schema, setSchema] = useState<typeof goalInputSchema | null>(null);
   const edited = schema?.safeParse({ ...goal, target: Number(value) });
-  const timeClass = goal.kind === 'rating' ? goal.timeClass : null;
+  const words = {
+    timeClass: goal.kind === 'rating' ? goal.timeClass : null,
+    theme: goal.kind === 'theme-puzzles' ? goal.theme : null,
+  };
   if (!editing) {
     return (
       <li>
@@ -76,7 +79,7 @@ function Suggestion({ goal, onAdd }: { goal: GoalInput; onAdd: (goal: GoalInput)
           }}
         >
           <span aria-hidden>＋ </span>
-          {goalText(t, { ...goal, timeClass })}
+          {goalText(t, { ...goal, ...words })}
         </button>
       </li>
     );
@@ -84,9 +87,7 @@ function Suggestion({ goal, onAdd }: { goal: GoalInput; onAdd: (goal: GoalInput)
   return (
     <li className="flex flex-col gap-2 rounded-xl bg-soft p-3">
       <label className="flex items-center justify-between gap-3 text-sm">
-        {t(`goals.targets.${goal.kind}`, {
-          timeClass: timeClass ? t(`timeClasses.${timeClass}`) : '',
-        })}
+        {t(`goals.targets.${goal.kind}`, goalWords(t, { kind: goal.kind, ...words }))}
         <input
           inputMode="numeric"
           value={value}
