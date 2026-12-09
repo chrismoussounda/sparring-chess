@@ -1,4 +1,4 @@
-import { and, arrayOverlaps, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, desc, eq, inArray, isNotNull, notExists, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
 import { lessonProgress } from '../schema/lessons.js';
@@ -35,7 +35,10 @@ export interface SkillRepo {
   /** Upserts each level; `updated_at` moves only when the level changes. */
   saveLevels(playerId: string, levels: readonly { skill: string; level: number }[]): Promise<void>;
   badges(playerId: string): Promise<{ key: string; earnedAt: Date }[]>;
-  addBadges(playerId: string, keys: readonly string[]): Promise<void>;
+  /** The badges earned by this call: a badge already earned keeps its date and is left out. */
+  addBadges(playerId: string, keys: readonly string[]): Promise<{ key: string; earnedAt: Date }[]>;
+  /** An analysed game without a blunder of the player's. */
+  cleanGame(playerId: string): Promise<boolean>;
 }
 
 export function skillRepo(db: Db): SkillRepo {
@@ -132,11 +135,26 @@ export function skillRepo(db: Db): SkillRepo {
         .where(eq(badges.playerId, playerId))
         .orderBy(badges.earnedAt, badges.key),
     async addBadges(playerId, keys) {
-      if (keys.length === 0) return;
-      await db
+      if (keys.length === 0) return [];
+      return db
         .insert(badges)
         .values(keys.map((key) => ({ playerId, key })))
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ key: badges.key, earnedAt: badges.earnedAt });
+    },
+    async cleanGame(playerId) {
+      const blunder = db
+        .select({ one: sql`1` })
+        .from(mistakes)
+        .where(and(eq(mistakes.gameId, games.id), eq(mistakes.classification, 'blunder')));
+      const rows = await db
+        .select({ id: games.id })
+        .from(games)
+        .where(
+          and(eq(games.playerId, playerId), eq(games.analysisStatus, 'done'), notExists(blunder)),
+        )
+        .limit(1);
+      return rows.length > 0;
     },
   };
 }

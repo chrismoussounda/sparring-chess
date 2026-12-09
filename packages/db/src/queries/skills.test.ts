@@ -123,6 +123,9 @@ describe.skipIf(!testDatabaseUrl)('skillRepo', () => {
       const [forks] = await repo.evidence(playerId, skills, { puzzles: 20, games: 10 });
       expect(forks!.puzzles).toEqual({ solved: 2, tried: 3 });
       expect(forks!.mistakes).toBe(2);
+      expect(await repo.cleanGame(playerId)).toBe(false);
+      await db.insert(games).values(game('clean', 5, 'done'));
+      expect(await repo.cleanGame(playerId)).toBe(true);
     }));
 
   it('saves levels and keeps badges once earned', () =>
@@ -139,9 +142,11 @@ describe.skipIf(!testDatabaseUrl)('skillRepo', () => {
         { skill: 'pins', level: 0 },
       ]);
 
+      expect(await repo.addBadges(playerId, [])).toEqual([]);
       await repo.addBadges(playerId, ['skill:forks']);
       const [first] = await repo.badges(playerId);
-      await repo.addBadges(playerId, ['skill:forks', 'skill:pins']);
+      const added = await repo.addBadges(playerId, ['skill:forks', 'skill:pins']);
+      expect(added.map((b) => b.key)).toEqual(['skill:pins']);
       const all = await repo.badges(playerId);
       expect(all.map((b) => b.key).sort()).toEqual(['skill:forks', 'skill:pins']);
       expect(all.find((b) => b.key === 'skill:forks')!.earnedAt).toEqual(first!.earnedAt);
