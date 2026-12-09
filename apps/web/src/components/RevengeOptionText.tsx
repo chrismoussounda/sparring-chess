@@ -11,7 +11,7 @@ export function RevengeOptionText({ option }: { option: RevengeOption }) {
   return (
     <div className="flex min-w-0 flex-1 items-start gap-2">
       <div className="min-w-0 flex-1 text-left">
-        <p className="truncate text-sm font-medium">
+        <p className="text-sm font-medium break-words">
           {t('revenge.option', { move, opponent: option.opponent })}
         </p>
         <p className="text-xs text-muted">
