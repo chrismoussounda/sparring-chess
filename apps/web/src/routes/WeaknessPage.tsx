@@ -165,7 +165,7 @@ function PositionRow({ position }: { position: WeaknessPosition }) {
       className="flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-soft"
     >
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">
+        <p className="text-sm break-words font-medium">
           {t('weakness.from', {
             opponent: position.opponent,
             date: new Date(position.playedAt).toLocaleDateString(i18n.language, {
