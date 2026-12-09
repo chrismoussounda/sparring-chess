@@ -63,6 +63,18 @@ html {
 }
 
 /* .cg-wrap: the board chunk's chessground CSS loads after this file, so ties must not decide. */
+.board-skin .cg-wrap coords {
+  opacity: 1;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (min-width: 48rem) {
+  .board-skin .cg-wrap coords {
+    font-size: 12px;
+  }
+}
+
 .board-skin .cg-wrap coords.files {
   left: 0;
   bottom: 0;
@@ -77,6 +89,17 @@ html {
 .board-skin .cg-wrap coords.ranks coord {
   transform: none;
   padding-top: 1px;
+}
+
+/* chessground colours each rank for the h-file; here the ranks sit on the other edge. */
+.board-skin .cg-wrap.orientation-white coords.ranks coord:nth-child(odd),
+.board-skin .cg-wrap.orientation-black coords.ranks coord:nth-child(even) {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.board-skin .cg-wrap.orientation-white coords.ranks coord:nth-child(even),
+.board-skin .cg-wrap.orientation-black coords.ranks coord:nth-child(odd) {
+  color: rgba(72, 72, 72, 0.85);
 }
 
 /* Room for coordinates drawn outside the squares. */
