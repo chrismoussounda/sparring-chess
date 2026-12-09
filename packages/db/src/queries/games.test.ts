@@ -144,6 +144,7 @@ describe.skipIf(!testDatabaseUrl)('gameRepo move comments', () => {
       await repo.saveComment(ann!.id, game!.id, 7, 'en', 'Later.');
       await repo.saveComment(ann!.id, game!.id, 3, 'en', 'Sooner.');
       await repo.saveComment(ann!.id, game!.id, 3, 'fr', 'Plus tôt.');
+      await repo.saveComment(ann!.id, game!.id, 3, 'en', 'Written twice.');
       expect(await repo.comments(game!.id, 'en')).toEqual([
         { ply: 3, text: 'Sooner.' },
         { ply: 7, text: 'Later.' },

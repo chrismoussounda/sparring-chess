@@ -572,7 +572,11 @@ export function gameRepo(db: Db): GameRepo {
         )
         .orderBy(asc(coachMessages.ply)),
     async saveComment(playerId, gameId, ply, lang, text) {
-      await db.insert(coachMessages).values({ playerId, gameId, ply, role: 'comment', lang, text });
+      // Two views of the same game can write the same comment; the first one stays.
+      await db
+        .insert(coachMessages)
+        .values({ playerId, gameId, ply, role: 'comment', lang, text })
+        .onConflictDoNothing();
     },
     async appGame(playerId, sessionId) {
       const [row] = await db

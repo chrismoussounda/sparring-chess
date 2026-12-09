@@ -247,7 +247,12 @@ export const coachMessages = pgTable(
     lang: text().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('coach_messages_game_idx').on(t.gameId, t.role)],
+  (t) => [
+    index('coach_messages_game_idx').on(t.gameId, t.role),
+    uniqueIndex('coach_messages_comment_idx')
+      .on(t.gameId, t.ply, t.lang)
+      .where(sql`${t.role} = 'comment'`),
+  ],
 );
 
 export const engineCache = pgTable('engine_cache', {
