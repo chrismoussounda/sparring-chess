@@ -385,6 +385,14 @@ async function setup(
     waiting: async () => ({ review: 0, unseen: chanceRows.length }),
   };
   const botGames: { playerId: string; game: BotGameRecord; options?: { replace?: boolean } }[] = [];
+  const awarded: string[] = [];
+  const badges: GamesDeps['badges'] = {
+    addBadges: async (playerId, keys) => {
+      const earned = keys.filter((key) => !awarded.includes(`${playerId}|${key}`));
+      awarded.push(...earned.map((key) => `${playerId}|${key}`));
+      return earned.map((key) => ({ key, earnedAt: NOW }));
+    },
+  };
   const app = Fastify();
   // Stands in for the sessions plugin: the header names the signed-in account.
   app.decorateRequest('account', null);
@@ -403,6 +411,7 @@ async function setup(
         void botGames.push({ playerId, game, ...(options && { options }) }),
     },
     lichess: withLichess ? lichess.repo : null,
+    badges,
     jobs: {
       analyse: async (id) => void analysed.push(id),
       skills: async (id) => void rebuilt.push(id),
@@ -424,6 +433,7 @@ async function setup(
     chanceAttempts,
     lichess,
     botGames,
+    awarded,
   };
 }
 
@@ -474,9 +484,10 @@ describe('POST /games/offline', () => {
   ) => app.inject({ method: 'POST', url: '/games/offline', headers: auth(token), payload });
 
   it('records the bot game when it ended and stores the game for review, once', async () => {
-    const { app, games, analysed, botGames, bob } = await setup();
+    const { app, games, analysed, botGames, bob, awarded } = await setup();
     const first = await send(app, offline);
     expect(first.json()).toEqual({ added: true });
+    expect(awarded).toEqual([`${bob.id}|first-mate`, `${bob.id}|win:1200`]);
     expect(botGames).toEqual([
       {
         playerId: bob.id,
@@ -1136,10 +1147,20 @@ describe('lichess puzzles', () => {
     expect(first.rating.before).toBe(1500);
     expect(first.rating.after).toBeGreaterThan(1500);
     expect(lichess.ratings.get(bob.id)).toMatchObject({ games: 1 });
+    expect(first.badges.map((b: { key: string }) => b.key)).toEqual([
+      'puzzle:600',
+      'puzzle:800',
+      'puzzle:1000',
+      'puzzle:1200',
+      'puzzle:1400',
+      'puzzle:1600',
+    ]);
+    expect(first.badges[0]).toEqual({ key: 'puzzle:600', earnedAt: NOW.toISOString() });
 
     const again = (await attempt('Mate1', { success: false, timeMs: 3000 })).json();
     expect(again.rating).toEqual({ before: first.rating.after, after: first.rating.after });
     expect(again.nextDueAt).toEqual(expect.any(String));
+    expect(again.badges).toEqual([]);
 
     const helped = (await attempt('Fork1', { success: true, timeMs: 3000, hints: 1 })).json();
     expect(helped.rating.after).toBeLessThan(helped.rating.before);

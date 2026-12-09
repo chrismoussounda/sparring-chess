@@ -63,6 +63,7 @@ const opportunities = opportunityRepo(db);
 const revenge = revengeRepo(db);
 const training = trainingRepo(db);
 const adaptive = { repo: adaptiveRepo(db), placements: placementRepo(db) };
+const skills = skillRepo(db);
 const endgames = endgameRepo(db);
 const scouts = scoutStore(db);
 const accounts = accountRepo(db);
@@ -187,6 +188,7 @@ const app = await buildApp(
       lichess: lichessTrainingRepo(db),
       players,
       training,
+      badges: skills,
       coach: {
         service: coach,
         summariesPerDay: config.COACH_SUMMARIES_PER_DAY,
@@ -238,7 +240,8 @@ const app = await buildApp(
     placement: { repo: placementRepo(db), players, adaptive },
     adaptive: { ...adaptive, players },
     progress: { repo: progressRepo(db), players, games },
-    skills: { repo: skillRepo(db), players },
+    skills: { repo: skills, players },
+    badges: skills,
     exports: { repo: exportRepo(db), players },
     tablebase: { tablebase },
     endgames: { repo: endgames, players },

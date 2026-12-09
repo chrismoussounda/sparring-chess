@@ -14,20 +14,24 @@ import {
   type OpportunityRepo,
   type PlayerRepo,
   type PlayerRow,
+  type SkillRepo,
   type TrainingRepo,
 } from '@sparring/db';
 import {
   CHANCE_RECENT_DAYS,
   playerHandleSchema,
   fromPgn,
+  gameMilestones,
   gamesQuerySchema,
   initialPuzzleRating,
   isPuzzleTheme,
+  MIN_STORED_PLIES,
   offlineGameRecord,
   offlineGameSchema,
   OFFLINE_GAME_MAX_AGE_DAYS,
   playerResult,
   pickTheme,
+  puzzleMilestones,
   PUZZLE_RATING_WINDOW,
   ratePuzzle,
   themeWeights,
@@ -88,6 +92,7 @@ export interface GamesDeps {
   jobs: { analyse(playerId: string): Promise<void>; skills?(playerId: string): Promise<void> };
   /** Where games played offline count toward the streak. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
+  badges?: Pick<SkillRepo, 'addBadges'> | null;
   coach?: { service: Coach; summariesPerDay: number; threesPerDay: number } | null;
   ownCoach?: OwnCoach | null;
   now?: () => Date;
@@ -105,6 +110,17 @@ const utcMidnight = (date: Date) =>
 export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
   const { games, players, chances, lichess, jobs, coach, ownCoach } = deps;
   const now = deps.now ?? (() => new Date());
+
+  async function award(playerId: string, keys: string[]) {
+    if (!deps.badges || keys.length === 0) return [];
+    try {
+      const earned = await deps.badges.addBadges(playerId, keys);
+      return earned.map((b) => ({ key: b.key, earnedAt: b.earnedAt.toISOString() }));
+    } catch (err) {
+      app.log.warn({ err }, 'milestones not recorded');
+      return [];
+    }
+  }
 
   async function byHandle(value: unknown, reply: FastifyReply): Promise<PlayerRow | null> {
     const handle = playerHandleSchema.safeParse(value);
@@ -218,8 +234,19 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
       { replace: true },
     );
     // The server may already hold this game, cut short when the device lost the connection.
-    const added = plies >= 2 ? await games.replaceGame(gameRow(player.id, record)) : false;
+    const added =
+      plies >= MIN_STORED_PLIES ? await games.replaceGame(gameRow(player.id, record)) : false;
     if (added) await jobs.analyse(player.id);
+    if (plies >= MIN_STORED_PLIES) {
+      await award(
+        player.id,
+        gameMilestones({
+          won: playerResult(game.over, game.color) === 'win',
+          reason: game.over.reason,
+          engineRating: game.rating,
+        }),
+      );
+    }
     const response: OfflineGameResponse = { added };
     return response;
   });
@@ -635,11 +662,13 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
           );
     await lichess!.recordAttempt(playerId, id, { ...attempt, ...next, rating });
     await jobs.skills?.(playerId);
+    const badges = first ? await award(playerId, puzzleMilestones(rating.rating)) : [];
     return {
       status: next.status,
       timesFixed: next.timesFixed,
       nextDueAt: next.nextDueAt?.toISOString() ?? null,
       rating: { before: Math.round(before.rating), after: Math.round(rating.rating) },
+      badges,
     };
   }
 };

@@ -12,6 +12,7 @@ import {
   type RevengeTargetRow,
   type ScoutRow,
   type ScoutStore,
+  type SkillRepo,
   type TrainingRepo,
 } from '@sparring/db';
 import {
@@ -19,6 +20,7 @@ import {
   automaticPitfall,
   clientMessageSchema,
   coachSupportAfter,
+  gameMilestones,
   GUIDE_MASTERED_AFTER,
   MIN_STORED_PLIES,
   pickPitfall,
@@ -90,6 +92,7 @@ export interface PlayRoutesOptions {
   } | null;
   ownCoach?: OwnCoach | null;
   adaptive?: AdaptiveDeps | null;
+  badges?: Pick<SkillRepo, 'addBadges'> | null;
   games?: {
     players: Pick<PlayerRepo, 'findById'>;
     repo: Pick<GameRepo, 'insertGames' | 'appGame' | 'saveReasons'>;
@@ -311,6 +314,7 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     ownCoach,
     games,
     adaptive,
+    badges,
   },
 ) => {
   const storeGame = async (playerId: string, game: EndedGame) => {
@@ -580,6 +584,27 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
               );
               // A flag with no device connected may be a handover: the page plays on offline.
               const handedOver = !game.attended && game.over.reason.startsWith('timeout');
+              if (badges && game.plies >= MIN_STORED_PLIES && !handedOver) {
+                const keys = gameMilestones({
+                  won: playerResult(game.over, game.color) === 'win',
+                  reason: game.over.reason,
+                  // Revenge and scouted opponents do not play at an engine level.
+                  engineRating: target || imitate ? null : game.rating,
+                });
+                badges
+                  .addBadges(playerId, keys)
+                  .then((earned) => {
+                    if (earned.length === 0) return;
+                    live?.notify({
+                      type: 'badges',
+                      badges: earned.map((b) => ({
+                        key: b.key,
+                        earnedAt: b.earnedAt.toISOString(),
+                      })),
+                    });
+                  })
+                  .catch((err: unknown) => app.log.warn({ err }, 'milestones not recorded'));
+              }
               if (level && adaptive && game.plies >= MIN_STORED_PLIES && !handedOver) {
                 recordResult(adaptive, playerId, playerResult(game.over, game.color))
                   .then(({ previous, level: next }) =>
