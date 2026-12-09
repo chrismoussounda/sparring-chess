@@ -8,6 +8,7 @@ export function ChanceStats({ themes, canEdit }: { themes: ChanceThemeStats[]; c
   const { t, i18n } = useTranslation();
   if (themes.length === 0 && !canEdit) return null;
   const missed = themes.some((theme) => theme.taken < theme.answered);
+  const allRecent = themes.every((theme) => theme.before.answered === 0);
   const percent = new Intl.NumberFormat(i18n.language, { style: 'percent' });
   const count = ({ taken, answered }: ChanceCount) => `${taken}/${answered}`;
   const span = (theme: ChanceThemeStats) =>
@@ -27,6 +28,7 @@ export function ChanceStats({ themes, canEdit }: { themes: ChanceThemeStats[]; c
       ) : (
         <>
           <p className="text-sm text-muted">{t('chanceStats.intro')}</p>
+          {allRecent && <p className="text-xs text-muted">{t('chanceStats.allRecent')}</p>}
           <ul className="flex flex-col gap-3">
             {themes.map((theme) => {
               const rate = theme.taken / theme.answered;
@@ -51,7 +53,7 @@ export function ChanceStats({ themes, canEdit }: { themes: ChanceThemeStats[]; c
                       style={{ width: `${rate * 100}%` }}
                     />
                   </div>
-                  <p className="text-xs text-muted">{span(theme)}</p>
+                  {!allRecent && <p className="text-xs text-muted">{span(theme)}</p>}
                 </li>
               );
             })}
