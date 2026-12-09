@@ -5,6 +5,8 @@ import { BarButton } from '../components/ActionBar.js';
 import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
 import { BoardPanes, BoardScreen } from '../components/BoardLayout.js';
+import { NeedsPlayer } from '../components/EmptyState.js';
+import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { PuzzleTrainer } from '../components/PuzzleTrainer.js';
 import { button, card, primaryButton } from '../components/ui.js';
@@ -76,41 +78,40 @@ export function ReviewPage() {
   }
 
   return (
-    <main className="flex flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
+    <main className="flex grow flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={title} />
       <h1 className="sr-only">{title}</h1>
-      <section className={`${card} max-w-xl`} aria-live="polite">
-        {!review.handle ? (
-          <>
-            <p className="text-sm text-muted">{t('reviewQueue.noPlayer')}</p>
-            <Link to="/" className={`${primaryButton} self-start`}>
-              {t('learn.home')}
-            </Link>
-          </>
-        ) : review.failed ? (
-          <p role="alert" className="text-sm text-danger">
-            {t('reviewQueue.loadFailed')}
-          </p>
-        ) : review.loading || item ? (
-          <p className="text-sm text-muted">{t('reviewQueue.loading')}</p>
-        ) : (
-          <>
-            <p className="text-sm">
-              {t(items.length === 0 ? 'reviewQueue.empty' : 'reviewQueue.done')}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {items.length > 0 && (
-                <button type="button" className={button} onClick={review.again}>
-                  {t('reviewQueue.again')}
-                </button>
-              )}
-              <Link to="/learn" className={primaryButton}>
-                {t('reviewQueue.learn')}
-              </Link>
-            </div>
-          </>
-        )}
-      </section>
+      {!review.handle ? (
+        <NeedsPlayer text={t('needsPlayer.review')} />
+      ) : review.loading || item ? (
+        <Skeleton label={t('reviewQueue.loading')} />
+      ) : (
+        <div className="flex grow flex-col items-center justify-center pb-[10vh]">
+          <section className={`${card} w-full max-w-md p-6`} aria-live="polite">
+            {review.failed ? (
+              <p role="alert" className="text-sm text-danger">
+                {t('reviewQueue.loadFailed')}
+              </p>
+            ) : (
+              <>
+                <p className="text-sm">
+                  {t(items.length === 0 ? 'reviewQueue.empty' : 'reviewQueue.done')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {items.length > 0 && (
+                    <button type="button" className={button} onClick={review.again}>
+                      {t('reviewQueue.again')}
+                    </button>
+                  )}
+                  <Link to="/learn" className={primaryButton}>
+                    {t('reviewQueue.learn')}
+                  </Link>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      )}
     </main>
   );
 }

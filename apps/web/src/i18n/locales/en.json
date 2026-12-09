@@ -412,6 +412,7 @@
     }
   },
   "onboarding": {
+    "newHere": "I am new to chess",
     "placeholder": "e.g. knightrider42",
     "label": "Your chess.com username",
     "help": "We import your games and find what to work on.",
@@ -1030,7 +1031,13 @@
       "black": "Black"
     }
   },
+  "needsPlayer": {
+    "learn": "Add your username to keep your progress in the lessons.",
+    "review": "Add your username: your reviews come from your lessons, games and drills.",
+    "puzzles": "Add your username: your puzzles are made from your own games."
+  },
   "drill": {
+    "needPlayer": "Add your chess.com username: your openings are built from your own games.",
     "title": "Opening training",
     "loading": "Preparing the lines…",
     "failed": "The training could not be loaded.",

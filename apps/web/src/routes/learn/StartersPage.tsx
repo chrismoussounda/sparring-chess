@@ -1,6 +1,7 @@
 import { REPERTOIRE_COLORS } from '@sparring/shared';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { NeedsPlayer } from '../../components/EmptyState.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { button, card, heading, primaryButton } from '../../components/ui.js';
 import { beginnerStarters, useStarters } from '../../openings/useStarters.js';
@@ -13,17 +14,12 @@ export function StartersPage() {
   const { due, loaded, load, busy, failed } = useStarters();
 
   return (
-    <main className="flex flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
+    <main className="flex grow flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('starters.title')} />
       <h1 className="sr-only">{t('starters.title')}</h1>
       <p className="max-w-prose text-sm text-muted">{t('starters.intro')}</p>
       {!device ? (
-        <section className={`${card} max-w-xl`}>
-          <p className="text-sm text-muted">{t('learn.noPlayer')}</p>
-          <Link to="/" className={`${primaryButton} self-start`}>
-            {t('learn.home')}
-          </Link>
-        </section>
+        <NeedsPlayer text={t('needsPlayer.learn')} />
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {REPERTOIRE_COLORS.map((color) => (

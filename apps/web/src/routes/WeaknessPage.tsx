@@ -7,6 +7,8 @@ import { usePlayer } from '../players/usePlayer.js';
 import { Board } from '../components/board/Board.js';
 import { arrow } from '../components/board/shapes.js';
 import { CoachText } from '../components/CoachText.js';
+import { EmptyState } from '../components/EmptyState.js';
+import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { StatusChip } from '../components/StatusChip.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
@@ -50,13 +52,13 @@ export function WeaknessPage() {
         ← {t('weakness.back', { username })}
       </Link>
       {missing ? (
-        <p className={`${card} text-sm lg:max-w-xl`}>{t('weakness.unknown')}</p>
+        <EmptyState text={t('weakness.unknown')} />
       ) : data.isError ? (
         <p role="alert" className="text-sm text-danger">
           {t('weakness.loadFailed')}
         </p>
       ) : data.isPending ? (
-        <p className="text-sm text-muted">{t('player.loading')}</p>
+        <Skeleton label={t('player.loading')} />
       ) : (
         <WeaknessContent
           key={`${username}|${kind}|${key}`}

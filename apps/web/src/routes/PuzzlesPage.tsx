@@ -10,6 +10,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select } from '../components/controls/Select.js';
 import { BoardScreen } from '../components/BoardLayout.js';
+import { EmptyState, NeedsPlayer } from '../components/EmptyState.js';
+import { Skeleton } from '../components/Skeleton.js';
+import { button } from '../components/ui.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SessionSummary } from '../components/PuzzleSession.js';
 import { motifName } from '../i18n/motifs.js';
@@ -111,26 +114,20 @@ export function PuzzlesPage() {
           />
         </>
       ) : (
-        <div className="flex w-full flex-col gap-4">
-          {training}
+        <div className="flex w-full grow flex-col gap-4">
+          {device && training}
           {!device || unauthorized ? (
-            <p>
-              {t('puzzles.noDevice')}{' '}
-              <Link to="/" className="underline">
-                {t('puzzles.start')}
-              </Link>
-            </p>
+            <NeedsPlayer text={t('needsPlayer.puzzles')} />
           ) : puzzle.isPending ? (
-            <p className="text-muted">{t('player.loading')}</p>
+            <Skeleton label={t('player.loading')} cards={2} />
           ) : puzzle.isError ? (
             <p role="alert">{t('puzzles.loadFailed')}</p>
           ) : (
-            <p>
-              {t(focus || theme ? 'puzzles.noneFocus' : 'puzzles.none')}{' '}
-              <Link to="/u/$handle" params={{ handle: device.username }} className="underline">
+            <EmptyState text={t(focus || theme ? 'puzzles.noneFocus' : 'puzzles.none')}>
+              <Link to="/u/$handle" params={{ handle: device.username }} className={button}>
                 {t('puzzles.backToGames')}
               </Link>
-            </p>
+            </EmptyState>
           )}
         </div>
       )}

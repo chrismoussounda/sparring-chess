@@ -20,6 +20,7 @@ import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
 import { BoardLayout } from '../components/BoardLayout.js';
 import { PromotionDialog } from '../components/board/PromotionDialog.js';
+import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { StatusChip } from '../components/StatusChip.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
@@ -53,7 +54,7 @@ function Loading() {
   return (
     <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('endgames.title')} />
-      <p className="text-sm text-muted">{t('endgames.loading')}</p>
+      <Skeleton label={t('endgames.loading')} />
     </main>
   );
 }
@@ -75,9 +76,7 @@ function EndgameList({
       <h1 className="sr-only">{t('endgames.title')}</h1>
       <p className="max-w-prose text-sm text-muted">{t('endgames.intro')}</p>
       {failed && <p className="text-sm text-danger">{t('endgames.failed')}</p>}
-      {signedIn && !view && !failed && (
-        <p className="text-sm text-muted">{t('endgames.loading')}</p>
-      )}
+      {signedIn && !view && !failed && <Skeleton label={t('endgames.loading')} />}
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
         {view && view.own.length > 0 && (
           <div className="lg:order-2">

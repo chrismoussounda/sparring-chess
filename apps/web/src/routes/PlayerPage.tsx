@@ -50,7 +50,7 @@ export function PlayerPage() {
       ) : player.error ? (
         <p role="alert">{t('player.loadFailed')}</p>
       ) : (
-        <p className="text-sm text-muted">{t('player.loading')}</p>
+        <OverviewSkeleton label={t('player.loading')} />
       )}
     </main>
   );
@@ -84,7 +84,7 @@ function PlayerContent({ player }: { player: PlayerView }) {
       <Progress player={player} />
       <nav
         aria-label={t('player.tabs.label')}
-        className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0"
+        className="-mx-4 flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-line px-4 md:mx-0 md:px-0"
       >
         {tabs.map((name) => (
           <Link
@@ -93,8 +93,8 @@ function PlayerContent({ player }: { player: PlayerView }) {
             params={{ handle: player.handle }}
             search={name === 'overview' ? {} : { tab: name }}
             replace
-            aria-current={name === tab ? 'page' : undefined}
-            className="-mb-px shrink-0 border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-muted hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink"
+            activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }}
+            className="shrink-0 border-b-2 border-transparent px-2.5 py-2 text-sm font-semibold md:px-3 text-muted hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink"
           >
             {t(`player.tabs.${name}`)}
           </Link>

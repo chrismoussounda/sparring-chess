@@ -412,6 +412,7 @@
     }
   },
   "onboarding": {
+    "newHere": "Je débute aux échecs",
     "placeholder": "ex. : cavalierfou42",
     "label": "Ton pseudo chess.com",
     "help": "On importe tes parties et on trouve ce qu’il faut travailler.",
@@ -1030,7 +1031,13 @@
       "black": "Noirs"
     }
   },
+  "needsPlayer": {
+    "learn": "Ajoute ton pseudo pour garder tes progrès dans les leçons.",
+    "review": "Ajoute ton pseudo : tes révisions viennent de tes leçons, parties et entraînements.",
+    "puzzles": "Ajoute ton pseudo : tes exercices viennent de tes propres parties."
+  },
   "drill": {
+    "needPlayer": "Ajoute ton pseudo chess.com : tes ouvertures viennent de tes propres parties.",
     "title": "Entraînement aux ouvertures",
     "loading": "Préparation des lignes…",
     "failed": "Impossible de charger l’entraînement.",

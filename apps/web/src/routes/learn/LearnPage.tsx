@@ -1,6 +1,8 @@
 import { lessonById, pickLanguage } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { NeedsPlayer } from '../../components/EmptyState.js';
+import { Skeleton } from '../../components/Skeleton.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { button, card, chip, eyebrow, heading, primaryButton } from '../../components/ui.js';
 import { findLesson } from '../../learn/path.js';
@@ -16,7 +18,7 @@ export function LearnPage() {
   const toReview = useReviewCount();
 
   return (
-    <main className="flex flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
+    <main className="flex grow flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('learn.title')} />
       <h1 className="sr-only">{t('learn.title')}</h1>
       <p className="max-w-prose text-sm text-muted">{t('learn.intro')}</p>
@@ -26,18 +28,13 @@ export function LearnPage() {
         </Link>
       )}
       {!handle ? (
-        <section className={card}>
-          <p className="text-sm text-muted">{t('learn.noPlayer')}</p>
-          <Link to="/" className={`${primaryButton} self-start`}>
-            {t('learn.home')}
-          </Link>
-        </section>
+        <NeedsPlayer text={t('needsPlayer.learn')} />
       ) : failed ? (
         <p role="alert" className="text-sm text-danger">
           {t('learn.loadFailed')}
         </p>
       ) : !view ? (
-        <p className="text-sm text-muted">{t('learn.loading')}</p>
+        <Skeleton label={t('learn.loading')} />
       ) : (
         <>
           <div className="grid gap-5 lg:grid-cols-2">

@@ -14,6 +14,8 @@ import { BarButton } from '../components/ActionBar.js';
 import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
 import { BoardLayout } from '../components/BoardLayout.js';
+import { NeedsPlayer } from '../components/EmptyState.js';
+import { BoardSkeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
@@ -41,14 +43,9 @@ export function DrillPage() {
   const { color, mode } = useSearch({ from: '/openings/drill' });
   if (!device) {
     return (
-      <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
+      <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         <PageHeader title={t('drill.title')} />
-        <section className={`${card} md:max-w-lg`}>
-          <p className="text-sm">{t('repertoire.needPlayer')}</p>
-          <Link to="/" className={`${primaryButton} text-center`}>
-            {t('repertoire.home')}
-          </Link>
-        </section>
+        <NeedsPlayer text={t('drill.needPlayer')} />
       </main>
     );
   }
@@ -82,7 +79,7 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
     return (
       <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         {header}
-        <p className="text-sm text-muted">{t('drill.loading')}</p>
+        <BoardSkeleton label={t('drill.loading')} />
       </main>
     );
   }
