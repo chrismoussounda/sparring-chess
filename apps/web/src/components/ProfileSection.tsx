@@ -25,10 +25,11 @@ export function ProfileSection({
   const { results, perGame, mistakesByPhase } = profile;
   const totalPhase = PHASES.reduce((sum, phase) => sum + mistakesByPhase[phase], 0);
   const noTrend = profile.weaknesses.every((weakness) => !weakness.trend);
-  const oneDecimal = new Intl.NumberFormat(i18n.language, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
+  const oneDecimal = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
+  const perGameText = (key: string, value: number) => {
+    const count = Math.round(value * 10) / 10;
+    return t(key, { count, value: oneDecimal.format(count) });
+  };
   const openings = [...profile.openings].sort((a, b) => b.games - a.games).slice(0, OPENINGS_SHOWN);
 
   return (
@@ -43,8 +44,8 @@ export function ProfileSection({
       </p>
       <p className="text-sm text-muted">
         {t('profile.perGame', {
-          mistakes: oneDecimal.format(perGame.mistakes),
-          blunders: oneDecimal.format(perGame.blunders),
+          mistakes: perGameText('profile.perGameMistakes', perGame.mistakes),
+          blunders: perGameText('profile.perGameBlunders', perGame.blunders),
         })}
       </p>
       {profile.notes && profile.notes.won + profile.notes.lost > 0 && (

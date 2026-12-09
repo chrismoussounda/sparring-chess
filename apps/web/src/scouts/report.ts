@@ -42,12 +42,17 @@ export function scoutItemText(
       );
     case 'loses-in':
       return t(`scout.items.losesIn.${item.phase}`, { ...base, share: percent(item.share) });
-    case 'blunders':
+    case 'blunders': {
+      const perGame = Math.round(item.perGame * 10) / 10;
       return t('scout.items.blunders', {
         ...base,
-        perGame: new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(item.perGame),
+        perGame: t('profile.perGameBlunders', {
+          count: perGame,
+          value: new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(perGame),
+        }),
         count: item.games,
       });
+    }
     case 'clock':
       return t('scout.items.clock', {
         ...base,
