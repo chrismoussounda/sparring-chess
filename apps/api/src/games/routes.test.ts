@@ -1107,6 +1107,18 @@ describe('lichess puzzles', () => {
     expect(await next('?theme=nope')).toBe(400);
   });
 
+  it('awards the puzzle rating badges once the rating is settled', async () => {
+    const { attempt, lichess, bob } = await withLichess(SCHOLAR_MATE);
+    lichess.ratings.set(bob.id, { rating: 790, deviation: 80, volatility: 0.06, games: 30 });
+
+    const solved = (await attempt('Mate1', { success: true, timeMs: 3000 })).json();
+    expect(solved.rating.after).toBeGreaterThanOrEqual(800);
+    expect(solved.badges).toEqual([
+      { key: 'puzzle:600', earnedAt: NOW.toISOString() },
+      { key: 'puzzle:800', earnedAt: NOW.toISOString() },
+    ]);
+  });
+
   it('serves due reviews first, then alternates new lichess puzzles with the own', async () => {
     const { next, attempt, row, lichess, bob } = await withLichess(SCHOLAR_MATE);
 
@@ -1147,15 +1159,8 @@ describe('lichess puzzles', () => {
     expect(first.rating.before).toBe(1500);
     expect(first.rating.after).toBeGreaterThan(1500);
     expect(lichess.ratings.get(bob.id)).toMatchObject({ games: 1 });
-    expect(first.badges.map((b: { key: string }) => b.key)).toEqual([
-      'puzzle:600',
-      'puzzle:800',
-      'puzzle:1000',
-      'puzzle:1200',
-      'puzzle:1400',
-      'puzzle:1600',
-    ]);
-    expect(first.badges[0]).toEqual({ key: 'puzzle:600', earnedAt: NOW.toISOString() });
+    // A new rating is provisional: no badge yet.
+    expect(first.badges).toEqual([]);
 
     const again = (await attempt('Mate1', { success: false, timeMs: 3000 })).json();
     expect(again.rating).toEqual({ before: first.rating.after, after: first.rating.after });

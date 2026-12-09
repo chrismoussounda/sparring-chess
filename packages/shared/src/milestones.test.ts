@@ -12,9 +12,10 @@ describe('milestones', () => {
     expect(gameMilestones({ won: false, reason: 'checkmate', engineRating: 500 })).toEqual([]);
   });
 
-  it('lists every puzzle rating threshold reached', () => {
-    expect(puzzleMilestones(599)).toEqual([]);
-    expect(puzzleMilestones(812)).toEqual(['puzzle:600', 'puzzle:800']);
+  it('lists every puzzle rating threshold reached once the rating is settled', () => {
+    expect(puzzleMilestones({ rating: 599, deviation: 60 })).toEqual([]);
+    expect(puzzleMilestones({ rating: 812, deviation: 110 })).toEqual(['puzzle:600', 'puzzle:800']);
+    expect(puzzleMilestones({ rating: 812, deviation: 111 })).toEqual([]);
   });
 
   it('reads a badge key back', () => {

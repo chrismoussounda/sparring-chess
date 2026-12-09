@@ -662,7 +662,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
           );
     await lichess!.recordAttempt(playerId, id, { ...attempt, ...next, rating });
     await jobs.skills?.(playerId);
-    const badges = first ? await award(playerId, puzzleMilestones(rating.rating)) : [];
+    const badges = first ? await award(playerId, puzzleMilestones(rating)) : [];
     return {
       status: next.status,
       timesFixed: next.timesFixed,

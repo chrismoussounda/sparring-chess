@@ -1,3 +1,4 @@
+import type { PuzzleRating } from './lichessPuzzles.js';
 import type { SkillKey } from './skills.js';
 
 export const FIRST_MATE_BADGE = 'first-mate';
@@ -6,6 +7,8 @@ export const PUZZLE_MILESTONES = [
   600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400,
 ] as const;
 const WIN_STEP = 100;
+// Lichess shows a rating as provisional above this deviation; it takes about ten rated puzzles.
+export const SETTLED_PUZZLE_DEVIATION = 110;
 
 export interface EndedGameFacts {
   won: boolean;
@@ -25,8 +28,13 @@ export function gameMilestones(game: EndedGameFacts): string[] {
   ];
 }
 
-export const puzzleMilestones = (rating: number): string[] =>
-  PUZZLE_MILESTONES.filter((t) => rating >= t).map((t) => `puzzle:${t}`);
+export const puzzleMilestones = ({
+  rating,
+  deviation,
+}: Pick<PuzzleRating, 'rating' | 'deviation'>): string[] =>
+  deviation > SETTLED_PUZZLE_DEVIATION
+    ? []
+    : PUZZLE_MILESTONES.filter((t) => rating >= t).map((t) => `puzzle:${t}`);
 
 export type BadgeParts =
   | { kind: 'skill'; skill: SkillKey }
