@@ -1,4 +1,4 @@
-import { and, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, mistakeContexts, mistakes, revengeEncounters } from '../schema/games.js';
 
@@ -100,16 +100,25 @@ export function revengeRepo(db: Db): RevengeRepo {
   // A puzzle marked skip means the game move was as good as the best: nothing to take revenge on.
   const worthIt = sql`coalesce((${mistakes.puzzle} ->> 'skip')::boolean, false) = false`;
 
+  const open = (playerId: string) =>
+    and(eq(mistakes.playerId, playerId), ne(mistakeContexts.status, 'fixed'), worthIt);
+  const dueFirst = [sql`${mistakeContexts.nextDueAt} asc nulls first`, desc(games.playedAt)];
+
   return {
-    candidates: (playerId, limit) =>
-      targets()
-        .where(and(eq(mistakes.playerId, playerId), ne(mistakeContexts.status, 'fixed'), worthIt))
-        .orderBy(
-          sql`${mistakeContexts.nextDueAt} asc nulls first`,
-          desc(mistakeContexts.timesSeen),
-          desc(games.playedAt),
-        )
-        .limit(limit),
+    // One mistake per kind: mistakes of a kind share their count, so a list of them repeats it.
+    candidates: (playerId, limit) => {
+      const firstOfKind = db
+        .selectDistinctOn([mistakeContexts.familyId], { id: mistakes.id })
+        .from(mistakes)
+        .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
+        .innerJoin(games, eq(games.id, mistakes.gameId))
+        .where(open(playerId))
+        .orderBy(mistakeContexts.familyId, ...dueFirst);
+      return targets()
+        .where(inArray(mistakes.id, firstOfKind))
+        .orderBy(dueFirst[0]!, desc(mistakeContexts.timesSeen), dueFirst[1]!)
+        .limit(limit);
+    },
     target: async (playerId, mistakeId) => {
       const [row] = await targets().where(
         and(eq(mistakes.playerId, playerId), eq(mistakes.id, mistakeId)),
