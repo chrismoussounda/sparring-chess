@@ -25,6 +25,7 @@ import type {
   GameDetail,
   GameListItem,
   GameSummaryResponse,
+  MoveCommentsResponse,
   ThreeThingsResponse,
   ProfileResponse,
   PuzzleSessionView,
@@ -47,6 +48,8 @@ function memoryGameRepo() {
   const summaries: (SummaryRow & { playerId: string; gameId: string; lang: string })[] = [];
   const threes: (ThreeRow & { gameId: string; lang: string })[] = [];
   const reasons: (MoveReasonRow & { gameId: string })[] = [];
+  const comments: { playerId: string; gameId: string; ply: number; lang: string; text: string }[] =
+    [];
   const listRow = (row: (typeof rows)[0]): GameListRow => ({
     ...row,
     mistakeCount: row.mistakes.length,
@@ -115,6 +118,7 @@ function memoryGameRepo() {
           analysisStatus: 'pending',
           whiteAccuracy: null,
           blackAccuracy: null,
+          firstOnline: false,
           analyses: [],
           mistakes: [],
         });
@@ -200,6 +204,14 @@ function memoryGameRepo() {
     async summariesSince(playerId, since) {
       return summaries.filter((s) => s.playerId === playerId && s.createdAt >= since).length;
     },
+    async comments(gameId, lang) {
+      return comments
+        .filter((c) => c.gameId === gameId && c.lang === lang)
+        .map(({ ply, text }) => ({ ply, text }));
+    },
+    async saveComment(playerId, gameId, ply, lang, text) {
+      comments.push({ playerId, gameId, ply, lang, text });
+    },
     async appGame(playerId, sessionId) {
       const row = rows.find(
         (g) => g.playerId === playerId && g.source === 'app' && g.externalId === sessionId,
@@ -228,7 +240,7 @@ function memoryGameRepo() {
       return reasons.filter((r) => r.gameId === gameId).map(({ gameId: _, ...r }) => r);
     },
   };
-  return { repo, rows, attempts, profiles, summaries, threes, reasons };
+  return { repo, rows, attempts, profiles, summaries, threes, reasons, comments };
 }
 
 type MemoryMistake = MistakeRow & { nextDueAt?: Date };
@@ -1480,41 +1492,105 @@ describe('GET /games/:id/three', () => {
   });
 });
 
-describe('POST /games/:id/moves/:ply/comment', () => {
-  const NF6 = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
-  const row = (ply: number, fen: string, moveUci: string, multipv: object[]) => ({
-    ply,
-    fen,
-    moveUci,
-    evalCp: 0,
-    mate: null,
-    bestMove: null,
-    pv: [],
-    multipv,
-    classification: 'best',
-    winBefore: 50,
-    winAfter: 50,
-    depth: 18,
-    clockMs: null,
-    note: null,
-    explanation: null,
-    human: null,
+const NF6 = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
+const analysisRow = (ply: number, fen: string, moveUci: string, multipv: object[]) => ({
+  ply,
+  fen,
+  moveUci,
+  evalCp: 0,
+  mate: null,
+  bestMove: null,
+  pv: [],
+  multipv,
+  classification: 'best',
+  winBefore: 50,
+  winAfter: 50,
+  depth: 18,
+  clockMs: null,
+  note: null,
+  explanation: null,
+  human: null,
+});
+
+const scholarAnalyses = (gameId: string) => [
+  { gameId, ...analysisRow(6, NF6, 'g8f6', [{ moves: ['d8e7', 'h5e5'], score: { cp: 0 } }]) },
+  {
+    gameId,
+    ...analysisRow(
+      7,
+      'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
+      'h5f7',
+      [{ moves: ['h5f7'], score: { mate: 1 } }],
+    ),
+  },
+];
+
+describe('POST /games/:id/comments', () => {
+  async function firstOnline(model: CoachModel | null, withCoach = true) {
+    const ctx = await analysedGame(model, withCoach);
+    ctx.game.analyses = scholarAnalyses(ctx.game.id);
+    // A quiet reply that keeps White better: no template fits, so the model is asked.
+    ctx.game.analyses[1]!.multipv = [{ moves: ['d2d3'], score: { cp: 250 } }];
+    ctx.game.firstOnline = true;
+    const comments = (payload: object = { lang: 'en' }, token = 'bob-token', id = ctx.game.id) =>
+      ctx.app.inject({
+        method: 'POST',
+        url: `/games/${id}/comments`,
+        headers: auth(token),
+        payload,
+      });
+    return { ...ctx, comments };
+  }
+
+  it("comments each of the player's mistakes once and serves the stored comment", async () => {
+    const { model, prompts, systems } = fakeModel(['Nf6 lets the queen take on f7.']);
+    const { comments, games } = await firstOnline(model);
+    const first = (await comments({ lang: 'en', simple: true })).json<MoveCommentsResponse>();
+    expect(first.limited).toBe(false);
+    expect(first.comments).toEqual([
+      { ply: 6, text: 'Nf6 lets the queen take on f7.', source: 'coach' },
+    ]);
+    expect(systems[0]).toContain('The player is a beginner');
+    expect(games.comments).toHaveLength(1);
+
+    expect((await comments({ lang: 'en' })).json<MoveCommentsResponse>()).toEqual(first);
+    expect(prompts).toHaveLength(1);
+    expect(games.comments).toHaveLength(1);
   });
 
+  it('gives facts for now, unsaved, when the coach writes nothing', async () => {
+    const refusing = await firstOnline(fakeModel(['No.', 'No.'], true).model);
+    const refused = (await refusing.comments()).json<MoveCommentsResponse>();
+    expect(refused.comments.map((c) => c.ply)).toEqual([6]);
+    expect(refused.comments[0]!.source).toBe('facts');
+    expect(refused.comments[0]!.text.length).toBeGreaterThan(0);
+    expect(refused.limited).toBe(true);
+    expect(refusing.games.comments).toHaveLength(0);
+
+    const noCoach = await firstOnline(null, false);
+    expect((await noCoach.comments()).json<MoveCommentsResponse>()).toMatchObject({
+      comments: [{ ply: 6, source: 'facts' }],
+      limited: false,
+    });
+  });
+
+  it('answers only the owner of an analysed first online game', async () => {
+    const { comments, game } = await firstOnline(null);
+    expect((await comments({ lang: 'en' }, 'nobody')).statusCode).toBe(401);
+    expect((await comments({ lang: 'en' }, 'eve-token')).statusCode).toBe(404);
+    expect((await comments({ lang: 'de' })).statusCode).toBe(400);
+    game.analysisStatus = 'running';
+    expect((await comments()).statusCode).toBe(409);
+    game.analysisStatus = 'done';
+    game.firstOnline = false;
+    expect((await comments()).statusCode).toBe(404);
+  });
+});
+
+describe('POST /games/:id/moves/:ply/comment', () => {
   async function commented(model: CoachModel | null, withCoach = true) {
     const ctx = await analysedGame(model, withCoach);
-    ctx.game.analyses = [
-      {
-        gameId: ctx.game.id,
-        ...row(6, NF6, 'g8f6', [{ moves: ['d8e7', 'h5e5'], score: { cp: 0 } }]),
-      },
-      {
-        gameId: ctx.game.id,
-        ...row(7, 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', 'h5f7', [
-          { moves: ['h5f7'], score: { mate: 1 } },
-        ]),
-      },
-    ];
+    ctx.game.analyses = scholarAnalyses(ctx.game.id);
     const comment = (ply: number, token = 'bob-token', simple?: boolean) =>
       ctx.app.inject({
         method: 'POST',

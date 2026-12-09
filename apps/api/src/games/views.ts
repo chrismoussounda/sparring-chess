@@ -56,6 +56,7 @@ function gameView(game: GameColumns) {
     openingName: game.openingName,
     analysisStatus: game.analysisStatus,
     accuracy: { white: game.whiteAccuracy, black: game.blackAccuracy },
+    firstOnline: game.firstOnline,
   };
 }
 
