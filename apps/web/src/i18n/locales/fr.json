@@ -24,8 +24,8 @@
         "body": "Interroge-le sur n’importe quelle position, en français ou en anglais, à l’écrit ou à la voix : la réponse s’appuie sur les variantes du moteur, avec des mots simples."
       },
       "train": {
-        "title": "Ouvertures, puzzles, finales",
-        "body": "Révise ton propre répertoire, rejoue tes erreurs en puzzles et travaille les finales que tu perds."
+        "title": "Ouvertures, exercices, finales",
+        "body": "Révise ton propre répertoire, rejoue tes erreurs en exercices et travaille les finales que tu perds."
       },
       "play": {
         "title": "Un adversaire à ton niveau",
@@ -510,8 +510,8 @@
     "bishopEndgame": "Finale de fous",
     "knightEndgame": "Finale de cavaliers",
     "queenRookEndgame": "Finale dame et tour",
-    "kingsideAttack": "Attaque à l’aile roi",
-    "queensideAttack": "Attaque à l’aile dame",
+    "kingsideAttack": "Attaque sur l’aile roi",
+    "queensideAttack": "Attaque sur l’aile dame",
     "zugzwang": "Zugzwang",
     "discoveredCheck": "Échec à la découverte",
     "epauletteMate": "Mat de l’épaulette",
@@ -559,8 +559,8 @@
     "promotion": "une promotion",
     "underPromotion": "une sous-promotion",
     "capturingDefender": "l’élimination d’un défenseur",
-    "kingsideAttack": "une attaque à l’aile roi",
-    "queensideAttack": "une attaque à l’aile dame"
+    "kingsideAttack": "une attaque sur l’aile roi",
+    "queensideAttack": "une attaque sur l’aile dame"
   },
   "explain": {
     "withLine": "{{text}} : {{line}}.",
@@ -943,7 +943,7 @@
     "replaceQuestion": "Ton répertoire joue {{moves}} ici. Le remplacer par cette ligne ?",
     "replace": "Remplacer",
     "cancel": "Annuler",
-    "here": "Préparé ici",
+    "here": "Ta préparation",
     "none": "Rien de préparé ici pour l’instant : joue un coup sur l’échiquier ou choisis-en un dans l’explorateur.",
     "yours": "ton coup",
     "theirs": "son coup",
@@ -1844,10 +1844,10 @@
   },
   "account": {
     "title": "Compte",
-    "intro": "Un compte met tes joueurs et ton entraînement à l’abri, et les retrouve sur chaque appareil où tu te connectes.",
+    "intro": "Un compte met tes profils et ton entraînement à l’abri, et les retrouve sur chaque appareil où tu te connectes.",
     "signIn": "Se connecter",
     "signUp": "Créer un compte",
-    "signInSubmit": "Me connecter",
+    "signInSubmit": "Se connecter",
     "signUpSubmit": "Créer mon compte",
     "email": "E-mail",
     "password": "Mot de passe",
@@ -1875,8 +1875,8 @@
     "notVerified": "Non vérifié",
     "resend": "Renvoyer le lien de vérification",
     "resent": "C’est envoyé. Regarde ta boîte mail.",
-    "players": "Tes joueurs",
-    "noPlayers": "Aucun joueur pour l’instant.",
+    "players": "Tes profils",
+    "noPlayers": "Aucun profil pour l’instant.",
     "release": "Libérer",
     "releaseLabel": "Libérer {{username}}",
     "releaseConfirm": "Libérer {{username}} de ton compte ?",
@@ -1885,7 +1885,7 @@
     "lichessUse": "Importer mes parties Lichess",
     "signOut": "Se déconnecter",
     "delete": "Supprimer mon compte",
-    "deleteConfirm": "Supprimer ton compte ? Tes identifiants disparaissent ; tes joueurs chess.com restent, gérés par les appareils qui les ont créés.",
+    "deleteConfirm": "Supprimer ton compte ? Tes identifiants disparaissent ; tes profils chess.com restent, gérés par les appareils qui les ont créés.",
     "home": "Retour à l’accueil",
     "open": "Aller à mon compte",
     "verifyTitle": "Vérification de l’e-mail",
@@ -1991,7 +1991,7 @@
     "intro": "Sparring est un projet personnel open source, en ligne comme démo. Il ne garde que ce qu’il faut pour t’entraîner, ne vend rien et n’affiche aucune publicité.",
     "stored": {
       "title": "Ce que Sparring garde",
-      "body": "Le pseudo chess.com ou Lichess que tu saisis, les parties publiques importées, leur analyse, et tes puzzles, exercices, objectifs et plan d’entraînement. Avec un compte : ton e-mail, une empreinte de ton mot de passe (jamais le mot de passe lui-même), le compte Google ou Lichess que tu associes, et ta propre clé Anthropic si tu en ajoutes une, chiffrée."
+      "body": "Le pseudo chess.com ou Lichess que tu saisis, les parties publiques importées, leur analyse, et tes exercices, révisions, objectifs et plan d’entraînement. Avec un compte : ton e-mail, une empreinte de ton mot de passe (jamais le mot de passe lui-même), le compte Google ou Lichess que tu associes, et ta propre clé Anthropic si tu en ajoutes une, chiffrée."
     },
     "browser": {
       "title": "Dans ton navigateur",
@@ -2003,7 +2003,7 @@
     },
     "delete": {
       "title": "Supprimer tes données",
-      "body": "Cela retire de Sparring les parties importées du joueur, leurs analyses, ses puzzles, exercices, objectifs et son plan. Tes comptes chess.com et Lichess ne sont pas touchés.",
+      "body": "Cela retire de Sparring les parties importées du joueur, leurs analyses, ses exercices, révisions, objectifs et son plan. Tes comptes chess.com et Lichess ne sont pas touchés.",
       "button": "Supprimer les données de {{username}}",
       "confirm": "Supprimer de Sparring toutes les données de {{username}} ? C’est définitif.",
       "none": "Aucun joueur sur cet appareil : il n’y a rien à toi à supprimer ici.",
@@ -2011,7 +2011,7 @@
       "accountLink": "aller à ton compte"
     },
     "questions": "Une question sur tes données ?",
-    "issues": "Ouvre une issue sur GitHub.",
+    "issues": "Ouvre un ticket sur GitHub.",
     "link": "Confidentialité"
   },
   "nav": {
@@ -2432,7 +2432,7 @@
     "clean": "Aucune erreur qui mérite une leçon dans cette partie. Bien joué !",
     "limited": "Les résumés du coach du jour sont épuisés : ces phrases viennent du moteur.",
     "lesson": "Leçon : {{title}}",
-    "puzzles": "Puzzles : {{theme}}",
+    "puzzles": "Exercices : {{theme}}",
     "move": "Voir le coup",
     "review": "Revue complète"
   },
