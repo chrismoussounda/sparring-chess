@@ -1,5 +1,8 @@
 import type { z } from 'zod';
+import { ADAPTIVE_START, ADAPTIVE_STEP } from './adaptive.js';
 import { goalInputSchema } from './goals.schema.js';
+import type { PuzzleTheme } from './lichessPuzzles.js';
+import { MAX_RATING } from './play/strength.js';
 import type { PlayerProfile } from './profile.js';
 
 export const GOAL_KINDS = [
@@ -8,6 +11,10 @@ export const GOAL_KINDS = [
   'puzzles-week',
   'accuracy',
   'fix-mistakes',
+  'games-played',
+  'theme-puzzles',
+  'lessons-passed',
+  'adaptive-level',
 ] as const;
 export type GoalKind = (typeof GOAL_KINDS)[number];
 
@@ -26,6 +33,7 @@ export interface GoalParams {
   /** The rating source, so chess.com and Lichess numbers are not mixed. */
   source?: string;
   start?: number | null;
+  theme?: PuzzleTheme;
 }
 
 export interface GoalMetrics {
@@ -35,6 +43,11 @@ export interface GoalMetrics {
   /** Newest first, since the goal was set. */
   accuracies: number[];
   fixed: number;
+  gamesPlayed: number;
+  themePuzzles: number;
+  lessonsPassed: number;
+  /** The "grows with me" engine's rating; null before the player has one. */
+  adaptiveRating: number | null;
 }
 
 export function goalProgress(
@@ -63,6 +76,18 @@ export function goalProgress(
     case 'fix-mistakes':
       current = Math.max(0, metrics.fixed - (goal.params.start ?? 0));
       break;
+    case 'games-played':
+      current = metrics.gamesPlayed;
+      break;
+    case 'theme-puzzles':
+      current = metrics.themePuzzles;
+      break;
+    case 'lessons-passed':
+      current = metrics.lessonsPassed;
+      break;
+    case 'adaptive-level':
+      current = metrics.adaptiveRating;
+      break;
   }
   return { current, done: current !== null && current >= goal.target };
 }
@@ -72,13 +97,37 @@ export interface SuggestionContext {
   puzzlesLastWeek: number;
   openFamilies: number;
   active: readonly GoalKind[];
+  /** Set for a player on the new-player path: their first goals come before the usual ones. */
+  newPlayer?: { adaptiveRating: number | null; theme: PuzzleTheme };
+}
+
+export const EARLY_GOAL_TARGETS = { lessons: 3, games: 5, themePuzzles: 10, levelSteps: 2 };
+
+function earlyGoals(newPlayer: NonNullable<SuggestionContext['newPlayer']>): GoalInput[] {
+  const rating = newPlayer.adaptiveRating ?? ADAPTIVE_START;
+  const out: GoalInput[] = [
+    { kind: 'lessons-passed', target: EARLY_GOAL_TARGETS.lessons },
+    { kind: 'games-played', target: EARLY_GOAL_TARGETS.games },
+  ];
+  if (rating < MAX_RATING) {
+    out.push({
+      kind: 'adaptive-level',
+      target: Math.min(MAX_RATING, rating + EARLY_GOAL_TARGETS.levelSteps * ADAPTIVE_STEP),
+    });
+  }
+  out.push({
+    kind: 'theme-puzzles',
+    theme: newPlayer.theme,
+    target: EARLY_GOAL_TARGETS.themePuzzles,
+  });
+  return out;
 }
 
 const roundUp = (n: number, step: number) => Math.ceil(n / step) * step;
 
 /** A next step for each kind the player has no goal for, from their profile. */
 export function suggestGoals(profile: PlayerProfile | null, ctx: SuggestionContext): GoalInput[] {
-  const out: GoalInput[] = [];
+  const out: GoalInput[] = ctx.newPlayer ? earlyGoals(ctx.newPlayer) : [];
   const main = [...(profile?.timeClasses ?? [])]
     .filter((c) => c.timeClass !== 'daily' && ctx.ratings[c.timeClass] !== undefined)
     .sort((a, b) => b.games - a.games)[0];
@@ -111,6 +160,7 @@ export interface GoalView {
   kind: GoalKind;
   target: number;
   timeClass: string | null;
+  theme: PuzzleTheme | null;
   start: number | null;
   current: number | null;
   createdAt: string;
