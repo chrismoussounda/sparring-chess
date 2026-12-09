@@ -26,7 +26,7 @@ export function WeaknessPage() {
   const { t } = useTranslation();
   const { handle: username, kind } = useParams({ from: '/u/$handle/weaknesses/$kind' });
   const { key } = useSearch({ from: '/u/$handle/weaknesses/$kind' });
-  const valid = isWeaknessKind(kind);
+  const valid = isWeaknessKind(kind) && (kind === 'time-trouble' || key !== '');
   const name = usePlayer(username).data?.displayName ?? username;
   const data = useQuery({
     queryKey: ['weakness', username, kind, key],
