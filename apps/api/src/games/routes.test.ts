@@ -535,6 +535,19 @@ describe('POST /games/offline', () => {
     expect(estimates.get(bob.id)).toMatchObject({ games: 1 });
   });
 
+  it('keeps a game from another start out of the estimate and the win badges', async () => {
+    const { app, bob, awarded, estimates } = await setup();
+    const res = await send(app, {
+      ...offline,
+      startFen: '6k1/p4ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1',
+      moves: ['h2h3', 'a7a6', 'd1d8'],
+      setupPlies: 0,
+    });
+    expect(res.json()).toEqual({ added: true });
+    expect(estimates.get(bob.id)).toBeUndefined();
+    expect(awarded).toEqual([`${bob.id}|first-mate`]);
+  });
+
   it('replaces the same game the server stored when the device lost it partway', async () => {
     const { app, games, analysed, bob } = await setup();
     const cut = {

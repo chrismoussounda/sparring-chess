@@ -44,6 +44,7 @@ import {
   puzzleSessionQuerySchema,
   schedulePuzzle,
   splitPgn,
+  START_FEN,
   summaryRequestSchema,
   threeLink,
   commentRequestSchema,
@@ -259,8 +260,10 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     const added =
       plies >= MIN_STORED_PLIES ? await games.replaceGame(gameRow(player.id, record)) : false;
     if (added) await jobs.analyse(player.id);
+    // A game set up from another position says little about the player's strength.
+    const measured = game.startFen === START_FEN;
     // `added` is false for a game sent again after a lost response: it is already counted.
-    if (added && deps.estimate) {
+    if (added && measured && deps.estimate) {
       await recordPlayedGame(
         deps.estimate,
         player.id,
@@ -274,7 +277,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
         gameMilestones({
           won: playerResult(game.over, game.color) === 'win',
           reason: game.over.reason,
-          engineRating: game.rating,
+          engineRating: measured ? game.rating : null,
         }),
       );
     }
