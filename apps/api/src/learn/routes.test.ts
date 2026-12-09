@@ -18,7 +18,7 @@ import {
 } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import Fastify from 'fastify';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { learnRoutes } from './routes.js';
 
@@ -34,6 +34,9 @@ function memoryLessons(): LessonRepo & { positionRows: Map<string, LessonPositio
       if (syncs.has(id)) return false;
       syncs.add(id);
       return true;
+    },
+    async releaseSync(_, id) {
+      syncs.delete(id);
     },
     progress: async () => [...progress.values()],
     positions: async (_, lessonId) =>
@@ -98,7 +101,7 @@ async function setup(placement: PlacementRow | null = null) {
     });
   const sync = (payload: object, headers: Record<string, string> = auth) =>
     app.inject({ method: 'POST', url: '/learn/sync', headers, payload });
-  return { app, repo, scores, view, attempt, sync, rebuilt, queue, playerId: ana!.id };
+  return { app, repo, vision, scores, view, attempt, sync, rebuilt, queue, playerId: ana!.id };
 }
 
 function answers(id: string, wrong = 0): LessonAnswer[] {
@@ -246,6 +249,30 @@ describe('learn routes', () => {
     };
     expect((await sync(queue)).json<LearnSyncResult>()).toEqual({ lessons: 1, vision: 1 });
     expect((await sync(queue)).json<LearnSyncResult>()).toEqual({ lessons: 0, vision: 0 });
+    expect(scores).toHaveLength(1);
+    expect((await view()).units[0]!.lessons[0]).toMatchObject({ status: 'passed' });
+  });
+
+  it('takes a resent run whose recording failed', async () => {
+    const { repo, vision, sync, scores, view } = await setup();
+    const at = '2026-12-05T09:00:00Z';
+    const queue = {
+      lessons: [
+        {
+          id: 'rook-and-bishop',
+          answers: answers('rook-and-bishop'),
+          ms: 20_000,
+          at,
+          syncId: SYNC_IDS[0],
+        },
+      ],
+      vision: [{ game: 'find-square', score: 14, ms: 30_000, at, syncId: SYNC_IDS[1] }],
+    };
+    vi.spyOn(repo, 'record').mockRejectedValueOnce(new Error('database down'));
+    expect((await sync(queue)).statusCode).toBe(500);
+    vi.spyOn(vision, 'record').mockRejectedValueOnce(new Error('database down'));
+    expect((await sync(queue)).statusCode).toBe(500);
+    expect((await sync(queue)).json<LearnSyncResult>()).toEqual({ lessons: 0, vision: 1 });
     expect(scores).toHaveLength(1);
     expect((await view()).units[0]!.lessons[0]).toMatchObject({ status: 'passed' });
   });

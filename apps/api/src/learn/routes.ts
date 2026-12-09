@@ -129,22 +129,28 @@ export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
     const result: LearnSyncResult = { lessons: 0, vision: 0 };
     const { lessons, vision: plays } = input.data;
     // Taken before it is recorded, so two syncs of the same queue cannot both record a run.
-    const fresh = async (syncId: string | undefined) =>
-      !syncId || (await repo.claimSync(playerId, syncId));
+    const once = async (syncId: string | undefined, save: () => Promise<unknown>) => {
+      if (syncId && !(await repo.claimSync(playerId, syncId))) return false;
+      try {
+        await save();
+      } catch (err) {
+        if (syncId) await repo.releaseSync(playerId, syncId);
+        throw err;
+      }
+      return true;
+    };
     for (const run of lessons) {
       const lesson = lessonById(run.id);
       const score = lesson ? scoreLesson(lesson, run.answers) : null;
       if (!lesson || !score) continue;
       if ((await statuses(playerId)).get(lesson.id) === 'locked') continue;
-      if (!(await fresh(run.syncId))) continue;
-      await record(playerId, lesson, score, when(run.at));
-      result.lessons++;
+      const save = () => record(playerId, lesson, score, when(run.at));
+      if (await once(run.syncId, save)) result.lessons++;
     }
     for (const play of plays) {
       if (!plausibleVisionScore(play.game, play.score)) continue;
-      if (!(await fresh(play.syncId))) continue;
-      await vision.record(playerId, play.game, play.score);
-      result.vision++;
+      const save = () => vision.record(playerId, play.game, play.score);
+      if (await once(play.syncId, save)) result.vision++;
     }
     return result;
   });

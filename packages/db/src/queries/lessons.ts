@@ -35,6 +35,7 @@ export interface LessonRepo {
   record(playerId: string, lessonId: string, run: LessonRun): Promise<LessonProgressRow>;
   /** Takes an offline run for recording; false when it was already taken. */
   claimSync(playerId: string, syncId: string): Promise<boolean>;
+  releaseSync(playerId: string, syncId: string): Promise<void>;
 }
 
 export function lessonRepo(db: Db): LessonRepo {
@@ -95,6 +96,11 @@ export function lessonRepo(db: Db): LessonRepo {
         .onConflictDoNothing()
         .returning({ syncId: learnSyncs.syncId });
       return taken.length > 0;
+    },
+    async releaseSync(playerId, syncId) {
+      await db
+        .delete(learnSyncs)
+        .where(and(eq(learnSyncs.playerId, playerId), eq(learnSyncs.syncId, syncId)));
     },
   };
 }
