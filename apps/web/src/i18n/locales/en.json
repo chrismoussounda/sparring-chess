@@ -1570,6 +1570,12 @@
       "puzzle": "Puzzles {{rating}}",
       "new": "New badge: {{name}}"
     },
+    "estimate": {
+      "label": "Estimated rating",
+      "value": "about {{rating}}",
+      "note": "From your games against Sparring. It gets sharper with each game.",
+      "none": "Play a game against Sparring to get an estimated rating."
+    },
     "open": "See your progress",
     "games": "Your games",
     "gameCount_one": "{{count}} game",

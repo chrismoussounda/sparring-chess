@@ -1570,6 +1570,12 @@
       "puzzle": "Exercices {{rating}}",
       "new": "Nouveau badge : {{name}}"
     },
+    "estimate": {
+      "label": "Classement estimé",
+      "value": "environ {{rating}}",
+      "note": "D’après tes parties contre Sparring. Il se précise à chaque partie.",
+      "none": "Joue une partie contre Sparring pour obtenir un classement estimé."
+    },
     "open": "Voir ta progression",
     "games": "Tes parties",
     "gameCount_one": "{{count}} partie",

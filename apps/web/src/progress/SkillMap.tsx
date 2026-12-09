@@ -1,4 +1,11 @@
-import { SKILL_GROUPS, type BadgeView, type SkillLevel, type SkillView } from '@sparring/shared';
+import {
+  shownEstimate,
+  SKILL_GROUPS,
+  type BadgeView,
+  type PlayEstimate,
+  type SkillLevel,
+  type SkillView,
+} from '@sparring/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { card, heading } from '../components/ui.js';
@@ -52,6 +59,22 @@ function SkillRow({ skill }: { skill: SkillView }) {
   );
 }
 
+function Estimate({ estimate }: { estimate: PlayEstimate | null }) {
+  const { t } = useTranslation();
+  if (!estimate) return <p className="my-2 text-sm text-muted">{t('progress.estimate.none')}</p>;
+  return (
+    <div className="my-2 flex flex-col gap-0.5 rounded-2xl bg-soft px-4 py-3 text-soft-ink">
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <span className="text-sm font-medium">{t('progress.estimate.label')}</span>
+        <strong className="text-xl tabular-nums">
+          {t('progress.estimate.value', { rating: shownEstimate(estimate.rating) })}
+        </strong>
+      </p>
+      <p className="text-xs opacity-75">{t('progress.estimate.note')}</p>
+    </div>
+  );
+}
+
 export function SkillMap({ username }: { username: string }) {
   const { t } = useTranslation();
   const skills = useQuery({
@@ -70,6 +93,7 @@ export function SkillMap({ username }: { username: string }) {
           </span>
         )}
       </div>
+      {skills.data && <Estimate estimate={skills.data.estimate} />}
       <p className="text-sm text-muted">{t('progress.skills.note')}</p>
       {skills.error ? (
         <p role="alert" className="text-sm text-danger">
