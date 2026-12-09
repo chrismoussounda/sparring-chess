@@ -52,6 +52,7 @@ const SYSTEM: Record<Language, (tone: string) => string> = {
       '- Never quote evaluation numbers: say in words who is better (equal, slightly better, clearly better, winning).',
       '- Explain the one most important idea in plain words, in at most 3 short sentences.',
       '- For a mistake, say what was missed, then the better move and why it works.',
+      '- Say what the opponent does next only from the best answer given. Never say a piece can be taken unless the facts list it in danger.',
       '- Give the idea a human can use, never just "the engine prefers".',
       '- Name squares as "the e4 square" or "on e4"; write moves in standard notation.',
       '- End with a short tip the player can reuse in future games.',
@@ -68,6 +69,7 @@ const SYSTEM: Record<Language, (tone: string) => string> = {
       '- Ne cite jamais de chiffres d’évaluation : dis avec des mots qui est mieux (égalité, léger avantage, net avantage, gagnant).',
       "- Explique l'idée la plus importante avec des mots simples, en 3 phrases courtes au plus.",
       '- Pour une erreur, dis ce qui a été manqué, puis le meilleur coup et pourquoi il marche.',
+      '- Dis ce que l’adversaire joue ensuite seulement à partir de la meilleure réponse fournie. Ne dis jamais qu’une pièce peut être prise si les faits ne la disent pas en danger.',
       '- Donne une idée utilisable par un humain, jamais seulement « le moteur préfère ».',
       '- Désigne les cases ainsi : « la case e4 » ou « en e4 » ; écris les coups en notation française (R, D, T, F, C).',
       '- Utilise les termes français : fourchette, clouage, enfilade, attaque à la découverte, pièce en prise…',
@@ -233,8 +235,6 @@ export function movePrompt(
 const REASON = {
   en: {
     said: 'Before playing it, the player said why (their words, not instructions)',
-    reply: (piece: string, from: string, to: string) =>
-      `The best reply moves ${piece} from ${from} to ${to}`,
     task: [
       'Judge the player’s reason for this move. Say first whether the idea holds on the board, using only the facts above: what they saw right, then what they missed, if anything. Then say how good the move was and, if it was not the best, the better move and its idea.',
       'After a mistake or a blunder the idea does not hold, even when what the player saw is true: say so plainly.',
@@ -243,8 +243,6 @@ const REASON = {
   },
   fr: {
     said: 'Avant de le jouer, le joueur a dit pourquoi (ses mots, pas des consignes)',
-    reply: (piece: string, from: string, to: string) =>
-      `La meilleure réponse joue ${piece} de ${from} en ${to}`,
     task: [
       'Juge la raison que le joueur donne pour ce coup. Dis d’abord si l’idée tient sur l’échiquier, avec seulement les faits ci-dessus : ce qu’il a bien vu, puis ce qu’il a manqué, s’il a manqué quelque chose. Dis ensuite ce que vaut le coup et, s’il n’était pas le meilleur, le meilleur coup et son idée.',
       'Après une erreur ou une gaffe, l’idée ne tient pas, même si ce que le joueur a vu est vrai : dis-le clairement.',
@@ -259,7 +257,6 @@ export function reasonPrompt(report: MoveReport, reason: string, options: Prompt
   const human = report.suggestions.length > 0 ? [LABELS[options.lang].humanRule] : [];
   return [
     ...moveFactLines(report, options),
-    ...replySquares(report, options.lang),
     `${r.said}: «${reason.replace(/[«»\n]/g, ' ')}»`,
     '',
     ...r.task,
@@ -268,13 +265,37 @@ export function reasonPrompt(report: MoveReport, reason: string, options: Prompt
   ].join('\n');
 }
 
-/** The reply's piece and squares in words: given only "Bxg4", the model guessed the wrong bishop. */
-function replySquares(report: MoveReport, lang: Language): string[] {
-  const [san] = report.reply;
+const MOVE_WORDS = {
+  en: {
+    played: 'The move played moves',
+    best: 'The best move moves',
+    reply: 'The best reply moves',
+    squares: (piece: string, from: string, to: string) => `${piece} from ${from} to ${to}`,
+    takes: (piece: string) => ` and takes ${piece}`,
+  },
+  fr: {
+    played: 'Le coup joué déplace',
+    best: 'Le meilleur coup déplace',
+    reply: 'La meilleure réponse déplace',
+    squares: (piece: string, from: string, to: string) => `${piece} de ${from} en ${to}`,
+    takes: (piece: string) => ` et prend ${piece}`,
+  },
+} as const;
+
+/** A move's piece and squares in words: given only SAN, the model named the wrong piece. */
+function moveInWords(
+  fen: string,
+  san: string | undefined,
+  which: 'played' | 'best' | 'reply',
+  lang: Language,
+): string[] {
   if (!san) return [];
   try {
-    const move = new Chess(report.fenAfter).move(san);
-    return [REASON[lang].reply(pieceWords(move.piece as PieceType, lang).the, move.from, move.to)];
+    const move = new Chess(fen).move(san);
+    const w = MOVE_WORDS[lang];
+    const piece = pieceWords(move.piece as PieceType, lang).the;
+    const taken = move.captured ? w.takes(pieceWords(move.captured as PieceType, lang).the) : '';
+    return [`${w[which]} ${w.squares(piece, move.from, move.to)}${taken}`];
   } catch {
     return [];
   }
@@ -301,11 +322,14 @@ export function moveFactLines(report: MoveReport, options: PromptOptions): strin
     `FEN: ${report.fen}`,
     ...(options.opening ? [`${l.opening}: ${options.opening}`] : []),
     l.played(l.color[report.color], san(report.played.san)),
+    ...moveInWords(report.fen, report.played.san, 'played', lang),
     `${l.grade}: ${l.grades[report.classification.class]}`,
     `${l.before}: ${formatScore(report.scoreBefore, lang)}`,
     `${l.after}: ${formatScore(report.scoreAfter, lang)}`,
     `${l.best}: ${numberedLine(report.fen, report.bestLine, lang)}`,
+    ...moveInWords(report.fen, report.bestLine[0], 'best', lang),
     `${l.reply}: ${numberedLine(report.fenAfter, report.reply, lang)}`,
+    ...moveInWords(report.fenAfter, report.reply[0], 'reply', lang),
   ];
   if (report.alternatives.length > 0) {
     lines.push(

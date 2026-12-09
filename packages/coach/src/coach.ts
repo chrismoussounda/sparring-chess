@@ -160,7 +160,7 @@ export class Coach {
     const facts = () =>
       perspective === 'player' ? factsComment(report, lang) : opponentComment(report, lang);
 
-    const key = `coach:v1:move:${createHash('sha1')
+    const key = `coach:v2:move:${createHash('sha1')
       .update(
         [
           positionKey(report.fen),
@@ -202,7 +202,7 @@ export class Coach {
     onStage?: (stage: CoachStage) => void,
   ): Promise<StepsResult> {
     const { lang, tone, simple } = options;
-    const key = `coach:v3:steps:${createHash('sha1')
+    const key = `coach:v4:steps:${createHash('sha1')
       .update(
         [
           positionKey(report.fen),
