@@ -1,0 +1,1 @@
+ALTER TABLE "games" ADD COLUMN "first_online" boolean DEFAULT false NOT NULL;

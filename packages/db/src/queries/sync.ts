@@ -1,4 +1,4 @@
-import { and, count, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, imports, type NewGame } from '../schema/games.js';
 import { deviceTokens, players } from '../schema/players.js';
@@ -64,6 +64,8 @@ export interface SyncStore {
   insertGames(rows: NewGame[]): Promise<number>;
   countGames(playerId: string, source: ImportSource): Promise<number>;
   markSynced(playerId: string): Promise<void>;
+  /** A new player's earliest online games, up to `limit` in all, get the detailed review. */
+  markFirstOnline(playerId: string, limit: number): Promise<number>;
   activePlayers(days: number): Promise<string[]>;
 }
 
@@ -110,6 +112,39 @@ export function syncStore(db: Db): SyncStore {
         .set({ lastSyncAt: sql`now()` })
         .where(eq(players.id, playerId));
     },
+    markFirstOnline: (playerId, limit) =>
+      db.transaction(async (tx) => {
+        const [player] = await tx
+          .select({ level: players.level })
+          .from(players)
+          .where(eq(players.id, playerId))
+          .for('update');
+        if (player?.level !== 'new') return 0;
+        const [marked] = await tx
+          .select({ n: count() })
+          .from(games)
+          .where(and(eq(games.playerId, playerId), eq(games.firstOnline, true)));
+        const room = limit - (marked?.n ?? 0);
+        if (room <= 0) return 0;
+        const ids = tx
+          .select({ id: games.id })
+          .from(games)
+          .where(
+            and(
+              eq(games.playerId, playerId),
+              inArray(games.source, ['chesscom', 'lichess']),
+              eq(games.firstOnline, false),
+            ),
+          )
+          .orderBy(asc(games.playedAt))
+          .limit(room);
+        const rows = await tx
+          .update(games)
+          .set({ firstOnline: true })
+          .where(inArray(games.id, ids))
+          .returning({ id: games.id });
+        return rows.length;
+      }),
     async activePlayers(days) {
       const rows = await db
         .selectDistinct({ id: deviceTokens.playerId })

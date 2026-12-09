@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   gte,
+  isNotNull,
   isNull,
   lt,
   lte,
@@ -51,6 +52,7 @@ export interface GameListRow {
   analysisStatus: 'pending' | 'running' | 'done' | 'failed';
   whiteAccuracy: number | null;
   blackAccuracy: number | null;
+  firstOnline: boolean;
   mistakeCount: number;
 }
 
@@ -88,6 +90,11 @@ export interface PuzzleRow extends MistakeRow {
   playedAt: Date;
   white: string;
   black: string;
+}
+
+export interface CommentRow {
+  ply: number;
+  text: string;
 }
 
 export interface SummaryRow {
@@ -175,6 +182,15 @@ export interface GameRepo {
     lessons: string[],
   ): Promise<SummaryRow>;
   summariesSince(playerId: string, since: Date): Promise<number>;
+  /** The coach's stored comments on the game's moves, in this language. */
+  comments(gameId: string, lang: string): Promise<CommentRow[]>;
+  saveComment(
+    playerId: string,
+    gameId: string,
+    ply: number,
+    lang: string,
+    text: string,
+  ): Promise<void>;
   /** The id of the player's game the play session `sessionId` stored. */
   appGame(playerId: string, sessionId: string): Promise<string | null>;
   three(gameId: string, lang: string): Promise<ThreeRow | null>;
@@ -207,6 +223,7 @@ const listColumns = {
   analysisStatus: games.analysisStatus,
   whiteAccuracy: games.whiteAccuracy,
   blackAccuracy: games.blackAccuracy,
+  firstOnline: games.firstOnline,
 };
 
 const mistakeColumns = {
@@ -540,6 +557,22 @@ export function gameRepo(db: Db): GameRepo {
           ),
         );
       return row?.n ?? 0;
+    },
+    comments: (gameId, lang) =>
+      db
+        .select({ ply: sql<number>`${coachMessages.ply}`, text: coachMessages.text })
+        .from(coachMessages)
+        .where(
+          and(
+            eq(coachMessages.gameId, gameId),
+            eq(coachMessages.role, 'comment'),
+            eq(coachMessages.lang, lang),
+            isNotNull(coachMessages.ply),
+          ),
+        )
+        .orderBy(asc(coachMessages.ply)),
+    async saveComment(playerId, gameId, ply, lang, text) {
+      await db.insert(coachMessages).values({ playerId, gameId, ply, role: 'comment', lang, text });
     },
     async appGame(playerId, sessionId) {
       const [row] = await db
