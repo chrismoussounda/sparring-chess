@@ -72,6 +72,11 @@ export const RULES: Rule[] = [
     url: /^\/players\/:handle\/export\.(pgn|json)$/,
     limit: { max: 10, timeWindow: 10 * MINUTE },
   },
+  // Each new chess.com player is checked with chess.com and then imports its games.
+  { method: 'POST', url: '/players', limit: { max: 10, timeWindow: HOUR } },
+  { method: 'POST', url: '/players/:handle/sync', limit: { max: 10, timeWindow: 10 * MINUTE } },
+  // A scout fetches a year of games and may run the engine for an hour.
+  { method: 'POST', url: '/scouts', limit: { max: 10, timeWindow: HOUR } },
   { method: 'POST', url: '/coach/ask', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/summary', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/moves/:ply/comment', limit: { max: 20, timeWindow: MINUTE } },

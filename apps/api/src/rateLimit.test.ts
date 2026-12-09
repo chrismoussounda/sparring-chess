@@ -79,6 +79,9 @@ describe('rate limits', () => {
     expect(ruleFor('GET', '/players/:handle/export.json')).toMatchObject({ max: 10 });
     expect(ruleFor('GET', '/players/:handle/progress')).toBeUndefined();
     expect(ruleFor('POST', '/games/:id/comments')).toMatchObject({ max: 30, perAccount: true });
+    expect(ruleFor('POST', '/players')).toMatchObject({ max: 10 });
+    expect(ruleFor('POST', '/players/:handle/sync')).toMatchObject({ max: 10 });
+    expect(ruleFor('POST', '/scouts')).toMatchObject({ max: 10 });
   });
 });
 
