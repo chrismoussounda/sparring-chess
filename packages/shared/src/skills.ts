@@ -1,5 +1,6 @@
 import type { LessonUnit } from './lessons/types.js';
 import type { PuzzleTheme } from './lichessPuzzles.js';
+import type { PlayEstimate } from './playRating.js';
 
 export const SKILL_GROUPS = ['basics', 'mates', 'tactics', 'endgames', 'openings'] as const;
 export type SkillGroup = (typeof SKILL_GROUPS)[number];
@@ -84,6 +85,8 @@ export interface SkillView {
 
 export interface SkillsResponse {
   skills: SkillView[];
+  /** From games against the engine; null before the first one. */
+  estimate: PlayEstimate | null;
 }
 
 export interface BadgeView {

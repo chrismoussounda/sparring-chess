@@ -35,6 +35,7 @@ export * from './goals.js';
 export * from './goals.schema.js';
 export * from './skills.js';
 export * from './milestones.js';
+export * from './playRating.js';
 export * from './progress.js';
 export * from './endgames.js';
 export * from './endgameDrift.js';
