@@ -428,7 +428,9 @@
   },
   "link": {
     "title": "Tes parties chess.com et Lichess",
+    "titleOne": "Tes parties {{source}}",
     "intro": "Lie ton compte sur l’un de ces sites : Sparring importe tes parties et t’entraîne dessus. Si tu avais déjà ajouté ce pseudo sur Sparring, les deux joueurs n’en font plus qu’un.",
+    "introOne": "Lie ton compte {{source}} : Sparring importe tes parties et t’entraîne dessus. Si tu avais déjà ajouté ce pseudo sur Sparring, les deux joueurs n’en font plus qu’un.",
     "site": "Site",
     "label": "Ton pseudo {{source}}",
     "submit": "Lier",

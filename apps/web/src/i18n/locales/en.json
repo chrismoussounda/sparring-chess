@@ -428,7 +428,9 @@
   },
   "link": {
     "title": "Your chess.com and Lichess games",
+    "titleOne": "Your {{source}} games",
     "intro": "Link your account on one of these sites: Sparring imports your games and trains you on them. If you already added that name to Sparring, the two players become one.",
+    "introOne": "Link your {{source}} account: Sparring imports your games and trains you on them. If you already added that name to Sparring, the two players become one.",
     "site": "Site",
     "label": "Your {{source}} username",
     "submit": "Link",
