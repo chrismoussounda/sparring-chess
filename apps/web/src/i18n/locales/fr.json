@@ -1546,6 +1546,25 @@
   },
   "progress": {
     "title": "Progression",
+    "skills": {
+      "title": "Tes compétences",
+      "note": "Les leçons, les exercices et tes parties font avancer chaque compétence.",
+      "solid": "{{solid}} sur {{total}} maîtrisées",
+      "failed": "Impossible de charger tes compétences.",
+      "levels": { "0": "Pas commencée", "1": "Commencée", "2": "En bonne voie", "3": "Maîtrisée" },
+      "groups": {
+        "basics": "Les bases",
+        "mates": "Les mats",
+        "tactics": "La tactique",
+        "endgames": "Les finales",
+        "openings": "Les ouvertures"
+      }
+    },
+    "badges": {
+      "title": "Badges",
+      "empty": "Maîtrise une compétence pour gagner son badge.",
+      "failed": "Impossible de charger tes badges."
+    },
     "open": "Voir ta progression",
     "games": "Tes parties",
     "gameCount_one": "{{count}} partie",

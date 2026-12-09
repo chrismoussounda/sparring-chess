@@ -1546,6 +1546,25 @@
   },
   "progress": {
     "title": "Progress",
+    "skills": {
+      "title": "Skill map",
+      "note": "Lessons, puzzles and your games move each skill forward.",
+      "solid": "{{solid}} of {{total}} solid",
+      "failed": "Your skills could not be loaded.",
+      "levels": { "0": "Not started", "1": "Started", "2": "On its way", "3": "Solid" },
+      "groups": {
+        "basics": "Basics",
+        "mates": "Checkmates",
+        "tactics": "Tactics",
+        "endgames": "Endgames",
+        "openings": "Openings"
+      }
+    },
+    "badges": {
+      "title": "Badges",
+      "empty": "Make a skill solid to earn its badge.",
+      "failed": "Your badges could not be loaded."
+    },
     "open": "See your progress",
     "games": "Your games",
     "gameCount_one": "{{count}} game",

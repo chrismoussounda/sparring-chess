@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDevice } from '../players/device.js';
 import { usePlayer } from '../players/usePlayer.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
@@ -23,6 +24,8 @@ import { fetchProgress } from '../progress/api.js';
 import { changeText, formatNumber, OUTCOME_COLORS, seriesLabel } from '../progress/labels.js';
 import { ChartCard, LineChart, SegmentedBar, Swatch, type ChartPoint } from '../progress/charts.js';
 import { seriesKey } from '../progress/labels.js';
+import { BadgesCard, SkillMap } from '../progress/SkillMap.js';
+import { GoalsCard } from '../training/GoalsCard.js';
 
 const MIN_OPENING_GAMES = 3;
 const OPENINGS_SHOWN = 8;
@@ -35,14 +38,25 @@ export function ProgressPage() {
     queryKey: ['progress', username],
     queryFn: () => fetchProgress(username),
   });
+  const isNew = usePlayer(username).data?.level === 'new';
+  const own = useDevice()?.username === username;
   return (
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('progress.title')} />
+      {isNew && (
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
+          <SkillMap username={username} />
+          <div className="flex min-w-0 flex-col gap-4">
+            <BadgesCard username={username} />
+            {own && <GoalsCard />}
+          </div>
+        </div>
+      )}
       {progress.data ? (
         progress.data.games.length ? (
           <ProgressContent username={username} data={progress.data} />
         ) : (
-          <p className="text-sm text-muted">{t('progress.empty')}</p>
+          !isNew && <p className="text-sm text-muted">{t('progress.empty')}</p>
         )
       ) : progress.error instanceof ApiError && progress.error.status === 404 ? (
         <p role="alert">{t('player.unknown', { username })}</p>

@@ -1,5 +1,13 @@
-import type { ProgressResponse } from '@sparring/shared';
+import type { BadgesResponse, ProgressResponse, SkillsResponse } from '@sparring/shared';
 import { apiFetch } from '../players/api.js';
 
+const path = (username: string, part: string) => `/players/${encodeURIComponent(username)}/${part}`;
+
 export const fetchProgress = async (username: string) =>
-  (await apiFetch<ProgressResponse>(`/players/${encodeURIComponent(username)}/progress`))!;
+  (await apiFetch<ProgressResponse>(path(username, 'progress')))!;
+
+export const fetchSkills = async (username: string) =>
+  (await apiFetch<SkillsResponse>(path(username, 'skills')))!;
+
+export const fetchBadges = async (username: string) =>
+  (await apiFetch<BadgesResponse>(path(username, 'badges')))!;
