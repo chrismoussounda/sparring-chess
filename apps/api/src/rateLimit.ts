@@ -75,6 +75,12 @@ export const RULES: Rule[] = [
   { method: 'POST', url: '/coach/ask', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/summary', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/moves/:ply/comment', limit: { max: 20, timeWindow: MINUTE } },
+  // Each call may ask the coach about every mistake of a game.
+  {
+    method: 'POST',
+    url: '/games/:id/comments',
+    limit: { max: 30, timeWindow: 10 * MINUTE, perAccount: true },
+  },
 ];
 
 const accountKey = (request: FastifyRequest) =>

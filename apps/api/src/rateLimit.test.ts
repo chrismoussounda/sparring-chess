@@ -78,6 +78,7 @@ describe('rate limits', () => {
     expect(ruleFor('PUT', '/account/email')).toMatchObject({ max: 5, perAccount: true });
     expect(ruleFor('GET', '/players/:handle/export.json')).toMatchObject({ max: 10 });
     expect(ruleFor('GET', '/players/:handle/progress')).toBeUndefined();
+    expect(ruleFor('POST', '/games/:id/comments')).toMatchObject({ max: 30, perAccount: true });
   });
 });
 
