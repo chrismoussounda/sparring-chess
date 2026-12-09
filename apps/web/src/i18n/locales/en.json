@@ -1586,7 +1586,7 @@
       "none": "Play a game against Sparring to get an estimated rating."
     },
     "open": "See your progress",
-    "games": "Your games",
+    "games": "All your games",
     "gameCount_one": "{{count}} game",
     "gameCount_other": "{{count}} games",
     "loading": "Loading your progress…",

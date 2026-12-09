@@ -1586,7 +1586,7 @@
       "none": "Joue une partie contre Sparring pour obtenir un classement estimé."
     },
     "open": "Voir ta progression",
-    "games": "Tes parties",
+    "games": "Toutes tes parties",
     "gameCount_one": "{{count}} partie",
     "gameCount_other": "{{count}} parties",
     "loading": "Chargement de ta progression…",
