@@ -63,14 +63,7 @@ function MailLinkPage({ token, run, errors, titleKey, doneKey }: MailLinkProps) 
 
   return (
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
-      <PageHeader
-        title={
-          <>
-            <span className="md:hidden">{t('account.title')}</span>
-            <span className="max-md:hidden">{t(titleKey)}</span>
-          </>
-        }
-      />
+      <PageHeader title={t(titleKey)} shortTitle={t('account.title')} />
       <h1 className={`${heading} text-2xl md:sr-only`}>{t(titleKey)}</h1>
       <div className="flex w-full max-w-md flex-col gap-3">
         <section className={`${card} p-5`}>

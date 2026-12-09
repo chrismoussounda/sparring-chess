@@ -31,7 +31,7 @@ function Glyph({ path }: { path: string }) {
   );
 }
 
-export function PageHeader({ title }: { title: ReactNode }) {
+export function PageHeader({ title, shortTitle }: { title: ReactNode; shortTitle?: string }) {
   const { t } = useTranslation();
   const { sound } = usePrefs();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -52,7 +52,14 @@ export function PageHeader({ title }: { title: ReactNode }) {
         Sparring
       </Link>
       <span className="ml-auto line-clamp-2 min-w-0 text-right text-sm leading-tight text-muted md:mr-auto md:ml-0 md:truncate md:text-left md:text-2xl md:leading-normal md:font-semibold md:text-ink">
-        {title}
+        {shortTitle === undefined ? (
+          title
+        ) : (
+          <>
+            <span className="md:hidden">{shortTitle}</span>
+            <span className="max-md:hidden">{title}</span>
+          </>
+        )}
       </span>
       <button
         type="button"
