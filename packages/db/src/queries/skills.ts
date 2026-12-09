@@ -47,7 +47,9 @@ export interface SkillRepo {
   /** An analysed game without a blunder of the player's. */
   cleanGame(playerId: string): Promise<boolean>;
   /** The estimate from games, and the puzzle rating that seeds it. */
-  playRating(playerId: string): Promise<{ play: PlayRatingRow | null; puzzle: PlayRatingRow | null }>;
+  playRating(
+    playerId: string,
+  ): Promise<{ play: PlayRatingRow | null; puzzle: PlayRatingRow | null }>;
   savePlayRating(playerId: string, rating: PlayRatingRow): Promise<void>;
 }
 
