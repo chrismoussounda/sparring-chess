@@ -19,7 +19,17 @@ export const goals = pgTable(
       .notNull()
       .references(() => players.id, { onDelete: 'cascade' }),
     kind: text({
-      enum: ['rating', 'clean-games', 'puzzles-week', 'accuracy', 'fix-mistakes'],
+      enum: [
+        'rating',
+        'clean-games',
+        'puzzles-week',
+        'accuracy',
+        'fix-mistakes',
+        'games-played',
+        'theme-puzzles',
+        'lessons-passed',
+        'adaptive-level',
+      ],
     }).notNull(),
     target: integer().notNull(),
     params: jsonb().notNull().default({}),
