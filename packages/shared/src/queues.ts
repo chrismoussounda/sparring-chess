@@ -7,6 +7,7 @@ export const QUEUES = {
   puzzles: 'puzzles',
   scout: 'scout',
   endgames: 'endgames',
+  skills: 'skills',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -18,6 +19,17 @@ export const endgameScanJob = (playerId: string) => ({
   jobId: `endgames-${playerId}`,
   attempts: 5,
   backoff: { type: 'exponential', delay: 60_000 },
+  removeOnComplete: true,
+  removeOnFail: true,
+});
+
+/**
+ * Lesson and puzzle attempts (API) and analyses (worker) rebuild the skill map; the delay lets a
+ * burst of attempts share one rebuild.
+ */
+export const skillsJob = (playerId: string) => ({
+  jobId: `skills-${playerId}`,
+  delay: 3000,
   removeOnComplete: true,
   removeOnFail: true,
 });
