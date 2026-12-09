@@ -288,6 +288,13 @@
       "when": 1796749201577,
       "tag": "0040_learn_syncs",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796775777945,
+      "tag": "0041_skills",
+      "breakpoints": true
     }
   ]
 }

@@ -42,6 +42,9 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   // `into`'s row, already holding both players' scores (mergePlayers), is the one kept.
   lesson_progress: [{ keys: ['lesson_id'], newer: () => 'false' }],
   vision_scores: [{ keys: ['game'], newer: () => 'false' }],
+  player_skills: [{ keys: ['skill'], newer: (a) => `${a}.level` }],
+  // The first time either player earned it.
+  badges: [{ keys: ['key'], newer: (a) => `-extract(epoch from ${a}.earned_at)` }],
   repertoire_moves: [
     { keys: ['color', 'position'], newer: reviewed, where: (a) => `${a}.own` },
     { keys: ['color', 'position', 'uci'], newer: reviewed },
