@@ -16,7 +16,7 @@ interface PanesProps {
 /** A screen that fits the viewport, for a board screen's panes or what stands in for them. */
 export function BoardScreen({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="flex h-[calc(100dvh-5rem)] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:gap-3 md:px-8 md:py-4">
+    <main className="flex h-[calc(100dvh-5rem-var(--guide-h,0px))] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:gap-3 md:px-8 md:py-4">
       <PageHeader title={title} />
       {children}
     </main>

@@ -1479,11 +1479,36 @@
       "record": "Ton bilan contre {{name}} : victoires {{wins}}, nulles {{draws}}, défaites {{losses}}."
     }
   },
+  "guide": {
+    "title": "Entraînement guidé",
+    "step": "Étape {{step}} sur {{total}}",
+    "stepDone": "Étape terminée !",
+    "upNext": "Ensuite :",
+    "next": "Étape suivante",
+    "resume": "Aller à cette étape",
+    "skip": "Passer",
+    "stop": "Arrêter",
+    "finished": "C’est tout pour aujourd’hui. Bravo !",
+    "end": "Terminer"
+  },
   "plan": {
+    "minutes_one": "Encore {{count}} minute environ",
+    "minutes_other": "Encore {{count}} minutes environ",
+    "start": "Commencer",
+    "continue": "Continuer",
+    "why": {
+      "build-repertoire": "Il te faut quelques coups préparés avant de pouvoir les travailler.",
+      "drill": "Ces coups de tes ouvertures sont à revoir avant que tu les oublies.",
+      "puzzles": "Choisis selon ce qui te coûte des points : tes erreurs, puis tes thèmes les plus faibles.",
+      "endgames": "Des finales que tu as perdues ou qu’il te reste à apprendre.",
+      "game": "Mets en pratique ce que tu as travaillé face à un robot qui te laisse des occasions.",
+      "revenge": "Le robot te ramène vers une position où tu t’es trompé, pour que tu corriges.",
+      "lesson": "La prochaine leçon de ton parcours.",
+      "vision": "Un échauffement rapide pour mieux voir l’échiquier.",
+      "review": "Tes propres parties montrent le mieux quoi travailler."
+    },
     "title": "Le programme du jour",
     "allDone": "Tout est fait pour aujourd’hui",
-    "left_one": "encore {{count}}",
-    "left_other": "encore {{count}}",
     "progress": "{{done}}/{{target}}",
     "failed": "Le programme du jour n’a pas pu être chargé.",
     "loading": "Chargement du programme du jour…",
@@ -1503,8 +1528,7 @@
       "lesson": "Leçon : {{title}}",
       "vision": "Vision de l’échiquier : {{game}}",
       "gameAdaptive": "Joue une partie contre le robot qui progresse avec toi"
-    },
-    "short": "Environ 10 à 15 minutes, une étape après l’autre."
+    }
   },
   "streak": {
     "days_one": "jour",
@@ -1674,6 +1698,7 @@
     "intro": "Joue les finales essentielles contre une défense qui ne se trompe jamais : les tables de finales connaissent le résultat de chaque coup.",
     "loading": "Chargement de tes finales…",
     "failed": "Impossible de charger tes finales.",
+    "trainNext": "Travailler la suivante",
     "own": "Tirées de tes parties",
     "ownIntro": "Des positions où ton coup a laissé filer un gain ou une nulle. Rejoue-les jusqu’à garder le résultat.",
     "ownItem": "Contre {{opponent}}, {{date}}",

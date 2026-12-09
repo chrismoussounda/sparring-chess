@@ -2,9 +2,11 @@ import type { DailyPlanView, PlanItemView, RepertoireDue } from '@sparring/share
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { card, heading } from '../components/ui.js';
-import { motifName } from '../i18n/motifs.js';
+import { card, heading, primaryButton } from '../components/ui.js';
 import { useIsNewPlayer } from '../players/usePlayer.js';
+import { minutesLeft, nextStep, useTrainingSession } from './session.js';
+import { stepLink, stepTarget, whyOf } from './step.js';
+import { StepText } from './StepText.js';
 
 const row = 'flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-soft';
 
@@ -19,11 +21,6 @@ function Tick({ done }: { done: boolean }) {
       {done ? '✓' : ''}
     </span>
   );
-}
-
-function BuildText() {
-  const { t } = useTranslation();
-  return useIsNewPlayer() ? t('plan.items.firstOpenings') : t('plan.items.build');
 }
 
 /** A new player loads the beginner starters in one tap and reads their ideas first. */
@@ -54,144 +51,60 @@ function BuildItem({ body }: { body: React.ReactNode }) {
   );
 }
 
-function ItemText({ item }: { item: PlanItemView }) {
-  const { t, i18n } = useTranslation();
-  switch (item.kind) {
-    case 'build-repertoire':
-      return <BuildText />;
-    case 'drill':
-      return t('plan.items.drill', {
-        color: t(`repertoire.colors.${item.color}`),
-        count: item.target,
-      });
-    case 'puzzles':
-      return t('plan.items.puzzles', { count: item.target });
-    case 'endgames':
-      return t('plan.items.endgames', { count: item.target });
-    case 'lesson':
-      return t('plan.items.lesson', {
-        title: item.title[i18n.language.startsWith('fr') ? 'fr' : 'en'],
-      });
-    case 'vision':
-      return t('plan.items.vision', { game: t(`vision.games.${item.game}.title`) });
-    case 'game':
-      return item.revenge
-        ? t('plan.items.revenge')
-        : item.adaptive
-          ? t('plan.items.gameAdaptive')
-          : item.theme
-            ? t('plan.items.gameTheme', { theme: motifName(t, item.theme) })
-            : t('plan.items.game');
-    case 'review':
-      return t('plan.items.review', {
-        opponent: item.opponent,
-        date: new Date(item.playedAt).toLocaleDateString(i18n.language, {
-          day: 'numeric',
-          month: 'short',
-        }),
-      });
-  }
-}
-
-function target(item: PlanItemView) {
-  return item.kind === 'drill' || item.kind === 'puzzles' || item.kind === 'endgames'
-    ? item.target
-    : 1;
-}
-
 function ItemLink({ item, due }: { item: PlanItemView; due: RepertoireDue | null }) {
   const { t } = useTranslation();
   const body = (
     <>
       <Tick done={item.done} />
       <span className={`min-w-0 flex-1 text-sm ${item.done ? 'text-muted line-through' : ''}`}>
-        <ItemText item={item} />
+        <StepText item={item} />
       </span>
-      {target(item) > 1 && (
+      {stepTarget(item) > 1 && (
         <span className="shrink-0 tabular-nums text-xs text-muted">
-          {t('plan.progress', { done: item.progress, target: target(item) })}
+          {t('plan.progress', { done: item.progress, target: stepTarget(item) })}
         </span>
       )}
     </>
   );
-  switch (item.kind) {
-    case 'build-repertoire':
-      return <BuildItem body={body} />;
-    case 'drill':
-      return (
-        <Link
-          to="/openings/drill"
-          search={{
-            color: item.color,
-            mode: due && due[item.color].due === 0 && due[item.color].new > 0 ? 'learn' : 'review',
-          }}
-          className={row}
-        >
-          {body}
-        </Link>
-      );
-    case 'puzzles':
-      return (
-        <Link to="/puzzles" className={row}>
-          {body}
-        </Link>
-      );
-    case 'endgames':
-      return (
-        <Link to="/endgames" className={row}>
-          {body}
-        </Link>
-      );
-    case 'lesson':
-      return (
-        <Link to="/learn/$id" params={{ id: item.lessonId }} className={row}>
-          {body}
-        </Link>
-      );
-    case 'vision':
-      return (
-        <Link to="/learn/vision/$game" params={{ game: item.game }} className={row}>
-          {body}
-        </Link>
-      );
-    case 'game':
-      return (
-        <Link
-          to="/play"
-          search={
-            item.revenge
-              ? { revenge: 'auto' }
-              : item.adaptive
-                ? { adaptive: 'on' }
-                : { opportunity: 'on' }
-          }
-          className={row}
-        >
-          {body}
-        </Link>
-      );
-    case 'review':
-      return (
-        <Link to="/games/$id" params={{ id: item.gameId }} className={row}>
-          {body}
-        </Link>
-      );
-  }
+  if (item.kind === 'build-repertoire') return <BuildItem body={body} />;
+  return (
+    <Link {...stepLink(item, due)} className={row}>
+      {body}
+    </Link>
+  );
 }
 
 export function PlanCard({ plan, due }: { plan: DailyPlanView; due: RepertoireDue | null }) {
   const { t } = useTranslation();
-  const left = plan.items.filter((item) => !item.done).length;
+  const navigate = useNavigate();
+  const session = useTrainingSession();
+  const started = session.day === plan.day || plan.items.some((item) => item.progress > 0);
+  const next = nextStep(plan.items, []);
+  const start = () => {
+    if (!next) return;
+    session.start(plan.day, next.kind);
+    void navigate(stepLink(next, due));
+  };
   return (
-    <section className={`${card} gap-2 p-5`}>
+    <section className={`${card} gap-3 p-5`}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 className={`${heading} text-xl`}>{t('plan.title')}</h2>
         <span className="text-xs text-muted">
-          {plan.done ? t('plan.allDone') : t('plan.left', { count: left })}
+          {plan.done ? t('plan.allDone') : t('plan.minutes', { count: minutesLeft(plan.items) })}
         </span>
       </div>
-      {plan.items.some((item) => item.kind === 'vision') && (
-        <p className="text-sm text-muted">{t('plan.short')}</p>
+      {next && (
+        <div className="flex flex-col gap-3 rounded-xl bg-soft p-4 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="font-semibold">
+              <StepText item={next} />
+            </p>
+            <p className="text-sm text-muted">{t(`plan.why.${whyOf(next)}`)}</p>
+          </div>
+          <button type="button" className={`${primaryButton} shrink-0 py-2.5`} onClick={start}>
+            {t(started ? 'plan.continue' : 'plan.start')}
+          </button>
+        </div>
       )}
       <ul className="-mx-2 flex flex-col divide-y divide-line">
         {plan.items.map((item) => (

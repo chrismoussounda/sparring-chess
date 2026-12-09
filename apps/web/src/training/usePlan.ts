@@ -1,8 +1,10 @@
 import type { DailyPlanView, StreakRule } from '@sparring/shared';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { queryClient } from '../queryClient.js';
 import { playSound } from '../sound.js';
 import { readStorage, writeStorage } from '../storage.js';
 import { fetchPlan, saveStreakRule } from './api.js';
+import { useTrainingSession } from './session.js';
 
 const CELEBRATED_KEY = 'sparring.planDone';
 
@@ -22,44 +24,35 @@ function celebrate(view: DailyPlanView) {
     window.addEventListener(type, play, { once: true, capture: true });
 }
 
-/** Shared by the home page and the settings sheet, so a rule change shows on both. */
-let plan: DailyPlanView | null = null;
-let failed = false;
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((listener) => listener());
+const planQuery = {
+  queryKey: ['plan'],
+  queryFn: async () => {
+    const view = await fetchPlan();
+    celebrate(view);
+    return view;
+  },
+};
 
-export async function reloadPlan() {
-  try {
-    plan = await fetchPlan();
-    failed = false;
-    celebrate(plan);
-  } catch {
-    failed = true;
-  }
-  emit();
-}
+export const reloadPlan = () =>
+  queryClient.fetchQuery({ ...planQuery, staleTime: 0 }).catch(() => undefined);
 
 export async function setStreakRule(rule: StreakRule) {
   await saveStreakRule(rule);
   await reloadPlan();
 }
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
-
-export function usePlan(enabled: boolean) {
-  const current = useSyncExternalStore(subscribe, () => plan);
-  const error = useSyncExternalStore(subscribe, () => failed);
-  useEffect(() => {
-    if (enabled) void reloadPlan();
-  }, [enabled]);
-  return { plan: enabled ? current : null, failed: enabled && error };
+/** `refetchMs` keeps the plan up to date while the player works through it. */
+export function usePlan(enabled: boolean, refetchMs?: number) {
+  const query = useQuery({
+    ...planQuery,
+    enabled,
+    staleTime: 0,
+    refetchInterval: refetchMs ?? false,
+  });
+  return { plan: (enabled && query.data) || null, failed: enabled && query.isError };
 }
 
 export function forgetPlan() {
-  plan = null;
-  failed = false;
-  emit();
+  useTrainingSession.getState().stop();
+  queryClient.removeQueries({ queryKey: planQuery.queryKey });
 }

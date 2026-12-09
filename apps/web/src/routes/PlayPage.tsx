@@ -407,7 +407,7 @@ export function PlayPage() {
     openChance?.taken === null &&
     openChance.ply === state.moves.length;
   return (
-    <main className="flex h-[calc(100dvh-5rem)] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:px-8 md:py-4">
+    <main className="flex h-[calc(100dvh-5rem-var(--guide-h,0px))] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:px-8 md:py-4">
       <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
       <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6">
         {/* On phones the board takes what the panel leaves, as a square that fits both ways. */}

@@ -2,6 +2,7 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from './Logo.js';
+import { TrainingGuide } from '../training/TrainingGuide.js';
 import { useDevice } from '../players/device.js';
 import { isBoardRoute, sectionOf, type Section } from './nav.js';
 
@@ -133,8 +134,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           );
         })}
+        <TrainingGuide rail={rail} />
       </nav>
-      <div className="flex min-h-dvh min-w-0 flex-1 flex-col pb-20 md:pb-0">{children}</div>
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col pb-[calc(5rem+var(--guide-h,0px))] md:pb-0">
+        {children}
+      </div>
     </div>
   );
 }

@@ -1479,11 +1479,36 @@
       "record": "Your record against {{name}}: wins {{wins}}, draws {{draws}}, losses {{losses}}."
     }
   },
+  "guide": {
+    "title": "Guided training",
+    "step": "Step {{step}} of {{total}}",
+    "stepDone": "Step done!",
+    "upNext": "Next:",
+    "next": "Next step",
+    "resume": "Go to this step",
+    "skip": "Skip",
+    "stop": "Stop",
+    "finished": "That’s all for today. Well done!",
+    "end": "Finish"
+  },
   "plan": {
+    "minutes_one": "About {{count}} minute left",
+    "minutes_other": "About {{count}} minutes left",
+    "start": "Start training",
+    "continue": "Continue",
+    "why": {
+      "build-repertoire": "You need a few prepared moves before you can train them.",
+      "drill": "These moves from your own openings are due, before you forget them.",
+      "puzzles": "Picked for what costs you points: your own mistakes, then your weakest themes.",
+      "endgames": "Endgames you lost or still have to learn.",
+      "game": "Use what you trained against a bot that leaves you chances.",
+      "revenge": "The bot steers towards a position you got wrong, so you can fix it.",
+      "lesson": "The next lesson on your path.",
+      "vision": "A quick warm-up to see the board faster.",
+      "review": "Your own games show best what to work on."
+    },
     "title": "Today's plan",
     "allDone": "All done for today",
-    "left_one": "{{count}} left",
-    "left_other": "{{count}} left",
     "progress": "{{done}}/{{target}}",
     "failed": "Today's plan could not be loaded.",
     "loading": "Loading today's plan…",
@@ -1503,8 +1528,7 @@
       "lesson": "Lesson: {{title}}",
       "vision": "Board vision: {{game}}",
       "gameAdaptive": "Play a game against the bot that grows with you"
-    },
-    "short": "About 10 to 15 minutes, one step at a time."
+    }
   },
   "streak": {
     "days_one": "day",
@@ -1674,6 +1698,7 @@
     "intro": "Play the key endgames against a defender who never errs: the endgame tablebase knows the result of every move.",
     "loading": "Loading your endgames…",
     "failed": "Could not load your endgames.",
+    "trainNext": "Train the next one",
     "own": "From your games",
     "ownIntro": "Positions where your move threw away a win or a draw. Play them again until you keep the result.",
     "ownItem": "Against {{opponent}}, {{date}}",

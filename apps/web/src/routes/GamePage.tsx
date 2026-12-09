@@ -190,7 +190,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   );
 
   return (
-    <main className="flex h-[calc(100dvh-5rem)] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:gap-3 md:px-8 md:py-4">
+    <main className="flex h-[calc(100dvh-5rem-var(--guide-h,0px))] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:gap-3 md:px-8 md:py-4">
       <PageHeader title={t('review.title')} />
       <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6">
         {/* On phones the board stays in view while the review scrolls beneath it. */}
