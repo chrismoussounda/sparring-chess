@@ -2,8 +2,16 @@ name: Images
 
 on:
   push:
-    branches: [main, 'ci/**']
+    branches: [main]
   pull_request:
+    paths:
+      - .dockerignore
+      - .github/workflows/images.yml
+      - infra/**
+      - services/maia3/**
+      - '**/package.json'
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
 
 concurrency:
   # Every commit on main needs its images.
@@ -15,8 +23,6 @@ permissions:
 
 jobs:
   build:
-    # A pull request from a ci/ branch is already built by its push.
-    if: github.event_name == 'push' || !startsWith(github.head_ref, 'ci/')
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
