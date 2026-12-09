@@ -148,6 +148,7 @@ export async function mergePlayers(db: Db, from: string, into: string): Promise<
         best = greatest(i.best, f.best),
         plays = i.plays + f.plays,
         last = case when f.updated_at > i.updated_at then f.last else i.last end,
+        created_at = least(i.created_at, f.created_at),
         updated_at = greatest(i.updated_at, f.updated_at)
       from vision_scores f
       where f.player_id = ${from} and i.player_id = ${into} and f.game = i.game`);

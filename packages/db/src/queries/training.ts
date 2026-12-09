@@ -305,7 +305,7 @@ export function trainingRepo(db: Db): TrainingRepo {
           .from(lessonProgress)
           .where(eq(lessonProgress.playerId, playerId)),
         db
-          .select({ at: sql<string | null>`min(${visionScores.updatedAt})` })
+          .select({ at: sql<string | null>`min(${visionScores.createdAt})` })
           .from(visionScores)
           .where(eq(visionScores.playerId, playerId)),
       ]);
