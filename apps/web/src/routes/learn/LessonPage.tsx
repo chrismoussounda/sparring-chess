@@ -18,7 +18,7 @@ import { LessonResult } from './LessonResult.js';
 import { StepDots } from './StepDots.js';
 
 export function LessonPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { id } = useParams({ from: '/learn/$id' });
   const { handle, view, failed } = useLearn();
   const lesson = lessonById(id);
@@ -37,7 +37,7 @@ export function LessonPage() {
             : null;
   if (notice || !lesson) {
     return (
-      <BoardScreen title={t('learn.title')}>
+      <BoardScreen title={lesson ? lesson.title[pickLanguage([i18n.language])] : t('learn.title')}>
         <p className="text-sm text-muted">{notice}</p>
         <Link to={handle ? '/learn' : '/'} className={`${button} self-start`}>
           {handle ? t('learn.back') : t('learn.home')}
