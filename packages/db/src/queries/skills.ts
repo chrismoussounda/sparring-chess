@@ -1,6 +1,6 @@
 import { and, arrayOverlaps, desc, eq, inArray, isNotNull, notExists, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
-import { games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
+import { analyses, games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
 import { lessonProgress } from '../schema/lessons.js';
 import { lichessPuzzles, puzzleRatings } from '../schema/puzzles.js';
 import { badges, playerSkills, playRatings } from '../schema/skills.js';
@@ -52,6 +52,9 @@ export interface SkillRepo {
   ): Promise<{ play: PlayRatingRow | null; puzzle: PlayRatingRow | null }>;
   savePlayRating(playerId: string, rating: PlayRatingRow): Promise<void>;
 }
+
+// Ten moves each: a game resigned at once has no blunder but shows nothing.
+const CLEAN_GAME_MIN_PLIES = 20;
 
 export function skillRepo(db: Db): SkillRepo {
   return {
@@ -163,7 +166,12 @@ export function skillRepo(db: Db): SkillRepo {
         .select({ id: games.id })
         .from(games)
         .where(
-          and(eq(games.playerId, playerId), eq(games.analysisStatus, 'done'), notExists(blunder)),
+          and(
+            eq(games.playerId, playerId),
+            eq(games.analysisStatus, 'done'),
+            notExists(blunder),
+            sql`(select count(*) from ${analyses} where ${analyses.gameId} = ${games.id}) >= ${CLEAN_GAME_MIN_PLIES}`,
+          ),
         )
         .limit(1);
       return rows.length > 0;

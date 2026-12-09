@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
+import { analyses, games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
 import { lessonProgress } from '../schema/lessons.js';
 import { players } from '../schema/players.js';
 import { lichessPuzzles, puzzleRatings } from '../schema/puzzles.js';
@@ -124,7 +124,27 @@ describe.skipIf(!testDatabaseUrl)('skillRepo', () => {
       expect(forks!.puzzles).toEqual({ solved: 2, tried: 3 });
       expect(forks!.mistakes).toBe(2);
       expect(await repo.cleanGame(playerId)).toBe(false);
-      await db.insert(games).values(game('clean', 5, 'done'));
+      const [clean] = await db
+        .insert(games)
+        .values(game('clean', 5, 'done'))
+        .returning({ id: games.id });
+      const plies = (from: number, to: number) =>
+        db.insert(analyses).values(
+          Array.from({ length: to - from + 1 }, (_, i) => ({
+            gameId: clean!.id,
+            ply: from + i,
+            fen: '8/8/8/8/8/8/8/8 w - - 0 1',
+            moveUci: 'e2e4',
+            multipv: [],
+            classification: 'good',
+            winBefore: 50,
+            winAfter: 50,
+            depth: 10,
+          })),
+        );
+      await plies(1, 19);
+      expect(await repo.cleanGame(playerId)).toBe(false);
+      await plies(20, 20);
       expect(await repo.cleanGame(playerId)).toBe(true);
     }));
 
