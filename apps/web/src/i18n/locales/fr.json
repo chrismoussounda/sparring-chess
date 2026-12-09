@@ -818,13 +818,13 @@
       "black": "Trait aux Noirs."
     },
     "goal": {
-      "mate_one": "Mat en un coup.",
-      "mate_other": "Mat en {{count}} coups.",
-      "material": "Gagne du matériel.",
-      "win": "Gagne la partie.",
-      "advantage": "Garde ton avantage.",
-      "equality": "Garde l’équilibre.",
-      "defend": "Défends-toi : trouve le coup qui tient le mieux."
+      "mate_one": "Mat en un coup",
+      "mate_other": "Mat en {{count}} coups",
+      "material": "Gagne du matériel",
+      "win": "Gagne la partie",
+      "advantage": "Garde ton avantage",
+      "equality": "Garde l’équilibre",
+      "defend": "Défends-toi : trouve le coup qui tient le mieux"
     },
     "lost": "Déjà perdu : résiste le plus longtemps possible.",
     "checking": "Vérification de ton coup…",

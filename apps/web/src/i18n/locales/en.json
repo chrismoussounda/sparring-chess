@@ -818,13 +818,13 @@
       "black": "Black to play."
     },
     "goal": {
-      "mate_one": "Mate in one.",
-      "mate_other": "Mate in {{count}}.",
-      "material": "Win material.",
-      "win": "Win the game.",
-      "advantage": "Keep your advantage.",
-      "equality": "Keep the balance.",
-      "defend": "Defend: find the move that holds best."
+      "mate_one": "Mate in one",
+      "mate_other": "Mate in {{count}}",
+      "material": "Win material",
+      "win": "Win the game",
+      "advantage": "Keep your advantage",
+      "equality": "Keep the balance",
+      "defend": "Defend: find the move that holds best"
     },
     "lost": "Already lost: resist as long as you can.",
     "checking": "Checking your move…",
