@@ -36,8 +36,8 @@ const clearance: Weakness = {
 describe('weakness text', () => {
   it('counts an idea as missed and allowed, and its fixed positions', () => {
     expect(weaknessCounts(tEn, clearance)).toBe('Missed 70 · allowed 51');
-    expect(fixedText(tEn, clearance)).toBe('0 of 114 fixed');
-    expect(fixedText(tFr, clearance)).toBe('Corrigées : 0 sur 114');
+    expect(fixedText(tEn, clearance)).toBe('0 of 114 positions fixed');
+    expect(fixedText(tFr, clearance)).toBe('Positions corrigées : 0 sur 114');
   });
 
   it('gives the trend with the games of each span', () => {
