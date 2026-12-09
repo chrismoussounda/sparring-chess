@@ -1,3 +1,5 @@
+<img src="apps/web/public/favicon.svg" alt="" width="96" />
+
 # Sparring
 
 **Train with a partner that thinks out loud.** / _Un partenaire qui pense à voix haute._

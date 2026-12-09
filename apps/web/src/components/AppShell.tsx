@@ -1,6 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Logo } from './Logo.js';
 import { useDevice } from '../players/device.js';
 import { isBoardRoute, sectionOf, type Section } from './nav.js';
 
@@ -84,16 +85,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <Link
           to="/"
-          className={`hidden pb-4 text-2xl font-semibold text-ink md:block ${rail ? 'xl:px-3' : 'px-3'}`}
+          className={`hidden items-center gap-2.5 pb-4 text-2xl font-semibold text-ink md:flex ${rail ? 'xl:px-3' : 'px-3'}`}
         >
-          {rail ? (
-            <>
-              <span className="xl:hidden">S</span>
-              <span className="hidden xl:inline">Sparring</span>
-            </>
-          ) : (
-            'Sparring'
-          )}
+          <Logo />
+          <span className={rail ? 'sr-only xl:not-sr-only' : undefined}>Sparring</span>
         </Link>
         {SECTIONS.map((section) => {
           const on = section === active;

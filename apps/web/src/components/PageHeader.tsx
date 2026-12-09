@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Logo } from './Logo.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 
 const SettingsSheet = lazy(() =>
@@ -38,7 +39,8 @@ export function PageHeader({ title }: { title: ReactNode }) {
     'grid size-10 place-items-center rounded-xl text-muted hover:bg-soft hover:text-ink';
   return (
     <div className="flex items-center gap-3">
-      <Link to="/" className="text-xl font-semibold md:hidden">
+      <Link to="/" className="flex items-center gap-2 text-xl font-semibold md:hidden">
+        <Logo className="size-7" />
         Sparring
       </Link>
       <span className="ml-auto line-clamp-2 min-w-0 text-right text-sm leading-tight text-muted md:mr-auto md:ml-0 md:truncate md:text-left md:text-2xl md:leading-normal md:font-semibold md:text-ink">

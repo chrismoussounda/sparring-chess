@@ -1,6 +1,7 @@
 import { SUPPORTED_LANGUAGES, type RepertoireDue } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { Logo } from '../components/Logo.js';
 import { useAccount } from '../account/useAccount.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { NewPlayerForm } from '../components/NewPlayerForm.js';
@@ -40,7 +41,10 @@ function Landing() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-4 py-10 md:grid md:h-dvh md:max-w-none md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-12 md:overflow-y-auto md:px-12 md:py-8">
       <div className="flex flex-col gap-6">
-        <p className="text-2xl font-semibold md:hidden">Sparring</p>
+        <p className="flex items-center gap-2.5 text-2xl font-semibold md:hidden">
+          <Logo />
+          Sparring
+        </p>
         <h1 className={`${heading} text-3xl md:text-5xl`}>{t('tagline')}</h1>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
           <section aria-labelledby="door-chesscom" className={`${card} gap-3 p-5`}>
