@@ -181,8 +181,12 @@ describe.skipIf(!testDatabaseUrl)('skillRepo', () => {
         .insert(puzzleRatings)
         .values({ playerId, rating: 820, deviation: 90, volatility: 0.0625, games: 40 });
       const rating = { rating: 790, deviation: 240, volatility: 0.0625, games: 1 };
-      await repo.savePlayRating(playerId, rating);
-      await repo.savePlayRating(playerId, { ...rating, games: 2 });
+      const seen: unknown[] = [];
+      await repo.updatePlayRating(playerId, (current) => (seen.push(current), rating));
+      await repo.updatePlayRating(playerId, ({ play }) => ({ ...play!, games: play!.games + 1 }));
+      expect(seen).toEqual([
+        { play: null, puzzle: { rating: 820, deviation: 90, volatility: 0.0625, games: 40 } },
+      ]);
       expect(await repo.playRating(playerId)).toEqual({
         play: { ...rating, games: 2 },
         puzzle: { rating: 820, deviation: 90, volatility: 0.0625, games: 40 },

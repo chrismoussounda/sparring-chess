@@ -3,6 +3,7 @@ import type { Db } from '../client.js';
 import { analyses, games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
 import { lessonProgress } from '../schema/lessons.js';
 import { lichessPuzzles, puzzleRatings } from '../schema/puzzles.js';
+import { players } from '../schema/players.js';
 import { badges, playerSkills, playRatings } from '../schema/skills.js';
 
 export interface SkillQuery {
@@ -50,7 +51,14 @@ export interface SkillRepo {
   playRating(
     playerId: string,
   ): Promise<{ play: PlayRatingRow | null; puzzle: PlayRatingRow | null }>;
-  savePlayRating(playerId: string, rating: PlayRatingRow): Promise<void>;
+  /** Reads and saves the estimate under the player's row lock, so two games ending together both count. */
+  updatePlayRating(
+    playerId: string,
+    change: (current: {
+      play: PlayRatingRow | null;
+      puzzle: PlayRatingRow | null;
+    }) => PlayRatingRow,
+  ): Promise<PlayRatingRow>;
 }
 
 // Ten moves each: a game resigned at once has no blunder but shows nothing.
@@ -176,30 +184,48 @@ export function skillRepo(db: Db): SkillRepo {
         .limit(1);
       return rows.length > 0;
     },
-    async playRating(playerId) {
-      const columns = (t: typeof playRatings | typeof puzzleRatings) => ({
-        rating: t.rating,
-        deviation: t.deviation,
-        volatility: t.volatility,
-        games: t.games,
-      });
-      const [[play], [puzzle]] = await Promise.all([
-        db.select(columns(playRatings)).from(playRatings).where(eq(playRatings.playerId, playerId)),
-        db
-          .select(columns(puzzleRatings))
-          .from(puzzleRatings)
-          .where(eq(puzzleRatings.playerId, playerId)),
-      ]);
-      return { play: play ?? null, puzzle: puzzle ?? null };
-    },
-    async savePlayRating(playerId, rating) {
-      await db
-        .insert(playRatings)
-        .values({ playerId, ...rating })
-        .onConflictDoUpdate({
-          target: playRatings.playerId,
-          set: { ...rating, updatedAt: sql`now()` },
-        });
-    },
+    playRating: (playerId) => readPlayRating(db, playerId),
+    updatePlayRating: (playerId, change) =>
+      db.transaction(async (tx) => {
+        // The players row exists even before the first estimate, so it serialises the first game too.
+        await tx
+          .select({ id: players.id })
+          .from(players)
+          .where(eq(players.id, playerId))
+          .for('no key update');
+        const rating = change(await readPlayRating(tx, playerId));
+        await tx
+          .insert(playRatings)
+          .values({ playerId, ...rating })
+          .onConflictDoUpdate({
+            target: playRatings.playerId,
+            set: { ...rating, updatedAt: sql`now()` },
+          });
+        return rating;
+      }),
   };
+}
+
+const ratingColumns = (t: typeof playRatings | typeof puzzleRatings) => ({
+  rating: t.rating,
+  deviation: t.deviation,
+  volatility: t.volatility,
+  games: t.games,
+});
+
+async function readPlayRating(
+  db: Pick<Db, 'select'>,
+  playerId: string,
+): Promise<{ play: PlayRatingRow | null; puzzle: PlayRatingRow | null }> {
+  const [[play], [puzzle]] = await Promise.all([
+    db
+      .select(ratingColumns(playRatings))
+      .from(playRatings)
+      .where(eq(playRatings.playerId, playerId)),
+    db
+      .select(ratingColumns(puzzleRatings))
+      .from(puzzleRatings)
+      .where(eq(puzzleRatings.playerId, playerId)),
+  ]);
+  return { play: play ?? null, puzzle: puzzle ?? null };
 }

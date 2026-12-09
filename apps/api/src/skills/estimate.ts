@@ -1,7 +1,7 @@
 import type { SkillRepo } from '@sparring/db';
 import { initialPlayRating, ratePlayedGame, type PlayEstimate } from '@sparring/shared';
 
-export type EstimateRepo = Pick<SkillRepo, 'playRating' | 'savePlayRating'>;
+export type EstimateRepo = Pick<SkillRepo, 'updatePlayRating'>;
 
 /** Moves the estimate after a game against an engine level. */
 export async function recordPlayedGame(
@@ -10,9 +10,7 @@ export async function recordPlayedGame(
   engineRating: number,
   result: 'win' | 'draw' | 'loss',
 ): Promise<void> {
-  const { play, puzzle } = await repo.playRating(playerId);
-  await repo.savePlayRating(
-    playerId,
+  await repo.updatePlayRating(playerId, ({ play, puzzle }) =>
     ratePlayedGame(play ?? initialPlayRating(puzzle), engineRating, result),
   );
 }

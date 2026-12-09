@@ -26,7 +26,9 @@ function memoryRepo(evidence: (q: SkillQuery) => Omit<SkillEvidenceRow, 'key'>, 
     },
     cleanGame: async () => clean,
     playRating: async () => ({ play: null, puzzle: null }),
-    savePlayRating: async () => {},
+    updatePlayRating: async () => {
+      throw new Error('not used');
+    },
   };
   return { repo, levels, earned, asked };
 }
