@@ -9,6 +9,7 @@ import {
   imports,
   mistakeContexts,
   mistakes,
+  moveReasons,
   opportunities,
   pitfallEncounters,
   puzzleAttempts,
@@ -123,6 +124,12 @@ export function exportRepo(db: Db): ExportRepo {
           .from(mistakeContexts)
           .innerJoin(mistakes, eq(mistakes.id, mistakeContexts.mistakeId))
           .where(eq(mistakes.playerId, playerId)),
+        move_reasons: await db
+          .select(getTableColumns(moveReasons))
+          .from(moveReasons)
+          .innerJoin(games, eq(games.id, moveReasons.gameId))
+          .where(eq(games.playerId, playerId))
+          .orderBy(asc(games.playedAt), asc(moveReasons.ply)),
       };
       for (const [name, table] of Object.entries(PLAYER_TABLES)) {
         tables[name] = await db.select().from(table).where(eq(table.playerId, playerId));
