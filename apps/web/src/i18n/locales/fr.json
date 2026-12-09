@@ -636,6 +636,7 @@
     "train": "S’entraîner là-dessus",
     "positions_one": "{{count}} position",
     "positions_other": "{{count}} positions",
+    "order": "Les erreurs les plus coûteuses d’abord.",
     "more": "Afficher {{page}} de plus ({{left}} restantes)",
     "rest_one": "Afficher la dernière position",
     "rest_other": "Afficher les {{count}} dernières positions",

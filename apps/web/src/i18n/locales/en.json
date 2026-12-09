@@ -636,6 +636,7 @@
     "train": "Train this",
     "positions_one": "{{count}} position",
     "positions_other": "{{count}} positions",
+    "order": "Costliest mistakes first.",
     "more": "Show {{page}} more ({{left}} left)",
     "rest_one": "Show the last position",
     "rest_other": "Show the last {{count}} positions",

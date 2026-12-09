@@ -130,6 +130,7 @@ function WeaknessContent({
         <h2 id="positions-title" className={`${heading} text-lg`}>
           {t('weakness.positions', { count: positions.length })}
         </h2>
+        {positions.length > 1 && <p className="text-sm text-muted">{t('weakness.order')}</p>}
         <ul className="-mx-2 flex flex-col divide-y divide-line">
           {positions.slice(0, shown).map((position) => (
             <li key={position.mistakeId}>
