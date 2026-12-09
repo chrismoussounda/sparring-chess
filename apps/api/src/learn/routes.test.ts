@@ -30,9 +30,10 @@ function memoryLessons(): LessonRepo & { positionRows: Map<string, LessonPositio
   const syncs = new Set<string>();
   return {
     positionRows,
-    synced: async (_, ids) => new Set(ids.filter((id) => syncs.has(id))),
-    async markSynced(_, id) {
+    async claimSync(_, id) {
+      if (syncs.has(id)) return false;
       syncs.add(id);
+      return true;
     },
     progress: async () => [...progress.values()],
     positions: async (_, lessonId) =>

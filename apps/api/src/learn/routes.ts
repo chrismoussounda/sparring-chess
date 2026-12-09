@@ -127,31 +127,21 @@ export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
       new Date(Math.min(end, Math.max(end - MAX_SYNC_AGE_MS, Date.parse(at))));
     const result: LearnSyncResult = { lessons: 0, vision: 0 };
     const { lessons, vision: plays } = input.data;
-    const seen = await repo.synced(
-      playerId,
-      [...lessons, ...plays].flatMap((item) => (item.syncId ? [item.syncId] : [])),
-    );
-    // Marks the run taken; false when the server already took it.
-    const fresh = (syncId: string | undefined) => {
-      if (!syncId) return true;
-      if (seen.has(syncId)) return false;
-      seen.add(syncId);
-      return true;
-    };
+    // Taken before it is recorded, so two syncs of the same queue cannot both record a run.
+    const fresh = async (syncId: string | undefined) =>
+      !syncId || (await repo.claimSync(playerId, syncId));
     for (const run of lessons) {
-      if (!fresh(run.syncId)) continue;
       const lesson = lessonById(run.id);
       const score = lesson ? scoreLesson(lesson, run.answers) : null;
       if (!lesson || !score) continue;
       if ((await statuses(playerId)).get(lesson.id) === 'locked') continue;
+      if (!(await fresh(run.syncId))) continue;
       await record(playerId, lesson, score, when(run.at));
-      if (run.syncId) await repo.markSynced(playerId, run.syncId);
       result.lessons++;
     }
     for (const play of plays) {
-      if (!fresh(play.syncId)) continue;
+      if (!(await fresh(play.syncId))) continue;
       await vision.record(playerId, play.game, play.score);
-      if (play.syncId) await repo.markSynced(playerId, play.syncId);
       result.vision++;
     }
     return result;
