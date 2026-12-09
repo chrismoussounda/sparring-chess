@@ -1,0 +1,63 @@
+import { SKILLS, type BadgesResponse, type SkillsResponse } from '@sparring/shared';
+import Fastify from 'fastify';
+import { describe, expect, it } from 'vitest';
+import { memoryPlayerRepo } from '../players/repo.js';
+import { skillsRoutes } from './routes.js';
+
+async function setup() {
+  const players = memoryPlayerRepo();
+  const bob = await players.createChesscom('bob');
+  const app = Fastify();
+  await app.register(skillsRoutes, {
+    players,
+    repo: {
+      levels: async (playerId) =>
+        playerId === bob.id
+          ? [
+              { skill: 'forks', level: 2 },
+              { skill: 'retired', level: 3 },
+            ]
+          : [],
+      badges: async (playerId) =>
+        playerId === bob.id
+          ? [{ key: 'skill:pieces', earnedAt: new Date('2026-12-01T10:00:00Z') }]
+          : [],
+    },
+  });
+  return app;
+}
+
+describe('skills routes', () => {
+  it('lists every skill in map order with its saved level', async () => {
+    const app = await setup();
+    const res = await app.inject({ url: '/players/bob/skills' });
+    expect(res.statusCode).toBe(200);
+    const { skills } = res.json<SkillsResponse>();
+    expect(skills.map((s) => s.key)).toEqual(SKILLS.map((s) => s.key));
+    expect(skills.find((s) => s.key === 'forks')).toEqual({
+      key: 'forks',
+      group: 'tactics',
+      level: 2,
+    });
+    expect(skills.find((s) => s.key === 'pieces')!.level).toBe(0);
+  });
+
+  it('lists the badges', async () => {
+    const app = await setup();
+    const res = await app.inject({ url: '/players/bob/badges' });
+    expect(res.json<BadgesResponse>()).toEqual({
+      badges: [{ key: 'skill:pieces', earnedAt: '2026-12-01T10:00:00.000Z' }],
+    });
+  });
+
+  it('answers 404 for an unknown player', async () => {
+    const app = await setup();
+    for (const url of [
+      '/players/nobody/skills',
+      '/players/nobody/badges',
+      '/players/A%20B/skills',
+    ]) {
+      expect((await app.inject({ url })).statusCode).toBe(404);
+    }
+  });
+});

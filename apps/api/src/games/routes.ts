@@ -85,7 +85,7 @@ export interface GamesDeps {
   >;
   /** Lichess puzzles mixed into the player's own; none when the table is not there. */
   lichess?: LichessTrainingRepo | null;
-  jobs: { analyse(playerId: string): Promise<void> };
+  jobs: { analyse(playerId: string): Promise<void>; skills?(playerId: string): Promise<void> };
   /** Where games played offline count toward the streak. */
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
   coach?: { service: Coach; summariesPerDay: number; threesPerDay: number } | null;
@@ -634,6 +634,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
             attempt.hints,
           );
     await lichess!.recordAttempt(playerId, id, { ...attempt, ...next, rating });
+    await jobs.skills?.(playerId);
     return {
       status: next.status,
       timesFixed: next.timesFixed,

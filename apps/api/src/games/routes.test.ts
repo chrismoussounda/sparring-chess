@@ -366,6 +366,7 @@ async function setup(
   };
   const lichess = memoryLichessRepo(sources);
   const analysed: string[] = [];
+  const rebuilt: string[] = [];
   const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
   const eve = await players.createChesscom('eve');
@@ -402,7 +403,10 @@ async function setup(
         void botGames.push({ playerId, game, ...(options && { options }) }),
     },
     lichess: withLichess ? lichess.repo : null,
-    jobs: { analyse: async (id) => void analysed.push(id) },
+    jobs: {
+      analyse: async (id) => void analysed.push(id),
+      skills: async (id) => void rebuilt.push(id),
+    },
     coach,
     ownCoach,
     now: () => NOW,
@@ -411,6 +415,7 @@ async function setup(
     app,
     games,
     analysed,
+    rebuilt,
     bob,
     eve,
     ana,
@@ -1120,7 +1125,10 @@ describe('lichess puzzles', () => {
   });
 
   it('rates only the first try and drops a puzzle solved cleanly at once', async () => {
-    const { attempt, lichess, bob } = await withLichess(SCHOLAR_MATE, { ...FORK, rating: 1500 });
+    const { attempt, lichess, bob, rebuilt } = await withLichess(SCHOLAR_MATE, {
+      ...FORK,
+      rating: 1500,
+    });
 
     const solved = await attempt('Mate1', { success: true, timeMs: 3000 });
     const first = solved.json();
@@ -1136,6 +1144,7 @@ describe('lichess puzzles', () => {
     const helped = (await attempt('Fork1', { success: true, timeMs: 3000, hints: 1 })).json();
     expect(helped.rating.after).toBeLessThan(helped.rating.before);
     expect(helped.nextDueAt).toEqual(expect.any(String));
+    expect(rebuilt).toEqual([bob.id, bob.id, bob.id]);
 
     expect((await attempt('Nope1', { success: true, timeMs: 1 })).statusCode).toBe(404);
     expect((await attempt('x', { success: true, timeMs: 1 })).statusCode).toBe(404);
