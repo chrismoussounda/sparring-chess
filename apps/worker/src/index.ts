@@ -10,7 +10,7 @@ import {
 } from '@sparring/db';
 import type { HumanModel } from '@sparring/coach';
 import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
-import { endgameScanJob, QUEUES, SCOUT_ENGINE, skillsJob } from '@sparring/shared';
+import { analysisJob, endgameScanJob, QUEUES, SCOUT_ENGINE, skillsJob } from '@sparring/shared';
 import { Queue, Worker } from 'bullmq';
 import { pino } from 'pino';
 import { loadConfig } from './config.js';
@@ -98,11 +98,7 @@ async function enqueueSync(playerId: string) {
 }
 
 async function enqueueAnalysis(playerId: string) {
-  await analysisQueue.add(
-    'analyse-player',
-    { playerId },
-    { jobId: `analyse-${playerId}`, ...once },
-  );
+  await analysisQueue.add('analyse-player', { playerId }, analysisJob(playerId));
 }
 
 // New games always reach the analysis queue, so its jobs also start the indexing; the fixed id
@@ -232,11 +228,13 @@ const workers = [
 ];
 
 async function afterAnalysis(playerId: string, result: { gameId: string | null; more: boolean }) {
-  if (result.more) await enqueueAnalysis(playerId);
+  // A game added after the job's last look was refused by the fixed id while the job ran.
+  const more = result.more || (await analyses.hasPendingGames(playerId));
+  if (more) await enqueueAnalysis(playerId);
   if (!result.gameId) return;
   await enqueueEndgameScan(playerId);
   await enqueueSkills(playerId);
-  if (profileDue(await analyses.analysedCount(playerId), result.more)) {
+  if (profileDue(await analyses.analysedCount(playerId), more)) {
     await enqueueProfile(playerId);
   }
 }
