@@ -92,7 +92,7 @@ describe('sign in with a provider', () => {
     await callback(app, { state: bob.state, code: 'bob' }, bob.cookie);
 
     const { cookie } = await signUp(app);
-    await post(app, '/account/verify', { token: tokenIn(mails[0]!) });
+    await post(app, '/account/verify', { token: tokenIn(mails[0]!) }, cookie);
     const link = await start(app, cookie);
     expect(landing(await callback(app, { state: link.state, code: 'ann' }, link.cookie))).toEqual({
       linked: 'lichess',
@@ -118,7 +118,7 @@ describe('sign in with a provider', () => {
     );
     expect((await me(app, cookie)).lichess).toBeNull();
 
-    await post(app, '/account/verify', { token: tokenIn(mails[0]!) });
+    await post(app, '/account/verify', { token: tokenIn(mails[0]!) }, cookie);
     const later = await start(app, cookie);
     expect(landing(await callback(app, { state: later.state, code: 'eve' }, later.cookie))).toEqual(
       { linked: 'lichess' },
@@ -173,7 +173,7 @@ describe('sign in with a provider', () => {
 
     identities.set('ann', { subject: 'annlichess', email: null });
     const { cookie } = await signUp(app);
-    await post(app, '/account/verify', { token: tokenIn(mails[0]!) });
+    await post(app, '/account/verify', { token: tokenIn(mails[0]!) }, cookie);
     const link = await start(app, cookie);
     await callback(app, { state: link.state, code: 'ann' }, link.cookie);
     expect((await unlink(cookie)).statusCode).toBe(204);

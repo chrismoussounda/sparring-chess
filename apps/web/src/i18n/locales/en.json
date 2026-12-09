@@ -1953,6 +1953,7 @@
       "invalidSignUp": "Check the email, and use a password of at least 8 characters.",
       "emailTaken": "This email already has an account. Sign in instead.",
       "linkExpired": "This link is invalid or has expired.",
+      "verifySignIn": "Sign in to your account, then open this link again.",
       "invalidUsername": "This is not a valid chess.com username.",
       "unknownPlayer": "No chess.com player has this username.",
       "alreadyYours": "This player is already in your account.",

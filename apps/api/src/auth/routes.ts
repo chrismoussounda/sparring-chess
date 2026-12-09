@@ -205,12 +205,18 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     return reply.code(204).send();
   });
 
+  // Signup does not prove the inbox: whoever typed this address set the password. Only the
+  // account's own session may verify it; a reset proves the inbox instead.
   app.post('/account/verify', async (request, reply) => {
     const body = verifyEmailSchema.safeParse(request.body);
+    const account = await current(request);
+    if (!account) return reply.code(401).send({ error: 'not signed in' });
     const accountId = body.success
       ? await accounts.takeEmailToken(hashToken(body.data.token), 'verify')
       : null;
-    if (!accountId) return reply.code(400).send({ error: 'invalid or expired link' });
+    if (!accountId || accountId !== account.id) {
+      return reply.code(400).send({ error: 'invalid or expired link' });
+    }
     await accounts.markEmailVerified(accountId);
     return reply.code(204).send();
   });

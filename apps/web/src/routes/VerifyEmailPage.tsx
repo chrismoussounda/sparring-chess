@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { EMAIL_LINK_ERRORS, errorKey, LINK_ERRORS, type ErrorKeys } from '../account/account.js';
+import { EMAIL_LINK_ERRORS, errorKey, VERIFY_ERRORS, type ErrorKeys } from '../account/account.js';
 import { confirmEmailChange, verifyEmail } from '../account/api.js';
 import { ACCOUNT_KEY } from '../account/useAccount.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -13,7 +13,7 @@ export function VerifyEmailPage() {
     <MailLinkPage
       token={token}
       run={verifyEmail}
-      errors={LINK_ERRORS}
+      errors={VERIFY_ERRORS}
       titleKey="account.verifyTitle"
       doneKey="account.verifyDone"
     />
@@ -70,7 +70,9 @@ function MailLinkPage({ token, run, errors, titleKey, doneKey }: MailLinkProps) 
           <p role={error ? 'alert' : 'status'} className={error ? 'text-danger' : undefined}>
             {error ? t(error) : query.isSuccess ? t(doneKey) : t('account.verifying')}
           </p>
-          {error && <p className="text-sm text-muted">{t('account.verifyAgain')}</p>}
+          {error && error !== 'account.errors.verifySignIn' && (
+            <p className="text-sm text-muted">{t('account.verifyAgain')}</p>
+          )}
           <Link to="/account" className={`${primaryButton} text-center`}>
             {t('account.open')}
           </Link>

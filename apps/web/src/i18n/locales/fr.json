@@ -1953,6 +1953,7 @@
       "invalidSignUp": "Vérifie l’e-mail, et choisis un mot de passe d’au moins 8 caractères.",
       "emailTaken": "Cet e-mail a déjà un compte. Connecte-toi plutôt.",
       "linkExpired": "Ce lien n’est pas valide ou a expiré.",
+      "verifySignIn": "Connecte-toi à ton compte, puis rouvre ce lien.",
       "invalidUsername": "Ce n’est pas un pseudo chess.com valide.",
       "unknownPlayer": "Aucun joueur chess.com n’a ce pseudo.",
       "alreadyYours": "Ce joueur est déjà dans ton compte.",

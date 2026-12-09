@@ -40,8 +40,8 @@ describe('account routes', () => {
     const { app, mails } = await setup();
     const { cookie } = await signUp(app);
     const token = tokenIn(mails[0]!);
-    expect((await post(app, '/account/verify', { token })).statusCode).toBe(204);
-    expect((await post(app, '/account/verify', { token })).statusCode).toBe(400);
+    expect((await post(app, '/account/verify', { token }, cookie)).statusCode).toBe(204);
+    expect((await post(app, '/account/verify', { token }, cookie)).statusCode).toBe(400);
     const me = await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } });
     expect(me.json<AccountView>().emailVerified).toBe(true);
     expect((await post(app, '/account/verify/resend', {}, cookie)).statusCode).toBe(204);
@@ -50,11 +50,22 @@ describe('account routes', () => {
 
   it('keeps a link token sent to the wrong form', async () => {
     const { app, mails } = await setup();
-    await signUp(app);
+    const { cookie } = await signUp(app);
     const token = tokenIn(mails[0]!);
     const wrong = await post(app, '/account/reset', { token, password: 'new horse pass' });
     expect(wrong.statusCode).toBe(400);
-    expect((await post(app, '/account/verify', { token })).statusCode).toBe(204);
+    expect((await post(app, '/account/verify', { token }, cookie)).statusCode).toBe(204);
+  });
+
+  it('verifies only from the session of the account the link was sent for', async () => {
+    const { app, mails } = await setup();
+    const { cookie } = await signUp(app);
+    const token = tokenIn(mails[0]!);
+    const other = await signUp(app, 'eve@example.com');
+    expect((await post(app, '/account/verify', { token })).statusCode).toBe(401);
+    expect((await post(app, '/account/verify', { token }, other.cookie)).statusCode).toBe(400);
+    const me = await app.inject({ url: '/account', cookies: { [SESSION_COOKIE]: cookie } });
+    expect(me.json<AccountView>().emailVerified).toBe(false);
   });
 
   it('sends the verification mail again on request, only to a signed-in account', async () => {
