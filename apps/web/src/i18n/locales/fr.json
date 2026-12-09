@@ -932,6 +932,7 @@
     },
     "line": "Ligne",
     "start": "Départ",
+    "startHint": "Joue un coup sur l’échiquier ou choisis-en un dans l’explorateur pour commencer une ligne.",
     "back": "Retour",
     "add": "Ajouter cette ligne",
     "saving": "Enregistrement…",

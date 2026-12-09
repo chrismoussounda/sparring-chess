@@ -225,58 +225,62 @@ function Builder({
         </>
       }
       under={
-        <>
-          <nav
-            aria-label={t('repertoire.line')}
-            className="flex flex-wrap items-center gap-1 text-sm"
-          >
-            <button
-              type="button"
-              className="rounded-md px-1.5 py-0.5 hover:bg-soft aria-[current=step]:bg-accent aria-[current=step]:text-accent-ink"
-              aria-current={ply === 0 ? 'step' : undefined}
-              onClick={() => setPly(0)}
+        lineSteps.length === 0 ? (
+          <p className="text-sm text-muted">{t('repertoire.startHint')}</p>
+        ) : (
+          <>
+            <nav
+              aria-label={t('repertoire.line')}
+              className="flex flex-wrap items-center gap-1 text-sm"
             >
-              {t('repertoire.start')}
-            </button>
-            {lineSteps.map((step, i) => (
-              <button
-                key={i}
-                type="button"
-                className={`rounded-md px-1.5 py-0.5 tabular-nums hover:bg-soft aria-[current=step]:bg-accent aria-[current=step]:text-accent-ink ${i >= ply ? 'text-muted' : ''}`}
-                aria-current={i + 1 === ply ? 'step' : undefined}
-                onClick={() => setPly(i + 1)}
-              >
-                {i % 2 === 0 ? `${i / 2 + 1}.` : ''}
-                {san(step.san)}
-              </button>
-            ))}
-          </nav>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              className={button}
-              disabled={ply === 0}
-              onClick={() => setPly(ply - 1)}
-            >
-              {t('repertoire.back')}
-            </button>
-            {saved ? (
-              <p className="self-center text-center text-sm text-soft-ink">
-                {ply === 0 ? '' : t('repertoire.saved')}
-              </p>
-            ) : (
               <button
                 type="button"
-                className={primaryButton}
-                disabled={saving || moves === null}
-                onClick={() => save(false)}
+                className="rounded-md px-1.5 py-0.5 hover:bg-soft aria-[current=step]:bg-accent aria-[current=step]:text-accent-ink"
+                aria-current={ply === 0 ? 'step' : undefined}
+                onClick={() => setPly(0)}
               >
-                {t(saving ? 'repertoire.saving' : 'repertoire.add')}
+                {t('repertoire.start')}
               </button>
-            )}
-          </div>
-          {conflictCard}
-        </>
+              {lineSteps.map((step, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className={`rounded-md px-1.5 py-0.5 tabular-nums hover:bg-soft aria-[current=step]:bg-accent aria-[current=step]:text-accent-ink ${i >= ply ? 'text-muted' : ''}`}
+                  aria-current={i + 1 === ply ? 'step' : undefined}
+                  onClick={() => setPly(i + 1)}
+                >
+                  {i % 2 === 0 ? `${i / 2 + 1}.` : ''}
+                  {san(step.san)}
+                </button>
+              ))}
+            </nav>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                className={button}
+                disabled={ply === 0}
+                onClick={() => setPly(ply - 1)}
+              >
+                {t('repertoire.back')}
+              </button>
+              {saved ? (
+                <p className="self-center text-center text-sm text-soft-ink">
+                  {ply === 0 ? '' : t('repertoire.saved')}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  className={primaryButton}
+                  disabled={saving || moves === null}
+                  onClick={() => save(false)}
+                >
+                  {t(saving ? 'repertoire.saving' : 'repertoire.add')}
+                </button>
+              )}
+            </div>
+            {conflictCard}
+          </>
+        )
       }
       strip={conflictCard || <MoveStrip moves={lineSteps} ply={ply} onSelect={setPly} />}
       bar={

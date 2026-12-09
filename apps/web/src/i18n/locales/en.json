@@ -932,6 +932,7 @@
     },
     "line": "Line",
     "start": "Start",
+    "startHint": "Play a move on the board or pick one in the explorer to start a line.",
     "back": "Back",
     "add": "Add this line",
     "saving": "Saving…",
