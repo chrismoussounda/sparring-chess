@@ -460,7 +460,10 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
         if (!result || result.source === 'facts') {
           return { ply, text: result?.text ?? factsComment(report, lang), source: 'facts' };
         }
-        await games.saveComment(player.id, game.id, ply, lang, result.text);
+        // Written and paid for: a failed save only means it is written again next time.
+        await games
+          .saveComment(player.id, game.id, ply, lang, result.text)
+          .catch((err: unknown) => app.log.warn({ err }, 'move comment not saved'));
         return { ply, text: result.text, source: 'coach' };
       },
     );

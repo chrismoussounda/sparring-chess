@@ -1571,6 +1571,16 @@ describe('POST /games/:id/comments', () => {
     expect(games.comments).toHaveLength(1);
   });
 
+  it('still answers with a comment it could not save', async () => {
+    const { comments, games } = await firstOnline(
+      fakeModel(['Nf6 lets the queen take on f7.']).model,
+    );
+    games.repo.saveComment = () => Promise.reject(new Error('db down'));
+    const res = await comments();
+    expect(res.statusCode).toBe(200);
+    expect(res.json<MoveCommentsResponse>().comments[0]).toMatchObject({ ply: 6, source: 'coach' });
+  });
+
   it('gives facts for now, unsaved, when the coach writes nothing', async () => {
     const refusing = await firstOnline(fakeModel(['No.', 'No.'], true).model);
     const refused = (await refusing.comments()).json<MoveCommentsResponse>();
