@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from './Logo.js';
 import { setPrefs, usePrefs } from '../prefs.js';
@@ -35,6 +35,14 @@ export function PageHeader({ title }: { title: ReactNode }) {
   const { t } = useTranslation();
   const { sound } = usePrefs();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => {
+    if (typeof title !== 'string') return;
+    const before = document.title;
+    document.title = `${title} · Sparring`;
+    return () => {
+      document.title = before;
+    };
+  }, [title]);
   const iconButton =
     'grid size-10 place-items-center rounded-xl text-muted hover:bg-soft hover:text-ink';
   return (
