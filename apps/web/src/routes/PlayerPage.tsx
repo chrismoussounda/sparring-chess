@@ -1,6 +1,6 @@
 import type { PlayerView } from '@sparring/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChanceStats } from '../components/ChanceStats.js';
@@ -23,6 +23,7 @@ import {
   syncPlayer,
 } from '../players/api.js';
 import { isBusy } from '../players/busy.js';
+import { PLAYER_TABS } from '../players/tabs.js';
 
 const POLL_MS = 4000;
 
@@ -75,67 +76,62 @@ function PlayerContent({ player }: { player: PlayerView }) {
     queryFn: () => fetchChances(player.handle),
   });
 
+  const { tab = 'overview' } = useSearch({ from: '/u/$handle' });
+  const tabs = PLAYER_TABS.filter((name) => name !== 'data' || player.canEdit);
+
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-      <div className="contents flex-col gap-4 lg:flex lg:min-w-0">
-        <Progress player={player} />
-        {player.canEdit && (
-          <div className="order-1 empty:hidden lg:order-none">
-            <LinkSites player={player} />
-          </div>
-        )}
-        <div className="order-6 lg:order-none">
-          <GameList username={player.handle} refreshKey={analysed + failed} />
-        </div>
-      </div>
-      <div className="contents flex-col gap-4 lg:flex lg:min-w-0">
-        {(player.canEdit || analysed > 0) && (
-          <nav
-            aria-label={t('player.actions')}
-            className="order-2 grid gap-2 sm:grid-cols-3 lg:order-none"
+    <div className="flex flex-col gap-4">
+      <Progress player={player} />
+      <nav
+        aria-label={t('player.tabs.label')}
+        className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0"
+      >
+        {tabs.map((name) => (
+          <Link
+            key={name}
+            to="/u/$handle"
+            params={{ handle: player.handle }}
+            search={name === 'overview' ? {} : { tab: name }}
+            replace
+            aria-current={name === tab ? 'page' : undefined}
+            className="-mb-px shrink-0 border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-muted hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink"
           >
-            {player.canEdit && analysed > 0 && (
-              <Link to="/puzzles" className={`${primaryButton} text-center`}>
-                {t('puzzles.open')}
-              </Link>
-            )}
-            {player.canEdit && (
-              <Link to="/scout" className={`${button} text-center`}>
-                {t('player.scout')}
-              </Link>
-            )}
-            {analysed > 0 && (
-              <Link
-                to="/u/$handle/progress"
-                params={{ handle: player.handle }}
-                className={`${button} text-center`}
-              >
-                {t('progress.open')}
-              </Link>
-            )}
-          </nav>
-        )}
-        {profile.data && (
-          <div className="order-3 lg:order-none">
-            <ProfileSection username={player.handle} profile={profile.data.profile} />
-          </div>
-        )}
-        {revenge.data && (
-          <div className="order-4 empty:hidden lg:order-none">
-            <RevengeSection overview={revenge.data} canEdit={player.canEdit} />
-          </div>
-        )}
-        {chances.data && (
-          <div className="order-5 empty:hidden lg:order-none">
-            <ChanceStats themes={chances.data.themes} canEdit={player.canEdit} />
-          </div>
-        )}
-        {player.canEdit && (
-          <div className="order-7 lg:order-none">
-            <ExportSection username={player.handle} />
-          </div>
-        )}
+            {t(`player.tabs.${name}`)}
+          </Link>
+        ))}
+      </nav>
+      {tab === 'overview' &&
+        (profile.data ? (
+          <ProfileSection username={player.handle} profile={profile.data.profile} />
+        ) : (
+          profile.isPending && <OverviewSkeleton label={t('player.loading')} />
+        ))}
+      {tab === 'games' && <GameList username={player.handle} refreshKey={analysed + failed} />}
+      {tab === 'practice' && (
+        <div className="grid gap-4 empty:hidden lg:grid-cols-2 lg:items-start">
+          {revenge.data && <RevengeSection overview={revenge.data} canEdit={player.canEdit} />}
+          {chances.data && <ChanceStats themes={chances.data.themes} canEdit={player.canEdit} />}
+        </div>
+      )}
+      {tab === 'data' && player.canEdit && (
+        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+          <LinkSites player={player} />
+          <ExportSection username={player.handle} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OverviewSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="flex animate-pulse flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="h-20 rounded-2xl bg-soft" />
+        ))}
       </div>
+      <div className="h-96 rounded-2xl bg-soft" />
     </div>
   );
 }
@@ -155,67 +151,90 @@ function Progress({ player }: { player: PlayerView }) {
   const done = total === 0 ? 0 : Math.round(((analysed + failed) / total) * 100);
 
   return (
-    <section aria-labelledby="progress-title" className={`${card} order-1 lg:order-none`}>
-      <h1 id="progress-title" className={`${heading} truncate text-2xl md:text-3xl`}>
-        {player.displayName}
-      </h1>
-      {player.displayName.toLowerCase() !== player.handle && (
-        <p className="-mt-2 font-mono text-xs text-muted">{player.handle}</p>
-      )}
-      <p aria-live="polite" className="text-sm text-muted">
-        {importing
-          ? t('player.importing')
-          : total === 0
-            ? t('player.noGames')
-            : t('player.analysed', { analysed, total })}
-      </p>
-      {total > 0 && (
-        <div
-          role="progressbar"
-          aria-label={t('player.analysis')}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={done}
-          className="h-2 overflow-hidden rounded-full bg-line"
-        >
-          <div className="h-full rounded-full bg-accent" style={{ width: `${done}%` }} />
-        </div>
-      )}
-      {failed > 0 && <p className="text-sm text-muted">{t('player.failed', { count: failed })}</p>}
-      {importFailed && (
-        <p role="alert" className="text-sm text-danger">
-          {t('player.importFailed', { source: t(`sources.${importFailed.source}`) })}
+    <section
+      aria-labelledby="progress-title"
+      className={`${card} lg:flex-row lg:items-center lg:gap-6`}
+    >
+      <div className="flex min-w-0 flex-col gap-2 lg:flex-1">
+        <h1 id="progress-title" className={`${heading} truncate text-2xl md:text-3xl`}>
+          {player.displayName}
+        </h1>
+        {player.displayName.toLowerCase() !== player.handle && (
+          <p className="-mt-2 font-mono text-xs text-muted">{player.handle}</p>
+        )}
+        <p aria-live="polite" className="text-sm text-muted">
+          {importing
+            ? t('player.importing')
+            : total === 0
+              ? t('player.noGames')
+              : t('player.analysed', { analysed, total })}
         </p>
-      )}
-      {player.lastSyncAt && (
-        <p className="text-xs text-muted">
-          {t('player.lastSync', {
-            date: new Date(player.lastSyncAt).toLocaleString(i18n.language, {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            }),
-          })}
-        </p>
-      )}
-      {player.canEdit ? (
-        <div className={`grid gap-2 ${linked ? 'grid-cols-2' : ''}`}>
-          {linked && (
-            <button
-              type="button"
-              className={button}
-              disabled={importing || sync.isPending}
-              onClick={() => sync.mutate()}
-            >
-              {t('player.sync')}
+        {total > 0 && (
+          <div
+            role="progressbar"
+            aria-label={t('player.analysis')}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={done}
+            className="h-2 overflow-hidden rounded-full bg-line"
+          >
+            <div className="h-full rounded-full bg-accent" style={{ width: `${done}%` }} />
+          </div>
+        )}
+        {failed > 0 && (
+          <p className="text-sm text-muted">{t('player.failed', { count: failed })}</p>
+        )}
+        {importFailed && (
+          <p role="alert" className="text-sm text-danger">
+            {t('player.importFailed', { source: t(`sources.${importFailed.source}`) })}
+          </p>
+        )}
+        {player.lastSyncAt && (
+          <p className="text-xs text-muted">
+            {t('player.lastSync', {
+              date: new Date(player.lastSyncAt).toLocaleString(i18n.language, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }),
+            })}
+          </p>
+        )}
+      </div>
+      <div className="grid shrink-0 grid-cols-2 gap-2 lg:flex">
+        {player.canEdit ? (
+          <>
+            {linked && (
+              <button
+                type="button"
+                className={button}
+                disabled={importing || sync.isPending}
+                onClick={() => sync.mutate()}
+              >
+                {t('player.sync')}
+              </button>
+            )}
+            <button type="button" className={button} onClick={() => setUploading(true)}>
+              {t('upload.open')}
             </button>
-          )}
-          <button type="button" className={button} onClick={() => setUploading(true)}>
-            {t('upload.open')}
-          </button>
-        </div>
-      ) : (
-        <p className="text-xs text-muted">{t('player.viewOnly')}</p>
-      )}
+          </>
+        ) : (
+          <p className="col-span-2 text-xs text-muted lg:max-w-48">{t('player.viewOnly')}</p>
+        )}
+        {analysed > 0 && (
+          <Link
+            to="/u/$handle/progress"
+            params={{ handle: player.handle }}
+            className={`${button} text-center`}
+          >
+            {t('progress.open')}
+          </Link>
+        )}
+        {player.canEdit && analysed > 0 && (
+          <Link to="/puzzles" className={`${primaryButton} text-center`}>
+            {t('puzzles.open')}
+          </Link>
+        )}
+      </div>
       {uploading && <UploadSheet username={player.handle} onClose={() => setUploading(false)} />}
     </section>
   );

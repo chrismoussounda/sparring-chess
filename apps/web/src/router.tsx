@@ -18,6 +18,7 @@ import { parseAccountSearch, type AccountSearch } from './account/account.js';
 import { AppShell } from './components/AppShell.js';
 import { HomePage } from './routes/HomePage.js';
 import { isWeaknessKind } from './players/weakness.js';
+import { isPlayerTab, type PlayerTab } from './players/tabs.js';
 import type { TrapSide } from './openings/trap.js';
 import { StopVoice } from './voice/StopVoice.js';
 import { LazyMicButton } from './voice/LazyMicButton.js';
@@ -111,6 +112,8 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/u/$handle',
+    validateSearch: (search: Record<string, unknown>): { tab?: PlayerTab } =>
+      isPlayerTab(search.tab) && search.tab !== 'overview' ? { tab: search.tab } : {},
     component: lazyRouteComponent(() => import('./routes/PlayerPage.js'), 'PlayerPage'),
   }),
   createRoute({
