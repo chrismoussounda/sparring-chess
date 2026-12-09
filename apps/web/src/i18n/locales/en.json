@@ -1562,8 +1562,13 @@
     },
     "badges": {
       "title": "Badges",
-      "empty": "Make a skill solid to earn its badge.",
-      "failed": "Your badges could not be loaded."
+      "empty": "Earn badges by making skills solid, winning games and solving puzzles.",
+      "failed": "Your badges could not be loaded.",
+      "firstMate": "First checkmate",
+      "cleanGame": "Blunder-free game",
+      "win": "Beat level {{rating}}",
+      "puzzle": "Puzzles {{rating}}",
+      "new": "New badge: {{name}}"
     },
     "open": "See your progress",
     "games": "Your games",

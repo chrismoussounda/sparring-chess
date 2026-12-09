@@ -1,15 +1,9 @@
-import {
-  SKILL_GROUPS,
-  SKILLS,
-  type BadgeView,
-  type SkillLevel,
-  type SkillView,
-} from '@sparring/shared';
+import { SKILL_GROUPS, type BadgeView, type SkillLevel, type SkillView } from '@sparring/shared';
 import { useQuery } from '@tanstack/react-query';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { card, heading } from '../components/ui.js';
 import { fetchBadges, fetchSkills } from './api.js';
+import { badgeName, skillName } from './badgeName.js';
 
 const SOLID: SkillLevel = 3;
 
@@ -19,14 +13,6 @@ const markStyle: Record<SkillLevel, string> = {
   2: 'border-accent text-ink',
   3: 'border-accent bg-accent text-accent-ink',
 };
-
-const skillName = (t: TFunction, key: string) => {
-  const unit = SKILLS.find((s) => s.key === key)?.unit;
-  return unit ? t(`placement.units.${unit}`) : key;
-};
-
-const badgeName = (t: TFunction, key: string) =>
-  key.startsWith('skill:') ? skillName(t, key.slice('skill:'.length)) : key;
 
 function SkillRow({ skill }: { skill: SkillView }) {
   const { t } = useTranslation();

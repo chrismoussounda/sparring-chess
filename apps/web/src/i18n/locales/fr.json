@@ -1562,8 +1562,13 @@
     },
     "badges": {
       "title": "Badges",
-      "empty": "Maîtrise une compétence pour gagner son badge.",
-      "failed": "Impossible de charger tes badges."
+      "empty": "Gagne des badges en maîtrisant des compétences, en gagnant des parties et en résolvant des exercices.",
+      "failed": "Impossible de charger tes badges.",
+      "firstMate": "Premier mat",
+      "cleanGame": "Partie sans gaffe",
+      "win": "Victoire au niveau {{rating}}",
+      "puzzle": "Exercices {{rating}}",
+      "new": "Nouveau badge : {{name}}"
     },
     "open": "Voir ta progression",
     "games": "Tes parties",

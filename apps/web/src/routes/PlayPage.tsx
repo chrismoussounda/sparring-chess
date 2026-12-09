@@ -76,6 +76,7 @@ import { usePlayer } from '../players/usePlayer.js';
 import { useBlindfold } from '../voice/blindfold.js';
 import type { VoiceCommands } from '../voice/voiceBoard.js';
 import { opponentPgnName } from '../play/pgnName.js';
+import { NewBadges } from '../progress/NewBadges.js';
 
 const other = (side: Side): Side => (side === 'white' ? 'black' : 'white');
 const localNote = 'rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink';
@@ -443,6 +444,7 @@ export function PlayPage() {
               <ReasonField reason={state.reason} onChange={actions.setReason} asked={reasonAsked} />
             )}
             {over && state.adaptive && <AdaptiveChange change={state.adaptive} />}
+            {over && <NewBadges badges={state.badges} />}
             {state.local && (!over || device) && (
               <p className={localNote}>
                 {!over

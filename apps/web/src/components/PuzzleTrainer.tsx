@@ -30,6 +30,7 @@ import { useSan } from '../i18n/useSan.js';
 import { focusIdeaText } from '../players/weakness.js';
 import { moveIdeaText } from '../puzzles/moveIdea.js';
 import { recordAttempt } from '../puzzles/api.js';
+import { NewBadges } from '../progress/NewBadges.js';
 import { puzzleIdeas } from '../puzzles/ideas.js';
 import { sessionRounds } from '../puzzles/rounds.js';
 import {
@@ -414,6 +415,7 @@ export function PuzzleTrainer({
             })}
           </p>
         )}
+        {finished && attempt.data?.badges && <NewBadges badges={attempt.data.badges} />}
         {attempt.isError && (
           <p role="alert" className="text-sm text-danger">
             {t('puzzles.saveFailed')}
