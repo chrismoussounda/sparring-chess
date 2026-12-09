@@ -38,13 +38,13 @@ export function setDevice(device: Device | null) {
   for (const listener of listeners) listener();
 }
 
-function subscribe(listener: () => void) {
+export function subscribeDevice(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 export function useDevice(): Device | null {
-  return useSyncExternalStore(subscribe, getDevice);
+  return useSyncExternalStore(subscribeDevice, getDevice);
 }
 
 /** Names the player for an account that owns several, and proves the device's own claim. */

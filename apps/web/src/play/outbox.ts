@@ -5,7 +5,13 @@ import {
   type OfflineGameResponse,
 } from '@sparring/shared';
 import { API_BASE } from '../api.js';
-import { authHeaders, getDevice, parseDevice, type Device } from '../players/device.js';
+import {
+  authHeaders,
+  getDevice,
+  parseDevice,
+  subscribeDevice,
+  type Device,
+} from '../players/device.js';
 import { readStorage, writeStorage } from '../storage.js';
 
 export const OUTBOX_KEY = 'sparring.offlineGames';
@@ -39,6 +45,11 @@ function writeOutbox(queue: Queued[]) {
   writeStorage(OUTBOX_KEY, JSON.stringify(queue.map(({ game, player }) => ({ ...game, player }))));
   for (const listener of listeners) listener();
 }
+
+// Queued games hold their player's token: forgetting the player must not leave it behind.
+subscribeDevice(() => {
+  if (!getDevice() && readOutbox().length > 0) writeOutbox([]);
+});
 
 export function pendingOfflineGames(): number {
   return readOutbox().length;
