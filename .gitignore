@@ -6,6 +6,9 @@ coverage/
 .env.*
 !.env.example
 .engines/
+infra/backups/
+infra/syzygy/
+infra/.deploy.lock
 *.log
 .DS_Store
 .vscode/*

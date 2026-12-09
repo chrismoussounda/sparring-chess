@@ -140,6 +140,33 @@ The worker loads the [Lichess puzzle database](https://database.lichess.org/#puz
 
 The worker's `scout` queue studies a chess.com or Lichess player before a rematch: their last 12 months of games (at most 300), their opening tree, and by depth either only what the site gives (quick), a depth-10 engine pass on their last 30 games (standard), or a full analysis of their last 50 (deep, after every player's own games). Run `pnpm scout <chesscom|lichess> <username> [quick|standard|deep]` with the worker running; a scout older than 7 days is fetched again. When the games are in, the worker measures the player's style (captures and checks, trades, castling, clock use per phase, time trouble, and with the engine their blunders and where they lose) and stores a prep report: their main openings and answers, their weakest and strongest openings, and the habits worth preparing for.
 
+## Self-hosting
+
+`infra/docker-compose.prod.yml` runs the whole app on one Linux server: Caddy (which gets the HTTPS certificate), the API, the worker, Maia-3, Postgres and Redis. It needs Docker, a domain name that points to the server, and ports 80 and 443 open.
+
+```sh
+git clone https://github.com/chrismoussounda/sparring-chess.git && cd sparring-chess
+install -m 600 infra/prod.env.example infra/.env.prod # then fill it in
+SYZYGY_DEST=infra/syzygy bash infra/scripts/download-syzygy.sh # optional: endgame tablebases
+infra/scripts/deploy.sh
+```
+
+CI publishes ARM64 images for each commit on `main`. On another processor, build them before deploying:
+
+```sh
+IMAGE_TAG=$(git rev-parse HEAD) docker compose --env-file infra/.env.prod -f infra/docker-compose.prod.yml --profile tools build
+```
+
+To update, run `git pull` then `infra/scripts/deploy.sh`. It saves the database, applies the migrations and starts the new version. If that version does not start, the one before it comes back, but the migrations stay applied.
+
+`infra/scripts/backup.sh` saves the database to `infra/backups` and keeps 14 days of backups (`BACKUP_DIR` and `BACKUP_KEEP_DAYS` change that). Run it every night from cron, and copy the files to another machine:
+
+```
+0 2 * * * /path/to/sparring-chess/infra/scripts/backup.sh
+```
+
+`infra/scripts/restore.sh <file>` puts a backup back. The database it replaces stays as `sparring_before_restore` until the next restore.
+
 ## Privacy
 
 Sparring is a personal open-source project run as a public demo. It keeps the usernames typed in, the public games imported from them, their analysis and the training built on them; with an account, the email, a password hash, linked sign-in accounts and an encrypted Anthropic key if one is saved. The only cookie is the sign-in cookie. Coach questions go to the configured model provider, and voice input uses the browser's speech recognition. The in-app `/privacy` page says the same and deletes a player's data.
