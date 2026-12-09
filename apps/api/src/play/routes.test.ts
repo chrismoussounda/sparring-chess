@@ -792,8 +792,9 @@ describe('WS /ws/play', () => {
       }),
       savePlayRating: vi.fn(async (_playerId: string, row: PlayRatingRow) => void (play = row)),
     };
+    let engineMoves = 0;
     const { open } = await connect(
-      { ...engine, play: async () => ({ uci: 'g2g4' }) },
+      { ...engine, play: async () => ({ uci: engineMoves++ % 2 ? 'g2g4' : 'f2f3' }) },
       new SessionStore(),
       {
         players,
@@ -817,8 +818,8 @@ describe('WS /ws/play', () => {
     const mate = async () => {
       const client = await open();
       // Fool's mate with the player as Black.
-      client.send({ ...start, color: 'black', rating: 1450, token: 'secret', moves: ['f2f3'] });
-      await client.next();
+      client.send({ ...start, color: 'black', rating: 1450, token: 'secret' });
+      while ((await client.next()).type !== 'engine.move');
       client.send({ type: 'move', uci: 'e7e5' });
       while ((await client.next()).type !== 'engine.move');
       client.send({ type: 'move', uci: 'd8h4' });
