@@ -34,6 +34,7 @@ import {
   playerResult,
   pickTheme,
   puzzleMilestones,
+  withTopPuzzleBadge,
   PUZZLE_RATING_WINDOW,
   ratePuzzle,
   themeWeights,
@@ -755,7 +756,7 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     await jobs
       .skills?.(playerId)
       .catch((err: unknown) => app.log.warn({ err }, 'skill map not queued'));
-    const badges = first ? await award(playerId, puzzleMilestones(rating)) : [];
+    const badges = first ? withTopPuzzleBadge(await award(playerId, puzzleMilestones(rating))) : [];
     return {
       status: next.status,
       timesFixed: next.timesFixed,

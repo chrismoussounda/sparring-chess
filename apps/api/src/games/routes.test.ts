@@ -1143,16 +1143,14 @@ describe('lichess puzzles', () => {
     expect(await next('?theme=nope')).toBe(400);
   });
 
-  it('awards the puzzle rating badges once the rating is settled', async () => {
-    const { attempt, lichess, bob } = await withLichess(SCHOLAR_MATE);
+  it('awards the puzzle rating badges once the rating is settled, showing the highest', async () => {
+    const { attempt, lichess, bob, awarded } = await withLichess(SCHOLAR_MATE);
     lichess.ratings.set(bob.id, { rating: 790, deviation: 80, volatility: 0.06, games: 30 });
 
     const solved = (await attempt('Mate1', { success: true, timeMs: 3000 })).json();
     expect(solved.rating.after).toBeGreaterThanOrEqual(800);
-    expect(solved.badges).toEqual([
-      { key: 'puzzle:600', earnedAt: NOW.toISOString() },
-      { key: 'puzzle:800', earnedAt: NOW.toISOString() },
-    ]);
+    expect(solved.badges).toEqual([{ key: 'puzzle:800', earnedAt: NOW.toISOString() }]);
+    expect(awarded).toEqual([`${bob.id}|puzzle:600`, `${bob.id}|puzzle:800`]);
   });
 
   it('serves due reviews first, then alternates new lichess puzzles with the own', async () => {

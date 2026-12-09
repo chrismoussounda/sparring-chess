@@ -36,6 +36,19 @@ export const puzzleMilestones = ({
     ? []
     : PUZZLE_MILESTONES.filter((t) => rating >= t).map((t) => `puzzle:${t}`);
 
+/** Keeps only the highest puzzle badge, so a rating that settles high does not announce each step. */
+export function withTopPuzzleBadge<T extends { key: string }>(badges: readonly T[]): T[] {
+  const value = (b: T) => {
+    const parts = badgeParts(b.key);
+    return parts?.kind === 'puzzle' ? parts.value : null;
+  };
+  const top = Math.max(...badges.map((b) => value(b) ?? -Infinity));
+  return badges.filter((b) => {
+    const v = value(b);
+    return v === null || v === top;
+  });
+}
+
 export type BadgeParts =
   | { kind: 'skill'; skill: SkillKey }
   | { kind: 'win' | 'puzzle'; value: number }

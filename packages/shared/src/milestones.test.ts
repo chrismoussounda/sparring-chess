@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { badgeParts, gameMilestones, puzzleMilestones } from './milestones.js';
+import { badgeParts, gameMilestones, puzzleMilestones, withTopPuzzleBadge } from './milestones.js';
 
 describe('milestones', () => {
   it('rewards a win by its engine level and a checkmate', () => {
@@ -16,6 +16,17 @@ describe('milestones', () => {
     expect(puzzleMilestones({ rating: 599, deviation: 60 })).toEqual([]);
     expect(puzzleMilestones({ rating: 812, deviation: 110 })).toEqual(['puzzle:600', 'puzzle:800']);
     expect(puzzleMilestones({ rating: 812, deviation: 111 })).toEqual([]);
+  });
+
+  it('keeps only the highest puzzle badge among new ones', () => {
+    const keys = ['puzzle:600', 'first-mate', 'puzzle:1000', 'puzzle:800', 'win:700'];
+    expect(withTopPuzzleBadge(keys.map((key) => ({ key }))).map((b) => b.key)).toEqual([
+      'first-mate',
+      'puzzle:1000',
+      'win:700',
+    ]);
+    expect(withTopPuzzleBadge([{ key: 'clean-game' }])).toEqual([{ key: 'clean-game' }]);
+    expect(withTopPuzzleBadge([])).toEqual([]);
   });
 
   it('reads a badge key back', () => {
