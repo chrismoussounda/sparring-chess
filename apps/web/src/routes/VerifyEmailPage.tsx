@@ -63,9 +63,16 @@ function MailLinkPage({ token, run, errors, titleKey, doneKey }: MailLinkProps) 
 
   return (
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
-      <PageHeader title={t('account.title')} />
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
-        <h1 className={`${heading} text-2xl md:text-3xl`}>{t(titleKey)}</h1>
+      <PageHeader
+        title={
+          <>
+            <span className="md:hidden">{t('account.title')}</span>
+            <span className="max-md:hidden">{t(titleKey)}</span>
+          </>
+        }
+      />
+      <h1 className={`${heading} text-2xl md:sr-only`}>{t(titleKey)}</h1>
+      <div className="flex w-full max-w-md flex-col gap-3">
         <section className={`${card} p-5`}>
           <p role={error ? 'alert' : 'status'} className={error ? 'text-danger' : undefined}>
             {error ? t(error) : query.isSuccess ? t(doneKey) : t('account.verifying')}
