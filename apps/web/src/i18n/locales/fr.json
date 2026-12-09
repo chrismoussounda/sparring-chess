@@ -462,7 +462,13 @@
     "viewOnly": "Ajouté depuis un autre appareil : tu peux consulter ce joueur ici.",
     "scout": "Étudier un adversaire",
     "title": "Joueur",
-    "actions": "Raccourcis du joueur"
+    "tabs": {
+      "label": "Pages du joueur",
+      "overview": "Aperçu",
+      "games": "Parties",
+      "practice": "Pratique",
+      "data": "Sites et données"
+    }
   },
   "motifs": {
     "mate": "Mat",
@@ -600,6 +606,13 @@
     "black": "les Noirs"
   },
   "profile": {
+    "allWeaknesses": "Tout afficher ({{count}})",
+    "tiles": {
+      "results": "Gagnées / nulles / perdues",
+      "accuracy": "Précision",
+      "mistakes": "Erreurs par partie",
+      "blunders": "Gaffes par partie"
+    },
     "title": "Ce qu’il faut travailler",
     "empty": "Tes points faibles apparaissent après quelques parties analysées.",
     "results": "Gagnées : {{wins}}, nulles : {{draws}}, perdues : {{losses}}",
@@ -642,6 +655,7 @@
     "back": "Retour au profil de {{username}}",
     "gone": "Ne fait plus partie de tes principaux points faibles.",
     "train": "S’entraîner là-dessus",
+    "open": "Ouvrir la partie",
     "positions_one": "{{count}} position",
     "positions_other": "{{count}} positions",
     "order": "Les erreurs les plus coûteuses d’abord.",
@@ -1935,7 +1949,8 @@
       "copied": "Copié",
       "step1": "Ouvre les paramètres de chess.com, connecté en tant que {{username}}.",
       "step2": "Colle le code dans le champ Lieu, puis enregistre.",
-      "step3": "Reviens ici et appuie sur Vérifier.",
+      "step3": "Reviens ici : Sparring vérifie tout seul.",
+      "waiting": "En attente de chess.com. Le code peut mettre quelques minutes à apparaître ; tu peux laisser cette page ouverte.",
       "expires": "Le code est valable jusqu’à {{time}}.",
       "check": "Vérifier",
       "checking": "Vérification…",

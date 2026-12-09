@@ -1,13 +1,16 @@
-import { chessUsernameSchema, type ChesscomCode } from '@sparring/shared';
+import { chessUsernameSchema } from '@sparring/shared';
 import { useMutation } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { button, field, primaryButton } from '../components/ui.js';
 import { useDevice } from '../players/device.js';
 import { CLAIM_ERRORS, CODE_ERRORS, errorKey } from './account.js';
+import { forgetCode, saveCode, savedCode } from './chesscomCode.js';
 import { requestChesscomCode, verifyChesscom } from './api.js';
+import { ApiError } from '../players/api.js';
 import { useAccount } from './useAccount.js';
 
+const CHECK_EVERY_MS = 20_000;
 const SETTINGS_URL = 'https://www.chess.com/settings';
 
 /** Proves a chess.com username by a code the player puts in their profile's Location. */
@@ -23,31 +26,57 @@ export function ClaimChesscom({ owned }: { owned: string[] }) {
       ? device.username
       : '';
   const [username, setUsername] = useState(suggested);
-  const [code, setCode] = useState<{ username: string; view: ChesscomCode } | null>(null);
+  const [code, setCode] = useState(savedCode);
   const [copied, setCopied] = useState(false);
   const [claimed, setClaimed] = useState<string | null>(null);
 
+  const done = (name: string) => {
+    setClaimed(name);
+    setCode(null);
+    forgetCode();
+    setUsername('');
+    void refresh();
+  };
   const ask = useMutation({
     mutationFn: (name: string) => requestChesscomCode(name),
     onSuccess: (view, name) => {
-      setCode({ username: name, view });
+      const next = { username: name, view };
+      setCode(next);
+      saveCode(next);
       setClaimed(null);
       check.reset();
+    },
+    onError: (error, name) => {
+      // It became this account's elsewhere, and this page did not know yet.
+      if (error instanceof ApiError && error.status === 409) done(name);
     },
   });
   const check = useMutation({
     mutationFn: (name: string) => verifyChesscom(name),
-    onSuccess: (_, name) => {
-      setClaimed(name);
-      setCode(null);
-      setUsername('');
-      void refresh();
+    onSuccess: (_, name) => done(name),
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 410) {
+        setCode(null);
+        forgetCode();
+      }
     },
   });
+  // chess.com can take minutes to show the code, so the page keeps asking for the player.
+  const waitingFor = code?.username;
+  const { mutate: checkNow } = check;
+  useEffect(() => {
+    if (!waitingFor) return;
+    const timer = setInterval(() => checkNow(waitingFor), CHECK_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [waitingFor, checkNow]);
+  const checkError = check.error ? errorKey(check.error, CLAIM_ERRORS) : null;
+  const stillWaiting = ['account.errors.notYet', 'account.errors.chesscomBusy'].includes(
+    checkError ?? '',
+  );
   const invalid = username.trim() !== '' && !chessUsernameSchema.safeParse(username.trim()).success;
   const askError = invalid
     ? 'account.errors.invalidUsername'
-    : ask.error
+    : ask.error && !claimed
       ? errorKey(ask.error, CODE_ERRORS)
       : null;
   const expires = code
@@ -92,6 +121,11 @@ export function ClaimChesscom({ owned }: { owned: string[] }) {
           {t('account.claim.done', { username: claimed })}
         </p>
       )}
+      {!code && checkError && (
+        <p className="text-sm text-danger" role="alert">
+          {t(checkError)}
+        </p>
+      )}
       {code && (
         <div className="flex flex-col gap-3 rounded-xl bg-soft p-3">
           <div className="flex items-center gap-2">
@@ -123,9 +157,17 @@ export function ClaimChesscom({ owned }: { owned: string[] }) {
             <li>{t('account.claim.step3')}</li>
           </ol>
           <p className="text-xs text-muted">{t('account.claim.expires', { time: expires })}</p>
-          {check.error && (
+          {checkError && !stillWaiting ? (
             <p className="text-sm text-danger" role="alert">
-              {t(errorKey(check.error, CLAIM_ERRORS))}
+              {t(checkError)}
+            </p>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-muted" role="status">
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 animate-pulse rounded-full bg-accent"
+              />
+              {t('account.claim.waiting')}
             </p>
           )}
           <button
