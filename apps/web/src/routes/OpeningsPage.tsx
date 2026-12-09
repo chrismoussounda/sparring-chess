@@ -5,9 +5,10 @@ import {
   type RepertoireColor,
   type RepertoireMove,
 } from '@sparring/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { Square } from 'chess.js';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarButton } from '../components/ActionBar.js';
 import { BAR_ICONS } from '../components/barIcons.js';
@@ -15,6 +16,7 @@ import { BoardLayout } from '../components/BoardLayout.js';
 import { Board } from '../components/board/Board.js';
 import { MoveStrip } from '../components/MoveStrip.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
+import { NeedsPlayer } from '../components/EmptyState.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Segmented } from '../components/controls/Segmented.js';
 import { button, eyebrow, primaryButton } from '../components/ui.js';
@@ -51,12 +53,9 @@ export function OpeningsPage() {
 
   if (!device) {
     return (
-      <main className="mx-auto flex max-w-md md:max-w-none md:px-8 flex-col gap-4 px-4 py-4">
+      <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         <PageHeader title={t('repertoire.title')} />
-        <p className="text-sm">{t('repertoire.needPlayer')}</p>
-        <Link to="/" className={`${primaryButton} text-center`}>
-          {t('repertoire.home')}
-        </Link>
+        <NeedsPlayer text={t('drill.needPlayer')} />
       </main>
     );
   }
@@ -82,27 +81,41 @@ function Builder({
   const { t } = useTranslation();
   const san = useSan();
   const navigate = useNavigate({ from: '/openings' });
-  const [moves, setMoves] = useState<RepertoireMove[] | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const queryClient = useQueryClient();
+  const repertoireKey = ['repertoire', username, color];
+  const repertoire = useQuery({
+    queryKey: repertoireKey,
+    queryFn: () => fetchRepertoire(color),
+  });
+  const moves = repertoire.data?.moves ?? null;
+  const keep = (view: Awaited<ReturnType<typeof fetchRepertoire>>) =>
+    queryClient.setQueryData(repertoireKey, view);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const loadFailed = repertoire.isError || saveFailed;
   const [line, setLine] = useState<string[]>(start ?? (color === 'black' ? SECTION_LINES.e4 : []));
   const [ply, setPly] = useState(start ? start.length : color === 'black' ? 1 : 0);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState<RepertoireMove[] | null>(null);
-  const [coverage, setCoverage] = useState<CoverageState>({ kind: 'idle' });
   const [rating, setRating] = usePlayerRating(username);
+  // Asked for by the player only; it goes on, and stays, while they are on another page.
+  const check = useQuery({
+    queryKey: ['coverage', username, color, rating],
+    queryFn: () => fetchCoverage(color, rating),
+    enabled: false,
+    retry: false,
+    gcTime: 3_600_000,
+  });
+  const coverage: CoverageState = check.isFetching
+    ? { kind: 'loading' }
+    : check.error
+      ? { kind: 'error', busy: check.error instanceof ApiError && check.error.status === 503 }
+      : check.data
+        ? { kind: 'ready', coverage: check.data }
+        : { kind: 'idle' };
   const due = useDue(moves);
 
-  const reload = useCallback(() => {
-    fetchRepertoire(color)
-      .then((view) => {
-        setMoves(view.moves);
-        setLoadFailed(false);
-      })
-      .catch(() => setLoadFailed(true));
-  }, [color]);
-
-  useEffect(() => reload(), [reload]);
+  const reload = () => void queryClient.invalidateQueries({ queryKey: repertoireKey });
 
   const current = line.slice(0, ply);
   const { chess, steps } = walkLine(current);
@@ -137,27 +150,23 @@ function Builder({
     addLine(color, current, replace)
       .then((result) => {
         if (result.ok) {
-          setMoves(result.view.moves);
+          keep(result.view);
+          setSaveFailed(false);
           setConflict(null);
         } else setConflict(result.replaced);
       })
-      .catch(() => setLoadFailed(true))
+      .catch(() => setSaveFailed(true))
       .finally(() => setSaving(false));
   };
 
   const remove = (move: RepertoireMove) => {
     removeMove(color, move)
-      .then((view) => setMoves(view.moves))
-      .catch(() => setLoadFailed(true));
+      .then(keep)
+      .catch(() => setSaveFailed(true));
   };
 
   const checkCoverage = () => {
-    setCoverage({ kind: 'loading' });
-    fetchCoverage(color, rating)
-      .then((result) => setCoverage({ kind: 'ready', coverage: result }))
-      .catch((err: unknown) =>
-        setCoverage({ kind: 'error', busy: err instanceof ApiError && err.status === 503 }),
-      );
+    void check.refetch();
   };
 
   const gaps =

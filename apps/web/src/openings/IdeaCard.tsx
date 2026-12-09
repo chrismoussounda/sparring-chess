@@ -16,7 +16,7 @@ export function IdeaCard({ idea, fen, history, color }: Props) {
   const { t, i18n } = useTranslation();
   const text = idea.text[pickLanguage([i18n.language])];
   const [asking, setAsking] = useState(false);
-  const { answers, ask } = useAsk({ kind: 'idea', id: idea.id, color });
+  const { answers, ask } = useAsk(`idea:${idea.id}`, { kind: 'idea', id: idea.id, color });
   return (
     <section
       aria-label={t('openingIdea.title')}
@@ -28,7 +28,7 @@ export function IdeaCard({ idea, fen, history, color }: Props) {
           <span className="font-medium">{t(`openingIdea.${part}`)}</span> {text[part]}
         </p>
       ))}
-      {asking ? (
+      {asking || answers.length > 0 ? (
         <div className="mt-2">
           <AskCoach answers={answers} onAsk={(question) => ask(question, fen, history)} />
         </div>

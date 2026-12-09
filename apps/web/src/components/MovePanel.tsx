@@ -7,14 +7,15 @@ import {
   type PlayedMove,
   type Side,
 } from '@sparring/shared';
-import { useMutation } from '@tanstack/react-query';
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Fragment, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { CoachText } from './CoachText.js';
 import { MoveButton } from './MoveButton.js';
 import { Suggestions } from './Suggestions.js';
 import { AskCoach } from './AskCoach.js';
+import { useCoachStore } from '../coach/store.js';
 import { useAsk } from '../coach/useAsk.js';
 import { formatScore, whiteScore } from '../engine/evaluation.js';
 import type { PositionAnalysis } from '../engine/useAnalysis.js';
@@ -34,6 +35,7 @@ import { useSpeak } from '../voice/useSpeech.js';
 import { button } from './ui.js';
 
 const LINE_PLIES = 8;
+const KEPT_MS = 3_600_000;
 
 interface Props {
   game: GameDetail;
@@ -80,9 +82,19 @@ function Line({
 }
 
 /** Free questions about the move, asked from the position it leads to. */
-function AskAboutMove({ fen, history, move }: { fen: string; history: string[]; move: string }) {
+function AskAboutMove({
+  scope,
+  fen,
+  history,
+  move,
+}: {
+  scope: string;
+  fen: string;
+  history: string[];
+  move: string;
+}) {
   const { t } = useTranslation();
-  const { answers, ask } = useAsk();
+  const { answers, ask } = useAsk(scope);
   return (
     <AskCoach
       answers={answers}
@@ -244,27 +256,34 @@ function MoveComment({
   const { t, i18n } = useTranslation();
   const prefs = usePrefs();
   const isNew = useIsNewPlayer();
-  const [text, setText] = useState('');
-  const [stage, setStage] = useState<CoachStage>('thinking');
-  const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
-  const comment = useMutation({
-    mutationFn: () => {
-      setText('');
-      setStage('thinking');
-      request.current = new AbortController();
-      const coach = coachSettings(prefs, i18n.language, isNew);
+  const coach = coachSettings(prefs, i18n.language, isNew);
+  const draftKey = `${gameId}:${ply}`;
+  const draft = useCoachStore((s) => s.drafts[draftKey]);
+  const { text = '', stage = 'thinking' } = draft ?? {};
+  // Asked for by the player only, and still running or ready when they come back to the move.
+  const comment = useQuery({
+    queryKey: ['move-comment', gameId, ply, coach.lang, coach.tone, coach.simple],
+    enabled: false,
+    retry: false,
+    gcTime: KEPT_MS,
+    queryFn: () => {
+      let written = '';
+      const { setDraft } = useCoachStore.getState();
+      setDraft(draftKey, { text: '', stage: 'thinking' });
       return commentMove(
         gameId,
         ply,
         { lang: coach.lang, tone: coach.tone, ...(coach.simple && { simple: true }) },
-        (delta) => setText((current) => current + delta),
-        setStage,
-        request.current.signal,
+        (delta) => {
+          written += delta;
+          setDraft(draftKey, { text: written });
+        },
+        (next) => setDraft(draftKey, { stage: next }),
+        new AbortController().signal,
       );
     },
   });
-  const answer = comment.data?.text ?? text;
+  const answer = comment.data?.text ?? (comment.isFetching ? text : '');
   const steps = comment.data?.steps;
   useSpeak(steps && steps.length > 0 ? null : comment.data?.text, { channel: 'review' });
 
@@ -276,10 +295,10 @@ function MoveComment({
         <p aria-live="polite">
           <CoachText text={answer} fens={fens} />
         </p>
-      ) : comment.isPending ? (
+      ) : comment.isFetching ? (
         <Progress stage={stage} />
       ) : (
-        <button type="button" className={button} onClick={() => comment.mutate()}>
+        <button type="button" className={button} onClick={() => void comment.refetch()}>
           {t('review.comment.ask')}
         </button>
       )}
@@ -425,6 +444,7 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       )}
       <AskAboutMove
         key={`ask-${ply}`}
+        scope={`game:${game.id}:${ply}`}
         fen={move.fenAfter}
         history={review.moves.slice(0, ply).map((m) => m.san)}
         move={`${moveNumber(ply)} ${san(move.san)}`}
