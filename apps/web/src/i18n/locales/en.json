@@ -1206,7 +1206,7 @@
       "groupText": "Positions from your openings where many players at your rating go wrong. Meet them before you make the mistake yourself.",
       "scanning": "Still checking your openings: more may show up in a few minutes.",
       "none": "None found in your openings yet.",
-      "share": "{{share}} of players rated {{rating}} play it",
+      "share": "{{share}} of Lichess players rated {{rating}} play it",
       "met_one": "Met once",
       "met_other": "Met {{count}} times",
       "practise": "Practise",
@@ -1215,7 +1215,7 @@
       "jumpHint": "Start again from that position in your opening, with fresh clocks.",
       "pause": {
         "title": "Many players go wrong here",
-        "text": "{{share}} of players rated {{rating}} play {{move}} in this position, and it costs them."
+        "text": "{{share}} of Lichess players rated {{rating}} play {{move}} in this position, and it costs them."
       },
       "fixed": {
         "title": "Mistake avoided",

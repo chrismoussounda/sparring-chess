@@ -1206,7 +1206,7 @@
       "groupText": "Des positions de tes ouvertures où beaucoup de joueurs de ton classement se trompent. Affronte-les avant de faire l’erreur toi-même.",
       "scanning": "Tes ouvertures sont encore en cours de vérification : d’autres peuvent apparaître d’ici quelques minutes.",
       "none": "Aucune trouvée dans tes ouvertures pour l’instant.",
-      "share": "{{share}} des joueurs classés {{rating}} le jouent",
+      "share": "{{share}} des joueurs Lichess classés {{rating}} le jouent",
       "met_one": "Rencontrée une fois",
       "met_other": "Rencontrée {{count}} fois",
       "practise": "S’entraîner",
@@ -1215,7 +1215,7 @@
       "jumpHint": "Reprends directement depuis cette position de ton ouverture, avec des pendules neuves.",
       "pause": {
         "title": "Beaucoup de joueurs se trompent ici",
-        "text": "{{share}} des joueurs classés {{rating}} jouent {{move}} dans cette position, et ça leur coûte cher."
+        "text": "{{share}} des joueurs Lichess classés {{rating}} jouent {{move}} dans cette position, et ça leur coûte cher."
       },
       "fixed": {
         "title": "Erreur évitée",
