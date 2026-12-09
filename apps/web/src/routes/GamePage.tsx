@@ -391,7 +391,7 @@ function useMoveComments(game: GameDetail, enabled: boolean) {
   const prefs = usePrefs();
   const coach = coachSettings(prefs, i18n.language, true);
   return useQuery({
-    queryKey: ['comments', game.id, coach.lang],
+    queryKey: ['comments', game.id, coach.lang, coach.tone, coach.simple],
     queryFn: () =>
       fetchMoveComments(game.id, {
         lang: coach.lang,

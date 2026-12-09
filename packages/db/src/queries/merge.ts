@@ -127,7 +127,7 @@ export async function mergePlayers(db: Db, from: string, into: string): Promise<
       with dup as (${dup})
       delete from coach_messages f using dup, coach_messages i
       where f.game_id = dup.fg and i.game_id = dup.ig and f.role = 'comment' and i.role = 'comment'
-        and f.ply = i.ply and f.lang = i.lang`);
+        and f.ply = i.ply and f.lang = i.lang and f.style = i.style`);
     for (const table of ['endgame_mistakes', 'coach_messages']) {
       await tx.execute(sql`
         with dup as (${dup})
