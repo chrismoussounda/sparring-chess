@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
 import { lessonProgress } from '../schema/lessons.js';
 import { players } from '../schema/players.js';
-import { lichessPuzzles } from '../schema/puzzles.js';
+import { lichessPuzzles, puzzleRatings } from '../schema/puzzles.js';
 import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
 import type { Db } from '../client.js';
 import { skillRepo } from './skills.js';
@@ -150,5 +150,22 @@ describe.skipIf(!testDatabaseUrl)('skillRepo', () => {
       const all = await repo.badges(playerId);
       expect(all.map((b) => b.key).sort()).toEqual(['skill:forks', 'skill:pins']);
       expect(all.find((b) => b.key === 'skill:forks')!.earnedAt).toEqual(first!.earnedAt);
+    }));
+
+  it('keeps the play rating beside the puzzle rating that seeds it', () =>
+    withRollback(async (db) => {
+      const playerId = await newPlayer(db, 'skills.t3');
+      const repo = skillRepo(db);
+      expect(await repo.playRating(playerId)).toEqual({ play: null, puzzle: null });
+      await db
+        .insert(puzzleRatings)
+        .values({ playerId, rating: 820, deviation: 90, volatility: 0.0625, games: 40 });
+      const rating = { rating: 790, deviation: 240, volatility: 0.0625, games: 1 };
+      await repo.savePlayRating(playerId, rating);
+      await repo.savePlayRating(playerId, { ...rating, games: 2 });
+      expect(await repo.playRating(playerId)).toEqual({
+        play: { ...rating, games: 2 },
+        puzzle: { rating: 820, deviation: 90, volatility: 0.0625, games: 40 },
+      });
     }));
 });

@@ -2,8 +2,8 @@ import { and, arrayOverlaps, desc, eq, inArray, isNotNull, notExists, sql } from
 import type { Db } from '../client.js';
 import { games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
 import { lessonProgress } from '../schema/lessons.js';
-import { lichessPuzzles } from '../schema/puzzles.js';
-import { badges, playerSkills } from '../schema/skills.js';
+import { lichessPuzzles, puzzleRatings } from '../schema/puzzles.js';
+import { badges, playerSkills, playRatings } from '../schema/skills.js';
 
 export interface SkillQuery {
   key: string;
@@ -25,6 +25,13 @@ export interface SkillWindows {
   games: number;
 }
 
+export interface PlayRatingRow {
+  rating: number;
+  deviation: number;
+  volatility: number;
+  games: number;
+}
+
 export interface SkillRepo {
   evidence(
     playerId: string,
@@ -39,6 +46,9 @@ export interface SkillRepo {
   addBadges(playerId: string, keys: readonly string[]): Promise<{ key: string; earnedAt: Date }[]>;
   /** An analysed game without a blunder of the player's. */
   cleanGame(playerId: string): Promise<boolean>;
+  /** The estimate from games, and the puzzle rating that seeds it. */
+  playRating(playerId: string): Promise<{ play: PlayRatingRow | null; puzzle: PlayRatingRow | null }>;
+  savePlayRating(playerId: string, rating: PlayRatingRow): Promise<void>;
 }
 
 export function skillRepo(db: Db): SkillRepo {
@@ -155,6 +165,31 @@ export function skillRepo(db: Db): SkillRepo {
         )
         .limit(1);
       return rows.length > 0;
+    },
+    async playRating(playerId) {
+      const columns = (t: typeof playRatings | typeof puzzleRatings) => ({
+        rating: t.rating,
+        deviation: t.deviation,
+        volatility: t.volatility,
+        games: t.games,
+      });
+      const [[play], [puzzle]] = await Promise.all([
+        db.select(columns(playRatings)).from(playRatings).where(eq(playRatings.playerId, playerId)),
+        db
+          .select(columns(puzzleRatings))
+          .from(puzzleRatings)
+          .where(eq(puzzleRatings.playerId, playerId)),
+      ]);
+      return { play: play ?? null, puzzle: puzzle ?? null };
+    },
+    async savePlayRating(playerId, rating) {
+      await db
+        .insert(playRatings)
+        .values({ playerId, ...rating })
+        .onConflictDoUpdate({
+          target: playRatings.playerId,
+          set: { ...rating, updatedAt: sql`now()` },
+        });
     },
   };
 }
