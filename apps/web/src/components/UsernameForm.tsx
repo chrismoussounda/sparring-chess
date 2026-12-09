@@ -44,7 +44,7 @@ export function UsernameForm() {
           id="username"
           value={username}
           onChange={(event) => setUsername(event.target.value)}
-          placeholder="mchris105"
+          placeholder={t('onboarding.placeholder')}
           autoCapitalize="none"
           autoComplete="username"
           spellCheck={false}

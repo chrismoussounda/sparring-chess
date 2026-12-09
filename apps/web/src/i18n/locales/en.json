@@ -412,6 +412,7 @@
     }
   },
   "onboarding": {
+    "placeholder": "e.g. knightrider42",
     "label": "Your chess.com username",
     "help": "We import your games and find what to work on.",
     "start": "Start",

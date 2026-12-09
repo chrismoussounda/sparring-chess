@@ -412,6 +412,7 @@
     }
   },
   "onboarding": {
+    "placeholder": "ex. : cavalierfou42",
     "label": "Ton pseudo chess.com",
     "help": "On importe tes parties et on trouve ce qu’il faut travailler.",
     "start": "Commencer",
