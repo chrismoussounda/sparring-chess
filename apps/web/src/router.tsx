@@ -178,6 +178,11 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({
     getParentRoute: () => rootRoute,
+    path: '/learn/online',
+    component: lazyRouteComponent(() => import('./routes/learn/OnlinePage.js'), 'OnlinePage'),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
     path: '/learn/vision',
     component: lazyRouteComponent(() => import('./routes/learn/VisionPage.js'), 'VisionPage'),
   }),

@@ -2325,6 +2325,48 @@
       }
     }
   },
+  "online": {
+    "title": "Playing online",
+    "intro": "Games against people are the next step. Your imported games then become what Sparring trains you on.",
+    "card": {
+      "eyebrow": "Next step",
+      "title": "Ready for online games",
+      "body": "Your core skills are solid and your estimated rating has settled at about {{rating}}. Games against people will teach you even more.",
+      "bodyShort": "Your core skills are solid and your estimated rating has settled. Games against people will teach you even more.",
+      "open": "How to start",
+      "later": "Not now"
+    },
+    "standing": {
+      "title": "Where you stand",
+      "ready": "You are ready",
+      "solid": "solid",
+      "notYet": "not solid yet",
+      "noEstimate": "Play games against Sparring to get an estimated rating.",
+      "settled": "Your estimated rating has settled at about {{rating}}.",
+      "settling_one": "Your estimated rating is still settling: {{count}} game so far.",
+      "settling_other": "Your estimated rating is still settling: {{count}} games so far."
+    },
+    "account": {
+      "title": "1. Create a free account",
+      "body": "Both sites are free. Pick the one you like, or both.",
+      "chesscom": "Chess.com",
+      "chesscomNote": "The biggest site, with an app for your phone.",
+      "lichess": "Lichess",
+      "lichessNote": "Free and open source, with no ads."
+    },
+    "link": {
+      "title": "2. Link it to Sparring",
+      "body": "Give Sparring your username: your online games are imported and analysed, and your plan is built from your own mistakes.",
+      "done": "Your account is linked."
+    },
+    "first": {
+      "title": "Your first games",
+      "slow": "Choose games of 10 minutes or more: you have time to check each move.",
+      "check": "Before each move, look for pieces left undefended, yours and your opponent's.",
+      "rating": "Your first online rating moves a lot: that is normal while the site learns your level.",
+      "review": "After each game, open its review in Sparring: your mistakes turn into puzzles."
+    }
+  },
   "starters": {
     "title": "Your first openings",
     "intro": "One opening for White and two answers for Black, a few moves at a time. Read the idea first, then play the moves. New moves come as you pass your drills.",

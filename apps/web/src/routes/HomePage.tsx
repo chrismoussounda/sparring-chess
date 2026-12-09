@@ -12,6 +12,7 @@ import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
 import { setDevice, useDevice } from '../players/device.js';
 import { usePlayer } from '../players/usePlayer.js';
+import { ReadyCard } from '../progress/ReadyCard.js';
 import { TrendCard } from '../progress/TrendCard.js';
 import { GoalsCard } from '../training/GoalsCard.js';
 import { PlanCard } from '../training/PlanCard.js';
@@ -136,6 +137,7 @@ function Dashboard({ username }: { username: string }) {
           <p className="hidden text-sm text-muted md:block">{date}</p>
         </div>
         <div className="order-2 flex flex-col gap-4 md:order-none">
+          <ReadyCard username={username} />
           {plan ? (
             <>
               <StreakCard streak={plan.streak} />

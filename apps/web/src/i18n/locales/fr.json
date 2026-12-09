@@ -2325,6 +2325,48 @@
       }
     }
   },
+  "online": {
+    "title": "Jouer en ligne",
+    "intro": "Les parties contre d’autres joueurs sont la prochaine étape. Sparring t’entraîne ensuite à partir de tes parties importées.",
+    "card": {
+      "eyebrow": "Prochaine étape",
+      "title": "Place aux parties en ligne",
+      "body": "Tes compétences de base sont maîtrisées et ton classement estimé s’est stabilisé autour de {{rating}}. Jouer contre d’autres joueurs va te faire progresser encore plus.",
+      "bodyShort": "Tes compétences de base sont maîtrisées et ton classement estimé s’est stabilisé. Jouer contre d’autres joueurs va te faire progresser encore plus.",
+      "open": "Comment commencer",
+      "later": "Plus tard"
+    },
+    "standing": {
+      "title": "Où tu en es",
+      "ready": "C’est le moment",
+      "solid": "maîtrisée",
+      "notYet": "pas encore maîtrisée",
+      "noEstimate": "Joue des parties contre Sparring pour obtenir un classement estimé.",
+      "settled": "Ton classement estimé s’est stabilisé autour de {{rating}}.",
+      "settling_one": "Ton classement estimé se précise encore : {{count}} partie pour l’instant.",
+      "settling_other": "Ton classement estimé se précise encore : {{count}} parties pour l’instant."
+    },
+    "account": {
+      "title": "1. Crée un compte gratuit",
+      "body": "Les deux sites sont gratuits. Choisis celui qui te plaît, ou les deux.",
+      "chesscom": "Chess.com",
+      "chesscomNote": "Le plus grand site, avec une appli pour ton téléphone.",
+      "lichess": "Lichess",
+      "lichessNote": "Gratuit et libre, sans publicité."
+    },
+    "link": {
+      "title": "2. Relie-le à Sparring",
+      "body": "Donne ton nom d’utilisateur à Sparring : tes parties en ligne sont importées et analysées, et ton plan se construit à partir de tes propres erreurs.",
+      "done": "Ton compte est relié."
+    },
+    "first": {
+      "title": "Tes premières parties",
+      "slow": "Choisis des parties de 10 minutes ou plus : tu as le temps de vérifier chaque coup.",
+      "check": "Avant chaque coup, cherche les pièces non défendues, les tiennes comme celles de l’adversaire.",
+      "rating": "Ton premier classement en ligne bouge beaucoup : c’est normal, le site apprend ton niveau.",
+      "review": "Après chaque partie, ouvre son analyse dans Sparring : tes erreurs deviennent des exercices."
+    }
+  },
   "starters": {
     "title": "Tes premières ouvertures",
     "intro": "Une ouverture avec les Blancs et deux réponses avec les Noirs, quelques coups à la fois. Lis d’abord l’idée, puis joue les coups. De nouveaux coups arrivent quand tu réussis tes exercices.",
