@@ -808,8 +808,7 @@
       "placeholder": "Ask about {{move}}"
     },
     "preview": {
-      "hint": "Each move shows its position; choose one to play the line on the board.",
-      "tapAgain": "Tap again to play it on the board"
+      "hint": "Each move shows its position; choose one to play the line on the board."
     }
   },
   "puzzles": {
@@ -1479,7 +1478,7 @@
       "record": "Your record against {{name}}: wins {{wins}}, draws {{draws}}, losses {{losses}}."
     }
   },
-  "guide": {
+  "trainingGuide": {
     "title": "Guided training",
     "step": "Step {{step}} of {{total}}",
     "stepDone": "Step done!",

@@ -77,7 +77,7 @@ function Guide({ rail }: { rail: boolean }) {
   const action = `${primaryButton} shrink-0 px-3 py-1.5`;
   return (
     <section
-      aria-label={t('guide.title')}
+      aria-label={t('trainingGuide.title')}
       className={`order-first col-span-5 flex h-14 items-center gap-2 border-b border-line px-2 md:order-none md:mt-4 md:h-auto md:flex-col md:items-stretch md:gap-2.5 md:rounded-2xl md:border md:border-accent md:bg-surface md:p-3.5 ${rail ? 'md:max-xl:w-full md:max-xl:p-1.5' : ''}`}
     >
       <div
@@ -87,8 +87,8 @@ function Guide({ rail }: { rail: boolean }) {
         <p className="text-[11px] font-semibold text-accent md:text-xs">
           <span className={rail ? 'md:max-xl:sr-only' : undefined}>
             {finished
-              ? t('guide.title')
-              : t('guide.step', { step: position, total: plan.items.length })}
+              ? t('trainingGuide.title')
+              : t('trainingGuide.step', { step: position, total: plan.items.length })}
             {step && left && stepTarget(step) > 1 && ` · ${step.progress}/${stepTarget(step)}`}
           </span>
           {rail && (
@@ -100,7 +100,13 @@ function Guide({ rail }: { rail: boolean }) {
         <p
           className={`truncate text-sm font-semibold md:whitespace-normal ${rail ? 'md:max-xl:sr-only' : ''}`}
         >
-          {finished ? t('guide.finished') : left ? <StepText item={left} /> : t('guide.stepDone')}
+          {finished ? (
+            t('trainingGuide.finished')
+          ) : left ? (
+            <StepText item={left} />
+          ) : (
+            t('trainingGuide.stepDone')
+          )}
         </p>
         {left && (
           <p className={`hidden text-xs text-muted ${rail ? 'xl:block' : 'md:block'}`}>
@@ -109,21 +115,21 @@ function Guide({ rail }: { rail: boolean }) {
         )}
         {!left && upcoming && (
           <p className={`hidden text-xs text-muted ${rail ? 'xl:block' : 'md:block'}`}>
-            {t('guide.upNext')} <StepText item={upcoming} />
+            {t('trainingGuide.upNext')} <StepText item={upcoming} />
           </p>
         )}
       </div>
       {finished ? (
         <button type="button" className={action} onClick={end}>
-          {t('guide.end')}
+          {t('trainingGuide.end')}
         </button>
       ) : !left && upcoming ? (
         <button type="button" className={action} onClick={() => open(upcoming)}>
-          {t('guide.next')}
+          {t('trainingGuide.next')}
         </button>
       ) : left && place && away ? (
         <Link {...place} className={`${action} text-center`}>
-          {t('guide.resume')}
+          {t('trainingGuide.resume')}
         </Link>
       ) : null}
       {!finished && (
@@ -132,11 +138,11 @@ function Guide({ rail }: { rail: boolean }) {
         >
           {left && (
             <button type="button" className={quiet} onClick={skipStep}>
-              {t('guide.skip')}
+              {t('trainingGuide.skip')}
             </button>
           )}
           <button type="button" className={quiet} onClick={stop}>
-            {t('guide.stop')}
+            {t('trainingGuide.stop')}
           </button>
         </div>
       )}

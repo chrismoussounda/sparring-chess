@@ -808,8 +808,7 @@
       "placeholder": "Question sur {{move}}"
     },
     "preview": {
-      "hint": "Chaque coup montre sa position ; choisis-en un pour jouer la ligne sur l’échiquier.",
-      "tapAgain": "Touche encore pour la jouer sur l’échiquier"
+      "hint": "Chaque coup montre sa position ; choisis-en un pour jouer la ligne sur l’échiquier."
     }
   },
   "puzzles": {
@@ -1479,7 +1478,7 @@
       "record": "Ton bilan contre {{name}} : victoires {{wins}}, nulles {{draws}}, défaites {{losses}}."
     }
   },
-  "guide": {
+  "trainingGuide": {
     "title": "Entraînement guidé",
     "step": "Étape {{step}} sur {{total}}",
     "stepDone": "Étape terminée !",
