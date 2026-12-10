@@ -184,6 +184,8 @@ export function PlayPage() {
 
   const { game, over } = state;
   useGameSounds(game?.gameId, derived?.moves ?? [], over, game?.color);
+  const notice =
+    (!state.local && state.connection !== 'open') || state.drawPending || state.drawDeclined;
   const inGame = !!game && !over;
   useEffect(() => {
     if (!inGame) return;
@@ -534,9 +536,9 @@ export function PlayPage() {
       }`}
     >
       <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
-      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6 tall:flex-col tall:gap-3">
         {/* On phones the board takes what the panel leaves, as a square that fits both ways. */}
-        <div className="flex min-h-0 shrink basis-[calc(100vw+2.5rem)] justify-center [container-type:size] md:block md:shrink-0 md:basis-auto md:w-[min(calc(100dvh-9.5rem),max(55%,100%-22rem))] md:[container-type:normal]">
+        <div className="flex min-h-0 shrink basis-[calc(100vw+2.5rem)] justify-center [container-type:size] md:block md:shrink-0 md:basis-auto md:w-[min(calc(100dvh-9.5rem),max(55%,100%-22rem))] md:[container-type:normal] tall:mx-auto tall:w-[min(100%,calc(100dvh-32rem))]">
           <div className="w-[min(100cqw,calc(100cqh-4.5rem))] md:w-full">
             {bar(other(orientation))}
             <div className="flex gap-1.5">
@@ -586,14 +588,14 @@ export function PlayPage() {
             ply={derived.ply}
             onSelect={navigate}
             grades={grades}
-            className={prompt ? 'hidden' : 'md:hidden'}
+            className={prompt ? 'hidden' : 'md:hidden tall:flex'}
           />
           {prompt && <div className="shrink-0 overflow-y-auto md:max-h-[60%]">{prompt}</div>}
           <div
-            className={`flex grow flex-col gap-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain ${over ? '' : 'max-md:h-20 max-md:overflow-y-auto max-md:overscroll-contain'} ${prompt ? 'max-md:hidden' : ''}`}
+            className={`flex grow flex-col gap-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain ${over ? '' : 'max-md:h-20 max-md:overflow-y-auto max-md:overscroll-contain'} ${prompt ? 'max-md:hidden tall:hidden' : ''}`}
           >
             <p
-              className={`text-lg font-semibold tracking-tight text-ink md:text-xl ${over ? '' : 'max-md:sr-only'}`}
+              className={`text-lg font-semibold tracking-tight text-ink md:text-xl ${over ? '' : notice ? 'max-md:text-sm' : 'max-md:sr-only'}`}
               aria-live="polite"
             >
               {!state.local && state.connection !== 'open' ? (
@@ -710,7 +712,7 @@ export function PlayPage() {
 
             <section
               aria-label={t('play.moves')}
-              className={`flex-col gap-2 rounded-2xl border border-line bg-surface p-3 ${over ? 'flex md:min-h-44 md:flex-1' : prompt ? 'hidden' : 'hidden md:flex md:h-48 md:shrink-0'}`}
+              className={`flex-col gap-2 rounded-2xl border border-line bg-surface p-3 ${over ? 'flex md:min-h-44 md:flex-1' : prompt ? 'hidden' : 'hidden md:flex md:h-48 md:shrink-0 tall:hidden'}`}
             >
               <MoveList
                 moves={derived.moves}
@@ -753,7 +755,7 @@ export function PlayPage() {
             <div
               role="toolbar"
               aria-label={t('play.options')}
-              className="hidden shrink-0 gap-1 rounded-2xl border border-line bg-surface p-1 md:flex"
+              className="mt-auto hidden shrink-0 gap-1 rounded-2xl border border-line bg-surface p-1 md:flex"
             >
               {gameButtons}
               <BarButton icon={BAR_ICONS.flip} label={t('play.bar.flip')} onClick={flip} />
