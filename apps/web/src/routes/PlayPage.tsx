@@ -670,7 +670,7 @@ export function PlayPage() {
             )}
             {storedId && <ThreeThingsCard gameId={storedId} />}
             {over && <GameSummary state={summary} result={gameOverText(t, over, color)} />}
-            {over && <OpenOnBoard fen={derived.fen} className="self-start" />}
+            {over && <OpenOnBoard fen={derived.fen} side={color} className="self-start" />}
             {over && game.opportunity !== 'off' && (
               <ChanceTracker
                 chances={state.opportunities}

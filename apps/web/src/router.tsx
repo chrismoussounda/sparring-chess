@@ -19,6 +19,7 @@ import { AppShell } from './components/AppShell.js';
 import { HomePage } from './routes/HomePage.js';
 import { isWeaknessKind } from './players/weakness.js';
 import { isPlayerTab, type PlayerTab } from './players/tabs.js';
+import type { BoardSearch } from './game/boardLink.js';
 import type { TrapSide } from './openings/trap.js';
 import { StopVoice } from './voice/StopVoice.js';
 import { LazyMicButton } from './voice/LazyMicButton.js';
@@ -75,8 +76,10 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/board',
     component: lazyRouteComponent(() => import('./routes/BoardPage.js'), 'BoardPage'),
-    validateSearch: (search: Record<string, unknown>): { fen?: string } =>
-      typeof search.fen === 'string' ? { fen: search.fen } : {},
+    validateSearch: (search: Record<string, unknown>): BoardSearch => ({
+      ...(typeof search.fen === 'string' && { fen: search.fen }),
+      ...((search.side === 'white' || search.side === 'black') && { side: search.side }),
+    }),
   }),
   createRoute({
     getParentRoute: () => rootRoute,

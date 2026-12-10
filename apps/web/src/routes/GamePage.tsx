@@ -317,7 +317,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             )}
             <div className="flex flex-wrap gap-2 pt-1">
               <PgnButtons pgn={() => game.pgn} disabled={!game.pgn} />
-              <OpenOnBoard fen={fen} />
+              <OpenOnBoard fen={fen} side={orientation} />
             </div>
           </section>
 

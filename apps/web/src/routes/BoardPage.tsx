@@ -16,18 +16,18 @@ import { MoveStrip } from '../components/MoveStrip.js';
 import { Sheet } from '../components/Sheet.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { button, card, eyebrow } from '../components/ui.js';
-import { boardStart } from '../game/boardLink.js';
+import { boardStart, type BoardSearch } from '../game/boardLink.js';
 import { pgnDate } from '../game/derive.js';
 import { useGame } from '../game/useGame.js';
 import { useMoveSound } from '../hooks/useMoveSound.js';
 
 export function BoardPage() {
-  const { fen } = useSearch({ from: '/board' });
+  const link = useSearch({ from: '/board' });
   // A new link remounts the board, so it starts afresh from its position.
-  return <FreeBoard key={fen ?? START_FEN} link={fen} />;
+  return <FreeBoard key={`${link.fen ?? START_FEN}|${link.side}`} link={link} />;
 }
 
-function FreeBoard({ link }: { link: string | undefined }) {
+function FreeBoard({ link }: { link: BoardSearch }) {
   const { t } = useTranslation();
   const start = boardStart(link);
   const navigateTo = useNavigate();
@@ -75,7 +75,7 @@ function FreeBoard({ link }: { link: string | undefined }) {
         className={`${button} col-span-2`}
         onClick={() => {
           // From a linked position, a new game drops the link and starts from the opening.
-          if (link === undefined) dispatch({ type: 'reset' });
+          if (link.fen === undefined) dispatch({ type: 'reset' });
           else void navigateTo({ to: '/board', search: {} });
           setMore(false);
         }}

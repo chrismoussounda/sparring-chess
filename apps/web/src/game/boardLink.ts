@@ -1,7 +1,13 @@
 import { isValidFen, START_FEN, type Side } from '@sparring/shared';
 
-/** Where the free board starts for a `?fen=` link: a position that cannot be set up falls back to the opening. */
-export function boardStart(fen: string | undefined): {
+export interface BoardSearch {
+  fen?: string;
+  /** The side the board is seen from; the side to move when left out. */
+  side?: Side;
+}
+
+/** Where the free board starts for a link: a position that cannot be set up falls back to the opening. */
+export function boardStart({ fen, side }: BoardSearch): {
   fen: string;
   bad: boolean;
   orientation: Side;
@@ -11,9 +17,10 @@ export function boardStart(fen: string | undefined): {
   return {
     fen: start,
     bad: fen !== undefined && !ok,
-    orientation: start.split(' ')[1] === 'b' ? 'black' : 'white',
+    orientation: side ?? (start.split(' ')[1] === 'b' ? 'black' : 'white'),
   };
 }
 
 /** The search of a link to the free board; the opening position needs none. */
-export const boardSearch = (fen: string): { fen?: string } => (fen === START_FEN ? {} : { fen });
+export const boardSearch = (fen: string, side?: Side): BoardSearch =>
+  fen === START_FEN ? {} : { fen, ...(side && { side }) };
