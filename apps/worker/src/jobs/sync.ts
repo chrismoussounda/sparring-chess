@@ -2,11 +2,19 @@ import { gameRow, type ImportSource, type ImportState, type SyncStore } from '@s
 import {
   chesscomArchive,
   chesscomArchives,
+  chesscomRatings,
   lichessGames,
+  lichessUser,
   RateLimited,
   type Fetch,
 } from '@sparring/import';
-import { fromChesscom, fromLichess, lichessGameSchema, type GameRecord } from '@sparring/shared';
+import {
+  fromChesscom,
+  fromLichess,
+  lichessGameSchema,
+  type GameRecord,
+  type ScoutRatings,
+} from '@sparring/shared';
 import type { Logger } from 'pino';
 
 export interface SyncDeps {
@@ -57,25 +65,33 @@ async function syncChesscom(
   const currentMonth = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
   const done = new Set(state.doneArchives);
   const etags = { ...state.etags };
+  // Games after the newest stored one always come in; the cap only limits how far back it goes.
+  const newest = await store.newestGameAt(playerId, 'chesscom');
+  const isNew = (r: GameRecord) => newest !== null && r.playedAt > newest;
   let added = 0;
 
   for (const url of [...archives].reverse()) {
     if (done.has(url)) break;
     const archive = await patiently(deps, () => chesscomArchive(deps.fetch, url, etags[url]));
+    let reachedKnown = !archive.changed;
     if (archive.changed) {
-      if (archive.etag) etags[url] = archive.etag;
       const rows = archive.games
         .map((g) => fromChesscom(g, username))
         .filter((r): r is GameRecord => r !== null)
         .sort((a, b) => b.playedAt.getTime() - a.playedAt.getTime());
-      const room = deps.maxGames - (await store.countGames(playerId, 'chesscom'));
-      added += await store.insertGames(
-        rows.slice(0, Math.max(room, 0)).map((r) => gameRow(playerId, r)),
-      );
+      const fresh = rows.filter(isNew);
+      const older = rows.filter((r) => !isNew(r));
+      reachedKnown = older.length > 0;
+      added += await store.insertGames(fresh.map((r) => gameRow(playerId, r)));
+      const room = Math.max(deps.maxGames - (await store.countGames(playerId, 'chesscom')), 0);
+      added += await store.insertGames(older.slice(0, room).map((r) => gameRow(playerId, r)));
+      // An archive cut by the cap is read again next time rather than answered "not modified".
+      if (archive.etag && older.length <= room) etags[url] = archive.etag;
+      else delete etags[url];
     }
     if (monthOf(url)! < currentMonth) done.add(url);
     await store.saveImport(playerId, 'chesscom', { doneArchives: [...done], etags });
-    if ((await store.countGames(playerId, 'chesscom')) >= deps.maxGames) break;
+    if (reachedKnown && (await store.countGames(playerId, 'chesscom')) >= deps.maxGames) break;
   }
   return added;
 }
@@ -103,6 +119,34 @@ async function syncLichess(deps: SyncDeps, playerId: string, username: string, s
   return added;
 }
 
+const RATINGS: Record<
+  ImportSource,
+  (deps: SyncDeps, username: string) => Promise<ScoutRatings | null>
+> = {
+  chesscom: (deps, username) => chesscomRatings(deps.fetch, username),
+  lichess: async (deps, username) => (await lichessUser(deps.fetch, username))?.ratings ?? null,
+};
+
+/** The site's own rating for the player, kept apart from the games: a failure leaves the last one. */
+async function syncRatings(
+  deps: SyncDeps,
+  playerId: string,
+  source: ImportSource,
+  username: string,
+) {
+  try {
+    const ratings = await patiently(deps, () => RATINGS[source](deps, username));
+    if (ratings) {
+      await deps.store.saveImport(playerId, source, {
+        ratings,
+        ratingsAt: deps.now?.() ?? new Date(),
+      });
+    }
+  } catch (err) {
+    deps.log.warn({ err, playerId, source }, 'ratings not read');
+  }
+}
+
 export async function syncPlayer(deps: SyncDeps, playerId: string) {
   const player = await deps.store.player(playerId);
   if (!player) return { added: 0 };
@@ -117,6 +161,7 @@ export async function syncPlayer(deps: SyncDeps, playerId: string) {
     await deps.store.saveImport(playerId, source, { status: 'running', error: null });
     try {
       added += await sync(deps, playerId, username, state);
+      await syncRatings(deps, playerId, source, username);
       await deps.store.saveImport(playerId, source, { status: 'idle' });
     } catch (err) {
       deps.log.error({ err, playerId, source }, 'sync failed');

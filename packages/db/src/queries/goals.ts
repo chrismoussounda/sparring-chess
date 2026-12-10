@@ -14,7 +14,7 @@ import {
 } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { adaptiveLevels } from '../schema/adaptive.js';
-import { games, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
+import { games, imports, mistakeContexts, mistakes, puzzleAttempts } from '../schema/games.js';
 import { goals } from '../schema/goals.js';
 import { lessonProgress } from '../schema/lessons.js';
 import { lichessPuzzles } from '../schema/puzzles.js';
@@ -47,7 +47,10 @@ export interface GoalRepo {
   /** False when the goal is not the player's. */
   remove(playerId: string, id: string): Promise<boolean>;
   achieve(id: string, at: Date): Promise<void>;
-  /** The rating after the newest imported game of each time class and source, newest first. */
+  /**
+   * The player's rating per time class and source, newest first: the site's profile rating when the
+   * sync read it, else the rating after the newest imported game.
+   */
   ratings(playerId: string): Promise<RatingRow[]>;
   cleanGames(playerId: string, since: Date): Promise<number>;
   accuracies(playerId: string, since: Date, limit: number): Promise<number[]>;
@@ -124,7 +127,22 @@ export function goalRepo(db: Db): GoalRepo {
         .from(games)
         .where(and(imported(playerId), isNotNull(games.timeClass), isNotNull(myRating)))
         .orderBy(games.timeClass, games.source, desc(games.playedAt));
-      return (rows as RatingRow[]).sort((a, b) => b.playedAt.getTime() - a.playedAt.getTime());
+      const profiles = await db
+        .select({ source: imports.source, ratings: imports.ratings, at: imports.ratingsAt })
+        .from(imports)
+        .where(eq(imports.playerId, playerId));
+      const fromProfiles: RatingRow[] = profiles.flatMap(({ source, ratings, at }) =>
+        ratings && at
+          ? Object.entries(ratings).flatMap(([timeClass, rating]) =>
+              rating === undefined ? [] : [{ timeClass, source, rating, playedAt: at }],
+            )
+          : [],
+      );
+      const known = new Set(fromProfiles.map((r) => `${r.source}|${r.timeClass}`));
+      return [
+        ...fromProfiles,
+        ...(rows as RatingRow[]).filter((r) => !known.has(`${r.source}|${r.timeClass}`)),
+      ].sort((a, b) => b.playedAt.getTime() - a.playedAt.getTime());
     },
     async cleanGames(playerId, since) {
       const [row] = await db

@@ -1,3 +1,4 @@
+import type { ScoutRatings } from './scout.js';
 export const PLAYER_ORIGINS = ['chesscom', 'sparring'] as const;
 export type PlayerOrigin = (typeof PLAYER_ORIGINS)[number];
 
@@ -10,6 +11,8 @@ export interface ImportView {
   status: 'idle' | 'running' | 'failed';
   error: string | null;
   lastSyncAt: string | null;
+  /** The site's own rating per time class, from the player's profile there; null until read. */
+  ratings: ScoutRatings | null;
 }
 
 export interface PlayerView {

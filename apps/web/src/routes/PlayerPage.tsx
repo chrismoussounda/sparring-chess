@@ -1,4 +1,4 @@
-import type { PlayerView } from '@sparring/shared';
+import { TIME_CLASSES, type PlayerView } from '@sparring/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -186,6 +186,18 @@ function Progress({ player }: { player: PlayerView }) {
             {t('player.importFailed', { source: t(`sources.${importFailed.source}`) })}
           </p>
         )}
+        {player.imports
+          .filter((i) => i.ratings && Object.keys(i.ratings).length > 0)
+          .map((i) => (
+            <p key={i.source} className="text-sm text-muted">
+              {[
+                t(`sources.${i.source}`),
+                ...TIME_CLASSES.flatMap((c) =>
+                  i.ratings?.[c] !== undefined ? [`${t(`timeClasses.${c}`)} ${i.ratings[c]}`] : [],
+                ),
+              ].join(' · ')}
+            </p>
+          ))}
         {player.lastSyncAt && (
           <p className="text-xs text-muted">
             {t('player.lastSync', {
