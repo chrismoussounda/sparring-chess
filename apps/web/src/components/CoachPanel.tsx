@@ -1,5 +1,5 @@
 import type { CoachLevel, CoachMessage, PlayedMove } from '@sparring/shared';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSan } from '../i18n/useSan.js';
 import { useSpeak } from '../voice/useSpeech.js';
@@ -18,6 +18,13 @@ interface Props {
   ply: number;
   onAsk: (question: string) => void;
   askDisabled?: boolean;
+  /** During a game: fills the room left, and on phones shows a few lines until opened. */
+  live?: boolean;
+  /** The field for why the player is about to move, in place of the one for questions. */
+  reason?: ReactNode;
+  /** Swaps the two fields. */
+  onReason?: (open: boolean) => void;
+  children?: ReactNode;
 }
 
 export function CoachPanel({
@@ -29,6 +36,10 @@ export function CoachPanel({
   ply,
   onAsk,
   askDisabled,
+  live = false,
+  reason,
+  onReason,
+  children,
 }: Props) {
   const { t } = useTranslation();
   const san = useSan();
@@ -80,21 +91,46 @@ export function CoachPanel({
       })),
   ];
 
+  const [open, setOpen] = useState(false);
+  const opened = live && open;
+  const folded = live && !open ? 'max-md:hidden' : '';
+
   return (
     <section
       aria-label={t('coach.title')}
-      className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setOpen(false);
+      }}
+      className={`flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 ${
+        live ? 'md:min-h-44 md:flex-1 md:overflow-y-auto max-md:p-3' : ''
+      } ${
+        opened
+          ? 'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-50 max-md:max-h-[80dvh] max-md:overflow-y-auto max-md:rounded-b-none max-md:pb-6 max-md:shadow-[0_0_0_100vmax_rgb(0_0_0/0.5)]'
+          : ''
+      }`}
     >
       <div aria-live="polite" className="flex flex-col gap-1 text-sm">
-        <h2 className="text-xs font-semibold tracking-wider text-warn-ink uppercase">
-          {shown
-            ? t('coach.on', { move: moveLabel(moves, shown.ply!, startFen, san) })
-            : t('coach.title')}
-        </h2>
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-xs font-semibold tracking-wider text-warn-ink uppercase">
+            {shown
+              ? t('coach.on', { move: moveLabel(moves, shown.ply!, startFen, san) })
+              : t('coach.title')}
+          </h2>
+          {live && (
+            <button
+              type="button"
+              aria-expanded={open}
+              className="shrink-0 text-xs font-semibold text-accent md:hidden"
+              onClick={() => setOpen(!open)}
+            >
+              {t(open ? 'thinking.close' : 'coach.open')}
+            </button>
+          )}
+        </div>
         {shown?.question && (
           <p className="text-muted italic">{t('reason.said', { reason: shown.question })}</p>
         )}
-        <p className="whitespace-pre-line">
+        <p className={`whitespace-pre-line ${live && !open ? 'max-md:line-clamp-3' : ''}`}>
           {shown ? (
             shown.text ? (
               // A comment is mostly about what to play instead, so the position before comes first.
@@ -107,7 +143,22 @@ export function CoachPanel({
           )}
         </p>
       </div>
-      <AskCoach answers={answers} onAsk={asked} disabled={askDisabled} />
+      {children && <div className={folded}>{children}</div>}
+      <div className={`mt-auto flex flex-col gap-2 ${reason ? '' : folded}`}>
+        {reason}
+        <div className={reason ? 'hidden' : ''}>
+          <AskCoach answers={answers} onAsk={asked} disabled={askDisabled} />
+        </div>
+        {onReason && (
+          <button
+            type="button"
+            className="self-start text-xs text-muted underline underline-offset-4"
+            onClick={() => onReason(!reason)}
+          >
+            {t(reason ? 'coach.open' : 'reason.open')}
+          </button>
+        )}
+      </div>
     </section>
   );
 }

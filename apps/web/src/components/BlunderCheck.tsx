@@ -18,10 +18,11 @@ export interface BlunderCheckProps {
   uci: string;
   onPlay: () => void;
   onCancel: () => void;
+  onStopAsking: () => void;
 }
 
 /** Holds the player's move until they name the opponent's checks, captures and threats after it. */
-export function BlunderCheck({ fen, uci, onPlay, onCancel }: BlunderCheckProps) {
+export function BlunderCheck({ fen, uci, onPlay, onCancel, onStopAsking }: BlunderCheckProps) {
   const { t } = useTranslation();
   const san = useSan();
   const queryClient = useQueryClient();
@@ -59,7 +60,7 @@ export function BlunderCheck({ fen, uci, onPlay, onCancel }: BlunderCheckProps) 
   return (
     <section
       aria-live="polite"
-      className="flex flex-col gap-2 rounded-2xl border border-accent bg-surface px-4 py-3 text-sm"
+      className="flex flex-col gap-2 rounded-2xl border border-accent bg-surface px-4 py-3 text-sm max-md:px-3 max-md:py-2"
     >
       <p className="font-semibold">{t('blunderCheck.title', { move })}</p>
       <p>{t('blunderCheck.text')}</p>
@@ -86,6 +87,23 @@ export function BlunderCheck({ fen, uci, onPlay, onCancel }: BlunderCheckProps) 
             {t('thinking.check')}
           </button>
         )}
+      </div>
+      <div className="flex justify-between gap-3 text-xs text-muted">
+        {!checked && (
+          <button type="button" className="underline underline-offset-4" onClick={onPlay}>
+            {t('blunderCheck.play', { move })}
+          </button>
+        )}
+        <button
+          type="button"
+          className="ml-auto underline underline-offset-4"
+          onClick={() => {
+            onStopAsking();
+            onPlay();
+          }}
+        >
+          {t('blunderCheck.stopAsking')}
+        </button>
       </div>
     </section>
   );

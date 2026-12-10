@@ -43,12 +43,19 @@ export function GuidePanel({ guide, picks, onAnswer, onSkip }: GuidePanelProps) 
   return (
     <section
       ref={ref}
+      aria-label={t('guide.title')}
       aria-live="polite"
       // The margin keeps the answer buttons above the phone's game and tab bars.
       className="flex scroll-mb-40 flex-col gap-2 rounded-2xl border border-accent bg-surface px-4 py-3 text-sm"
     >
-      <p className="font-semibold">{t('guide.title')}</p>
-      <p>{asked}</p>
+      <div className="flex items-start justify-between gap-3">
+        <p className="font-semibold">{asked}</p>
+        {feedback === null && (
+          <button type="button" className="shrink-0 text-xs text-muted underline" onClick={onSkip}>
+            {t('guide.skip')}
+          </button>
+        )}
+      </div>
       {feedback !== null ? (
         <>
           <p className={answered ? 'font-semibold text-accent' : 'font-semibold'}>{feedback}</p>
@@ -107,13 +114,6 @@ export function GuidePanel({ guide, picks, onAnswer, onSkip }: GuidePanelProps) 
               ))}
             </div>
           )}
-          <button
-            type="button"
-            className="self-start text-xs text-muted underline"
-            onClick={onSkip}
-          >
-            {t('guide.skip')}
-          </button>
         </>
       )}
     </section>

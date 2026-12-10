@@ -363,6 +363,7 @@
     "haptics": "Vibrate on moves and results"
   },
   "coach": {
+    "open": "Ask the coach",
     "title": "Coach",
     "on": "Coach on {{move}}",
     "thinking": "The coach is thinking…",
@@ -1328,6 +1329,7 @@
     }
   },
   "blunderCheck": {
+    "stopAsking": "Don't ask again",
     "title": "Before you play {{move}}",
     "text": "Which of their replies are checks, captures or threats?",
     "play": "Play {{move}}",
@@ -2491,6 +2493,7 @@
     "review": "Full review"
   },
   "reason": {
+    "open": "Explain my move before I play it",
     "label": "Why this move? (optional)",
     "placeholder": "Why this move? Say it before you play",
     "asked": "The coach asks: why this move?",

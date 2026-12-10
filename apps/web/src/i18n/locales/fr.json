@@ -363,6 +363,7 @@
     "haptics": "Vibrer aux coups et aux résultats"
   },
   "coach": {
+    "open": "Demander au coach",
     "title": "Coach",
     "on": "Le coach sur {{move}}",
     "thinking": "Le coach réfléchit…",
@@ -1328,6 +1329,7 @@
     }
   },
   "blunderCheck": {
+    "stopAsking": "Ne plus demander",
     "title": "Avant de jouer {{move}}",
     "text": "Parmi ses réponses, lesquelles sont des échecs, des prises ou des menaces ?",
     "play": "Jouer {{move}}",
@@ -2491,6 +2493,7 @@
     "review": "Revue complète"
   },
   "reason": {
+    "open": "Expliquer mon coup avant de jouer",
     "label": "Pourquoi ce coup ? (facultatif)",
     "placeholder": "Pourquoi ce coup ? Dis-le avant de jouer",
     "asked": "Le coach te demande : pourquoi ce coup ?",

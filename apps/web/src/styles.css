@@ -150,6 +150,16 @@ html {
 
 /* Chart colors, checked with the dataviz palette validator against --surface in both schemes;
    draw is the neutral midpoint between the win and loss poles, so it is grey on purpose. */
+/* The phone's navigation bar, which gives its room to the board during a game. */
+:root {
+  --nav-h: 5rem;
+}
+
+[data-in-game] {
+  --nav-h: 0px;
+  --guide-h: 0px !important;
+}
+
 :root {
   --viz-line: #257de0;
   --viz-win: #257de0;

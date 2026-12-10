@@ -43,7 +43,7 @@ import { MoveWarningPanel } from '../components/MoveWarningPanel.js';
 import { Sheet } from '../components/Sheet.js';
 import { Switch } from '../components/controls/Toggle.js';
 import { ThreeThingsCard } from '../components/ThreeThingsCard.js';
-import { button, dangerButton, primaryButton } from '../components/ui.js';
+import { button, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { explainLine, useExplainReplay } from '../play/explain.js';
 import { guideShapes, isRight, pointsAtSquares } from '../play/guide.js';
@@ -153,6 +153,7 @@ export function PlayPage() {
   const [flipped, setFlipped] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [reasonOpen, setReasonOpen] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const [held, setHeld] = useState<{ fen: string; uci: string } | null>(null);
   const [guidePicks, setGuidePicks] = useState<{
@@ -183,6 +184,12 @@ export function PlayPage() {
 
   const { game, over } = state;
   useGameSounds(game?.gameId, derived?.moves ?? [], over, game?.color);
+  const inGame = !!game && !over;
+  useEffect(() => {
+    if (!inGame) return;
+    document.documentElement.dataset.inGame = '';
+    return () => void delete document.documentElement.dataset.inGame;
+  }, [inGame]);
   const livePly = state.moves.length;
   const hints = game ? hintsAt(hintCounter, game.gameId, livePly) : initialHints;
   // Saved at once so a takeback to this ply does not bring back (and say again) an old hint.
@@ -292,9 +299,9 @@ export function PlayPage() {
     });
   const lowTimeMs = game.timeControl ? Math.min(20_000, game.timeControl.initialMs / 10) : 0;
   const submit = (uci: string) => {
-    if (settings.blunderCheck && needsBlunderCheck(derived.fen, uci))
-      setHeld({ fen: derived.fen, uci });
     // A revenge pause tests the player's own old mistake: no warning gives it away.
+    if (settings.blunderCheck && !state.revenge?.pause && needsBlunderCheck(derived.fen, uci))
+      setHeld({ fen: derived.fen, uci });
     else actions.move(uci, coachSupport > 0 && !state.local && !state.revenge?.pause);
   };
   const play = (from: string, to: string, promotion?: string) => {
@@ -418,8 +425,114 @@ export function PlayPage() {
         />
       </BoardScreen>
     );
+  const revengePanel = state.revenge?.target && (
+    <RevengePanel
+      revenge={state.revenge}
+      over={!!over}
+      startFen={game.startFen}
+      moves={state.moves}
+      onJump={() =>
+        actions.start(
+          toRevengeJump(
+            game,
+            revengePickOf(state.revenge!.target!),
+            settings.opportunityLevel,
+            coach,
+          ),
+        )
+      }
+      onThink={(start, help) => {
+        if (help) actions.revengeHelp();
+        setRoutine({ ...start, source: help ? 'revenge' : 'repeat' });
+      }}
+    />
+  );
+  const revengePause = !over && !!state.revenge?.pause && !state.revenge.result;
+  // What the game waits for an answer to, one thing at a time, always in view.
+  const prompt = over ? null : checking ? (
+    <BlunderCheck
+      key={checking.fen + checking.uci}
+      fen={checking.fen}
+      uci={checking.uci}
+      onPlay={() => {
+        setHeld(null);
+        actions.move(checking.uci);
+      }}
+      onCancel={() => setHeld(null)}
+      onStopAsking={() => {
+        saveSettings({ ...loadSettings(), blunderCheck: false });
+        setSettings((now) => ({ ...now, blunderCheck: false }));
+      }}
+    />
+  ) : state.warning && canMove ? (
+    <MoveWarningPanel
+      key={state.warning.uci}
+      fen={derived.fen}
+      warning={state.warning}
+      onPlay={() => actions.move(state.warning!.uci)}
+      onBack={actions.dismissWarning}
+    />
+  ) : explained && state.explain ? (
+    <ExplainPanel
+      move={explained.move}
+      reply={explained.reply}
+      wins={state.explain.wins}
+      onBack={actions.endExplain}
+    />
+  ) : guide ? (
+    <GuidePanel
+      key={guide.ply}
+      guide={guide}
+      picks={picks}
+      onAnswer={(reply) => actions.answerGuide(isRight(guide.question, reply))}
+      onSkip={actions.skipGuide}
+    />
+  ) : revengePause ? (
+    revengePanel
+  ) : null;
+  const gameButtons = (
+    <>
+      <BarButton
+        icon={BAR_ICONS.hint}
+        label={hints.level === 0 ? t('hints.button') : t('hints.more')}
+        onClick={askHint}
+        disabled={!canHint}
+      />
+      {settings.takebacks && (
+        <BarButton
+          icon={BAR_ICONS.takeback}
+          label={t('play.bar.takeback')}
+          onClick={actions.takeback}
+          disabled={!canTakeback}
+        />
+      )}
+      <BarButton
+        glyph
+        icon="½"
+        label={t('play.bar.draw')}
+        onClick={actions.offerDraw}
+        disabled={state.drawPending || gamePlies < 2}
+      />
+      <BarButton
+        tone="danger"
+        icon={BAR_ICONS.resign}
+        label={confirmResign ? t('play.bar.confirm') : t('play.bar.resign')}
+        pressed={confirmResign}
+        onClick={resign}
+      />
+    </>
+  );
+  const moreButton = (
+    <BarButton icon={BAR_ICONS.more} label={t('play.bar.more')} onClick={() => setMoreOpen(true)} />
+  );
   return (
-    <main className="flex h-[calc(100dvh-5rem-var(--guide-h,0px))] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:px-8 md:py-4">
+    <main
+      className={`flex flex-col gap-2 px-4 pt-3 md:h-dvh md:overflow-hidden md:px-8 md:py-4 ${
+        over
+          ? ''
+          : 'max-md:h-[calc(100dvh-var(--nav-h)-var(--guide-h,0px))] max-md:overflow-hidden max-md:pb-[env(safe-area-inset-bottom)]'
+      }`}
+    >
       <PageHeader title={`${engineName} · ${formatTimeControl(game.timeControl)}`} />
       <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6">
         {/* On phones the board takes what the panel leaves, as a square that fits both ways. */}
@@ -473,11 +586,14 @@ export function PlayPage() {
             ply={derived.ply}
             onSelect={navigate}
             grades={grades}
-            className="md:hidden"
+            className={prompt ? 'hidden' : 'md:hidden'}
           />
-          <div className="flex h-20 grow flex-col gap-3 overflow-y-auto overscroll-contain md:h-auto md:min-h-0 md:flex-1">
+          {prompt && <div className="shrink-0 overflow-y-auto md:max-h-[60%]">{prompt}</div>}
+          <div
+            className={`flex grow flex-col gap-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain ${over ? '' : 'max-md:h-20 max-md:overflow-y-auto max-md:overscroll-contain'} ${prompt ? 'max-md:hidden' : ''}`}
+          >
             <p
-              className="text-lg font-semibold tracking-tight text-ink md:text-xl"
+              className={`text-lg font-semibold tracking-tight text-ink md:text-xl ${over ? '' : 'max-md:sr-only'}`}
               aria-live="polite"
             >
               {!state.local && state.connection !== 'open' ? (
@@ -494,9 +610,6 @@ export function PlayPage() {
                 t('engine.thinking')
               )}
             </p>
-            {explains && (
-              <ReasonField reason={state.reason} onChange={actions.setReason} asked={reasonAsked} />
-            )}
             {over && state.adaptive && <AdaptiveChange change={state.adaptive} />}
             {over && <NewBadges badges={state.local ? offlineBadges : state.badges} />}
             {state.local && (!over || device) && (
@@ -512,71 +625,12 @@ export function PlayPage() {
                         : t('game.local.sent')}
               </p>
             )}
-            {checking && (
-              <BlunderCheck
-                key={checking.fen + checking.uci}
-                fen={checking.fen}
-                uci={checking.uci}
-                onPlay={() => {
-                  setHeld(null);
-                  actions.move(checking.uci);
-                }}
-                onCancel={() => setHeld(null)}
-              />
-            )}
-            {state.warning && canMove && (
-              <MoveWarningPanel
-                key={state.warning.uci}
-                fen={derived.fen}
-                warning={state.warning}
-                onPlay={() => actions.move(state.warning!.uci)}
-                onBack={actions.dismissWarning}
-              />
-            )}
-            {explained && state.explain && (
-              <ExplainPanel
-                move={explained.move}
-                reply={explained.reply}
-                wins={state.explain.wins}
-                onBack={actions.endExplain}
-              />
-            )}
-            {guide && (
-              <GuidePanel
-                key={guide.ply}
-                guide={guide}
-                picks={picks}
-                onAnswer={(reply) => actions.answerGuide(isRight(guide.question, reply))}
-                onSkip={actions.skipGuide}
-              />
-            )}
             {cue && (
               <p className="rounded-xl bg-warn px-3 py-2 text-sm text-warn-ink">
                 {t('chances.cue')}
               </p>
             )}
-            {state.revenge?.target && (
-              <RevengePanel
-                revenge={state.revenge}
-                over={!!over}
-                startFen={game.startFen}
-                moves={state.moves}
-                onJump={() =>
-                  actions.start(
-                    toRevengeJump(
-                      game,
-                      revengePickOf(state.revenge!.target!),
-                      settings.opportunityLevel,
-                      coach,
-                    ),
-                  )
-                }
-                onThink={(start, help) => {
-                  if (help) actions.revengeHelp();
-                  setRoutine({ ...start, source: help ? 'revenge' : 'repeat' });
-                }}
-              />
-            )}
+            {!revengePause && revengePanel}
             {state.standIn && !over && (
               <p className="rounded-xl border border-line px-3 py-2 text-sm text-muted">
                 {t('play.standIn')}
@@ -622,15 +676,6 @@ export function PlayPage() {
               <p className="text-sm text-muted">{t('hints.used', { count: hints.used })}</p>
             )}
 
-            {selectedReview && (
-              <Suggestions
-                key={selectedReview.ply}
-                suggestions={selectedReview.suggestions}
-                fen={derived.moves[selectedReview.ply - 2]?.fenAfter ?? game.startFen}
-                played={state.moves[selectedReview.ply - 1]!}
-                className="rounded-xl border border-line px-3 py-2 text-sm"
-              />
-            )}
             <CoachPanel
               level={coach.level}
               comments={state.comments}
@@ -640,11 +685,32 @@ export function PlayPage() {
               ply={derived.ply}
               onAsk={actions.ask}
               askDisabled={state.local || state.connection !== 'open'}
-            />
+              live={!over}
+              reason={
+                explains && (reasonAsked || reasonOpen) ? (
+                  <ReasonField
+                    reason={state.reason}
+                    onChange={actions.setReason}
+                    asked={reasonAsked}
+                  />
+                ) : null
+              }
+              onReason={explains && !reasonAsked ? setReasonOpen : undefined}
+            >
+              {selectedReview && (
+                <Suggestions
+                  key={selectedReview.ply}
+                  suggestions={selectedReview.suggestions}
+                  fen={derived.moves[selectedReview.ply - 2]?.fenAfter ?? game.startFen}
+                  played={state.moves[selectedReview.ply - 1]!}
+                  className="text-sm"
+                />
+              )}
+            </CoachPanel>
 
             <section
               aria-label={t('play.moves')}
-              className={`flex-col gap-2 rounded-2xl border border-line bg-surface p-3 md:flex md:min-h-44 md:flex-1 ${over ? 'flex' : 'hidden'}`}
+              className={`flex-col gap-2 rounded-2xl border border-line bg-surface p-3 ${over ? 'flex md:min-h-44 md:flex-1' : prompt ? 'hidden' : 'hidden md:flex md:h-48 md:shrink-0'}`}
             >
               <MoveList
                 moves={derived.moves}
@@ -671,118 +737,58 @@ export function PlayPage() {
                   {t('play.newGame')}
                 </button>
               </div>
-            ) : (
-              <div className="hidden grid-cols-3 gap-2 md:grid [&>button]:px-1">
-                {settings.takebacks && (
-                  <button
-                    type="button"
-                    className={button}
-                    onClick={actions.takeback}
-                    disabled={!canTakeback}
-                  >
-                    {t('play.takeback')}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={button}
-                  onClick={actions.offerDraw}
-                  disabled={state.drawPending || gamePlies < 2}
-                >
-                  {t('game.offerDraw')}
+            ) : null}
+
+            {over && (
+              <div className="hidden grid-cols-3 gap-2 md:grid [&>button]:px-2 [&>button]:text-xs">
+                <button type="button" className={button} onClick={flip}>
+                  {t('play.flip')}
                 </button>
-                <button
-                  type="button"
-                  className={`${dangerButton} ${confirmResign ? 'border-danger' : ''}`}
-                  onClick={resign}
-                >
-                  {confirmResign ? t('game.confirmResign') : t('game.resign')}
-                </button>
+                <PgnButtons pgn={pgn} disabled={derived.moves.length === 0} />
               </div>
             )}
-
-            <div className="hidden grid-cols-3 gap-2 md:grid [&>button]:px-2 [&>button]:text-xs">
-              {!over && (
-                <button type="button" className={button} onClick={askHint} disabled={!canHint}>
-                  {hints.level === 0 ? t('hints.button') : t('hints.more')}
-                </button>
-              )}
-              {!over && (
-                <button
-                  type="button"
-                  className={button}
-                  aria-pressed={prefs.evalBar}
-                  onClick={() => setPrefs({ evalBar: !prefs.evalBar })}
-                >
-                  {prefs.evalBar ? t('play.hideEval') : t('play.showEval')}
-                </button>
-              )}
-              <button type="button" className={button} onClick={flip}>
-                {t('play.flip')}
-              </button>
-              {!over && (
-                <button type="button" className={button} onClick={() => setDialogOpen(true)}>
-                  {t('play.newGame')}
-                </button>
-              )}
-              <PgnButtons pgn={pgn} disabled={derived.moves.length === 0} />
-            </div>
           </div>
 
-          <ActionBar label={t('play.options')} mic>
-            {over ? (
-              <>
-                <BarButton
-                  tone="primary"
-                  icon={BAR_ICONS.rematch}
-                  label={t('game.rematch')}
-                  onClick={() => start(settings)}
-                />
-                <BarButton
-                  icon={BAR_ICONS.newGame}
-                  label={t('play.newGame')}
-                  onClick={() => setDialogOpen(true)}
-                />
-                <BarButton icon={BAR_ICONS.flip} label={t('play.bar.flip')} onClick={flip} />
-              </>
-            ) : (
-              <>
-                <BarButton
-                  icon={BAR_ICONS.hint}
-                  label={hints.level === 0 ? t('hints.button') : t('hints.more')}
-                  onClick={askHint}
-                  disabled={!canHint}
-                />
-                {settings.takebacks && (
+          {!over && (
+            <div
+              role="toolbar"
+              aria-label={t('play.options')}
+              className="hidden shrink-0 gap-1 rounded-2xl border border-line bg-surface p-1 md:flex"
+            >
+              {gameButtons}
+              <BarButton icon={BAR_ICONS.flip} label={t('play.bar.flip')} onClick={flip} />
+              {moreButton}
+            </div>
+          )}
+          <div
+            className={
+              over
+                ? 'bg-page max-md:sticky max-md:bottom-[calc(var(--nav-h)+var(--guide-h,0px))] max-md:z-10'
+                : ''
+            }
+          >
+            <ActionBar label={t('play.options')} mic>
+              {over ? (
+                <>
                   <BarButton
-                    icon={BAR_ICONS.takeback}
-                    label={t('play.bar.takeback')}
-                    onClick={actions.takeback}
-                    disabled={!canTakeback}
+                    tone="primary"
+                    icon={BAR_ICONS.rematch}
+                    label={t('game.rematch')}
+                    onClick={() => start(settings)}
                   />
-                )}
-                <BarButton
-                  glyph
-                  icon="½"
-                  label={t('play.bar.draw')}
-                  onClick={actions.offerDraw}
-                  disabled={state.drawPending || gamePlies < 2}
-                />
-                <BarButton
-                  tone="danger"
-                  icon={BAR_ICONS.resign}
-                  label={confirmResign ? t('play.bar.confirm') : t('play.bar.resign')}
-                  pressed={confirmResign}
-                  onClick={resign}
-                />
-              </>
-            )}
-            <BarButton
-              icon={BAR_ICONS.more}
-              label={t('play.bar.more')}
-              onClick={() => setMoreOpen(true)}
-            />
-          </ActionBar>
+                  <BarButton
+                    icon={BAR_ICONS.newGame}
+                    label={t('play.newGame')}
+                    onClick={() => setDialogOpen(true)}
+                  />
+                  <BarButton icon={BAR_ICONS.flip} label={t('play.bar.flip')} onClick={flip} />
+                </>
+              ) : (
+                gameButtons
+              )}
+              {moreButton}
+            </ActionBar>
+          </div>
         </aside>
       </div>
 
