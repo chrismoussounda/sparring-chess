@@ -104,7 +104,11 @@ function PlayerContent({ player }: { player: PlayerView }) {
       </nav>
       {tab === 'overview' &&
         (profile.data ? (
-          <ProfileSection username={player.handle} profile={profile.data.profile} />
+          <ProfileSection
+            username={player.handle}
+            profile={profile.data.profile}
+            total={player.games.total}
+          />
         ) : (
           profile.isPending && <OverviewSkeleton label={t('player.loading')} />
         ))}

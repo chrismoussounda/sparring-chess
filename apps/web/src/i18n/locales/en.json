@@ -617,6 +617,8 @@
   },
   "profile": {
     "allWeaknesses": "Show all {{count}}",
+    "analysedOnly_one": "From {{count}} analysed game out of {{total}}.",
+    "analysedOnly_other": "From {{count}} analysed games out of {{total}}.",
     "tiles": {
       "results": "Won / drawn / lost",
       "accuracy": "Accuracy",
@@ -1659,6 +1661,9 @@
     "games": "All your games",
     "gameCount_one": "{{count}} game",
     "gameCount_other": "{{count}} games",
+    "analysedOnly_zero": "No game is analysed yet: accuracy and blunders appear once they are.",
+    "analysedOnly_one": "Accuracy and blunders come from the only analysed game.",
+    "analysedOnly_other": "Accuracy and blunders come from the {{count}} analysed games.",
     "loading": "Loading your progress…",
     "failed": "Your progress could not be loaded.",
     "empty": "Import or play games to follow your progress.",

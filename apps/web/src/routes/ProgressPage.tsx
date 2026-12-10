@@ -10,7 +10,6 @@ import {
   type ProgressResponse,
   type RatingSeries,
 } from '@sparring/shared';
-import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,11 +21,11 @@ import { Disclosure } from '../components/controls/Disclosure.js';
 import { Select } from '../components/controls/Select.js';
 import { card, eyebrow, heading } from '../components/ui.js';
 import { ApiError } from '../players/api.js';
-import { fetchProgress } from '../progress/api.js';
 import { changeText, formatNumber, OUTCOME_COLORS, seriesLabel } from '../progress/labels.js';
 import { ChartCard, LineChart, SegmentedBar, Swatch, type ChartPoint } from '../progress/charts.js';
 import { seriesKey } from '../progress/labels.js';
 import { BadgesCard, SkillMap } from '../progress/SkillMap.js';
+import { useProgress } from '../progress/useProgress.js';
 import { GoalsCard } from '../training/GoalsCard.js';
 
 const MIN_OPENING_GAMES = 3;
@@ -36,10 +35,7 @@ const TABLE_GAMES = 20;
 export function ProgressPage() {
   const { t } = useTranslation();
   const { handle: username } = useParams({ from: '/u/$handle/progress' });
-  const progress = useQuery({
-    queryKey: ['progress', username],
-    queryFn: () => fetchProgress(username),
-  });
+  const progress = useProgress(username);
   const isNew = usePlayer(username).data?.level === 'new';
   const own = useDevice()?.username === username;
   return (
@@ -121,6 +117,11 @@ function ProgressContent({ username, data }: { username: string; data: ProgressR
           <h1 className={`${heading} text-2xl md:text-3xl`}>
             {t('progress.gameCount', { count: games.length })}
           </h1>
+          {analysed.length < games.length && (
+            <p className="text-sm text-muted">
+              {t('progress.analysedOnly', { count: analysed.length, total: games.length })}
+            </p>
+          )}
         </div>
         {series.length > 1 && current && (
           <Select

@@ -617,6 +617,8 @@
   },
   "profile": {
     "allWeaknesses": "Tout afficher ({{count}})",
+    "analysedOnly_one": "D’après {{count}} partie analysée sur {{total}}.",
+    "analysedOnly_other": "D’après {{count}} parties analysées sur {{total}}.",
     "tiles": {
       "results": "Gagnées / nulles / perdues",
       "accuracy": "Précision",
@@ -1659,6 +1661,9 @@
     "games": "Toutes tes parties",
     "gameCount_one": "{{count}} partie",
     "gameCount_other": "{{count}} parties",
+    "analysedOnly_zero": "Aucune partie n’est encore analysée : la précision et les gaffes apparaîtront ensuite.",
+    "analysedOnly_one": "La précision et les gaffes viennent de la seule partie analysée.",
+    "analysedOnly_other": "La précision et les gaffes viennent des {{count}} parties analysées.",
     "loading": "Chargement de ta progression…",
     "failed": "Impossible de charger ta progression.",
     "empty": "Importe ou joue des parties pour suivre ta progression.",
