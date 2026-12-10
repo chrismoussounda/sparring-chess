@@ -231,6 +231,14 @@ export function PuzzleTrainer({
     onNext ??
     (full ? onEnd : () => void queryClient.invalidateQueries({ queryKey: ['puzzle', 'next'] }));
 
+  if (thinking)
+    return (
+      <ThinkingRoutine
+        source={puzzle.source === 'chance' ? 'chance' : 'puzzle'}
+        fen={puzzle.fen}
+        onClose={() => setThinking(false)}
+      />
+    );
   return (
     <BoardPanes
       barLabel={t('puzzles.title')}
@@ -496,13 +504,6 @@ export function PuzzleTrainer({
         >
           {t(full ? 'puzzles.session.show' : 'puzzles.nextPuzzle')}
         </button>
-      )}
-      {thinking && (
-        <ThinkingRoutine
-          source={puzzle.source === 'chance' ? 'chance' : 'puzzle'}
-          fen={puzzle.fen}
-          onClose={() => setThinking(false)}
-        />
       )}
     </BoardPanes>
   );

@@ -1,5 +1,6 @@
 import type { Coverage, CoverageGap } from '@sparring/shared';
 import { useTranslation } from 'react-i18next';
+import { Spinner } from '../components/Spinner.js';
 import { button, eyebrow } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { gapLine, lineText, walkLine } from './tree.js';
@@ -51,7 +52,10 @@ export function CoveragePanel({ state, gaps, onCheck, onPrepare }: Props) {
         </button>
       </div>
       {state.kind === 'loading' && (
-        <p className="text-sm text-muted">{t('repertoire.coverage.checking')}</p>
+        <p role="status" className="flex items-center gap-2 text-sm text-muted">
+          <Spinner />
+          {t('repertoire.coverage.checking')}
+        </p>
       )}
       {state.kind === 'error' && (
         <p className="text-sm text-muted">

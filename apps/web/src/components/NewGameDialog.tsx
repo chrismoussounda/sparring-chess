@@ -43,6 +43,8 @@ interface Props {
   onCancel?: () => void;
   busy: boolean;
   error?: string | null;
+  /** Part of the page instead of a dialog over it. */
+  inline?: boolean;
 }
 
 const REVENGE_KINDS = ['off', 'auto', 'pick'] as const;
@@ -60,7 +62,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props) {
+export function NewGameDialog({ initial, onStart, onCancel, busy, error, inline }: Props) {
   const { t } = useTranslation();
   const [settings, setSettings] = useState(initial);
   const formId = useId();
@@ -516,6 +518,28 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
       )}
     </form>
   );
+  const play = (
+    <button
+      type="submit"
+      form={formId}
+      className={`${primaryButton} ${inline ? 'w-full' : ''}`}
+      disabled={busy || blocked}
+    >
+      {t('newGame.play')}
+    </button>
+  );
+  if (inline)
+    return (
+      <section
+        aria-label={t('newGame.title')}
+        className="flex flex-col rounded-2xl border border-line bg-surface md:min-h-0"
+      >
+        <div className="flex flex-col gap-5 p-5 md:min-h-0 md:overflow-y-auto">{form}</div>
+        <div className="sticky bottom-[calc(5rem+var(--guide-h,0px))] rounded-b-2xl border-t border-line bg-surface px-5 py-3 md:static">
+          {play}
+        </div>
+      </section>
+    );
   return (
     <Sheet
       title={t('newGame.title')}
@@ -527,9 +551,7 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error }: Props
               {t('newGame.cancel')}
             </button>
           )}
-          <button type="submit" form={formId} className={primaryButton} disabled={busy || blocked}>
-            {t('newGame.play')}
-          </button>
+          {play}
         </div>
       }
     >

@@ -78,7 +78,17 @@ describe('needsBlunderCheck', () => {
   it('skips a move that ends the game', () => {
     const fen = 'rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2';
     expect(needsBlunderCheck(fen, 'd8h4')).toBe(false);
-    expect(needsBlunderCheck(fen, 'g8f6')).toBe(true);
+  });
+
+  it('asks only about a move that loses something', () => {
+    const fen = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3';
+    expect(needsBlunderCheck(fen, 'h5e5')).toBe(true);
+    expect(needsBlunderCheck(fen, 'f1c4')).toBe(false);
+  });
+
+  it('lets an even trade through', () => {
+    const queens = 'rnbqkbnr/ppp2ppp/8/4p3/8/8/PPP1PPPP/RNBQKBNR w KQkq - 0 3';
+    expect(needsBlunderCheck(queens, 'd1d8')).toBe(false);
   });
 });
 

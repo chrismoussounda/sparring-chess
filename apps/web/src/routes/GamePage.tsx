@@ -9,7 +9,7 @@ import {
   type MoveCommentView,
   type Side,
 } from '@sparring/shared';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { Chess, type Square } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
@@ -27,6 +27,7 @@ import { LearnLink } from '../components/LearnLink.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
 import { MovePanel } from '../components/MovePanel.js';
+import { BoardSkeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button, card, eyebrow, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
@@ -68,15 +69,17 @@ export function GamePage() {
   return (
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8">
       <PageHeader title={t('review.title')} />
-      <p role={game.isPending ? undefined : 'alert'} className="text-muted">
-        {game.isPending
-          ? t('player.loading')
-          : game.error instanceof ApiError && game.error.status === 404
+      {game.isPending ? (
+        <BoardSkeleton label={t('player.loading')} />
+      ) : (
+        <p role="alert" className="text-muted">
+          {game.error instanceof ApiError && game.error.status === 404
             ? t('review.unknown')
             : game.data
               ? t('review.unreadable')
               : t('review.loadFailed')}
-      </p>
+        </p>
+      )}
     </main>
   );
 }
@@ -187,13 +190,13 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   );
 
   return (
-    <main className="flex h-[calc(100dvh-5rem)] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:gap-3 md:px-8 md:py-4">
+    <main className="flex h-[calc(100dvh-5rem-var(--guide-h,0px))] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:gap-3 md:px-8 md:py-4">
       <PageHeader title={t('review.title')} />
-      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6 tall:flex-col tall:gap-3">
         {/* On phones the board stays in view while the review scrolls beneath it. */}
         <div
           ref={boardRef}
-          className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),calc(100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal]"
+          className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),max(55%,100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal] tall:mx-auto tall:w-[min(100%,calc(100dvh-30rem))]"
         >
           <div className="flex w-[min(100cqw,100cqh)] flex-col gap-2 md:w-full">
             <div className="flex gap-1.5">
@@ -537,15 +540,19 @@ function KeyMoments({
 function Lessons({ gameId }: { gameId: string }) {
   const { t, i18n } = useTranslation();
   const prefs = usePrefs();
-  const summary = useMutation({
-    mutationFn: () =>
-      summarizeGame(
-        gameId,
-        pickLanguage([i18n.language]),
-        coachSettings(prefs, i18n.language).tone,
-      ),
+  const lang = pickLanguage([i18n.language]);
+  const { tone } = coachSettings(prefs, i18n.language);
+  const summary = useQuery({
+    queryKey: ['game-summary', gameId, lang, tone],
+    queryFn: () => summarizeGame(gameId, lang, tone),
+    enabled: false,
+    retry: false,
+    gcTime: 3_600_000,
   });
-  useSpeak(summary.data && sentences(summary.data.summary.lessons), { channel: 'summary' });
+  useSpeak(summary.data && sentences(summary.data.summary.lessons), {
+    channel: 'summary',
+    skipInitial: true,
+  });
 
   return (
     <section aria-labelledby="lessons-title" className={card}>
@@ -567,10 +574,10 @@ function Lessons({ gameId }: { gameId: string }) {
           <button
             type="button"
             className={primaryButton}
-            disabled={summary.isPending}
-            onClick={() => summary.mutate()}
+            disabled={summary.isFetching}
+            onClick={() => void summary.refetch()}
           >
-            {summary.isPending ? t('review.writing') : t('review.learn')}
+            {summary.isFetching ? t('review.writing') : t('review.learn')}
           </button>
           {summary.isError && (
             <p role="alert" className="text-sm text-danger">

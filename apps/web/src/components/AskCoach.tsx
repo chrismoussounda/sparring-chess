@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listenForQuestion, useAsker, useQuestionVoice } from '../voice/asker.js';
 import { useSpeak } from '../voice/useSpeech.js';
+import { CoachText } from './CoachText.js';
 import { MicButton } from './MicButton.js';
 import { button } from './ui.js';
 
@@ -10,6 +11,8 @@ export interface Answer {
   question: string;
   text: string;
   pending: boolean;
+  /** Positions the answer may quote moves from, the one asked about first. */
+  fens: readonly string[];
 }
 
 interface Props {
@@ -77,7 +80,11 @@ export function AskCoach({ answers, onAsk, disabled, placeholder }: Props) {
           <div key={answer.id} className="flex flex-col gap-1 text-sm" aria-live="polite">
             <p className="font-semibold">{answer.question}</p>
             <p className="whitespace-pre-line">
-              {answer.text || (answer.pending ? t('coach.thinking') : '')}
+              {answer.text ? (
+                <CoachText text={answer.text} fens={answer.fens} />
+              ) : (
+                answer.pending && t('coach.thinking')
+              )}
             </p>
           </div>
         ))}

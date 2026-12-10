@@ -103,7 +103,7 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
   const [tried, setTried] = useState<string[] | null>(null);
   const [engineFailed, setEngineFailed] = useState(false);
   const color = playerColor(trap, side);
-  const { answers, ask } = useAsk({ kind: 'trap', id: trap.id, color });
+  const { answers, ask } = useAsk(`trap:${trap.id}`, { kind: 'trap', id: trap.id, color });
   const over =
     state.outcome !== 'playing' && !(state.outcome === 'fell' && state.ply < line.moves.length);
   const auto = !over && (state.outcome === 'fell' || !isPlayerPly(trap, side, state.ply));

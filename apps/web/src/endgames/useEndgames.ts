@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { useDevice } from '../players/device.js';
 import { fetchEndgames } from './api.js';
 
-/** The trainers keep this page mounted, so the list fetches again whenever it comes back. */
-export function useEndgames(listShown: boolean) {
+/** The trainers keep this page mounted, so the state is fetched again for each thing shown. */
+export function useEndgames(shown: string) {
   const device = useDevice();
   const [view, setView] = useState<EndgamesView | null>(null);
   const [failed, setFailed] = useState(false);
@@ -18,6 +18,6 @@ export function useEndgames(listShown: boolean) {
     return () => {
       active = false;
     };
-  }, [device, listShown]);
+  }, [device, shown]);
   return { view, failed, signedIn: !!device };
 }

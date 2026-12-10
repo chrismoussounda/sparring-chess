@@ -39,7 +39,7 @@ describe('rate limits', () => {
         cookies: { 'sparring.sid': cookie },
         remoteAddress,
       });
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 45; i++) {
       expect((await check(ann, `10.0.1.${i}`)).statusCode).toBe(409);
     }
     expect((await check(ann, '10.0.2.1')).statusCode).toBe(429);

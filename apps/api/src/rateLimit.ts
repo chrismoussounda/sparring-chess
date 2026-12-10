@@ -54,11 +54,11 @@ export const RULES: Rule[] = [
     url: '/account/players/:handle/code',
     limit: { max: 10, timeWindow: HOUR, perAccount: true },
   },
-  // Each check asks chess.com, which limits Sparring as a whole.
+  // Each check asks chess.com, which limits Sparring as a whole; the page checks every 20 seconds.
   {
     method: 'POST',
     url: '/account/players/:handle/verify',
-    limit: { max: 10, timeWindow: 10 * MINUTE, perAccount: true },
+    limit: { max: 45, timeWindow: 10 * MINUTE, perAccount: true },
   },
   // Each save asks Anthropic whether the key works.
   {

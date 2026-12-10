@@ -449,7 +449,7 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
         )}
       {board && !dock && <div aria-hidden className="h-20 md:hidden" />}
       <div
-        className={`fixed left-4 z-45 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 md:bottom-4 ${dock ? 'bottom-[calc(8.75rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'}`}
+        className={`fixed left-4 z-45 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 md:bottom-4 ${dock ? 'bottom-[calc(8.75rem+var(--guide-h,0px)+env(safe-area-inset-bottom))]' : 'bottom-[calc(4.75rem+var(--guide-h,0px)+env(safe-area-inset-bottom))]'}`}
       >
         <div aria-live="polite" className="contents">
           {shownChoices && (

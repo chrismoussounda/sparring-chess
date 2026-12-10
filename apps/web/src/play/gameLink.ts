@@ -128,8 +128,11 @@ export class GameLink {
     if (message.type === 'game.over') removeStorage(GAME_KEY);
     if (message.type === 'error') {
       if (message.code === 'game-not-found') {
+        const playing = !!this.deps.state().game;
         removeStorage(GAME_KEY);
         this.deps.dispatch({ type: 'forget' });
+        // An old game that ended while the player was away is nothing to report.
+        if (!playing) return;
       }
       if (message.code === 'game-taken') {
         this.resumeOnOpen = false;

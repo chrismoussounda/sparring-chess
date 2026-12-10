@@ -35,7 +35,7 @@ export function ResetPasswordPage() {
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('account.resetTitle')} shortTitle={t('account.title')} />
       <h1 className={`${heading} text-2xl md:sr-only`}>{t('account.resetTitle')}</h1>
-      <div className="flex w-full max-w-md flex-col gap-3">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-3 md:my-auto">
         {expired ? (
           <section className={`${card} p-5`}>
             <p role="alert" className="text-danger">

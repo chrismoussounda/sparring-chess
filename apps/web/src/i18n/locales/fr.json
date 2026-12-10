@@ -166,7 +166,7 @@
     },
     "beginnerGifts": "Des cadeaux plus gros, pour débuter",
     "blunderCheck": "Vérification anti-gaffe",
-    "blunderCheckHint": "Avant chacun de tes coups, repère les échecs, prises et menaces de l’adversaire.",
+    "blunderCheckHint": "T’arrête quand un coup laisse ton adversaire gagner quelque chose, et te demande de le repérer.",
     "revenge": "Rejouer une erreur",
     "revenges": {
       "off": "Non",
@@ -363,6 +363,7 @@
     "haptics": "Vibrer aux coups et aux résultats"
   },
   "coach": {
+    "open": "Demander au coach",
     "title": "Coach",
     "on": "Le coach sur {{move}}",
     "thinking": "Le coach réfléchit…",
@@ -412,6 +413,7 @@
     }
   },
   "onboarding": {
+    "newHere": "Je débute aux échecs",
     "placeholder": "ex. : cavalierfou42",
     "label": "Ton pseudo chess.com",
     "help": "On importe tes parties et on trouve ce qu’il faut travailler.",
@@ -462,7 +464,13 @@
     "viewOnly": "Ajouté depuis un autre appareil : tu peux consulter ce joueur ici.",
     "scout": "Étudier un adversaire",
     "title": "Joueur",
-    "actions": "Raccourcis du joueur"
+    "tabs": {
+      "label": "Pages du joueur",
+      "overview": "Aperçu",
+      "games": "Parties",
+      "practice": "Pratique",
+      "data": "Sites et données"
+    }
   },
   "motifs": {
     "mate": "Mat",
@@ -600,6 +608,13 @@
     "black": "les Noirs"
   },
   "profile": {
+    "allWeaknesses": "Tout afficher ({{count}})",
+    "tiles": {
+      "results": "Gagnées / nulles / perdues",
+      "accuracy": "Précision",
+      "mistakes": "Erreurs par partie",
+      "blunders": "Gaffes par partie"
+    },
     "title": "Ce qu’il faut travailler",
     "empty": "Tes points faibles apparaissent après quelques parties analysées.",
     "results": "Gagnées : {{wins}}, nulles : {{draws}}, perdues : {{losses}}",
@@ -642,6 +657,7 @@
     "back": "Retour au profil de {{username}}",
     "gone": "Ne fait plus partie de tes principaux points faibles.",
     "train": "S’entraîner là-dessus",
+    "open": "Ouvrir la partie",
     "positions_one": "{{count}} position",
     "positions_other": "{{count}} positions",
     "order": "Les erreurs les plus coûteuses d’abord.",
@@ -793,8 +809,7 @@
       "placeholder": "Question sur {{move}}"
     },
     "preview": {
-      "hint": "Chaque coup montre sa position ; choisis-en un pour jouer la ligne sur l’échiquier.",
-      "tapAgain": "Touche encore pour la jouer sur l’échiquier"
+      "hint": "Chaque coup montre sa position ; choisis-en un pour jouer la ligne sur l’échiquier."
     }
   },
   "puzzles": {
@@ -1016,7 +1031,13 @@
       "black": "Noirs"
     }
   },
+  "needsPlayer": {
+    "learn": "Ajoute ton pseudo pour garder tes progrès dans les leçons.",
+    "review": "Ajoute ton pseudo : tes révisions viennent de tes leçons, parties et entraînements.",
+    "puzzles": "Ajoute ton pseudo : tes exercices viennent de tes propres parties."
+  },
   "drill": {
+    "needPlayer": "Ajoute ton pseudo chess.com : tes ouvertures viennent de tes propres parties.",
     "title": "Entraînement aux ouvertures",
     "loading": "Préparation des lignes…",
     "failed": "Impossible de charger l’entraînement.",
@@ -1308,6 +1329,7 @@
     }
   },
   "blunderCheck": {
+    "stopAsking": "Ne plus demander",
     "title": "Avant de jouer {{move}}",
     "text": "Parmi ses réponses, lesquelles sont des échecs, des prises ou des menaces ?",
     "play": "Jouer {{move}}",
@@ -1458,11 +1480,36 @@
       "record": "Ton bilan contre {{name}} : victoires {{wins}}, nulles {{draws}}, défaites {{losses}}."
     }
   },
+  "trainingGuide": {
+    "title": "Entraînement guidé",
+    "step": "Étape {{step}} sur {{total}}",
+    "stepDone": "Étape terminée !",
+    "upNext": "Ensuite :",
+    "next": "Étape suivante",
+    "resume": "Aller à cette étape",
+    "skip": "Passer",
+    "stop": "Arrêter",
+    "finished": "C’est tout pour aujourd’hui. Bravo !",
+    "end": "Terminer"
+  },
   "plan": {
+    "minutes_one": "Encore {{count}} minute environ",
+    "minutes_other": "Encore {{count}} minutes environ",
+    "start": "Commencer",
+    "continue": "Continuer",
+    "why": {
+      "build-repertoire": "Il te faut quelques coups préparés avant de pouvoir les travailler.",
+      "drill": "Ces coups de tes ouvertures sont à revoir avant que tu les oublies.",
+      "puzzles": "Choisis selon ce qui te coûte des points : tes erreurs, puis tes thèmes les plus faibles.",
+      "endgames": "Des finales que tu as perdues ou qu’il te reste à apprendre.",
+      "game": "Mets en pratique ce que tu as travaillé face à un robot qui te laisse des occasions.",
+      "revenge": "Le robot te ramène vers une position où tu t’es trompé, pour que tu corriges.",
+      "lesson": "La prochaine leçon de ton parcours.",
+      "vision": "Un échauffement rapide pour mieux voir l’échiquier.",
+      "review": "Tes propres parties montrent le mieux quoi travailler."
+    },
     "title": "Le programme du jour",
     "allDone": "Tout est fait pour aujourd’hui",
-    "left_one": "encore {{count}}",
-    "left_other": "encore {{count}}",
     "progress": "{{done}}/{{target}}",
     "failed": "Le programme du jour n’a pas pu être chargé.",
     "loading": "Chargement du programme du jour…",
@@ -1482,8 +1529,7 @@
       "lesson": "Leçon : {{title}}",
       "vision": "Vision de l’échiquier : {{game}}",
       "gameAdaptive": "Joue une partie contre le robot qui progresse avec toi"
-    },
-    "short": "Environ 10 à 15 minutes, une étape après l’autre."
+    }
   },
   "streak": {
     "days_one": "jour",
@@ -1653,6 +1699,7 @@
     "intro": "Joue les finales essentielles contre une défense qui ne se trompe jamais : les tables de finales connaissent le résultat de chaque coup.",
     "loading": "Chargement de tes finales…",
     "failed": "Impossible de charger tes finales.",
+    "trainNext": "Travailler la suivante",
     "own": "Tirées de tes parties",
     "ownIntro": "Des positions où ton coup a laissé filer un gain ou une nulle. Rejoue-les jusqu’à garder le résultat.",
     "ownItem": "Contre {{opponent}}, {{date}}",
@@ -1935,7 +1982,8 @@
       "copied": "Copié",
       "step1": "Ouvre les paramètres de chess.com, connecté en tant que {{username}}.",
       "step2": "Colle le code dans le champ Lieu, puis enregistre.",
-      "step3": "Reviens ici et appuie sur Vérifier.",
+      "step3": "Reviens ici : Sparring vérifie tout seul.",
+      "waiting": "En attente de chess.com. Le code peut mettre quelques minutes à apparaître ; tu peux laisser cette page ouverte.",
       "expires": "Le code est valable jusqu’à {{time}}.",
       "check": "Vérifier",
       "checking": "Vérification…",
@@ -2445,6 +2493,7 @@
     "review": "Revue complète"
   },
   "reason": {
+    "open": "Expliquer mon coup avant de jouer",
     "label": "Pourquoi ce coup ? (facultatif)",
     "placeholder": "Pourquoi ce coup ? Dis-le avant de jouer",
     "asked": "Le coach te demande : pourquoi ce coup ?",

@@ -2,6 +2,7 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from './Logo.js';
+import { TrainingGuide } from '../training/TrainingGuide.js';
 import { useDevice } from '../players/device.js';
 import { isBoardRoute, sectionOf, type Section } from './nav.js';
 
@@ -77,7 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="md:flex">
       <nav
         aria-label={t('nav.label')}
-        className={`fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-side px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:sticky md:top-0 md:flex md:h-dvh md:flex-none md:flex-col md:gap-1 md:border-t-0 md:border-r md:pt-5 ${
+        className={`fixed inset-x-0 bottom-0 z-40 grid in-data-in-game:max-md:hidden grid-cols-5 border-t border-line bg-side px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:sticky md:top-0 md:flex md:h-dvh md:flex-none md:flex-col md:overflow-y-auto md:gap-1 md:border-t-0 md:border-r md:pt-5 ${
           rail
             ? 'md:w-19 md:items-center md:px-2 xl:w-58 xl:items-stretch xl:px-3.5'
             : 'md:w-58 md:px-3.5'
@@ -133,8 +134,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           );
         })}
+        <TrainingGuide rail={rail} />
       </nav>
-      <div className="flex min-h-dvh min-w-0 flex-1 flex-col pb-20 md:pb-0">{children}</div>
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col pb-[calc(var(--nav-h)+var(--guide-h,0px))] md:pb-0">
+        {children}
+      </div>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
@@ -40,7 +41,7 @@ export function ScoutReportPage() {
       ) : scout.isError ? (
         <p role="alert">{t('scout.loadFailed')}</p>
       ) : (
-        <p className="text-sm text-muted">{t('player.loading')}</p>
+        <Skeleton label={t('player.loading')} />
       )}
     </main>
   );

@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../components/Logo.js';
 import { useAccount } from '../account/useAccount.js';
+import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { NewPlayerForm } from '../components/NewPlayerForm.js';
 import { UsernameForm } from '../components/UsernameForm.js';
@@ -128,7 +129,7 @@ function Dashboard({ username }: { username: string }) {
       setDevice(null);
     });
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-4 md:grid md:h-dvh md:max-w-none md:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] md:gap-6 md:overflow-hidden md:px-8 md:py-6">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-4 md:grid md:h-dvh md:max-w-none md:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] md:gap-6 md:overflow-hidden md:px-8 md:py-6 tall:h-auto tall:grid-cols-[minmax(0,1fr)] tall:overflow-visible">
       <div className="contents min-h-0 flex-col gap-4 md:flex md:overflow-y-auto">
         <div className="order-1 flex flex-col gap-1 md:order-none">
           <PageHeader
@@ -152,7 +153,7 @@ function Dashboard({ username }: { username: string }) {
           ) : failed ? (
             <p className="text-sm text-danger">{t('plan.failed')}</p>
           ) : (
-            <p className="text-sm text-muted">{t('plan.loading')}</p>
+            <Skeleton label={t('plan.loading')} />
           )}
         </div>
         <GoalsCard className="order-7 md:order-none md:shrink-0" />

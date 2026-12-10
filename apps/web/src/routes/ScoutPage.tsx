@@ -45,8 +45,10 @@ export function ScoutPage() {
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('scout.title')} />
       <h1 className="sr-only">{t('scout.title')}</h1>
-      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
-        <p className="text-muted lg:text-lg">{t('scout.intro')}</p>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 lg:my-auto lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,440px)] lg:items-center lg:gap-12">
+        <p className="text-muted lg:text-2xl lg:leading-snug lg:font-semibold lg:text-balance lg:text-ink">
+          {t('scout.intro')}
+        </p>
         {!device ? (
           <section className={`${card} p-5`}>
             <p className="text-sm">{t('scout.needDevice')}</p>

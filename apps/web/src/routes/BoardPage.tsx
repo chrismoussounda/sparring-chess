@@ -22,7 +22,7 @@ import { useMoveSound } from '../hooks/useMoveSound.js';
 export function BoardPage() {
   const { t } = useTranslation();
   const game = useGame();
-  const { answers, ask: askAbout } = useAsk();
+  const { answers, ask: askAbout } = useAsk('board');
   const { dispatch, moves } = game;
   const [orientation, setOrientation] = useState<Side>('white');
   const [more, setMore] = useState(false);

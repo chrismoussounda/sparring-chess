@@ -166,7 +166,7 @@
     },
     "beginnerGifts": "Bigger gifts, for beginners",
     "blunderCheck": "Blunder check",
-    "blunderCheckHint": "Before each of your moves, name the opponent’s checks, captures and threats.",
+    "blunderCheckHint": "Stops you when a move lets your opponent win something, and asks you to spot it.",
     "revenge": "Revenge",
     "revenges": {
       "off": "Off",
@@ -363,6 +363,7 @@
     "haptics": "Vibrate on moves and results"
   },
   "coach": {
+    "open": "Ask the coach",
     "title": "Coach",
     "on": "Coach on {{move}}",
     "thinking": "The coach is thinking…",
@@ -412,6 +413,7 @@
     }
   },
   "onboarding": {
+    "newHere": "I am new to chess",
     "placeholder": "e.g. knightrider42",
     "label": "Your chess.com username",
     "help": "We import your games and find what to work on.",
@@ -462,7 +464,13 @@
     "viewOnly": "Added from another device: you can view this player here.",
     "scout": "Scout an opponent",
     "title": "Player",
-    "actions": "Player shortcuts"
+    "tabs": {
+      "label": "Player pages",
+      "overview": "Overview",
+      "games": "Games",
+      "practice": "Practice",
+      "data": "Sites and data"
+    }
   },
   "motifs": {
     "mate": "Checkmate",
@@ -600,6 +608,13 @@
     "black": "Black"
   },
   "profile": {
+    "allWeaknesses": "Show all {{count}}",
+    "tiles": {
+      "results": "Won / drawn / lost",
+      "accuracy": "Accuracy",
+      "mistakes": "Mistakes per game",
+      "blunders": "Blunders per game"
+    },
     "title": "What to work on",
     "empty": "Your weaknesses appear after a few analysed games.",
     "results": "Won {{wins}}, drawn {{draws}}, lost {{losses}}",
@@ -642,6 +657,7 @@
     "back": "Back to {{username}}",
     "gone": "No longer among your top weaknesses.",
     "train": "Train this",
+    "open": "Open the game",
     "positions_one": "{{count}} position",
     "positions_other": "{{count}} positions",
     "order": "Costliest mistakes first.",
@@ -793,8 +809,7 @@
       "placeholder": "Ask about {{move}}"
     },
     "preview": {
-      "hint": "Each move shows its position; choose one to play the line on the board.",
-      "tapAgain": "Tap again to play it on the board"
+      "hint": "Each move shows its position; choose one to play the line on the board."
     }
   },
   "puzzles": {
@@ -1016,7 +1031,13 @@
       "black": "Black"
     }
   },
+  "needsPlayer": {
+    "learn": "Add your username to keep your progress in the lessons.",
+    "review": "Add your username: your reviews come from your lessons, games and drills.",
+    "puzzles": "Add your username: your puzzles are made from your own games."
+  },
   "drill": {
+    "needPlayer": "Add your chess.com username: your openings are built from your own games.",
     "title": "Opening training",
     "loading": "Preparing the lines…",
     "failed": "The training could not be loaded.",
@@ -1308,6 +1329,7 @@
     }
   },
   "blunderCheck": {
+    "stopAsking": "Don't ask again",
     "title": "Before you play {{move}}",
     "text": "Which of their replies are checks, captures or threats?",
     "play": "Play {{move}}",
@@ -1458,11 +1480,36 @@
       "record": "Your record against {{name}}: wins {{wins}}, draws {{draws}}, losses {{losses}}."
     }
   },
+  "trainingGuide": {
+    "title": "Guided training",
+    "step": "Step {{step}} of {{total}}",
+    "stepDone": "Step done!",
+    "upNext": "Next:",
+    "next": "Next step",
+    "resume": "Go to this step",
+    "skip": "Skip",
+    "stop": "Stop",
+    "finished": "That’s all for today. Well done!",
+    "end": "Finish"
+  },
   "plan": {
+    "minutes_one": "About {{count}} minute left",
+    "minutes_other": "About {{count}} minutes left",
+    "start": "Start training",
+    "continue": "Continue",
+    "why": {
+      "build-repertoire": "You need a few prepared moves before you can train them.",
+      "drill": "These moves from your own openings are due, before you forget them.",
+      "puzzles": "Picked for what costs you points: your own mistakes, then your weakest themes.",
+      "endgames": "Endgames you lost or still have to learn.",
+      "game": "Use what you trained against a bot that leaves you chances.",
+      "revenge": "The bot steers towards a position you got wrong, so you can fix it.",
+      "lesson": "The next lesson on your path.",
+      "vision": "A quick warm-up to see the board faster.",
+      "review": "Your own games show best what to work on."
+    },
     "title": "Today's plan",
     "allDone": "All done for today",
-    "left_one": "{{count}} left",
-    "left_other": "{{count}} left",
     "progress": "{{done}}/{{target}}",
     "failed": "Today's plan could not be loaded.",
     "loading": "Loading today's plan…",
@@ -1482,8 +1529,7 @@
       "lesson": "Lesson: {{title}}",
       "vision": "Board vision: {{game}}",
       "gameAdaptive": "Play a game against the bot that grows with you"
-    },
-    "short": "About 10 to 15 minutes, one step at a time."
+    }
   },
   "streak": {
     "days_one": "day",
@@ -1653,6 +1699,7 @@
     "intro": "Play the key endgames against a defender who never errs: the endgame tablebase knows the result of every move.",
     "loading": "Loading your endgames…",
     "failed": "Could not load your endgames.",
+    "trainNext": "Train the next one",
     "own": "From your games",
     "ownIntro": "Positions where your move threw away a win or a draw. Play them again until you keep the result.",
     "ownItem": "Against {{opponent}}, {{date}}",
@@ -1935,9 +1982,10 @@
       "copied": "Copied",
       "step1": "Open the chess.com settings, signed in as {{username}}.",
       "step2": "Paste the code in the Location field and save.",
-      "step3": "Come back here and tap Check.",
+      "step3": "Come back here: Sparring checks by itself.",
+      "waiting": "Waiting for chess.com. It can take a few minutes to show the code; you can leave this page open.",
       "expires": "The code works until {{time}}.",
-      "check": "Check",
+      "check": "Check now",
       "checking": "Checking…",
       "done": "{{username}} is now yours. You can put your Location back."
     },
@@ -2445,6 +2493,7 @@
     "review": "Full review"
   },
   "reason": {
+    "open": "Explain my move before I play it",
     "label": "Why this move? (optional)",
     "placeholder": "Why this move? Say it before you play",
     "asked": "The coach asks: why this move?",

@@ -7,14 +7,15 @@ import {
   type PlayedMove,
   type Side,
 } from '@sparring/shared';
-import { useMutation } from '@tanstack/react-query';
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Fragment, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
+import { CoachText } from './CoachText.js';
 import { MoveButton } from './MoveButton.js';
-import { useMovePreview, type MovePreview } from '../game/useMovePreview.js';
 import { Suggestions } from './Suggestions.js';
 import { AskCoach } from './AskCoach.js';
+import { useCoachStore } from '../coach/store.js';
 import { useAsk } from '../coach/useAsk.js';
 import { formatScore, whiteScore } from '../engine/evaluation.js';
 import type { PositionAnalysis } from '../engine/useAnalysis.js';
@@ -34,6 +35,7 @@ import { useSpeak } from '../voice/useSpeech.js';
 import { button } from './ui.js';
 
 const LINE_PLIES = 8;
+const KEPT_MS = 3_600_000;
 
 interface Props {
   game: GameDetail;
@@ -46,19 +48,15 @@ interface Props {
 }
 
 function Line({
-  id,
   moves,
   firstPly,
   active,
-  preview,
   describedBy,
   onPick,
 }: {
-  id: string;
   moves: PlayedMove[];
   firstPly: number;
   active: number | null;
-  preview: MovePreview;
   describedBy: string;
   onPick: (index: number) => void;
 }) {
@@ -70,11 +68,9 @@ function Line({
         return (
           <li key={i}>
             <MoveButton
-              id={`${id}-${i}`}
               move={move}
               label={lineText([move.san], ply, san, i === 0)}
               active={active === i + 1}
-              preview={preview}
               describedBy={describedBy}
               onPlay={() => onPick(i + 1)}
             />
@@ -86,9 +82,19 @@ function Line({
 }
 
 /** Free questions about the move, asked from the position it leads to. */
-function AskAboutMove({ fen, history, move }: { fen: string; history: string[]; move: string }) {
+function AskAboutMove({
+  scope,
+  fen,
+  history,
+  move,
+}: {
+  scope: string;
+  fen: string;
+  history: string[];
+  move: string;
+}) {
   const { t } = useTranslation();
-  const { answers, ask } = useAsk();
+  const { answers, ask } = useAsk(scope);
   return (
     <AskCoach
       answers={answers}
@@ -103,7 +109,6 @@ function Explanation({
   ply,
   startFen,
   exploration,
-  preview,
   describedBy,
   onExplore,
 }: {
@@ -111,7 +116,6 @@ function Explanation({
   ply: number;
   startFen: string;
   exploration: Exploration | null;
-  preview: MovePreview;
   describedBy: string;
   onExplore: (exploration: Exploration) => void;
 }) {
@@ -139,11 +143,9 @@ function Explanation({
               const movePly = part.firstPly + index;
               const button = (
                 <MoveButton
-                  id={`${part.kind}-${index}`}
                   move={move}
                   label={lineText([move.san], movePly, san, i === 0)}
                   active={active === index + 1}
-                  preview={preview}
                   describedBy={describedBy}
                   onPlay={() => onExplore({ kind: part.kind, startFen, moves, index: index + 1 })}
                 />
@@ -172,16 +174,28 @@ function Explanation({
 
 function Steps({
   steps,
+  fens,
+  restored,
   onStep,
 }: {
   steps: CoachStep[];
+  fens: readonly string[];
+  /** The player asked for them on an earlier visit: the board waits for them to pick a step. */
+  restored: boolean;
   onStep: (step: CoachStep | null) => void;
 }) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
+  const [followed, setFollowed] = useState(!restored);
   const step = steps[index]!;
-  useEffect(() => onStep(step), [step, onStep]);
-  useSpeak(step.text, { channel: 'review' });
+  const goTo = (next: number) => {
+    setIndex(next);
+    setFollowed(true);
+  };
+  useEffect(() => {
+    if (followed) onStep(step);
+  }, [followed, step, onStep]);
+  useSpeak(step.text, { channel: 'review', skipInitial: restored });
   useEffect(() => () => onStep(null), [onStep]);
 
   return (
@@ -189,13 +203,15 @@ function Steps({
       <p className="text-xs text-muted">
         {t('review.comment.step', { n: index + 1, total: steps.length })}
       </p>
-      <p aria-live="polite">{step.text}</p>
+      <p aria-live="polite">
+        <CoachText text={step.text} fens={fens} />
+      </p>
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           className={button}
           disabled={index === 0}
-          onClick={() => setIndex(index - 1)}
+          onClick={() => goTo(index - 1)}
         >
           {t('review.comment.back')}
         </button>
@@ -203,7 +219,7 @@ function Steps({
           type="button"
           className={button}
           disabled={index === steps.length - 1}
-          onClick={() => setIndex(index + 1)}
+          onClick={() => goTo(index + 1)}
         >
           {t('review.comment.next')}
         </button>
@@ -239,49 +255,64 @@ function Progress({ stage }: { stage: CoachStage }) {
 function MoveComment({
   gameId,
   ply,
+  fens,
   onStep,
 }: {
   gameId: string;
   ply: number;
+  fens: readonly string[];
   onStep: (step: CoachStep | null) => void;
 }) {
   const { t, i18n } = useTranslation();
   const prefs = usePrefs();
   const isNew = useIsNewPlayer();
-  const [text, setText] = useState('');
-  const [stage, setStage] = useState<CoachStage>('thinking');
-  const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
-  const comment = useMutation({
-    mutationFn: () => {
-      setText('');
-      setStage('thinking');
-      request.current = new AbortController();
-      const coach = coachSettings(prefs, i18n.language, isNew);
+  const coach = coachSettings(prefs, i18n.language, isNew);
+  const draftKey = `${gameId}:${ply}`;
+  const draft = useCoachStore((s) => s.drafts[draftKey]);
+  const { text = '', stage = 'thinking' } = draft ?? {};
+  // Asked for by the player only, and still running or ready when they come back to the move.
+  const comment = useQuery({
+    queryKey: ['move-comment', gameId, ply, coach.lang, coach.tone, coach.simple],
+    enabled: false,
+    retry: false,
+    gcTime: KEPT_MS,
+    queryFn: () => {
+      let written = '';
+      const { setDraft } = useCoachStore.getState();
+      setDraft(draftKey, { text: '', stage: 'thinking' });
       return commentMove(
         gameId,
         ply,
         { lang: coach.lang, tone: coach.tone, ...(coach.simple && { simple: true }) },
-        (delta) => setText((current) => current + delta),
-        setStage,
-        request.current.signal,
+        (delta) => {
+          written += delta;
+          setDraft(draftKey, { text: written });
+        },
+        (next) => setDraft(draftKey, { stage: next }),
+        new AbortController().signal,
       );
     },
   });
-  const answer = comment.data?.text ?? text;
+  const [restored] = useState(!!comment.data);
+  const answer = comment.data?.text ?? (comment.isFetching ? text : '');
   const steps = comment.data?.steps;
-  useSpeak(steps && steps.length > 0 ? null : comment.data?.text, { channel: 'review' });
+  useSpeak(steps && steps.length > 0 ? null : comment.data?.text, {
+    channel: 'review',
+    skipInitial: true,
+  });
 
   return (
     <div className="flex flex-col gap-1 rounded-xl bg-soft px-3 py-2">
       {steps && steps.length > 0 ? (
-        <Steps steps={steps} onStep={onStep} />
+        <Steps steps={steps} fens={fens} restored={restored} onStep={onStep} />
       ) : answer ? (
-        <p aria-live="polite">{answer}</p>
-      ) : comment.isPending ? (
+        <p aria-live="polite">
+          <CoachText text={answer} fens={fens} />
+        </p>
+      ) : comment.isFetching ? (
         <Progress stage={stage} />
       ) : (
-        <button type="button" className={button} onClick={() => comment.mutate()}>
+        <button type="button" className={button} onClick={() => void comment.refetch()}>
           {t('review.comment.ask')}
         </button>
       )}
@@ -301,7 +332,6 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
   const { t } = useTranslation();
   const san = useSan();
   const hint = useId();
-  const { preview, board } = useMovePreview(game.myColor);
   const view = game.moves.find((m) => m.ply === ply);
   const move = review.moves[ply - 1];
   if (!view || !move) return null;
@@ -352,7 +382,6 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       <p id={hint} hidden>
         {t('review.preview.hint')}
       </p>
-      {board}
       <p className="flex flex-wrap items-baseline gap-x-2">
         <span className="tabular-nums font-semibold">
           {moveNumber(ply)} {san(move.san)}
@@ -385,7 +414,9 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
       {reason && (
         <div aria-label={t('reason.review')} role="group" className="flex flex-col gap-1">
           <p className="text-muted italic">{t('reason.said', { reason: reason.text })}</p>
-          <p>{reason.comment}</p>
+          <p>
+            <CoachText text={reason.comment} fens={[before, move.fenAfter]} />
+          </p>
         </div>
       )}
       <Say
@@ -398,14 +429,17 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
         ])}
       />
       {noteText && <p className="text-soft-ink">{noteText}</p>}
-      {missedText && <p className="text-warn-ink">{missedText}</p>}
+      {missedText && (
+        <p className="text-warn-ink">
+          <CoachText text={missedText} fens={[before]} />
+        </p>
+      )}
       {view.explanation && (
         <Explanation
           explanation={view.explanation}
           ply={ply}
           startFen={lineStartsAfter(view.explanation) ? move.fenAfter : before}
           exploration={exploration}
-          preview={preview}
           describedBy={hint}
           onExplore={onExplore}
         />
@@ -414,22 +448,32 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
         <p className={chance.outcome === 'punished' ? 'text-soft-ink' : ''}>{chanceLine}</p>
       )}
       {game.canEdit && (
-        <MoveComment key={`comment-${ply}`} gameId={game.id} ply={ply} onStep={onStep} />
+        <MoveComment
+          key={`comment-${ply}`}
+          gameId={game.id}
+          ply={ply}
+          fens={[before, move.fenAfter]}
+          onStep={onStep}
+        />
       )}
       <AskAboutMove
         key={`ask-${ply}`}
+        scope={`game:${game.id}:${ply}`}
         fen={move.fenAfter}
         history={review.moves.slice(0, ply).map((m) => m.san)}
         move={`${moveNumber(ply)} ${san(move.san)}`}
       />
 
-      <Suggestions key={`suggestions-${ply}`} suggestions={view.suggestions} played={move.uci} />
+      <Suggestions
+        key={`suggestions-${ply}`}
+        suggestions={view.suggestions}
+        fen={before}
+        played={move.uci}
+      />
       {best.length > 0 && (
         <div className="flex flex-col gap-1">
           <p>{t('review.best', { move: san(best[0]!.san) })}</p>
           <Line
-            id="best"
-            preview={preview}
             describedBy={hint}
             moves={best}
             firstPly={ply}
@@ -442,8 +486,6 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
         <div className="flex flex-col gap-1">
           <p className="text-muted">{t('review.panel.after', { move: san(move.san) })}</p>
           <Line
-            id="after"
-            preview={preview}
             describedBy={hint}
             moves={follow}
             firstPly={ply + 1}

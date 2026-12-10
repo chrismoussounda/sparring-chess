@@ -1,5 +1,5 @@
 import { whyIllegal, type IllegalMove, type Side } from '@sparring/shared';
-import type { PieceSymbol } from 'chess.js';
+import { Chess, type PieceSymbol } from 'chess.js';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Config } from 'chessground/config';
@@ -7,6 +7,7 @@ import type { DrawShape } from 'chessground/draw';
 import type { Dests, Key } from 'chessground/types';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { clearPreview, usePreviewedMove } from '../../game/movePreview.js';
 import { usePrefs } from '../../prefs.js';
 import { ANIMATION_SPEEDS, animationSpeed, coordinates } from '../../boardOptions.js';
 import { boardBackground, boardTheme, pieceCss, pieceSet } from '../../themes.js';
@@ -24,6 +25,10 @@ export interface BoardProps {
   turn: Side;
   /** Side allowed to move pieces; undefined locks the board. */
   movable?: Side | 'both';
+  /** Side that may prepare its next move while the other one thinks. */
+  premove?: Side;
+  /** Keeps showing `fen` while the player points at a quoted move. */
+  still?: boolean;
   dests: Map<string, string[]>;
   lastMove?: readonly [string, string];
   check: boolean;
@@ -52,6 +57,8 @@ export function Board({
   orientation,
   turn,
   movable,
+  premove,
+  still = false,
   dests,
   lastMove,
   check,
@@ -84,24 +91,35 @@ export function Board({
     return () => clearTimeout(timer);
   }, [shown]);
 
+  const previewed = usePreviewedMove();
+  const preview = blindfold === 'off' && !still ? previewed?.move : undefined;
+  useEffect(() => clearPreview, [fen]);
+
   const prefs = usePrefs();
   const coords = coordinates(prefs.coordinates);
   const duration = ANIMATION_SPEEDS[animationSpeed(prefs.animation)];
   const config: Config = {
-    fen,
+    fen: preview?.fenAfter ?? fen,
     coordinates: coords !== 'off',
     animation: { enabled: duration > 0, duration },
     orientation,
     turnColor: turn,
-    check: check ? turn : false,
-    lastMove: lastMove ? ([...lastMove] as Key[]) : undefined,
+    check: check && !preview ? turn : false,
+    lastMove: preview
+      ? ([preview.from, preview.to] as Key[])
+      : lastMove
+        ? ([...lastMove] as Key[])
+        : undefined,
     movable: {
       free: false,
-      color: movable,
-      dests: (movable ? dests : new Map()) as Dests,
+      color: preview ? undefined : (movable ?? premove),
+      dests: (movable && !preview ? dests : new Map()) as Dests,
       showDests: prefs.moveDots,
     },
-    drawable: { autoShapes: shown?.by ? [...shapes, circle(shown.by, 'red')] : shapes },
+    premovable: { enabled: !!premove && !preview },
+    drawable: {
+      autoShapes: preview ? [] : shown?.by ? [...shapes, circle(shown.by, 'red')] : shapes,
+    },
   };
 
   useEffect(() => {
@@ -109,7 +127,6 @@ export function Board({
     const cg = Chessground(element.current, {
       ...config,
       highlight: { lastMove: true, check: true },
-      premovable: { enabled: false },
       events: { select: (square) => onSelectRef.current?.(square) },
       movable: {
         ...config.movable,
@@ -151,8 +168,21 @@ export function Board({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const premovedOn = useRef<string | null>(null);
   useEffect(() => {
-    api.current?.set(config);
+    const cg = api.current;
+    if (!cg) return;
+    cg.set(config);
+    if (preview) return;
+    if (premove) {
+      premovedOn.current = fen;
+      return;
+    }
+    // A takeback or a refused move also gives the turn back, and must not set the premove off.
+    if (movable === turn && premovedOn.current && follows(premovedOn.current, fen))
+      cg.playPremove();
+    else cg.cancelPremove();
+    premovedOn.current = null;
   });
 
   const drawnCoords = useRef(coords);
@@ -184,7 +214,9 @@ export function Board({
     >
       <style>{pieceCss(pieces)}</style>
       {/* Not on the board element: chessground keeps its own classes there. */}
-      <div className={`relative ${blindfold === 'pieces' ? 'blindfold-pieces' : ''}`}>
+      <div
+        className={`relative ${preview ? 'rounded-sm ring-3 ring-accent' : ''} ${blindfold === 'pieces' ? 'blindfold-pieces' : ''}`}
+      >
         <div ref={element} inert={blindfold === 'board'} className="aspect-square w-full" />
         {shown && (
           <p
@@ -220,6 +252,10 @@ export function Board({
     </div>
   );
 }
+
+/** Whether one move leads from `before` to `after`. */
+const follows = (before: string, after: string) =>
+  new Chess(before).moves({ verbose: true }).some((move) => move.after === after);
 
 /** Whether `square` is drawn in the bottom half of the board, where the note would cover it. */
 const lowerHalf = (square: string, orientation: Side) =>

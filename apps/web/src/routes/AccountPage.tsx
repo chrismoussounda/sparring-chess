@@ -4,6 +4,7 @@ import { oauthNotice, PROVIDER_NAMES } from '../account/account.js';
 import { AccountDetails } from '../account/AccountDetails.js';
 import { AuthForms } from '../account/AuthForms.js';
 import { useAccount } from '../account/useAccount.js';
+import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { eyebrow, heading } from '../components/ui.js';
 
@@ -41,7 +42,7 @@ export function AccountPage() {
       ) : failed ? (
         <p className="text-sm text-danger">{t('account.errors.failed')}</p>
       ) : (
-        <p className="text-sm text-muted">{t('account.loading')}</p>
+        <Skeleton label={t('account.loading')} />
       )}
       <nav className="flex gap-4 text-sm text-muted">
         <Link to="/" className="underline underline-offset-4 hover:text-ink">

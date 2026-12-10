@@ -30,7 +30,7 @@ export function GameList({ username, refreshKey }: { username: string; refreshKe
       {games.isSuccess && list.length === 0 && (
         <p className="text-sm text-muted">{t('games.empty')}</p>
       )}
-      <ul className="-mx-2 flex flex-col divide-y divide-line">
+      <ul className="-mx-2 grid grid-cols-1 gap-x-6 gap-y-1 lg:grid-cols-2">
         {list.map((game) => (
           <li key={game.id}>
             <GameRow game={game} />
