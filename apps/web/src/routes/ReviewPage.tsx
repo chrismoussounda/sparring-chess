@@ -6,7 +6,7 @@ import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
 import { BoardPanes, BoardScreen } from '../components/BoardLayout.js';
 import { NeedsPlayer } from '../components/EmptyState.js';
-import { Skeleton } from '../components/Skeleton.js';
+import { BoardSkeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { PuzzleTrainer } from '../components/PuzzleTrainer.js';
 import { button, card, primaryButton } from '../components/ui.js';
@@ -84,7 +84,7 @@ export function ReviewPage() {
       {!review.handle ? (
         <NeedsPlayer text={t('needsPlayer.review')} />
       ) : review.loading || item ? (
-        <Skeleton label={t('reviewQueue.loading')} />
+        <BoardSkeleton label={t('reviewQueue.loading')} />
       ) : (
         <div className="flex grow flex-col items-center justify-center pb-[10vh]">
           <section className={`${card} w-full max-w-md p-6`} aria-live="polite">

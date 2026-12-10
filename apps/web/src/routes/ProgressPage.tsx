@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDevice } from '../players/device.js';
 import { usePlayer } from '../players/usePlayer.js';
-import { Skeleton } from '../components/Skeleton.js';
+import { ChartSkeleton, TilesSkeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
 import { Select } from '../components/controls/Select.js';
@@ -65,7 +65,13 @@ export function ProgressPage() {
       ) : progress.error ? (
         <p role="alert">{t('progress.failed')}</p>
       ) : (
-        <Skeleton label={t('progress.loading')} />
+        <div role="status" aria-label={t('progress.loading')} className="flex flex-col gap-4">
+          <TilesSkeleton className="grid grid-cols-2 gap-3 sm:grid-cols-4 tall:grid-cols-2" />
+          <div className="flex flex-col gap-4 lg:w-[calc(100%-420px-1.5rem)]">
+            <ChartSkeleton title={t('progress.rating')} />
+            <ChartSkeleton title={t('progress.accuracy')} />
+          </div>
+        </div>
       )}
     </main>
   );
