@@ -10,7 +10,7 @@ interface PanesProps {
   strip?: ReactNode;
   bar?: ReactNode;
   barLabel: string;
-  /** Phones: the panel takes its content's height, up to half the screen, and the board yields. */
+  /** Phones: the panel takes its content's height, up to just over half the pane, and the board yields. */
   fit?: boolean;
   children: ReactNode;
 }
@@ -40,7 +40,7 @@ export function BoardPanes({ board, under, strip, bar, barLabel, fit, children }
       </div>
       {strip && <div className="shrink-0 md:hidden">{strip}</div>}
       <aside
-        className={`flex w-full flex-col gap-3 overflow-y-auto overscroll-contain md:h-auto md:min-h-0 md:min-w-0 md:flex-1 [&>*]:shrink-0 ${fit ? 'max-h-[50%] flex-none max-md:gap-2' : 'h-32 grow'}`}
+        className={`flex w-full flex-col gap-3 overflow-y-auto overscroll-contain md:h-auto md:min-h-0 md:min-w-0 md:flex-1 [&>*]:shrink-0 ${fit ? 'max-h-[55%] flex-none max-md:gap-2' : 'h-32 grow'}`}
       >
         {children}
       </aside>

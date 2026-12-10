@@ -262,6 +262,7 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
   return (
     <BoardLayout
       title={title}
+      fit
       barLabel={title}
       bar={
         <>

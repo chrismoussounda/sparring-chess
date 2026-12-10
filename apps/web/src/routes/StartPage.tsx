@@ -102,6 +102,7 @@ function Intro({
   return (
     <BoardLayout
       title={t('placement.title')}
+      fit
       barLabel={t('placement.title')}
       board={
         <Board
@@ -114,7 +115,7 @@ function Intro({
         />
       }
     >
-      <section className={card} aria-labelledby="placement-intro">
+      <section className={`${card} max-md:gap-2 max-md:p-3`} aria-labelledby="placement-intro">
         <div className="flex items-start justify-between gap-3">
           <h2 id="placement-intro" className={`${heading} text-lg`}>
             {t(retake ? 'placement.retakeTitle' : 'placement.introTitle')}
@@ -271,6 +272,7 @@ function Check({
   return (
     <BoardLayout
       title={t('placement.title')}
+      fit
       barLabel={t('placement.title')}
       board={
         <Board

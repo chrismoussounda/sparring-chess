@@ -44,6 +44,7 @@ export function ReviewPage() {
     return (
       <BoardScreen title={title}>
         <BoardPanes
+          fit
           barLabel={title}
           bar={
             <BarButton icon={BAR_ICONS.next} label={t('reviewQueue.skip')} onClick={review.next} />
