@@ -66,3 +66,13 @@ describe.skipIf(!testDatabaseUrl)('syncStore.markFirstOnline', () => {
       expect(await marked(db, id)).toEqual([]);
     }));
 });
+
+describe.skipIf(!testDatabaseUrl)('syncStore.newestGameAt', () => {
+  it('gives the newest game of one source, null when there is none', () =>
+    withRollback(async (db) => {
+      const store = syncStore(db);
+      const id = await playerWith(db, 'newest.t1', 'standard', 3);
+      expect(await store.newestGameAt(id, 'lichess')).toEqual(day(3));
+      expect(await store.newestGameAt(id, 'chesscom')).toBeNull();
+    }));
+});

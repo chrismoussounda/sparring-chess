@@ -27,6 +27,10 @@ function memoryStore(
       return fresh.length;
     },
     countGames: async (_p, source) => games.filter((g) => g.source === source).length,
+    newestGameAt: async (_p, source) =>
+      games
+        .filter((g) => g.source === source)
+        .reduce<Date | null>((at, g) => (!at || g.playedAt > at ? g.playedAt : at), null),
     markSynced: async () => {},
     markFirstOnline: async (_p, limit) => {
       firstOnline.push(limit);
@@ -48,11 +52,10 @@ const chesscomGame = (month: string, n: number) => ({
   black: { username: 'eve', rating: 1000, result: 'checkmated' },
 });
 
-const ARCHIVES = ['2026/10', '2026/11'].map(
-  (m) => `https://api.chess.com/pub/player/bob/games/${m}`,
-);
+const archiveUrl = (m: string) => `https://api.chess.com/pub/player/bob/games/${m}`;
+const ARCHIVES = ['2026/10', '2026/11'].map(archiveUrl);
 
-function chesscom(rateLimitFirst = false) {
+function chesscom(rateLimitFirst = false, archives = ARCHIVES) {
   const calls: string[] = [];
   let limited = rateLimitFirst;
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -63,7 +66,7 @@ function chesscom(rateLimitFirst = false) {
       limited = false;
       return new Response('', { status: 429, headers: { 'retry-after': '1' } });
     }
-    if (url.endsWith('/archives')) return Response.json({ archives: ARCHIVES });
+    if (url.endsWith('/archives')) return Response.json({ archives });
     if (url.startsWith('https://lichess.org')) {
       const line = JSON.stringify({
         id: 'li1',
@@ -107,6 +110,8 @@ describe('syncPlayer', () => {
       'https://www.chess.com/game/live/2026/10-2',
     ]);
     expect(states.get('chesscom')).toMatchObject({ doneArchives: [ARCHIVES[0]], status: 'idle' });
+    // October was cut by the cap: no etag kept, so a later read sees all of it.
+    expect(Object.keys(states.get('chesscom')!.etags)).toEqual([ARCHIVES[1]]);
     expect(analysed).toEqual(['p1']);
     expect(firstOnline).toEqual([FIRST_ONLINE_GAMES]);
 
@@ -116,6 +121,32 @@ describe('syncPlayer', () => {
       'https://api.chess.com/pub/player/bob/games/archives',
       `${ARCHIVES[1]} (etag)`,
     ]);
+  });
+
+  it('keeps importing new games once the cap is reached', async () => {
+    const { store, games } = memoryStore();
+    const deps = (archives: string[], now: string) => ({
+      store,
+      fetch: chesscom(false, archives).fetchFn,
+      log,
+      maxGames: 3,
+      enqueueAnalysis: async () => undefined,
+      now: () => new Date(now),
+    });
+    await syncPlayer(deps(ARCHIVES, '2026-11-15T00:00:00Z'), 'p1');
+    expect(games).toHaveLength(3);
+
+    // Two months later, both new archives come in although the player is at the cap.
+    const later = [...ARCHIVES, archiveUrl('2026/12'), archiveUrl('2027/01')];
+    expect(await syncPlayer(deps(later, '2027-01-20T00:00:00Z'), 'p1')).toEqual({ added: 4 });
+    expect(games.map((g) => g.externalId).slice(3)).toEqual([
+      'https://www.chess.com/game/live/2027/01-2',
+      'https://www.chess.com/game/live/2027/01-1',
+      'https://www.chess.com/game/live/2026/12-2',
+      'https://www.chess.com/game/live/2026/12-1',
+    ]);
+    // Nothing older than what was stored: 2026/10-1 stays out.
+    expect(games.some((g) => g.externalId.endsWith('2026/10-1'))).toBe(false);
   });
 
   it('waits out a 429 and also imports Lichess', async () => {

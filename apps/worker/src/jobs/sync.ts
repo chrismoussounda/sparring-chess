@@ -57,25 +57,33 @@ async function syncChesscom(
   const currentMonth = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
   const done = new Set(state.doneArchives);
   const etags = { ...state.etags };
+  // Games after the newest stored one always come in; the cap only limits how far back it goes.
+  const newest = await store.newestGameAt(playerId, 'chesscom');
+  const isNew = (r: GameRecord) => newest !== null && r.playedAt > newest;
   let added = 0;
 
   for (const url of [...archives].reverse()) {
     if (done.has(url)) break;
     const archive = await patiently(deps, () => chesscomArchive(deps.fetch, url, etags[url]));
+    let reachedKnown = !archive.changed;
     if (archive.changed) {
-      if (archive.etag) etags[url] = archive.etag;
       const rows = archive.games
         .map((g) => fromChesscom(g, username))
         .filter((r): r is GameRecord => r !== null)
         .sort((a, b) => b.playedAt.getTime() - a.playedAt.getTime());
-      const room = deps.maxGames - (await store.countGames(playerId, 'chesscom'));
-      added += await store.insertGames(
-        rows.slice(0, Math.max(room, 0)).map((r) => gameRow(playerId, r)),
-      );
+      const fresh = rows.filter(isNew);
+      const older = rows.filter((r) => !isNew(r));
+      reachedKnown = older.length > 0;
+      added += await store.insertGames(fresh.map((r) => gameRow(playerId, r)));
+      const room = Math.max(deps.maxGames - (await store.countGames(playerId, 'chesscom')), 0);
+      added += await store.insertGames(older.slice(0, room).map((r) => gameRow(playerId, r)));
+      // An archive cut by the cap is read again next time rather than answered "not modified".
+      if (archive.etag && older.length <= room) etags[url] = archive.etag;
+      else delete etags[url];
     }
     if (monthOf(url)! < currentMonth) done.add(url);
     await store.saveImport(playerId, 'chesscom', { doneArchives: [...done], etags });
-    if ((await store.countGames(playerId, 'chesscom')) >= deps.maxGames) break;
+    if (reachedKnown && (await store.countGames(playerId, 'chesscom')) >= deps.maxGames) break;
   }
   return added;
 }

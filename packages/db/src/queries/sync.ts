@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, gte, inArray, max, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, imports, type NewGame } from '../schema/games.js';
 import { deviceTokens, players } from '../schema/players.js';
@@ -63,6 +63,8 @@ export interface SyncStore {
   /** Returns how many were new. */
   insertGames(rows: NewGame[]): Promise<number>;
   countGames(playerId: string, source: ImportSource): Promise<number>;
+  /** When the player's newest game from this source was played; null before the first. */
+  newestGameAt(playerId: string, source: ImportSource): Promise<Date | null>;
   markSynced(playerId: string): Promise<void>;
   /** A new player's earliest online games, up to `limit` in all, get the detailed review. */
   markFirstOnline(playerId: string, limit: number): Promise<number>;
@@ -105,6 +107,13 @@ export function syncStore(db: Db): SyncStore {
         .from(games)
         .where(and(eq(games.playerId, playerId), eq(games.source, source)));
       return row?.n ?? 0;
+    },
+    async newestGameAt(playerId, source) {
+      const [row] = await db
+        .select({ at: max(games.playedAt) })
+        .from(games)
+        .where(and(eq(games.playerId, playerId), eq(games.source, source)));
+      return row?.at ?? null;
     },
     async markSynced(playerId) {
       await db
