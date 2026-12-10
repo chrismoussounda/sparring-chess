@@ -410,6 +410,12 @@
       "mistake_other": "{{count}} mistakes",
       "blunder_one": "{{count}} blunder",
       "blunder_other": "{{count}} blunders"
+    },
+    "summary": {
+      "live": "Quick live check. The full review is on its way.",
+      "livePartial": "Quick live check of {{done}} of {{total}} moves. The full review is on its way.",
+      "partial": "Only {{done}} of {{total}} moves were checked.",
+      "checking": "Checking your moves…"
     }
   },
   "onboarding": {

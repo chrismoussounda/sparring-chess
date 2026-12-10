@@ -51,7 +51,12 @@ import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { materialDiff } from '../game/material.js';
-import { clockTime, hasPlayerMove, type EngineGameState } from '../play/engineGame.js';
+import {
+  clockTime,
+  hasPlayerMove,
+  playerMoveCount,
+  type EngineGameState,
+} from '../play/engineGame.js';
 import { offlineGameBadges, offlineGameStatus, subscribeOutbox } from '../play/outbox.js';
 import { gameOverText } from '../play/gameOver.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
@@ -66,6 +71,7 @@ import {
   type NewGameSettings,
 } from '../play/settings.js';
 import { useEngineGame } from '../play/useEngineGame.js';
+import { useGameSummary } from '../play/useGameSummary.js';
 import { useGameSounds } from '../play/useGameSounds.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import { playSound } from '../sound.js';
@@ -215,6 +221,15 @@ export function PlayPage() {
     state.explain,
     explained?.frames.length ?? 0,
     actions.endExplain,
+  );
+  const storedId =
+    over && device && game && state.moves.length - game.setupPlies >= MIN_STORED_PLIES
+      ? game.gameId
+      : null;
+  const summary = useGameSummary(
+    storedId,
+    Object.values(state.reviews),
+    game ? playerMoveCount(game, state.moves) : 0,
   );
   const start = (next: NewGameSettings) => {
     saveSettings(settingsToSave(next, loadSettings(), playedFrom));
@@ -652,15 +667,8 @@ export function PlayPage() {
                 used={hints.used}
               />
             )}
-            {over && device && gamePlies >= MIN_STORED_PLIES && (
-              <ThreeThingsCard gameId={game.gameId} />
-            )}
-            {over && (
-              <GameSummary
-                reviews={Object.values(state.reviews)}
-                result={gameOverText(t, over, color)}
-              />
-            )}
+            {storedId && <ThreeThingsCard gameId={storedId} />}
+            {over && <GameSummary state={summary} result={gameOverText(t, over, color)} />}
             {over && game.opportunity !== 'off' && (
               <ChanceTracker
                 chances={state.opportunities}

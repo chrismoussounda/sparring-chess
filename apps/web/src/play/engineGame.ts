@@ -150,6 +150,16 @@ export function clockTime(clocks: Clocks, clocksAt: number, side: Side, now: num
   return Math.max(0, clocks[side] - elapsed);
 }
 
+/** How many moves the player has made since the game's setup moves. */
+export function playerMoveCount(game: GameSnapshot, moves: readonly string[]): number {
+  const startTurn = sideOf(new Chess(game.startFen).turn());
+  let count = 0;
+  for (let i = game.setupPlies; i < moves.length; i++) {
+    if ((i % 2 === 0 ? startTurn : other(startTurn)) === game.color) count++;
+  }
+  return count;
+}
+
 /** Whether the player has a move of their own that a takeback would undo. */
 export function hasPlayerMove(game: GameSnapshot, moves: readonly string[]): boolean {
   const startTurn = sideOf(new Chess(game.startFen).turn());

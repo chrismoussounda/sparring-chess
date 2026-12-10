@@ -410,6 +410,12 @@
       "mistake_other": "{{count}} erreurs",
       "blunder_one": "{{count}} gaffe",
       "blunder_other": "{{count}} gaffes"
+    },
+    "summary": {
+      "live": "Vérification rapide en direct. L’analyse complète arrive.",
+      "livePartial": "Vérification rapide de {{done}} coups sur {{total}}. L’analyse complète arrive.",
+      "partial": "Seuls {{done}} coups sur {{total}} ont été vérifiés.",
+      "checking": "Vérification de tes coups…"
     }
   },
   "onboarding": {
