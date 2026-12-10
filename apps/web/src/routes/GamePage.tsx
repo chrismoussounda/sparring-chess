@@ -192,11 +192,11 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   return (
     <main className="flex h-[calc(100dvh-5rem-var(--guide-h,0px))] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:gap-3 md:px-8 md:py-4">
       <PageHeader title={t('review.title')} />
-      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6 tall:flex-col tall:gap-3">
         {/* On phones the board stays in view while the review scrolls beneath it. */}
         <div
           ref={boardRef}
-          className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),max(55%,100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal]"
+          className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),max(55%,100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal] tall:mx-auto tall:w-[min(100%,calc(100dvh-30rem))]"
         >
           <div className="flex w-[min(100cqw,100cqh)] flex-col gap-2 md:w-full">
             <div className="flex gap-1.5">
@@ -549,7 +549,10 @@ function Lessons({ gameId }: { gameId: string }) {
     retry: false,
     gcTime: 3_600_000,
   });
-  useSpeak(summary.data && sentences(summary.data.summary.lessons), { channel: 'summary' });
+  useSpeak(summary.data && sentences(summary.data.summary.lessons), {
+    channel: 'summary',
+    skipInitial: true,
+  });
 
   return (
     <section aria-labelledby="lessons-title" className={card}>

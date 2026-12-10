@@ -175,17 +175,27 @@ function Explanation({
 function Steps({
   steps,
   fens,
+  restored,
   onStep,
 }: {
   steps: CoachStep[];
   fens: readonly string[];
+  /** The player asked for them on an earlier visit: the board waits for them to pick a step. */
+  restored: boolean;
   onStep: (step: CoachStep | null) => void;
 }) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
+  const [followed, setFollowed] = useState(!restored);
   const step = steps[index]!;
-  useEffect(() => onStep(step), [step, onStep]);
-  useSpeak(step.text, { channel: 'review' });
+  const goTo = (next: number) => {
+    setIndex(next);
+    setFollowed(true);
+  };
+  useEffect(() => {
+    if (followed) onStep(step);
+  }, [followed, step, onStep]);
+  useSpeak(step.text, { channel: 'review', skipInitial: restored });
   useEffect(() => () => onStep(null), [onStep]);
 
   return (
@@ -201,7 +211,7 @@ function Steps({
           type="button"
           className={button}
           disabled={index === 0}
-          onClick={() => setIndex(index - 1)}
+          onClick={() => goTo(index - 1)}
         >
           {t('review.comment.back')}
         </button>
@@ -209,7 +219,7 @@ function Steps({
           type="button"
           className={button}
           disabled={index === steps.length - 1}
-          onClick={() => setIndex(index + 1)}
+          onClick={() => goTo(index + 1)}
         >
           {t('review.comment.next')}
         </button>
@@ -283,14 +293,18 @@ function MoveComment({
       );
     },
   });
+  const [restored] = useState(!!comment.data);
   const answer = comment.data?.text ?? (comment.isFetching ? text : '');
   const steps = comment.data?.steps;
-  useSpeak(steps && steps.length > 0 ? null : comment.data?.text, { channel: 'review' });
+  useSpeak(steps && steps.length > 0 ? null : comment.data?.text, {
+    channel: 'review',
+    skipInitial: true,
+  });
 
   return (
     <div className="flex flex-col gap-1 rounded-xl bg-soft px-3 py-2">
       {steps && steps.length > 0 ? (
-        <Steps steps={steps} fens={fens} onStep={onStep} />
+        <Steps steps={steps} fens={fens} restored={restored} onStep={onStep} />
       ) : answer ? (
         <p aria-live="polite">
           <CoachText text={answer} fens={fens} />
