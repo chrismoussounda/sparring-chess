@@ -28,6 +28,7 @@ import { LoadError } from '../components/LoadError.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
 import { MovePanel } from '../components/MovePanel.js';
+import { OpenOnBoard } from '../components/OpenOnBoard.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { BoardSkeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -316,6 +317,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             )}
             <div className="flex flex-wrap gap-2 pt-1">
               <PgnButtons pgn={() => game.pgn} disabled={!game.pgn} />
+              <OpenOnBoard fen={fen} />
             </div>
           </section>
 

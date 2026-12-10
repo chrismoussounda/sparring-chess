@@ -29,6 +29,7 @@ import { EvalBar } from '../components/EvalBar.js';
 import { ExplainPanel } from '../components/ExplainPanel.js';
 import { GameOverLine } from '../components/GameOverLine.js';
 import { GameSummary } from '../components/GameSummary.js';
+import { OpenOnBoard } from '../components/OpenOnBoard.js';
 import { GuidePanel } from '../components/GuidePanel.js';
 import { HintPanel } from '../components/HintPanel.js';
 import { MoveList } from '../components/MoveList.js';
@@ -669,6 +670,7 @@ export function PlayPage() {
             )}
             {storedId && <ThreeThingsCard gameId={storedId} />}
             {over && <GameSummary state={summary} result={gameOverText(t, over, color)} />}
+            {over && <OpenOnBoard fen={derived.fen} className="self-start" />}
             {over && game.opportunity !== 'off' && (
               <ChanceTracker
                 chances={state.opportunities}

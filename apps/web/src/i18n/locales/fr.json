@@ -111,7 +111,9 @@
     }
   },
   "board": {
-    "title": "Partie libre"
+    "title": "Partie libre",
+    "open": "Ouvrir sur l’échiquier libre",
+    "badPosition": "Cette position n’a pas pu être placée : l’échiquier part du début."
   },
   "newGame": {
     "title": "Nouvelle partie",

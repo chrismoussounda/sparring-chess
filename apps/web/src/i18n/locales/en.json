@@ -111,7 +111,9 @@
     }
   },
   "board": {
-    "title": "Free play"
+    "title": "Free play",
+    "open": "Open on the free board",
+    "badPosition": "That position could not be set up, so the board starts from the beginning."
   },
   "newGame": {
     "title": "New game",

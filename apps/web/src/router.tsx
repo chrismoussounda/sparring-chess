@@ -75,6 +75,8 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/board',
     component: lazyRouteComponent(() => import('./routes/BoardPage.js'), 'BoardPage'),
+    validateSearch: (search: Record<string, unknown>): { fen?: string } =>
+      typeof search.fen === 'string' ? { fen: search.fen } : {},
   }),
   createRoute({
     getParentRoute: () => rootRoute,

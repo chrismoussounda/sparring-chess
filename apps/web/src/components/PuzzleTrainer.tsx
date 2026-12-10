@@ -52,6 +52,7 @@ import { playSound } from '../sound.js';
 import { useMoveSound } from '../hooks/useMoveSound.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
+import { OpenOnBoard } from './OpenOnBoard.js';
 import { arrow } from './board/shapes.js';
 import { mediumDate } from '../i18n/dates.js';
 
@@ -496,6 +497,7 @@ export function PuzzleTrainer({
           {t('play.fromHere')}
         </Link>
       )}
+      {finished && <OpenOnBoard fen={puzzle.fen} />}
       {finished && (
         <button
           type="button"
