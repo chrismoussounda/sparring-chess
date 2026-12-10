@@ -48,6 +48,8 @@
       "new": "I’m new to chess"
     },
     "learn": "Lessons",
+    "drillBacklog_one": "{{count}} move is due; the plan takes up to {{max}} a day, so drill more here to catch up.",
+    "drillBacklog_other": "{{count}} moves are due; the plan takes up to {{max}} a day, so drill more here to catch up.",
     "weakness": { "eyebrow": "Your main weakness", "train": "Train it", "all": "See all" }
   },
   "server": {

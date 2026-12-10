@@ -1,4 +1,4 @@
-import { SUPPORTED_LANGUAGES, type RepertoireDue } from '@sparring/shared';
+import { PLAN_DRILL_MAX, SUPPORTED_LANGUAGES, type RepertoireDue } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../components/Logo.js';
@@ -266,6 +266,8 @@ function HomeDrills({ due }: { due: RepertoireDue | null }) {
   if (!due) return null;
   const colors = (['white', 'black'] as const).filter((color) => due[color].total > 0);
   if (colors.length === 0) return null;
+  // The plan drills one colour, up to its cap a day: a bigger backlog needs drilling here.
+  const backlog = due.white.due + due.black.due;
   return (
     <section className={`${card} p-5`}>
       <span className={eyebrow}>{t('home.openings')}</span>
@@ -275,6 +277,11 @@ function HomeDrills({ due }: { due: RepertoireDue | null }) {
           <DrillLinks color={color} counts={due[color]} size="sm" />
         </div>
       ))}
+      {backlog > PLAN_DRILL_MAX && (
+        <p className="text-xs text-muted">
+          {t('home.drillBacklog', { count: backlog, max: PLAN_DRILL_MAX })}
+        </p>
+      )}
     </section>
   );
 }

@@ -48,6 +48,8 @@
       "new": "Je débute aux échecs"
     },
     "learn": "Leçons",
+    "drillBacklog_one": "{{count}} coup est à revoir ; le programme en prend jusqu’à {{max}} par jour, entraîne-toi ici pour rattraper ton retard.",
+    "drillBacklog_other": "{{count}} coups sont à revoir ; le programme en prend jusqu’à {{max}} par jour, entraîne-toi ici pour rattraper ton retard.",
     "weakness": {
       "eyebrow": "Ta principale faiblesse",
       "train": "M’entraîner dessus",
