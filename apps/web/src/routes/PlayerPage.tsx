@@ -19,12 +19,12 @@ import {
   ApiError,
   fetchChances,
   fetchPlayer,
-  fetchProfile,
   fetchRevenge,
   PITFALL_SCAN_REFRESH_MS,
   syncPlayer,
 } from '../players/api.js';
 import { isBusy } from '../players/busy.js';
+import { useProfile } from '../players/useProfile.js';
 import { useRetryFailed } from '../players/useRetryFailed.js';
 import { PLAYER_TABS } from '../players/tabs.js';
 
@@ -62,11 +62,7 @@ export function PlayerPage() {
 function PlayerContent({ player }: { player: PlayerView }) {
   const { t } = useTranslation();
   const { analysed, failed } = player.games;
-  const profile = useQuery({
-    queryKey: ['profile', player.handle, analysed],
-    queryFn: () => fetchProfile(player.handle),
-    placeholderData: (previous) => previous,
-  });
+  const profile = useProfile(player.handle, analysed);
   const revenge = useQuery({
     queryKey: ['revenge', player.handle, analysed],
     queryFn: () => fetchRevenge(player.handle),

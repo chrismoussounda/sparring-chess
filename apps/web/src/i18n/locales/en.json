@@ -47,7 +47,8 @@
       "chesscom": "I play on chess.com",
       "new": "I’m new to chess"
     },
-    "learn": "Lessons"
+    "learn": "Lessons",
+    "weakness": { "eyebrow": "Your main weakness", "train": "Train it", "all": "See all" }
   },
   "server": {
     "status": "Server: {{status}}",

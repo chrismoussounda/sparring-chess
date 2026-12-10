@@ -15,6 +15,7 @@ import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
 import { setDevice, useDevice } from '../players/device.js';
 import { usePlayer } from '../players/usePlayer.js';
+import { WeaknessCard } from '../players/WeaknessCard.js';
 import { ReadyCard } from '../progress/ReadyCard.js';
 import { TrendCard } from '../progress/TrendCard.js';
 import { GoalsCard } from '../training/GoalsCard.js';
@@ -165,6 +166,9 @@ function Dashboard({ username }: { username: string }) {
       <div className="contents min-h-0 flex-col gap-4 md:flex md:overflow-y-auto">
         <div className="order-6 md:order-none">
           <TrendCard username={username} />
+        </div>
+        <div className="order-3 md:order-none">
+          <WeaknessCard username={username} />
         </div>
         <div className="order-3 md:order-none">
           <HomeDrills due={due} />

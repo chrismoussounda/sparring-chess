@@ -47,7 +47,12 @@
       "chesscom": "Je joue sur chess.com",
       "new": "Je débute aux échecs"
     },
-    "learn": "Leçons"
+    "learn": "Leçons",
+    "weakness": {
+      "eyebrow": "Ta principale faiblesse",
+      "train": "M’entraîner dessus",
+      "all": "Tout voir"
+    }
   },
   "server": {
     "status": "Serveur : {{status}}",
