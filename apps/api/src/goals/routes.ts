@@ -8,6 +8,7 @@ import {
   goalProgress,
   localDay,
   MAX_ACTIVE_GOALS,
+  recentAccuracy,
   suggestGoals,
   themeWeights,
   weekOf,
@@ -142,12 +143,13 @@ export const goalRoutes: FastifyPluginAsync<GoalDeps> = async (app, deps) => {
     const active = views.filter((g) => !g.achievedAt).map((g) => g.kind);
     let suggestions: GoalsResponse['suggestions'] = [];
     if (active.length < MAX_ACTIVE_GOALS) {
-      const [profile, ratings, families, weeks, player] = await Promise.all([
+      const [profile, ratings, families, weeks, player, accuracies] = await Promise.all([
         games.profile(playerId) as Promise<PlayerProfile | null>,
         repo.ratings(playerId),
         repo.families(playerId),
         weekStarts(playerId, at),
         players.findById(playerId),
+        repo.accuracies(playerId, new Date(0), ACCURACY_GAMES),
       ]);
       const [sinceLastWeek, thisWeek] = await Promise.all([
         repo.puzzlesSolved(playerId, weeks.lastWeek),
@@ -159,6 +161,7 @@ export const goalRoutes: FastifyPluginAsync<GoalDeps> = async (app, deps) => {
         ratings: latest,
         puzzlesLastWeek: sinceLastWeek - thisWeek,
         openFamilies: families.open,
+        recentAccuracy: recentAccuracy(accuracies),
         active,
         newPlayer:
           player?.level === 'new'

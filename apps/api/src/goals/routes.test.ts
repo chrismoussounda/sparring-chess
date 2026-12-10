@@ -230,6 +230,20 @@ describe('goal routes', () => {
     expect((await list()).suggestions).toEqual([]);
   });
 
+  it('suggests an accuracy goal above the last games, not the all-games average', async () => {
+    const { list, data, setProfile } = await setup();
+    setProfile({
+      accuracy: 80,
+      perGame: { mistakes: 1, blunders: 0.5, missedWins: 0, notes: 0 },
+      timeClasses: [],
+    });
+    for (let i = 0; i < 12; i++) {
+      data.accuracies.push({ at: new Date(Date.UTC(2026, 10, 1 + i)), accuracy: i < 2 ? 60 : 89 });
+    }
+    const goal = (await list()).suggestions.find((s) => s.kind === 'accuracy');
+    expect(goal?.target).toBeGreaterThan(89);
+  });
+
   it('suggests early goals first to a new player', async () => {
     const { list, data, makeNew, setProfile } = await setup();
     expect((await list()).suggestions.map((s) => s.kind)).toEqual(['puzzles-week']);

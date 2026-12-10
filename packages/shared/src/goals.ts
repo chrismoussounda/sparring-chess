@@ -22,6 +22,13 @@ export const MAX_ACTIVE_GOALS = 3;
 /** Accuracy is the average of the latest games since the goal was set, once there are enough. */
 export const ACCURACY_GAMES = 10;
 export const ACCURACY_MIN_GAMES = 5;
+
+/** Average of the latest games' accuracies (newest first), or null with too few games. */
+export function recentAccuracy(accuracies: number[]): number | null {
+  const recent = accuracies.slice(0, ACCURACY_GAMES);
+  if (recent.length < ACCURACY_MIN_GAMES) return null;
+  return Math.round((recent.reduce((a, b) => a + b, 0) / recent.length) * 10) / 10;
+}
 /** Reached goals stay on show this long. */
 export const ACHIEVED_SHOWN_DAYS = 14;
 
@@ -66,11 +73,7 @@ export function goalProgress(
       current = metrics.puzzlesThisWeek;
       break;
     case 'accuracy': {
-      const recent = metrics.accuracies.slice(0, ACCURACY_GAMES);
-      current =
-        recent.length >= ACCURACY_MIN_GAMES
-          ? Math.round((recent.reduce((a, b) => a + b, 0) / recent.length) * 10) / 10
-          : null;
+      current = recentAccuracy(metrics.accuracies);
       break;
     }
     case 'fix-mistakes':
