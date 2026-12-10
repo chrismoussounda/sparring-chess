@@ -166,7 +166,7 @@
     },
     "beginnerGifts": "Bigger gifts, for beginners",
     "blunderCheck": "Blunder check",
-    "blunderCheckHint": "Before each of your moves, name the opponent’s checks, captures and threats.",
+    "blunderCheckHint": "Stops you when a move lets your opponent win something, and asks you to spot it.",
     "revenge": "Revenge",
     "revenges": {
       "off": "Off",

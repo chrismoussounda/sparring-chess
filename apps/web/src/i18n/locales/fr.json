@@ -166,7 +166,7 @@
     },
     "beginnerGifts": "Des cadeaux plus gros, pour débuter",
     "blunderCheck": "Vérification anti-gaffe",
-    "blunderCheckHint": "Avant chacun de tes coups, repère les échecs, prises et menaces de l’adversaire.",
+    "blunderCheckHint": "T’arrête quand un coup laisse ton adversaire gagner quelque chose, et te demande de le repérer.",
     "revenge": "Rejouer une erreur",
     "revenges": {
       "off": "Non",

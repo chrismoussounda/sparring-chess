@@ -5,7 +5,7 @@ import {
   type RoutinePlan,
   type ThinkingStep,
 } from '@sparring/shared';
-import type { RoutineAnswers } from '@sparring/tactics';
+import { winningMoves, type RoutineAnswers } from '@sparring/tactics';
 import { Chess } from 'chess.js';
 
 /** The steps a run walks through: the plan's, minus those the position gives nothing to check. */
@@ -113,11 +113,11 @@ export function routineAtPosition(
   return { fen, last: null };
 }
 
-/** Whether a move needs the blunder check: one that ends the game leaves the opponent no reply. */
+/** Whether a move needs the blunder check: only when it lets the opponent mate or win material. */
 export function needsBlunderCheck(fen: string, uci: string): boolean {
   const chess = new Chess(fen);
   chess.move(parseUci(uci));
-  return !chess.isGameOver();
+  return !chess.isGameOver() && winningMoves(chess.fen()).length > 0;
 }
 
 export interface Candidate {

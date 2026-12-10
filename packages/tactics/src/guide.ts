@@ -43,9 +43,13 @@ function mateInOne(fen: string): boolean {
 /** The opponent's moves that would win material or mate, if it were their turn. */
 function opponentThreats(fen: string): string[] | null {
   const flipped = passTurn(fen);
-  if (!flipped) return null;
-  const board = Board.fromFen(flipped);
-  const chess = new Chess(flipped);
+  return flipped ? winningMoves(flipped) : null;
+}
+
+/** The moves of the side to play that win material or mate. */
+export function winningMoves(fen: string): string[] {
+  const board = Board.fromFen(fen);
+  const chess = new Chess(fen);
   const out: string[] = [];
   for (const move of chess.moves({ verbose: true })) {
     chess.move(move);
@@ -55,7 +59,7 @@ function opponentThreats(fen: string): string[] | null {
       move.captured &&
       move.captured !== 'k' &&
       isInBadSpot(board, parseSquare(move.to)) &&
-      !blunderRisk(flipped, move.lan);
+      !blunderRisk(fen, move.lan);
     if (mate || wins) out.push(move.san);
   }
   return out;
