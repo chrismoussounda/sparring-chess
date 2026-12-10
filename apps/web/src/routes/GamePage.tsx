@@ -27,6 +27,7 @@ import { LearnLink } from '../components/LearnLink.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
 import { MovePanel } from '../components/MovePanel.js';
+import { PgnButtons } from '../components/PgnButtons.js';
 import { BoardSkeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button, card, eyebrow, primaryButton } from '../components/ui.js';
@@ -314,6 +315,9 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
                 {t('review.scout', { name: opponent })}
               </Link>
             )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <PgnButtons pgn={() => game.pgn} disabled={!game.pgn} />
+            </div>
           </section>
 
           {game.moves.length > 0 && (
