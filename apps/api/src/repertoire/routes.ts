@@ -1,5 +1,9 @@
 import type { PlayerRepo, PositionIndex, RepertoireRepo } from '@sparring/db';
 import {
+  FROM_GAMES,
+  rebuildPreview,
+  repertoireFromGames,
+  type FromGamesView,
   bookExit,
   bookQuerySchema,
   bookSummary,
@@ -48,7 +52,7 @@ export interface RepertoireDeps {
   repo: RepertoireRepo;
   players: PlayerRepo;
   explorer: LichessExplorer | null;
-  positions: Pick<PositionIndex, 'openings'>;
+  positions: Pick<PositionIndex, 'openings' | 'openingGames'>;
   drillLookupMs?: number;
 }
 
@@ -64,6 +68,8 @@ const MAX_DRILL_LOOKUPS = 12;
 // A Lichess back-off can hold the queue for a minute: drill with even replies rather than wait.
 const DRILL_LOOKUP_MS = 3000;
 const BOOK_GAMES = 300;
+/** The latest games of a colour a repertoire is built from. */
+const FROM_GAMES_LIMIT = 300;
 
 function within<T>(promise: Promise<T | null>, ms: number): Promise<T | null> {
   let timer: NodeJS.Timeout | undefined;
@@ -360,6 +366,22 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       return reply.code(400).send({ error: 'invalid starter' });
     }
     return merge(who.playerId, who.color, starterMoves(starter, body.data.depth));
+  });
+
+  app.get('/repertoire/:color/from-games', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const games = await deps.positions.openingGames(who.playerId, who.color, {
+      limit: FROM_GAMES_LIMIT,
+      maxPlies: FROM_GAMES.maxPlies,
+    });
+    const built = repertoireFromGames(who.color, games);
+    const view: FromGamesView = {
+      games: games.length,
+      own: built.own,
+      preview: rebuildPreview(await repo.moves(who.playerId, who.color), built),
+    };
+    return view;
   });
 
   app.get('/repertoire/:color/coverage', async (request, reply) => {

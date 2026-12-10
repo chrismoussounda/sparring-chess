@@ -1,5 +1,5 @@
 import { MemoryStore } from '@sparring/coach';
-import type { GameOpening, RepertoireMoveRow, RepertoireRepo } from '@sparring/db';
+import type { GameOpening, OpeningGameRow, RepertoireMoveRow, RepertoireRepo } from '@sparring/db';
 import { openingPositions, starterById, starterMoves } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
@@ -45,7 +45,12 @@ const auth = { authorization: 'Bearer bob-token' };
 const GAME_ID = '00000000-0000-4000-8000-000000000001';
 
 async function setup(
-  options: { hang?: boolean; level?: 'new' | 'standard'; repo?: RepertoireRepo } = {},
+  options: {
+    hang?: boolean;
+    level?: 'new' | 'standard';
+    repo?: RepertoireRepo;
+    blackGames?: OpeningGameRow[];
+  } = {},
 ) {
   const players = memoryPlayerRepo();
   const bob = await players.createChesscom('bob');
@@ -88,6 +93,8 @@ async function setup(
         games.filter((g) =>
           'gameId' in filter ? g.gameId === filter.gameId : g.playerId === filter.playerId,
         ),
+      openingGames: async (playerId, color, { limit }) =>
+        playerId === bob.id && color === 'black' ? (options.blackGames ?? []).slice(0, limit) : [],
     },
   });
   return app;
@@ -223,6 +230,43 @@ describe('repertoire routes', () => {
       404,
     );
   });
+  it('builds the repertoire from the games and reports where it differs from the saved one', async () => {
+    const game = (pgn: string, analysis: Record<number, { drop: number; best: string }> = {}) => ({
+      score: 0.5,
+      playedAt: new Date('2026-12-01'),
+      plies: openingPositions(pgn).map((p) => ({
+        ...p,
+        drop: analysis[p.ply]?.drop ?? null,
+        best: analysis[p.ply]?.best ?? null,
+      })),
+    });
+    const blackGames = Array.from({ length: 4 }, () =>
+      game('1. e4 e5 2. Nf3 Nc6 3. Bc4 h6 *', { 6: { drop: 6, best: 'f8c5' } }),
+    );
+    const app = await setup({ blackGames });
+    const starter = await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/starter',
+      headers: auth,
+      payload: { key: 'caro-kann', depth: 4 },
+    });
+    expect(starter.statusCode).toBe(200);
+
+    const response = await app.inject({ url: '/repertoire/black/from-games', headers: auth });
+    expect(response.statusCode).toBe(200);
+    const view = response.json();
+    expect(view.games).toBe(4);
+    expect(view.own.map((m: { san: string }) => m.san)).toEqual(['e5', 'Nc6', 'h6']);
+    expect(view.own[2]).toMatchObject({ verdict: 'problem', better: { san: 'Bc5' } });
+    expect(view.preview.conflicts).toHaveLength(1);
+    expect(view.preview.conflicts[0]).toMatchObject({
+      line: ['e2e4'],
+      saved: { san: 'c6' },
+      played: { san: 'e5' },
+    });
+    expect(view.preview.added).toBe(0);
+  });
+
   it('loads a starter up to the given plies, once', async () => {
     const app = await setup();
     const post = (color: string, payload: object, headers: Record<string, string> = auth) =>
