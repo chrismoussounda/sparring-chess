@@ -47,3 +47,11 @@ const MINUTES: Record<StepKind, number> = {
 
 export const minutesLeft = (items: readonly PlanItemView[]) =>
   items.reduce((sum, item) => sum + (item.done ? 0 : MINUTES[item.kind]), 0);
+
+/** Opening a step from its row starts the guided session too, so the guide shows what comes next. */
+export function openStep(day: string, item: PlanItemView) {
+  if (item.done) return;
+  const session = useTrainingSession.getState();
+  if (session.day === day) session.goTo(item.kind);
+  else session.start(day, item.kind);
+}
