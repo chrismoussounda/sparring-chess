@@ -26,7 +26,7 @@ function Guide({ rail }: { rail: boolean }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { day, current, skipped, goTo, skip, stop } = useTrainingSession();
   const { plan } = usePlan(true, REFRESH_MS);
-  const due = useDue();
+  const due = useDue(`${path} ${plan?.items.map((item) => item.progress).join()}`);
   const on = plan?.day === day;
 
   useEffect(() => {
@@ -78,7 +78,7 @@ function Guide({ rail }: { rail: boolean }) {
   return (
     <section
       aria-label={t('trainingGuide.title')}
-      className={`order-first col-span-5 flex h-14 items-center gap-2 border-b border-line px-2 md:order-none md:mt-4 md:h-auto md:flex-col md:items-stretch md:gap-2.5 md:rounded-2xl md:border md:border-accent md:bg-surface md:p-3.5 ${rail ? 'md:max-xl:w-full md:max-xl:p-1.5' : ''}`}
+      className={`order-first col-span-5 flex h-14 items-center gap-2 border-b border-line px-2 md:order-none md:mt-4 md:mb-20 md:h-auto md:flex-col md:items-stretch md:gap-2.5 md:rounded-2xl md:border md:border-accent md:bg-surface md:p-3.5 ${rail ? 'md:max-xl:w-full md:max-xl:p-1.5' : ''}`}
     >
       <div
         aria-live="polite"
@@ -109,12 +109,16 @@ function Guide({ rail }: { rail: boolean }) {
           )}
         </p>
         {left && (
-          <p className={`hidden text-xs text-muted ${rail ? 'xl:block' : 'md:block'}`}>
+          <p
+            className={`hidden text-xs text-muted [@media(max-height:720px)]:hidden! ${rail ? 'xl:block' : 'md:block'}`}
+          >
             {t(`plan.why.${whyOf(left)}`)}
           </p>
         )}
         {!left && upcoming && (
-          <p className={`hidden text-xs text-muted ${rail ? 'xl:block' : 'md:block'}`}>
+          <p
+            className={`hidden text-xs text-muted [@media(max-height:720px)]:hidden! ${rail ? 'xl:block' : 'md:block'}`}
+          >
             {t('trainingGuide.upNext')} <StepText item={upcoming} />
           </p>
         )}

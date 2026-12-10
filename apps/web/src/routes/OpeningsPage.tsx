@@ -86,6 +86,7 @@ function Builder({
   const repertoire = useQuery({
     queryKey: repertoireKey,
     queryFn: () => fetchRepertoire(color),
+    staleTime: 0,
   });
   const moves = repertoire.data?.moves ?? null;
   const keep = (view: Awaited<ReturnType<typeof fetchRepertoire>>) =>

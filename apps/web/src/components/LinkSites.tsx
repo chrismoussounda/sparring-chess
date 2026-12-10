@@ -47,6 +47,7 @@ export function LinkSites({ player }: { player: PlayerView }) {
         await navigate({
           to: '/u/$handle',
           params: { handle: into.handle },
+          search: { tab: 'data' },
           state: { mergedVia: via },
         });
         queryClient.removeQueries({ queryKey: ['player', player.handle] });

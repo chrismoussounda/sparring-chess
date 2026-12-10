@@ -4,10 +4,12 @@ import { useCallback, useEffect } from 'react';
 import { getDevice, setDevice } from '../players/device.js';
 import { deviceAfterSignOut, deviceForAccount } from './account.js';
 import { fetchAccount } from './api.js';
+import { forgetCode } from './chesscomCode.js';
 
 export const ACCOUNT_KEY = ['account'] as const;
 
 function adopt(account: AccountView | null) {
+  if (!account) forgetCode();
   const device = getDevice();
   const next = deviceForAccount(account, device);
   if (next !== device) setDevice(next);
