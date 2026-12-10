@@ -46,7 +46,7 @@ export function PageHeader({ title, shortTitle }: { title: ReactNode; shortTitle
   const iconButton =
     'grid size-10 place-items-center rounded-xl text-muted hover:bg-soft hover:text-ink';
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-2 md:gap-3">
       <Link to="/" className="flex shrink-0 items-center gap-2 text-xl font-semibold md:hidden">
         <Logo className="size-7" />
         Sparring

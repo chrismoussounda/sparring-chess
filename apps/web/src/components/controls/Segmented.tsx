@@ -51,7 +51,13 @@ export function Segmented<T extends string | number>({
       role="radiogroup"
       aria-label={label}
       className={`grid gap-1 rounded-xl border border-line bg-surface p-1 ${className}`}
-      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      style={{
+        // One row: each choice gets its label's width and an equal share of the rest, so a long label does not break.
+        gridTemplateColumns:
+          columns === options.length
+            ? `repeat(${columns}, minmax(min(3rem, calc((100% - ${columns - 1} * 0.25rem) / ${columns})), auto))`
+            : `repeat(${columns}, minmax(0, 1fr))`,
+      }}
     >
       {options.map((option, index) => {
         const on = index === selected;

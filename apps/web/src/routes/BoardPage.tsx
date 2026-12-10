@@ -83,6 +83,7 @@ export function BoardPage() {
   return (
     <BoardLayout
       title={t('board.title')}
+      fit
       barLabel={t('play.navigation')}
       board={
         <>
@@ -125,7 +126,7 @@ export function BoardPage() {
       }
     >
       <GameStatusLine status={game.status} turn={game.turn} />
-      <section aria-labelledby="board-coach" className={card}>
+      <section aria-labelledby="board-coach" className={`${card} max-md:gap-2 max-md:p-3`}>
         <h2 id="board-coach" className={eyebrow}>
           {t('coach.title')}
         </h2>

@@ -241,6 +241,7 @@ export function PuzzleTrainer({
     );
   return (
     <BoardPanes
+      fit
       barLabel={t('puzzles.title')}
       bar={
         finished ? (
@@ -288,45 +289,14 @@ export function PuzzleTrainer({
     >
       {training}
       {attempts && <SessionStrip attempts={attempts} current={puzzle.id} onEnd={onEnd} />}
-      <p className="text-sm text-muted">
-        {puzzle.lichess ? (
-          <>
-            <a
-              href={`https://lichess.org/training/${puzzle.id}`}
-              target="_blank"
-              rel="noreferrer"
-              className="hover:underline"
-            >
-              {t('puzzles.lichess', { id: puzzle.id, rating: puzzle.lichess.rating })}
-            </a>
-            {' · '}
-            {t('puzzles.yourRating', { rating: puzzle.lichess.playerRating })}
-          </>
-        ) : puzzle.gameId === null ? (
-          t('puzzles.fromChance', { date: mediumDate(puzzle.playedAt, i18n.language) })
-        ) : (
-          <Link
-            to="/games/$id"
-            params={{ id: puzzle.gameId }}
-            search={{ ply: puzzle.ply }}
-            className="hover:underline"
-          >
-            {t('puzzles.from', {
-              opponent: puzzle.opponent,
-              date: mediumDate(puzzle.playedAt, i18n.language),
-            })}
-          </Link>
-        )}
-        {puzzle.timesSeen > 1 && ` · ${t('puzzles.seen', { count: puzzle.timesSeen })}`}
-      </p>
 
       <section
         aria-live="polite"
-        className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 max-md:-order-1"
+        className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-3 max-md:-order-1 md:gap-2 md:p-4"
       >
         {state.outcome === 'playing' ? (
           <>
-            <p className="text-xl font-semibold tracking-tight">{task}</p>
+            <p className="text-lg font-semibold tracking-tight md:text-xl">{task}</p>
             {state.unchecked && <p className="text-sm text-warn-ink">{t('puzzles.unchecked')}</p>}
             {puzzle.lost && <p className="text-sm text-warn-ink">{t('puzzles.lost')}</p>}
             {puzzle.source === 'lichess' ? (
@@ -362,7 +332,7 @@ export function PuzzleTrainer({
           <p className="text-muted">{t('puzzles.checking')}</p>
         ) : state.outcome === 'solved' ? (
           <>
-            <p className="text-xl font-semibold tracking-tight text-accent">
+            <p className="text-lg font-semibold tracking-tight text-accent md:text-xl">
               {t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved')}
             </p>
             {state.preferred && (
@@ -387,7 +357,7 @@ export function PuzzleTrainer({
           </>
         ) : (
           <>
-            <p className="text-xl font-semibold tracking-tight text-danger">
+            <p className="text-lg font-semibold tracking-tight text-danger md:text-xl">
               {t('puzzles.failed')}
             </p>
             <p className="text-sm">{t(repeated ? 'puzzles.sameMove' : 'puzzles.otherMove')}</p>
@@ -429,6 +399,37 @@ export function PuzzleTrainer({
             {t('puzzles.saveFailed')}
           </p>
         )}
+        <p className="text-xs text-muted md:text-sm">
+          {puzzle.lichess ? (
+            <>
+              <a
+                href={`https://lichess.org/training/${puzzle.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:underline"
+              >
+                {t('puzzles.lichess', { id: puzzle.id, rating: puzzle.lichess.rating })}
+              </a>
+              {' · '}
+              {t('puzzles.yourRating', { rating: puzzle.lichess.playerRating })}
+            </>
+          ) : puzzle.gameId === null ? (
+            t('puzzles.fromChance', { date: mediumDate(puzzle.playedAt, i18n.language) })
+          ) : (
+            <Link
+              to="/games/$id"
+              params={{ id: puzzle.gameId }}
+              search={{ ply: puzzle.ply }}
+              className="hover:underline"
+            >
+              {t('puzzles.from', {
+                opponent: puzzle.opponent,
+                date: mediumDate(puzzle.playedAt, i18n.language),
+              })}
+            </Link>
+          )}
+          {puzzle.timesSeen > 1 && ` · ${t('puzzles.seen', { count: puzzle.timesSeen })}`}
+        </p>
       </section>
 
       {finished && walk && (

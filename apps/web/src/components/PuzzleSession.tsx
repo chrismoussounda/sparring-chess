@@ -116,7 +116,7 @@ export function SessionSummary({
 
   return (
     <section
-      className="grid w-full gap-4 md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,1fr)_minmax(320px,440px)] md:grid-rows-[minmax(0,1fr)] md:gap-6"
+      className="grid w-full grid-cols-[minmax(0,1fr)] gap-4 md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,1fr)_minmax(320px,440px)] md:grid-rows-[minmax(0,1fr)] md:gap-6"
       aria-live="polite"
     >
       <div className="flex flex-col gap-4 md:min-h-0 md:overflow-y-auto">

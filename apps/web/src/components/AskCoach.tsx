@@ -50,7 +50,7 @@ export function AskCoach({ answers, onAsk, disabled, placeholder }: Props) {
           setQuestion('');
         }}
       >
-        <div className="relative flex min-w-0 flex-1 basis-full @xs:basis-0">
+        <div className="relative flex min-w-0 flex-1 basis-full @2xs:basis-0">
           <input
             type="text"
             value={question}
