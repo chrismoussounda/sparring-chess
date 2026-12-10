@@ -54,5 +54,5 @@ export function usePlan(enabled: boolean, refetchMs?: number) {
 
 export function forgetPlan() {
   useTrainingSession.getState().stop();
-  queryClient.removeQueries({ queryKey: planQuery.queryKey });
+  void queryClient.resetQueries({ queryKey: planQuery.queryKey });
 }
