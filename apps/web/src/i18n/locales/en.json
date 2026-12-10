@@ -3,6 +3,10 @@
   "language": "Language",
   "common": { "retry": "Try again" },
   "home": {
+    "sync": {
+      "checking": "Looking for new games…",
+      "checked": "New games checked {{when}}"
+    },
     "play": "Play",
     "board": "Free board",
     "myGames": "My games",

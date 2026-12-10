@@ -14,6 +14,7 @@ import { Segmented } from '../components/controls/Segmented.js';
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
 import { setDevice, useDevice } from '../players/device.js';
+import { useAutoSync } from '../players/useAutoSync.js';
 import { usePlayer } from '../players/usePlayer.js';
 import { WeaknessCard } from '../players/WeaknessCard.js';
 import { ReadyCard } from '../progress/ReadyCard.js';
@@ -144,6 +145,7 @@ function Dashboard({ username }: { username: string }) {
           />
           <h1 className={`${heading} text-2xl md:hidden`}>{greeting}</h1>
           <p className="hidden text-sm text-muted md:block">{dateIn('long')}</p>
+          <SyncLine username={username} />
         </div>
         <div className="order-2 flex flex-col gap-4 md:order-none">
           <ReadyCard username={username} />
@@ -224,6 +226,24 @@ function Dashboard({ username }: { username: string }) {
       </div>
       {dialog}
     </main>
+  );
+}
+
+function SyncLine({ username }: { username: string }) {
+  const { t, i18n } = useTranslation();
+  const { checking, lastSyncAt } = useAutoSync(username);
+  if (!checking && !lastSyncAt) return null;
+  return (
+    <p aria-live="polite" className="text-xs text-muted">
+      {checking
+        ? t('home.sync.checking')
+        : t('home.sync.checked', {
+            when: new Date(lastSyncAt!).toLocaleString(i18n.language, {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            }),
+          })}
+    </p>
   );
 }
 

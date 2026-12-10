@@ -3,6 +3,10 @@
   "language": "Langue",
   "common": { "retry": "Réessayer" },
   "home": {
+    "sync": {
+      "checking": "Recherche de nouvelles parties…",
+      "checked": "Nouvelles parties vérifiées le {{when}}"
+    },
     "play": "Jouer",
     "board": "Échiquier libre",
     "myGames": "Mes parties",
