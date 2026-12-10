@@ -172,6 +172,7 @@ function ThemePicker({ theme }: { theme: PuzzleTheme | null }) {
         onChange={(value) =>
           void navigate({ search: isPuzzleTheme(value) ? { theme: value } : {} })
         }
+        size="sm"
         className="flex-1 md:max-w-sm"
       />
     </div>

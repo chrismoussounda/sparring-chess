@@ -10,6 +10,8 @@ interface PanesProps {
   strip?: ReactNode;
   bar?: ReactNode;
   barLabel: string;
+  /** Phones: the panel takes its content's height, up to half the screen, and the board yields. */
+  fit?: boolean;
   children: ReactNode;
 }
 
@@ -27,7 +29,7 @@ export function BoardScreen({ title, children }: { title: string; children: Reac
  * On phones the board stays in view, the panel scrolls beneath it and the actions sit in a bar
  * holding the microphone; on desktop the panel sits beside the board.
  */
-export function BoardPanes({ board, under, strip, bar, barLabel, children }: PanesProps) {
+export function BoardPanes({ board, under, strip, bar, barLabel, fit, children }: PanesProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6 tall:flex-col tall:gap-3">
       <div className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),max(55%,100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal] tall:mx-auto tall:w-[min(100%,calc(100dvh-30rem))]">
@@ -37,7 +39,9 @@ export function BoardPanes({ board, under, strip, bar, barLabel, children }: Pan
         </div>
       </div>
       {strip && <div className="shrink-0 md:hidden">{strip}</div>}
-      <aside className="flex h-32 w-full grow flex-col gap-3 overflow-y-auto overscroll-contain md:h-auto md:min-h-0 md:min-w-0 md:flex-1 [&>*]:shrink-0">
+      <aside
+        className={`flex w-full flex-col gap-3 overflow-y-auto overscroll-contain md:h-auto md:min-h-0 md:min-w-0 md:flex-1 [&>*]:shrink-0 ${fit ? 'max-h-[50%] flex-none max-md:gap-2' : 'h-32 grow'}`}
+      >
         {children}
       </aside>
       <ActionBar label={barLabel} mic>
