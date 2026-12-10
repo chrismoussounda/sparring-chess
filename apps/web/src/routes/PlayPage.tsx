@@ -440,6 +440,9 @@ export function PlayPage() {
                   orientation={orientation}
                   turn={derived.shownTurn}
                   movable={canMove && !checking && !picking && !frame ? color : undefined}
+                  premove={
+                    !over && derived.isLive && !playerToMove && !promotion ? color : undefined
+                  }
                   dests={derived.dests}
                   lastMove={frame?.lastMove ?? derived.lastMove}
                   check={frame ? frame.check : derived.inCheck}

@@ -25,6 +25,8 @@ export interface BoardProps {
   turn: Side;
   /** Side allowed to move pieces; undefined locks the board. */
   movable?: Side | 'both';
+  /** Side that may prepare its next move while the other one thinks. */
+  premove?: Side;
   dests: Map<string, string[]>;
   lastMove?: readonly [string, string];
   check: boolean;
@@ -53,6 +55,7 @@ export function Board({
   orientation,
   turn,
   movable,
+  premove,
   dests,
   lastMove,
   check,
@@ -106,10 +109,11 @@ export function Board({
         : undefined,
     movable: {
       free: false,
-      color: preview ? undefined : movable,
+      color: preview ? undefined : (movable ?? premove),
       dests: (movable && !preview ? dests : new Map()) as Dests,
       showDests: prefs.moveDots,
     },
+    premovable: { enabled: !!premove && !preview },
     drawable: {
       autoShapes: preview ? [] : shown?.by ? [...shapes, circle(shown.by, 'red')] : shapes,
     },
@@ -120,7 +124,6 @@ export function Board({
     const cg = Chessground(element.current, {
       ...config,
       highlight: { lastMove: true, check: true },
-      premovable: { enabled: false },
       events: { select: (square) => onSelectRef.current?.(square) },
       movable: {
         ...config.movable,
@@ -163,7 +166,12 @@ export function Board({
   }, []);
 
   useEffect(() => {
-    api.current?.set(config);
+    const cg = api.current;
+    if (!cg) return;
+    cg.set(config);
+    if (preview) return;
+    if (movable === turn) cg.playPremove();
+    else if (!premove) cg.cancelPremove();
   });
 
   const drawnCoords = useRef(coords);
