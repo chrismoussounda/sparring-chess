@@ -535,7 +535,7 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error, inline 
         className="flex flex-col rounded-2xl border border-line bg-surface md:min-h-0"
       >
         <div className="flex flex-col gap-5 p-5 md:min-h-0 md:overflow-y-auto">{form}</div>
-        <div className="sticky bottom-[calc(5rem+var(--guide-h,0px))] rounded-b-2xl border-t border-line bg-surface px-5 py-3 md:static">
+        <div className="sticky bottom-[calc(var(--nav-h)+var(--guide-h,0px))] rounded-b-2xl border-t border-line bg-surface px-5 py-3 md:static">
           {play}
         </div>
       </section>

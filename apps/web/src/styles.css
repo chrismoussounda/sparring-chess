@@ -152,9 +152,10 @@ html {
 
 /* Chart colors, checked with the dataviz palette validator against --surface in both schemes;
    draw is the neutral midpoint between the win and loss poles, so it is grey on purpose. */
-/* The phone's navigation bar, which gives its room to the board during a game. */
+/* The phone's navigation bar, which gives its room to the board during a game: its top border,
+   pt-1, the h-13 links and its bottom padding (AppShell), so what sits above it touches it. */
 :root {
-  --nav-h: 5rem;
+  --nav-h: calc(1px + 3.5rem + max(0.5rem, env(safe-area-inset-bottom)));
 }
 
 [data-in-game] {
