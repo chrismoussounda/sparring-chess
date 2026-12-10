@@ -38,7 +38,7 @@ import { fetchGame, fetchMoveComments, summarizeGame } from '../games/api.js';
 import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
 import { explanationText } from '../games/explain.js';
 import { stepShapes } from '../games/steps.js';
-import { exploredFen, playOn, type Exploration } from '../games/explore.js';
+import { exploredFen, tryMove, type Exploration } from '../games/explore.js';
 import { clocksOf, troubleBelowMs } from '../games/clock.js';
 import { whiteCurve } from '../games/graph.js';
 import { MARKS } from '../games/marks.js';
@@ -133,9 +133,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
       panelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
     );
   };
-  const playTry = (uci: string) => {
-    if (exploration) setExploration(playOn(exploration, uci) ?? exploration);
-  };
+  const playTry = (uci: string) => setExploration(tryMove(exploration, fen, uci) ?? exploration);
   const onMove = (from: string, to: string, promotion?: string) => {
     if (isPromotionMove(chess, from as Square, to as Square) && !promotion)
       setPromotion({ from, to });
@@ -225,8 +223,8 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
                   orientation={orientation}
                   player={game.myColor}
                   turn={turn}
-                  movable={trying ? turn : undefined}
-                  dests={trying ? legalDests(chess) : NO_DESTS}
+                  movable={shown ? undefined : turn}
+                  dests={shown ? NO_DESTS : legalDests(chess)}
                   lastMove={
                     shown
                       ? shown.lastMove
