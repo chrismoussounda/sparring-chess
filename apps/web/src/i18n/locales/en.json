@@ -892,6 +892,14 @@
       "down_one": "You end this line a pawn down.",
       "down_other": "You end this line {{count}} pawns down."
     },
+    "walk": {
+      "youMate": "The line ends in mate: you win.",
+      "mated": "The line ends in mate against you.",
+      "mateAgainst_one": "Your opponent mates next move.",
+      "mateAgainst_other": "Your opponent mates in {{count}} moves.",
+      "chances": "Material stays even, but your winning chances drop from {{before}}% to {{after}}%.",
+      "chancesAfter": "Material stays even, but the engine gives you only {{after}}% winning chances."
+    },
     "does": {
       "mate": "{{move}} mates.",
       "check": "{{move}} gives check.",
@@ -900,6 +908,7 @@
       "threatens": "{{move}} threatens to take {{pieces}}.",
       "savesMoved": "{{move}} takes {{piece}} out of danger.",
       "protects": "{{move}} protects {{piece}}, which your opponent threatened to take.",
+      "protectsTheirs": "{{move}} protects {{piece}}, which you threatened to take.",
       "and": "{{a}} and {{b}}"
     },
     "inGame": "In your game, {{move}} was a mistake. {{why}}",

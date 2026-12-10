@@ -892,6 +892,14 @@
       "down_one": "Tu finis cette ligne avec un pion de retard.",
       "down_other": "Tu finis cette ligne avec {{count}} pions de retard."
     },
+    "walk": {
+      "youMate": "La ligne finit par un mat : tu gagnes.",
+      "mated": "La ligne finit par un mat contre toi.",
+      "mateAgainst_one": "Ton adversaire fait mat au coup suivant.",
+      "mateAgainst_other": "Ton adversaire fait mat en {{count}} coups.",
+      "chances": "Le matériel reste égal, mais tes chances de gagner tombent de {{before}} % à {{after}} %.",
+      "chancesAfter": "Le matériel reste égal, mais le moteur ne te donne que {{after}} % de chances de gagner."
+    },
     "does": {
       "mate": "{{move}} fait mat.",
       "check": "{{move}} fait échec.",
@@ -900,6 +908,7 @@
       "threatens": "{{move}} menace de prendre {{pieces}}.",
       "savesMoved": "{{move}} met {{piece}} à l’abri.",
       "protects": "{{move}} protège {{piece}}, que ton adversaire menaçait de prendre.",
+      "protectsTheirs": "{{move}} protège {{piece}}, que tu menaçais de prendre.",
       "and": "{{a}} et {{b}}"
     },
     "inGame": "Dans ta partie, {{move}} était une erreur. {{why}}",

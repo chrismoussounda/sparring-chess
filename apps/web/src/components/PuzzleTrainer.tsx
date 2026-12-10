@@ -28,7 +28,6 @@ import { sanOf } from '../games/review.js';
 import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
 import { focusIdeaText } from '../players/weakness.js';
-import { moveIdeaText } from '../puzzles/moveIdea.js';
 import { recordAttempt } from '../puzzles/api.js';
 import { NewBadges } from '../progress/NewBadges.js';
 import { puzzleIdeas } from '../puzzles/ideas.js';
@@ -36,18 +35,18 @@ import { sessionRounds } from '../puzzles/rounds.js';
 import {
   boardUci,
   checkedMove,
-  materialBalance,
   playerMove,
   uncheckedMove,
   playerTurn,
   replyMove,
   startPuzzle,
   walkLine,
-  withExchange,
-  type LineStep,
   type PuzzleState,
 } from '../puzzles/session.js';
+import { moveIdea } from '../puzzles/moveIdea.js';
 import { relativeTime } from '../puzzles/time.js';
+import { useWalk } from '../puzzles/useWalk.js';
+import { refutationOf } from '../puzzles/walk.js';
 import { playSound } from '../sound.js';
 import { useMoveSound } from '../hooks/useMoveSound.js';
 import { sentences } from '../voice/spoken.js';
@@ -97,23 +96,19 @@ export function PuzzleTrainer({
   // Only the first try is scheduled; a retry right after is practice, like Chessable's.
   const [tries, setTries] = useState(0);
   const [hint, setHint] = useState({ index: 0, level: 0, used: 0 });
-  const [walk, setWalk] = useState<{
-    base: string;
-    steps: LineStep[];
-    at: number;
-    text: string | null;
-  } | null>(null);
   const afterWrong =
     state.outcome === 'failed' && state.wrong
       ? (walkLine(state.fen, [state.wrong])[0]?.fen ?? null)
       : null;
   const refutation = useAnalysis(afterWrong);
-  const replyLine = refutation?.done ? (refutation.lines[0]?.pv.slice(0, REPLY_PLIES) ?? []) : [];
+  const refuted = refutation?.done ? refutation.lines[0] : undefined;
+  const replyLine = refuted?.pv.slice(0, REPLY_PLIES) ?? [];
   const color: Side = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black';
+  const side = color === 'white' ? 'w' : 'b';
+  const { walk, step: walkStep, stepText, endText, start: startWalk, show, close } = useWalk(side);
   const [engineMove, setEngineMove] = useState(false);
   const [thinking, setThinking] = useState(false);
   const shownPreferred = !walk && engineMove ? state.preferred : undefined;
-  const walkStep = walk && walk.at > 0 ? walk.steps[walk.at - 1] : undefined;
   const boardFen = walk ? (walkStep?.fen ?? walk.base) : (shownPreferred?.fen ?? state.fen);
   const chess = useMemo(() => new Chess(boardFen), [boardFen]);
   const attempt = useMutation({
@@ -165,25 +160,18 @@ export function PuzzleTrainer({
     setState(startPuzzle(puzzle.fen, puzzle.lastMove));
     setHint({ index: 0, level: 0, used: 0 });
     setTries((n) => n + 1);
-    setWalk(null);
+    close();
     setEngineMove(false);
   };
-  const side = color === 'white' ? 'w' : 'b';
-  const startWalk = (base: string, line: readonly string[], text: string | null) =>
-    setWalk({ base, steps: walkLine(base, withExchange(base, line)), at: 1, text });
   const gameMoveText =
     puzzle.explanation &&
     t('puzzles.inGame', {
       move: san(sanOf(puzzle.fen, puzzle.played)),
       why: explanationText(t, san, puzzle.explanation, puzzle.ply),
     });
-  // A one-move solution has no line to show, so say what the move does.
+  // A one-move solution that does none of the named ideas still has the game's explanation.
   const solutionText =
-    puzzle.line.length === 1
-      ? (moveIdeaText(t, san, puzzle.fen, puzzle.line[0]!) ?? gameMoveText)
-      : null;
-  const walkEnd = walk?.steps[walk.steps.length - 1];
-  const gain = walkEnd ? materialBalance(walkEnd.fen, side) - materialBalance(walk.base, side) : 0;
+    puzzle.line.length === 1 && !moveIdea(puzzle.fen, puzzle.line[0]!) ? gameMoveText : null;
   const repeated = state.index === 0 && state.wrong === puzzle.played;
   const nextIn = attempt.data?.nextDueAt && relativeTime(attempt.data.nextDueAt, i18n.language);
   const rating = attempt.data?.rating;
@@ -442,28 +430,21 @@ export function PuzzleTrainer({
                 type="button"
                 aria-current={walk.at === i + 1 ? 'step' : undefined}
                 className={chip}
-                onClick={() => setWalk({ ...walk, at: i + 1 })}
+                onClick={() => show(i + 1)}
               >
                 {san(sanOf(i === 0 ? walk.base : walk.steps[i - 1]!.fen, step.uci))}
               </button>
             ))}
           </div>
           {walk.text && <p className="text-sm">{walk.text}</p>}
-          {(gain !== 0 || !walk.text) && (
-            <p className="text-sm">
-              {gain === 0
-                ? t('puzzles.material.even')
-                : t(gain > 0 ? 'puzzles.material.up' : 'puzzles.material.down', {
-                    count: Math.abs(gain),
-                  })}
-            </p>
-          )}
-          <button type="button" className={`${button} self-start`} onClick={() => setWalk(null)}>
+          {stepText && <p className="text-sm">{stepText}</p>}
+          <p className="text-sm">{endText}</p>
+          <button type="button" className={`${button} self-start`} onClick={close}>
             {t('puzzles.backToPuzzle')}
           </button>
         </section>
       )}
-      {finished && !walk && state.wrong && replyLine.length > 0 && (
+      {finished && !walk && state.wrong && refuted && replyLine.length > 0 && (
         <button
           type="button"
           className={button}
@@ -472,6 +453,7 @@ export function PuzzleTrainer({
               state.fen,
               [state.wrong!, ...replyLine],
               state.wrong === puzzle.played && state.index === 0 ? gameMoveText : null,
+              refutationOf(refuted.score, puzzle.steps[state.index / 2]?.[0]?.win ?? null),
             )
           }
         >
@@ -482,7 +464,7 @@ export function PuzzleTrainer({
         <button
           type="button"
           className={button}
-          onClick={() => startWalk(puzzle.fen, puzzle.line, solutionText)}
+          onClick={() => startWalk(puzzle.fen, puzzle.line, solutionText, null)}
         >
           {t('puzzles.whyWorks', { move: san(sanOf(puzzle.fen, puzzle.line[0]!)) })}
         </button>

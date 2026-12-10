@@ -69,12 +69,16 @@ export function moveIdea(fen: string, uci: string): MoveIdea | null {
   return saved ? { kind: 'saves', piece: saved, moved: saved.square === move.from } : null;
 }
 
-/** One sentence saying what `uci` does in `fen`, or null when it does none of these. */
+/**
+ * One sentence saying what `uci` does in `fen`, or null when it does none of these. `own` is
+ * false for the opponent's moves, whose threats came from the player.
+ */
 export function moveIdeaText(
   t: TFunction,
   san: (s: string) => string,
   fen: string,
   uci: string,
+  own = true,
 ): string | null {
   const idea = moveIdea(fen, uci);
   if (!idea) return null;
@@ -96,9 +100,16 @@ export function moveIdeaText(
     case 'threatens':
       return t('puzzles.does.threatens', { move, pieces: list(idea.attacks) });
     case 'saves':
-      return t(idea.moved ? 'puzzles.does.savesMoved' : 'puzzles.does.protects', {
-        move,
-        piece: name(idea.piece),
-      });
+      return t(
+        idea.moved
+          ? 'puzzles.does.savesMoved'
+          : own
+            ? 'puzzles.does.protects'
+            : 'puzzles.does.protectsTheirs',
+        {
+          move,
+          piece: name(idea.piece),
+        },
+      );
   }
 }
