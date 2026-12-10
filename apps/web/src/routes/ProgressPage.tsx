@@ -130,7 +130,7 @@ function ProgressContent({ username, data }: { username: string; data: ProgressR
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 tall:grid-cols-2">
         <Tile
           label={current ? seriesName(current) : t('progress.rating')}
           value={trend ? String(trend.rating) : '—'}

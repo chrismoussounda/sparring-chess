@@ -247,7 +247,7 @@ export function PlayPage() {
       <main className="flex grow flex-col gap-4 px-4 py-4 md:h-dvh md:gap-3 md:overflow-hidden md:px-8">
         <PageHeader title={t('play.title')} />
         <div className="flex min-h-0 flex-1 flex-col gap-4 md:flex-row md:gap-6">
-          <div className="hidden w-[min(calc(100dvh-6rem),max(55%,100%-24rem))] shrink-0 md:block">
+          <div className="hidden w-[min(calc(100dvh-6rem),max(55%,100%-24rem))] shrink-0 md:block tall:hidden">
             <Board
               fen={START_FEN}
               orientation="white"
@@ -257,7 +257,7 @@ export function PlayPage() {
               onMove={ignoreMove}
             />
           </div>
-          <div className="flex min-w-0 flex-col gap-3 md:min-h-0 md:max-w-xl md:flex-1">
+          <div className="flex min-w-0 flex-col gap-3 md:min-h-0 md:max-w-xl md:flex-1 tall:mx-auto tall:w-full">
             {restoring ? (
               <SetupSkeleton label={t('game.connecting')} />
             ) : (

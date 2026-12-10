@@ -64,7 +64,7 @@ export function ProfileSection({
                 {trendText(t, profile.weaknesses[0]!, i18n.language)}
               </p>
             )}
-            <ol className="grid gap-2 sm:grid-cols-2">
+            <ol className="grid gap-2 sm:grid-cols-2 tall:grid-cols-1">
               {(all ? profile.weaknesses : profile.weaknesses.slice(0, WEAKNESSES_SHOWN)).map(
                 (weakness) => (
                   <li key={`${weakness.kind}:${weakness.key}`}>

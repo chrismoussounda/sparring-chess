@@ -21,7 +21,7 @@ export function UnitPath({
 }) {
   const { t } = useTranslation();
   return (
-    <ol className="grid gap-2 lg:grid-cols-2 xl:grid-cols-3">
+    <ol className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-3">
       {view.units.map((unit, i) => {
         const current = unit.unit === selected;
         const locked = unit.status === 'locked';

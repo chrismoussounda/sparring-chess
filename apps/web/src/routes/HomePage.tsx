@@ -129,7 +129,7 @@ function Dashboard({ username }: { username: string }) {
       setDevice(null);
     });
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-4 md:grid md:h-dvh md:max-w-none md:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] md:gap-6 md:overflow-hidden md:px-8 md:py-6">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-4 md:grid md:h-dvh md:max-w-none md:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] md:gap-6 md:overflow-hidden md:px-8 md:py-6 tall:h-auto tall:grid-cols-[minmax(0,1fr)] tall:overflow-visible">
       <div className="contents min-h-0 flex-col gap-4 md:flex md:overflow-y-auto">
         <div className="order-1 flex flex-col gap-1 md:order-none">
           <PageHeader
