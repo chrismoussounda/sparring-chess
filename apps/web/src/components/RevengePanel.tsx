@@ -168,6 +168,7 @@ function MiniBoard({
     <figure className="flex flex-col gap-1">
       <figcaption className="text-xs text-muted">{label}</figcaption>
       <Board
+        still
         fen={fen}
         orientation={color}
         turn={color}

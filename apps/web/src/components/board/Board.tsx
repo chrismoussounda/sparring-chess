@@ -1,5 +1,5 @@
 import { whyIllegal, type IllegalMove, type Side } from '@sparring/shared';
-import type { PieceSymbol } from 'chess.js';
+import { Chess, type PieceSymbol } from 'chess.js';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Config } from 'chessground/config';
@@ -27,6 +27,8 @@ export interface BoardProps {
   movable?: Side | 'both';
   /** Side that may prepare its next move while the other one thinks. */
   premove?: Side;
+  /** Keeps showing `fen` while the player points at a quoted move. */
+  still?: boolean;
   dests: Map<string, string[]>;
   lastMove?: readonly [string, string];
   check: boolean;
@@ -56,6 +58,7 @@ export function Board({
   turn,
   movable,
   premove,
+  still = false,
   dests,
   lastMove,
   check,
@@ -89,7 +92,7 @@ export function Board({
   }, [shown]);
 
   const previewed = usePreviewedMove();
-  const preview = blindfold === 'off' ? previewed?.move : undefined;
+  const preview = blindfold === 'off' && !still ? previewed?.move : undefined;
   useEffect(() => clearPreview, [fen]);
 
   const prefs = usePrefs();
@@ -165,13 +168,21 @@ export function Board({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const premovedOn = useRef<string | null>(null);
   useEffect(() => {
     const cg = api.current;
     if (!cg) return;
     cg.set(config);
     if (preview) return;
-    if (movable === turn) cg.playPremove();
-    else if (!premove) cg.cancelPremove();
+    if (premove) {
+      premovedOn.current = fen;
+      return;
+    }
+    // A takeback or a refused move also gives the turn back, and must not set the premove off.
+    if (movable === turn && premovedOn.current && follows(premovedOn.current, fen))
+      cg.playPremove();
+    else cg.cancelPremove();
+    premovedOn.current = null;
   });
 
   const drawnCoords = useRef(coords);
@@ -241,6 +252,10 @@ export function Board({
     </div>
   );
 }
+
+/** Whether one move leads from `before` to `after`. */
+const follows = (before: string, after: string) =>
+  new Chess(before).moves({ verbose: true }).some((move) => move.after === after);
 
 /** Whether `square` is drawn in the bottom half of the board, where the note would cover it. */
 const lowerHalf = (square: string, orientation: Side) =>
