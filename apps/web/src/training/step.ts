@@ -42,6 +42,10 @@ export function stepLink(item: PlanItemView, due: RepertoireDue | null) {
             : { opportunity: 'on' },
       });
     case 'review':
-      return linkOptions({ to: '/games/$id', params: { id: item.gameId } });
+      return linkOptions({
+        to: '/games/$id',
+        params: { id: item.gameId },
+        search: { moment: 'first' },
+      });
   }
 }

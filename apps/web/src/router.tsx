@@ -138,9 +138,10 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/games/$id',
     component: lazyRouteComponent(() => import('./routes/GamePage.js'), 'GamePage'),
-    validateSearch: (search: Record<string, unknown>): { ply?: number } => {
+    validateSearch: (search: Record<string, unknown>): { ply?: number; moment?: 'first' } => {
       const ply = Number(search.ply);
-      return Number.isInteger(ply) && ply > 0 ? { ply } : {};
+      if (Number.isInteger(ply) && ply > 0) return { ply };
+      return search.moment === 'first' ? { moment: 'first' } : {};
     },
   }),
   createRoute({

@@ -44,6 +44,7 @@ import { exploredFen, tryMove, type Exploration } from '../games/explore.js';
 import { clocksOf, troubleBelowMs } from '../games/clock.js';
 import { whiteCurve } from '../games/graph.js';
 import { MARKS } from '../games/marks.js';
+import { firstMomentPly, keyMoments } from '../games/moments.js';
 import { fenAt, moveNumber, reviewOf, sanOf, scoreAt, type Review } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
 import { BookExitPanel } from '../openings/BookExitPanel.js';
@@ -96,7 +97,12 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
     // A game still being analysed is not reviewed yet: the daily plan should still offer it.
     if (device && analysed) markReviewed(game.id).catch(() => undefined);
   }, [device, analysed, game.id]);
-  const [ply, setPly] = useState(() => Math.min(search.ply ?? 0, review.moves.length));
+  const [ply, setPly] = useState(() =>
+    Math.min(
+      search.ply ?? (search.moment === 'first' ? (firstMomentPly(game, review) ?? 0) : 0),
+      review.moves.length,
+    ),
+  );
   const [exploration, setExploration] = useState<Exploration | null>(null);
   const [step, setStep] = useState<CoachStep | null>(null);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
@@ -354,6 +360,15 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             </div>
           )}
 
+          {game.analysisStatus === 'done' && (
+            <KeyMoments
+              game={game}
+              review={review}
+              ply={exploration ? -1 : ply}
+              onSelect={selectMoment}
+            />
+          )}
+
           <section
             aria-label={t('play.moves')}
             className="flex flex-col rounded-2xl border border-line bg-surface p-3"
@@ -370,14 +385,6 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             />
           </section>
 
-          {game.analysisStatus === 'done' && (
-            <KeyMoments
-              game={game}
-              review={review}
-              ply={exploration ? -1 : ply}
-              onSelect={selectMoment}
-            />
-          )}
           {game.canEdit && <BookExitPanel gameId={game.id} username={game.player} />}
           {game.analysisStatus === 'done' && game.canEdit && <Lessons gameId={game.id} />}
         </aside>
@@ -456,10 +463,7 @@ function KeyMoments({
   const comments = useMoveComments(game, detailed);
   const byPly = new Map(comments.data?.comments.map((c) => [c.ply, c]));
 
-  const moments = game.moves.filter((m) => {
-    const mover: Side = fenAt(review, m.ply - 1).split(' ')[1] === 'w' ? 'white' : 'black';
-    return mover === game.myColor && (isError(m.classification) || m.note);
-  });
+  const moments = keyMoments(game, review);
 
   return (
     <section aria-labelledby="moments-title" className={card}>
