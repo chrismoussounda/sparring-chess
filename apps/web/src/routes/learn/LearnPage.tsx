@@ -2,7 +2,7 @@ import { lessonById, pickLanguage } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { NeedsPlayer } from '../../components/EmptyState.js';
-import { Skeleton } from '../../components/Skeleton.js';
+import { Bone, SkeletonRows } from '../../components/Skeleton.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { button, card, chip, eyebrow, heading, primaryButton } from '../../components/ui.js';
 import { findLesson } from '../../learn/path.js';
@@ -34,7 +34,20 @@ export function LearnPage() {
           {t('learn.loadFailed')}
         </p>
       ) : !view ? (
-        <Skeleton label={t('learn.loading')} />
+        <>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className={card}>
+              <Bone className="h-3 w-20" />
+              <Bone className="h-5 w-1/2" />
+              <Bone className="h-10 w-28 rounded-xl" />
+            </section>
+            <VisionCard />
+          </div>
+          <section className="flex flex-col gap-3">
+            <h2 className={heading}>{t('learn.path')}</h2>
+            <SkeletonRows label={t('learn.loading')} rows={4} />
+          </section>
+        </>
       ) : (
         <>
           <div className="grid gap-5 lg:grid-cols-2">
@@ -64,17 +77,7 @@ export function LearnPage() {
                 </p>
               )}
             </section>
-            <section className={card} aria-labelledby="learn-vision">
-              <div className="flex flex-col gap-1">
-                <h2 id="learn-vision" className={`${heading} text-lg`}>
-                  {t('vision.card.title')}
-                </h2>
-                <p className="text-sm text-muted">{t('vision.card.text')}</p>
-              </div>
-              <Link to="/learn/vision" className={`${button} self-start`}>
-                {t('vision.card.open')}
-              </Link>
-            </section>
+            <VisionCard />
           </div>
           <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,440px)] lg:items-start lg:gap-6">
             <section aria-labelledby="learn-path" className="flex flex-col gap-3">
@@ -92,5 +95,22 @@ export function LearnPage() {
         </>
       )}
     </main>
+  );
+}
+
+function VisionCard() {
+  const { t } = useTranslation();
+  return (
+    <section className={card} aria-labelledby="learn-vision">
+      <div className="flex flex-col gap-1">
+        <h2 id="learn-vision" className={`${heading} text-lg`}>
+          {t('vision.card.title')}
+        </h2>
+        <p className="text-sm text-muted">{t('vision.card.text')}</p>
+      </div>
+      <Link to="/learn/vision" className={`${button} self-start`}>
+        {t('vision.card.open')}
+      </Link>
+    </section>
   );
 }

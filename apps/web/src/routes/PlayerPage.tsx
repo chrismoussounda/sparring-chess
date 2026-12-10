@@ -11,6 +11,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { ProfileSection } from '../components/ProfileSection.js';
 import { RevengeSection } from '../components/RevengeSection.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
+import { SkeletonCard, TilesSkeleton } from '../components/Skeleton.js';
 import { UploadSheet } from '../components/UploadSheet.js';
 import { UsernameForm } from '../components/UsernameForm.js';
 import {
@@ -125,13 +126,9 @@ function PlayerContent({ player }: { player: PlayerView }) {
 
 function OverviewSkeleton({ label }: { label: string }) {
   return (
-    <div role="status" aria-label={label} className="flex animate-pulse flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="h-20 rounded-2xl bg-soft" />
-        ))}
-      </div>
-      <div className="h-96 rounded-2xl bg-soft" />
+    <div role="status" aria-label={label} className="flex flex-col gap-4">
+      <TilesSkeleton className="grid grid-cols-2 gap-3 lg:grid-cols-4" />
+      <SkeletonCard label={label} rows={4} />
     </div>
   );
 }

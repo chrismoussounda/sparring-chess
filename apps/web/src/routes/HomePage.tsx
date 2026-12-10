@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../components/Logo.js';
 import { useAccount } from '../account/useAccount.js';
-import { Skeleton } from '../components/Skeleton.js';
+import { Bone, SkeletonCard } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { NewPlayerForm } from '../components/NewPlayerForm.js';
 import { UsernameForm } from '../components/UsernameForm.js';
@@ -153,7 +153,10 @@ function Dashboard({ username }: { username: string }) {
           ) : failed ? (
             <p className="text-sm text-danger">{t('plan.failed')}</p>
           ) : (
-            <Skeleton label={t('plan.loading')} />
+            <>
+              <Bone className="h-20 w-full rounded-2xl" />
+              <SkeletonCard label={t('plan.loading')} title={t('plan.title')} rows={4} />
+            </>
           )}
         </div>
         <GoalsCard className="order-7 md:order-none md:shrink-0" />

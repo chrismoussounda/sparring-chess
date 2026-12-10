@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Select } from '../components/controls/Select.js';
 import { BoardScreen } from '../components/BoardLayout.js';
 import { EmptyState, NeedsPlayer } from '../components/EmptyState.js';
-import { Skeleton } from '../components/Skeleton.js';
+import { BoardSkeleton } from '../components/Skeleton.js';
 import { button } from '../components/ui.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SessionSummary } from '../components/PuzzleSession.js';
@@ -119,7 +119,7 @@ export function PuzzlesPage() {
           {!device || unauthorized ? (
             <NeedsPlayer text={t('needsPlayer.puzzles')} />
           ) : puzzle.isPending ? (
-            <Skeleton label={t('player.loading')} cards={2} />
+            <BoardSkeleton label={t('player.loading')} />
           ) : puzzle.isError ? (
             <p role="alert">{t('puzzles.loadFailed')}</p>
           ) : (
