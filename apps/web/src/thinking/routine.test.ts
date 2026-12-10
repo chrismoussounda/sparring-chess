@@ -85,6 +85,11 @@ describe('needsBlunderCheck', () => {
     expect(needsBlunderCheck(fen, 'h5e5')).toBe(true);
     expect(needsBlunderCheck(fen, 'f1c4')).toBe(false);
   });
+
+  it('lets an even trade through', () => {
+    const queens = 'rnbqkbnr/ppp2ppp/8/4p3/8/8/PPP1PPPP/RNBQKBNR w KQkq - 0 3';
+    expect(needsBlunderCheck(queens, 'd1d8')).toBe(false);
+  });
 });
 
 describe('verdict', () => {
