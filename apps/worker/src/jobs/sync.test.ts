@@ -55,7 +55,7 @@ const chesscomGame = (month: string, n: number) => ({
 const archiveUrl = (m: string) => `https://api.chess.com/pub/player/bob/games/${m}`;
 const ARCHIVES = ['2026/10', '2026/11'].map(archiveUrl);
 
-function chesscom(rateLimitFirst = false, archives = ARCHIVES) {
+function chesscom(rateLimitFirst = false, archives = ARCHIVES, statsStatus = 200) {
   const calls: string[] = [];
   let limited = rateLimitFirst;
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -67,6 +67,15 @@ function chesscom(rateLimitFirst = false, archives = ARCHIVES) {
       return new Response('', { status: 429, headers: { 'retry-after': '1' } });
     }
     if (url.endsWith('/archives')) return Response.json({ archives });
+    if (url.endsWith('/stats'))
+      return statsStatus === 200
+        ? Response.json({
+            chess_rapid: { last: { rating: 1068 } },
+            chess_blitz: { last: { rating: 950 } },
+          })
+        : new Response('', { status: statsStatus });
+    if (url.startsWith('https://lichess.org/api/user/'))
+      return Response.json({ username: 'bob_l', perfs: { rapid: { rating: 1500, games: 12 } } });
     if (url.startsWith('https://lichess.org')) {
       const line = JSON.stringify({
         id: 'li1',
@@ -120,7 +129,48 @@ describe('syncPlayer', () => {
     expect(calls).toEqual([
       'https://api.chess.com/pub/player/bob/games/archives',
       `${ARCHIVES[1]} (etag)`,
+      'https://api.chess.com/pub/player/bob/stats',
     ]);
+  });
+
+  it('saves each site rating apart from the games', async () => {
+    const { store, states } = memoryStore('bob_l');
+    const at = new Date('2026-11-15T00:00:00Z');
+    const deps = {
+      store,
+      fetch: chesscom().fetchFn,
+      log,
+      maxGames: 10,
+      enqueueAnalysis: async () => {},
+      now: () => at,
+    };
+    await syncPlayer(deps, 'p1');
+    expect(states.get('chesscom')).toMatchObject({
+      ratings: { rapid: 1068, blitz: 950 },
+      ratingsAt: at,
+      status: 'idle',
+    });
+    expect(states.get('lichess')).toMatchObject({ ratings: { rapid: 1500 }, status: 'idle' });
+  });
+
+  it('keeps the last rating and the import when the rating read fails', async () => {
+    const { store, states, games } = memoryStore();
+    const deps = (statsStatus: number) => ({
+      store,
+      fetch: chesscom(false, ARCHIVES, statsStatus).fetchFn,
+      log,
+      maxGames: 10,
+      enqueueAnalysis: async () => {},
+      now: () => new Date('2026-11-15T00:00:00Z'),
+    });
+    await syncPlayer(deps(200), 'p1');
+    await syncPlayer(deps(500), 'p1');
+    expect(games).toHaveLength(4);
+    expect(states.get('chesscom')).toMatchObject({
+      ratings: { rapid: 1068, blitz: 950 },
+      status: 'idle',
+      error: null,
+    });
   });
 
   it('keeps importing new games once the cap is reached', async () => {

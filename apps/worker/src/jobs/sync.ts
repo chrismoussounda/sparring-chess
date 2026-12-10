@@ -2,11 +2,19 @@ import { gameRow, type ImportSource, type ImportState, type SyncStore } from '@s
 import {
   chesscomArchive,
   chesscomArchives,
+  chesscomRatings,
   lichessGames,
+  lichessUser,
   RateLimited,
   type Fetch,
 } from '@sparring/import';
-import { fromChesscom, fromLichess, lichessGameSchema, type GameRecord } from '@sparring/shared';
+import {
+  fromChesscom,
+  fromLichess,
+  lichessGameSchema,
+  type GameRecord,
+  type ScoutRatings,
+} from '@sparring/shared';
 import type { Logger } from 'pino';
 
 export interface SyncDeps {
@@ -111,6 +119,34 @@ async function syncLichess(deps: SyncDeps, playerId: string, username: string, s
   return added;
 }
 
+const RATINGS: Record<
+  ImportSource,
+  (deps: SyncDeps, username: string) => Promise<ScoutRatings | null>
+> = {
+  chesscom: (deps, username) => chesscomRatings(deps.fetch, username),
+  lichess: async (deps, username) => (await lichessUser(deps.fetch, username))?.ratings ?? null,
+};
+
+/** The site's own rating for the player, kept apart from the games: a failure leaves the last one. */
+async function syncRatings(
+  deps: SyncDeps,
+  playerId: string,
+  source: ImportSource,
+  username: string,
+) {
+  try {
+    const ratings = await patiently(deps, () => RATINGS[source](deps, username));
+    if (ratings) {
+      await deps.store.saveImport(playerId, source, {
+        ratings,
+        ratingsAt: deps.now?.() ?? new Date(),
+      });
+    }
+  } catch (err) {
+    deps.log.warn({ err, playerId, source }, 'ratings not read');
+  }
+}
+
 export async function syncPlayer(deps: SyncDeps, playerId: string) {
   const player = await deps.store.player(playerId);
   if (!player) return { added: 0 };
@@ -125,6 +161,7 @@ export async function syncPlayer(deps: SyncDeps, playerId: string) {
     await deps.store.saveImport(playerId, source, { status: 'running', error: null });
     try {
       added += await sync(deps, playerId, username, state);
+      await syncRatings(deps, playerId, source, username);
       await deps.store.saveImport(playerId, source, { status: 'idle' });
     } catch (err) {
       deps.log.error({ err, playerId, source }, 'sync failed');
