@@ -219,6 +219,29 @@ export const gamesRoutes: FastifyPluginAsync<GamesDeps> = async (app, deps) => {
     },
   );
 
+  app.post('/games/:id/analyse', async (request, reply) => {
+    const params = idSchema.safeParse(request.params);
+    const game = params.success ? await games.detail(params.data.id) : null;
+    if (!game) return reply.code(404).send({ error: 'unknown game' });
+    if (!(await editorOf(players, request, game.playerId))) {
+      return reply.code(403).send({ error: 'not your game' });
+    }
+    const queued = await games.retryFailed(game.playerId, game.id);
+    if (queued > 0) await jobs.analyse(game.playerId);
+    return { queued };
+  });
+
+  app.post('/players/:handle/analyse', async (request, reply) => {
+    const player = await byHandle((request.params as { handle: string }).handle, reply);
+    if (!player) return;
+    if (!(await editorOf(players, request, player.id))) {
+      return reply.code(403).send({ error: 'not your player' });
+    }
+    const queued = await games.retryFailed(player.id);
+    if (queued > 0) await jobs.analyse(player.id);
+    return { queued };
+  });
+
   app.post('/games/offline', async (request, reply) => {
     const body = offlineGameSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid game' });
