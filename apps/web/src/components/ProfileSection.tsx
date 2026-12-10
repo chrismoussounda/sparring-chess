@@ -34,7 +34,7 @@ export function ProfileSection({
   const tiles = [
     {
       label: t('profile.tiles.results'),
-      value: `${results.wins} / ${results.draws} / ${results.losses}`,
+      value: [results.wins, results.draws, results.losses].join('\u2009/\u2009'),
     },
     ...(profile.accuracy === null
       ? []
@@ -47,7 +47,7 @@ export function ProfileSection({
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((tile) => (
-          <div key={tile.label} className="rounded-2xl border border-line bg-surface p-4">
+          <div key={tile.label} className="rounded-2xl border border-line bg-surface p-3 md:p-4">
             <dt className="text-xs text-muted">{tile.label}</dt>
             <dd className={`${heading} text-xl tabular-nums md:text-2xl`}>{tile.value}</dd>
           </div>
