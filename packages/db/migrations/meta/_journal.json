@@ -330,6 +330,13 @@
       "when": 1796821414772,
       "tag": "0046_coach_comment_style",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796904743614,
+      "tag": "0047_import_ratings",
+      "breakpoints": true
     }
   ]
 }

@@ -25,6 +25,7 @@ export interface PlayerSummary {
     status: 'idle' | 'running' | 'failed';
     error: string | null;
     lastSyncAt: string | null;
+    ratings: Partial<Record<string, number>> | null;
   }[];
   games: { total: number; analysed: number; pending: number; failed: number };
 }
@@ -158,6 +159,7 @@ export function playerRepo(db: Db): PlayerRepo {
           status: r.status,
           error: r.error,
           lastSyncAt: r.lastSyncAt?.toISOString() ?? null,
+          ratings: r.ratings ?? null,
         })),
         games: {
           total: statusRows.reduce((sum, r) => sum + r.n, 0),

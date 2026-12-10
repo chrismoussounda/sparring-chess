@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adaptiveLevels } from '../schema/adaptive.js';
-import { games, puzzleAttempts } from '../schema/games.js';
+import { games, imports, puzzleAttempts } from '../schema/games.js';
 import { lessonProgress } from '../schema/lessons.js';
 import { players } from '../schema/players.js';
 import { lichessPuzzles } from '../schema/puzzles.js';
@@ -82,5 +82,49 @@ describe.skipIf(!testDatabaseUrl)('goalRepo early goals', () => {
       expect(await repo.themePuzzles(playerId, 'mateIn1', since)).toBe(0);
       expect(await repo.lessonsPassed(playerId, since)).toBe(1);
       expect(await repo.adaptiveRating(playerId)).toBe(550);
+    }));
+});
+
+describe.skipIf(!testDatabaseUrl)('goalRepo.ratings', () => {
+  it('prefers the site profile rating and falls back to the newest game', () =>
+    withRollback(async (db) => {
+      const [player] = await db
+        .insert(players)
+        .values({ handle: 'goals.t2', displayName: 'Ratings', origin: 'chesscom' })
+        .returning({ id: players.id });
+      const playerId = player!.id;
+      const game = (externalId: string, timeClass: 'rapid' | 'blitz', rating: number) => ({
+        playerId,
+        source: 'chesscom' as const,
+        externalId,
+        pgn: '',
+        white: 'me',
+        black: 'them',
+        whiteRating: rating,
+        result: '1-0',
+        playedAt: before,
+        myColor: 'white' as const,
+        timeClass,
+      });
+      await db.insert(games).values([game('r1', 'rapid', 1000), game('r2', 'blitz', 900)]);
+      const repo = goalRepo(db);
+      expect(await repo.ratings(playerId)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ source: 'chesscom', timeClass: 'rapid', rating: 1000 }),
+        ]),
+      );
+
+      await db.insert(imports).values({
+        playerId,
+        source: 'chesscom',
+        username: 'me',
+        ratings: { rapid: 1068 },
+        ratingsAt: after,
+      });
+      const rows = await repo.ratings(playerId);
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toMatchObject({ source: 'chesscom', timeClass: 'rapid', rating: 1068 });
+      expect(rows[0]!.playedAt).toEqual(after);
+      expect(rows[1]).toMatchObject({ source: 'chesscom', timeClass: 'blitz', rating: 900 });
     }));
 });

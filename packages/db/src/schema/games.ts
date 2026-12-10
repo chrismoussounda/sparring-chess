@@ -27,6 +27,9 @@ export const imports = pgTable(
     etags: jsonb().$type<Record<string, string>>().notNull().default({}),
     /** Newest game time imported (Lichess `since`). */
     lastGameAt: timestamp({ withTimezone: true }),
+    /** The site's current rating per time class, from the player's profile there. */
+    ratings: jsonb().$type<Partial<Record<string, number>>>(),
+    ratingsAt: timestamp({ withTimezone: true }),
     status: text({ enum: ['idle', 'running', 'failed'] })
       .notNull()
       .default('idle'),

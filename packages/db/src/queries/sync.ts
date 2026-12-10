@@ -58,7 +58,12 @@ export interface SyncStore {
   saveImport(
     playerId: string,
     source: ImportSource,
-    patch: Partial<ImportState> & { status?: 'idle' | 'running' | 'failed'; error?: string | null },
+    patch: Partial<ImportState> & {
+      status?: 'idle' | 'running' | 'failed';
+      error?: string | null;
+      ratings?: Partial<Record<string, number>>;
+      ratingsAt?: Date;
+    },
   ): Promise<void>;
   /** Returns how many were new. */
   insertGames(rows: NewGame[]): Promise<number>;
