@@ -97,6 +97,8 @@ export interface SuggestionContext {
   puzzlesLastWeek: number;
   openFamilies: number;
   active: readonly GoalKind[];
+  /** Average over the last games, as the accuracy goal measures it; null with too few games. */
+  recentAccuracy?: number | null;
   /** Set for a player on the new-player path: their first goals come before the usual ones. */
   newPlayer?: { adaptiveRating: number | null; theme: PuzzleTheme };
 }
@@ -146,8 +148,11 @@ export function suggestGoals(profile: PlayerProfile | null, ctx: SuggestionConte
     kind: 'puzzles-week',
     target: Math.min(200, Math.max(20, roundUp(ctx.puzzlesLastWeek * 1.5, 5))),
   });
-  if (profile?.accuracy != null) {
-    out.push({ kind: 'accuracy', target: Math.min(95, Math.round(profile.accuracy) + 5) });
+  // From the games the goal will count, not the all-time average: a target below the
+  // player's recent level would be met without trying.
+  const accuracy = ctx.recentAccuracy ?? profile?.accuracy;
+  if (accuracy != null && Math.round(accuracy) < 95) {
+    out.push({ kind: 'accuracy', target: Math.min(95, Math.round(accuracy) + 5) });
   }
   if (ctx.openFamilies > 0) {
     out.push({ kind: 'fix-mistakes', target: Math.min(5, ctx.openFamilies) });
