@@ -1576,8 +1576,8 @@
     "start": "Train today to start a streak.",
     "best_one": "Best: {{count}} day",
     "best_other": "Best: {{count}} days",
-    "freezeLeft": "one missed day this week won't break it",
-    "freezeUsed": "this week's free missed day is used",
+    "freezeLeft": "you can skip one day this week",
+    "freezeUsed": "another day off before Monday ends it",
     "rule": "Streak",
     "ruleChoices": {
       "any": "Any training",

@@ -97,9 +97,9 @@ export function PlanCard({ plan, due }: { plan: DailyPlanView; due: RepertoireDu
   };
   return (
     <section className={`${card} gap-3 p-5`}>
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <h2 className={`${heading} text-xl`}>{t('plan.title')}</h2>
-        <span className="text-xs text-muted">
+        <span className="text-xs whitespace-nowrap text-muted">
           {plan.done ? t('plan.allDone') : t('plan.minutes', { count: minutesLeft(plan.items) })}
         </span>
       </div>

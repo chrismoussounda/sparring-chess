@@ -1580,8 +1580,8 @@
     "start": "Entraîne-toi aujourd’hui pour lancer une série.",
     "best_one": "Record : {{count}} jour",
     "best_other": "Record : {{count}} jours",
-    "freezeLeft": "le joker de la semaine est encore là",
-    "freezeUsed": "le joker de la semaine est utilisé",
+    "freezeLeft": "tu peux sauter un jour cette semaine",
+    "freezeUsed": "un autre jour sauté avant lundi la remet à zéro",
     "rule": "Série",
     "ruleChoices": {
       "any": "Tout entraînement",
