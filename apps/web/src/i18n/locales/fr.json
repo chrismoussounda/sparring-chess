@@ -629,7 +629,7 @@
     "analysedOnly_other": "D’après {{count}} parties analysées sur {{total}}.",
     "tiles": {
       "results": "Gagnées / nulles / perdues",
-      "accuracy": "Précision",
+      "accuracy": "Précision, toutes parties",
       "mistakes": "Erreurs par partie",
       "blunders": "Gaffes par partie"
     },

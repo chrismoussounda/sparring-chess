@@ -625,7 +625,7 @@
     "analysedOnly_other": "From {{count}} analysed games out of {{total}}.",
     "tiles": {
       "results": "Won / drawn / lost",
-      "accuracy": "Accuracy",
+      "accuracy": "Accuracy, all games",
       "mistakes": "Mistakes per game",
       "blunders": "Blunders per game"
     },
