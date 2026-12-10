@@ -35,11 +35,14 @@ export function stepLink(item: PlanItemView, due: RepertoireDue | null) {
     case 'game':
       return linkOptions({
         to: '/play',
-        search: item.revenge
-          ? { revenge: 'auto' }
-          : item.adaptive
-            ? { adaptive: 'on' }
-            : { opportunity: 'on' },
+        search: {
+          plan: 'on',
+          ...(item.revenge
+            ? { revenge: 'auto' }
+            : item.adaptive
+              ? { adaptive: 'on' }
+              : { opportunity: 'on' }),
+        },
       });
     case 'review':
       return linkOptions({

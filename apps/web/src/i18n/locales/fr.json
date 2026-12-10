@@ -105,6 +105,12 @@
     "noMoves": "Aucun coup pour l’instant.",
     "evaluation": "Barre d’évaluation",
     "options": "Options de la partie",
+    "planGame": {
+      "title": "Ta partie du jour",
+      "adaptive": "Un robot qui évolue avec toi",
+      "playNow": "Jouer maintenant",
+      "or": "Ou change les réglages ci-dessous."
+    },
     "bar": {
       "flip": "Retourner",
       "draw": "Nulle",

@@ -36,6 +36,7 @@ import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
 import { MoveStrip } from '../components/MoveStrip.js';
 import { NewGameDialog } from '../components/NewGameDialog.js';
+import { PlanGameCard } from '../play/PlanGameCard.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { PlayerBar } from '../components/PlayerBar.js';
@@ -133,6 +134,7 @@ export function PlayPage() {
     imitate: imitateLink,
     opportunity: opportunityLink,
     adaptive: adaptiveLink,
+    plan: planLink,
   } = useSearch({ from: '/play' });
   const fromFen = linkFen && isValidFen(linkFen) ? linkFen : undefined;
   const fromLink = !!(
@@ -280,6 +282,14 @@ export function PlayPage() {
               <>
                 {state.connection !== 'open' && state.unreachable && (
                   <p className={localNote}>{t('game.local.dialog')}</p>
+                )}
+                {planLink && (
+                  <PlanGameCard
+                    settings={settings}
+                    revenge={!!revengeLink}
+                    busy={state.starting}
+                    onPlay={() => start(settings)}
+                  />
                 )}
                 <NewGameDialog
                   inline

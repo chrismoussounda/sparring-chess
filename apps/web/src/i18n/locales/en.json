@@ -101,6 +101,12 @@
     "noMoves": "No moves yet.",
     "evaluation": "Evaluation bar",
     "options": "Game options",
+    "planGame": {
+      "title": "Today’s game",
+      "adaptive": "A bot that grows with you",
+      "playNow": "Play now",
+      "or": "Or change the settings below."
+    },
     "bar": {
       "flip": "Flip",
       "draw": "Draw",

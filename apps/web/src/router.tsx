@@ -55,6 +55,7 @@ const routeTree = rootRoute.addChildren([
       imitate?: string;
       opportunity?: 'on';
       adaptive?: 'on';
+      plan?: 'on';
     } => ({
       ...(typeof search.fen === 'string' && { fen: search.fen }),
       ...(typeof search.revenge === 'string' &&
@@ -65,6 +66,7 @@ const routeTree = rootRoute.addChildren([
         /^[0-9a-f-]{36}$/.test(search.imitate) && { imitate: search.imitate }),
       ...(search.opportunity === 'on' && { opportunity: 'on' as const }),
       ...(search.adaptive === 'on' && { adaptive: 'on' as const }),
+      ...(search.plan === 'on' && { plan: 'on' as const }),
     }),
   }),
   createRoute({
