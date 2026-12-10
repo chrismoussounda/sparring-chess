@@ -1,6 +1,7 @@
 {
   "tagline": "Train with a partner that thinks out loud.",
   "language": "Language",
+  "common": { "retry": "Try again" },
   "home": {
     "play": "Play",
     "board": "Free board",

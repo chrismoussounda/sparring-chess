@@ -8,6 +8,7 @@ import { Board } from '../components/board/Board.js';
 import { arrow } from '../components/board/shapes.js';
 import { CoachText } from '../components/CoachText.js';
 import { EmptyState } from '../components/EmptyState.js';
+import { LoadError } from '../components/LoadError.js';
 import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { StatusChip } from '../components/StatusChip.js';
@@ -54,9 +55,7 @@ export function WeaknessPage() {
       {missing ? (
         <EmptyState text={t('weakness.unknown')} />
       ) : data.isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {t('weakness.loadFailed')}
-        </p>
+        <LoadError text={t('weakness.loadFailed')} onRetry={data.refetch} />
       ) : data.isPending ? (
         <Skeleton label={t('player.loading')} />
       ) : (

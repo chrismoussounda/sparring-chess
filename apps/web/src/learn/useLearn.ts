@@ -28,6 +28,7 @@ export function useLearn() {
     view,
     // A failed background reload keeps the cached path, and the lesson running on it.
     failed: query.isError && !view,
+    retry: () => void query.refetch(),
     selected: chosen ?? (view ? focusUnit(view) : null),
     select: setChosen,
   };

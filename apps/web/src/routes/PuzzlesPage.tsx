@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Select } from '../components/controls/Select.js';
 import { BoardScreen } from '../components/BoardLayout.js';
 import { EmptyState, NeedsPlayer } from '../components/EmptyState.js';
+import { LoadError } from '../components/LoadError.js';
 import { BoardSkeleton } from '../components/Skeleton.js';
 import { button } from '../components/ui.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -121,7 +122,7 @@ export function PuzzlesPage() {
           ) : puzzle.isPending ? (
             <BoardSkeleton label={t('player.loading')} />
           ) : puzzle.isError ? (
-            <p role="alert">{t('puzzles.loadFailed')}</p>
+            <LoadError text={t('puzzles.loadFailed')} onRetry={puzzle.refetch} />
           ) : (
             <EmptyState text={t(focus || theme ? 'puzzles.noneFocus' : 'puzzles.none')}>
               <Link to="/u/$handle" params={{ handle: device.username }} className={button}>

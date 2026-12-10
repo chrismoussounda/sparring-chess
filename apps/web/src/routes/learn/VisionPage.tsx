@@ -2,13 +2,14 @@ import { VISION_GAMES } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../../components/PageHeader.js';
+import { LoadError } from '../../components/LoadError.js';
 import { button, card, heading, primaryButton } from '../../components/ui.js';
 import { visionTitle } from '../../vision/messages.js';
 import { useVision } from '../../vision/useVision.js';
 
 export function VisionPage() {
   const { t } = useTranslation();
-  const { handle, view, failed } = useVision();
+  const { handle, view, failed, retry } = useVision();
   const best = (game: string) => view?.games.find((g) => g.game === game)?.best ?? null;
 
   return (
@@ -25,11 +26,7 @@ export function VisionPage() {
         </section>
       ) : (
         <>
-          {failed && (
-            <p role="alert" className="text-sm text-danger">
-              {t('vision.loadFailed')}
-            </p>
-          )}
+          {failed && <LoadError text={t('vision.loadFailed')} onRetry={retry} />}
           <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">
             {VISION_GAMES.map(({ id, seconds }) => {
               const score = best(id);

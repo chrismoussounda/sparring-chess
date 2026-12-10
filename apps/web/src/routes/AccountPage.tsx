@@ -6,12 +6,13 @@ import { AuthForms } from '../account/AuthForms.js';
 import { useAccount } from '../account/useAccount.js';
 import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { LoadError } from '../components/LoadError.js';
 import { eyebrow, heading } from '../components/ui.js';
 
 export function AccountPage() {
   const { t } = useTranslation();
   const search = useSearch({ from: '/account' });
-  const { account, failed } = useAccount();
+  const { account, failed, refresh } = useAccount();
   const notice = oauthNotice(search);
 
   return (
@@ -40,7 +41,7 @@ export function AccountPage() {
       ) : account === null ? (
         <AuthForms />
       ) : failed ? (
-        <p className="text-sm text-danger">{t('account.errors.failed')}</p>
+        <LoadError text={t('account.errors.failed')} onRetry={refresh} />
       ) : (
         <Skeleton label={t('account.loading')} />
       )}

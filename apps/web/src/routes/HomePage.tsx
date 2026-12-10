@@ -5,6 +5,7 @@ import { Logo } from '../components/Logo.js';
 import { useAccount } from '../account/useAccount.js';
 import { Bone, SkeletonCard } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { LoadError } from '../components/LoadError.js';
 import { NewPlayerForm } from '../components/NewPlayerForm.js';
 import { UsernameForm } from '../components/UsernameForm.js';
 import { changeLanguage } from '../i18n/index.js';
@@ -106,7 +107,7 @@ function Dashboard({ username }: { username: string }) {
   const { t, i18n } = useTranslation();
   const { confirm, dialog } = useConfirm();
   const { account } = useAccount();
-  const { plan, failed } = usePlan(true);
+  const { plan, failed, retry } = usePlan(true);
   const name = usePlayer(username).data?.displayName ?? username;
   const due = useDue();
   const now = new Date();
@@ -151,7 +152,7 @@ function Dashboard({ username }: { username: string }) {
               <PlanCard plan={plan} due={due} />
             </>
           ) : failed ? (
-            <p className="text-sm text-danger">{t('plan.failed')}</p>
+            <LoadError text={t('plan.failed')} onRetry={retry} />
           ) : (
             <>
               <Bone className="h-20 w-full rounded-2xl" />

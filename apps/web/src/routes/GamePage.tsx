@@ -24,6 +24,7 @@ import { PromotionDialog } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
 import { EvalGraph } from '../components/EvalGraph.js';
 import { LearnLink } from '../components/LearnLink.js';
+import { LoadError } from '../components/LoadError.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
 import { MovePanel } from '../components/MovePanel.js';
@@ -66,6 +67,7 @@ export function GamePage() {
       query.state.data && isAnalysing(query.state.data) ? POLL_MS : false,
   });
   const review = useMemo(() => (game.data ? reviewOf(game.data) : null), [game.data]);
+  const unknown = game.error instanceof ApiError && game.error.status === 404;
 
   if (game.data && review) return <GameReview game={game.data} review={review} />;
   return (
@@ -73,14 +75,12 @@ export function GamePage() {
       <PageHeader title={t('review.title')} />
       {game.isPending ? (
         <BoardSkeleton label={t('player.loading')} />
-      ) : (
+      ) : unknown || game.data ? (
         <p role="alert" className="text-muted">
-          {game.error instanceof ApiError && game.error.status === 404
-            ? t('review.unknown')
-            : game.data
-              ? t('review.unreadable')
-              : t('review.loadFailed')}
+          {unknown ? t('review.unknown') : t('review.unreadable')}
         </p>
+      ) : (
+        <LoadError text={t('review.loadFailed')} onRetry={game.refetch} />
       )}
     </main>
   );

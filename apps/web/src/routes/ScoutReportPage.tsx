@@ -11,6 +11,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { LoadError } from '../components/LoadError.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { ApiError } from '../players/api.js';
@@ -39,7 +40,7 @@ export function ScoutReportPage() {
       ) : missing ? (
         <p className="text-sm">{t('scout.unknown')}</p>
       ) : scout.isError ? (
-        <p role="alert">{t('scout.loadFailed')}</p>
+        <LoadError text={t('scout.loadFailed')} onRetry={scout.refetch} />
       ) : (
         <Skeleton label={t('player.loading')} />
       )}

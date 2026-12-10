@@ -8,6 +8,7 @@ import { BoardPanes, BoardScreen } from '../components/BoardLayout.js';
 import { NeedsPlayer } from '../components/EmptyState.js';
 import { BoardSkeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { LoadError } from '../components/LoadError.js';
 import { PuzzleTrainer } from '../components/PuzzleTrainer.js';
 import { button, card, primaryButton } from '../components/ui.js';
 import { reviewSide, reviewTarget, type ReviewTarget } from '../review/target.js';
@@ -90,9 +91,7 @@ export function ReviewPage() {
         <div className="flex grow flex-col items-center justify-center pb-[10vh]">
           <section className={`${card} w-full max-w-md p-6`} aria-live="polite">
             {review.failed ? (
-              <p role="alert" className="text-sm text-danger">
-                {t('reviewQueue.loadFailed')}
-              </p>
+              <LoadError text={t('reviewQueue.loadFailed')} onRetry={review.retry} />
             ) : (
               <>
                 <p className="text-sm">

@@ -22,6 +22,7 @@ import { BoardLayout } from '../components/BoardLayout.js';
 import { PromotionDialog } from '../components/board/PromotionDialog.js';
 import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { LoadError } from '../components/LoadError.js';
 import { StatusChip } from '../components/StatusChip.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
@@ -72,10 +73,12 @@ function EndgameList({
   view,
   failed,
   signedIn,
+  retry,
 }: {
   view: EndgamesView | null;
   failed: boolean;
   signedIn: boolean;
+  retry: () => void;
 }) {
   const { t } = useTranslation();
   const next = view && nextEndgame(view);
@@ -97,7 +100,7 @@ function EndgameList({
           </Link>
         )}
       </div>
-      {failed && <p className="text-sm text-danger">{t('endgames.failed')}</p>}
+      {failed && <LoadError text={t('endgames.failed')} onRetry={retry} />}
       {signedIn && !view && !failed && <Skeleton label={t('endgames.loading')} />}
       <div
         className={`flex flex-col gap-5 ${hasOwn ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6' : ''}`}

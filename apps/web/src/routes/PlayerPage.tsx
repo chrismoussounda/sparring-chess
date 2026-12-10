@@ -7,6 +7,7 @@ import { ChanceStats } from '../components/ChanceStats.js';
 import { ExportSection } from '../components/ExportSection.js';
 import { GameList } from '../components/GameList.js';
 import { LinkSites } from '../components/LinkSites.js';
+import { LoadError } from '../components/LoadError.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ProfileSection } from '../components/ProfileSection.js';
 import { RevengeSection } from '../components/RevengeSection.js';
@@ -50,7 +51,7 @@ export function PlayerPage() {
           <UsernameForm />
         </section>
       ) : player.error ? (
-        <p role="alert">{t('player.loadFailed')}</p>
+        <LoadError text={t('player.loadFailed')} onRetry={player.refetch} />
       ) : (
         <OverviewSkeleton label={t('player.loading')} />
       )}

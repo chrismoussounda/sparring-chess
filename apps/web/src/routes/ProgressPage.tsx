@@ -17,6 +17,7 @@ import { useDevice } from '../players/device.js';
 import { usePlayer } from '../players/usePlayer.js';
 import { ChartSkeleton, TilesSkeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { LoadError } from '../components/LoadError.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
 import { Select } from '../components/controls/Select.js';
 import { card, eyebrow, heading } from '../components/ui.js';
@@ -59,7 +60,7 @@ export function ProgressPage() {
       ) : progress.error instanceof ApiError && progress.error.status === 404 ? (
         <p role="alert">{t('player.unknown', { username })}</p>
       ) : progress.error ? (
-        <p role="alert">{t('progress.failed')}</p>
+        <LoadError text={t('progress.failed')} onRetry={progress.refetch} />
       ) : (
         <div role="status" aria-label={t('progress.loading')} className="flex flex-col gap-4">
           <TilesSkeleton className="grid grid-cols-2 gap-3 sm:grid-cols-4 tall:grid-cols-2" />

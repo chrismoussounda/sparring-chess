@@ -14,6 +14,7 @@ import type { Key } from 'chessground/types';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BoardLayout, BoardScreen } from '../components/BoardLayout.js';
+import { LoadError } from '../components/LoadError.js';
 import { Board } from '../components/board/Board.js';
 import { button, card, eyebrow, heading, primaryButton } from '../components/ui.js';
 import { applyPlacement, fetchPlacement, savePlacement } from '../placement/api.js';
@@ -65,6 +66,7 @@ export function StartPage() {
         retake={!!view.data?.last}
         ready={!!view.data}
         failed={view.isError}
+        onRetry={view.refetch}
         onStart={(knowsMoves) => setSession(startSession(view.data!.questions, knowsMoves))}
       />
     );
@@ -90,12 +92,14 @@ function Intro({
   retake,
   ready,
   failed,
+  onRetry,
   onStart,
 }: {
   handle: string;
   retake: boolean;
   ready: boolean;
   failed: boolean;
+  onRetry: () => unknown;
   onStart: (knowsMoves: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -123,11 +127,7 @@ function Intro({
           <SkipLink handle={handle} />
         </div>
         <p className="text-sm text-muted">{t('placement.intro')}</p>
-        {failed && (
-          <p role="alert" className="text-sm text-danger">
-            {t('placement.loadFailed')}
-          </p>
-        )}
+        {failed && <LoadError text={t('placement.loadFailed')} onRetry={onRetry} />}
         <button
           type="button"
           className={primaryButton}

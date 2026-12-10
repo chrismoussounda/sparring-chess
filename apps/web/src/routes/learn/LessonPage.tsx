@@ -6,6 +6,7 @@ import { BAR_ICONS } from '../../components/barIcons.js';
 import { Board } from '../../components/board/Board.js';
 import { PromotionDialog } from '../../components/board/PromotionDialog.js';
 import { BoardLayout, BoardScreen } from '../../components/BoardLayout.js';
+import { LoadError } from '../../components/LoadError.js';
 import { button, card, eyebrow, heading, primaryButton } from '../../components/ui.js';
 import { lessonBoard } from '../../learn/board.js';
 import { stepMessage } from '../../learn/messages.js';
@@ -20,7 +21,7 @@ import { StepDots } from './StepDots.js';
 export function LessonPage() {
   const { t, i18n } = useTranslation();
   const { id } = useParams({ from: '/learn/$id' });
-  const { handle, view, failed } = useLearn();
+  const { handle, view, failed, retry } = useLearn();
   const lesson = lessonById(id);
   const status = view ? findLesson(view, id)?.lesson.status : undefined;
 
@@ -38,7 +39,11 @@ export function LessonPage() {
   if (notice || !lesson) {
     return (
       <BoardScreen title={lesson ? lesson.title[pickLanguage([i18n.language])] : t('learn.title')}>
-        <p className="text-sm text-muted">{notice}</p>
+        {notice && lesson && handle && failed ? (
+          <LoadError text={notice} onRetry={retry} />
+        ) : (
+          <p className="text-sm text-muted">{notice}</p>
+        )}
         <Link to={handle ? '/learn' : '/'} className={`${button} self-start`}>
           {handle ? t('learn.back') : t('learn.home')}
         </Link>
