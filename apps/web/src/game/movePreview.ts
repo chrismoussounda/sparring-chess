@@ -13,10 +13,17 @@ let shown: PreviewedMove | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
+function onOutside(e: PointerEvent) {
+  if (!(e.target as Element).closest('[data-move-preview]')) set(null);
+}
+
 function set(next: PreviewedMove | null) {
   clearTimeout(timer);
   if (shown === next) return;
   shown = next;
+  // Chessground swallows the touch that would blur the quoted move, and a previewed board is locked.
+  if (next) globalThis.document?.addEventListener('pointerdown', onOutside, true);
+  else globalThis.document?.removeEventListener('pointerdown', onOutside, true);
   for (const listener of listeners) listener();
 }
 
