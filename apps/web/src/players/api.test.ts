@@ -4,9 +4,11 @@ import {
   createPlayer,
   fetchExport,
   linkPlayer,
+  retryFailedAnalyses,
   setPlayerLevel,
   linkRefusal,
 } from './api.js';
+import { retryAnalysis } from '../games/api.js';
 import { setDevice } from './device.js';
 
 afterEach(() => {
@@ -67,6 +69,17 @@ describe('player writes', () => {
     expect(url).toBe('/api/players/ana.k7/link');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toEqual({ source: 'chesscom', username: 'ana_plays' });
+  });
+
+  it('puts failed analyses back in the queue', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ queued: 2 }));
+    vi.stubGlobal('fetch', fetch);
+    expect(await retryFailedAnalyses('ana.k7')).toEqual({ queued: 2 });
+    expect(await retryAnalysis('g1')).toEqual({ queued: 2 });
+    expect(fetch.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
+      ['/api/players/ana.k7/analyse', 'POST'],
+      ['/api/games/g1/analyse', 'POST'],
+    ]);
   });
 
   it('keeps the refusal body of a 409', async () => {

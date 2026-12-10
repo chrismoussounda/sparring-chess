@@ -24,6 +24,7 @@ import {
   syncPlayer,
 } from '../players/api.js';
 import { isBusy } from '../players/busy.js';
+import { useRetryFailed } from '../players/useRetryFailed.js';
 import { PLAYER_TABS } from '../players/tabs.js';
 
 const POLL_MS = 4000;
@@ -178,9 +179,7 @@ function Progress({ player }: { player: PlayerView }) {
             <div className="h-full rounded-full bg-accent" style={{ width: `${done}%` }} />
           </div>
         )}
-        {failed > 0 && (
-          <p className="text-sm text-muted">{t('player.failed', { count: failed })}</p>
-        )}
+        {failed > 0 && <FailedGames player={player} />}
         {importFailed && (
           <p role="alert" className="text-sm text-danger">
             {t('player.importFailed', { source: t(`sources.${importFailed.source}`) })}
@@ -246,5 +245,30 @@ function Progress({ player }: { player: PlayerView }) {
       </div>
       {uploading && <UploadSheet username={player.handle} onClose={() => setUploading(false)} />}
     </section>
+  );
+}
+
+function FailedGames({ player }: { player: PlayerView }) {
+  const { t } = useTranslation();
+  const retry = useRetryFailed(player.handle);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p className="text-sm text-muted">{t('player.failed', { count: player.games.failed })}</p>
+      {player.canEdit && (
+        <button
+          type="button"
+          className={button}
+          disabled={retry.isPending}
+          onClick={() => retry.mutate()}
+        >
+          {t('player.retryFailed')}
+        </button>
+      )}
+      {retry.isError && (
+        <p role="alert" className="w-full text-sm text-danger">
+          {t('player.retryError')}
+        </p>
+      )}
+    </div>
   );
 }

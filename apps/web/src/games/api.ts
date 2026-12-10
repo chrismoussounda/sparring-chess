@@ -55,3 +55,6 @@ export async function commentMove(
   if (!response.ok) throw new ApiError(response.status);
   return readCoachStream(response, onDelta, onStage);
 }
+
+export const retryAnalysis = async (id: string) =>
+  (await apiFetch<{ queued: number }>(`/games/${id}/analyse`, { method: 'POST' }))!;

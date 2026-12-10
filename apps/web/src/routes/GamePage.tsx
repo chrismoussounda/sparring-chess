@@ -33,6 +33,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { button, card, eyebrow, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
+import { useRetryAnalysis } from '../games/useRetryAnalysis.js';
 import { fetchGame, fetchMoveComments, summarizeGame } from '../games/api.js';
 import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
 import { explanationText } from '../games/explain.js';
@@ -330,9 +331,13 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
           )}
 
           {game.analysisStatus !== 'done' && (
-            <p aria-live="polite" className="rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink">
-              {game.analysisStatus === 'failed' ? t('review.failed') : t('review.analysing')}
-            </p>
+            <div
+              aria-live="polite"
+              className="flex flex-col items-start gap-2 rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink"
+            >
+              <p>{game.analysisStatus === 'failed' ? t('review.failed') : t('review.analysing')}</p>
+              {game.analysisStatus === 'failed' && game.canEdit && <RetryAnalysis id={game.id} />}
+            </div>
           )}
 
           {game.analysisStatus === 'done' && (
@@ -538,6 +543,28 @@ function KeyMoments({
         </p>
       )}
     </section>
+  );
+}
+
+function RetryAnalysis({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const retry = useRetryAnalysis(id);
+  return (
+    <>
+      <button
+        type="button"
+        className={button}
+        disabled={retry.isPending}
+        onClick={() => retry.mutate()}
+      >
+        {t('review.retry')}
+      </button>
+      {retry.isError && (
+        <p role="alert" className="text-danger">
+          {t('review.retryFailed')}
+        </p>
+      )}
+    </>
   );
 }
 
