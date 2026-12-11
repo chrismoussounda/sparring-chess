@@ -1809,6 +1809,8 @@
     "takeBack": "Reprendre le coup et continuer",
     "again": "Recommencer",
     "next": "Leçon suivante",
+    "nextOwn": "Suivante, tirée de tes parties",
+    "allDone": "Plus aucune finale n’attend pour l’instant.",
     "all": "Toutes les finales",
     "showAll": "Les voir toutes ({{count}})",
     "nextReviewToday": "Elle reviendra plus tard dans la journée.",

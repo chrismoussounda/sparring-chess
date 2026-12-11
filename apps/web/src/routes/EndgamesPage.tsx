@@ -489,6 +489,7 @@ function Trainer({
         </p>
       )}
       {recordFailed && <p className="text-sm text-danger">{t('endgames.saveFailed')}</p>}
+      {phase === 'done' && !next && <p className="text-sm">{t('endgames.allDone')}</p>}
       {method && (
         <Disclosure
           summary={t('endgames.method')}
@@ -528,7 +529,12 @@ function Trainer({
       )}
       {phase === 'done' && next && (
         <Link to="/endgames" search={next} className={`${primaryButton} text-center max-md:hidden`}>
-          {t('endgames.next')}
+          {t('own' in next ? 'endgames.nextOwn' : 'endgames.next')}
+        </Link>
+      )}
+      {phase === 'done' && !next && (
+        <Link to="/" className={`${button} text-center`}>
+          {t('common.home')}
         </Link>
       )}
       <Link to="/endgames" className={`${button} text-center max-md:hidden`}>

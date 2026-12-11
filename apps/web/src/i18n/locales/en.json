@@ -1805,6 +1805,8 @@
     "takeBack": "Take back and continue",
     "again": "Start again",
     "next": "Next lesson",
+    "nextOwn": "Next from your games",
+    "allDone": "Nothing else is waiting in the endgames for now.",
     "all": "All endgames",
     "showAll": "Show all {{count}}",
     "nextReviewToday": "It comes back later today.",
