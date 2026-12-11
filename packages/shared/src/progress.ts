@@ -75,8 +75,11 @@ export interface ProgressTrend {
   rating: number;
   /** Against the last rating from before the trend window; null when there is none. */
   change: number | null;
-  /** Mean accuracy of the series' games: the last {@link ACCURACY_WINDOW} analysed games, and the ones before. */
-  accuracy: { recent: number; before: number | null } | null;
+  /**
+   * Mean accuracy of the series' games: the last {@link ACCURACY_WINDOW} analysed games, and the ones before,
+   * with how many games each mean covers (fewer than the window while few games are analysed).
+   */
+  accuracy: { recent: number; games: number; before: number | null; beforeGames: number } | null;
 }
 
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
@@ -101,6 +104,11 @@ export function accuracyTrend(games: ProgressGame[]): ProgressTrend['accuracy'] 
   const recent = accuracies.slice(-ACCURACY_WINDOW);
   const earlier = accuracies.slice(-2 * ACCURACY_WINDOW, -ACCURACY_WINDOW);
   return recent.length
-    ? { recent: mean(recent), before: earlier.length ? mean(earlier) : null }
+    ? {
+        recent: mean(recent),
+        games: recent.length,
+        before: earlier.length ? mean(earlier) : null,
+        beforeGames: earlier.length,
+      }
     : null;
 }
