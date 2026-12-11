@@ -155,6 +155,9 @@ export function SessionSummary({
         <Link to="/u/$handle" params={{ handle: username }} className={`${button} text-center`}>
           {t('puzzles.backToGames')}
         </Link>
+        <Link to="/" className={`${button} text-center`}>
+          {t('common.home')}
+        </Link>
       </div>
       {rounds.length > 0 && (
         <ol className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-surface px-4 py-1 md:max-h-full md:self-start md:overflow-y-auto">
