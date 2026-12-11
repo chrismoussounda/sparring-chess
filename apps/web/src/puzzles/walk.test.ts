@@ -58,6 +58,11 @@ describe('walkEndText', () => {
     );
     expect(walkEndText(t, even, null)).toBe(en.puzzles.material.even);
   });
+
+  it('never calls a rise in chances a drop', () => {
+    expect(walkEndText(t, even, refutationOf({ cp: -100 }, 55))).toBe(en.puzzles.material.even);
+    expect(walkEndText(t, even, refutationOf({ cp: 0 }, 50))).toBe(en.puzzles.material.even);
+  });
 });
 
 describe('refutationOf', () => {

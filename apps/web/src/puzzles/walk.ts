@@ -64,7 +64,9 @@ export function walkEndText(t: TFunction, end: WalkEnd, refutation: Refutation |
       count: Math.abs(end.gain),
     });
   if (!refutation) return t('puzzles.material.even');
-  return refutation.before === null
-    ? t('puzzles.walk.chancesAfter', { after: refutation.after })
-    : t('puzzles.walk.chances', { before: refutation.before, after: refutation.after });
+  if (refutation.before === null)
+    return t('puzzles.walk.chancesAfter', { after: refutation.after });
+  // A shallow engine can rate the wrong move as good or better: only a real fall is called a drop.
+  if (refutation.after >= refutation.before) return t('puzzles.material.even');
+  return t('puzzles.walk.chances', { before: refutation.before, after: refutation.after });
 }
