@@ -1,7 +1,7 @@
 {
   "tagline": "Train with a partner that thinks out loud.",
   "language": "Language",
-  "common": { "retry": "Try again" },
+  "common": { "retry": "Try again", "home": "Back to home" },
   "home": {
     "sync": {
       "checking": "Looking for new games…",
@@ -1099,7 +1099,9 @@
       "hinted_one": "{{count}} move after a hint",
       "hinted_other": "{{count}} moves after a hint",
       "missed_one": "{{count}} move missed",
-      "missed_other": "{{count}} moves missed"
+      "missed_other": "{{count}} moves missed",
+      "allDone": "Nothing else is waiting in this repertoire for now.",
+      "other": "Train {{color}}"
     },
     "again": "Another session",
     "lineDone": "Line complete.",

@@ -25,6 +25,7 @@ import { usePlayerRating } from '../openings/rating.js';
 import { useStarterDrill } from '../openings/useStarters.js';
 import { IdeaCard } from '../openings/IdeaCard.js';
 import { ideaOnLine, lineText, walkLine } from '../openings/tree.js';
+import { useDue } from '../openings/useDue.js';
 import { useDevice } from '../players/device.js';
 import { playSound } from '../sound.js';
 import { useMoveSound } from '../hooks/useMoveSound.js';
@@ -136,6 +137,7 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
   const [, setTries] = useState(0);
   const [tally, setTally] = useState<Tally>({ clean: 0, hinted: 0, missed: 0 });
   const [saveFailed, setSaveFailed] = useState(false);
+  const [saved, setSaved] = useState(0);
   const askedAt = useRef(0);
   const starter = useStarterDrill(color);
 
@@ -176,7 +178,10 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
       result,
       timeMs: Math.min(Date.now() - askedAt.current, 3_600_000),
     })
-      .then(starter.onAnswer)
+      .then((answer) => {
+        starter.onAnswer(answer);
+        setSaved((n) => n + 1);
+      })
       .catch(() => setSaveFailed(true));
   };
 
@@ -243,12 +248,7 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
             {t('drill.saveFailed')}
           </p>
         )}
-        <div className="grid gap-2 sm:flex">
-          <button type="button" className={primaryButton} onClick={onAgain}>
-            {t('drill.again')}
-          </button>
-          <BackLink color={color} />
-        </div>
+        <DrillNext color={color} mode={mode} saved={saved} onAgain={onAgain} />
       </main>
     );
   }
@@ -372,5 +372,67 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
         <BackLink color={color} />
       </div>
     </BoardLayout>
+  );
+}
+
+/** What is still waiting after a session: this repertoire's other mode, the other colour, home. */
+function DrillNext(props: {
+  color: RepertoireColor;
+  mode: DrillMode;
+  saved: number;
+  onAgain: () => void;
+}) {
+  const { t } = useTranslation();
+  // Fetched again as late answers land, so the counts include the whole session.
+  const due = useDue(props.saved);
+  const mine = due?.[props.color];
+  const waiting = (mode: DrillMode) => (mode === 'review' ? mine?.due : mine?.new) ?? 0;
+  const otherMode: DrillMode = props.mode === 'review' ? 'learn' : 'review';
+  const otherColor: RepertoireColor = props.color === 'white' ? 'black' : 'white';
+  const theirs = due?.[otherColor];
+  const countLabel = (mode: DrillMode) =>
+    t(mode === 'review' ? 'drill.reviewCount' : 'drill.learnCount', { count: waiting(mode) });
+  const link = `${button} text-center`;
+  return (
+    <>
+      {mine && waiting('review') + waiting('learn') === 0 && (
+        <p className={`${card} text-sm`}>{t('drill.summary.allDone')}</p>
+      )}
+      <div className="grid gap-2 sm:flex sm:flex-wrap">
+        {!mine ? (
+          <button type="button" className={primaryButton} onClick={props.onAgain}>
+            {t('drill.again')}
+          </button>
+        ) : (
+          waiting(props.mode) > 0 && (
+            <button type="button" className={primaryButton} onClick={props.onAgain}>
+              {countLabel(props.mode)}
+            </button>
+          )
+        )}
+        {waiting(otherMode) > 0 && (
+          <Link
+            to="/openings/drill"
+            search={{ color: props.color, mode: otherMode }}
+            className={waiting(props.mode) > 0 ? link : `${primaryButton} text-center`}
+          >
+            {countLabel(otherMode)}
+          </Link>
+        )}
+        {theirs && theirs.due + theirs.new > 0 && (
+          <Link
+            to="/openings/drill"
+            search={{ color: otherColor, mode: theirs.due > 0 ? 'review' : 'learn' }}
+            className={link}
+          >
+            {t('drill.summary.other', { color: t(`repertoire.colors.${otherColor}`) })}
+          </Link>
+        )}
+        <BackLink color={props.color} />
+        <Link to="/" className={link}>
+          {t('common.home')}
+        </Link>
+      </div>
+    </>
   );
 }

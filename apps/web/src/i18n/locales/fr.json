@@ -1,7 +1,7 @@
 {
   "tagline": "Un partenaire qui pense à voix haute.",
   "language": "Langue",
-  "common": { "retry": "Réessayer" },
+  "common": { "retry": "Réessayer", "home": "Retour à l’accueil" },
   "home": {
     "sync": {
       "checking": "Recherche de nouvelles parties…",
@@ -1103,7 +1103,9 @@
       "hinted_one": "{{count}} coup trouvé avec un indice",
       "hinted_other": "{{count}} coups trouvés avec un indice",
       "missed_one": "{{count}} coup raté",
-      "missed_other": "{{count}} coups ratés"
+      "missed_other": "{{count}} coups ratés",
+      "allDone": "Plus rien n’attend dans ce répertoire pour l’instant.",
+      "other": "S’entraîner avec les {{color}}"
     },
     "again": "Une autre séance",
     "lineDone": "Ligne terminée.",
