@@ -37,6 +37,7 @@ import { MoveNavigation } from '../components/MoveNavigation.js';
 import { MoveStrip } from '../components/MoveStrip.js';
 import { NewGameDialog } from '../components/NewGameDialog.js';
 import { PlanGameCard } from '../play/PlanGameCard.js';
+import { PlanGameOver } from '../play/PlanGameOver.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { PlayerBar } from '../components/PlayerBar.js';
@@ -680,6 +681,9 @@ export function PlayPage() {
             )}
             {storedId && <ThreeThingsCard gameId={storedId} />}
             {over && <GameSummary state={summary} result={gameOverText(t, over, color)} />}
+            {over && device && !state.local && (
+              <PlanGameOver plies={state.moves.length - game.setupPlies} />
+            )}
             {over && <OpenOnBoard fen={derived.fen} side={color} className="self-start" />}
             {over && game.opportunity !== 'off' && (
               <ChanceTracker

@@ -111,7 +111,9 @@
       "title": "Today’s game",
       "adaptive": "A bot that grows with you",
       "playNow": "Play now",
-      "or": "Or change the settings below."
+      "or": "Or change the settings below.",
+      "tooShort": "This game was too short to count for today’s plan: a game needs at least {{moves}} moves.",
+      "backToPlan": "Back to today’s plan"
     },
     "bar": {
       "flip": "Flip",

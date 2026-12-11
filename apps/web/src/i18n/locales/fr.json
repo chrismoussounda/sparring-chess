@@ -115,7 +115,9 @@
       "title": "Ta partie du jour",
       "adaptive": "Un robot qui évolue avec toi",
       "playNow": "Jouer maintenant",
-      "or": "Ou change les réglages ci-dessous."
+      "or": "Ou change les réglages ci-dessous.",
+      "tooShort": "Cette partie était trop courte pour compter dans le programme du jour : il faut au moins {{moves}} coups.",
+      "backToPlan": "Retour au programme du jour"
     },
     "bar": {
       "flip": "Retourner",
