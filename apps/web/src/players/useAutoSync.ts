@@ -34,14 +34,17 @@ const waiting = (handle: string) => Date.now() < (runs.get(handle)?.until ?? 0);
 export function useAutoSync(handle: string) {
   useSyncExternalStore(subscribe, () => version);
   const checking = waiting(handle);
-  const player = useQuery({
+  const query = useQuery({
     queryKey: ['player', handle],
     queryFn: () => fetchPlayer(handle),
     refetchInterval: checking ? POLL_MS : false,
-  }).data;
+  });
+  const player = query.data;
+  // A stale cached player can hold an old sync time: the refetch would replace it and end the wait early.
+  const fresh = query.isFetchedAfterMount || !query.isStale;
 
   useEffect(() => {
-    if (runs.has(handle) || !player || !shouldAutoSync(player, new Date())) return;
+    if (runs.has(handle) || !fresh || !player || !shouldAutoSync(player, new Date())) return;
     const run = { before: player.lastSyncAt, until: Date.now() + GIVE_UP_MS };
     runs.set(handle, run);
     notify();
@@ -49,7 +52,7 @@ export function useAutoSync(handle: string) {
       run.until = 0;
       notify();
     });
-  }, [handle, player]);
+  }, [fresh, handle, player]);
 
   useEffect(() => {
     const run = runs.get(handle);
