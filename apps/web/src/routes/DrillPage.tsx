@@ -238,6 +238,11 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
             </li>
           )}
         </ul>
+        {saveFailed && (
+          <p role="alert" className="text-sm text-danger">
+            {t('drill.saveFailed')}
+          </p>
+        )}
         <div className="grid gap-2 sm:flex">
           <button type="button" className={primaryButton} onClick={onAgain}>
             {t('drill.again')}
