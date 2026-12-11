@@ -2321,6 +2321,7 @@
     "loadFailed": "Your review could not be loaded. Check your connection and try again.",
     "noPlayer": "Create your player on the home page first: the positions to review come from your lessons, games and drills.",
     "progress": "{{current}} of {{total}}",
+    "progressRound": "{{current}} of {{total}} in this round",
     "source": {
       "lesson": "Lesson",
       "mistake": "Your mistake",
@@ -2340,7 +2341,10 @@
     "skip": "Skip",
     "empty": "Nothing to review right now. Come back later, or carry on with the lessons.",
     "done": "You went through every position due for now.",
+    "doneMore_one": "This round is done. {{count}} more position is still due.",
+    "doneMore_other": "This round is done. {{count}} more positions are still due.",
     "again": "Check for more",
+    "nextRound": "Next round",
     "learn": "Go to the lessons"
   },
   "vision": {

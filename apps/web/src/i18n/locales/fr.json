@@ -2325,6 +2325,7 @@
     "loadFailed": "Impossible de charger tes révisions. Vérifie ta connexion et réessaie.",
     "noPlayer": "Crée d’abord ton joueur sur la page d’accueil : les positions à revoir viennent de tes leçons, de tes parties et de tes entraînements.",
     "progress": "{{current}} sur {{total}}",
+    "progressRound": "{{current}} sur {{total}} dans cette série",
     "source": {
       "lesson": "Leçon",
       "mistake": "Ton erreur",
@@ -2344,7 +2345,10 @@
     "skip": "Passer",
     "empty": "Rien à revoir pour l’instant. Reviens plus tard, ou continue les leçons.",
     "done": "Tu as revu toutes les positions prévues pour l’instant.",
+    "doneMore_one": "Cette série est finie. Il reste {{count}} position à revoir.",
+    "doneMore_other": "Cette série est finie. Il reste {{count}} positions à revoir.",
     "again": "Voir s’il en reste",
+    "nextRound": "Série suivante",
     "learn": "Aller aux leçons"
   },
   "vision": {
