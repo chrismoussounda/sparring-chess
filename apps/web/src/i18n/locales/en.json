@@ -2214,6 +2214,8 @@
     "done": "Here's your starting point",
     "known": "known",
     "toLearn": "to learn",
+    "notTested": "not tested",
+    "toPath": "Start your path",
     "engine": "Engine",
     "puzzles": "Puzzles",
     "coach": "Coach",

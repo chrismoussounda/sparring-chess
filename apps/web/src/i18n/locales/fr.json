@@ -2218,6 +2218,8 @@
     "done": "Voici ton point de départ",
     "known": "acquis",
     "toLearn": "à apprendre",
+    "notTested": "pas testé",
+    "toPath": "Commencer ton parcours",
     "engine": "Moteur",
     "puzzles": "Problèmes",
     "coach": "Coach",
