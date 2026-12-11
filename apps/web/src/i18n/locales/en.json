@@ -1157,12 +1157,14 @@
     "engineFailed": "The engine is not available in this browser.",
     "triedOver": "The game is over in this line.",
     "backToLine": "Back to the line",
+    "next": "Next trap",
     "bar": {
       "all": "Traps",
       "safe": "Safe move",
       "another": "Try a move",
       "again": "Again",
-      "line": "The line"
+      "line": "The line",
+      "next": "Next"
     }
   },
   "book": {

@@ -1161,12 +1161,14 @@
     "engineFailed": "Le moteur n’est pas disponible dans ce navigateur.",
     "triedOver": "La partie est terminée dans cette ligne.",
     "backToLine": "Revenir à la ligne",
+    "next": "Piège suivant",
     "bar": {
       "all": "Pièges",
       "safe": "Coup sûr",
       "another": "Essayer",
       "again": "Rejouer",
-      "line": "La ligne"
+      "line": "La ligne",
+      "next": "Suivant"
     }
   },
   "book": {
