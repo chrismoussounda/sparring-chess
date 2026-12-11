@@ -1,4 +1,4 @@
-import { isVisionGame, type VisionGameId } from '@sparring/shared';
+import { isVisionGame, VISION_GAME_IDS, type VisionGameId } from '@sparring/shared';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { BarButton } from '../../components/ActionBar.js';
@@ -79,6 +79,8 @@ function VisionGame({ game }: { game: VisionGameId }) {
   const tone = run?.last?.right ? 'text-accent' : 'text-danger';
   const square = run?.round.kind === 'colour' ? run.round.square : null;
   const toGames = () => void navigate({ to: '/learn/vision' });
+  const next = VISION_GAME_IDS[(VISION_GAME_IDS.indexOf(game) + 1) % VISION_GAME_IDS.length]!;
+  const toNext = () => void navigate({ to: '/learn/vision/$game', params: { game: next } });
 
   const status = (
     <p className="shrink-0 text-sm font-semibold tabular-nums">
@@ -142,6 +144,7 @@ function VisionGame({ game }: { game: VisionGameId }) {
               onClick={play.start}
             />
           )}
+          {over && <BarButton icon={BAR_ICONS.next} label={t('vision.next')} onClick={toNext} />}
         </>
       }
     >
@@ -193,6 +196,11 @@ function VisionGame({ game }: { game: VisionGameId }) {
           {!playing && (
             <button type="button" className={primaryButton} onClick={play.start}>
               {over ? t('vision.again') : t('vision.start')}
+            </button>
+          )}
+          {over && (
+            <button type="button" className={button} onClick={toNext}>
+              {t('vision.next')}
             </button>
           )}
           <button type="button" className={button} onClick={toGames}>

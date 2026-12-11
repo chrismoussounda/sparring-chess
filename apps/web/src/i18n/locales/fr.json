@@ -2358,6 +2358,7 @@
     "notPlayed": "Pas encore joué",
     "start": "Commencer",
     "again": "Rejouer",
+    "next": "Jeu suivant",
     "score": "Score {{score}}",
     "timeLeft": "Encore {{seconds}} s",
     "over": "Temps écoulé !",

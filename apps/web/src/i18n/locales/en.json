@@ -2354,6 +2354,7 @@
     "notPlayed": "Not played yet",
     "start": "Start",
     "again": "Play again",
+    "next": "Next game",
     "score": "Score {{score}}",
     "timeLeft": "{{seconds}} s left",
     "over": "Time’s up!",
