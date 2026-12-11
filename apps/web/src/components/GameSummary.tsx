@@ -34,7 +34,8 @@ export function GameSummary({
     const timer = setTimeout(() => setSettled(spoken), SETTLE_MS);
     return () => clearTimeout(timer);
   }, [spoken]);
-  useSpeak(settled || null, { channel: 'summary' });
+  // Its own channel: the review's numbers land as the three things start, and must queue, not cut them.
+  useSpeak(settled || null, { channel: 'stats' });
 
   const partial = graded && graded.done < graded.total;
   const note = pending
