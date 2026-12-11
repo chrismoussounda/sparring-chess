@@ -16,10 +16,12 @@ export function useThreeThings(gameId: string | null) {
   const prefs = usePrefs();
   const lang = pickLanguage([i18n.language]);
   const tone = coachSettings(prefs, i18n.language).tone;
-  const [gaveUp, setGaveUp] = useState(false);
+  // Keyed on the game: the page stays mounted across games, so one long wait must not stop the next.
+  const [gaveUpOn, setGaveUpOn] = useState<string | null>(null);
+  const gaveUp = !!gameId && gaveUpOn === gameId;
   useEffect(() => {
     if (!gameId) return;
-    const timer = setTimeout(() => setGaveUp(true), THREE_MAX_WAIT_MS);
+    const timer = setTimeout(() => setGaveUpOn(gameId), THREE_MAX_WAIT_MS);
     return () => clearTimeout(timer);
   }, [gameId]);
   const query = useQuery({
