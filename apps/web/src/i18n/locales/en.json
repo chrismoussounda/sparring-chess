@@ -1642,7 +1642,7 @@
       "rating": "Now {{current}}, goal {{target}}",
       "clean-games": "{{current}} of {{target}} so far",
       "puzzles-week": "{{current}} of {{target}} this week",
-      "accuracy": "Now {{current}}% over your last games",
+      "accuracy": "Now {{current}}% over your last 10 games, all sites",
       "fix-mistakes": "{{current}} of {{target}} fixed",
       "games-played": "{{current}} of {{target}} played",
       "theme-puzzles": "{{current}} of {{target}} solved",
@@ -1710,7 +1710,7 @@
     "timeTroubleShare": "Of your mistakes, made with little time left",
     "noTimeTrouble": "Known once your games are analysed",
     "filter": "Time control",
-    "dashboardAccuracy": "Accuracy {{value}}% over your last 10 analysed games",
+    "dashboardAccuracy": "Accuracy {{value}}% over the last 10 of these games",
     "charts": {
       "rating": "Rating: {{series}}",
       "accuracy": "Accuracy per game",

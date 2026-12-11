@@ -1646,7 +1646,7 @@
       "rating": "Actuellement {{current}}, objectif {{target}}",
       "clean-games": "{{current}} sur {{target}} pour l’instant",
       "puzzles-week": "{{current}} sur {{target}} cette semaine",
-      "accuracy": "Actuellement {{current}} % sur tes dernières parties",
+      "accuracy": "Actuellement {{current}} % sur tes 10 dernières parties, tous sites confondus",
       "fix-mistakes": "{{current}} sur {{target}} corrigées",
       "games-played": "{{current}} sur {{target}} jouées",
       "theme-puzzles": "{{current}} sur {{target}} résolus",
@@ -1714,7 +1714,7 @@
     "timeTroubleShare": "De tes erreurs, avec peu de temps à la pendule",
     "noTimeTrouble": "Connu une fois tes parties analysées",
     "filter": "Cadence",
-    "dashboardAccuracy": "Précision de {{value}} % sur tes 10 dernières parties analysées",
+    "dashboardAccuracy": "Précision {{value}} % sur les 10 dernières de ces parties",
     "charts": {
       "rating": "Classement : {{series}}",
       "accuracy": "Précision par partie",
