@@ -151,8 +151,11 @@ function ProgressContent({ username, data }: { username: string; data: ProgressR
             !accuracy
               ? t('progress.noAccuracy')
               : accuracy.before !== null
-                ? t('progress.accuracyBefore', { value: num(accuracy.before, 1) })
-                : t('progress.accuracyRecent')
+                ? t('progress.accuracyBefore', {
+                    value: num(accuracy.before, 1),
+                    count: accuracy.beforeGames,
+                  })
+                : t('progress.accuracyRecent', { count: accuracy.games })
           }
         />
         <Tile
