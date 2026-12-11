@@ -35,4 +35,13 @@ describe('training session', () => {
     openStep('2026-12-10', puzzles);
     expect(useTrainingSession.getState().current).toBe('game');
   });
+
+  it('takes a skipped step back when it is opened from its row', () => {
+    useTrainingSession.getState().stop();
+    openStep('2026-12-10', endgames);
+    useTrainingSession.getState().skip('endgames');
+    openStep('2026-12-10', game);
+    openStep('2026-12-10', endgames);
+    expect(useTrainingSession.getState()).toMatchObject({ current: 'endgames', skipped: [] });
+  });
 });

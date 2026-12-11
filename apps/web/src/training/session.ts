@@ -22,7 +22,8 @@ export const useTrainingSession = create<TrainingSession>()(
     (set) => ({
       ...OFF,
       start: (day, step) => set({ day, current: step, skipped: [] }),
-      goTo: (step) => set({ current: step }),
+      // Opening a step the player skipped earlier takes it back into the session.
+      goTo: (step) => set((s) => ({ current: step, skipped: s.skipped.filter((k) => k !== step) })),
       skip: (step) => set((s) => ({ skipped: [...s.skipped, step] })),
       stop: () => set(OFF),
     }),
