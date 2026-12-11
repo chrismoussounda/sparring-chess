@@ -99,7 +99,8 @@ export function SessionSummary({
   const waits = waiting.review + waiting.unseen > 0;
   const more = waits || lichess;
   const headline = t('puzzles.session.headline', {
-    solved: totals.firstTry + totals.withHints,
+    // A puzzle missed first and solved when it came back is solved too.
+    solved: totals.firstTry + totals.withHints + totals.solvedLater,
     total: totals.puzzles,
   });
   const ideasText = toWork.length > 0 && t('puzzles.session.ideas', { ideas: toWork.join(', ') });
@@ -134,7 +135,7 @@ export function SessionSummary({
             <p className="text-sm text-muted">
               {t('puzzles.session.time', {
                 total: formatDuration(totals.timeMs),
-                each: formatDuration(totals.timeMs / Math.max(attempts.length, 1)),
+                each: formatDuration(totals.timeMs / Math.max(totals.puzzles, 1)),
               })}
             </p>
             {ideasText && <p className="text-sm">{ideasText}</p>}
