@@ -20,6 +20,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { answerDrill, fetchDrill } from '../openings/api.js';
+import { FixLines } from '../openings/FixLines.js';
 import { moveKey, stepAt } from '../openings/drill.js';
 import { usePlayerRating } from '../openings/rating.js';
 import { useStarterDrill } from '../openings/useStarters.js';
@@ -99,6 +100,7 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
     <Drill
       key={round}
       color={props.color}
+      username={props.username}
       session={loaded.session}
       header={header}
       title={title}
@@ -118,13 +120,14 @@ function BackLink({ color }: { color: RepertoireColor }) {
 
 interface DrillProps {
   color: RepertoireColor;
+  username: string;
   session: DrillSession;
   header: React.ReactNode;
   title: string;
   onAgain: () => void;
 }
 
-function Drill({ color, session, header, title, onAgain }: DrillProps) {
+function Drill({ color, username, session, header, title, onAgain }: DrillProps) {
   const { t } = useTranslation();
   const san = useSan();
   const { mode } = session;
@@ -150,6 +153,8 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
   const played = line ? line.moves.slice(0, ply).map((m) => m.uci) : [];
   const { chess, steps } = walkLine(played);
   const idea = mode === 'learn' ? ideaOnLine(played) : undefined;
+  const fixDone = mode === 'fixes' && step === 'end' ? line?.moves[ply - 1] : undefined;
+  const fixEnded = fixDone?.habit ? fixDone : undefined;
   useMoveSound(chess.fen());
 
   useEffect(() => {
@@ -158,6 +163,7 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
       askedAt.current = Date.now();
       return;
     }
+    if (fixEnded) return;
     const timer = setTimeout(
       () => {
         if (step === 'auto') setPly((p) => p + 1);
@@ -169,7 +175,7 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
       step === 'auto' ? AUTO_MS : NEXT_LINE_MS,
     );
     return () => clearTimeout(timer);
-  }, [line, step, ply]);
+  }, [line, step, ply, fixEnded]);
 
   const record = (result: DrillResult) => {
     if (!expected) return;
@@ -377,6 +383,21 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
           history={steps.map((s) => s.san)}
           color={color}
         />
+      )}
+      {fixEnded && (
+        <>
+          <FixLines color={color} position={fixEnded.position} username={username} />
+          <button
+            type="button"
+            className={primaryButton}
+            onClick={() => {
+              setLineIndex((i) => i + 1);
+              setPly(0);
+            }}
+          >
+            {t('drill.nextLine')}
+          </button>
+        </>
       )}
       {saveFailed && <p className="text-sm text-danger">{t('drill.saveFailed')}</p>}
       <div className="hidden flex-col md:flex">

@@ -7,6 +7,7 @@ import { StatusChip } from '../components/StatusChip.js';
 import { button, eyebrow, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { fetchFixes, fetchFromGames, rebuildFromGames } from './api.js';
+import { FixLines } from './FixLines.js';
 import { walkLine } from './tree.js';
 
 function useLineText() {
@@ -17,13 +18,24 @@ function useLineText() {
       .join(' ');
 }
 
-function FixItem({ fix, onOpen }: { fix: HabitFixView; onOpen: (line: string[]) => void }) {
+function FixItem({
+  color,
+  fix,
+  username,
+  onOpen,
+}: {
+  color: RepertoireColor;
+  fix: HabitFixView;
+  username: string;
+  onOpen: (line: string[]) => void;
+}) {
   const { t } = useTranslation();
   const san = useSan();
   const lineText = useLineText();
+  const [showLines, setShowLines] = useState(false);
   const { progress } = fix;
   return (
-    <li>
+    <li className="flex flex-col gap-1">
       <button
         type="button"
         className="flex w-full flex-col gap-0.5 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-soft"
@@ -46,6 +58,15 @@ function FixItem({ fix, onOpen }: { fix: HabitFixView; onOpen: (line: string[]) 
               })}
         </span>
       </button>
+      <button
+        type="button"
+        aria-expanded={showLines}
+        className="self-start rounded-lg px-2 py-1 text-xs font-semibold text-accent hover:bg-soft"
+        onClick={() => setShowLines((open) => !open)}
+      >
+        {showLines ? t('habits.lines.hide') : t('habits.lines.show', { fix: san(fix.fix.san) })}
+      </button>
+      {showLines && <FixLines color={color} position={fix.position} username={username} />}
     </li>
   );
 }
@@ -111,7 +132,13 @@ export function HabitsPanel({
         ) : (
           <ul className="flex flex-col">
             {list.map((fix) => (
-              <FixItem key={fix.position} fix={fix} onOpen={onOpen} />
+              <FixItem
+                key={fix.position}
+                color={color}
+                fix={fix}
+                username={username}
+                onOpen={onOpen}
+              />
             ))}
           </ul>
         ))}

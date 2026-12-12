@@ -1113,6 +1113,7 @@
     },
     "again": "Une autre séance",
     "lineDone": "Ligne terminée.",
+    "nextLine": "Ligne suivante",
     "watch": "Regarde les coups…",
     "learn": "Ici, ton répertoire joue {{move}} : joue-le.",
     "wrong": "Pas celui-ci : ton répertoire joue {{move}}. Joue-le pour continuer.",
@@ -1198,7 +1199,17 @@
     "rebuilt": "Fait : {{added}} coups ajoutés, {{replaced}} remplacés, {{fixes}} nouvelles habitudes à corriger.",
     "failed": "Impossible de lire tes parties. Réessaie.",
     "practise_one": "Travailler la correction · {{count}}",
-    "practise_other": "Travailler les corrections · {{count}}"
+    "practise_other": "Travailler les corrections · {{count}}",
+    "lines": {
+      "show": "Suites après {{fix}}",
+      "hide": "Masquer les suites",
+      "engine": "Meilleure suite du moteur",
+      "played_one": "Jouée dans {{count}} partie ({{share}} %)",
+      "played_other": "Jouée dans {{count}} parties ({{share}} %)",
+      "loading": "Le coach étudie les suites…",
+      "failed": "Impossible de charger les suites. Réessaie.",
+      "noText": "Pas d’explication pour l’instant."
+    }
   },
   "book": {
     "title": "Préparation de l’ouverture",
