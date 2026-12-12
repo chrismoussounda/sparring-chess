@@ -45,6 +45,7 @@ import { argon2Passwords } from './auth/passwords.js';
 import { SESSION_TTL_MS } from './auth/sessions.js';
 import { redisSessionEpochs, redisSessionStore } from './auth/store.js';
 import { loadConfig } from './config.js';
+import { cachedLines } from './coach/cachedLines.js';
 import { fallbackStore } from './coach/store.js';
 import { startEndgameScans } from './endgames/queue.js';
 import { LichessExplorer } from './explorer/lichess.js';
@@ -210,6 +211,14 @@ const app = await buildApp(
       players,
       explorer: lichessExplorer,
       positions: positionIndex(db),
+      coach: pool && {
+        service: coach,
+        engine: cachedLines(
+          poolLines(pool, config.COACH_ANALYSIS_DEPTH),
+          cacheStore,
+          `d${config.COACH_ANALYSIS_DEPTH}`,
+        ),
+      },
     },
     chances: {
       players,
