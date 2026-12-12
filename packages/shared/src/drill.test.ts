@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyFixes,
   cardStatus,
   drillCounts,
   drillGrade,
   drillSession,
+  fixSession,
   repertoireLines,
   replyShares,
   type CardMove,
+  type FixCard,
 } from './drill.js';
 import type { ExplorerPosition } from './explorer.js';
 import { lineMoves, type RepertoireMove } from './repertoire.js';
@@ -112,5 +115,28 @@ describe('drill', () => {
     expect(learn.lines).toEqual([]);
     const fresh = drillSession('learn', tree([['e2e4', 'e7e5', 'g1f3']]), share, now);
     expect(fresh.lines.map((line) => sans(line.moves))).toEqual(['e4 e5 Nf3']);
+  });
+
+  it('drills a fix in place of the habit and ends the line there', () => {
+    const moves = tree([['e2e4', 'e7e5', 'f1e2', 'g8f6', 'd2d3']]);
+    const habitAt = moves.find((m) => m.san === 'Be2')!;
+    const fix: FixCard = {
+      position: habitAt.position,
+      line: ['e2e4', 'e7e5'],
+      habit: { uci: 'f1e2', san: 'Be2' },
+      fix: { uci: 'g1f3', san: 'Nf3' },
+      card: null,
+    };
+    const fixed = applyFixes(moves, [fix]);
+    expect(sans(fixed)).toBe('e4 e5 Nf3');
+    expect(fixed.find((m) => m.san === 'Nf3')).toMatchObject({ own: true, habit: fix.habit });
+    expect(drillCounts(fixed, now)).toEqual({ due: 0, new: 2, total: 2 });
+    const session = drillSession('learn', fixed, () => 1, now);
+    expect(session.lines.map((l) => sans(l.moves))).toEqual(['e4 e5 Nf3']);
+
+    const lines = fixSession('white', [fix, { ...fix, position: 'p2', card: later }], now).lines;
+    expect(lines.map((l) => sans(l.moves))).toEqual(['e4 e5 Nf3']);
+    expect(lines[0]!.moves.map((m) => m.status)).toEqual([null, null, 'new']);
+    expect(lines[0]!.moves[2]).toMatchObject({ position: fix.position, habit: fix.habit });
   });
 });

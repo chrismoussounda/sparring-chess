@@ -350,6 +350,28 @@ describe('repertoire routes', () => {
     ]);
     const white = await app.inject({ url: '/repertoire/white/fixes', headers: auth });
     expect(white.json()).toEqual({ fixes: [] });
+
+    const sans = (line: { moves: { san: string }[] }) => line.moves.map((m) => m.san).join(' ');
+    const learn = await app.inject({ url: '/repertoire/black/drill?mode=learn', headers: auth });
+    const learnLines = learn.json().lines.map(sans);
+    expect(learnLines.some((l: string) => l.endsWith('Bc4 Bc5'))).toBe(true);
+    expect(learnLines.some((l: string) => l.includes('h6'))).toBe(false);
+
+    const drill = await app.inject({ url: '/repertoire/black/drill?mode=fixes', headers: auth });
+    expect(drill.json().lines.map(sans)).toEqual(['e4 e5 Nf3 Nc6 Bc4 Bc5']);
+    const fixMove = drill.json().lines[0].moves.at(-1);
+    expect(fixMove).toMatchObject({ status: 'new', habit: { san: 'h6' } });
+    const answer = await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/drill',
+      headers: auth,
+      payload: { position: fixMove.position, uci: 'f8c5', result: 'clean', timeMs: 900 },
+    });
+    expect(answer.json().grown).toBeNull();
+    const after = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(after.json().fixes[0].drill).toBe('later');
+    const again = await app.inject({ url: '/repertoire/black/drill?mode=fixes', headers: auth });
+    expect(again.json().lines).toEqual([]);
   });
 
   it('loads a starter up to the given plies, once', async () => {

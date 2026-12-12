@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import type { CardStatus } from './drill.js';
 import { parseUci, positionKey } from './chess/game.js';
 import { positionAfter, type RepertoireColor, type RepertoireMove } from './repertoire.js';
 
@@ -297,6 +298,7 @@ export interface HabitFixView extends HabitFix {
   /** When the fix was saved: only games played after it count. */
   since: string;
   progress: FixProgress;
+  drill: CardStatus;
 }
 
 /** GET /repertoire/:color/fixes */

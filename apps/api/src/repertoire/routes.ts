@@ -1,7 +1,10 @@
 import type { PlayerRepo, PositionIndex, RepertoireRepo } from '@sparring/db';
 import {
   FROM_GAMES,
+  applyFixes,
+  cardStatus,
   fixProgress,
+  fixSession,
   habitFixes,
   rebuildChanges,
   rebuildPreview,
@@ -37,6 +40,7 @@ import {
   unreachableMoves,
   type BookView,
   type CardMove,
+  type FixCard,
   type GameBookView,
   type DrillAnswerResponse,
   type ExplorerPosition,
@@ -154,6 +158,18 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       card: (move.card as SrsCard | null) ?? null,
     }));
 
+  const fixCards = async (playerId: string, color: RepertoireColor): Promise<FixCard[]> =>
+    (await repo.fixes(playerId, color)).map((fix) => ({
+      position: fix.position,
+      line: fix.line,
+      habit: fix.habit,
+      fix: fix.fix,
+      card: (fix.card as SrsCard | null) ?? null,
+    }));
+
+  const drillMoves = async (playerId: string, color: RepertoireColor) =>
+    applyFixes(await cardMoves(playerId, color), await fixCards(playerId, color));
+
   const view = async (playerId: string, color: RepertoireColor): Promise<RepertoireView> => ({
     color,
     moves: await repo.moves(playerId, color),
@@ -204,8 +220,8 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
     const now = new Date();
     const due: RepertoireDue = {
-      white: drillCounts(await cardMoves(playerId, 'white'), now),
-      black: drillCounts(await cardMoves(playerId, 'black'), now),
+      white: drillCounts(await drillMoves(playerId, 'white'), now),
+      black: drillCounts(await drillMoves(playerId, 'black'), now),
     };
     return due;
   });
@@ -259,14 +275,18 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     if (!who) return;
     const query = drillQuerySchema.safeParse(request.query);
     if (!query.success) return reply.code(400).send({ error: 'invalid query' });
-    const moves = await cardMoves(who.playerId, who.color);
+    const { mode, rating } = query.data;
+    if (mode === 'fixes') {
+      return fixSession(who.color, await fixCards(who.playerId, who.color), new Date());
+    }
+    const moves = await drillMoves(who.playerId, who.color);
     const stats = new Map<string, ExplorerPosition>();
     const { explorer } = deps;
     if (explorer) {
       const deadline = Date.now() + (deps.drillLookupMs ?? DRILL_LOOKUP_MS);
       for (const position of branchingPositions(moves).slice(0, MAX_DRILL_LOOKUPS)) {
         const lookup = explorer
-          .position({ db: 'lichess', fen: `${position} 0 1`, rating: query.data.rating })
+          .position({ db: 'lichess', fen: `${position} 0 1`, rating })
           .catch(() => null);
         const found = await within(lookup, deadline - Date.now());
         if (found) stats.set(position, found);
@@ -274,7 +294,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       }
     }
     return drillSession(
-      query.data.mode,
+      mode,
       moves,
       replyShares(moves, (position) => stats.get(position)),
       new Date(),
@@ -287,11 +307,16 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     const body = drillAnswerSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid answer' });
     const { position, uci, result, timeMs } = body.data;
-    const move = (await cardMoves(who.playerId, who.color)).find(
+    const move = (await drillMoves(who.playerId, who.color)).find(
       (m) => m.own && m.position === position && m.uci === uci,
     );
     if (!move) return reply.code(404).send({ error: 'unknown move' });
     const card = reviewCard(move.card, drillGrade(result), new Date());
+    if (move.habit) {
+      await repo.reviewFix(who.playerId, who.color, position, card);
+      const answer: DrillAnswerResponse = { card, grown: null };
+      return answer;
+    }
     await repo.review(who.playerId, who.color, {
       position,
       uci,
@@ -409,11 +434,13 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     if (!who) return;
     const saved = await repo.fixes(who.playerId, who.color);
     const games = saved.length > 0 ? await gamesOf(who.playerId, who.color) : [];
+    const now = new Date();
     const view: FixesView = {
-      fixes: saved.map(({ card: _card, createdAt, ...fix }) => ({
+      fixes: saved.map(({ card, createdAt, ...fix }) => ({
         ...fix,
         since: createdAt.toISOString(),
         progress: fixProgress(fix, createdAt, games),
+        drill: cardStatus((card as SrsCard | null) ?? null, now),
       })),
     };
     return view;

@@ -2,8 +2,10 @@ import { z } from 'zod';
 import { positionKey } from './chess/game.js';
 import { gamesIn, type ExplorerPosition } from './explorer.js';
 import {
+  lineMoves,
   MAX_REPERTOIRE_PLIES,
   positionAfter,
+  unreachableMoves,
   type RepertoireColor,
   type RepertoireMove,
 } from './repertoire.js';
@@ -12,18 +14,29 @@ import type { SrsCard, SrsGrade } from './srs.js';
 const START = positionKey('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
 const MAX_LINES = 2000;
 
-export const DRILL_MODES = ['review', 'learn'] as const;
+export const DRILL_MODES = ['review', 'learn', 'fixes'] as const;
 export type DrillMode = (typeof DRILL_MODES)[number];
 export type CardStatus = 'new' | 'due' | 'later';
 export type DrillResult = 'clean' | 'hinted' | 'missed';
 
 export interface CardMove extends RepertoireMove {
   card: SrsCard | null;
+  /** Set when the move is a fix: the move the player's games keep playing instead. */
+  habit?: { uci: string; san: string };
 }
 
 export interface DrillMove extends RepertoireMove {
-  /** Null on opponent moves, which have no card. */
+  /** Null on a move that is played for the player: an opponent move, or one before a fix. */
   status: CardStatus | null;
+  habit?: { uci: string; san: string };
+}
+
+export interface FixCard {
+  position: string;
+  line: string[];
+  habit: { uci: string; san: string };
+  fix: { uci: string; san: string };
+  card: SrsCard | null;
 }
 
 export interface DrillLine {
@@ -133,12 +146,59 @@ export function replyShares(
 
 const keyOf = (move: RepertoireMove) => `${move.position}|${move.uci}`;
 
+/** The repertoire with each fix in place of the move it corrects, without what followed that move. */
+export function applyFixes(moves: readonly CardMove[], fixes: readonly FixCard[]): CardMove[] {
+  const at = new Map(fixes.map((fix) => [fix.position, fix]));
+  const swapped = new Set<string>();
+  const result: CardMove[] = [];
+  for (const move of moves) {
+    const fix = move.own ? at.get(move.position) : undefined;
+    if (!fix) {
+      result.push(move);
+      continue;
+    }
+    if (swapped.has(fix.position)) continue;
+    swapped.add(fix.position);
+    result.push({
+      ...fix.fix,
+      position: fix.position,
+      own: true,
+      card: fix.card,
+      habit: fix.habit,
+    });
+  }
+  const cut = new Set(unreachableMoves(result).map(keyOf));
+  return result.filter((move) => !cut.has(keyOf(move)));
+}
+
+/** One line per fix not yet scheduled for later, from the start to the fix. */
+export function fixSession(
+  color: RepertoireColor,
+  fixes: readonly FixCard[],
+  now: Date,
+): DrillSession {
+  const lines: DrillLine[] = [];
+  for (const fix of fixes) {
+    const status = cardStatus(fix.card, now);
+    const before = lineMoves(color, fix.line);
+    if (status === 'later' || !before) continue;
+    lines.push({
+      moves: [
+        ...before.map((move) => ({ ...move, status: null })),
+        { ...fix.fix, position: fix.position, own: true, status, habit: fix.habit },
+      ],
+      weight: 1,
+    });
+  }
+  return { mode: 'fixes', lines };
+}
+
 /**
  * The lines to drill: the most played first, each one bringing cards the earlier ones did not,
  * cut after its last card to drill.
  */
 export function drillSession(
-  mode: DrillMode,
+  mode: Exclude<DrillMode, 'fixes'>,
   moves: readonly CardMove[],
   share: (move: RepertoireMove) => number,
   now: Date,
