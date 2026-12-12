@@ -9,6 +9,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { card, heading } from '../components/ui.js';
+import { LoadError } from '../components/LoadError.js';
 import { fetchBadges, fetchSkills } from './api.js';
 import { badgeName, skillName } from './badgeName.js';
 
@@ -96,9 +97,7 @@ export function SkillMap({ username }: { username: string }) {
       {skills.data && <Estimate estimate={skills.data.estimate} />}
       <p className="text-sm text-muted">{t('progress.skills.note')}</p>
       {skills.error ? (
-        <p role="alert" className="text-sm text-danger">
-          {t('progress.skills.failed')}
-        </p>
+        <LoadError text={t('progress.skills.failed')} onRetry={skills.refetch} />
       ) : (
         SKILL_GROUPS.map((group) => {
           const items = list.filter((s) => s.group === group);

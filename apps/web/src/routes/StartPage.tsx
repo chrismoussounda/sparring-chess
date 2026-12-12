@@ -14,6 +14,7 @@ import type { Key } from 'chessground/types';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BoardLayout, BoardScreen } from '../components/BoardLayout.js';
+import { LoadError } from '../components/LoadError.js';
 import { Board } from '../components/board/Board.js';
 import { button, card, eyebrow, heading, primaryButton } from '../components/ui.js';
 import { applyPlacement, fetchPlacement, savePlacement } from '../placement/api.js';
@@ -65,6 +66,7 @@ export function StartPage() {
         retake={!!view.data?.last}
         ready={!!view.data}
         failed={view.isError}
+        onRetry={view.refetch}
         onStart={(knowsMoves) => setSession(startSession(view.data!.questions, knowsMoves))}
       />
     );
@@ -90,12 +92,14 @@ function Intro({
   retake,
   ready,
   failed,
+  onRetry,
   onStart,
 }: {
   handle: string;
   retake: boolean;
   ready: boolean;
   failed: boolean;
+  onRetry: () => unknown;
   onStart: (knowsMoves: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -123,11 +127,7 @@ function Intro({
           <SkipLink handle={handle} />
         </div>
         <p className="text-sm text-muted">{t('placement.intro')}</p>
-        {failed && (
-          <p role="alert" className="text-sm text-danger">
-            {t('placement.loadFailed')}
-          </p>
-        )}
+        {failed && <LoadError text={t('placement.loadFailed')} onRetry={onRetry} />}
         <button
           type="button"
           className={primaryButton}
@@ -261,7 +261,7 @@ function Check({
     return (
       <BoardScreen title={t('placement.title')}>
         <div className="mx-auto flex w-full max-w-md flex-col overflow-y-auto">
-          <ResultCard handle={handle} result={result} />
+          <ResultCard result={result} />
         </div>
       </BoardScreen>
     );
@@ -339,7 +339,7 @@ function Check({
   );
 }
 
-function ResultCard({ handle, result }: { handle: string; result: PlacementResult }) {
+function ResultCard({ result }: { result: PlacementResult }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   return (
@@ -348,20 +348,24 @@ function ResultCard({ handle, result }: { handle: string; result: PlacementResul
         {t('placement.done')}
       </h2>
       <ul className="flex flex-col gap-1 text-sm">
-        {PLACEMENT_SKILLS.map((skill, i) => (
-          <li key={skill} className="flex items-center gap-2">
-            <span aria-hidden className={i < result.passed ? 'text-accent' : 'text-muted'}>
-              {i < result.passed ? '✓' : '○'}
-            </span>
-            <span className={i < result.passed ? 'text-ink' : 'text-muted'}>
-              {t(`placement.skills.${skill}`)}
-              <span className="sr-only">
-                {' '}
-                {t(i < result.passed ? 'placement.known' : 'placement.toLearn')}
+        {PLACEMENT_SKILLS.map((skill, i) => {
+          // The test stops at the first miss: the skills after it were never asked.
+          const state = i < result.passed ? 'known' : i === result.passed ? 'toLearn' : 'notTested';
+          return (
+            <li key={skill} className="flex items-center gap-2">
+              <span aria-hidden className={state === 'known' ? 'text-accent' : 'text-muted'}>
+                {state === 'known' ? '✓' : state === 'toLearn' ? '○' : '–'}
               </span>
-            </span>
-          </li>
-        ))}
+              <span className={state === 'known' ? 'text-ink' : 'text-muted'}>
+                {t(`placement.skills.${skill}`)}
+                <span className={state === 'notTested' ? 'text-xs' : 'sr-only'}>
+                  {' · '}
+                  {t(`placement.${state}`)}
+                </span>
+              </span>
+            </li>
+          );
+        })}
       </ul>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted">{t('placement.engine')}</dt>
@@ -377,10 +381,13 @@ function ResultCard({ handle, result }: { handle: string; result: PlacementResul
       <button
         type="button"
         className={primaryButton}
-        onClick={() => void navigate({ to: '/u/$handle', params: { handle } })}
+        onClick={() => void navigate({ to: '/learn' })}
       >
-        {t('placement.continue')}
+        {t('placement.toPath')}
       </button>
+      <Link to="/" className={`${button} text-center`}>
+        {t('common.home')}
+      </Link>
     </section>
   );
 }

@@ -1,7 +1,12 @@
 {
   "tagline": "Train with a partner that thinks out loud.",
   "language": "Language",
+  "common": { "retry": "Try again", "home": "Back to home" },
   "home": {
+    "sync": {
+      "checking": "Looking for new games…",
+      "checked": "New games checked {{when}}"
+    },
     "play": "Play",
     "board": "Free board",
     "myGames": "My games",
@@ -46,7 +51,10 @@
       "chesscom": "I play on chess.com",
       "new": "I’m new to chess"
     },
-    "learn": "Lessons"
+    "learn": "Lessons",
+    "drillBacklog_one": "{{count}} move is due; the plan takes up to {{max}} a day, so drill more here to catch up.",
+    "drillBacklog_other": "{{count}} moves are due; the plan takes up to {{max}} a day, so drill more here to catch up.",
+    "weakness": { "eyebrow": "Your main weakness", "train": "Train it", "all": "See all" }
   },
   "server": {
     "status": "Server: {{status}}",
@@ -99,6 +107,14 @@
     "noMoves": "No moves yet.",
     "evaluation": "Evaluation bar",
     "options": "Game options",
+    "planGame": {
+      "title": "Today’s game",
+      "adaptive": "A bot that grows with you",
+      "playNow": "Play now",
+      "or": "Or change the settings below.",
+      "tooShort": "This game was too short to count for today’s plan: a game needs at least {{moves}} moves.",
+      "backToPlan": "Back to today’s plan"
+    },
     "bar": {
       "flip": "Flip",
       "draw": "Draw",
@@ -110,7 +126,9 @@
     }
   },
   "board": {
-    "title": "Free play"
+    "title": "Free play",
+    "open": "Open on the free board",
+    "badPosition": "That position could not be set up, so the board starts from the beginning."
   },
   "newGame": {
     "title": "New game",
@@ -410,6 +428,12 @@
       "mistake_other": "{{count}} mistakes",
       "blunder_one": "{{count}} blunder",
       "blunder_other": "{{count}} blunders"
+    },
+    "summary": {
+      "live": "Quick live check. The full review is on its way.",
+      "livePartial": "Quick live check of {{done}} of {{total}} moves. The full review is on its way.",
+      "partial": "Only {{done}} of {{total}} moves were checked.",
+      "checking": "Checking your moves…"
     }
   },
   "onboarding": {
@@ -458,6 +482,8 @@
     "analysed": "{{analysed}} of {{total}} games analysed",
     "failed_one": "{{count}} game could not be analysed.",
     "failed_other": "{{count}} games could not be analysed.",
+    "retryFailed": "Analyse them again",
+    "retryError": "The games could not be put back in the queue. Try again.",
     "importFailed": "The last import from {{source}} failed.",
     "lastSync": "Last sync: {{date}}",
     "sync": "Sync now",
@@ -609,9 +635,11 @@
   },
   "profile": {
     "allWeaknesses": "Show all {{count}}",
+    "analysedOnly_one": "From {{count}} analysed game out of {{total}}.",
+    "analysedOnly_other": "From {{count}} analysed games out of {{total}}.",
     "tiles": {
       "results": "Won / drawn / lost",
-      "accuracy": "Accuracy",
+      "accuracy": "Accuracy, all games",
       "mistakes": "Mistakes per game",
       "blunders": "Blunders per game"
     },
@@ -785,6 +813,8 @@
     "unreadable": "The moves of this game could not be read.",
     "analysing": "Analysis in progress: grades and key moments appear when it is done.",
     "failed": "The analysis of this game failed.",
+    "retry": "Analyse it again",
+    "retryFailed": "The game could not be put back in the queue. Try again.",
     "moments": "Key moments",
     "graph": "Evaluation graph",
     "noMoments": "No mistakes in this game.",
@@ -877,6 +907,14 @@
       "down_one": "You end this line a pawn down.",
       "down_other": "You end this line {{count}} pawns down."
     },
+    "walk": {
+      "youMate": "The line ends in mate: you win.",
+      "mated": "The line ends in mate against you.",
+      "mateAgainst_one": "Your opponent mates next move.",
+      "mateAgainst_other": "Your opponent mates in {{count}} moves.",
+      "chances": "Material stays even, but your winning chances drop from {{before}}% to {{after}}%.",
+      "chancesAfter": "Material stays even, but the engine gives you only {{after}}% winning chances."
+    },
     "does": {
       "mate": "{{move}} mates.",
       "check": "{{move}} gives check.",
@@ -885,6 +923,7 @@
       "threatens": "{{move}} threatens to take {{pieces}}.",
       "savesMoved": "{{move}} takes {{piece}} out of danger.",
       "protects": "{{move}} protects {{piece}}, which your opponent threatened to take.",
+      "protectsTheirs": "{{move}} protects {{piece}}, which you threatened to take.",
       "and": "{{a}} and {{b}}"
     },
     "inGame": "In your game, {{move}} was a mistake. {{why}}",
@@ -1062,7 +1101,9 @@
       "hinted_one": "{{count}} move after a hint",
       "hinted_other": "{{count}} moves after a hint",
       "missed_one": "{{count}} move missed",
-      "missed_other": "{{count}} moves missed"
+      "missed_other": "{{count}} moves missed",
+      "allDone": "Nothing else is waiting in this repertoire for now.",
+      "other": "Train {{color}}"
     },
     "again": "Another session",
     "lineDone": "Line complete.",
@@ -1118,12 +1159,14 @@
     "engineFailed": "The engine is not available in this browser.",
     "triedOver": "The game is over in this line.",
     "backToLine": "Back to the line",
+    "next": "Next trap",
     "bar": {
       "all": "Traps",
       "safe": "Safe move",
       "another": "Try a move",
       "again": "Again",
-      "line": "The line"
+      "line": "The line",
+      "next": "Next"
     }
   },
   "book": {
@@ -1539,8 +1582,8 @@
     "start": "Train today to start a streak.",
     "best_one": "Best: {{count}} day",
     "best_other": "Best: {{count}} days",
-    "freezeLeft": "one missed day this week won't break it",
-    "freezeUsed": "this week's free missed day is used",
+    "freezeLeft": "you can skip one day this week",
+    "freezeUsed": "another day off before Monday ends it",
     "rule": "Streak",
     "ruleChoices": {
       "any": "Any training",
@@ -1605,7 +1648,7 @@
       "rating": "Now {{current}}, goal {{target}}",
       "clean-games": "{{current}} of {{target}} so far",
       "puzzles-week": "{{current}} of {{target}} this week",
-      "accuracy": "Now {{current}}% over your last games",
+      "accuracy": "Now {{current}}% over your last 10 games, all sites",
       "fix-mistakes": "{{current}} of {{target}} fixed",
       "games-played": "{{current}} of {{target}} played",
       "theme-puzzles": "{{current}} of {{target}} solved",
@@ -1649,6 +1692,9 @@
     "games": "All your games",
     "gameCount_one": "{{count}} game",
     "gameCount_other": "{{count}} games",
+    "analysedOnly_zero": "No game is analysed yet: accuracy and blunders appear once they are.",
+    "analysedOnly_one": "Accuracy and blunders come from the only analysed game.",
+    "analysedOnly_other": "Accuracy and blunders come from the {{count}} analysed games.",
     "loading": "Loading your progress…",
     "failed": "Your progress could not be loaded.",
     "empty": "Import or play games to follow your progress.",
@@ -1659,9 +1705,11 @@
     "noRated": "No chess.com or Lichess game yet",
     "percent": "{{value}}%",
     "accuracy": "Accuracy",
-    "accuracyRecent": "Your last 10 analysed games",
+    "accuracyRecent_one": "The only analysed one of these games",
+    "accuracyRecent_other": "The last {{count}} analysed of these games",
     "noAccuracy": "Analyse a game to see it",
-    "accuracyBefore": "{{value}}% in the 10 before",
+    "accuracyBefore_one": "{{value}}% in the game before",
+    "accuracyBefore_other": "{{value}}% in the {{count}} before",
     "puzzle": "Puzzle rating",
     "puzzleGames_one": "After {{count}} puzzle",
     "puzzleGames_other": "After {{count}} puzzles",
@@ -1670,7 +1718,8 @@
     "timeTroubleShare": "Of your mistakes, made with little time left",
     "noTimeTrouble": "Known once your games are analysed",
     "filter": "Time control",
-    "dashboardAccuracy": "Accuracy {{value}}% over your last 10 analysed games",
+    "dashboardAccuracy_one": "Accuracy {{value}}% in the only analysed one of these games",
+    "dashboardAccuracy_other": "Accuracy {{value}}% over the last {{count}} of these games",
     "charts": {
       "rating": "Rating: {{series}}",
       "accuracy": "Accuracy per game",
@@ -1758,6 +1807,8 @@
     "takeBack": "Take back and continue",
     "again": "Start again",
     "next": "Next lesson",
+    "nextOwn": "Next from your games",
+    "allDone": "Nothing else is waiting in the endgames for now.",
     "all": "All endgames",
     "showAll": "Show all {{count}}",
     "nextReviewToday": "It comes back later today.",
@@ -2163,6 +2214,8 @@
     "done": "Here's your starting point",
     "known": "known",
     "toLearn": "to learn",
+    "notTested": "not tested",
+    "toPath": "Start your path",
     "engine": "Engine",
     "puzzles": "Puzzles",
     "coach": "Coach",
@@ -2272,6 +2325,7 @@
     "loadFailed": "Your review could not be loaded. Check your connection and try again.",
     "noPlayer": "Create your player on the home page first: the positions to review come from your lessons, games and drills.",
     "progress": "{{current}} of {{total}}",
+    "progressRound": "{{current}} of {{total}} in this round",
     "source": {
       "lesson": "Lesson",
       "mistake": "Your mistake",
@@ -2291,7 +2345,10 @@
     "skip": "Skip",
     "empty": "Nothing to review right now. Come back later, or carry on with the lessons.",
     "done": "You went through every position due for now.",
+    "doneMore_one": "This round is done. {{count}} more position is still due.",
+    "doneMore_other": "This round is done. {{count}} more positions are still due.",
     "again": "Check for more",
+    "nextRound": "Next round",
     "learn": "Go to the lessons"
   },
   "vision": {
@@ -2307,6 +2364,7 @@
     "notPlayed": "Not played yet",
     "start": "Start",
     "again": "Play again",
+    "next": "Next game",
     "score": "Score {{score}}",
     "timeLeft": "{{seconds}} s left",
     "over": "Time’s up!",

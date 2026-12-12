@@ -57,3 +57,10 @@ export function playOn(e: Exploration, uci: string): Exploration | null {
   if (!move) return null;
   return { ...e, moves: [...e.moves.slice(0, e.index), move], index: e.index + 1 };
 }
+
+/** A move on the review board: outside a try line it starts one from the position shown. */
+export function tryMove(e: Exploration | null, fen: string, uci: string): Exploration | null {
+  const from: Exploration =
+    e?.kind === 'try' ? e : { kind: 'try', startFen: fen, moves: [], index: 0 };
+  return playOn(from, uci);
+}

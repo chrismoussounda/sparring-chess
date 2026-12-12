@@ -1,12 +1,6 @@
-import { pickLanguage } from '@sparring/shared';
-import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { coachSettings } from '../coach/settings.js';
-import { fetchThreeThings } from '../games/api.js';
-import { THREE_MAX_WAIT_MS, threePolling } from '../play/three.js';
-import { usePrefs } from '../prefs.js';
+import { useThreeThings } from '../play/useThreeThings.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { LearnLink } from './LearnLink.js';
@@ -14,28 +8,12 @@ import { card, eyebrow } from './ui.js';
 
 /** The game's three costliest moments in plain words, each with something to practise. */
 export function ThreeThingsCard({ gameId }: { gameId: string }) {
-  const { t, i18n } = useTranslation();
-  const prefs = usePrefs();
-  const lang = pickLanguage([i18n.language]);
-  const tone = coachSettings(prefs, i18n.language).tone;
-  const [gaveUp, setGaveUp] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setGaveUp(true), THREE_MAX_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  const query = useQuery({
-    // The server keeps one text per language whatever the tone, so the tone is not part of the key.
-    queryKey: ['three', gameId, lang],
-    queryFn: () => fetchThreeThings(gameId, lang, tone),
-    retry: false,
-    refetchInterval: (q) => threePolling(q.state.data, q.state.error, gaveUp),
-  });
-  const ready = query.data?.status === 'ready' ? query.data : null;
+  const { t } = useTranslation();
+  const { ready, waiting } = useThreeThings(gameId);
   useSpeak(ready && sentences(ready.three.things.map((thing) => thing.text)), {
     channel: 'summary',
   });
-  const polling = threePolling(query.data, query.error, gaveUp);
-  if (!ready && !polling) return null;
+  if (!ready && !waiting) return null;
 
   return (
     <section aria-live="polite" className={card}>

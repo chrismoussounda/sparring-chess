@@ -18,6 +18,7 @@ import { MoveStrip } from '../components/MoveStrip.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { NeedsPlayer } from '../components/EmptyState.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { LoadError } from '../components/LoadError.js';
 import { Segmented } from '../components/controls/Segmented.js';
 import { button, eyebrow, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
@@ -92,7 +93,6 @@ function Builder({
   const keep = (view: Awaited<ReturnType<typeof fetchRepertoire>>) =>
     queryClient.setQueryData(repertoireKey, view);
   const [saveFailed, setSaveFailed] = useState(false);
-  const loadFailed = repertoire.isError || saveFailed;
   const [line, setLine] = useState<string[]>(start ?? (color === 'black' ? SECTION_LINES.e4 : []));
   const [ply, setPly] = useState(start ? start.length : color === 'black' ? 1 : 0);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
@@ -350,7 +350,11 @@ function Builder({
           onChange={(value) => goTo(SECTION_LINES[value])}
         />
       )}
-      {loadFailed && <p className="text-sm text-danger">{t('repertoire.failed')}</p>}
+      {repertoire.isError ? (
+        <LoadError text={t('repertoire.failed')} onRetry={repertoire.refetch} />
+      ) : (
+        saveFailed && <p className="text-sm text-danger">{t('repertoire.failed')}</p>
+      )}
 
       <section
         aria-label={t('repertoire.here')}

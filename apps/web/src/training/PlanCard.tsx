@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { card, heading, primaryButton } from '../components/ui.js';
 import { useIsNewPlayer } from '../players/usePlayer.js';
-import { minutesLeft, nextStep, useTrainingSession } from './session.js';
+import { minutesLeft, nextStep, openStep, useTrainingSession } from './session.js';
 import { stepLink, stepTarget, whyOf } from './step.js';
 import { StepText } from './StepText.js';
 
@@ -24,13 +24,14 @@ function Tick({ done }: { done: boolean }) {
 }
 
 /** A new player loads the beginner starters in one tap and reads their ideas first. */
-function BuildItem({ body }: { body: React.ReactNode }) {
+function BuildItem({ body, onOpen }: { body: React.ReactNode; onOpen: () => void }) {
   const navigate = useNavigate();
   const isNew = useIsNewPlayer();
   const [busy, setBusy] = useState(false);
   // Imported on tap: the starter lines would otherwise weigh on Home's first load.
   // If loading fails, the starters page still offers its own load button.
   const load = () => {
+    onOpen();
     setBusy(true);
     void import('../openings/useStarters.js')
       .then((starters) => starters.loadBeginnerStarters())
@@ -39,7 +40,7 @@ function BuildItem({ body }: { body: React.ReactNode }) {
   };
   if (!isNew) {
     return (
-      <Link to="/openings" search={{ color: 'white' }} className={row}>
+      <Link to="/openings" search={{ color: 'white' }} className={row} onClick={onOpen}>
         {body}
       </Link>
     );
@@ -51,8 +52,17 @@ function BuildItem({ body }: { body: React.ReactNode }) {
   );
 }
 
-function ItemLink({ item, due }: { item: PlanItemView; due: RepertoireDue | null }) {
+function ItemLink({
+  item,
+  day,
+  due,
+}: {
+  item: PlanItemView;
+  day: string;
+  due: RepertoireDue | null;
+}) {
   const { t } = useTranslation();
+  const onOpen = () => openStep(day, item);
   const body = (
     <>
       <Tick done={item.done} />
@@ -66,9 +76,9 @@ function ItemLink({ item, due }: { item: PlanItemView; due: RepertoireDue | null
       )}
     </>
   );
-  if (item.kind === 'build-repertoire') return <BuildItem body={body} />;
+  if (item.kind === 'build-repertoire') return <BuildItem body={body} onOpen={onOpen} />;
   return (
-    <Link {...stepLink(item, due)} className={row}>
+    <Link {...stepLink(item, due)} className={row} onClick={onOpen}>
       {body}
     </Link>
   );
@@ -87,9 +97,9 @@ export function PlanCard({ plan, due }: { plan: DailyPlanView; due: RepertoireDu
   };
   return (
     <section className={`${card} gap-3 p-5`}>
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <h2 className={`${heading} text-xl`}>{t('plan.title')}</h2>
-        <span className="text-xs text-muted">
+        <span className="text-xs whitespace-nowrap text-muted">
           {plan.done ? t('plan.allDone') : t('plan.minutes', { count: minutesLeft(plan.items) })}
         </span>
       </div>
@@ -109,7 +119,7 @@ export function PlanCard({ plan, due }: { plan: DailyPlanView; due: RepertoireDu
       <ul className="-mx-2 flex flex-col divide-y divide-line">
         {plan.items.map((item) => (
           <li key={item.kind}>
-            <ItemLink item={item} due={due} />
+            <ItemLink item={item} day={plan.day} due={due} />
           </li>
         ))}
       </ul>

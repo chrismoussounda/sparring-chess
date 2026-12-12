@@ -2,18 +2,11 @@ import { z } from 'zod';
 import type { DrillCounts } from './drill.js';
 import { isPuzzleTheme, type PuzzleTheme } from './lichessPuzzles.js';
 import { VISION_GAMES, visionGameSchema, type VisionGameId } from './vision/games.js';
+import { PLAN_DRILL_MAX, PLAN_ENDGAMES_MAX, PLAN_NEW_PUZZLES, PLAN_PUZZLES } from './planLimits.js';
 
 export const STREAK_RULES = ['any', 'full'] as const;
 export type StreakRule = (typeof STREAK_RULES)[number];
 
-export const PLAN_PUZZLES = 5;
-/** A new player's plan is 10 to 15 minutes: one lesson, a few puzzles, one vision game, one game. */
-export const PLAN_NEW_PUZZLES = 3;
-export const PLAN_ENDGAMES_MAX = 3;
-/** The most opening cards one plan asks for, however many are due. */
-export const PLAN_DRILL_MAX = 10;
-/** Shorter games against the bot do not count, so a resignation at move 2 is no training. */
-export const PLAN_GAME_MIN_PLIES = 20;
 /** How far back the streak is rebuilt when nothing is stored yet. */
 export const STREAK_HISTORY_DAYS = 365;
 

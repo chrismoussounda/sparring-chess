@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exploredFen, lineOf, playOn, sanLine, type Exploration } from './explore.js';
+import { exploredFen, lineOf, playOn, sanLine, tryMove, type Exploration } from './explore.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -44,5 +44,34 @@ describe('playOn', () => {
     expect(next.moves.map((m) => m.san)).toEqual(['e4', 'c5']);
     expect(next.index).toBe(2);
     expect(playOn(line, 'e2e4')).toBeNull();
+  });
+});
+
+describe('tryMove', () => {
+  it('starts a try line from the position shown', () => {
+    const next = tryMove(null, START, 'd2d4')!;
+    expect(next).toMatchObject({ kind: 'try', startFen: START, index: 1 });
+    expect(next.moves.map((m) => m.san)).toEqual(['d4']);
+  });
+
+  it('leaves an engine line for a try line from the move on screen', () => {
+    const best: Exploration = {
+      kind: 'best',
+      startFen: START,
+      moves: lineOf(START, ['e2e4', 'e7e5']),
+      index: 1,
+    };
+    const next = tryMove(best, exploredFen(best), 'c7c5')!;
+    expect(next.kind).toBe('try');
+    expect(next.startFen).toBe(best.moves[0]!.fenAfter);
+    expect(next.moves.map((m) => m.san)).toEqual(['c5']);
+  });
+
+  it('carries on a try line and refuses an illegal move', () => {
+    const first = tryMove(null, START, 'e2e4')!;
+    const second = tryMove(first, exploredFen(first), 'e7e5')!;
+    expect(second.moves.map((m) => m.san)).toEqual(['e4', 'e5']);
+    expect(second.startFen).toBe(START);
+    expect(tryMove(second, exploredFen(second), 'e2e4')).toBeNull();
   });
 });

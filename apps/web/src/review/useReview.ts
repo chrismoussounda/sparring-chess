@@ -44,6 +44,7 @@ export function useReview() {
     handle,
     loading: !started && !due.isError,
     failed: !started && due.isError,
+    retry: () => void due.refetch(),
     items,
     index,
     item,

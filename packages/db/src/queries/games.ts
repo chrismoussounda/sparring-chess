@@ -158,6 +158,8 @@ export interface GameRepo {
   /** Returns how many rows were new. */
   insertGames(rows: NewGame[]): Promise<number>;
   replaceGame(row: NewGame): Promise<boolean>;
+  /** Puts the player's failed games (or the one given) back in the queue; returns how many. */
+  retryFailed(playerId: string, gameId?: string): Promise<number>;
   profile(playerId: string): Promise<unknown>;
   /** The player's rating in their latest rated game, of this time class when they have one. */
   playerRating(playerId: string, timeClass: string | null): Promise<PlayerRatingRow | null>;
@@ -388,6 +390,20 @@ export function gameRepo(db: Db): GameRepo {
           .returning({ id: games.id });
         return inserted.length > 0;
       }),
+    async retryFailed(playerId, gameId) {
+      const rows = await db
+        .update(games)
+        .set({ analysisStatus: 'pending' })
+        .where(
+          and(
+            eq(games.playerId, playerId),
+            eq(games.analysisStatus, 'failed'),
+            gameId ? eq(games.id, gameId) : undefined,
+          ),
+        )
+        .returning({ id: games.id });
+      return rows.length;
+    },
     async profile(playerId) {
       const [row] = await db
         .select({ data: playerProfiles.data })

@@ -7,6 +7,7 @@ import { ChanceStats } from '../components/ChanceStats.js';
 import { ExportSection } from '../components/ExportSection.js';
 import { GameList } from '../components/GameList.js';
 import { LinkSites } from '../components/LinkSites.js';
+import { LoadError } from '../components/LoadError.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ProfileSection } from '../components/ProfileSection.js';
 import { RevengeSection } from '../components/RevengeSection.js';
@@ -18,12 +19,13 @@ import {
   ApiError,
   fetchChances,
   fetchPlayer,
-  fetchProfile,
   fetchRevenge,
   PITFALL_SCAN_REFRESH_MS,
   syncPlayer,
 } from '../players/api.js';
 import { isBusy } from '../players/busy.js';
+import { useProfile } from '../players/useProfile.js';
+import { useRetryFailed } from '../players/useRetryFailed.js';
 import { PLAYER_TABS } from '../players/tabs.js';
 
 const POLL_MS = 4000;
@@ -49,7 +51,7 @@ export function PlayerPage() {
           <UsernameForm />
         </section>
       ) : player.error ? (
-        <p role="alert">{t('player.loadFailed')}</p>
+        <LoadError text={t('player.loadFailed')} onRetry={player.refetch} />
       ) : (
         <OverviewSkeleton label={t('player.loading')} />
       )}
@@ -60,11 +62,7 @@ export function PlayerPage() {
 function PlayerContent({ player }: { player: PlayerView }) {
   const { t } = useTranslation();
   const { analysed, failed } = player.games;
-  const profile = useQuery({
-    queryKey: ['profile', player.handle, analysed],
-    queryFn: () => fetchProfile(player.handle),
-    placeholderData: (previous) => previous,
-  });
+  const profile = useProfile(player.handle, analysed);
   const revenge = useQuery({
     queryKey: ['revenge', player.handle, analysed],
     queryFn: () => fetchRevenge(player.handle),
@@ -103,7 +101,11 @@ function PlayerContent({ player }: { player: PlayerView }) {
       </nav>
       {tab === 'overview' &&
         (profile.data ? (
-          <ProfileSection username={player.handle} profile={profile.data.profile} />
+          <ProfileSection
+            username={player.handle}
+            profile={profile.data.profile}
+            total={player.games.total}
+          />
         ) : (
           profile.isPending && <OverviewSkeleton label={t('player.loading')} />
         ))}
@@ -178,9 +180,7 @@ function Progress({ player }: { player: PlayerView }) {
             <div className="h-full rounded-full bg-accent" style={{ width: `${done}%` }} />
           </div>
         )}
-        {failed > 0 && (
-          <p className="text-sm text-muted">{t('player.failed', { count: failed })}</p>
-        )}
+        {failed > 0 && <FailedGames player={player} />}
         {importFailed && (
           <p role="alert" className="text-sm text-danger">
             {t('player.importFailed', { source: t(`sources.${importFailed.source}`) })}
@@ -246,5 +246,30 @@ function Progress({ player }: { player: PlayerView }) {
       </div>
       {uploading && <UploadSheet username={player.handle} onClose={() => setUploading(false)} />}
     </section>
+  );
+}
+
+function FailedGames({ player }: { player: PlayerView }) {
+  const { t } = useTranslation();
+  const retry = useRetryFailed(player.handle);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p className="text-sm text-muted">{t('player.failed', { count: player.games.failed })}</p>
+      {player.canEdit && (
+        <button
+          type="button"
+          className={button}
+          disabled={retry.isPending}
+          onClick={() => retry.mutate()}
+        >
+          {t('player.retryFailed')}
+        </button>
+      )}
+      {retry.isError && (
+        <p role="alert" className="w-full text-sm text-danger">
+          {t('player.retryError')}
+        </p>
+      )}
+    </div>
   );
 }

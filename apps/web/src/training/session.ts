@@ -22,7 +22,8 @@ export const useTrainingSession = create<TrainingSession>()(
     (set) => ({
       ...OFF,
       start: (day, step) => set({ day, current: step, skipped: [] }),
-      goTo: (step) => set({ current: step }),
+      // Opening a step the player skipped earlier takes it back into the session.
+      goTo: (step) => set((s) => ({ current: step, skipped: s.skipped.filter((k) => k !== step) })),
       skip: (step) => set((s) => ({ skipped: [...s.skipped, step] })),
       stop: () => set(OFF),
     }),
@@ -47,3 +48,11 @@ const MINUTES: Record<StepKind, number> = {
 
 export const minutesLeft = (items: readonly PlanItemView[]) =>
   items.reduce((sum, item) => sum + (item.done ? 0 : MINUTES[item.kind]), 0);
+
+/** Opening a step from its row starts the guided session too, so the guide shows what comes next. */
+export function openStep(day: string, item: PlanItemView) {
+  if (item.done) return;
+  const session = useTrainingSession.getState();
+  if (session.day === day) session.goTo(item.kind);
+  else session.start(day, item.kind);
+}

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { NeedsPlayer } from '../../components/EmptyState.js';
 import { Bone, SkeletonRows } from '../../components/Skeleton.js';
 import { PageHeader } from '../../components/PageHeader.js';
+import { LoadError } from '../../components/LoadError.js';
 import { button, card, chip, eyebrow, heading, primaryButton } from '../../components/ui.js';
 import { findLesson } from '../../learn/path.js';
 import { useLearn } from '../../learn/useLearn.js';
@@ -13,7 +14,7 @@ import { UnitPanel, UnitPath } from './UnitPath.js';
 export function LearnPage() {
   const { t, i18n } = useTranslation();
   const language = pickLanguage([i18n.language]);
-  const { handle, view, failed, selected, select } = useLearn();
+  const { handle, view, failed, retry, selected, select } = useLearn();
   const next = view?.next ? findLesson(view, view.next) : null;
   const toReview = useReviewCount();
 
@@ -30,9 +31,7 @@ export function LearnPage() {
       {!handle ? (
         <NeedsPlayer text={t('needsPlayer.learn')} />
       ) : failed ? (
-        <p role="alert" className="text-sm text-danger">
-          {t('learn.loadFailed')}
-        </p>
+        <LoadError text={t('learn.loadFailed')} onRetry={retry} />
       ) : !view ? (
         <>
           <div className="grid gap-5 lg:grid-cols-2">

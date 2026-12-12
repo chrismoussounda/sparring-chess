@@ -49,7 +49,11 @@ export function usePlan(enabled: boolean, refetchMs?: number) {
     staleTime: 0,
     refetchInterval: refetchMs ?? false,
   });
-  return { plan: (enabled && query.data) || null, failed: enabled && query.isError };
+  return {
+    plan: (enabled && query.data) || null,
+    failed: enabled && query.isError,
+    retry: () => void query.refetch(),
+  };
 }
 
 export function forgetPlan() {

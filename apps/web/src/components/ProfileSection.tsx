@@ -11,9 +11,12 @@ const WEAKNESSES_SHOWN = 6;
 export function ProfileSection({
   username,
   profile,
+  total,
 }: {
   username: string;
   profile: PlayerProfile | null;
+  /** All the player's games, analysed or not. */
+  total: number;
 }) {
   const { t, i18n } = useTranslation();
   const [all, setAll] = useState(false);
@@ -53,6 +56,11 @@ export function ProfileSection({
           </div>
         ))}
       </dl>
+      {results.games < total && (
+        <p className="-mt-2 text-xs text-muted">
+          {t('profile.analysedOnly', { count: results.games, total })}
+        </p>
+      )}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:items-start">
         {profile.weaknesses.length > 0 && (
           <section aria-labelledby="profile-title" className={card}>

@@ -1,4 +1,4 @@
-import type { ReviewItem } from '@sparring/shared';
+import { REVIEW_PAGE, type ReviewItem } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { BarButton } from '../components/ActionBar.js';
@@ -8,10 +8,11 @@ import { BoardPanes, BoardScreen } from '../components/BoardLayout.js';
 import { NeedsPlayer } from '../components/EmptyState.js';
 import { BoardSkeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { LoadError } from '../components/LoadError.js';
 import { PuzzleTrainer } from '../components/PuzzleTrainer.js';
 import { button, card, primaryButton } from '../components/ui.js';
 import { reviewSide, reviewTarget, type ReviewTarget } from '../review/target.js';
-import { useReview } from '../review/useReview.js';
+import { useReview, useReviewCount } from '../review/useReview.js';
 
 const NO_DESTS = new Map<string, string[]>();
 const ignoreMove = () => {};
@@ -90,30 +91,44 @@ export function ReviewPage() {
         <div className="flex grow flex-col items-center justify-center pb-[10vh]">
           <section className={`${card} w-full max-w-md p-6`} aria-live="polite">
             {review.failed ? (
-              <p role="alert" className="text-sm text-danger">
-                {t('reviewQueue.loadFailed')}
-              </p>
+              <LoadError text={t('reviewQueue.loadFailed')} onRetry={review.retry} />
             ) : (
-              <>
-                <p className="text-sm">
-                  {t(items.length === 0 ? 'reviewQueue.empty' : 'reviewQueue.done')}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {items.length > 0 && (
-                    <button type="button" className={button} onClick={review.again}>
-                      {t('reviewQueue.again')}
-                    </button>
-                  )}
-                  <Link to="/learn" className={primaryButton}>
-                    {t('reviewQueue.learn')}
-                  </Link>
-                </div>
-              </>
+              <QueueEnd walked={items.length > 0} onAgain={review.again} />
             )}
           </section>
         </div>
       )}
     </main>
+  );
+}
+
+/** The walk takes one page of the queue: positions past it, or skipped, are still due. */
+function QueueEnd({ walked, onAgain }: { walked: boolean; onAgain: () => void }) {
+  const { t } = useTranslation();
+  const left = useReviewCount();
+  return (
+    <>
+      <p className="text-sm">
+        {!walked
+          ? t('reviewQueue.empty')
+          : left > 0
+            ? t('reviewQueue.doneMore', { count: left })
+            : t('reviewQueue.done')}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {walked && (
+          <button type="button" className={left > 0 ? primaryButton : button} onClick={onAgain}>
+            {t(left > 0 ? 'reviewQueue.nextRound' : 'reviewQueue.again')}
+          </button>
+        )}
+        <Link to="/learn" className={walked && left > 0 ? button : primaryButton}>
+          {t('reviewQueue.learn')}
+        </Link>
+        <Link to="/" className={button}>
+          {t('common.home')}
+        </Link>
+      </div>
+    </>
   );
 }
 
@@ -124,7 +139,12 @@ function Progress({ item, index, total }: { item: ReviewItem; index: number; tot
       <span className="rounded-lg border border-line px-2 py-0.5 font-semibold">
         {t(`reviewQueue.source.${item.source}`)}
       </span>
-      <span className="text-muted">{t('reviewQueue.progress', { current: index + 1, total })}</span>
+      <span className="text-muted">
+        {t(total >= REVIEW_PAGE ? 'reviewQueue.progressRound' : 'reviewQueue.progress', {
+          current: index + 1,
+          total,
+        })}
+      </span>
     </p>
   );
 }

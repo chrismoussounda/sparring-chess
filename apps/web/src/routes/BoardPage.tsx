@@ -1,4 +1,5 @@
-import type { Side } from '@sparring/shared';
+import { START_FEN, type Side } from '@sparring/shared';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAsk } from '../coach/useAsk.js';
@@ -15,16 +16,25 @@ import { MoveStrip } from '../components/MoveStrip.js';
 import { Sheet } from '../components/Sheet.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { button, card, eyebrow } from '../components/ui.js';
+import { boardStart, type BoardSearch } from '../game/boardLink.js';
 import { pgnDate } from '../game/derive.js';
 import { useGame } from '../game/useGame.js';
 import { useMoveSound } from '../hooks/useMoveSound.js';
 
 export function BoardPage() {
+  const link = useSearch({ from: '/board' });
+  // A new link remounts the board, so it starts afresh from its position.
+  return <FreeBoard key={`${link.fen ?? START_FEN}|${link.side}`} link={link} />;
+}
+
+function FreeBoard({ link }: { link: BoardSearch }) {
   const { t } = useTranslation();
-  const game = useGame();
+  const start = boardStart(link);
+  const navigateTo = useNavigate();
+  const game = useGame(start.fen);
   const { answers, ask: askAbout } = useAsk('board');
   const { dispatch, moves } = game;
-  const [orientation, setOrientation] = useState<Side>('white');
+  const [orientation, setOrientation] = useState<Side>(start.orientation);
   const [more, setMore] = useState(false);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
 
@@ -64,7 +74,9 @@ export function BoardPage() {
         type="button"
         className={`${button} col-span-2`}
         onClick={() => {
-          dispatch({ type: 'reset' });
+          // From a linked position, a new game drops the link and starts from the opening.
+          if (link.fen === undefined) dispatch({ type: 'reset' });
+          else void navigateTo({ to: '/board', search: {} });
           setMore(false);
         }}
       >
@@ -125,6 +137,11 @@ export function BoardPage() {
         </>
       }
     >
+      {start.bad && (
+        <p role="status" className="rounded-xl bg-warn px-3 py-2 text-sm text-warn-ink">
+          {t('board.badPosition')}
+        </p>
+      )}
       <GameStatusLine status={game.status} turn={game.turn} />
       <section aria-labelledby="board-coach" className={`${card} max-md:gap-2 max-md:p-3`}>
         <h2 id="board-coach" className={eyebrow}>

@@ -19,6 +19,7 @@ import { AppShell } from './components/AppShell.js';
 import { HomePage } from './routes/HomePage.js';
 import { isWeaknessKind } from './players/weakness.js';
 import { isPlayerTab, type PlayerTab } from './players/tabs.js';
+import type { BoardSearch } from './game/boardLink.js';
 import type { TrapSide } from './openings/trap.js';
 import { StopVoice } from './voice/StopVoice.js';
 import { LazyMicButton } from './voice/LazyMicButton.js';
@@ -54,6 +55,7 @@ const routeTree = rootRoute.addChildren([
       imitate?: string;
       opportunity?: 'on';
       adaptive?: 'on';
+      plan?: 'on';
     } => ({
       ...(typeof search.fen === 'string' && { fen: search.fen }),
       ...(typeof search.revenge === 'string' &&
@@ -64,6 +66,7 @@ const routeTree = rootRoute.addChildren([
         /^[0-9a-f-]{36}$/.test(search.imitate) && { imitate: search.imitate }),
       ...(search.opportunity === 'on' && { opportunity: 'on' as const }),
       ...(search.adaptive === 'on' && { adaptive: 'on' as const }),
+      ...(search.plan === 'on' && { plan: 'on' as const }),
     }),
   }),
   createRoute({
@@ -75,6 +78,10 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/board',
     component: lazyRouteComponent(() => import('./routes/BoardPage.js'), 'BoardPage'),
+    validateSearch: (search: Record<string, unknown>): BoardSearch => ({
+      ...(typeof search.fen === 'string' && { fen: search.fen }),
+      ...((search.side === 'white' || search.side === 'black') && { side: search.side }),
+    }),
   }),
   createRoute({
     getParentRoute: () => rootRoute,
@@ -133,9 +140,10 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/games/$id',
     component: lazyRouteComponent(() => import('./routes/GamePage.js'), 'GamePage'),
-    validateSearch: (search: Record<string, unknown>): { ply?: number } => {
+    validateSearch: (search: Record<string, unknown>): { ply?: number; moment?: 'first' } => {
       const ply = Number(search.ply);
-      return Number.isInteger(ply) && ply > 0 ? { ply } : {};
+      if (Number.isInteger(ply) && ply > 0) return { ply };
+      return search.moment === 'first' ? { moment: 'first' } : {};
     },
   }),
   createRoute({

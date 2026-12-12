@@ -75,6 +75,11 @@ export const linkPlayer = async (handle: string, source: LinkSource, username: s
 export const syncPlayer = (username: string) =>
   apiFetch(`/players/${encodeURIComponent(username)}/sync`, { method: 'POST' });
 
+export const retryFailedAnalyses = async (handle: string) =>
+  (await apiFetch<{ queued: number }>(`/players/${encodeURIComponent(handle)}/analyse`, {
+    method: 'POST',
+  }))!;
+
 export type ExportFormat = 'pgn' | 'json';
 
 /** A plain link cannot send the device token, so the file comes through fetch. */

@@ -22,6 +22,13 @@ export const MAX_ACTIVE_GOALS = 3;
 /** Accuracy is the average of the latest games since the goal was set, once there are enough. */
 export const ACCURACY_GAMES = 10;
 export const ACCURACY_MIN_GAMES = 5;
+
+/** Average of the latest games' accuracies (newest first), or null with too few games. */
+export function recentAccuracy(accuracies: number[]): number | null {
+  const recent = accuracies.slice(0, ACCURACY_GAMES);
+  if (recent.length < ACCURACY_MIN_GAMES) return null;
+  return Math.round((recent.reduce((a, b) => a + b, 0) / recent.length) * 10) / 10;
+}
 /** Reached goals stay on show this long. */
 export const ACHIEVED_SHOWN_DAYS = 14;
 
@@ -66,11 +73,7 @@ export function goalProgress(
       current = metrics.puzzlesThisWeek;
       break;
     case 'accuracy': {
-      const recent = metrics.accuracies.slice(0, ACCURACY_GAMES);
-      current =
-        recent.length >= ACCURACY_MIN_GAMES
-          ? Math.round((recent.reduce((a, b) => a + b, 0) / recent.length) * 10) / 10
-          : null;
+      current = recentAccuracy(metrics.accuracies);
       break;
     }
     case 'fix-mistakes':
@@ -97,6 +100,8 @@ export interface SuggestionContext {
   puzzlesLastWeek: number;
   openFamilies: number;
   active: readonly GoalKind[];
+  /** Average over the last games, as the accuracy goal measures it; null with too few games. */
+  recentAccuracy?: number | null;
   /** Set for a player on the new-player path: their first goals come before the usual ones. */
   newPlayer?: { adaptiveRating: number | null; theme: PuzzleTheme };
 }
@@ -146,8 +151,11 @@ export function suggestGoals(profile: PlayerProfile | null, ctx: SuggestionConte
     kind: 'puzzles-week',
     target: Math.min(200, Math.max(20, roundUp(ctx.puzzlesLastWeek * 1.5, 5))),
   });
-  if (profile?.accuracy != null) {
-    out.push({ kind: 'accuracy', target: Math.min(95, Math.round(profile.accuracy) + 5) });
+  // From the games the goal will count, not the all-time average: a target below the
+  // player's recent level would be met without trying.
+  const accuracy = ctx.recentAccuracy ?? profile?.accuracy;
+  if (accuracy != null && Math.round(accuracy) < 95) {
+    out.push({ kind: 'accuracy', target: Math.min(95, Math.round(accuracy) + 5) });
   }
   if (ctx.openFamilies > 0) {
     out.push({ kind: 'fix-mistakes', target: Math.min(5, ctx.openFamilies) });

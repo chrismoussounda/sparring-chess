@@ -131,6 +131,14 @@ function memoryGameRepo() {
       }
       return added;
     },
+    async retryFailed(playerId, gameId) {
+      const failed = rows.filter(
+        (g) =>
+          g.playerId === playerId && g.analysisStatus === 'failed' && (!gameId || g.id === gameId),
+      );
+      for (const g of failed) g.analysisStatus = 'pending';
+      return failed.length;
+    },
     async replaceGame(row) {
       const index = rows.findIndex(
         (g) => g.playerId === row.playerId && g.externalId === row.externalId && g.pgn !== row.pgn,
@@ -479,6 +487,41 @@ describe('POST /games', () => {
 
     const many = Array.from({ length: 501 }, () => OTB).join('\n\n');
     expect((await upload(auth('bob-token'), { pgn: many })).statusCode).toBe(413);
+  });
+});
+
+describe('retrying failed analyses', () => {
+  it('puts failed games back in the queue for their owner only', async () => {
+    const { app, games, analysed, bob } = await setup();
+    const upload = (pgn: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/games',
+        headers: auth('bob-token'),
+        payload: { pgn, color: 'black' },
+      });
+    await upload(`${SCHOLAR}\n\n${OTB}`);
+    for (const g of games.rows) g.analysisStatus = 'failed';
+    analysed.length = 0;
+    const [one, other] = games.rows;
+
+    const retry = (url: string, token?: string) =>
+      app.inject({ method: 'POST', url, ...(token && { headers: auth(token) }) });
+    expect((await retry(`/games/${one!.id}/analyse`)).statusCode).toBe(403);
+    expect((await retry(`/games/${one!.id}/analyse`, 'eve-token')).statusCode).toBe(403);
+    expect((await retry('/players/bob/analyse', 'eve-token')).statusCode).toBe(403);
+    expect((await retry(`/games/${randomUUID()}/analyse`, 'bob-token')).statusCode).toBe(404);
+
+    const single = await retry(`/games/${one!.id}/analyse`, 'bob-token');
+    expect(single.json()).toEqual({ queued: 1 });
+    expect(one!.analysisStatus).toBe('pending');
+    expect(other!.analysisStatus).toBe('failed');
+    expect(analysed).toEqual([bob.id]);
+
+    expect((await retry('/players/bob/analyse', 'bob-token')).json()).toEqual({ queued: 1 });
+    expect((await retry('/players/bob/analyse', 'bob-token')).json()).toEqual({ queued: 0 });
+    expect(other!.analysisStatus).toBe('pending');
+    expect(analysed).toEqual([bob.id, bob.id]);
   });
 });
 

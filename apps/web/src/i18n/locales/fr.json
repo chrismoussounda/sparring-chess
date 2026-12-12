@@ -1,7 +1,12 @@
 {
   "tagline": "Un partenaire qui pense à voix haute.",
   "language": "Langue",
+  "common": { "retry": "Réessayer", "home": "Retour à l’accueil" },
   "home": {
+    "sync": {
+      "checking": "Recherche de nouvelles parties…",
+      "checked": "Nouvelles parties vérifiées le {{when}}"
+    },
     "play": "Jouer",
     "board": "Échiquier libre",
     "myGames": "Mes parties",
@@ -46,7 +51,14 @@
       "chesscom": "Je joue sur chess.com",
       "new": "Je débute aux échecs"
     },
-    "learn": "Leçons"
+    "learn": "Leçons",
+    "drillBacklog_one": "{{count}} coup est à revoir ; le programme en prend jusqu’à {{max}} par jour, entraîne-toi ici pour rattraper ton retard.",
+    "drillBacklog_other": "{{count}} coups sont à revoir ; le programme en prend jusqu’à {{max}} par jour, entraîne-toi ici pour rattraper ton retard.",
+    "weakness": {
+      "eyebrow": "Ta principale faiblesse",
+      "train": "M’entraîner dessus",
+      "all": "Tout voir"
+    }
   },
   "server": {
     "status": "Serveur : {{status}}",
@@ -99,6 +111,14 @@
     "noMoves": "Aucun coup pour l’instant.",
     "evaluation": "Barre d’évaluation",
     "options": "Options de la partie",
+    "planGame": {
+      "title": "Ta partie du jour",
+      "adaptive": "Un robot qui évolue avec toi",
+      "playNow": "Jouer maintenant",
+      "or": "Ou change les réglages ci-dessous.",
+      "tooShort": "Cette partie était trop courte pour compter dans le programme du jour : il faut au moins {{moves}} coups.",
+      "backToPlan": "Retour au programme du jour"
+    },
     "bar": {
       "flip": "Retourner",
       "draw": "Nulle",
@@ -110,7 +130,9 @@
     }
   },
   "board": {
-    "title": "Partie libre"
+    "title": "Partie libre",
+    "open": "Ouvrir sur l’échiquier libre",
+    "badPosition": "Cette position n’a pas pu être placée : l’échiquier part du début."
   },
   "newGame": {
     "title": "Nouvelle partie",
@@ -410,6 +432,12 @@
       "mistake_other": "{{count}} erreurs",
       "blunder_one": "{{count}} gaffe",
       "blunder_other": "{{count}} gaffes"
+    },
+    "summary": {
+      "live": "Vérification rapide en direct. L’analyse complète arrive.",
+      "livePartial": "Vérification rapide de {{done}} coups sur {{total}}. L’analyse complète arrive.",
+      "partial": "Seuls {{done}} coups sur {{total}} ont été vérifiés.",
+      "checking": "Vérification de tes coups…"
     }
   },
   "onboarding": {
@@ -458,6 +486,8 @@
     "analysed": "{{analysed}} parties analysées sur {{total}}",
     "failed_one": "{{count}} partie n’a pas pu être analysée.",
     "failed_other": "{{count}} parties n’ont pas pu être analysées.",
+    "retryFailed": "Relancer leur analyse",
+    "retryError": "Les parties n’ont pas pu être remises dans la file. Réessaie.",
     "importFailed": "Le dernier import depuis {{source}} a échoué.",
     "lastSync": "Dernière synchronisation : {{date}}",
     "sync": "Synchroniser",
@@ -609,9 +639,11 @@
   },
   "profile": {
     "allWeaknesses": "Tout afficher ({{count}})",
+    "analysedOnly_one": "D’après {{count}} partie analysée sur {{total}}.",
+    "analysedOnly_other": "D’après {{count}} parties analysées sur {{total}}.",
     "tiles": {
       "results": "Gagnées / nulles / perdues",
-      "accuracy": "Précision",
+      "accuracy": "Précision, toutes parties",
       "mistakes": "Erreurs par partie",
       "blunders": "Gaffes par partie"
     },
@@ -785,6 +817,8 @@
     "unreadable": "Les coups de cette partie n’ont pas pu être lus.",
     "analysing": "Analyse en cours : les notes et les moments clés s’afficheront à la fin.",
     "failed": "L’analyse de cette partie a échoué.",
+    "retry": "Relancer l’analyse",
+    "retryFailed": "La partie n’a pas pu être remise dans la file. Réessaie.",
     "moments": "Moments clés",
     "graph": "Courbe d’évaluation",
     "noMoments": "Aucune erreur dans cette partie.",
@@ -877,6 +911,14 @@
       "down_one": "Tu finis cette ligne avec un pion de retard.",
       "down_other": "Tu finis cette ligne avec {{count}} pions de retard."
     },
+    "walk": {
+      "youMate": "La ligne finit par un mat : tu gagnes.",
+      "mated": "La ligne finit par un mat contre toi.",
+      "mateAgainst_one": "Ton adversaire fait mat au coup suivant.",
+      "mateAgainst_other": "Ton adversaire fait mat en {{count}} coups.",
+      "chances": "Le matériel reste égal, mais tes chances de gagner tombent de {{before}} % à {{after}} %.",
+      "chancesAfter": "Le matériel reste égal, mais le moteur ne te donne que {{after}} % de chances de gagner."
+    },
     "does": {
       "mate": "{{move}} fait mat.",
       "check": "{{move}} fait échec.",
@@ -885,6 +927,7 @@
       "threatens": "{{move}} menace de prendre {{pieces}}.",
       "savesMoved": "{{move}} met {{piece}} à l’abri.",
       "protects": "{{move}} protège {{piece}}, que ton adversaire menaçait de prendre.",
+      "protectsTheirs": "{{move}} protège {{piece}}, que tu menaçais de prendre.",
       "and": "{{a}} et {{b}}"
     },
     "inGame": "Dans ta partie, {{move}} était une erreur. {{why}}",
@@ -1062,7 +1105,9 @@
       "hinted_one": "{{count}} coup trouvé avec un indice",
       "hinted_other": "{{count}} coups trouvés avec un indice",
       "missed_one": "{{count}} coup raté",
-      "missed_other": "{{count}} coups ratés"
+      "missed_other": "{{count}} coups ratés",
+      "allDone": "Plus rien n’attend dans ce répertoire pour l’instant.",
+      "other": "S’entraîner avec les {{color}}"
     },
     "again": "Une autre séance",
     "lineDone": "Ligne terminée.",
@@ -1118,12 +1163,14 @@
     "engineFailed": "Le moteur n’est pas disponible dans ce navigateur.",
     "triedOver": "La partie est terminée dans cette ligne.",
     "backToLine": "Revenir à la ligne",
+    "next": "Piège suivant",
     "bar": {
       "all": "Pièges",
       "safe": "Coup sûr",
       "another": "Essayer",
       "again": "Rejouer",
-      "line": "La ligne"
+      "line": "La ligne",
+      "next": "Suivant"
     }
   },
   "book": {
@@ -1539,8 +1586,8 @@
     "start": "Entraîne-toi aujourd’hui pour lancer une série.",
     "best_one": "Record : {{count}} jour",
     "best_other": "Record : {{count}} jours",
-    "freezeLeft": "le joker de la semaine est encore là",
-    "freezeUsed": "le joker de la semaine est utilisé",
+    "freezeLeft": "tu peux sauter un jour cette semaine",
+    "freezeUsed": "un autre jour sauté avant lundi la remet à zéro",
     "rule": "Série",
     "ruleChoices": {
       "any": "Tout entraînement",
@@ -1605,7 +1652,7 @@
       "rating": "Actuellement {{current}}, objectif {{target}}",
       "clean-games": "{{current}} sur {{target}} pour l’instant",
       "puzzles-week": "{{current}} sur {{target}} cette semaine",
-      "accuracy": "Actuellement {{current}} % sur tes dernières parties",
+      "accuracy": "Actuellement {{current}} % sur tes 10 dernières parties, tous sites confondus",
       "fix-mistakes": "{{current}} sur {{target}} corrigées",
       "games-played": "{{current}} sur {{target}} jouées",
       "theme-puzzles": "{{current}} sur {{target}} résolus",
@@ -1649,6 +1696,9 @@
     "games": "Toutes tes parties",
     "gameCount_one": "{{count}} partie",
     "gameCount_other": "{{count}} parties",
+    "analysedOnly_zero": "Aucune partie n’est encore analysée : la précision et les gaffes apparaîtront ensuite.",
+    "analysedOnly_one": "La précision et les gaffes viennent de la seule partie analysée.",
+    "analysedOnly_other": "La précision et les gaffes viennent des {{count}} parties analysées.",
     "loading": "Chargement de ta progression…",
     "failed": "Impossible de charger ta progression.",
     "empty": "Importe ou joue des parties pour suivre ta progression.",
@@ -1659,9 +1709,11 @@
     "noRated": "Pas encore de partie chess.com ou Lichess",
     "percent": "{{value}} %",
     "accuracy": "Précision",
-    "accuracyRecent": "Tes 10 dernières parties analysées",
+    "accuracyRecent_one": "La seule analysée de ces parties",
+    "accuracyRecent_other": "Les {{count}} dernières analysées de ces parties",
     "noAccuracy": "Analyse une partie pour la voir",
-    "accuracyBefore": "{{value}} % sur les 10 d’avant",
+    "accuracyBefore_one": "{{value}} % sur la partie d’avant",
+    "accuracyBefore_other": "{{value}} % sur les {{count}} d’avant",
     "puzzle": "Classement exercices",
     "puzzleGames_one": "Après {{count}} exercice",
     "puzzleGames_other": "Après {{count}} exercices",
@@ -1670,7 +1722,8 @@
     "timeTroubleShare": "De tes erreurs, avec peu de temps à la pendule",
     "noTimeTrouble": "Connu une fois tes parties analysées",
     "filter": "Cadence",
-    "dashboardAccuracy": "Précision de {{value}} % sur tes 10 dernières parties analysées",
+    "dashboardAccuracy_one": "Précision {{value}} % sur la seule analysée de ces parties",
+    "dashboardAccuracy_other": "Précision {{value}} % sur les {{count}} dernières de ces parties",
     "charts": {
       "rating": "Classement : {{series}}",
       "accuracy": "Précision par partie",
@@ -1758,6 +1811,8 @@
     "takeBack": "Reprendre le coup et continuer",
     "again": "Recommencer",
     "next": "Leçon suivante",
+    "nextOwn": "Suivante, tirée de tes parties",
+    "allDone": "Plus aucune finale n’attend pour l’instant.",
     "all": "Toutes les finales",
     "showAll": "Les voir toutes ({{count}})",
     "nextReviewToday": "Elle reviendra plus tard dans la journée.",
@@ -2163,6 +2218,8 @@
     "done": "Voici ton point de départ",
     "known": "acquis",
     "toLearn": "à apprendre",
+    "notTested": "pas testé",
+    "toPath": "Commencer ton parcours",
     "engine": "Moteur",
     "puzzles": "Problèmes",
     "coach": "Coach",
@@ -2272,6 +2329,7 @@
     "loadFailed": "Impossible de charger tes révisions. Vérifie ta connexion et réessaie.",
     "noPlayer": "Crée d’abord ton joueur sur la page d’accueil : les positions à revoir viennent de tes leçons, de tes parties et de tes entraînements.",
     "progress": "{{current}} sur {{total}}",
+    "progressRound": "{{current}} sur {{total}} dans cette série",
     "source": {
       "lesson": "Leçon",
       "mistake": "Ton erreur",
@@ -2291,7 +2349,10 @@
     "skip": "Passer",
     "empty": "Rien à revoir pour l’instant. Reviens plus tard, ou continue les leçons.",
     "done": "Tu as revu toutes les positions prévues pour l’instant.",
+    "doneMore_one": "Cette série est finie. Il reste {{count}} position à revoir.",
+    "doneMore_other": "Cette série est finie. Il reste {{count}} positions à revoir.",
     "again": "Voir s’il en reste",
+    "nextRound": "Série suivante",
     "learn": "Aller aux leçons"
   },
   "vision": {
@@ -2307,6 +2368,7 @@
     "notPlayed": "Pas encore joué",
     "start": "Commencer",
     "again": "Rejouer",
+    "next": "Jeu suivant",
     "score": "Score {{score}}",
     "timeLeft": "Encore {{seconds}} s",
     "over": "Temps écoulé !",

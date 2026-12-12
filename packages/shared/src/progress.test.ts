@@ -78,8 +78,18 @@ describe('progressTrend', () => {
       game({ timeClass: 'blitz', accuracy: 10 }),
       game({ source: 'app', rating: null, accuracy: 10 }),
     ];
-    expect(progressTrend(games, now)?.accuracy).toEqual({ recent: 80, before: 70 });
-    expect(progressTrend(games.slice(0, 3), now)?.accuracy).toEqual({ recent: 50, before: null });
+    expect(progressTrend(games, now)?.accuracy).toEqual({
+      recent: 80,
+      games: 10,
+      before: 70,
+      beforeGames: 10,
+    });
+    expect(progressTrend(games.slice(0, 3), now)?.accuracy).toEqual({
+      recent: 50,
+      games: 3,
+      before: null,
+      beforeGames: 0,
+    });
   });
 });
 
@@ -90,7 +100,12 @@ describe('accuracyTrend', () => {
       game({ source: 'app', rating: null, accuracy: null }),
       game({ source: 'app', rating: null, accuracy: 80 }),
     ];
-    expect(accuracyTrend(games)).toEqual({ recent: 70, before: null });
+    expect(accuracyTrend(games)).toEqual({ recent: 70, games: 2, before: null, beforeGames: 0 });
     expect(accuracyTrend([game({ accuracy: null })])).toBeNull();
+  });
+
+  it('says how many games each mean covers while few are analysed', () => {
+    const games = Array.from({ length: 13 }, (_, i) => game({ accuracy: i < 3 ? 60 : 80 }));
+    expect(accuracyTrend(games)).toEqual({ recent: 80, games: 10, before: 60, beforeGames: 3 });
   });
 });

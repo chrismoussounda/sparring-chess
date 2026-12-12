@@ -29,12 +29,15 @@ import { EvalBar } from '../components/EvalBar.js';
 import { ExplainPanel } from '../components/ExplainPanel.js';
 import { GameOverLine } from '../components/GameOverLine.js';
 import { GameSummary } from '../components/GameSummary.js';
+import { OpenOnBoard } from '../components/OpenOnBoard.js';
 import { GuidePanel } from '../components/GuidePanel.js';
 import { HintPanel } from '../components/HintPanel.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
 import { MoveStrip } from '../components/MoveStrip.js';
 import { NewGameDialog } from '../components/NewGameDialog.js';
+import { PlanGameCard } from '../play/PlanGameCard.js';
+import { PlanGameOver } from '../play/PlanGameOver.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { PlayerBar } from '../components/PlayerBar.js';
@@ -51,7 +54,12 @@ import { buildHint } from '../engine/hints.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { buildPgn, pgnDate } from '../game/derive.js';
 import { materialDiff } from '../game/material.js';
-import { clockTime, hasPlayerMove, type EngineGameState } from '../play/engineGame.js';
+import {
+  clockTime,
+  hasPlayerMove,
+  playerMoveCount,
+  type EngineGameState,
+} from '../play/engineGame.js';
 import { offlineGameBadges, offlineGameStatus, subscribeOutbox } from '../play/outbox.js';
 import { gameOverText } from '../play/gameOver.js';
 import { hintsAt, initialHints, nextHint } from '../play/hintCounter.js';
@@ -66,6 +74,7 @@ import {
   type NewGameSettings,
 } from '../play/settings.js';
 import { useEngineGame } from '../play/useEngineGame.js';
+import { useGameSummary } from '../play/useGameSummary.js';
 import { useGameSounds } from '../play/useGameSounds.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 import { playSound } from '../sound.js';
@@ -126,6 +135,7 @@ export function PlayPage() {
     imitate: imitateLink,
     opportunity: opportunityLink,
     adaptive: adaptiveLink,
+    plan: planLink,
   } = useSearch({ from: '/play' });
   const fromFen = linkFen && isValidFen(linkFen) ? linkFen : undefined;
   const fromLink = !!(
@@ -216,6 +226,15 @@ export function PlayPage() {
     explained?.frames.length ?? 0,
     actions.endExplain,
   );
+  const storedId =
+    over && device && game && state.moves.length - game.setupPlies >= MIN_STORED_PLIES
+      ? game.gameId
+      : null;
+  const summary = useGameSummary(
+    storedId,
+    Object.values(state.reviews),
+    game ? playerMoveCount(game, state.moves) : 0,
+  );
   const start = (next: NewGameSettings) => {
     saveSettings(settingsToSave(next, loadSettings(), playedFrom));
     setSettings(next);
@@ -264,6 +283,14 @@ export function PlayPage() {
               <>
                 {state.connection !== 'open' && state.unreachable && (
                   <p className={localNote}>{t('game.local.dialog')}</p>
+                )}
+                {planLink && (
+                  <PlanGameCard
+                    settings={settings}
+                    revenge={!!revengeLink}
+                    busy={state.starting}
+                    onPlay={() => start(settings)}
+                  />
                 )}
                 <NewGameDialog
                   inline
@@ -652,15 +679,12 @@ export function PlayPage() {
                 used={hints.used}
               />
             )}
-            {over && device && gamePlies >= MIN_STORED_PLIES && (
-              <ThreeThingsCard gameId={game.gameId} />
+            {storedId && <ThreeThingsCard gameId={storedId} />}
+            {over && <GameSummary state={summary} result={gameOverText(t, over, color)} />}
+            {over && device && !state.local && (
+              <PlanGameOver plies={state.moves.length - game.setupPlies} />
             )}
-            {over && (
-              <GameSummary
-                reviews={Object.values(state.reviews)}
-                result={gameOverText(t, over, color)}
-              />
-            )}
+            {over && <OpenOnBoard fen={derived.fen} side={color} className="self-start" />}
             {over && game.opportunity !== 'off' && (
               <ChanceTracker
                 chances={state.opportunities}

@@ -1,7 +1,13 @@
 import type { GameSnapshot, GuideQuestion, ServerMessage } from '@sparring/shared';
 import { START_FEN } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { clockTime, engineGameReducer, hasPlayerMove, initialEngineGame } from './engineGame.js';
+import {
+  clockTime,
+  engineGameReducer,
+  hasPlayerMove,
+  initialEngineGame,
+  playerMoveCount,
+} from './engineGame.js';
 
 const snapshot: GameSnapshot = {
   gameId: 'g1',
@@ -254,6 +260,15 @@ describe('hasPlayerMove', () => {
     expect(hasPlayerMove(game, ['e2e4', 'e7e5'])).toBe(false);
     expect(hasPlayerMove(game, ['e2e4', 'e7e5', 'g1f3'])).toBe(true);
     expect(hasPlayerMove({ ...snapshot, color: 'black' }, ['e2e4'])).toBe(false);
+  });
+});
+
+describe('playerMoveCount', () => {
+  it("counts only the player's own moves after the setup", () => {
+    const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'];
+    expect(playerMoveCount(snapshot, moves)).toBe(3);
+    expect(playerMoveCount({ ...snapshot, color: 'black' }, moves)).toBe(2);
+    expect(playerMoveCount({ ...snapshot, setupPlies: 2 }, moves)).toBe(2);
   });
 });
 

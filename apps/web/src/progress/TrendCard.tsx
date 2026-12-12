@@ -44,6 +44,7 @@ export function TrendCard({ username }: { username: string }) {
         {accuracy &&
           ` · ${t('progress.dashboardAccuracy', {
             value: formatNumber(i18n.language, accuracy.recent, 1),
+            count: accuracy.games,
           })}`}
       </p>
     </section>

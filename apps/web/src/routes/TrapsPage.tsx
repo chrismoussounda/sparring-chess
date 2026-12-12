@@ -103,6 +103,8 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
   const [tried, setTried] = useState<string[] | null>(null);
   const [engineFailed, setEngineFailed] = useState(false);
   const color = playerColor(trap, side);
+  const next = OPENING_TRAPS[(OPENING_TRAPS.indexOf(trap) + 1) % OPENING_TRAPS.length]!;
+  const toNext = () => void navigate({ to: '/openings/traps', search: { id: next.id, side } });
   const { answers, ask } = useAsk(`trap:${trap.id}`, { kind: 'trap', id: trap.id, color });
   const over =
     state.outcome !== 'playing' && !(state.outcome === 'fell' && state.ply < line.moves.length);
@@ -233,11 +235,12 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
                 label={t('traps.bar.another')}
                 onClick={() => setTried([])}
               />
+              <BarButton icon={BAR_ICONS.rematch} label={t('traps.bar.again')} onClick={again} />
               <BarButton
-                icon={BAR_ICONS.rematch}
+                icon={BAR_ICONS.next}
                 tone="primary"
-                label={t('traps.bar.again')}
-                onClick={again}
+                label={t('traps.bar.next')}
+                onClick={toNext}
               />
             </>
           )}
@@ -328,8 +331,11 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
             <button type="button" className={button} onClick={() => setTried([])}>
               {t('traps.tryAnother')}
             </button>
-            <button type="button" className={primaryButton} onClick={again}>
+            <button type="button" className={button} onClick={again}>
               {t('traps.again')}
+            </button>
+            <button type="button" className={`${primaryButton} col-span-2`} onClick={toNext}>
+              {t('traps.next')}
             </button>
           </div>
         ))}

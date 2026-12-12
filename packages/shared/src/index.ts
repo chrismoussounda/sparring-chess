@@ -30,6 +30,7 @@ export * from './scout.js';
 export * from './scout.schema.js';
 export * from './scoutReport.js';
 export * from './scoutStyle.js';
+export * from './planLimits.js';
 export * from './training.js';
 export * from './goals.js';
 export * from './goals.schema.js';

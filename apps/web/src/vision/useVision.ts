@@ -17,5 +17,5 @@ export function useVision() {
     initialDataUpdatedAt: 0,
   });
   const view = query.data ?? null;
-  return { handle, view, failed: query.isError && !view };
+  return { handle, view, failed: query.isError && !view, retry: () => void query.refetch() };
 }

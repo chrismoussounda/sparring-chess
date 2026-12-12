@@ -24,22 +24,27 @@ import { PromotionDialog } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
 import { EvalGraph } from '../components/EvalGraph.js';
 import { LearnLink } from '../components/LearnLink.js';
+import { LoadError } from '../components/LoadError.js';
 import { MoveList } from '../components/MoveList.js';
 import { MoveNavigation } from '../components/MoveNavigation.js';
 import { MovePanel } from '../components/MovePanel.js';
+import { OpenOnBoard } from '../components/OpenOnBoard.js';
+import { PgnButtons } from '../components/PgnButtons.js';
 import { BoardSkeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button, card, eyebrow, primaryButton } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
+import { useRetryAnalysis } from '../games/useRetryAnalysis.js';
 import { fetchGame, fetchMoveComments, summarizeGame } from '../games/api.js';
 import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
 import { explanationText } from '../games/explain.js';
 import { stepShapes } from '../games/steps.js';
-import { exploredFen, playOn, type Exploration } from '../games/explore.js';
+import { exploredFen, tryMove, type Exploration } from '../games/explore.js';
 import { clocksOf, troubleBelowMs } from '../games/clock.js';
 import { whiteCurve } from '../games/graph.js';
 import { MARKS } from '../games/marks.js';
+import { firstMomentPly, keyMoments } from '../games/moments.js';
 import { fenAt, moveNumber, reviewOf, sanOf, scoreAt, type Review } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
 import { BookExitPanel } from '../openings/BookExitPanel.js';
@@ -64,6 +69,7 @@ export function GamePage() {
       query.state.data && isAnalysing(query.state.data) ? POLL_MS : false,
   });
   const review = useMemo(() => (game.data ? reviewOf(game.data) : null), [game.data]);
+  const unknown = game.error instanceof ApiError && game.error.status === 404;
 
   if (game.data && review) return <GameReview game={game.data} review={review} />;
   return (
@@ -71,14 +77,12 @@ export function GamePage() {
       <PageHeader title={t('review.title')} />
       {game.isPending ? (
         <BoardSkeleton label={t('player.loading')} />
-      ) : (
+      ) : unknown || game.data ? (
         <p role="alert" className="text-muted">
-          {game.error instanceof ApiError && game.error.status === 404
-            ? t('review.unknown')
-            : game.data
-              ? t('review.unreadable')
-              : t('review.loadFailed')}
+          {unknown ? t('review.unknown') : t('review.unreadable')}
         </p>
+      ) : (
+        <LoadError text={t('review.loadFailed')} onRetry={game.refetch} />
       )}
     </main>
   );
@@ -93,7 +97,12 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
     // A game still being analysed is not reviewed yet: the daily plan should still offer it.
     if (device && analysed) markReviewed(game.id).catch(() => undefined);
   }, [device, analysed, game.id]);
-  const [ply, setPly] = useState(() => Math.min(search.ply ?? 0, review.moves.length));
+  const [ply, setPly] = useState(() =>
+    Math.min(
+      search.ply ?? (search.moment === 'first' ? (firstMomentPly(game, review) ?? 0) : 0),
+      review.moves.length,
+    ),
+  );
   const [exploration, setExploration] = useState<Exploration | null>(null);
   const [step, setStep] = useState<CoachStep | null>(null);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
@@ -131,9 +140,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
       panelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
     );
   };
-  const playTry = (uci: string) => {
-    if (exploration) setExploration(playOn(exploration, uci) ?? exploration);
-  };
+  const playTry = (uci: string) => setExploration(tryMove(exploration, fen, uci) ?? exploration);
   const onMove = (from: string, to: string, promotion?: string) => {
     if (isPromotionMove(chess, from as Square, to as Square) && !promotion)
       setPromotion({ from, to });
@@ -223,8 +230,8 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
                   orientation={orientation}
                   player={game.myColor}
                   turn={turn}
-                  movable={trying ? turn : undefined}
-                  dests={trying ? legalDests(chess) : NO_DESTS}
+                  movable={shown ? undefined : turn}
+                  dests={shown ? NO_DESTS : legalDests(chess)}
                   lastMove={
                     shown
                       ? shown.lastMove
@@ -314,6 +321,10 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
                 {t('review.scout', { name: opponent })}
               </Link>
             )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <PgnButtons pgn={() => game.pgn} disabled={!game.pgn} />
+              <OpenOnBoard fen={fen} side={orientation} />
+            </div>
           </section>
 
           {game.moves.length > 0 && (
@@ -326,9 +337,13 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
           )}
 
           {game.analysisStatus !== 'done' && (
-            <p aria-live="polite" className="rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink">
-              {game.analysisStatus === 'failed' ? t('review.failed') : t('review.analysing')}
-            </p>
+            <div
+              aria-live="polite"
+              className="flex flex-col items-start gap-2 rounded-xl bg-soft px-3 py-2 text-sm text-soft-ink"
+            >
+              <p>{game.analysisStatus === 'failed' ? t('review.failed') : t('review.analysing')}</p>
+              {game.analysisStatus === 'failed' && game.canEdit && <RetryAnalysis id={game.id} />}
+            </div>
           )}
 
           {game.analysisStatus === 'done' && (
@@ -343,6 +358,15 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
                 onStep={setStep}
               />
             </div>
+          )}
+
+          {game.analysisStatus === 'done' && (
+            <KeyMoments
+              game={game}
+              review={review}
+              ply={exploration ? -1 : ply}
+              onSelect={selectMoment}
+            />
           )}
 
           <section
@@ -361,14 +385,6 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             />
           </section>
 
-          {game.analysisStatus === 'done' && (
-            <KeyMoments
-              game={game}
-              review={review}
-              ply={exploration ? -1 : ply}
-              onSelect={selectMoment}
-            />
-          )}
           {game.canEdit && <BookExitPanel gameId={game.id} username={game.player} />}
           {game.analysisStatus === 'done' && game.canEdit && <Lessons gameId={game.id} />}
         </aside>
@@ -447,10 +463,7 @@ function KeyMoments({
   const comments = useMoveComments(game, detailed);
   const byPly = new Map(comments.data?.comments.map((c) => [c.ply, c]));
 
-  const moments = game.moves.filter((m) => {
-    const mover: Side = fenAt(review, m.ply - 1).split(' ')[1] === 'w' ? 'white' : 'black';
-    return mover === game.myColor && (isError(m.classification) || m.note);
-  });
+  const moments = keyMoments(game, review);
 
   return (
     <section aria-labelledby="moments-title" className={card}>
@@ -534,6 +547,28 @@ function KeyMoments({
         </p>
       )}
     </section>
+  );
+}
+
+function RetryAnalysis({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const retry = useRetryAnalysis(id);
+  return (
+    <>
+      <button
+        type="button"
+        className={button}
+        disabled={retry.isPending}
+        onClick={() => retry.mutate()}
+      >
+        {t('review.retry')}
+      </button>
+      {retry.isError && (
+        <p role="alert" className="text-danger">
+          {t('review.retryFailed')}
+        </p>
+      )}
+    </>
   );
 }
 

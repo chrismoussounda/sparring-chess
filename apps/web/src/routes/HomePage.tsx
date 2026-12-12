@@ -1,10 +1,11 @@
-import { SUPPORTED_LANGUAGES, type RepertoireDue } from '@sparring/shared';
+import { PLAN_DRILL_MAX, SUPPORTED_LANGUAGES, type RepertoireDue } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../components/Logo.js';
 import { useAccount } from '../account/useAccount.js';
 import { Bone, SkeletonCard } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { LoadError } from '../components/LoadError.js';
 import { NewPlayerForm } from '../components/NewPlayerForm.js';
 import { UsernameForm } from '../components/UsernameForm.js';
 import { changeLanguage } from '../i18n/index.js';
@@ -13,7 +14,9 @@ import { Segmented } from '../components/controls/Segmented.js';
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
 import { setDevice, useDevice } from '../players/device.js';
+import { useAutoSync } from '../players/useAutoSync.js';
 import { usePlayer } from '../players/usePlayer.js';
+import { WeaknessCard } from '../players/WeaknessCard.js';
 import { ReadyCard } from '../progress/ReadyCard.js';
 import { TrendCard } from '../progress/TrendCard.js';
 import { GoalsCard } from '../training/GoalsCard.js';
@@ -106,7 +109,7 @@ function Dashboard({ username }: { username: string }) {
   const { t, i18n } = useTranslation();
   const { confirm, dialog } = useConfirm();
   const { account } = useAccount();
-  const { plan, failed } = usePlan(true);
+  const { plan, failed, retry } = usePlan(true);
   const name = usePlayer(username).data?.displayName ?? username;
   const due = useDue();
   const now = new Date();
@@ -142,6 +145,7 @@ function Dashboard({ username }: { username: string }) {
           />
           <h1 className={`${heading} text-2xl md:hidden`}>{greeting}</h1>
           <p className="hidden text-sm text-muted md:block">{dateIn('long')}</p>
+          <SyncLine username={username} />
         </div>
         <div className="order-2 flex flex-col gap-4 md:order-none">
           <ReadyCard username={username} />
@@ -151,7 +155,7 @@ function Dashboard({ username }: { username: string }) {
               <PlanCard plan={plan} due={due} />
             </>
           ) : failed ? (
-            <p className="text-sm text-danger">{t('plan.failed')}</p>
+            <LoadError text={t('plan.failed')} onRetry={retry} />
           ) : (
             <>
               <Bone className="h-20 w-full rounded-2xl" />
@@ -164,6 +168,9 @@ function Dashboard({ username }: { username: string }) {
       <div className="contents min-h-0 flex-col gap-4 md:flex md:overflow-y-auto">
         <div className="order-6 md:order-none">
           <TrendCard username={username} />
+        </div>
+        <div className="order-3 md:order-none">
+          <WeaknessCard username={username} />
         </div>
         <div className="order-3 md:order-none">
           <HomeDrills due={due} />
@@ -222,6 +229,24 @@ function Dashboard({ username }: { username: string }) {
   );
 }
 
+function SyncLine({ username }: { username: string }) {
+  const { t, i18n } = useTranslation();
+  const { checking, lastSyncAt } = useAutoSync(username);
+  if (!checking && !lastSyncAt) return null;
+  return (
+    <p aria-live="polite" className="text-xs text-muted">
+      {checking
+        ? t('home.sync.checking')
+        : t('home.sync.checked', {
+            when: new Date(lastSyncAt!).toLocaleString(i18n.language, {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            }),
+          })}
+    </p>
+  );
+}
+
 function HomeFooter({ className = '' }: { className?: string }) {
   const { t, i18n } = useTranslation();
   const server = useServerState();
@@ -261,6 +286,8 @@ function HomeDrills({ due }: { due: RepertoireDue | null }) {
   if (!due) return null;
   const colors = (['white', 'black'] as const).filter((color) => due[color].total > 0);
   if (colors.length === 0) return null;
+  // The plan drills one colour, up to its cap a day: a bigger backlog needs drilling here.
+  const backlog = due.white.due + due.black.due;
   return (
     <section className={`${card} p-5`}>
       <span className={eyebrow}>{t('home.openings')}</span>
@@ -270,6 +297,11 @@ function HomeDrills({ due }: { due: RepertoireDue | null }) {
           <DrillLinks color={color} counts={due[color]} size="sm" />
         </div>
       ))}
+      {backlog > PLAN_DRILL_MAX && (
+        <p className="text-xs text-muted">
+          {t('home.drillBacklog', { count: backlog, max: PLAN_DRILL_MAX })}
+        </p>
+      )}
     </section>
   );
 }

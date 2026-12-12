@@ -171,6 +171,16 @@ describe('suggestGoals', () => {
     expect(out).toContainEqual({ kind: 'fix-mistakes', target: 2 });
   });
 
+  it('aims the accuracy goal above the recent average the goal measures', () => {
+    const out = suggestGoals(profile({ accuracy: 80 }), ctx({ recentAccuracy: 89.3 }));
+    expect(out).toContainEqual({ kind: 'accuracy', target: 94 });
+  });
+
+  it('suggests no accuracy goal once the recent average reaches the cap', () => {
+    const out = suggestGoals(profile({ accuracy: 80 }), ctx({ recentAccuracy: 95.2 }));
+    expect(out.map((g) => g.kind)).not.toContain('accuracy');
+  });
+
   it('suggests only puzzles without a profile', () => {
     expect(suggestGoals(null, ctx()).map((g) => g.kind)).toEqual(['puzzles-week']);
   });
