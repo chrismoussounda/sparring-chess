@@ -296,6 +296,62 @@ describe('repertoire routes', () => {
     expect(view.preview.added).toBe(0);
   });
 
+  it('rebuilds from the games, saves a fix per problem move and follows it in later games', async () => {
+    const game = (
+      pgn: string,
+      playedAt: string,
+      analysis: Record<number, { drop: number; best: string }> = {},
+    ) => ({
+      score: 0.5,
+      playedAt: new Date(playedAt),
+      plies: openingPositions(pgn).map((p) => ({
+        ...p,
+        drop: analysis[p.ply]?.drop ?? null,
+        best: analysis[p.ply]?.best ?? null,
+      })),
+    });
+    const blackGames = [
+      ...Array.from({ length: 4 }, () =>
+        game('1. e4 e5 2. Nf3 Nc6 3. Bc4 h6 *', '2026-12-01', { 6: { drop: 6, best: 'f8c5' } }),
+      ),
+      ...Array.from({ length: 3 }, () => game('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 *', '2026-12-05')),
+    ];
+    const app = await setup({ blackGames });
+    await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/starter',
+      headers: auth,
+      payload: { key: 'caro-kann', depth: 4 },
+    });
+    const rebuild = () =>
+      app.inject({ method: 'POST', url: '/repertoire/black/from-games', headers: auth });
+    expect(
+      (await app.inject({ method: 'POST', url: '/repertoire/black/from-games' })).statusCode,
+    ).toBe(401);
+
+    const first = await rebuild();
+    expect(first.statusCode).toBe(200);
+    expect(first.json()).toMatchObject({ replaced: 1, fixes: 1 });
+    expect(first.json().added).toBeGreaterThan(0);
+    expect((await rebuild()).json()).toEqual({ replaced: 0, added: 0, fixes: 0 });
+
+    const saved = await app.inject({ url: '/repertoire/black', headers: auth });
+    expect(saved.json().moves.map((m: { san: string }) => m.san)).not.toContain('c6');
+
+    const fixes = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(fixes.json().fixes).toEqual([
+      expect.objectContaining({
+        line: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'],
+        habit: { uci: 'h7h6', san: 'h6' },
+        fix: { uci: 'f8c5', san: 'Bc5' },
+        since: fixedAt.toISOString(),
+        progress: { reached: 3, fixPlayed: 3, habitPlayed: 0, streak: 3, status: 'fixed' },
+      }),
+    ]);
+    const white = await app.inject({ url: '/repertoire/white/fixes', headers: auth });
+    expect(white.json()).toEqual({ fixes: [] });
+  });
+
   it('loads a starter up to the given plies, once', async () => {
     const app = await setup();
     const post = (color: string, payload: object, headers: Record<string, string> = auth) =>

@@ -285,3 +285,21 @@ export function fixProgress(
     progress.streak >= FIX_STREAK ? 'fixed' : progress.streak > 0 ? 'improving' : 'new';
   return { ...progress, status };
 }
+
+/** POST /repertoire/:color/from-games */
+export interface RebuildResult {
+  replaced: number;
+  added: number;
+  fixes: number;
+}
+
+export interface HabitFixView extends HabitFix {
+  /** When the fix was saved: only games played after it count. */
+  since: string;
+  progress: FixProgress;
+}
+
+/** GET /repertoire/:color/fixes */
+export interface FixesView {
+  fixes: HabitFixView[];
+}

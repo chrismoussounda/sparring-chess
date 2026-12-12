@@ -1,9 +1,14 @@
 import type { PlayerRepo, PositionIndex, RepertoireRepo } from '@sparring/db';
 import {
   FROM_GAMES,
+  fixProgress,
+  habitFixes,
+  rebuildChanges,
   rebuildPreview,
   repertoireFromGames,
+  type FixesView,
   type FromGamesView,
+  type RebuildResult,
   bookExit,
   bookQuerySchema,
   bookSummary,
@@ -368,18 +373,48 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     return merge(who.playerId, who.color, starterMoves(starter, body.data.depth));
   });
 
-  app.get('/repertoire/:color/from-games', async (request, reply) => {
-    const who = await owner(request, reply);
-    if (!who) return;
-    const games = await deps.positions.openingGames(who.playerId, who.color, {
+  const gamesOf = (playerId: string, color: RepertoireColor) =>
+    deps.positions.openingGames(playerId, color, {
       limit: FROM_GAMES_LIMIT,
       maxPlies: FROM_GAMES.maxPlies,
     });
+
+  app.get('/repertoire/:color/from-games', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const games = await gamesOf(who.playerId, who.color);
     const built = repertoireFromGames(who.color, games);
     const view: FromGamesView = {
       games: games.length,
       own: built.own,
       preview: rebuildPreview(await repo.moves(who.playerId, who.color), built),
+    };
+    return view;
+  });
+
+  app.post('/repertoire/:color/from-games', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const built = repertoireFromGames(who.color, await gamesOf(who.playerId, who.color));
+    const current = await repo.moves(who.playerId, who.color);
+    const { remove, add } = rebuildChanges(current, built);
+    const added = await change(who.playerId, who.color, current, remove, add);
+    const fixes = await repo.addFixes(who.playerId, who.color, habitFixes(built.own));
+    const result: RebuildResult = { replaced: remove.length, added, fixes };
+    return result;
+  });
+
+  app.get('/repertoire/:color/fixes', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const saved = await repo.fixes(who.playerId, who.color);
+    const games = saved.length > 0 ? await gamesOf(who.playerId, who.color) : [];
+    const view: FixesView = {
+      fixes: saved.map(({ card: _card, createdAt, ...fix }) => ({
+        ...fix,
+        since: createdAt.toISOString(),
+        progress: fixProgress(fix, createdAt, games),
+      })),
     };
     return view;
   });
