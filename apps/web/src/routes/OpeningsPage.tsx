@@ -28,6 +28,7 @@ import { CoveragePanel, type CoverageState } from '../openings/CoveragePanel.js'
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
 import { ExplorerPanel } from '../openings/ExplorerPanel.js';
+import { HabitsPanel } from '../openings/HabitsPanel.js';
 import { IdeaCard } from '../openings/IdeaCard.js';
 import { ImportPanel } from '../openings/ImportPanel.js';
 import {
@@ -391,6 +392,12 @@ function Builder({
         </ul>
       </section>
 
+      <HabitsPanel
+        color={color}
+        username={username}
+        onOpen={(next) => goTo(next)}
+        onRebuilt={reload}
+      />
       {idea && (
         <IdeaCard
           key={idea.id}

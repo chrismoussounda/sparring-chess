@@ -1173,6 +1173,25 @@
       "next": "Suivant"
     }
   },
+  "habits": {
+    "title": "Habitudes à corriger",
+    "none": "Aucune habitude à corriger pour l’instant. Vérifiez vos parties pour trouver les coups d’ouverture qui vous coûtent.",
+    "start": "Position de départ",
+    "swap": "Vous jouez {{habit}} : jouez plutôt {{fix}}",
+    "notMet": "Pas encore rencontrée en partie depuis.",
+    "played_one": "{{fix}} joué dans {{played}} partie sur {{count}} depuis",
+    "played_other": "{{fix}} joué dans {{played}} parties sur {{count}} depuis",
+    "check": "Vérifier mes parties",
+    "checking": "Lecture de vos parties…",
+    "noGames": "Pas encore de partie analysée avec cette couleur.",
+    "preview_one": "{{count}} partie lue · habitudes à corriger : {{problems}} · nouveaux coups : {{added}}",
+    "preview_other": "{{count}} parties lues · habitudes à corriger : {{problems}} · nouveaux coups : {{added}}",
+    "conflict": "Enregistré : {{saved}}, mais vous jouez {{played}} : la reconstruction garde {{played}}.",
+    "rebuild": "Reconstruire depuis mes parties",
+    "rebuilding": "Reconstruction…",
+    "rebuilt": "Fait : {{added}} coups ajoutés, {{replaced}} remplacés, {{fixes}} nouvelles habitudes à corriger.",
+    "failed": "Impossible de lire vos parties. Réessayez."
+  },
   "book": {
     "title": "Préparation de l’ouverture",
     "you": "Tu as quitté ton répertoire avec {{move}} (tu avais préparé {{prepared}}).",
