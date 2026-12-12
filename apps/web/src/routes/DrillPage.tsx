@@ -35,7 +35,7 @@ import { sentences } from '../voice/spoken.js';
 const AUTO_MS = 450;
 const NEXT_LINE_MS = 900;
 
-type Phase = 'play' | 'hint' | 'wrong';
+type Phase = 'play' | 'hint' | 'retry' | 'wrong';
 type Tally = Record<DrillResult, number>;
 
 export function DrillPage() {
@@ -143,8 +143,10 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
 
   const line = session.lines[lineIndex];
   const step = line ? stepAt(line, ply, mode, done) : 'end';
-  const canHint = mode === 'review' && step === 'ask' && phase === 'play';
+  const graded = mode !== 'learn';
+  const canHint = graded && step === 'ask' && (phase === 'play' || phase === 'retry');
   const expected = line?.moves[ply];
+  const [missed, setMissed] = useState<'habit' | 'other' | null>(null);
   const played = line ? line.moves.slice(0, ply).map((m) => m.uci) : [];
   const { chess, steps } = walkLine(played);
   const idea = mode === 'learn' ? ideaOnLine(played) : undefined;
@@ -188,16 +190,18 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
   const onMove = (from: string, to: string, promotion?: string) => {
     if (!expected || step !== 'ask') return;
     if (sameMove(expected.uci, from, to, promotion)) {
-      if (phase !== 'wrong')
-        record(mode === 'learn' ? 'clean' : phase === 'hint' ? 'hinted' : 'clean');
+      if (!missed) record(mode === 'learn' ? 'clean' : phase === 'hint' ? 'hinted' : 'clean');
       setDone((current) => new Set(current).add(moveKey(expected)));
       setPhase('play');
+      setMissed(null);
       setPly((p) => p + 1);
       return;
     }
-    if (mode === 'review' && phase !== 'wrong') {
-      record('missed');
-      setPhase('wrong');
+    if (graded) {
+      if (!missed) record('missed');
+      const habit = expected.habit && sameMove(expected.habit.uci, from, to, promotion);
+      setMissed(habit ? 'habit' : 'other');
+      setPhase(expected.habit && phase === 'play' ? 'retry' : 'wrong');
     }
     playSound('wrong');
     setTries((n) => n + 1);
@@ -226,18 +230,18 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
           text={sentences([
             t('drill.summary.title'),
             t('drill.summary.clean', { count: tally.clean }),
-            mode === 'review' && t('drill.summary.hinted', { count: tally.hinted }),
-            mode === 'review' && t('drill.summary.missed', { count: tally.missed }),
+            graded && t('drill.summary.hinted', { count: tally.hinted }),
+            graded && t('drill.summary.missed', { count: tally.missed }),
           ])}
         />
         <ul className="grid gap-3 sm:grid-cols-3">
           <li className={`${card} text-sm`}>{t('drill.summary.clean', { count: tally.clean })}</li>
-          {mode === 'review' && (
+          {graded && (
             <li className={`${card} text-sm`}>
               {t('drill.summary.hinted', { count: tally.hinted })}
             </li>
           )}
-          {mode === 'review' && (
+          {graded && (
             <li className={`${card} text-sm`}>
               {t('drill.summary.missed', { count: tally.missed })}
             </li>
@@ -253,16 +257,23 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
     );
   }
 
-  const showArrow = step === 'ask' && (mode === 'learn' || phase !== 'play');
+  const showArrow = step === 'ask' && (mode === 'learn' || phase === 'hint' || phase === 'wrong');
+  const fix = expected?.habit && { habit: san(expected.habit.san), fix: san(expected.san) };
   const last = steps.at(-1);
   const message =
     step !== 'ask'
       ? t(step === 'end' ? 'drill.lineDone' : 'drill.watch')
       : mode === 'learn' || phase === 'hint'
-        ? t('drill.learn', { move: san(expected!.san) })
+        ? fix
+          ? t('drill.fixLearn', fix)
+          : t('drill.learn', { move: san(expected!.san) })
         : phase === 'wrong'
           ? t('drill.wrong', { move: san(expected!.san) })
-          : t('drill.ask');
+          : phase === 'retry'
+            ? t(missed === 'habit' ? 'drill.habitPlayed' : 'drill.retry', fix ?? {})
+            : fix
+              ? t('drill.askFix', fix)
+              : t('drill.ask');
 
   return (
     <BoardLayout
@@ -323,7 +334,7 @@ function Drill({ color, session, header, title, onAgain }: DrillProps) {
       <p
         aria-live="polite"
         className={`rounded-2xl border px-4 py-3 text-sm ${
-          phase === 'wrong' && step === 'ask'
+          (phase === 'wrong' || phase === 'retry') && step === 'ask'
             ? 'border-danger/40 bg-danger/10'
             : 'border-line bg-surface'
         }`}
@@ -385,7 +396,7 @@ function DrillNext(props: {
   const { t } = useTranslation();
   // Fetched again as late answers land, so the counts include the whole session.
   const due = useDue(props.saved);
-  const mine = due?.[props.color];
+  const mine = props.mode === 'fixes' ? undefined : due?.[props.color];
   const waiting = (mode: DrillMode) => (mode === 'review' ? mine?.due : mine?.new) ?? 0;
   const otherMode: DrillMode = props.mode === 'review' ? 'learn' : 'review';
   const otherColor: RepertoireColor = props.color === 'white' ? 'black' : 'white';

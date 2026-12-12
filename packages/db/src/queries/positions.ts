@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
-import { gamePositions, games } from '../schema/games.js';
+import { analyses, gamePositions, games } from '../schema/games.js';
 
 export interface UnindexedGame {
   id: string;
@@ -32,6 +32,23 @@ export interface GameOpening {
   positions: IndexedPosition[];
 }
 
+export interface OpeningPlyRow {
+  ply: number;
+  position: string;
+  uci: string;
+  san: string;
+  /** Win points the move lost, from the mover's side; null before analysis. */
+  drop: number | null;
+  best: string | null;
+}
+
+export interface OpeningGameRow {
+  /** 1, 0.5 or 0 from the player's side. */
+  score: number;
+  playedAt: Date;
+  plies: OpeningPlyRow[];
+}
+
 export interface PositionIndex {
   unindexedGames(limit: number): Promise<UnindexedGame[]>;
   savePositions(game: UnindexedGame, positions: IndexedPosition[]): Promise<void>;
@@ -43,6 +60,12 @@ export interface PositionIndex {
   openings(
     filter: { playerId: string; limit: number } | { gameId: string },
   ): Promise<GameOpening[]>;
+  /** The player's games in this colour, latest first, with their first plies and the engine's verdicts. */
+  openingGames(
+    playerId: string,
+    color: 'white' | 'black',
+    options: { limit: number; maxPlies: number },
+  ): Promise<OpeningGameRow[]>;
 }
 
 const resultCount = (result: string) =>
@@ -141,6 +164,59 @@ export function positionIndex(db: Db): PositionIndex {
         byGame.set(gameId, list);
       }
       return rows.map((row) => ({ ...row, positions: byGame.get(row.gameId) ?? [] }));
+    },
+
+    async openingGames(playerId, color, { limit, maxPlies }) {
+      const rows = await db
+        .select({ id: games.id, result: games.result, playedAt: games.playedAt })
+        .from(games)
+        .where(
+          and(
+            eq(games.playerId, playerId),
+            eq(games.myColor, color),
+            eq(games.positionsIndexed, true),
+          ),
+        )
+        .orderBy(desc(games.playedAt))
+        .limit(limit);
+      if (rows.length === 0) return [];
+      const plies = await db
+        .select({
+          gameId: gamePositions.gameId,
+          ply: gamePositions.ply,
+          position: gamePositions.position,
+          uci: gamePositions.moveUci,
+          san: gamePositions.moveSan,
+          drop: sql<number | null>`greatest(0, ${analyses.winBefore} - ${analyses.winAfter})`,
+          best: analyses.bestMove,
+        })
+        .from(gamePositions)
+        .leftJoin(
+          analyses,
+          and(eq(analyses.gameId, gamePositions.gameId), eq(analyses.ply, gamePositions.ply)),
+        )
+        .where(
+          and(
+            inArray(
+              gamePositions.gameId,
+              rows.map((row) => row.id),
+            ),
+            sql`${gamePositions.ply} <= ${maxPlies}`,
+          ),
+        )
+        .orderBy(asc(gamePositions.gameId), asc(gamePositions.ply));
+      const byGame = new Map<string, OpeningPlyRow[]>();
+      for (const { gameId, ...ply } of plies) {
+        const list = byGame.get(gameId) ?? [];
+        list.push(ply);
+        byGame.set(gameId, list);
+      }
+      const win = color === 'white' ? '1-0' : '0-1';
+      return rows.map((row) => ({
+        score: row.result === win ? 1 : row.result === '1/2-1/2' ? 0.5 : 0,
+        playedAt: row.playedAt,
+        plies: byGame.get(row.id) ?? [],
+      }));
     },
   };
 }

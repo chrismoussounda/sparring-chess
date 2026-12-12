@@ -1,6 +1,6 @@
-import { and, asc, eq, or } from 'drizzle-orm';
+import { and, asc, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
-import { puzzleAttempts, repertoireMoves } from '../schema/games.js';
+import { openingFixes, puzzleAttempts, repertoireMoves } from '../schema/games.js';
 
 type Color = 'white' | 'black';
 
@@ -29,12 +29,33 @@ export interface RepertoireChange {
   add: RepertoireMoveRow[];
 }
 
+export interface OpeningFixRow {
+  position: string;
+  line: string[];
+  habit: { uci: string; san: string };
+  fix: { uci: string; san: string };
+  card: unknown;
+  createdAt: Date;
+}
+
 export interface RepertoireRepo {
   moves(playerId: string, color: Color): Promise<RepertoireCardRow[]>;
   /** Removes, then adds, in one transaction; returns how many moves were new. */
   change(playerId: string, color: Color, change: RepertoireChange): Promise<number>;
   /** Saves an own move's card with the attempt; false when the move is not an own move. */
   review(playerId: string, color: Color, review: RepertoireReview): Promise<boolean>;
+  fixes(playerId: string, color: Color): Promise<OpeningFixRow[]>;
+  /**
+   * A position that already has a fix for the same habit keeps it, with its date and card; a new
+   * habit there replaces it and starts again. Returns the positions whose fix was added or replaced.
+   */
+  addFixes(
+    playerId: string,
+    color: Color,
+    fixes: Omit<OpeningFixRow, 'card' | 'createdAt'>[],
+  ): Promise<string[]>;
+  /** Saves a fix's card with the attempt; false when the position has no fix. */
+  reviewFix(playerId: string, color: Color, review: RepertoireReview): Promise<boolean>;
 }
 
 export function repertoireRepo(db: Db): RepertoireRepo {
@@ -90,6 +111,80 @@ export function repertoireRepo(db: Db): RepertoireRepo {
             ),
           )
           .returning({ uci: repertoireMoves.uci });
+        if (updated.length === 0) return false;
+        await tx.insert(puzzleAttempts).values({
+          playerId,
+          source: 'opening',
+          puzzleId: `${color}|${review.position}|${review.uci}`,
+          success: review.success,
+          timeMs: review.timeMs,
+          hints: review.hints,
+        });
+        return true;
+      }),
+
+    async fixes(playerId, color) {
+      const rows = await db
+        .select()
+        .from(openingFixes)
+        .where(and(eq(openingFixes.playerId, playerId), eq(openingFixes.color, color)))
+        .orderBy(asc(openingFixes.createdAt), asc(openingFixes.position));
+      return rows.map((row) => ({
+        position: row.position,
+        line: row.line,
+        habit: { uci: row.habitUci, san: row.habitSan },
+        fix: { uci: row.fixUci, san: row.fixSan },
+        card: row.card,
+        createdAt: row.createdAt,
+      }));
+    },
+
+    async addFixes(playerId, color, fixes) {
+      if (fixes.length === 0) return [];
+      const inserted = await db
+        .insert(openingFixes)
+        .values(
+          fixes.map((f) => ({
+            playerId,
+            color,
+            position: f.position,
+            line: f.line,
+            habitUci: f.habit.uci,
+            habitSan: f.habit.san,
+            fixUci: f.fix.uci,
+            fixSan: f.fix.san,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [openingFixes.playerId, openingFixes.color, openingFixes.position],
+          set: {
+            line: sql`excluded.line`,
+            habitUci: sql`excluded.habit_uci`,
+            habitSan: sql`excluded.habit_san`,
+            fixUci: sql`excluded.fix_uci`,
+            fixSan: sql`excluded.fix_san`,
+            card: null,
+            createdAt: sql`now()`,
+          },
+          setWhere: sql`${openingFixes.habitUci} <> excluded.habit_uci`,
+        })
+        .returning({ position: openingFixes.position });
+      return inserted.map((row) => row.position);
+    },
+
+    reviewFix: (playerId, color, review) =>
+      db.transaction(async (tx) => {
+        const updated = await tx
+          .update(openingFixes)
+          .set({ card: review.card })
+          .where(
+            and(
+              eq(openingFixes.playerId, playerId),
+              eq(openingFixes.color, color),
+              eq(openingFixes.position, review.position),
+            ),
+          )
+          .returning({ position: openingFixes.position });
         if (updated.length === 0) return false;
         await tx.insert(puzzleAttempts).values({
           playerId,

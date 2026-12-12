@@ -1084,7 +1084,8 @@
     "train": "Train",
     "modes": {
       "review": "Review",
-      "learn": "Learn"
+      "learn": "Learn",
+      "fixes": "Fix habits"
     },
     "reviewCount_one": "Review · {{count}} move",
     "reviewCount_other": "Review · {{count}} moves",
@@ -1092,7 +1093,8 @@
     "learnCount_other": "Learn · {{count}} new moves",
     "empty": {
       "review": "No move is due for review. Come back later, or learn new moves.",
-      "learn": "You already know every move in this repertoire. Add lines to learn more."
+      "learn": "You already know every move in this repertoire. Add lines to learn more.",
+      "fixes": "No fix is due. Come back later, or rebuild from your games to find new habits."
     },
     "summary": {
       "title": "Session done",
@@ -1116,7 +1118,11 @@
     "saveFailed": "An answer could not be saved.",
     "bar": {
       "back": "Repertoire"
-    }
+    },
+    "fixLearn": "Your games play {{habit}} here. Play {{fix}} instead.",
+    "habitPlayed": "That is your habit, {{habit}}. Try again: what is better here?",
+    "retry": "Not this one. Try again.",
+    "askFix": "Your move: you usually play {{habit}} here. What is better?"
   },
   "openingIdea": {
     "title": "The idea",
@@ -1168,6 +1174,27 @@
       "line": "The line",
       "next": "Next"
     }
+  },
+  "habits": {
+    "title": "Habits to fix",
+    "none": "No habit to fix yet. Check your games to find the opening moves that cost you.",
+    "start": "Starting position",
+    "swap": "You play {{habit}}: play {{fix}} instead",
+    "notMet": "Not met in a game since.",
+    "played_one": "{{fix}} played in {{played}} of {{count}} game since",
+    "played_other": "{{fix}} played in {{played}} of {{count}} games since",
+    "check": "Check my games",
+    "checking": "Reading your games…",
+    "noGames": "No analysed games with this colour yet.",
+    "preview_one": "{{count}} game read · habits to fix: {{problems}} · new moves: {{added}}",
+    "preview_other": "{{count}} games read · habits to fix: {{problems}} · new moves: {{added}}",
+    "conflict": "Saved {{saved}}, but you play {{played}}: the rebuild keeps {{played}}.",
+    "rebuild": "Rebuild from my games",
+    "rebuilding": "Rebuilding…",
+    "rebuilt": "Done: {{added}} moves added, {{replaced}} replaced, {{fixes}} new habits to fix.",
+    "failed": "Could not read your games. Try again.",
+    "practise_one": "Practise the fix · {{count}}",
+    "practise_other": "Practise the fixes · {{count}}"
   },
   "book": {
     "title": "Opening preparation",

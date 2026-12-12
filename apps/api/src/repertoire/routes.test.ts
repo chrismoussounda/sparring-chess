@@ -1,11 +1,19 @@
 import { MemoryStore } from '@sparring/coach';
-import type { GameOpening, RepertoireMoveRow, RepertoireRepo } from '@sparring/db';
+import type {
+  GameOpening,
+  OpeningFixRow,
+  OpeningGameRow,
+  RepertoireMoveRow,
+  RepertoireRepo,
+} from '@sparring/db';
 import { openingPositions, starterById, starterMoves } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { LichessExplorer } from '../explorer/lichess.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { repertoireRoutes } from './routes.js';
+
+const fixedAt = new Date('2026-12-02');
 
 function memoryRepertoire(): RepertoireRepo {
   const rows = new Map<
@@ -14,6 +22,7 @@ function memoryRepertoire(): RepertoireRepo {
   >();
   const key = (playerId: string, color: string, m: { position: string; uci: string }) =>
     `${playerId}|${color}|${m.position}|${m.uci}`;
+  const fixes = new Map<string, OpeningFixRow>();
   return {
     moves: async (playerId, color) =>
       [...rows.values()]
@@ -36,6 +45,26 @@ function memoryRepertoire(): RepertoireRepo {
       row.card = review.card;
       return true;
     },
+    fixes: async (playerId, color) =>
+      [...fixes.entries()]
+        .filter(([k]) => k.startsWith(`${playerId}|${color}|`))
+        .map(([, fix]) => fix),
+    addFixes: async (playerId, color, add) => {
+      const added: string[] = [];
+      for (const fix of add) {
+        const k = `${playerId}|${color}|${fix.position}`;
+        if (fixes.get(k)?.habit.uci === fix.habit.uci) continue;
+        fixes.set(k, { ...fix, card: null, createdAt: fixedAt });
+        added.push(fix.position);
+      }
+      return added;
+    },
+    reviewFix: async (playerId, color, review) => {
+      const fix = fixes.get(`${playerId}|${color}|${review.position}`);
+      if (!fix) return false;
+      fix.card = review.card;
+      return true;
+    },
   };
 }
 
@@ -45,7 +74,12 @@ const auth = { authorization: 'Bearer bob-token' };
 const GAME_ID = '00000000-0000-4000-8000-000000000001';
 
 async function setup(
-  options: { hang?: boolean; level?: 'new' | 'standard'; repo?: RepertoireRepo } = {},
+  options: {
+    hang?: boolean;
+    level?: 'new' | 'standard';
+    repo?: RepertoireRepo;
+    blackGames?: OpeningGameRow[];
+  } = {},
 ) {
   const players = memoryPlayerRepo();
   const bob = await players.createChesscom('bob');
@@ -88,6 +122,8 @@ async function setup(
         games.filter((g) =>
           'gameId' in filter ? g.gameId === filter.gameId : g.playerId === filter.playerId,
         ),
+      openingGames: async (playerId, color, { limit }) =>
+        playerId === bob.id && color === 'black' ? (options.blackGames ?? []).slice(0, limit) : [],
     },
   });
   return app;
@@ -223,6 +259,142 @@ describe('repertoire routes', () => {
       404,
     );
   });
+  it('builds the repertoire from the games and reports where it differs from the saved one', async () => {
+    const game = (pgn: string, analysis: Record<number, { drop: number; best: string }> = {}) => ({
+      score: 0.5,
+      playedAt: new Date('2026-12-01'),
+      plies: openingPositions(pgn).map((p) => ({
+        ...p,
+        drop: analysis[p.ply]?.drop ?? null,
+        best: analysis[p.ply]?.best ?? null,
+      })),
+    });
+    const blackGames = Array.from({ length: 4 }, () =>
+      game('1. e4 e5 2. Nf3 Nc6 3. Bc4 h6 *', { 6: { drop: 6, best: 'f8c5' } }),
+    );
+    const app = await setup({ blackGames });
+    const starter = await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/starter',
+      headers: auth,
+      payload: { key: 'caro-kann', depth: 4 },
+    });
+    expect(starter.statusCode).toBe(200);
+
+    const response = await app.inject({ url: '/repertoire/black/from-games', headers: auth });
+    expect(response.statusCode).toBe(200);
+    const view = response.json();
+    expect(view.games).toBe(4);
+    expect(view.own.map((m: { san: string }) => m.san)).toEqual(['e5', 'Nc6', 'h6']);
+    expect(view.own[2]).toMatchObject({ verdict: 'problem', better: { san: 'Bc5' } });
+    expect(view.preview.conflicts).toHaveLength(1);
+    expect(view.preview.conflicts[0]).toMatchObject({
+      line: ['e2e4'],
+      saved: { san: 'c6' },
+      played: { san: 'e5' },
+    });
+    expect(view.preview.added).toBe(0);
+  });
+
+  it('rebuilds from the games, saves a fix per problem move and follows it in later games', async () => {
+    const game = (
+      pgn: string,
+      playedAt: string,
+      analysis: Record<number, { drop: number; best: string }> = {},
+    ) => ({
+      score: 0.5,
+      playedAt: new Date(playedAt),
+      plies: openingPositions(pgn).map((p) => ({
+        ...p,
+        drop: analysis[p.ply]?.drop ?? null,
+        best: analysis[p.ply]?.best ?? null,
+      })),
+    });
+    const blackGames = [
+      ...Array.from({ length: 4 }, () =>
+        game('1. e4 e5 2. Nf3 Nc6 3. Bc4 h6 *', '2026-12-01', { 6: { drop: 6, best: 'f8c5' } }),
+      ),
+      ...Array.from({ length: 3 }, () => game('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 *', '2026-12-05')),
+    ];
+    const app = await setup({ blackGames });
+    await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/starter',
+      headers: auth,
+      payload: { key: 'caro-kann', depth: 4 },
+    });
+    const rebuild = () =>
+      app.inject({ method: 'POST', url: '/repertoire/black/from-games', headers: auth });
+    expect(
+      (await app.inject({ method: 'POST', url: '/repertoire/black/from-games' })).statusCode,
+    ).toBe(401);
+
+    const first = await rebuild();
+    expect(first.statusCode).toBe(200);
+    expect(first.json()).toMatchObject({ replaced: 1, fixes: 1 });
+    expect(first.json().added).toBeGreaterThan(0);
+    expect((await rebuild()).json()).toEqual({ replaced: 0, added: 0, fixes: 0 });
+
+    const saved = await app.inject({ url: '/repertoire/black', headers: auth });
+    expect(saved.json().moves.map((m: { san: string }) => m.san)).not.toContain('c6');
+
+    const fixes = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(fixes.json().fixes).toEqual([
+      expect.objectContaining({
+        line: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'],
+        habit: { uci: 'h7h6', san: 'h6' },
+        fix: { uci: 'f8c5', san: 'Bc5' },
+        since: fixedAt.toISOString(),
+        progress: { reached: 3, fixPlayed: 3, habitPlayed: 0, streak: 3, status: 'fixed' },
+      }),
+    ]);
+    const white = await app.inject({ url: '/repertoire/white/fixes', headers: auth });
+    expect(white.json()).toEqual({ fixes: [] });
+
+    const sans = (line: { moves: { san: string }[] }) => line.moves.map((m) => m.san).join(' ');
+    const learn = await app.inject({ url: '/repertoire/black/drill?mode=learn', headers: auth });
+    const learnLines = learn.json().lines.map(sans);
+    expect(learnLines.some((l: string) => l.endsWith('Bc4 Bc5'))).toBe(true);
+    expect(learnLines.some((l: string) => l.includes('h6'))).toBe(false);
+
+    const drill = await app.inject({ url: '/repertoire/black/drill?mode=fixes', headers: auth });
+    expect(drill.json().lines.map(sans)).toEqual(['e4 e5 Nf3 Nc6 Bc4 Bc5']);
+    const fixMove = drill.json().lines[0].moves.at(-1);
+    expect(fixMove).toMatchObject({ status: 'new', habit: { san: 'h6' } });
+    const answer = await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/drill',
+      headers: auth,
+      payload: { position: fixMove.position, uci: 'f8c5', result: 'clean', timeMs: 900 },
+    });
+    expect(answer.json().grown).toBeNull();
+    const after = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(after.json().fixes[0].drill).toBe('later');
+    const again = await app.inject({ url: '/repertoire/black/drill?mode=fixes', headers: auth });
+    expect(again.json().lines).toEqual([]);
+
+    const chosen = await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/lines',
+      headers: auth,
+      payload: { moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], replace: true },
+    });
+    expect(chosen.statusCode).toBe(200);
+    const dropped = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(dropped.json()).toEqual({ fixes: [] });
+
+    await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/lines',
+      headers: auth,
+      payload: { moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], replace: true },
+    });
+    const taken = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(taken.json().fixes).toEqual([
+      expect.objectContaining({ fix: { uci: 'f8c5', san: 'Bc5' }, drill: 'later' }),
+    ]);
+  });
+
   it('loads a starter up to the given plies, once', async () => {
     const app = await setup();
     const post = (color: string, payload: object, headers: Record<string, string> = auth) =>

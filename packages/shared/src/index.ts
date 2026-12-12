@@ -21,6 +21,7 @@ export * from './srs.js';
 export * from './explorer.js';
 export * from './repertoire.js';
 export * from './drill.js';
+export * from './gameRepertoire.js';
 export * from './starters.js';
 export * from './ideas.js';
 export * from './book.js';

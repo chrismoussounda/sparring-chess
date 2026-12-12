@@ -253,7 +253,7 @@ const app = await buildApp(
       jobs: { skills: enqueueSkills },
     },
     vision: { repo: visionRepo(db), players },
-    review: { repo: reviewRepo(db), players },
+    review: { repo: reviewRepo(db), players, repertoire: repertoireRepo(db) },
     auth: {
       sessions: {
         secret: config.SESSION_SECRET,

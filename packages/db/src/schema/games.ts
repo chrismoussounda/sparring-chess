@@ -129,6 +129,25 @@ export const repertoireMoves = pgTable(
   ],
 );
 
+export const openingFixes = pgTable(
+  'opening_fixes',
+  {
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    color: text({ enum: ['white', 'black'] }).notNull(),
+    position: text().notNull(),
+    line: text().array().notNull(),
+    habitUci: text().notNull(),
+    habitSan: text().notNull(),
+    fixUci: text().notNull(),
+    fixSan: text().notNull(),
+    card: jsonb(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.color, t.position] })],
+);
+
 export const analyses = pgTable(
   'analyses',
   {

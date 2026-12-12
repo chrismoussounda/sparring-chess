@@ -5,6 +5,9 @@ import type {
   DrillMode,
   DrillResult,
   DrillSession,
+  FixesView,
+  FromGamesView,
+  RebuildResult,
   RepertoireDue,
   ExplorerPosition,
   GameBookView,
@@ -101,3 +104,12 @@ export const fetchBook = async () => (await apiFetch<BookView>('/repertoire/book
 
 export const fetchGameBook = async (gameId: string, rating: number) =>
   (await apiFetch<GameBookView>(`/repertoire/book/${gameId}?rating=${rating}`))!;
+
+export const fetchFixes = async (color: RepertoireColor) =>
+  (await apiFetch<FixesView>(`/repertoire/${color}/fixes`))!;
+
+export const fetchFromGames = async (color: RepertoireColor) =>
+  (await apiFetch<FromGamesView>(`/repertoire/${color}/from-games`))!;
+
+export const rebuildFromGames = async (color: RepertoireColor) =>
+  (await apiFetch<RebuildResult>(`/repertoire/${color}/from-games`, { method: 'POST' }))!;

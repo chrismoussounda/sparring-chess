@@ -1,5 +1,16 @@
 import type { PlayerRepo, PositionIndex, RepertoireRepo } from '@sparring/db';
 import {
+  FROM_GAMES,
+  cardStatus,
+  fixProgress,
+  fixSession,
+  habitFixes,
+  rebuildChanges,
+  rebuildPreview,
+  repertoireFromGames,
+  type FixesView,
+  type FromGamesView,
+  type RebuildResult,
   bookExit,
   bookQuerySchema,
   bookSummary,
@@ -27,7 +38,6 @@ import {
   repertoireRemoveSchema,
   unreachableMoves,
   type BookView,
-  type CardMove,
   type GameBookView,
   type DrillAnswerResponse,
   type ExplorerPosition,
@@ -43,12 +53,13 @@ import { z } from 'zod';
 import type { LichessExplorer } from '../explorer/lichess.js';
 import { LichessError } from '../lichess/queue.js';
 import { editorOf } from '../auth/editor.js';
+import { cardMoves, drillMoves, fixCards } from './drillMoves.js';
 
 export interface RepertoireDeps {
   repo: RepertoireRepo;
   players: PlayerRepo;
   explorer: LichessExplorer | null;
-  positions: Pick<PositionIndex, 'openings'>;
+  positions: Pick<PositionIndex, 'openings' | 'openingGames'>;
   drillLookupMs?: number;
 }
 
@@ -64,6 +75,8 @@ const MAX_DRILL_LOOKUPS = 12;
 // A Lichess back-off can hold the queue for a minute: drill with even replies rather than wait.
 const DRILL_LOOKUP_MS = 3000;
 const BOOK_GAMES = 300;
+/** The latest games of a colour a repertoire is built from. */
+const FROM_GAMES_LIMIT = 300;
 
 function within<T>(promise: Promise<T | null>, ms: number): Promise<T | null> {
   let timer: NodeJS.Timeout | undefined;
@@ -134,14 +147,11 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     });
   }
 
-  const cardMoves = async (playerId: string, color: RepertoireColor): Promise<CardMove[]> =>
-    (await repo.moves(playerId, color)).map((move) => ({
-      position: move.position,
-      uci: move.uci,
-      san: move.san,
-      own: move.own,
-      card: (move.card as SrsCard | null) ?? null,
-    }));
+  const drilled = (playerId: string, color: RepertoireColor) => drillMoves(repo, playerId, color);
+
+  /** Positions whose fix the drill asks in place of the habit. */
+  const heldFixes = async (playerId: string, color: RepertoireColor) =>
+    new Set((await drilled(playerId, color)).filter((m) => m.habit).map((m) => m.position));
 
   const view = async (playerId: string, color: RepertoireColor): Promise<RepertoireView> => ({
     color,
@@ -179,7 +189,11 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     let grown: number | null = null;
     for (const id of BEGINNER_STARTERS[color]) {
       const starter = starterById(id)!;
-      const next = starterGrowth(starter, await cardMoves(playerId, color));
+      const next = starterGrowth(
+        starter,
+        await cardMoves(repo, playerId, color),
+        await drilled(playerId, color),
+      );
       if (next === null) continue;
       // A move the player already answers differently never merges, so the step is never reached.
       const { added } = await merge(playerId, color, starterMoves(starter, next));
@@ -193,8 +207,8 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
     const now = new Date();
     const due: RepertoireDue = {
-      white: drillCounts(await cardMoves(playerId, 'white'), now),
-      black: drillCounts(await cardMoves(playerId, 'black'), now),
+      white: drillCounts(await drilled(playerId, 'white'), now),
+      black: drillCounts(await drilled(playerId, 'black'), now),
     };
     return due;
   });
@@ -248,14 +262,23 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     if (!who) return;
     const query = drillQuerySchema.safeParse(request.query);
     if (!query.success) return reply.code(400).send({ error: 'invalid query' });
-    const moves = await cardMoves(who.playerId, who.color);
+    const { mode, rating } = query.data;
+    if (mode === 'fixes') {
+      return fixSession(
+        who.color,
+        await fixCards(repo, who.playerId, who.color),
+        await drilled(who.playerId, who.color),
+        new Date(),
+      );
+    }
+    const moves = await drilled(who.playerId, who.color);
     const stats = new Map<string, ExplorerPosition>();
     const { explorer } = deps;
     if (explorer) {
       const deadline = Date.now() + (deps.drillLookupMs ?? DRILL_LOOKUP_MS);
       for (const position of branchingPositions(moves).slice(0, MAX_DRILL_LOOKUPS)) {
         const lookup = explorer
-          .position({ db: 'lichess', fen: `${position} 0 1`, rating: query.data.rating })
+          .position({ db: 'lichess', fen: `${position} 0 1`, rating })
           .catch(() => null);
         const found = await within(lookup, deadline - Date.now());
         if (found) stats.set(position, found);
@@ -263,7 +286,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       }
     }
     return drillSession(
-      query.data.mode,
+      mode,
       moves,
       replyShares(moves, (position) => stats.get(position)),
       new Date(),
@@ -276,19 +299,21 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     const body = drillAnswerSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid answer' });
     const { position, uci, result, timeMs } = body.data;
-    const move = (await cardMoves(who.playerId, who.color)).find(
+    const move = (await drilled(who.playerId, who.color)).find(
       (m) => m.own && m.position === position && m.uci === uci,
     );
     if (!move) return reply.code(404).send({ error: 'unknown move' });
     const card = reviewCard(move.card, drillGrade(result), new Date());
-    await repo.review(who.playerId, who.color, {
+    const review = {
       position,
       uci,
       card,
       success: result !== 'missed',
       hints: result === 'hinted' ? 1 : 0,
       timeMs,
-    });
+    };
+    if (move.habit) await repo.reviewFix(who.playerId, who.color, review);
+    else await repo.review(who.playerId, who.color, review);
     // The answer is saved: a failed growth is tried again on the next drill, not reported as an error.
     const grown = await grow(who.playerId, who.color).catch((err: unknown) => {
       request.log.error({ err }, 'starter growth failed');
@@ -360,6 +385,66 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       return reply.code(400).send({ error: 'invalid starter' });
     }
     return merge(who.playerId, who.color, starterMoves(starter, body.data.depth));
+  });
+
+  const gamesOf = (playerId: string, color: RepertoireColor) =>
+    deps.positions.openingGames(playerId, color, {
+      limit: FROM_GAMES_LIMIT,
+      maxPlies: FROM_GAMES.maxPlies,
+    });
+
+  app.get('/repertoire/:color/from-games', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const games = await gamesOf(who.playerId, who.color);
+    const built = repertoireFromGames(who.color, games);
+    const view: FromGamesView = {
+      games: games.length,
+      own: built.own,
+      preview: rebuildPreview(await repo.moves(who.playerId, who.color), built),
+    };
+    return view;
+  });
+
+  app.post('/repertoire/:color/from-games', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const built = repertoireFromGames(who.color, await gamesOf(who.playerId, who.color));
+    const current = await repo.moves(who.playerId, who.color);
+    const { remove, add } = rebuildChanges(current, built);
+    const added = await change(who.playerId, who.color, current, remove, add);
+    const saved = await repo.addFixes(who.playerId, who.color, habitFixes(built.own));
+    const held = await heldFixes(who.playerId, who.color);
+    const fixes = saved.filter((position) => held.has(position)).length;
+    const result: RebuildResult = { replaced: remove.length, added, fixes };
+    return result;
+  });
+
+  app.get('/repertoire/:color/fixes', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const held = await heldFixes(who.playerId, who.color);
+    const plays = new Map(
+      (await repo.moves(who.playerId, who.color))
+        .filter((m) => m.own)
+        .map((m) => [m.position, m.uci]),
+    );
+    // A fix the repertoire now plays stays listed to show it took; one the drill no longer reaches
+    // otherwise is left out: the player chose another move, or a fix above cut it off.
+    const saved = (await repo.fixes(who.playerId, who.color)).filter(
+      (fix) => held.has(fix.position) || plays.get(fix.position) === fix.fix.uci,
+    );
+    const games = saved.length > 0 ? await gamesOf(who.playerId, who.color) : [];
+    const now = new Date();
+    const view: FixesView = {
+      fixes: saved.map(({ card, createdAt, ...fix }) => ({
+        ...fix,
+        since: createdAt.toISOString(),
+        progress: fixProgress(fix, createdAt, games),
+        drill: held.has(fix.position) ? cardStatus((card as SrsCard | null) ?? null, now) : 'later',
+      })),
+    };
+    return view;
   });
 
   app.get('/repertoire/:color/coverage', async (request, reply) => {
