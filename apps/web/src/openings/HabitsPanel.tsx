@@ -1,5 +1,6 @@
 import type { HabitFixView, RebuildResult, RepertoireColor } from '@sparring/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusChip } from '../components/StatusChip.js';
@@ -93,6 +94,7 @@ export function HabitsPanel({
   const view = preview.data;
   const problems = view?.own.filter((move) => move.verdict === 'problem').length ?? 0;
   const list = fixes.data?.fixes ?? [];
+  const toDrill = list.filter((fix) => fix.drill !== 'later').length;
 
   return (
     <section
@@ -113,6 +115,15 @@ export function HabitsPanel({
             ))}
           </ul>
         ))}
+      {toDrill > 0 && (
+        <Link
+          to="/openings/drill"
+          search={{ color, mode: 'fixes' }}
+          className={`${primaryButton} text-center`}
+        >
+          {t('habits.practise', { count: toDrill })}
+        </Link>
+      )}
 
       {result ? (
         <p role="status" className="text-sm">

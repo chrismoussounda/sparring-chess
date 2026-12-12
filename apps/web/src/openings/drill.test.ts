@@ -29,4 +29,22 @@ describe('drill steps', () => {
     const done = new Set([moveKey(line.moves[2]!)]);
     expect(stepAt(line, 0, 'review', done)).toBe('end');
   });
+
+  it('asks only the fixes in the fixes mode, new or due', () => {
+    const habit = { uci: 'f1e2', san: 'Be2' };
+    const fixLine: DrillLine = {
+      weight: 1,
+      moves: [
+        move('e2e4', true, null),
+        move('e7e5', false, null),
+        { ...move('g1f3', true, 'new'), habit },
+      ],
+    };
+    const done = new Set<string>();
+    expect(stepAt(fixLine, 0, 'fixes', done)).toBe('auto');
+    expect(stepAt(fixLine, 2, 'fixes', done)).toBe('ask');
+    expect(isTarget({ ...fixLine.moves[2]!, status: 'due' }, 'fixes', done)).toBe(true);
+    expect(isTarget({ ...fixLine.moves[2]!, status: 'later' }, 'fixes', done)).toBe(false);
+    expect(isTarget(line.moves[2]!, 'fixes', done)).toBe(false);
+  });
 });

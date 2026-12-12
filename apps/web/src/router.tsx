@@ -104,7 +104,7 @@ const routeTree = rootRoute.addChildren([
       search: Record<string, unknown>,
     ): { color: RepertoireColor; mode: DrillMode } => ({
       color: search.color === 'black' ? 'black' : 'white',
-      mode: search.mode === 'learn' ? 'learn' : 'review',
+      mode: search.mode === 'learn' || search.mode === 'fixes' ? search.mode : 'review',
     }),
   }),
   createRoute({

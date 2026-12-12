@@ -4,7 +4,11 @@ export const moveKey = (move: { position: string; uci: string }) => `${move.posi
 
 /** A card the session still has to ask; a card answered earlier in the session is played for you. */
 export const isTarget = (move: DrillMove, mode: DrillMode, done: ReadonlySet<string>) =>
-  move.own && move.status === (mode === 'review' ? 'due' : 'new') && !done.has(moveKey(move));
+  move.own &&
+  !done.has(moveKey(move)) &&
+  (mode === 'fixes'
+    ? move.habit !== undefined && move.status !== null && move.status !== 'later'
+    : move.status === (mode === 'review' ? 'due' : 'new'));
 
 export function stepAt(
   line: DrillLine,

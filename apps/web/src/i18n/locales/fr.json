@@ -1088,7 +1088,8 @@
     "train": "S’entraîner",
     "modes": {
       "review": "Révision",
-      "learn": "Apprentissage"
+      "learn": "Apprentissage",
+      "fixes": "Corriger les habitudes"
     },
     "reviewCount_one": "Réviser · {{count}} coup",
     "reviewCount_other": "Réviser · {{count}} coups",
@@ -1096,7 +1097,8 @@
     "learnCount_other": "Apprendre · {{count}} nouveaux coups",
     "empty": {
       "review": "Aucun coup à réviser pour l’instant. Reviens plus tard, ou apprends de nouveaux coups.",
-      "learn": "Tu connais déjà tous les coups de ce répertoire. Ajoute des lignes pour en apprendre d’autres."
+      "learn": "Tu connais déjà tous les coups de ce répertoire. Ajoute des lignes pour en apprendre d’autres.",
+      "fixes": "Aucune correction à revoir. Reviens plus tard, ou reconstruis depuis tes parties pour trouver de nouvelles habitudes."
     },
     "summary": {
       "title": "Séance terminée",
@@ -1120,7 +1122,11 @@
     "saveFailed": "Une réponse n’a pas pu être enregistrée.",
     "bar": {
       "back": "Répertoire"
-    }
+    },
+    "fixLearn": "Dans tes parties, tu joues {{habit}} ici. Joue plutôt {{fix}}.",
+    "habitPlayed": "C’est ton habitude, {{habit}}. Réessaie : quel coup est meilleur ici ?",
+    "retry": "Pas celui-ci. Réessaie.",
+    "askFix": "À toi : tu joues souvent {{habit}} ici. Quel coup est meilleur ?"
   },
   "openingIdea": {
     "title": "L’idée",
@@ -1175,22 +1181,24 @@
   },
   "habits": {
     "title": "Habitudes à corriger",
-    "none": "Aucune habitude à corriger pour l’instant. Vérifiez vos parties pour trouver les coups d’ouverture qui vous coûtent.",
+    "none": "Aucune habitude à corriger pour l’instant. Vérifie tes parties pour trouver les coups d’ouverture qui te coûtent.",
     "start": "Position de départ",
-    "swap": "Vous jouez {{habit}} : jouez plutôt {{fix}}",
+    "swap": "Tu joues {{habit}} : joue plutôt {{fix}}",
     "notMet": "Pas encore rencontrée en partie depuis.",
     "played_one": "{{fix}} joué dans {{played}} partie sur {{count}} depuis",
     "played_other": "{{fix}} joué dans {{played}} parties sur {{count}} depuis",
     "check": "Vérifier mes parties",
-    "checking": "Lecture de vos parties…",
+    "checking": "Lecture de tes parties…",
     "noGames": "Pas encore de partie analysée avec cette couleur.",
     "preview_one": "{{count}} partie lue · habitudes à corriger : {{problems}} · nouveaux coups : {{added}}",
     "preview_other": "{{count}} parties lues · habitudes à corriger : {{problems}} · nouveaux coups : {{added}}",
-    "conflict": "Enregistré : {{saved}}, mais vous jouez {{played}} : la reconstruction garde {{played}}.",
+    "conflict": "Enregistré : {{saved}}, mais tu joues {{played}} : la reconstruction garde {{played}}.",
     "rebuild": "Reconstruire depuis mes parties",
     "rebuilding": "Reconstruction…",
     "rebuilt": "Fait : {{added}} coups ajoutés, {{replaced}} remplacés, {{fixes}} nouvelles habitudes à corriger.",
-    "failed": "Impossible de lire vos parties. Réessayez."
+    "failed": "Impossible de lire tes parties. Réessaie.",
+    "practise_one": "Travailler la correction · {{count}}",
+    "practise_other": "Travailler les corrections · {{count}}"
   },
   "book": {
     "title": "Préparation de l’ouverture",

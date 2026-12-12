@@ -1084,7 +1084,8 @@
     "train": "Train",
     "modes": {
       "review": "Review",
-      "learn": "Learn"
+      "learn": "Learn",
+      "fixes": "Fix habits"
     },
     "reviewCount_one": "Review · {{count}} move",
     "reviewCount_other": "Review · {{count}} moves",
@@ -1092,7 +1093,8 @@
     "learnCount_other": "Learn · {{count}} new moves",
     "empty": {
       "review": "No move is due for review. Come back later, or learn new moves.",
-      "learn": "You already know every move in this repertoire. Add lines to learn more."
+      "learn": "You already know every move in this repertoire. Add lines to learn more.",
+      "fixes": "No fix is due. Come back later, or rebuild from your games to find new habits."
     },
     "summary": {
       "title": "Session done",
@@ -1116,7 +1118,11 @@
     "saveFailed": "An answer could not be saved.",
     "bar": {
       "back": "Repertoire"
-    }
+    },
+    "fixLearn": "Your games play {{habit}} here. Play {{fix}} instead.",
+    "habitPlayed": "That is your habit, {{habit}}. Try again: what is better here?",
+    "retry": "Not this one. Try again.",
+    "askFix": "Your move: you usually play {{habit}} here. What is better?"
   },
   "openingIdea": {
     "title": "The idea",
@@ -1186,7 +1192,9 @@
     "rebuild": "Rebuild from my games",
     "rebuilding": "Rebuilding…",
     "rebuilt": "Done: {{added}} moves added, {{replaced}} replaced, {{fixes}} new habits to fix.",
-    "failed": "Could not read your games. Try again."
+    "failed": "Could not read your games. Try again.",
+    "practise_one": "Practise the fix · {{count}}",
+    "practise_other": "Practise the fixes · {{count}}"
   },
   "book": {
     "title": "Opening preparation",
