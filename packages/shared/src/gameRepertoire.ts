@@ -211,9 +211,77 @@ export function rebuildPreview(
   return { conflicts, added };
 }
 
+/** The caller still drops the saved moves the removals cut off. */
+export function rebuildChanges(
+  saved: readonly RepertoireMove[],
+  fromGames: GameRepertoire,
+): { remove: RepertoireMove[]; add: RepertoireMove[] } {
+  const played = new Map(fromGames.own.map((r) => [r.position, r.uci]));
+  const remove = saved.filter(
+    (m) => m.own && played.has(m.position) && played.get(m.position) !== m.uci,
+  );
+  const known = new Set(saved.map((m) => `${m.position}|${m.uci}`));
+  const add = fromGames.moves
+    .filter((m) => !known.has(`${m.position}|${m.uci}`))
+    .map(({ line: _line, ...move }) => move);
+  return { remove, add };
+}
+
 /** GET /repertoire/:color/from-games: the repertoire the games show and what a rebuild changes. */
 export interface FromGamesView {
   games: number;
   own: OwnMoveReport[];
   preview: RebuildPreview;
+}
+
+export interface HabitFix {
+  position: string;
+  line: string[];
+  habit: { uci: string; san: string };
+  fix: { uci: string; san: string };
+}
+
+export type FixStatus = 'new' | 'improving' | 'fixed';
+
+export interface FixProgress {
+  reached: number;
+  fixPlayed: number;
+  habitPlayed: number;
+  streak: number;
+  status: FixStatus;
+}
+
+export const FIX_STREAK = 3;
+
+export const habitFixes = (own: readonly OwnMoveReport[]): HabitFix[] =>
+  own.flatMap((r) =>
+    r.verdict === 'problem' && r.better
+      ? [{ position: r.position, line: r.line, habit: { uci: r.uci, san: r.san }, fix: r.better }]
+      : [],
+  );
+
+export function fixProgress(
+  fix: Pick<HabitFix, 'position' | 'habit' | 'fix'>,
+  since: Date,
+  games: readonly OpeningGame[],
+): FixProgress {
+  const progress = { reached: 0, fixPlayed: 0, habitPlayed: 0, streak: 0 };
+  const later = games
+    .filter((g) => g.playedAt > since)
+    .sort((a, b) => a.playedAt.getTime() - b.playedAt.getTime());
+  for (const game of later) {
+    const ply = game.plies.find((p) => p.position === fix.position);
+    if (!ply) continue;
+    progress.reached += 1;
+    if (ply.uci === fix.fix.uci) {
+      progress.fixPlayed += 1;
+      progress.streak += 1;
+    } else {
+      if (ply.uci === fix.habit.uci) progress.habitPlayed += 1;
+      progress.streak = 0;
+    }
+  }
+  const status: FixStatus =
+    progress.streak >= FIX_STREAK ? 'fixed' : progress.streak > 0 ? 'improving' : 'new';
+  return { ...progress, status };
 }
