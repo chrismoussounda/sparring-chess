@@ -47,13 +47,13 @@ export interface RepertoireRepo {
   fixes(playerId: string, color: Color): Promise<OpeningFixRow[]>;
   /**
    * A position that already has a fix for the same habit keeps it, with its date and card; a new
-   * habit there replaces it and starts again. Returns how many fixes were added or replaced.
+   * habit there replaces it and starts again. Returns the positions whose fix was added or replaced.
    */
   addFixes(
     playerId: string,
     color: Color,
     fixes: Omit<OpeningFixRow, 'card' | 'createdAt'>[],
-  ): Promise<number>;
+  ): Promise<string[]>;
   /** Saves a fix's card with the attempt; false when the position has no fix. */
   reviewFix(playerId: string, color: Color, review: RepertoireReview): Promise<boolean>;
 }
@@ -140,7 +140,7 @@ export function repertoireRepo(db: Db): RepertoireRepo {
     },
 
     async addFixes(playerId, color, fixes) {
-      if (fixes.length === 0) return 0;
+      if (fixes.length === 0) return [];
       const inserted = await db
         .insert(openingFixes)
         .values(
@@ -169,7 +169,7 @@ export function repertoireRepo(db: Db): RepertoireRepo {
           setWhere: sql`${openingFixes.habitUci} <> excluded.habit_uci`,
         })
         .returning({ position: openingFixes.position });
-      return inserted.length;
+      return inserted.map((row) => row.position);
     },
 
     reviewFix: (playerId, color, review) =>

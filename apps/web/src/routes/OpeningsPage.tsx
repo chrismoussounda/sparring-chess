@@ -117,7 +117,11 @@ function Builder({
         : { kind: 'idle' };
   const due = useDue(moves);
 
-  const reload = () => void queryClient.invalidateQueries({ queryKey: repertoireKey });
+  const reload = () => {
+    void queryClient.invalidateQueries({ queryKey: repertoireKey });
+    // Which habits still have a fix to drill depends on the moves the repertoire plays.
+    void queryClient.invalidateQueries({ queryKey: ['fixes'] });
+  };
 
   const current = line.slice(0, ply);
   const { chess, steps } = walkLine(current);

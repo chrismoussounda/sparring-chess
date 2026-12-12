@@ -127,9 +127,8 @@ const lastDrillPassed = (card: SrsCard | null | undefined) =>
 
 /**
  * The next step once every own move of the current one passed its last drill; else null.
- * `drilled` is what the drill asks (the repertoire after its fixes): a move a fix replaced counts
- * through the fix's card, and a move cut off below a fix stops the growth, since the drill would
- * never ask the moves added below it.
+ * `drilled` is what the drill asks (the repertoire after its fixes): a starter move a fix replaced
+ * or cut off stops the growth, since the drill would never ask the moves added below it.
  */
 export function starterGrowth(
   starter: StarterRepertoire,
@@ -141,13 +140,8 @@ export function starterGrowth(
   const next = STARTER_DEPTHS[STARTER_DEPTHS.indexOf(depth) + 1];
   if (next === undefined) return null;
   const cards = new Map(drilled.map((move) => [keyOf(move), move.card]));
-  const fixes = new Map(drilled.filter((move) => move.habit).map((move) => [move.position, move]));
   const own = starterMoves(starter, depth).filter((move) => move.own);
-  return own.every((move) => {
-    const fix = fixes.get(move.position);
-    if (fix?.habit?.uci === move.uci) return lastDrillPassed(fix.card);
-    return cards.has(keyOf(move)) && lastDrillPassed(cards.get(keyOf(move)));
-  })
+  return own.every((move) => cards.has(keyOf(move)) && lastDrillPassed(cards.get(keyOf(move))))
     ? next
     : null;
 }

@@ -50,12 +50,12 @@ function memoryRepertoire(): RepertoireRepo {
         .filter(([k]) => k.startsWith(`${playerId}|${color}|`))
         .map(([, fix]) => fix),
     addFixes: async (playerId, color, add) => {
-      let added = 0;
+      const added: string[] = [];
       for (const fix of add) {
         const k = `${playerId}|${color}|${fix.position}`;
         if (fixes.get(k)?.habit.uci === fix.habit.uci) continue;
         fixes.set(k, { ...fix, card: null, createdAt: fixedAt });
-        added += 1;
+        added.push(fix.position);
       }
       return added;
     },
@@ -382,6 +382,17 @@ describe('repertoire routes', () => {
     expect(chosen.statusCode).toBe(200);
     const dropped = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
     expect(dropped.json()).toEqual({ fixes: [] });
+
+    await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/lines',
+      headers: auth,
+      payload: { moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], replace: true },
+    });
+    const taken = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(taken.json().fixes).toEqual([
+      expect.objectContaining({ fix: { uci: 'f8c5', san: 'Bc5' }, drill: 'later' }),
+    ]);
   });
 
   it('loads a starter up to the given plies, once', async () => {

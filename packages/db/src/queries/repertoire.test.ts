@@ -28,11 +28,15 @@ describe.skipIf(!testDatabaseUrl)('repertoireRepo fixes', () => {
       const id = await player(db, 'fixes-test-a');
       const other = await player(db, 'fixes-test-b');
 
-      expect(await repo.addFixes(id, 'white', [fix('p1', 'a', 'b'), fix('p2', 'c', 'd')])).toBe(2);
-      expect(await repo.addFixes(id, 'white', [fix('p1', 'a', 'y'), fix('p3', 'e', 'f')])).toBe(1);
+      expect(
+        await repo.addFixes(id, 'white', [fix('p1', 'a', 'b'), fix('p2', 'c', 'd')]),
+      ).toHaveLength(2);
+      expect(await repo.addFixes(id, 'white', [fix('p1', 'a', 'y'), fix('p3', 'e', 'f')])).toEqual([
+        'p3',
+      ]);
       await repo.addFixes(id, 'black', [fix('p1', 'g', 'h')]);
       await repo.addFixes(other, 'white', [fix('p9', 'i', 'j')]);
-      expect(await repo.addFixes(id, 'white', [])).toBe(0);
+      expect(await repo.addFixes(id, 'white', [])).toEqual([]);
 
       const rows = await repo.fixes(id, 'white');
       expect(rows.map((r) => r.position).sort()).toEqual(['p1', 'p2', 'p3']);
@@ -57,7 +61,7 @@ describe.skipIf(!testDatabaseUrl)('repertoireRepo fixes', () => {
       });
       expect((await repo.fixes(id, 'black'))[0]!.card).toBeNull();
 
-      expect(await repo.addFixes(id, 'white', [fix('p2', 'z', 'w')])).toBe(1);
+      expect(await repo.addFixes(id, 'white', [fix('p2', 'z', 'w')])).toEqual(['p2']);
       expect((await repo.fixes(id, 'white')).find((r) => r.position === 'p2')).toMatchObject({
         habit: { uci: 'z', san: 'z' },
         fix: { uci: 'w', san: 'w' },

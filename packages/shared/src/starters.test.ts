@@ -91,20 +91,23 @@ describe('beginner starters', () => {
     expect(starterGrowth(italian, moves)).toBeNull();
   });
 
-  it('counts a fixed move through its fix and stops below a fix', () => {
+  it('stops at a fix on its line', () => {
     const passed = withCards(4, 'good');
     const own = passed.filter((move) => move.own);
     /** The drill with `habit` swapped for a fix and the moves after it cut, as applyFixes does. */
-    const drilled = (habit: CardMove, card: CardMove['card']): CardMove[] => [
+    const drilled = (habit: CardMove): CardMove[] => [
       ...passed.slice(0, passed.indexOf(habit)),
-      { ...habit, uci: 'a2a3', san: 'a3', card, habit: { uci: habit.uci, san: habit.san } },
+      {
+        ...habit,
+        uci: 'a2a3',
+        san: 'a3',
+        card: reviewCard(null, 'good', NOW),
+        habit: { uci: habit.uci, san: habit.san },
+      },
     ];
-    const last = own.at(-1)!;
-    expect(starterGrowth(italian, passed, drilled(last, null))).toBeNull();
-    expect(starterGrowth(italian, passed, drilled(last, reviewCard(null, 'good', NOW)))).toBe(8);
-    expect(
-      starterGrowth(italian, passed, drilled(own[0]!, reviewCard(null, 'good', NOW))),
-    ).toBeNull();
+    expect(starterGrowth(italian, passed, passed)).toBe(8);
+    expect(starterGrowth(italian, passed, drilled(own.at(-1)!))).toBeNull();
+    expect(starterGrowth(italian, passed, drilled(own[0]!))).toBeNull();
   });
 
   it('accepts only known starters and steps', () => {
