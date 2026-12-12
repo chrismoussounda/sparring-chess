@@ -1,5 +1,7 @@
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../client.js';
+import { puzzleAttempts } from '../schema/games.js';
 import { players } from '../schema/players.js';
 import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
 import { repertoireRepo } from './repertoire.js';
@@ -42,8 +44,14 @@ describe.skipIf(!testDatabaseUrl)('repertoireRepo fixes', () => {
       });
       expect(rows[0]!.createdAt).toBeInstanceOf(Date);
 
-      expect(await repo.reviewFix(id, 'white', 'p2', { due: 'x' })).toBe(true);
-      expect(await repo.reviewFix(id, 'white', 'nowhere', { due: 'x' })).toBe(false);
+      const answer = { uci: 'd', card: { due: 'x' }, success: true, hints: 0, timeMs: 900 };
+      expect(await repo.reviewFix(id, 'white', { ...answer, position: 'p2' })).toBe(true);
+      expect(await repo.reviewFix(id, 'white', { ...answer, position: 'nowhere' })).toBe(false);
+      const attempts = await db
+        .select({ source: puzzleAttempts.source, puzzleId: puzzleAttempts.puzzleId })
+        .from(puzzleAttempts)
+        .where(eq(puzzleAttempts.playerId, id));
+      expect(attempts).toEqual([{ source: 'opening', puzzleId: 'white|p2|d' }]);
       expect((await repo.fixes(id, 'white')).find((r) => r.position === 'p2')!.card).toEqual({
         due: 'x',
       });

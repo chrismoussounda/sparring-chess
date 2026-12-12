@@ -1,8 +1,9 @@
-import type { ReviewDueRow, ReviewRepo } from '@sparring/db';
+import type { OpeningFixRow, RepertoireCardRow, ReviewDueRow, ReviewRepo } from '@sparring/db';
 import { ENDGAME_LESSONS, LESSONS, tryIndexes, type ReviewDueView } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
+import type { DrillMovesRepo } from '../repertoire/drillMoves.js';
 import { REVIEW_CONTENT, reviewRoutes } from './routes.js';
 
 const auth = { authorization: 'Bearer ana-token' };
@@ -26,6 +27,38 @@ const rows: ReviewDueRow[] = [
   { source: 'mistake', id: '00000000-0000-4000-8000-000000000001', fen: FEN, dueAt: at(5) },
 ];
 
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
+const card = (hours: number) => ({ due: at(hours).toISOString() });
+
+/** White's due 1.e4 is a habit whose fix 1.d4 is due later: the queue lists the fix. */
+const repertoire: DrillMovesRepo = {
+  moves: async (_, color) =>
+    color === 'white'
+      ? [
+          {
+            position: START,
+            uci: 'e2e4',
+            san: 'e4',
+            own: true,
+            card: card(10),
+          } as RepertoireCardRow,
+        ]
+      : [],
+  fixes: async (_, color) =>
+    color === 'white'
+      ? [
+          {
+            position: START,
+            line: [],
+            habit: { uci: 'e2e4', san: 'e4' },
+            fix: { uci: 'd2d4', san: 'd4' },
+            card: card(3),
+            createdAt: at(20),
+          } as OpeningFixRow,
+        ]
+      : [],
+};
+
 async function setup() {
   const players = memoryPlayerRepo();
   const ana = await players.createSparring('Ana', 'ana.k7');
@@ -34,14 +67,17 @@ async function setup() {
   const repo: ReviewRepo = {
     async due(playerId, when, limit, content) {
       expect(playerId).toBe(ana!.id);
-      expect(content).toBe(REVIEW_CONTENT);
+      expect(content).toEqual({
+        ...REVIEW_CONTENT,
+        openings: [{ color: 'white', position: START, uci: 'd2d4', due: at(3) }],
+      });
       calls.push({ limit, now: when });
       return rows.slice(0, limit);
     },
     count: async () => rows.length,
   };
   const app = Fastify();
-  await app.register(reviewRoutes, { repo, players, now: () => now });
+  await app.register(reviewRoutes, { repo, players, repertoire, now: () => now });
   return { app, calls };
 }
 

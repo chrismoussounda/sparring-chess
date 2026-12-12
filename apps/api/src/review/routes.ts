@@ -11,17 +11,32 @@ import {
 } from '@sparring/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { editorOf } from '../auth/editor.js';
+import { drillMoves, firstDue, type DrillMovesRepo } from '../repertoire/drillMoves.js';
 
 export interface ReviewDeps {
   repo: ReviewRepo;
   players: PlayerRepo;
+  repertoire: DrillMovesRepo;
   now?: () => Date;
 }
 
-export const REVIEW_CONTENT: ReviewContent = {
+export const REVIEW_CONTENT: Omit<ReviewContent, 'openings'> = {
   lessonPositions: LESSONS.flatMap((l) => tryIndexes(l).map((idx) => `${l.id}:${idx}`)),
   endgameLessons: ENDGAME_LESSONS.map((l) => l.id),
 };
+
+async function reviewContent(
+  repertoire: DrillMovesRepo,
+  playerId: string,
+  now: Date,
+): Promise<ReviewContent> {
+  const openings: ReviewContent['openings'][number][] = [];
+  for (const color of ['white', 'black'] as const) {
+    const due = firstDue(await drillMoves(repertoire, playerId, color), now);
+    if (due) openings.push({ color, ...due });
+  }
+  return { ...REVIEW_CONTENT, openings };
+}
 
 /** Null when the card points at content that no longer exists. */
 export function reviewItem(row: ReviewDueRow): ReviewItem | null {
@@ -45,14 +60,16 @@ export function reviewItem(row: ReviewDueRow): ReviewItem | null {
 
 export const reviewRoutes: FastifyPluginAsync<ReviewDeps> = async (
   app,
-  { repo, players, now = () => new Date() },
+  { repo, players, repertoire, now = () => new Date() },
 ) => {
   app.get('/review/due', async (request, reply) => {
     const query = reviewDueQuerySchema.safeParse(request.query);
     if (!query.success) return reply.code(400).send({ error: 'invalid query' });
     const playerId = await editorOf(players, request);
     if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
-    const rows = await repo.due(playerId, now(), query.data.limit, REVIEW_CONTENT);
+    const at = now();
+    const content = await reviewContent(repertoire, playerId, at);
+    const rows = await repo.due(playerId, at, query.data.limit, content);
     const view: ReviewDueView = {
       items: rows.map(reviewItem).filter((item) => item !== null),
     };
@@ -62,7 +79,9 @@ export const reviewRoutes: FastifyPluginAsync<ReviewDeps> = async (
   app.get('/review/count', async (request, reply) => {
     const playerId = await editorOf(players, request);
     if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
-    const view: ReviewCountView = { count: await repo.count(playerId, now(), REVIEW_CONTENT) };
+    const at = now();
+    const content = await reviewContent(repertoire, playerId, at);
+    const view: ReviewCountView = { count: await repo.count(playerId, at, content) };
     return view;
   });
 };

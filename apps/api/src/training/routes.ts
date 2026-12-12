@@ -4,7 +4,6 @@ import type {
   LessonRepo,
   PlacementRepo,
   PlayerRepo,
-  RepertoireRepo,
   TrainingRepo,
   VisionRepo,
 } from '@sparring/db';
@@ -33,18 +32,18 @@ import {
   type PlanInputs,
   type PlanItem,
   type PlayerProfile,
-  type SrsCard,
   type TrainingDay,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { editorOf } from '../auth/editor.js';
+import { drillMoves, type DrillMovesRepo } from '../repertoire/drillMoves.js';
 
 export interface TrainingDeps {
   repo: TrainingRepo;
   players: PlayerRepo;
   games: Pick<GameRepo, 'puzzlesWaiting' | 'profile'>;
-  repertoire: Pick<RepertoireRepo, 'moves'>;
+  repertoire: DrillMovesRepo;
   endgames: Pick<EndgameRepo, 'lessons' | 'waiting'>;
   lessons: Pick<LessonRepo, 'progress'>;
   placements: Pick<PlacementRepo, 'last'>;
@@ -91,13 +90,7 @@ export const trainingRoutes: FastifyPluginAsync<TrainingDeps> = async (app, deps
 
   async function newPlan(playerId: string, at: Date): Promise<PlanItem[]> {
     const drill = async (color: 'white' | 'black') =>
-      drillCounts(
-        (await repertoire.moves(playerId, color)).map((m) => ({
-          ...m,
-          card: (m.card as SrsCard | null) ?? null,
-        })),
-        at,
-      );
+      drillCounts(await drillMoves(repertoire, playerId, color), at);
     const [white, black, waiting, profile, reviewGame, endgamesWaiting, endgameLessons, newPlayer] =
       await Promise.all([
         drill('white'),

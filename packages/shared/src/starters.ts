@@ -125,16 +125,28 @@ const lastDrillPassed = (card: SrsCard | null | undefined) =>
   !!card?.lastReview &&
   new Date(card.due).getTime() - new Date(card.lastReview).getTime() > MISSED_INTERVAL_MS;
 
-/** The next step once every own move of the current one passed its last drill; else null. */
+/**
+ * The next step once every own move of the current one passed its last drill; else null.
+ * `drilled` is what the drill asks (the repertoire after its fixes): a move a fix replaced counts
+ * through the fix's card, and a move cut off below a fix is not waited for.
+ */
 export function starterGrowth(
   starter: StarterRepertoire,
   moves: readonly CardMove[],
+  drilled: readonly CardMove[] = moves,
 ): StarterDepth | null {
   const depth = starterDepth(starter, moves);
   if (depth === null) return null;
   const next = STARTER_DEPTHS[STARTER_DEPTHS.indexOf(depth) + 1];
   if (next === undefined) return null;
-  const cards = new Map(moves.map((move) => [keyOf(move), move.card]));
+  const cards = new Map(drilled.map((move) => [keyOf(move), move.card]));
+  const fixes = new Map(drilled.filter((move) => move.habit).map((move) => [move.position, move]));
   const own = starterMoves(starter, depth).filter((move) => move.own);
-  return own.every((move) => lastDrillPassed(cards.get(keyOf(move)))) ? next : null;
+  return own.every((move) => {
+    const fix = fixes.get(move.position);
+    if (fix?.habit?.uci === move.uci) return lastDrillPassed(fix.card);
+    return !cards.has(keyOf(move)) || lastDrillPassed(cards.get(keyOf(move)));
+  })
+    ? next
+    : null;
 }

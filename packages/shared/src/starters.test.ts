@@ -91,6 +91,25 @@ describe('beginner starters', () => {
     expect(starterGrowth(italian, moves)).toBeNull();
   });
 
+  it('counts a fixed move through its fix and does not wait for the moves cut below it', () => {
+    const moves = withCards(4, null);
+    const habit = moves.filter((move) => move.own)[1]!;
+    const fix = { uci: 'a2a3', san: 'a3' };
+    const fixed = (card: CardMove['card']): CardMove[] => {
+      const at = moves.indexOf(habit);
+      return [...moves.slice(0, at), { ...habit, ...fix, card, habit }];
+    };
+    const passedBefore = moves.map((move, i) =>
+      i < moves.indexOf(habit) && move.own
+        ? { ...move, card: reviewCard(null, 'good', NOW) }
+        : move,
+    );
+    const drilled = (card: CardMove['card']) =>
+      fixed(card).map((move, i) => (i < moves.indexOf(habit) ? passedBefore[i]! : move));
+    expect(starterGrowth(italian, passedBefore, drilled(null))).toBeNull();
+    expect(starterGrowth(italian, passedBefore, drilled(reviewCard(null, 'good', NOW)))).toBe(8);
+  });
+
   it('accepts only known starters and steps', () => {
     expect(starterRequestSchema.safeParse({ key: 'italian', depth: 4 }).success).toBe(true);
     expect(starterRequestSchema.safeParse({ key: 'italian', depth: 6 }).success).toBe(false);

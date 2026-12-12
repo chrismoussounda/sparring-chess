@@ -146,14 +146,17 @@ export function replyShares(
 
 const keyOf = (move: RepertoireMove) => `${move.position}|${move.uci}`;
 
-/** The repertoire with each fix in place of the move it corrects, without what followed that move. */
+/**
+ * The repertoire with each fix in place of the habit it corrects, without what followed the habit.
+ * A fix whose habit the repertoire no longer plays is left out: the player chose another move.
+ */
 export function applyFixes(moves: readonly CardMove[], fixes: readonly FixCard[]): CardMove[] {
   const at = new Map(fixes.map((fix) => [fix.position, fix]));
   const swapped = new Set<string>();
   const result: CardMove[] = [];
   for (const move of moves) {
     const fix = move.own ? at.get(move.position) : undefined;
-    if (!fix) {
+    if (!fix || fix.habit.uci !== move.uci) {
       result.push(move);
       continue;
     }
@@ -171,17 +174,22 @@ export function applyFixes(moves: readonly CardMove[], fixes: readonly FixCard[]
   return result.filter((move) => !cut.has(keyOf(move)));
 }
 
-/** One line per fix not yet scheduled for later, from the start to the fix. */
+/**
+ * One line per fix not yet scheduled for later, from the start to the fix; only the fixes
+ * `drilled` (the repertoire after applyFixes) still holds, since answers are checked against it.
+ */
 export function fixSession(
   color: RepertoireColor,
   fixes: readonly FixCard[],
+  drilled: readonly CardMove[],
   now: Date,
 ): DrillSession {
+  const held = new Set(drilled.filter((move) => move.habit).map((move) => move.position));
   const lines: DrillLine[] = [];
   for (const fix of fixes) {
     const status = cardStatus(fix.card, now);
     const before = lineMoves(color, fix.line);
-    if (status === 'later' || !before) continue;
+    if (status === 'later' || !before || !held.has(fix.position)) continue;
     lines.push({
       moves: [
         ...before.map((move) => ({ ...move, status: null })),

@@ -59,10 +59,10 @@ function memoryRepertoire(): RepertoireRepo {
       }
       return added;
     },
-    reviewFix: async (playerId, color, position, card) => {
-      const fix = fixes.get(`${playerId}|${color}|${position}`);
+    reviewFix: async (playerId, color, review) => {
+      const fix = fixes.get(`${playerId}|${color}|${review.position}`);
       if (!fix) return false;
-      fix.card = card;
+      fix.card = review.card;
       return true;
     },
   };

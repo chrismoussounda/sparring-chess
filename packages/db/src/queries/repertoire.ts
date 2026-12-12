@@ -51,8 +51,8 @@ export interface RepertoireRepo {
     color: Color,
     fixes: Omit<OpeningFixRow, 'card' | 'createdAt'>[],
   ): Promise<number>;
-  /** False when the position has no fix. */
-  reviewFix(playerId: string, color: Color, position: string, card: unknown): Promise<boolean>;
+  /** Saves a fix's card with the attempt; false when the position has no fix. */
+  reviewFix(playerId: string, color: Color, review: RepertoireReview): Promise<boolean>;
 }
 
 export function repertoireRepo(db: Db): RepertoireRepo {
@@ -157,19 +157,29 @@ export function repertoireRepo(db: Db): RepertoireRepo {
       return inserted.length;
     },
 
-    async reviewFix(playerId, color, position, card) {
-      const updated = await db
-        .update(openingFixes)
-        .set({ card })
-        .where(
-          and(
-            eq(openingFixes.playerId, playerId),
-            eq(openingFixes.color, color),
-            eq(openingFixes.position, position),
-          ),
-        )
-        .returning({ position: openingFixes.position });
-      return updated.length > 0;
-    },
+    reviewFix: (playerId, color, review) =>
+      db.transaction(async (tx) => {
+        const updated = await tx
+          .update(openingFixes)
+          .set({ card: review.card })
+          .where(
+            and(
+              eq(openingFixes.playerId, playerId),
+              eq(openingFixes.color, color),
+              eq(openingFixes.position, review.position),
+            ),
+          )
+          .returning({ position: openingFixes.position });
+        if (updated.length === 0) return false;
+        await tx.insert(puzzleAttempts).values({
+          playerId,
+          source: 'opening',
+          puzzleId: `${color}|${review.position}|${review.uci}`,
+          success: review.success,
+          timeMs: review.timeMs,
+          hints: review.hints,
+        });
+        return true;
+      }),
   };
 }

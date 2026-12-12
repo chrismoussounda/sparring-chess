@@ -106,7 +106,10 @@ async function setup(start = '2026-12-03T12:00:00Z') {
         ],
       }),
     },
-    repertoire: { moves: async (_, color) => (color === 'white' ? moves : []) },
+    repertoire: {
+      moves: async (_, color) => (color === 'white' ? moves : []),
+      fixes: async () => [],
+    },
     endgames: {
       waiting: async () => ({ due: endgames.due, unseen: endgames.unseen }),
       lessons: async () =>

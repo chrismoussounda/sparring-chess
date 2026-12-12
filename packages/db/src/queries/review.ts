@@ -19,6 +19,11 @@ export interface ReviewDueRow {
 export interface ReviewContent {
   lessonPositions: readonly string[];
   endgameLessons: readonly string[];
+  /**
+   * Each repertoire colour's longest overdue drilled move. The drill swaps habits for their fixes
+   * and drops what followed, which the stored moves alone cannot tell, so the caller works it out.
+   */
+  openings: readonly { color: string; position: string; uci: string; due: Date }[];
 }
 
 export interface ReviewRepo {
@@ -63,11 +68,10 @@ const dueCards = (playerId: string, now: Date, content: ReviewContent) => {
     select 'endgame', id::text, fen, next_due_at
       from endgame_mistakes where player_id = ${playerId} and next_due_at <= ${at}
     union all
-    (select distinct on (color)
-        'opening', color || ':' || position || ':' || uci, position, (card->>'due')::timestamptz
-      from repertoire_moves
-      where player_id = ${playerId} and own and card is not null and (card->>'due')::timestamptz <= ${at}
-      order by color, (card->>'due')::timestamptz, position, uci)`;
+    select 'opening', (o->>'color') || ':' || (o->>'position') || ':' || (o->>'uci'), o->>'position',
+        (o->>'due')::timestamptz
+      from jsonb_array_elements(${JSON.stringify(content.openings)}::jsonb) o
+      where (o->>'due')::timestamptz <= ${at}`;
 };
 
 export function reviewRepo(db: Db): ReviewRepo {
