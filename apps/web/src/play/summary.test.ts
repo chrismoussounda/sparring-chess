@@ -1,6 +1,6 @@
 import { START_FEN, type GameDetail, type MoveReview, type MoveView } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { liveSummary, storedSummary } from './summary.js';
+import { liveSummary, storedSummary, summarySpeech } from './summary.js';
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 
@@ -47,5 +47,26 @@ describe('liveSummary', () => {
       counts: { inaccuracy: 1, mistake: 0, blunder: 0 },
     });
     expect(liveSummary([])).toBeNull();
+  });
+});
+
+describe('summarySpeech', () => {
+  const stats = ['Accuracy 80%', '1 mistake'];
+
+  it('says only the result while the full analysis runs', () => {
+    expect(summarySpeech('You won', stats, { pending: true, resultSaid: false })).toEqual([
+      'You won',
+    ]);
+  });
+
+  it('says the numbers alone once the result has been said', () => {
+    expect(summarySpeech('You won', stats, { pending: false, resultSaid: true })).toEqual(stats);
+  });
+
+  it('keeps the result when the analysis ends before it was said', () => {
+    expect(summarySpeech('You won', stats, { pending: false, resultSaid: false })).toEqual([
+      'You won',
+      ...stats,
+    ]);
   });
 });

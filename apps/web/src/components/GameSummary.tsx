@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { COUNTED } from '../play/summary.js';
+import { COUNTED, summarySpeech } from '../play/summary.js';
 import type { GameSummaryState } from '../play/useGameSummary.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
@@ -25,17 +25,19 @@ export function GameSummary({
     ? COUNTED.map((cls) => t(`coach.count.${cls}`, { count: summary.counts[cls] }))
     : [];
   const stats = headline ? [headline, ...counts] : [];
-  // The result is said once: while the full analysis runs, its numbers follow when they land.
-  const [resultSaid, setResultSaid] = useState(pending);
-  if (pending && !resultSaid) setResultSaid(true);
-  const spoken = sentences(pending ? [result] : resultSaid ? stats : [result, ...stats]);
-  const [settled, setSettled] = useState<string | null>(null);
+  const [resultSaid, setResultSaid] = useState(false);
+  const spoken = sentences(summarySpeech(result, stats, { pending, resultSaid }));
+  const [settled, setSettled] = useState<{ text: string; channel: string } | null>(null);
   useEffect(() => {
-    const timer = setTimeout(() => setSettled(spoken), SETTLE_MS);
+    const timer = setTimeout(() => {
+      // Numbers that follow the result get their own channel, so they queue behind it.
+      setSettled({ text: spoken, channel: resultSaid ? 'stats-after' : 'stats' });
+      if (pending) setResultSaid(true);
+    }, SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [spoken]);
+  }, [spoken, pending, resultSaid]);
   // Its own channel: the review's numbers land as the three things start, and must queue, not cut them.
-  useSpeak(settled || null, { channel: 'stats' });
+  useSpeak(settled?.text || null, { channel: settled?.channel });
 
   const partial = graded && graded.done < graded.total;
   const note = pending
