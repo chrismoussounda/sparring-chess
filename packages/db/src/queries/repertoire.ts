@@ -1,4 +1,4 @@
-import { and, asc, eq, or } from 'drizzle-orm';
+import { and, asc, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { openingFixes, puzzleAttempts, repertoireMoves } from '../schema/games.js';
 
@@ -45,7 +45,10 @@ export interface RepertoireRepo {
   /** Saves an own move's card with the attempt; false when the move is not an own move. */
   review(playerId: string, color: Color, review: RepertoireReview): Promise<boolean>;
   fixes(playerId: string, color: Color): Promise<OpeningFixRow[]>;
-  /** A position that already has a fix keeps it, with its date and card. */
+  /**
+   * A position that already has a fix for the same habit keeps it, with its date and card; a new
+   * habit there replaces it and starts again. Returns how many fixes were added or replaced.
+   */
   addFixes(
     playerId: string,
     color: Color,
@@ -152,7 +155,19 @@ export function repertoireRepo(db: Db): RepertoireRepo {
             fixSan: f.fix.san,
           })),
         )
-        .onConflictDoNothing()
+        .onConflictDoUpdate({
+          target: [openingFixes.playerId, openingFixes.color, openingFixes.position],
+          set: {
+            line: sql`excluded.line`,
+            habitUci: sql`excluded.habit_uci`,
+            habitSan: sql`excluded.habit_san`,
+            fixUci: sql`excluded.fix_uci`,
+            fixSan: sql`excluded.fix_san`,
+            card: null,
+            createdAt: sql`now()`,
+          },
+          setWhere: sql`${openingFixes.habitUci} <> excluded.habit_uci`,
+        })
         .returning({ position: openingFixes.position });
       return inserted.length;
     },

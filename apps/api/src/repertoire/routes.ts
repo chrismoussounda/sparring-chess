@@ -417,7 +417,13 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
   app.get('/repertoire/:color/fixes', async (request, reply) => {
     const who = await owner(request, reply);
     if (!who) return;
-    const saved = await repo.fixes(who.playerId, who.color);
+    const held = new Set(
+      (await drilled(who.playerId, who.color)).filter((m) => m.habit).map((m) => m.position),
+    );
+    // A fix the drill no longer reaches is left out: the player chose another move, or a fix above cut it off.
+    const saved = (await repo.fixes(who.playerId, who.color)).filter((fix) =>
+      held.has(fix.position),
+    );
     const games = saved.length > 0 ? await gamesOf(who.playerId, who.color) : [];
     const now = new Date();
     const view: FixesView = {

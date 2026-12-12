@@ -53,7 +53,7 @@ function memoryRepertoire(): RepertoireRepo {
       let added = 0;
       for (const fix of add) {
         const k = `${playerId}|${color}|${fix.position}`;
-        if (fixes.has(k)) continue;
+        if (fixes.get(k)?.habit.uci === fix.habit.uci) continue;
         fixes.set(k, { ...fix, card: null, createdAt: fixedAt });
         added += 1;
       }
@@ -372,6 +372,16 @@ describe('repertoire routes', () => {
     expect(after.json().fixes[0].drill).toBe('later');
     const again = await app.inject({ url: '/repertoire/black/drill?mode=fixes', headers: auth });
     expect(again.json().lines).toEqual([]);
+
+    const chosen = await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/lines',
+      headers: auth,
+      payload: { moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], replace: true },
+    });
+    expect(chosen.statusCode).toBe(200);
+    const dropped = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(dropped.json()).toEqual({ fixes: [] });
   });
 
   it('loads a starter up to the given plies, once', async () => {
