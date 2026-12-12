@@ -1,6 +1,6 @@
 import { and, asc, eq, or } from 'drizzle-orm';
 import type { Db } from '../client.js';
-import { puzzleAttempts, repertoireMoves } from '../schema/games.js';
+import { openingFixes, puzzleAttempts, repertoireMoves } from '../schema/games.js';
 
 type Color = 'white' | 'black';
 
@@ -29,12 +29,30 @@ export interface RepertoireChange {
   add: RepertoireMoveRow[];
 }
 
+export interface OpeningFixRow {
+  position: string;
+  line: string[];
+  habit: { uci: string; san: string };
+  fix: { uci: string; san: string };
+  card: unknown;
+  createdAt: Date;
+}
+
 export interface RepertoireRepo {
   moves(playerId: string, color: Color): Promise<RepertoireCardRow[]>;
   /** Removes, then adds, in one transaction; returns how many moves were new. */
   change(playerId: string, color: Color, change: RepertoireChange): Promise<number>;
   /** Saves an own move's card with the attempt; false when the move is not an own move. */
   review(playerId: string, color: Color, review: RepertoireReview): Promise<boolean>;
+  fixes(playerId: string, color: Color): Promise<OpeningFixRow[]>;
+  /** A position that already has a fix keeps it, with its date and card. */
+  addFixes(
+    playerId: string,
+    color: Color,
+    fixes: Omit<OpeningFixRow, 'card' | 'createdAt'>[],
+  ): Promise<number>;
+  /** False when the position has no fix. */
+  reviewFix(playerId: string, color: Color, position: string, card: unknown): Promise<boolean>;
 }
 
 export function repertoireRepo(db: Db): RepertoireRepo {
@@ -101,5 +119,57 @@ export function repertoireRepo(db: Db): RepertoireRepo {
         });
         return true;
       }),
+
+    async fixes(playerId, color) {
+      const rows = await db
+        .select()
+        .from(openingFixes)
+        .where(and(eq(openingFixes.playerId, playerId), eq(openingFixes.color, color)))
+        .orderBy(asc(openingFixes.createdAt), asc(openingFixes.position));
+      return rows.map((row) => ({
+        position: row.position,
+        line: row.line,
+        habit: { uci: row.habitUci, san: row.habitSan },
+        fix: { uci: row.fixUci, san: row.fixSan },
+        card: row.card,
+        createdAt: row.createdAt,
+      }));
+    },
+
+    async addFixes(playerId, color, fixes) {
+      if (fixes.length === 0) return 0;
+      const inserted = await db
+        .insert(openingFixes)
+        .values(
+          fixes.map((f) => ({
+            playerId,
+            color,
+            position: f.position,
+            line: f.line,
+            habitUci: f.habit.uci,
+            habitSan: f.habit.san,
+            fixUci: f.fix.uci,
+            fixSan: f.fix.san,
+          })),
+        )
+        .onConflictDoNothing()
+        .returning({ position: openingFixes.position });
+      return inserted.length;
+    },
+
+    async reviewFix(playerId, color, position, card) {
+      const updated = await db
+        .update(openingFixes)
+        .set({ card })
+        .where(
+          and(
+            eq(openingFixes.playerId, playerId),
+            eq(openingFixes.color, color),
+            eq(openingFixes.position, position),
+          ),
+        )
+        .returning({ position: openingFixes.position });
+      return updated.length > 0;
+    },
   };
 }

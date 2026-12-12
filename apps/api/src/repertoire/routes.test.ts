@@ -1,11 +1,19 @@
 import { MemoryStore } from '@sparring/coach';
-import type { GameOpening, OpeningGameRow, RepertoireMoveRow, RepertoireRepo } from '@sparring/db';
+import type {
+  GameOpening,
+  OpeningFixRow,
+  OpeningGameRow,
+  RepertoireMoveRow,
+  RepertoireRepo,
+} from '@sparring/db';
 import { openingPositions, starterById, starterMoves } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { LichessExplorer } from '../explorer/lichess.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { repertoireRoutes } from './routes.js';
+
+const fixedAt = new Date('2026-12-02');
 
 function memoryRepertoire(): RepertoireRepo {
   const rows = new Map<
@@ -14,6 +22,7 @@ function memoryRepertoire(): RepertoireRepo {
   >();
   const key = (playerId: string, color: string, m: { position: string; uci: string }) =>
     `${playerId}|${color}|${m.position}|${m.uci}`;
+  const fixes = new Map<string, OpeningFixRow>();
   return {
     moves: async (playerId, color) =>
       [...rows.values()]
@@ -34,6 +43,26 @@ function memoryRepertoire(): RepertoireRepo {
       const row = rows.get(key(playerId, color, review));
       if (!row?.own) return false;
       row.card = review.card;
+      return true;
+    },
+    fixes: async (playerId, color) =>
+      [...fixes.entries()]
+        .filter(([k]) => k.startsWith(`${playerId}|${color}|`))
+        .map(([, fix]) => fix),
+    addFixes: async (playerId, color, add) => {
+      let added = 0;
+      for (const fix of add) {
+        const k = `${playerId}|${color}|${fix.position}`;
+        if (fixes.has(k)) continue;
+        fixes.set(k, { ...fix, card: null, createdAt: fixedAt });
+        added += 1;
+      }
+      return added;
+    },
+    reviewFix: async (playerId, color, position, card) => {
+      const fix = fixes.get(`${playerId}|${color}|${position}`);
+      if (!fix) return false;
+      fix.card = card;
       return true;
     },
   };

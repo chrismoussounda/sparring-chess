@@ -50,6 +50,7 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
     { keys: ['color', 'position'], newer: reviewed, where: (a) => `${a}.own` },
     { keys: ['color', 'position', 'uci'], newer: reviewed },
   ],
+  opening_fixes: [{ keys: ['color', 'position'], newer: reviewed }],
   goals: [
     { keys: ['kind'], newer: (a) => `${a}.created_at`, where: (a) => `${a}.achieved_at is null` },
   ],
