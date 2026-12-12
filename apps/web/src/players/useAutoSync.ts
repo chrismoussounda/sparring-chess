@@ -3,16 +3,16 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { queryClient } from '../queryClient.js';
 import { reloadPlan } from '../training/usePlan.js';
 import { fetchPlayer, syncPlayer } from './api.js';
-import { shouldAutoSync } from './autoSync.js';
+import { mayStartAutoSync, shouldAutoSync } from './autoSync.js';
 
 const POLL_MS = 3000;
 const GIVE_UP_MS = 2 * 60 * 1000;
 
 /**
- * One automatic sync per player and tab, kept outside React so going back to Home does not
- * start another: the sync time it replaces and when the wait ends.
+ * The last automatic sync per player and tab, kept outside React so going back to Home does not
+ * start another: the sync time it replaces, when it started and when the wait ends.
  */
-const runs = new Map<string, { before: string | null; until: number }>();
+const runs = new Map<string, { before: string | null; started: number; until: number }>();
 
 const listeners = new Set<() => void>();
 let version = 0;
@@ -44,8 +44,10 @@ export function useAutoSync(handle: string) {
   const fresh = query.isFetchedAfterMount || !query.isStale;
 
   useEffect(() => {
-    if (runs.has(handle) || !fresh || !player || !shouldAutoSync(player, new Date())) return;
-    const run = { before: player.lastSyncAt, until: Date.now() + GIVE_UP_MS };
+    const now = Date.now();
+    if (!mayStartAutoSync(runs.get(handle), now)) return;
+    if (!fresh || !player || !shouldAutoSync(player, new Date(now))) return;
+    const run = { before: player.lastSyncAt, started: now, until: now + GIVE_UP_MS };
     runs.set(handle, run);
     notify();
     syncPlayer(handle).catch(() => {

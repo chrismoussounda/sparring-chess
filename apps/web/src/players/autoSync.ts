@@ -10,3 +10,9 @@ export const shouldAutoSync = (player: PlayerView, now: Date) =>
   !isBusy(player) &&
   (player.lastSyncAt === null ||
     now.getTime() - new Date(player.lastSyncAt).getTime() > AUTO_SYNC_AFTER_MS);
+
+/** A tab starts another automatic sync only once the last one ended and is itself old, so a failing sync does not loop. */
+export const mayStartAutoSync = (
+  last: { started: number; until: number } | undefined,
+  now: number,
+) => !last || (now >= last.until && now - last.started > AUTO_SYNC_AFTER_MS);

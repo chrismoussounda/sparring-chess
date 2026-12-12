@@ -33,3 +33,13 @@ export function storedSummary(game: GameDetail): MoveSummary | null {
 }
 
 const sideToMove = (fen: string): Side => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
+
+/**
+ * What the voice says at the end: the result once, then the numbers. While the full analysis runs
+ * only the result is said; once it has been, the review's numbers follow alone.
+ */
+export const summarySpeech = (
+  result: string,
+  stats: readonly string[],
+  { pending, resultSaid }: { pending: boolean; resultSaid: boolean },
+): string[] => (pending ? [result] : resultSaid ? [...stats] : [result, ...stats]);
