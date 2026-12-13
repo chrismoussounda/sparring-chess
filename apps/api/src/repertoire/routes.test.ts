@@ -25,6 +25,7 @@ function memoryRepertoire(): RepertoireRepo {
     `${playerId}|${color}|${m.position}|${m.uci}`;
   const fixes = new Map<string, OpeningFixRow>();
   const dismissed = new Map<string, OpeningFixRow>();
+  const removed = new Map<string, { position: string; uci: string }>();
   return {
     moves: async (playerId, color) =>
       [...rows.values()]
@@ -35,12 +36,20 @@ function memoryRepertoire(): RepertoireRepo {
       let added = 0;
       for (const move of add) {
         const k = key(playerId, color, move);
+        removed.delete(k);
         if (rows.has(k)) continue;
         rows.set(k, { ...move, playerId, color, card: null });
         added += 1;
       }
       return added;
     },
+    markRemoved: async (playerId, color, { position, uci }) => {
+      removed.set(key(playerId, color, { position, uci }), { position, uci });
+    },
+    removedMoves: async (playerId, color) =>
+      [...removed.entries()]
+        .filter(([k]) => k.startsWith(`${playerId}|${color}|`))
+        .map(([, move]) => move),
     review: async (playerId, color, review) => {
       const row = rows.get(key(playerId, color, review));
       if (!row?.own) return false;
@@ -168,8 +177,15 @@ describe('repertoire routes', () => {
     expect(replaced.json().moves.map((m: { san: string }) => m.san)).toEqual(['d4', 'd5']);
   });
 
-  it('removes a move with the branch after it', async () => {
-    const app = await setup();
+  it('removes a move with the branch after it and remembers the move', async () => {
+    const marked: unknown[] = [];
+    const repo = memoryRepertoire();
+    const app = await setup({
+      repo: {
+        ...repo,
+        markRemoved: async (_player, color, move) => void marked.push({ color, ...move }),
+      },
+    });
     await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
     await addLine(app, ['e2e4', 'c7c5', 'g1f3']);
     const response = await app.inject({
@@ -179,6 +195,7 @@ describe('repertoire routes', () => {
       query: { position: afterE4, uci: 'c7c5' },
     });
     expect(response.json().moves.map((m: { san: string }) => m.san)).toEqual(['e4', 'e5', 'Nf3']);
+    expect(marked).toMatchObject([{ color: 'white', position: afterE4, uci: 'c7c5' }]);
   });
 
   it('imports PGN variations and keeps existing own moves', async () => {

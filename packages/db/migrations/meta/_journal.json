@@ -358,6 +358,13 @@
       "when": 1797166619912,
       "tag": "0050_level_up",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797169354688,
+      "tag": "0051_removed_moves",
+      "breakpoints": true
     }
   ]
 }

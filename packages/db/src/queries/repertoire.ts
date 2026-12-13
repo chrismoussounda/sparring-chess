@@ -1,6 +1,11 @@
 import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
-import { openingFixes, puzzleAttempts, repertoireMoves } from '../schema/games.js';
+import {
+  openingFixes,
+  puzzleAttempts,
+  repertoireMoves,
+  repertoireRemoved,
+} from '../schema/games.js';
 
 type Color = 'white' | 'black';
 
@@ -40,8 +45,18 @@ export interface OpeningFixRow {
 
 export interface RepertoireRepo {
   moves(playerId: string, color: Color): Promise<RepertoireCardRow[]>;
-  /** Removes, then adds, in one transaction; returns how many moves were new. */
+  /**
+   * Removes, then adds, in one transaction; returns how many moves were new. An added move is no
+   * longer one the player deleted.
+   */
   change(playerId: string, color: Color, change: RepertoireChange): Promise<number>;
+  /** Remembers a move the player deleted, so the rebuild after an import leaves it out. */
+  markRemoved(
+    playerId: string,
+    color: Color,
+    move: { position: string; uci: string },
+  ): Promise<void>;
+  removedMoves(playerId: string, color: Color): Promise<{ position: string; uci: string }[]>;
   /** Saves an own move's card with the attempt; false when the move is not an own move. */
   review(playerId: string, color: Color, review: RepertoireReview): Promise<boolean>;
   fixes(playerId: string, color: Color): Promise<OpeningFixRow[]>;
@@ -95,9 +110,36 @@ export function repertoireRepo(db: Db): RepertoireRepo {
             .onConflictDoNothing()
             .returning({ uci: repertoireMoves.uci });
           added += inserted.length;
+          const keys = add
+            .slice(i, i + 500)
+            .map((key) =>
+              and(eq(repertoireRemoved.position, key.position), eq(repertoireRemoved.uci, key.uci)),
+            );
+          await tx
+            .delete(repertoireRemoved)
+            .where(
+              and(
+                eq(repertoireRemoved.playerId, playerId),
+                eq(repertoireRemoved.color, color),
+                or(...keys),
+              ),
+            );
         }
         return added;
       }),
+
+    async markRemoved(playerId, color, move) {
+      await db
+        .insert(repertoireRemoved)
+        .values({ playerId, color, position: move.position, uci: move.uci })
+        .onConflictDoNothing();
+    },
+
+    removedMoves: (playerId, color) =>
+      db
+        .select({ position: repertoireRemoved.position, uci: repertoireRemoved.uci })
+        .from(repertoireRemoved)
+        .where(and(eq(repertoireRemoved.playerId, playerId), eq(repertoireRemoved.color, color))),
 
     review: (playerId, color, review) =>
       db.transaction(async (tx) => {

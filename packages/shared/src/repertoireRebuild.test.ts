@@ -15,7 +15,11 @@ const game = (pgn: string, analysis: Record<number, { drop: number; best: string
   })),
 });
 
-function store(moves: RepertoireMove[], games: OpeningGame[]) {
+function store(
+  moves: RepertoireMove[],
+  games: OpeningGame[],
+  removed: { position: string; uci: string }[] = [],
+) {
   let saved = [...moves];
   const fixes: HabitFix[] = [];
   const fake: RebuildStore = {
@@ -30,6 +34,7 @@ function store(moves: RepertoireMove[], games: OpeningGame[]) {
       fixes.push(...added);
       return added.map((f) => f.position);
     },
+    removedMoves: async () => removed,
   };
   return { fake, fixes, own: () => saved.filter((m) => m.own).map((m) => m.san) };
 }
@@ -75,6 +80,17 @@ describe('rebuildFromGames', () => {
     const hand = store(h3, games);
     await rebuildFromGames(hand.fake, 'p', 'white', { keep: true, dropStarters: true });
     expect(hand.own()).toEqual(['e4', 'Nf3', 'h3']);
+  });
+
+  it('with keep, leaves out a move the player deleted', async () => {
+    const deleted = repertoireFromGames('white', games).moves.find((m) => m.san === 'Nc3')!;
+    const { fake, own } = store(italian.slice(0, 2), games, [deleted]);
+    await rebuildFromGames(fake, 'p', 'white', { keep: true });
+    expect(own()).toEqual(['e4', 'Nf3']);
+
+    const manual = store(italian.slice(0, 2), games, [deleted]);
+    await rebuildFromGames(manual.fake, 'p', 'white');
+    expect(manual.own()).toContain('Nc3');
   });
 
   describe('habit fixes', () => {

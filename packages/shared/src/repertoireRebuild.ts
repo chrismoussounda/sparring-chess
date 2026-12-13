@@ -42,14 +42,18 @@ export interface RebuildStore {
     change: { remove: RepertoireMove[]; add: RepertoireMove[] },
   ): Promise<number>;
   addFixes(playerId: string, color: RepertoireColor, fixes: HabitFix[]): Promise<string[]>;
+  removedMoves(
+    playerId: string,
+    color: RepertoireColor,
+  ): Promise<{ position: string; uci: string }[]>;
 }
 
 /**
  * Makes the repertoire play what the games play; the positions whose fix was added or replaced.
- * With `keep`, a move the repertoire already plays stays, only the gaps are filled and a fix is
- * saved only where the kept move is the habit it fixes. With `dropStarters`, starter moves the
- * games never play go too: no column says where a move came from, so one added by hand that
- * matches a starter line goes as well.
+ * With `keep`, a move the repertoire already plays stays, only the gaps are filled (never with a
+ * move the player deleted) and a fix is saved only where the kept move is the habit it fixes.
+ * With `dropStarters`, starter moves the games never play go too: no column says where a move
+ * came from, so one added by hand that matches a starter line goes as well.
  */
 export async function rebuildFromGames(
   store: RebuildStore,
@@ -70,8 +74,11 @@ export async function rebuildFromGames(
   const playing = new Map(
     current.filter((m) => m.own && !gone.has(keyOf(m))).map((m) => [m.position, m.uci]),
   );
+  const deleted = new Set(keep ? (await store.removedMoves(playerId, color)).map(keyOf) : []);
   const add = keep
-    ? changes.add.filter((move) => !(move.own && playing.has(move.position)))
+    ? changes.add.filter(
+        (move) => !(move.own && playing.has(move.position)) && !deleted.has(keyOf(move)),
+      )
     : changes.add;
   const added = await store.change(playerId, color, reachableChange(current, remove, add));
   const habits = habitFixes(built.own);

@@ -27,6 +27,7 @@ function setup(white: RepertoireMove[], games: OpeningGame[]) {
       return add.length;
     },
     addFixes: async () => [],
+    removedMoves: async () => [],
   };
   const positions = {
     openingGames: async (_id: string, color: string) => (color === 'white' ? games : []),

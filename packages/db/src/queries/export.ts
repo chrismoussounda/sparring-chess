@@ -15,6 +15,7 @@ import {
   puzzleAttempts,
   openingFixes,
   repertoireMoves,
+  repertoireRemoved,
   revengeEncounters,
   thinkingRuns,
 } from '../schema/games.js';
@@ -55,6 +56,7 @@ export const PLAYER_TABLES = {
   mistakes,
   repertoire_moves: repertoireMoves,
   opening_fixes: openingFixes,
+  repertoire_removed: repertoireRemoved,
   puzzle_attempts: puzzleAttempts,
   lichess_puzzle_reviews: lichessPuzzleReviews,
   bot_games: botGames,

@@ -83,3 +83,22 @@ describe.skipIf(!testDatabaseUrl)('repertoireRepo fixes', () => {
       });
     }));
 });
+
+describe.skipIf(!testDatabaseUrl)('repertoireRepo removed moves', () => {
+  it('remembers a deleted move per colour until it is added again', () =>
+    withRollback(async (db) => {
+      const repo = repertoireRepo(db);
+      const id = await player(db, 'removed-test-a');
+      const move = { position: 'p1', uci: 'e2e4', san: 'e4', own: true };
+
+      await repo.markRemoved(id, 'white', move);
+      await repo.markRemoved(id, 'white', move);
+      await repo.markRemoved(id, 'white', { position: 'p2', uci: 'd2d4' });
+      await repo.markRemoved(id, 'black', move);
+      expect(await repo.removedMoves(id, 'white')).toHaveLength(2);
+
+      await repo.change(id, 'white', { remove: [], add: [move] });
+      expect(await repo.removedMoves(id, 'white')).toEqual([{ position: 'p2', uci: 'd2d4' }]);
+      expect(await repo.removedMoves(id, 'black')).toEqual([{ position: 'p1', uci: 'e2e4' }]);
+    }));
+});

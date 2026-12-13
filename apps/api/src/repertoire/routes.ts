@@ -354,6 +354,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     const target = current.find((move) => keyOf(move) === keyOf(query.data));
     if (!target) return reply.code(404).send({ error: 'unknown move' });
     await change(who.playerId, who.color, current, [target], []);
+    await repo.markRemoved(who.playerId, who.color, target);
     return view(who.playerId, who.color);
   });
 

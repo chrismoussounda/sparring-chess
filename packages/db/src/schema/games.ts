@@ -149,6 +149,21 @@ export const openingFixes = pgTable(
   (t) => [primaryKey({ columns: [t.playerId, t.color, t.position] })],
 );
 
+/** Moves the player deleted from their repertoire, which the rebuild after an import leaves out. */
+export const repertoireRemoved = pgTable(
+  'repertoire_removed',
+  {
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    color: text({ enum: ['white', 'black'] }).notNull(),
+    position: text().notNull(),
+    uci: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.color, t.position, t.uci] })],
+);
+
 export const analyses = pgTable(
   'analyses',
   {
