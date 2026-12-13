@@ -1,51 +1,55 @@
 import {
   BEGINNER_STARTERS,
   REPERTOIRE_COLORS,
-  STARTER_DEPTHS,
+  nextStarterDepth,
   starterById,
   type RepertoireColor,
+  type RepertoireImportResponse,
+  type RepertoireMove,
   type StarterRepertoire,
 } from '@sparring/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useIsNewPlayer } from '../players/usePlayer.js';
-import { loadStarter } from './api.js';
+import { fetchRepertoire, loadStarter } from './api.js';
 import { useDue } from './useDue.js';
 
 export const beginnerStarters = (color: RepertoireColor): StarterRepertoire[] =>
   BEGINNER_STARTERS[color].map((id) => starterById(id)!);
 
-export async function loadBeginnerStarters() {
-  for (const color of REPERTOIRE_COLORS) {
-    for (const starter of beginnerStarters(color)) {
-      await loadStarter(color, starter.id, STARTER_DEPTHS[0]);
-    }
-  }
-}
+export type StarterResult = RepertoireImportResponse | 'failed';
 
-function useLoadStarters(onLoaded: () => void) {
-  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
-  const load = async () => {
-    setState('loading');
-    try {
-      await loadBeginnerStarters();
-      setState('idle');
-      onLoaded();
-      return true;
-    } catch {
-      setState('failed');
-      return false;
-    }
-  };
-  return { load, busy: state === 'loading', failed: state === 'failed' };
-}
-
-/** The starters page: a colour counts as loaded once its repertoire has moves. */
+/** The starters page: each starter's next step to add, and what the last add did. */
 export function useStarters() {
   const [version, setVersion] = useState(0);
   const due = useDue(version);
-  const loading = useLoadStarters(() => setVersion((v) => v + 1));
+  const [moves, setMoves] = useState<Record<RepertoireColor, RepertoireMove[]> | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [results, setResults] = useState<Record<string, StarterResult>>({});
+  useEffect(() => {
+    let live = true;
+    Promise.all(REPERTOIRE_COLORS.map(fetchRepertoire))
+      .then(([white, black]) => live && setMoves({ white: white!.moves, black: black!.moves }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [version]);
+
+  const next = (starter: StarterRepertoire) =>
+    moves ? nextStarterDepth(starter, moves[starter.color]) : undefined;
+  const add = async (starter: StarterRepertoire) => {
+    const depth = next(starter);
+    if (!depth) return;
+    setBusy(starter.id);
+    const result = await loadStarter(starter.color, starter.id, depth).catch(
+      () => 'failed' as const,
+    );
+    setResults((current) => ({ ...current, [starter.id]: result }));
+    setBusy(null);
+    setVersion((v) => v + 1);
+  };
   const loaded = (color: RepertoireColor) => (due ? due[color].total > 0 : null);
-  return { due, loaded, ...loading };
+  return { due, loaded, next, add, busy, results };
 }
 
 /** For a new player's drill: the starter ideas to read first. */

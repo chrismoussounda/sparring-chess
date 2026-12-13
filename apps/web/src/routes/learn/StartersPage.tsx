@@ -1,17 +1,64 @@
-import { REPERTOIRE_COLORS } from '@sparring/shared';
+import { REPERTOIRE_COLORS, STARTER_DEPTHS, type StarterDepth } from '@sparring/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { NeedsPlayer } from '../../components/EmptyState.js';
 import { PageHeader } from '../../components/PageHeader.js';
 import { button, card, heading, primaryButton } from '../../components/ui.js';
-import { beginnerStarters, useStarters } from '../../openings/useStarters.js';
+import { beginnerStarters, useStarters, type StarterResult } from '../../openings/useStarters.js';
 import { useDevice } from '../../players/device.js';
+
+function StarterAdd({
+  next,
+  busy,
+  disabled,
+  result,
+  onAdd,
+}: {
+  next: StarterDepth | null | undefined;
+  busy: boolean;
+  disabled: boolean;
+  result: StarterResult | undefined;
+  onAdd: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {next === null ? (
+        <span className="text-sm text-muted">{t('starters.complete')}</span>
+      ) : (
+        next !== undefined && (
+          <button
+            type="button"
+            className={`${primaryButton} py-1 text-sm`}
+            disabled={disabled}
+            onClick={onAdd}
+          >
+            {busy
+              ? t('starters.adding')
+              : t(next === STARTER_DEPTHS[0] ? 'starters.add' : 'starters.addMore')}
+          </button>
+        )
+      )}
+      <p className={`text-sm ${result === 'failed' ? 'text-danger' : ''}`} aria-live="polite">
+        {result === 'failed'
+          ? t('starters.failed')
+          : result &&
+            [
+              t('repertoire.import.done', { count: result.added }),
+              result.conflicts > 0 && t('repertoire.import.conflicts', { count: result.conflicts }),
+            ]
+              .filter(Boolean)
+              .join(' ')}
+      </p>
+    </div>
+  );
+}
 
 export function StartersPage() {
   const { t } = useTranslation();
   const device = useDevice();
   const navigate = useNavigate();
-  const { due, loaded, load, busy, failed } = useStarters();
+  const { due, loaded, next, add, busy, results } = useStarters();
 
   return (
     <main className="flex grow flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
@@ -38,6 +85,13 @@ export function StartersPage() {
                       </span>
                     </span>
                     <p className="text-sm">{t(`starters.ideas.${starter.id}`)}</p>
+                    <StarterAdd
+                      next={next(starter)}
+                      busy={busy === starter.id}
+                      disabled={busy !== null}
+                      result={results[starter.id]}
+                      onAdd={() => void add(starter)}
+                    />
                   </li>
                 ))}
               </ul>
@@ -61,21 +115,6 @@ export function StartersPage() {
             </section>
           ))}
         </div>
-      )}
-      {device && due && !(loaded('white') && loaded('black')) && (
-        <button
-          type="button"
-          className={`${primaryButton} self-start`}
-          disabled={busy}
-          onClick={() => void load()}
-        >
-          {busy ? t('starters.loading') : t('starters.load')}
-        </button>
-      )}
-      {failed && (
-        <p role="alert" className="text-sm text-danger">
-          {t('starters.failed')}
-        </p>
       )}
     </main>
   );

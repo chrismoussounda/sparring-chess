@@ -2555,10 +2555,12 @@
   },
   "starters": {
     "title": "Tes premières ouvertures",
-    "intro": "Une ouverture avec les Blancs et deux réponses avec les Noirs, quelques coups à la fois. Lis d’abord l’idée, puis joue les coups. De nouveaux coups arrivent quand tu réussis tes exercices.",
-    "load": "Charger mes premières ouvertures",
-    "loading": "Chargement…",
-    "failed": "Impossible de charger tes ouvertures. Réessaie.",
+    "intro": "Une ouverture avec les Blancs et deux réponses avec les Noirs, quelques coups à la fois. Lis d’abord l’idée. Si elle te plaît, ajoute ses premiers coups à ton répertoire, puis joue-les ; ajoute les coups suivants quand tu veux.",
+    "add": "Ajouter à mon répertoire",
+    "addMore": "Ajouter les coups suivants",
+    "adding": "Ajout…",
+    "complete": "Toute la ligne est dans ton répertoire.",
+    "failed": "Les coups n’ont pas pu être ajoutés. Réessaie.",
     "drill": {
       "white": "Entraîne-toi sur tes coups avec les Blancs",
       "black": "Entraîne-toi sur tes coups avec les Noirs"

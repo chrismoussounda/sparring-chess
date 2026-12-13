@@ -99,3 +99,30 @@ export const starterById = (id: string) => STARTER_REPERTOIRES.find((s) => s.id 
 
 export const starterMoves = (starter: StarterRepertoire, depth: StarterDepth): RepertoireMove[] =>
   pgnMoves(starter.color, starter.pgn, depth);
+
+const keyOf = (move: { position: string; uci: string }) => `${move.position}|${move.uci}`;
+
+/** The deepest step whose moves are all in the repertoire; null when not even the first is. */
+export function starterDepth(
+  starter: StarterRepertoire,
+  moves: readonly { position: string; uci: string }[],
+): StarterDepth | null {
+  const have = new Set(moves.map(keyOf));
+  let depth: StarterDepth | null = null;
+  for (const step of STARTER_DEPTHS) {
+    if (!starterMoves(starter, step).every((move) => have.has(keyOf(move)))) break;
+    depth = step;
+  }
+  return depth;
+}
+
+/** The step the next "add" brings a starter to; null once the whole line is in. */
+export function nextStarterDepth(
+  starter: StarterRepertoire,
+  moves: readonly { position: string; uci: string }[],
+): StarterDepth | null {
+  const depth = starterDepth(starter, moves);
+  return depth === null
+    ? STARTER_DEPTHS[0]
+    : (STARTER_DEPTHS[STARTER_DEPTHS.indexOf(depth) + 1] ?? null);
+}

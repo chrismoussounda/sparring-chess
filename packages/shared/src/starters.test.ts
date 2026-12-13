@@ -3,7 +3,9 @@ import { pgnMoves, unreachableMoves } from './repertoire.js';
 import {
   BEGINNER_STARTERS,
   STARTER_REPERTOIRES,
+  nextStarterDepth,
   starterById,
+  starterDepth,
   starterMoves,
   starterRequestSchema,
 } from './starters.js';
@@ -55,6 +57,21 @@ describe('beginner starters', () => {
     expect(moves.map((m) => m.san)).toContain('c3');
     expect(moves.map((m) => m.san)).not.toContain('Bc4');
     expect(starterMoves(italian, 8).length).toBeGreaterThan(moves.length);
+  });
+
+  it('reads the depth from the moves present', () => {
+    expect(starterDepth(italian, [])).toBeNull();
+    expect(starterDepth(italian, starterMoves(italian, 4))).toBe(4);
+    expect(starterDepth(italian, starterMoves(italian, 8))).toBe(8);
+    expect(starterDepth(italian, pgnMoves('white', italian.pgn))).toBe(12);
+    expect(starterDepth(italian, starterMoves(italian, 4).slice(1))).toBeNull();
+  });
+
+  it('adds the next step until the whole line is in', () => {
+    expect(nextStarterDepth(italian, [])).toBe(4);
+    expect(nextStarterDepth(italian, starterMoves(italian, 4))).toBe(8);
+    expect(nextStarterDepth(italian, starterMoves(italian, 8))).toBe(12);
+    expect(nextStarterDepth(italian, starterMoves(italian, 12))).toBeNull();
   });
 
   it('accepts only known starters and steps', () => {

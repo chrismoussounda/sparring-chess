@@ -1,6 +1,5 @@
 import type { DailyPlanView, PlanItemView, RepertoireDue } from '@sparring/shared';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { card, heading, primaryButton } from '../components/ui.js';
 import { useIsNewPlayer } from '../players/usePlayer.js';
@@ -23,32 +22,17 @@ function Tick({ done }: { done: boolean }) {
   );
 }
 
-/** A new player loads the beginner starters in one tap and reads their ideas first. */
+/** A new player reads the starter ideas first; the others build from the Openings page. */
 function BuildItem({ body, onOpen }: { body: React.ReactNode; onOpen: () => void }) {
-  const navigate = useNavigate();
   const isNew = useIsNewPlayer();
-  const [busy, setBusy] = useState(false);
-  // Imported on tap: the starter lines would otherwise weigh on Home's first load.
-  // If loading fails, the starters page still offers its own load button.
-  const load = () => {
-    onOpen();
-    setBusy(true);
-    void import('../openings/useStarters.js')
-      .then((starters) => starters.loadBeginnerStarters())
-      .catch(() => undefined)
-      .then(() => navigate({ to: '/learn/openings' }));
-  };
-  if (!isNew) {
-    return (
-      <Link to="/openings" search={{ color: 'white' }} className={row} onClick={onOpen}>
-        {body}
-      </Link>
-    );
-  }
-  return (
-    <button type="button" className={`${row} w-full text-left`} disabled={busy} onClick={load}>
+  return isNew ? (
+    <Link to="/learn/openings" className={row} onClick={onOpen}>
       {body}
-    </button>
+    </Link>
+  ) : (
+    <Link to="/openings" search={{ color: 'white' }} className={row} onClick={onOpen}>
+      {body}
+    </Link>
   );
 }
 

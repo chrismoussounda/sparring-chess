@@ -2551,10 +2551,12 @@
   },
   "starters": {
     "title": "Your first openings",
-    "intro": "One opening for White and two answers for Black, a few moves at a time. Read the idea first, then play the moves. New moves come as you pass your drills.",
-    "load": "Load my first openings",
-    "loading": "Loading…",
-    "failed": "Your openings could not be loaded. Try again.",
+    "intro": "One opening for White and two answers for Black, a few moves at a time. Read the idea first. If you like it, add its first moves to your repertoire, then play them; add the next moves when you want.",
+    "add": "Add to my repertoire",
+    "addMore": "Add the next moves",
+    "adding": "Adding…",
+    "complete": "The whole line is in your repertoire.",
+    "failed": "The moves could not be added. Try again.",
     "drill": {
       "white": "Practise your White moves",
       "black": "Practise your Black moves"
