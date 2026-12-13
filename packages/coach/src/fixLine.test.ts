@@ -98,6 +98,15 @@ describe('explainFixLines', () => {
     expect(await store.get(`coach:messages:${day}:player-1`)).toBe('1');
   });
 
+  it('counts no question when every answer is rejected', async () => {
+    const { coach, requests, store } = setup(['Qh5 retreats.', 'Bc4 hits f7.', 'Bc4 hits f7.']);
+    const results = await coach.explainFixLines([engineFacts, facts], options);
+    expect(results).toEqual([null, null]);
+    expect(requests).toHaveLength(3);
+    const day = new Date().toISOString().slice(0, 10);
+    expect(await store.get(`coach:messages:${day}:player-1`)).toBe('0');
+  });
+
   it('asks nothing once the budget is spent', async () => {
     const { coach, requests, store } = setup(['Nf3 develops.']);
     const day = new Date().toISOString().slice(0, 10);

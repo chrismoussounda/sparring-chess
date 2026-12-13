@@ -357,7 +357,8 @@ export class Coach {
    */
   /**
    * Why a habit's fix and each line after it work, null where the coach cannot answer.
-   * The lines are one question for the player's budget, whatever their number.
+   * The lines are one question for the player's budget, whatever their number, and none
+   * when no new text came back.
    */
   async explainFixLines(
     list: readonly FixLineFacts[],
@@ -386,7 +387,6 @@ export class Coach {
     if (results.every(Boolean)) return results;
     const { model, budget } = this.deps;
     if (!model || (await budget.check(options.subject)) !== 'ok') return results;
-    await budget.record(options.subject, 0, true);
     await Promise.all(
       list.map(async (facts, i) => {
         if (results[i]) return;
@@ -408,6 +408,9 @@ export class Coach {
         results[i] = { text: kept, source: 'llm' };
       }),
     );
+    if (results.some((result) => result?.source === 'llm')) {
+      await budget.record(options.subject, 0, true);
+    }
     return results;
   }
 
