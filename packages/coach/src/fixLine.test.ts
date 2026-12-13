@@ -142,6 +142,15 @@ describe('dropFalseRetreat', () => {
     );
   });
 
+  it('drops a retreat sentence about the habit piece but keeps one about the line', () => {
+    expect(dropFalseRetreat('Unlike a queen retreat, Nf3 develops.', facts, 'en')).toBe('');
+    const later = 'After Nc6 the queen retreats to d1. Bb5 pins.';
+    expect(dropFalseRetreat(later, facts, 'en')).toBe(later);
+    expect(dropFalseRetreat('Le recul en h5 ne sert à rien. Fb5 cloue.', facts, 'fr')).toBe(
+      'Fb5 cloue.',
+    );
+  });
+
   it('keeps it when the piece did move back', () => {
     const back = { ...facts, fen: facts.fen.replace(' w ', ' b '), habitUci: 'd5d8' };
     expect(dropFalseRetreat('Qd8 retreats.', back, 'en')).toBe('Qd8 retreats.');

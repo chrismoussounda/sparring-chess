@@ -102,12 +102,33 @@ export function fixLinePrompt(facts: FixLineFacts, options: PromptOptions): stri
 
 const RETREAT: Record<Language, RegExp> = { en: /\bretreat/i, fr: /\b(recul|repli|se replie)/i };
 
-/** Drops the sentences that call the habit a retreat when its piece did not move back. */
+const PIECE_WORDS: Record<Language, Record<string, RegExp>> = {
+  en: { K: /\bking/i, Q: /\bqueen/i, R: /\brook/i, B: /\bbishop/i, N: /\bknight/i, P: /\bpawn/i },
+  fr: { K: /\broi\b/i, Q: /\bdame/i, R: /\btour/i, B: /\bfou/i, N: /\bcavalier/i, P: /\bpion/i },
+};
+
+const mentions = (sentence: string, word: string) =>
+  word !== '' && new RegExp(`(^|[^\\w])${word.replace(/[+#]/g, '\\$&')}(?![\\w])`).test(sentence);
+
+/**
+ * Drops the sentences that call the habit a retreat when its piece did not move back. A retreat
+ * sentence is about the habit when it names the habit, or names its kind of piece and no other
+ * move of the line: "the bishop retreats to b4" after cxd4 is about the line, and stays.
+ */
 export function dropFalseRetreat(text: string, facts: FixLineFacts, lang: Language): string {
   if (direction(facts.fen, facts.habitUci) === 'back') return text;
+  const habit = [facts.habit, localSan(facts.habit, lang), facts.habitUci.slice(2, 4)];
+  const piece = PIECE_WORDS[lang][/^[KQRBN]/.test(facts.habit) ? facts.habit[0]! : 'P']!;
+  const others = facts.line
+    .slice(1)
+    .flatMap((san) => [san, localSan(san, lang)])
+    .map((san) => san.replace(/[+#]+$/, ''));
+  const aboutHabit = (sentence: string) =>
+    habit.some((word) => mentions(sentence, word)) ||
+    (piece.test(sentence) && !others.some((san) => mentions(sentence, san)));
   return text
     .split(/(?<=[.!?])(?<!(?:^|\s)\d+\.)\s+/)
-    .filter((sentence) => !RETREAT[lang].test(sentence))
+    .filter((sentence) => !(RETREAT[lang].test(sentence) && aboutHabit(sentence)))
     .join(' ')
     .trim();
 }
