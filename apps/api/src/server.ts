@@ -214,7 +214,7 @@ const app = await buildApp(
       coach: pool && {
         service: coach,
         engine: cachedLines(
-          poolLines(pool, config.COACH_ANALYSIS_DEPTH),
+          poolLines(pool, config.COACH_ANALYSIS_DEPTH, 'batch'),
           cacheStore,
           `d${config.COACH_ANALYSIS_DEPTH}`,
         ),
