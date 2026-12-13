@@ -1,18 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import type { OpeningGame } from './gameRepertoire.js';
+import { repertoireFromGames, type HabitFix, type OpeningGame } from './gameRepertoire.js';
 import { openingPositions } from './games/positions.js';
 import type { RepertoireMove } from './repertoire.js';
 import { rebuildFromGames, type RebuildStore } from './repertoireRebuild.js';
 import { starterById, starterMoves } from './starters.js';
 
-const game = (pgn: string): OpeningGame => ({
+const game = (pgn: string, analysis: Record<number, { drop: number; best: string }> = {}) => ({
   score: 1,
   playedAt: new Date('2026-12-01'),
-  plies: openingPositions(pgn).map((p) => ({ ...p, drop: null, best: null })),
+  plies: openingPositions(pgn).map((p) => ({
+    ...p,
+    drop: analysis[p.ply]?.drop ?? null,
+    best: analysis[p.ply]?.best ?? null,
+  })),
 });
 
 function store(moves: RepertoireMove[], games: OpeningGame[]) {
   let saved = [...moves];
+  const fixes: HabitFix[] = [];
   const fake: RebuildStore = {
     games: async () => games,
     moves: async () => saved,
@@ -21,9 +26,12 @@ function store(moves: RepertoireMove[], games: OpeningGame[]) {
       saved = [...saved.filter((m) => !gone.has(`${m.position}|${m.uci}`)), ...add];
       return add.length;
     },
-    addFixes: async () => [],
+    addFixes: async (_player, _color, added) => {
+      fixes.push(...added);
+      return added.map((f) => f.position);
+    },
   };
-  return { fake, own: () => saved.filter((m) => m.own).map((m) => m.san) };
+  return { fake, fixes, own: () => saved.filter((m) => m.own).map((m) => m.san) };
 }
 
 describe('rebuildFromGames', () => {
@@ -53,5 +61,35 @@ describe('rebuildFromGames', () => {
     const kept = store(italian, games);
     expect((await rebuildFromGames(kept.fake, 'p', 'white', { keep: true })).added).toBe(0);
     expect(kept.own()).toEqual(italian.filter((m) => m.own).map((m) => m.san));
+  });
+
+  describe('habit fixes', () => {
+    const h6 = Array.from({ length: 3 }, () =>
+      game('1. e4 e5 2. Nf3 h6 *', { 4: { drop: 5, best: 'f8c5' } }),
+    );
+    const nc6 = repertoireFromGames(
+      'black',
+      Array.from({ length: 5 }, () => game('1. e4 e5 2. Nf3 Nc6 *')),
+    ).moves.map(({ line: _line, ...move }) => move);
+
+    it('with keep, saves no fix whose habit is not the move kept there', async () => {
+      const { fake, fixes, own } = store(nc6, h6);
+      expect((await rebuildFromGames(fake, 'p', 'black', { keep: true })).fixes).toEqual([]);
+      expect(fixes).toEqual([]);
+      expect(own()).toContain('Nc6');
+    });
+
+    it('with keep, saves the fix where the repertoire plays the habit or nothing', async () => {
+      const { fake, fixes } = store([], h6);
+      await rebuildFromGames(fake, 'p', 'black', { keep: true });
+      expect(fixes.map((f) => f.fix.san)).toEqual(['Bc5']);
+    });
+
+    it('without keep, replaces the move and saves the fix', async () => {
+      const { fake, fixes, own } = store(nc6, h6);
+      await rebuildFromGames(fake, 'p', 'black');
+      expect(own()).toContain('h6');
+      expect(fixes.map((f) => f.habit.san)).toEqual(['h6']);
+    });
   });
 });

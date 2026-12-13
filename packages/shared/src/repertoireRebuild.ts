@@ -46,9 +46,10 @@ export interface RebuildStore {
 
 /**
  * Makes the repertoire play what the games play; the positions whose fix was added or replaced.
- * With `keep`, a move the repertoire already plays stays and only the gaps are filled. With
- * `dropStarters`, starter moves the games never play go too: no column says where a move came
- * from, so one added by hand that matches a starter line goes as well.
+ * With `keep`, a move the repertoire already plays stays, only the gaps are filled and a fix is
+ * saved only where the kept move is the habit it fixes. With `dropStarters`, starter moves the
+ * games never play go too: no column says where a move came from, so one added by hand that
+ * matches a starter line goes as well.
  */
 export async function rebuildFromGames(
   store: RebuildStore,
@@ -59,17 +60,25 @@ export async function rebuildFromGames(
   const built = repertoireFromGames(color, await store.games(playerId, color));
   const current = await store.moves(playerId, color);
   const changes = rebuildChanges(current, built);
-  const playing = new Set(current.filter((move) => move.own).map((move) => move.position));
   const played = new Set(built.moves.map(keyOf));
   const starters = dropStarters ? starterKeys() : new Set<string>();
   const unplayed = current.filter((m) => starters.has(keyOf(m)) && !played.has(keyOf(m)));
   const remove = keep
     ? []
     : [...changes.remove, ...unplayed.filter((m) => !changes.remove.includes(m))];
+  const gone = new Set(remove.map(keyOf));
+  const playing = new Map(
+    current.filter((m) => m.own && !gone.has(keyOf(m))).map((m) => [m.position, m.uci]),
+  );
   const add = keep
     ? changes.add.filter((move) => !(move.own && playing.has(move.position)))
     : changes.add;
   const added = await store.change(playerId, color, reachableChange(current, remove, add));
-  const fixes = await store.addFixes(playerId, color, habitFixes(built.own));
+  const habits = habitFixes(built.own);
+  const fixes = await store.addFixes(
+    playerId,
+    color,
+    keep ? habits.filter((f) => (playing.get(f.position) ?? f.habit.uci) === f.habit.uci) : habits,
+  );
   return { replaced: remove.length, added, fixes };
 }
