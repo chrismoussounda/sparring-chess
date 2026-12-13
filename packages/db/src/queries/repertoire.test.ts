@@ -22,7 +22,7 @@ const fix = (position: string, habit: string, fixMove: string) => ({
 });
 
 describe.skipIf(!testDatabaseUrl)('repertoireRepo fixes', () => {
-  it("keeps a position's fix until its habit changes and reads only the player's colour", () =>
+  it("keeps a position's fix, dropped or not, until its habit changes and reads only the player's colour", () =>
     withRollback(async (db) => {
       const repo = repertoireRepo(db);
       const id = await player(db, 'fixes-test-a');
@@ -67,5 +67,43 @@ describe.skipIf(!testDatabaseUrl)('repertoireRepo fixes', () => {
         fix: { uci: 'w', san: 'w' },
         card: null,
       });
+
+      expect(await repo.removeFix(id, 'white', 'p2')).toBe(true);
+      expect(await repo.removeFix(id, 'white', 'p2')).toBe(false);
+      expect((await repo.fixes(id, 'white')).map((r) => r.position).sort()).toEqual(['p1', 'p3']);
+      expect(await repo.fixes(id, 'black')).toHaveLength(1);
+      expect(await repo.reviewFix(id, 'white', { ...answer, position: 'p2' })).toBe(false);
+
+      expect(await repo.addFixes(id, 'white', [fix('p2', 'z', 'w')])).toEqual([]);
+      expect((await repo.fixes(id, 'white')).map((r) => r.position).sort()).toEqual(['p1', 'p3']);
+      expect(await repo.addFixes(id, 'white', [fix('p2', 'q', 'r')])).toEqual(['p2']);
+      expect((await repo.fixes(id, 'white')).find((r) => r.position === 'p2')).toMatchObject({
+        habit: { uci: 'q', san: 'q' },
+        card: null,
+      });
+    }));
+});
+
+describe.skipIf(!testDatabaseUrl)('repertoireRepo removed moves', () => {
+  it('remembers a deleted move per colour, which a fill leaves out and an add forgets', () =>
+    withRollback(async (db) => {
+      const repo = repertoireRepo(db);
+      const id = await player(db, 'removed-test-a');
+      const e4 = { position: 'p1', uci: 'e2e4', san: 'e4', own: true };
+      const d4 = { position: 'p2', uci: 'd2d4', san: 'd4', own: true };
+
+      await repo.change(id, 'white', { remove: [], add: [e4, d4] });
+      await repo.change(id, 'white', { remove: [e4, d4], add: [], deleted: [e4, d4] });
+      await repo.change(id, 'white', { remove: [e4], add: [], deleted: [e4] });
+      await repo.change(id, 'black', { remove: [], add: [], deleted: [e4] });
+      expect(await repo.removedMoves(id, 'white')).toHaveLength(2);
+
+      expect(await repo.change(id, 'white', { remove: [], add: [e4], fill: true })).toBe(0);
+      expect(await repo.moves(id, 'white')).toEqual([]);
+      expect(await repo.removedMoves(id, 'white')).toHaveLength(2);
+
+      expect(await repo.change(id, 'white', { remove: [], add: [e4] })).toBe(1);
+      expect(await repo.removedMoves(id, 'white')).toEqual([{ position: 'p2', uci: 'd2d4' }]);
+      expect(await repo.removedMoves(id, 'black')).toEqual([{ position: 'p1', uci: 'e2e4' }]);
     }));
 });

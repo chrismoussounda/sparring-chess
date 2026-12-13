@@ -12,6 +12,7 @@ export interface PlayerRow {
   level: 'new' | 'standard';
   coachSupport: number;
   coachSupportAt: Date | null;
+  levelUp: boolean;
   chesscomUsername: string | null;
   lichessUsername: string | null;
   createdAt: Date;
@@ -43,6 +44,7 @@ export interface PlayerRepo {
   merge(from: string, into: string): Promise<void>;
   setLevel(playerId: string, level: PlayerRow['level']): Promise<void>;
   setCoachSupport(playerId: string, support: number): Promise<void>;
+  setLevelUp(playerId: string, levelUp: boolean): Promise<void>;
   remove(playerId: string): Promise<void>;
   addToken(playerId: string, tokenHash: string): Promise<void>;
   /** Owner of the token, and marks it as seen; null once an account owns the player. */
@@ -58,6 +60,7 @@ export const playerColumns = {
   level: players.level,
   coachSupport: players.coachSupport,
   coachSupportAt: players.coachSupportAt,
+  levelUp: players.levelUp,
   chesscomUsername: players.chesscomUsername,
   lichessUsername: players.lichessUsername,
   createdAt: players.createdAt,
@@ -115,13 +118,16 @@ export function playerRepo(db: Db): PlayerRepo {
     },
     merge: (from, into) => mergePlayers(db, from, into),
     async setLevel(playerId, level) {
-      await db.update(players).set({ level }).where(eq(players.id, playerId));
+      await db.update(players).set({ level, levelUp: false }).where(eq(players.id, playerId));
     },
     async setCoachSupport(playerId, support) {
       await db
         .update(players)
         .set({ coachSupport: support, coachSupportAt: sql`now()` })
         .where(eq(players.id, playerId));
+    },
+    async setLevelUp(playerId, levelUp) {
+      await db.update(players).set({ levelUp }).where(eq(players.id, playerId));
     },
     async remove(playerId) {
       await db.delete(players).where(eq(players.id, playerId));

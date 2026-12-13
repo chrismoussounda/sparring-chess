@@ -8,7 +8,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { Square } from 'chess.js';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarButton } from '../components/ActionBar.js';
 import { BAR_ICONS } from '../components/barIcons.js';
@@ -27,6 +27,7 @@ import { BookPanel } from '../openings/BookPanel.js';
 import { CoveragePanel, type CoverageState } from '../openings/CoveragePanel.js';
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
+import { useConfirm } from '../account/useConfirm.js';
 import { ExplorerPanel } from '../openings/ExplorerPanel.js';
 import { HabitsPanel } from '../openings/HabitsPanel.js';
 import { IdeaCard } from '../openings/IdeaCard.js';
@@ -84,6 +85,7 @@ function Builder({
   const san = useSan();
   const navigate = useNavigate({ from: '/openings' });
   const queryClient = useQueryClient();
+  const { confirm, dialog } = useConfirm();
   const repertoireKey = ['repertoire', username, color];
   const repertoire = useQuery({
     queryKey: repertoireKey,
@@ -115,7 +117,8 @@ function Builder({
       : check.data
         ? { kind: 'ready', coverage: check.data }
         : { kind: 'idle' };
-  const due = useDue(moves);
+  const [dismissed, setDismissed] = useState(0);
+  const due = useDue(useMemo(() => ({ moves, dismissed }), [moves, dismissed]));
 
   const reload = () => {
     void queryClient.invalidateQueries({ queryKey: repertoireKey });
@@ -165,7 +168,14 @@ function Builder({
       .finally(() => setSaving(false));
   };
 
-  const remove = (move: RepertoireMove) => {
+  const remove = async (move: RepertoireMove) => {
+    const ok = await confirm({
+      title: t('repertoire.removeConfirm', { move: san(move.san) }),
+      body: t('repertoire.removeConfirmBody'),
+      confirmLabel: t('repertoire.removeAction'),
+      danger: true,
+    });
+    if (!ok) return;
     removeMove(color, move)
       .then(keep)
       .catch(() => setSaveFailed(true));
@@ -387,7 +397,7 @@ function Builder({
                 className="rounded-lg px-2 py-1.5 text-muted hover:bg-soft"
                 aria-label={t('repertoire.remove', { move: san(move.san) })}
                 title={t('repertoire.remove', { move: san(move.san) })}
-                onClick={() => remove(move)}
+                onClick={() => void remove(move)}
               >
                 ✕
               </button>
@@ -396,11 +406,13 @@ function Builder({
         </ul>
       </section>
 
+      {dialog}
       <HabitsPanel
         color={color}
         username={username}
         onOpen={(next) => goTo(next)}
         onRebuilt={reload}
+        onDismissed={() => setDismissed((n) => n + 1)}
       />
       {idea && (
         <IdeaCard

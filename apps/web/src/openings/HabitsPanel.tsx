@@ -5,8 +5,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusChip } from '../components/StatusChip.js';
 import { button, eyebrow, primaryButton } from '../components/ui.js';
+import { useConfirm } from '../account/useConfirm.js';
 import { useSan } from '../i18n/useSan.js';
-import { fetchFixes, fetchFromGames, rebuildFromGames } from './api.js';
+import { dismissFix, fetchFixes, fetchFromGames, rebuildFromGames } from './api.js';
 import { FixLines } from './FixLines.js';
 import { walkLine } from './tree.js';
 
@@ -23,17 +24,40 @@ function FixItem({
   fix,
   username,
   onOpen,
+  onDismissed,
 }: {
   color: RepertoireColor;
   fix: HabitFixView;
   username: string;
   onOpen: (line: string[]) => void;
+  onDismissed: () => void;
 }) {
   const { t } = useTranslation();
   const san = useSan();
   const lineText = useLineText();
   const [showLines, setShowLines] = useState(false);
+  const [dismissing, setDismissing] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const { confirm, dialog } = useConfirm();
   const { progress } = fix;
+
+  const dismiss = async () => {
+    const ok = await confirm({
+      title: t('habits.dismissConfirm', { fix: san(fix.fix.san) }),
+      body: t('habits.dismissConfirmBody'),
+      confirmLabel: t('habits.dismiss'),
+      danger: true,
+    });
+    if (!ok) return;
+    setDismissing(true);
+    setFailed(false);
+    dismissFix(color, fix.position)
+      .then(onDismissed)
+      .catch(() => {
+        setFailed(true);
+        setDismissing(false);
+      });
+  };
   return (
     <li className="flex flex-col gap-1">
       <button
@@ -58,15 +82,28 @@ function FixItem({
               })}
         </span>
       </button>
-      <button
-        type="button"
-        aria-expanded={showLines}
-        className="self-start rounded-lg px-2 py-1 text-xs font-semibold text-accent hover:bg-soft"
-        onClick={() => setShowLines((open) => !open)}
-      >
-        {showLines ? t('habits.lines.hide') : t('habits.lines.show', { fix: san(fix.fix.san) })}
-      </button>
+      <span className="flex flex-wrap items-center justify-between gap-1">
+        <button
+          type="button"
+          aria-expanded={showLines}
+          className="rounded-lg px-2 py-1 text-xs font-semibold text-accent hover:bg-soft"
+          onClick={() => setShowLines((open) => !open)}
+        >
+          {showLines ? t('habits.lines.hide') : t('habits.lines.show', { fix: san(fix.fix.san) })}
+        </button>
+        <button
+          type="button"
+          className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-soft disabled:opacity-60"
+          disabled={dismissing}
+          aria-label={t('habits.dismissLabel', { fix: san(fix.fix.san) })}
+          onClick={() => void dismiss()}
+        >
+          {t(dismissing ? 'habits.dismissing' : 'habits.dismiss')}
+        </button>
+      </span>
+      {failed && <p className="px-2 text-xs text-danger">{t('habits.dismissFailed')}</p>}
       {showLines && <FixLines color={color} position={fix.position} username={username} />}
+      {dialog}
     </li>
   );
 }
@@ -76,11 +113,14 @@ export function HabitsPanel({
   username,
   onOpen,
   onRebuilt,
+  onDismissed,
 }: {
   color: RepertoireColor;
   username: string;
   onOpen: (line: string[]) => void;
   onRebuilt: () => void;
+  /** The habit's own move comes back into the drill, so the due counts change. */
+  onDismissed: () => void;
 }) {
   const { t } = useTranslation();
   const san = useSan();
@@ -138,6 +178,10 @@ export function HabitsPanel({
                 fix={fix}
                 username={username}
                 onOpen={onOpen}
+                onDismissed={() => {
+                  void queryClient.invalidateQueries({ queryKey: fixesKey });
+                  onDismissed();
+                }}
               />
             ))}
           </ul>

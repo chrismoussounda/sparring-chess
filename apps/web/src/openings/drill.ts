@@ -21,3 +21,10 @@ export function stepAt(
   if (!line.moves.slice(ply).some((m) => isTarget(m, mode, done))) return 'end';
   return isTarget(move, mode, done) ? 'ask' : 'auto';
 }
+
+/** The moves on the board before `ply`: a follow-up is asked from the position before its own move. */
+export function boardMoves(line: DrillLine, ply: number): string[] {
+  const moves = line.moves.slice(0, ply).filter((move) => !move.followUp);
+  if (line.moves[ply]?.followUp) moves.pop();
+  return moves.map((move) => move.uci);
+}

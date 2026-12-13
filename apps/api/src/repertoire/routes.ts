@@ -5,8 +5,10 @@ import {
   cardStatus,
   fixProgress,
   fixSession,
-  habitFixes,
-  rebuildChanges,
+  FROM_GAMES_LIMIT,
+  rebuildFromGames,
+  reachableChange,
+  type RebuildStore,
   rebuildPreview,
   repertoireFromGames,
   type FixesView,
@@ -29,9 +31,7 @@ import {
   positionKey,
   replyShares,
   reviewCard,
-  BEGINNER_STARTERS,
   starterById,
-  starterGrowth,
   starterMoves,
   starterRequestSchema,
   pgnMoves,
@@ -40,7 +40,6 @@ import {
   repertoireImportSchema,
   repertoireLineSchema,
   repertoireRemoveSchema,
-  unreachableMoves,
   type BookView,
   type GameBookView,
   type DrillAnswerResponse,
@@ -60,7 +59,7 @@ import type { LineEngine } from '../coach/gameCoach.js';
 import type { LichessExplorer } from '../explorer/lichess.js';
 import { LichessError } from '../lichess/queue.js';
 import { editorOf } from '../auth/editor.js';
-import { cardMoves, drillMoves, fixCards } from './drillMoves.js';
+import { drillMoves, fixCards } from './drillMoves.js';
 import { fixLines } from './fixLines.js';
 
 export interface RepertoireDeps {
@@ -74,8 +73,8 @@ export interface RepertoireDeps {
   ownCoach?: OwnCoach | null;
 }
 
-const fixLinesQuerySchema = z.object({
-  position: z.string().max(100),
+const fixQuerySchema = z.object({ position: z.string().max(100) });
+const fixLinesQuerySchema = fixQuerySchema.extend({
   rating: z.coerce.number().int().min(0).max(4000).optional(),
   lang: z.enum(SUPPORTED_LANGUAGES),
   tone: coachToneSchema.default('encouraging'),
@@ -96,8 +95,6 @@ const MAX_DRILL_LOOKUPS = 12;
 // A Lichess back-off can hold the queue for a minute: drill with even replies rather than wait.
 const DRILL_LOOKUP_MS = 3000;
 const BOOK_GAMES = 300;
-/** The latest games of a colour a repertoire is built from. */
-const FROM_GAMES_LIMIT = 300;
 
 function within<T>(promise: Promise<T | null>, ms: number): Promise<T | null> {
   let timer: NodeJS.Timeout | undefined;
@@ -158,21 +155,16 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     current: RepertoireMove[],
     remove: RepertoireMove[],
     add: RepertoireMove[],
+    deleted: RepertoireMove[] = [],
   ) {
-    const removed = new Set(remove.map(keyOf));
-    const next = [...current.filter((move) => !removed.has(keyOf(move))), ...add];
-    const cut = new Set(unreachableMoves(next).map(keyOf));
-    return repo.change(playerId, color, {
-      remove: [...remove, ...current.filter((move) => cut.has(keyOf(move)))],
-      add: add.filter((move) => !cut.has(keyOf(move))),
-    });
+    return repo.change(playerId, color, { ...reachableChange(current, remove, add), deleted });
   }
 
   const drilled = (playerId: string, color: RepertoireColor) => drillMoves(repo, playerId, color);
 
-  /** Positions whose fix the drill asks in place of the habit. */
+  /** Positions whose fix the drill asks after the own move it improves. */
   const heldFixes = async (playerId: string, color: RepertoireColor) =>
-    new Set((await drilled(playerId, color)).filter((m) => m.habit).map((m) => m.position));
+    new Set((await drilled(playerId, color)).filter((m) => m.fix).map((m) => m.position));
 
   const view = async (playerId: string, color: RepertoireColor): Promise<RepertoireView> => ({
     color,
@@ -202,25 +194,6 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       add.push(move);
     }
     return { added: await change(playerId, color, current, [], add), conflicts };
-  }
-
-  /** Grows a new player's beginner starters whose drilled moves all passed; the deepest step reached. */
-  async function grow(playerId: string, color: RepertoireColor): Promise<number | null> {
-    if ((await deps.players.findById(playerId))?.level !== 'new') return null;
-    let grown: number | null = null;
-    for (const id of BEGINNER_STARTERS[color]) {
-      const starter = starterById(id)!;
-      const next = starterGrowth(
-        starter,
-        await cardMoves(repo, playerId, color),
-        await drilled(playerId, color),
-      );
-      if (next === null) continue;
-      // A move the player already answers differently never merges, so the step is never reached.
-      const { added } = await merge(playerId, color, starterMoves(starter, next));
-      if (added > 0) grown = Math.max(grown ?? 0, next);
-    }
-    return grown;
   }
 
   app.get('/repertoire/due', async (request, reply) => {
@@ -320,11 +293,12 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     const body = drillAnswerSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid answer' });
     const { position, uci, result, timeMs } = body.data;
-    const move = (await drilled(who.playerId, who.color)).find(
-      (m) => m.own && m.position === position && m.uci === uci,
+    const own = (await drilled(who.playerId, who.color)).find(
+      (m) => m.own && m.position === position && (m.uci === uci || m.fix?.uci === uci),
     );
-    if (!move) return reply.code(404).send({ error: 'unknown move' });
-    const card = reviewCard(move.card, drillGrade(result), new Date());
+    if (!own) return reply.code(404).send({ error: 'unknown move' });
+    const isFix = own.uci !== uci;
+    const card = reviewCard(isFix ? own.fix!.card : own.card, drillGrade(result), new Date());
     const review = {
       position,
       uci,
@@ -333,14 +307,9 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       hints: result === 'hinted' ? 1 : 0,
       timeMs,
     };
-    if (move.habit) await repo.reviewFix(who.playerId, who.color, review);
+    if (isFix) await repo.reviewFix(who.playerId, who.color, review);
     else await repo.review(who.playerId, who.color, review);
-    // The answer is saved: a failed growth is tried again on the next drill, not reported as an error.
-    const grown = await grow(who.playerId, who.color).catch((err: unknown) => {
-      request.log.error({ err }, 'starter growth failed');
-      return null;
-    });
-    const answer: DrillAnswerResponse = { card, grown };
+    const answer: DrillAnswerResponse = { card };
     return answer;
   });
 
@@ -373,6 +342,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       current,
       replaced,
       line.filter((move) => !known.has(keyOf(move))),
+      replaced,
     );
     return view(who.playerId, who.color);
   });
@@ -385,7 +355,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     const current = await repo.moves(who.playerId, who.color);
     const target = current.find((move) => keyOf(move) === keyOf(query.data));
     if (!target) return reply.code(404).send({ error: 'unknown move' });
-    await change(who.playerId, who.color, current, [target], []);
+    await change(who.playerId, who.color, current, [target], [], [target]);
     return view(who.playerId, who.color);
   });
 
@@ -414,6 +384,8 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       maxPlies: FROM_GAMES.maxPlies,
     });
 
+  const rebuildStore: RebuildStore = { ...repo, games: gamesOf };
+
   app.get('/repertoire/:color/from-games', async (request, reply) => {
     const who = await owner(request, reply);
     if (!who) return;
@@ -430,14 +402,10 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
   app.post('/repertoire/:color/from-games', async (request, reply) => {
     const who = await owner(request, reply);
     if (!who) return;
-    const built = repertoireFromGames(who.color, await gamesOf(who.playerId, who.color));
-    const current = await repo.moves(who.playerId, who.color);
-    const { remove, add } = rebuildChanges(current, built);
-    const added = await change(who.playerId, who.color, current, remove, add);
-    const saved = await repo.addFixes(who.playerId, who.color, habitFixes(built.own));
+    const rebuilt = await rebuildFromGames(rebuildStore, who.playerId, who.color);
     const held = await heldFixes(who.playerId, who.color);
-    const fixes = saved.filter((position) => held.has(position)).length;
-    const result: RebuildResult = { replaced: remove.length, added, fixes };
+    const fixes = rebuilt.fixes.filter((position) => held.has(position)).length;
+    const result: RebuildResult = { replaced: rebuilt.replaced, added: rebuilt.added, fixes };
     return result;
   });
 
@@ -466,6 +434,16 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       })),
     };
     return view;
+  });
+
+  app.delete('/repertoire/:color/fixes', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const query = fixQuerySchema.safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: 'invalid query' });
+    if (!(await repo.removeFix(who.playerId, who.color, query.data.position)))
+      return reply.code(404).send({ error: 'unknown fix' });
+    return reply.code(204).send();
   });
 
   app.get('/repertoire/:color/fixes/lines', async (request, reply) => {

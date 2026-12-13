@@ -123,8 +123,9 @@ export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) 
     if (!body.success) return reply.code(400).send({ error: 'invalid change' });
     const player = await editable(request, reply);
     if (!player) return;
-    const { lichessUsername, level, coachSupport } = body.data;
+    const { lichessUsername, level, coachSupport, levelUp } = body.data;
     if (level) await repo.setLevel(player.id, level);
+    if (levelUp === false) await repo.setLevelUp(player.id, false);
     if (coachSupport !== undefined) await repo.setCoachSupport(player.id, coachSupport);
     if (lichessUsername !== undefined) {
       await repo.setLichess(player.id, lichessUsername);

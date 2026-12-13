@@ -1,7 +1,7 @@
 import type { RepertoireRepo } from '@sparring/db';
 import {
-  applyFixes,
   cardStatus,
+  withFixes,
   type CardMove,
   type FixCard,
   type RepertoireColor,
@@ -44,7 +44,7 @@ export async function drillMoves(
   playerId: string,
   color: RepertoireColor,
 ): Promise<CardMove[]> {
-  return applyFixes(await cardMoves(repo, playerId, color), await fixCards(repo, playerId, color));
+  return withFixes(await cardMoves(repo, playerId, color), await fixCards(repo, playerId, color));
 }
 
 /** The drilled own move overdue the longest, as the review queue lists a repertoire colour. */
@@ -54,9 +54,12 @@ export function firstDue(
 ): { position: string; uci: string; due: Date } | null {
   let first: { position: string; uci: string; due: Date } | null = null;
   for (const move of moves) {
-    if (!move.own || !move.card || cardStatus(move.card, now) !== 'due') continue;
-    const due = new Date(move.card.due);
-    if (!first || due < first.due) first = { position: move.position, uci: move.uci, due };
+    if (!move.own) continue;
+    for (const card of [move, ...(move.fix ? [move.fix] : [])]) {
+      if (!card.card || cardStatus(card.card, now) !== 'due') continue;
+      const due = new Date(card.card.due);
+      if (!first || due < first.due) first = { position: move.position, uci: card.uci, due };
+    }
   }
   return first;
 }

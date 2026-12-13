@@ -8,6 +8,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { button, card, field, heading, primaryButton } from '../components/ui.js';
+import { useConfirm } from '../account/useConfirm.js';
 import { createGoal, fetchGoals, removeGoal } from './api.js';
 import { goalShare, goalText, goalWords } from './goals.js';
 
@@ -114,6 +115,7 @@ function Suggestion({ goal, onAdd }: { goal: GoalInput; onAdd: (goal: GoalInput)
 
 export function GoalsCard({ className = '' }: { className?: string }) {
   const { t } = useTranslation();
+  const { confirm, dialog } = useConfirm();
   const [data, setData] = useState<GoalsResponse | null>(null);
   const [error, setError] = useState(false);
   const [version, setVersion] = useState(0);
@@ -136,6 +138,20 @@ export function GoalsCard({ className = '' }: { className?: string }) {
       setError(true);
       refresh();
     });
+  // An achieved goal is only hidden: nothing is lost.
+  const remove = async (goal: GoalView) => {
+    if (
+      !goal.achievedAt &&
+      !(await confirm({
+        title: t('goals.removeConfirm'),
+        body: t('goals.removeConfirmBody'),
+        confirmLabel: t('goals.remove'),
+        danger: true,
+      }))
+    )
+      return;
+    act(removeGoal(goal.id));
+  };
 
   if (!data) {
     return error ? <p className="text-sm text-danger">{t('goals.failed')}</p> : null;
@@ -143,6 +159,7 @@ export function GoalsCard({ className = '' }: { className?: string }) {
   const active = data.goals.filter((g) => !g.achievedAt).length;
   return (
     <section className={`${card} gap-2 p-5 ${className}`}>
+      {dialog}
       <div className="flex items-baseline justify-between gap-2">
         <h2 className={`${heading} text-xl`}>{t('goals.title')}</h2>
         <span className="text-xs text-muted">
@@ -153,7 +170,7 @@ export function GoalsCard({ className = '' }: { className?: string }) {
         {data.goals.length === 0 && <p className="text-sm text-muted">{t('goals.none')}</p>}
         <ul className="flex flex-col divide-y divide-line">
           {data.goals.map((goal) => (
-            <GoalRow key={goal.id} goal={goal} onRemove={() => act(removeGoal(goal.id))} />
+            <GoalRow key={goal.id} goal={goal} onRemove={() => void remove(goal)} />
           ))}
         </ul>
         {data.suggestions.length > 0 && (

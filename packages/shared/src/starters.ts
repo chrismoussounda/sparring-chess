@@ -1,7 +1,5 @@
 import { z } from 'zod';
-import type { CardMove } from './drill.js';
 import { pgnMoves, type RepertoireColor, type RepertoireMove } from './repertoire.js';
-import type { SrsCard } from './srs.js';
 
 export interface StarterRepertoire {
   id: string;
@@ -80,7 +78,7 @@ export const STARTER_REPERTOIRES: readonly StarterRepertoire[] = [
   },
 ];
 
-/** How deep, in plies from the start, a beginner's starter is taught; it grows as drills pass. */
+/** How deep, in plies from the start, a starter is taught. */
 export const STARTER_DEPTHS = [4, 8, 12] as const;
 export type StarterDepth = (typeof STARTER_DEPTHS)[number];
 
@@ -107,7 +105,7 @@ const keyOf = (move: { position: string; uci: string }) => `${move.position}|${m
 /** The deepest step whose moves are all in the repertoire; null when not even the first is. */
 export function starterDepth(
   starter: StarterRepertoire,
-  moves: readonly RepertoireMove[],
+  moves: readonly { position: string; uci: string }[],
 ): StarterDepth | null {
   const have = new Set(moves.map(keyOf));
   let depth: StarterDepth | null = null;
@@ -118,30 +116,27 @@ export function starterDepth(
   return depth;
 }
 
-// A missed drill always comes back after the 10-minute learning step; any success waits longer.
-const MISSED_INTERVAL_MS = 10 * 60_000;
-
-const lastDrillPassed = (card: SrsCard | null | undefined) =>
-  !!card?.lastReview &&
-  new Date(card.due).getTime() - new Date(card.lastReview).getTime() > MISSED_INTERVAL_MS;
-
-/**
- * The next step once every own move of the current one passed its last drill; else null.
- * `drilled` is what the drill asks (the repertoire after its fixes): a starter move a fix replaced
- * or cut off stops the growth, since the drill would never ask the moves added below it.
- */
-export function starterGrowth(
+/** The step the next "add" brings a starter to; null once the whole line is in. */
+export function nextStarterDepth(
   starter: StarterRepertoire,
-  moves: readonly CardMove[],
-  drilled: readonly CardMove[] = moves,
+  moves: readonly { position: string; uci: string }[],
 ): StarterDepth | null {
   const depth = starterDepth(starter, moves);
-  if (depth === null) return null;
-  const next = STARTER_DEPTHS[STARTER_DEPTHS.indexOf(depth) + 1];
-  if (next === undefined) return null;
-  const cards = new Map(drilled.map((move) => [keyOf(move), move.card]));
-  const own = starterMoves(starter, depth).filter((move) => move.own);
-  return own.every((move) => cards.has(keyOf(move)) && lastDrillPassed(cards.get(keyOf(move))))
-    ? next
-    : null;
+  return depth === null
+    ? STARTER_DEPTHS[0]
+    : (STARTER_DEPTHS[STARTER_DEPTHS.indexOf(depth) + 1] ?? null);
+}
+
+/** The first own move of the step that the repertoire already answers with another move. */
+export function starterConflict(
+  starter: StarterRepertoire,
+  depth: StarterDepth,
+  moves: readonly RepertoireMove[],
+): { starter: string; repertoire: string } | null {
+  const own = new Map(moves.filter((move) => move.own).map((move) => [move.position, move]));
+  for (const move of starterMoves(starter, depth)) {
+    const mine = move.own ? own.get(move.position) : undefined;
+    if (mine && mine.uci !== move.uci) return { starter: move.san, repertoire: mine.san };
+  }
+  return null;
 }

@@ -21,7 +21,7 @@ import { button, card, heading, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { answerDrill, fetchDrill } from '../openings/api.js';
 import { FixLines } from '../openings/FixLines.js';
-import { moveKey, stepAt } from '../openings/drill.js';
+import { boardMoves, moveKey, stepAt } from '../openings/drill.js';
 import { usePlayerRating } from '../openings/rating.js';
 import { useStarterDrill } from '../openings/useStarters.js';
 import { IdeaCard } from '../openings/IdeaCard.js';
@@ -176,8 +176,9 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
   const graded = mode !== 'learn';
   const canHint = graded && step === 'ask' && (phase === 'play' || phase === 'retry');
   const expected = line?.moves[ply];
-  const [missed, setMissed] = useState<'habit' | 'other' | null>(null);
-  const played = line ? line.moves.slice(0, ply).map((m) => m.uci) : [];
+  const [missed, setMissed] = useState<'habit' | 'other' | 'better' | null>(null);
+  const [note, setNote] = useState<{ habit: string; fix: string } | null>(null);
+  const played = line ? boardMoves(line, ply) : [];
   const { chess, steps } = walkLine(played);
   const idea = mode === 'learn' ? ideaOnLine(played) : undefined;
   const fixDone = mode === 'fixes' && step === 'end' ? line?.moves[ply - 1] : undefined;
@@ -197,6 +198,7 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
         else {
           setLineIndex((i) => i + 1);
           setPly(0);
+          setNote(null);
         }
       },
       step === 'auto' ? AUTO_MS : NEXT_LINE_MS,
@@ -213,25 +215,34 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
       result,
       timeMs: Math.min(Date.now() - askedAt.current, 3_600_000),
     })
-      .then((answer) => {
-        starter.onAnswer(answer);
-        setSaved((n) => n + 1);
-      })
+      .then(() => setSaved((n) => n + 1))
       .catch(() => setSaveFailed(true));
   };
 
   const onMove = (from: string, to: string, promotion?: string) => {
     if (!expected || step !== 'ask') return;
     if (sameMove(expected.uci, from, to, promotion)) {
-      if (!missed) record(mode === 'learn' ? 'clean' : phase === 'hint' ? 'hinted' : 'clean');
+      if (!missed || missed === 'better') {
+        record(mode === 'learn' ? 'clean' : phase === 'hint' ? 'hinted' : 'clean');
+      }
+      const followed = line?.moves[ply + 1]?.followUp;
+      setNote(
+        expected.fix && !followed ? { habit: san(expected.san), fix: san(expected.fix.san) } : null,
+      );
       setDone((current) => new Set(current).add(moveKey(expected)));
       setPhase('play');
       setMissed(null);
       setPly((p) => p + 1);
       return;
     }
+    if (expected.fix && sameMove(expected.fix.uci, from, to, promotion)) {
+      setMissed('better');
+      setPhase('retry');
+      setTries((n) => n + 1);
+      return;
+    }
     if (graded) {
-      if (!missed) record('missed');
+      if (!missed || missed === 'better') record('missed');
       const habit = expected.habit && sameMove(expected.habit.uci, from, to, promotion);
       setMissed(habit ? 'habit' : 'other');
       setPhase(expected.habit && phase === 'play' ? 'retry' : 'wrong');
@@ -257,7 +268,6 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
       <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         {header}
         <h1 className={`${heading} text-2xl`}>{t('drill.summary.title')}</h1>
-        {starter.grown && <p className={`${card} text-sm`}>{t('starters.grown')}</p>}
         <Say
           channel="summary"
           text={sentences([
@@ -291,22 +301,25 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
   }
 
   const showArrow = step === 'ask' && (mode === 'learn' || phase === 'hint' || phase === 'wrong');
-  const fix = expected?.habit && { habit: san(expected.habit.san), fix: san(expected.san) };
+  const fix = expected?.habit
+    ? { habit: san(expected.habit.san), fix: san(expected.san) }
+    : expected?.fix && { habit: san(expected.san), fix: san(expected.fix.san) };
   const last = steps.at(-1);
-  const message =
-    step !== 'ask'
-      ? t(step === 'end' ? 'drill.lineDone' : 'drill.watch')
-      : mode === 'learn' || phase === 'hint'
-        ? fix
-          ? t('drill.fixLearn', fix)
-          : t('drill.learn', { move: san(expected!.san) })
-        : phase === 'wrong'
-          ? t('drill.wrong', { move: san(expected!.san) })
-          : phase === 'retry'
-            ? t(missed === 'habit' ? 'drill.habitPlayed' : 'drill.retry', fix ?? {})
-            : fix
-              ? t('drill.askFix', fix)
-              : t('drill.ask');
+  const message = (() => {
+    if (step !== 'ask') return t(step === 'end' ? 'drill.lineDone' : 'drill.watch');
+    if (phase === 'retry' && missed === 'better') return t('drill.betterFirst', fix ?? {});
+    if (mode === 'learn' || phase === 'hint') {
+      return expected?.habit && fix
+        ? t('drill.fixLearn', fix)
+        : t('drill.learn', { move: san(expected!.san) });
+    }
+    if (phase === 'wrong') return t('drill.wrong', { move: san(expected!.san) });
+    if (phase === 'retry') {
+      return t(missed === 'habit' ? 'drill.habitPlayed' : 'drill.retry', fix ?? {});
+    }
+    if (expected?.followUp) return t('drill.askBetter', fix ?? {});
+    return expected?.habit ? t('drill.askFix', fix ?? {}) : t('drill.ask');
+  })();
 
   return (
     <BoardLayout
@@ -367,13 +380,21 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
       <p
         aria-live="polite"
         className={`rounded-2xl border px-4 py-3 text-sm ${
-          (phase === 'wrong' || phase === 'retry') && step === 'ask'
+          (phase === 'wrong' || (phase === 'retry' && missed !== 'better')) && step === 'ask'
             ? 'border-danger/40 bg-danger/10'
             : 'border-line bg-surface'
         }`}
       >
         {message}
       </p>
+      {note && (
+        <p
+          role="status"
+          className="rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm"
+        >
+          {t('drill.ownHasFix', note)}
+        </p>
+      )}
       {canHint && (
         <button
           type="button"
@@ -382,14 +403,6 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
         >
           {t('drill.hint')}
         </button>
-      )}
-      {starter.grown && (
-        <p
-          role="status"
-          className="rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm"
-        >
-          {t('starters.grown')}
-        </p>
       )}
       {lineIndex === 0 && ply === (color === 'white' ? 0 : 1) && starter.ideas.length > 0 && (
         <ul className="flex flex-col gap-2 text-sm">

@@ -51,6 +51,7 @@ export interface OpeningGameRow {
 
 export interface PositionIndex {
   unindexedGames(limit: number): Promise<UnindexedGame[]>;
+  gamePlayers(): Promise<string[]>;
   savePositions(game: UnindexedGame, positions: IndexedPosition[]): Promise<void>;
   playerMoves(
     playerId: string,
@@ -73,6 +74,11 @@ const resultCount = (result: string) =>
 
 export function positionIndex(db: Db): PositionIndex {
   return {
+    async gamePlayers() {
+      const rows = await db.selectDistinct({ playerId: games.playerId }).from(games);
+      return rows.map((row) => row.playerId);
+    },
+
     unindexedGames: (limit) =>
       db
         .select({ id: games.id, playerId: games.playerId, pgn: games.pgn })

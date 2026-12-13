@@ -344,6 +344,27 @@
       "when": 1797074842246,
       "tag": "0048_opening_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797153295686,
+      "tag": "0049_dismissed_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797166619912,
+      "tag": "0050_level_up",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797169354688,
+      "tag": "0051_removed_moves",
+      "breakpoints": true
     }
   ]
 }

@@ -24,22 +24,33 @@ function memoryRepertoire(): RepertoireRepo {
   const key = (playerId: string, color: string, m: { position: string; uci: string }) =>
     `${playerId}|${color}|${m.position}|${m.uci}`;
   const fixes = new Map<string, OpeningFixRow>();
+  const dismissed = new Map<string, OpeningFixRow>();
+  const removed = new Map<string, { position: string; uci: string }>();
   return {
     moves: async (playerId, color) =>
       [...rows.values()]
         .filter((r) => r.playerId === playerId && r.color === color)
         .map(({ position, uci, san, own, card }) => ({ position, uci, san, own, card })),
-    change: async (playerId, color, { remove, add }) => {
+    change: async (playerId, color, { remove, add, deleted = [], fill = false }) => {
       for (const move of remove) rows.delete(key(playerId, color, move));
+      for (const { position, uci } of deleted) {
+        removed.set(key(playerId, color, { position, uci }), { position, uci });
+      }
       let added = 0;
       for (const move of add) {
         const k = key(playerId, color, move);
+        if (fill && removed.has(k)) continue;
+        if (!fill) removed.delete(k);
         if (rows.has(k)) continue;
         rows.set(k, { ...move, playerId, color, card: null });
         added += 1;
       }
       return added;
     },
+    removedMoves: async (playerId, color) =>
+      [...removed.entries()]
+        .filter(([k]) => k.startsWith(`${playerId}|${color}|`))
+        .map(([, move]) => move),
     review: async (playerId, color, review) => {
       const row = rows.get(key(playerId, color, review));
       if (!row?.own) return false;
@@ -54,7 +65,8 @@ function memoryRepertoire(): RepertoireRepo {
       const added: string[] = [];
       for (const fix of add) {
         const k = `${playerId}|${color}|${fix.position}`;
-        if (fixes.get(k)?.habit.uci === fix.habit.uci) continue;
+        if ((fixes.get(k) ?? dismissed.get(k))?.habit.uci === fix.habit.uci) continue;
+        dismissed.delete(k);
         fixes.set(k, { ...fix, card: null, createdAt: fixedAt });
         added.push(fix.position);
       }
@@ -66,8 +78,25 @@ function memoryRepertoire(): RepertoireRepo {
       fix.card = review.card;
       return true;
     },
+    removeFix: async (playerId, color, position) => {
+      const k = `${playerId}|${color}|${position}`;
+      const fix = fixes.get(k);
+      if (!fix) return false;
+      fixes.delete(k);
+      dismissed.set(k, fix);
+      return true;
+    },
   };
 }
+
+/** Records the moves each change remembers as deleted, as "<colour> <uci>". */
+const spyDeleted = (repo: RepertoireRepo, deleted: string[]): RepertoireRepo => ({
+  ...repo,
+  change: (playerId, color, change) => {
+    deleted.push(...(change.deleted ?? []).map((m) => `${color} ${m.uci}`));
+    return repo.change(playerId, color, change);
+  },
+});
 
 const afterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
 const auth = { authorization: 'Bearer bob-token' };
@@ -77,7 +106,6 @@ const GAME_ID = '00000000-0000-4000-8000-000000000001';
 async function setup(
   options: {
     hang?: boolean;
-    level?: 'new' | 'standard';
     repo?: RepertoireRepo;
     blackGames?: OpeningGameRow[];
     coach?: { service: Coach; engine: LineEngine } | null;
@@ -85,7 +113,6 @@ async function setup(
 ) {
   const players = memoryPlayerRepo();
   const bob = await players.createChesscom('bob');
-  if (options.level) await players.setLevel(bob.id, options.level);
   const games: GameOpening[] = [
     {
       gameId: GAME_ID,
@@ -148,7 +175,9 @@ describe('repertoire routes', () => {
   });
 
   it('adds lines, refuses a second own move unless replaced, and drops what it cut off', async () => {
-    const app = await setup();
+    const repo = memoryRepertoire();
+    const deleted: string[] = [];
+    const app = await setup({ repo: spyDeleted(repo, deleted) });
     expect((await addLine(app, ['e2e4', 'e7e5', 'g1f3'])).json().moves).toHaveLength(3);
     expect((await addLine(app, ['e2e5'])).statusCode).toBe(400);
 
@@ -158,10 +187,13 @@ describe('repertoire routes', () => {
 
     const replaced = await addLine(app, ['d2d4', 'd7d5'], true);
     expect(replaced.json().moves.map((m: { san: string }) => m.san)).toEqual(['d4', 'd5']);
+    expect(deleted).toEqual(['white e2e4']);
   });
 
-  it('removes a move with the branch after it', async () => {
-    const app = await setup();
+  it('removes a move with the branch after it and remembers the move', async () => {
+    const repo = memoryRepertoire();
+    const deleted: string[] = [];
+    const app = await setup({ repo: spyDeleted(repo, deleted) });
     await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
     await addLine(app, ['e2e4', 'c7c5', 'g1f3']);
     const response = await app.inject({
@@ -171,6 +203,7 @@ describe('repertoire routes', () => {
       query: { position: afterE4, uci: 'c7c5' },
     });
     expect(response.json().moves.map((m: { san: string }) => m.san)).toEqual(['e4', 'e5', 'Nf3']);
+    expect(deleted).toEqual(['white c7c5']);
   });
 
   it('imports PGN variations and keeps existing own moves', async () => {
@@ -357,8 +390,30 @@ describe('repertoire routes', () => {
     const sans = (line: { moves: { san: string }[] }) => line.moves.map((m) => m.san).join(' ');
     const learn = await app.inject({ url: '/repertoire/black/drill?mode=learn', headers: auth });
     const learnLines = learn.json().lines.map(sans);
-    expect(learnLines.some((l: string) => l.endsWith('Bc4 Bc5'))).toBe(true);
-    expect(learnLines.some((l: string) => l.includes('h6'))).toBe(false);
+    expect(learnLines).toContain('e4 e5 Nf3 Nc6 Bc4 h6 Bc5');
+    const followUp = learn
+      .json()
+      .lines.find((l: { moves: unknown[] }) => sans(l as never).includes('h6'));
+    expect(followUp.moves.at(-2)).toMatchObject({ san: 'h6', fix: { san: 'Bc5' } });
+    expect(followUp.moves.at(-1)).toMatchObject({
+      san: 'Bc5',
+      habit: { san: 'h6' },
+      followUp: true,
+    });
+    const own = await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/drill',
+      headers: auth,
+      payload: {
+        position: followUp.moves.at(-2).position,
+        uci: 'h7h6',
+        result: 'clean',
+        timeMs: 900,
+      },
+    });
+    expect(own.statusCode).toBe(200);
+    const stillNew = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(stillNew.json().fixes[0].drill).toBe('new');
 
     const drill = await app.inject({ url: '/repertoire/black/drill?mode=fixes', headers: auth });
     expect(drill.json().lines.map(sans)).toEqual(['e4 e5 Nf3 Nc6 Bc4 Bc5']);
@@ -370,7 +425,7 @@ describe('repertoire routes', () => {
       headers: auth,
       payload: { position: fixMove.position, uci: 'f8c5', result: 'clean', timeMs: 900 },
     });
-    expect(answer.json().grown).toBeNull();
+    expect(answer.statusCode).toBe(200);
     const after = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
     expect(after.json().fixes[0].drill).toBe('later');
     const again = await app.inject({ url: '/repertoire/black/drill?mode=fixes', headers: auth });
@@ -396,6 +451,28 @@ describe('repertoire routes', () => {
     expect(taken.json().fixes).toEqual([
       expect.objectContaining({ fix: { uci: 'f8c5', san: 'Bc5' }, drill: 'later' }),
     ]);
+
+    const dismiss = (position: string, headers: Record<string, string> = auth) =>
+      app.inject({
+        method: 'DELETE',
+        url: `/repertoire/black/fixes?${new URLSearchParams({ position })}`,
+        headers,
+      });
+    const position = taken.json().fixes[0].position;
+    expect((await dismiss(position, {})).statusCode).toBe(401);
+    expect((await dismiss(position)).statusCode).toBe(204);
+    expect((await dismiss(position)).statusCode).toBe(404);
+    const gone = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(gone.json()).toEqual({ fixes: [] });
+
+    const rebuilt = await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/from-games',
+      headers: auth,
+    });
+    expect(rebuilt.json().fixes).toBe(0);
+    const still = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(still.json()).toEqual({ fixes: [] });
   });
 
   it('loads a starter up to the given plies, once', async () => {
@@ -416,97 +493,6 @@ describe('repertoire routes', () => {
     });
     const view = await app.inject({ url: '/repertoire/white', headers: auth });
     expect(view.json().moves).toHaveLength(expected);
-  });
-
-  it("grows a new player's starter once every own move passed its drill", async () => {
-    for (const level of ['new', 'standard'] as const) {
-      const app = await setup({ level });
-      await app.inject({
-        method: 'POST',
-        url: '/repertoire/white/starter',
-        headers: auth,
-        payload: { key: 'italian', depth: 4 },
-      });
-      const own = starterMoves(starterById('italian')!, 4).filter((move) => move.own);
-      const grown: unknown[] = [];
-      for (const move of own) {
-        const res = await app.inject({
-          method: 'POST',
-          url: '/repertoire/white/drill',
-          headers: auth,
-          payload: { position: move.position, uci: move.uci, result: 'clean', timeMs: 900 },
-        });
-        grown.push(res.json().grown);
-      }
-      const after = (await app.inject({ url: '/repertoire/white', headers: auth })).json().moves;
-      if (level === 'new') {
-        expect(grown.at(-1)).toBe(8);
-        expect(grown.slice(0, -1).every((g) => g === null)).toBe(true);
-        expect(after).toHaveLength(starterMoves(starterById('italian')!, 8).length);
-      } else {
-        expect(grown.every((g) => g === null)).toBe(true);
-        expect(after).toHaveLength(starterMoves(starterById('italian')!, 4).length);
-      }
-    }
-  });
-
-  it('saves a drill answer when the starter growth fails', async () => {
-    const repo = memoryRepertoire();
-    let broken = false;
-    let saved = 0;
-    const app = await setup({
-      level: 'new',
-      repo: {
-        ...repo,
-        change: async (...args) => {
-          if (broken) throw new Error('db down');
-          return repo.change(...args);
-        },
-        review: async (...args) => {
-          const ok = await repo.review(...args);
-          if (ok) saved += 1;
-          return ok;
-        },
-      },
-    });
-    const post = (url: string, payload: object) =>
-      app.inject({ method: 'POST', url, headers: auth, payload });
-    await post('/repertoire/white/starter', { key: 'italian', depth: 4 });
-    broken = true;
-    const own = starterMoves(starterById('italian')!, 4).filter((move) => move.own);
-    for (const move of own) {
-      const res = await post('/repertoire/white/drill', {
-        position: move.position,
-        uci: move.uci,
-        result: 'clean',
-        timeMs: 900,
-      });
-      expect(res.statusCode).toBe(200);
-      expect(res.json().grown).toBeNull();
-    }
-    expect(saved).toBe(own.length);
-  });
-
-  it('reports a starter growth once when a deeper move clashes with one the player plays', async () => {
-    const app = await setup({ level: 'new' });
-    const post = (url: string, payload: object) =>
-      app.inject({ method: 'POST', url, headers: auth, payload });
-    await post('/repertoire/white/import', { pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 *' });
-    await post('/repertoire/white/starter', { key: 'italian', depth: 4 });
-    const own = starterMoves(starterById('italian')!, 4).filter((move) => move.own);
-    const grown: unknown[] = [];
-    for (const round of [1, 2]) {
-      for (const move of own) {
-        const res = await post('/repertoire/white/drill', {
-          position: move.position,
-          uci: move.uci,
-          result: 'clean',
-          timeMs: 900 + round,
-        });
-        grown.push(res.json().grown);
-      }
-    }
-    expect(grown.filter((g) => g !== null)).toEqual([8]);
   });
 });
 

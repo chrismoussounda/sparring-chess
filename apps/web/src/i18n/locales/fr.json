@@ -1014,6 +1014,9 @@
     "yours": "ton coup",
     "theirs": "son coup",
     "remove": "Retirer {{move}} et la suite",
+    "removeAction": "Retirer",
+    "removeConfirm": "Retirer {{move}} et la suite ?",
+    "removeConfirmBody": "Les coups qui suivent quittent aussi ton répertoire, avec leurs révisions.",
     "failed": "Ton répertoire n’a pas pu être chargé ou enregistré.",
     "bar": {
       "review": "Réviser",
@@ -1127,7 +1130,10 @@
     "fixLearn": "Dans tes parties, tu joues {{habit}} ici. Joue plutôt {{fix}}.",
     "habitPlayed": "C’est ton habitude, {{habit}}. Réessaie : quel coup est meilleur ici ?",
     "retry": "Pas celui-ci. Réessaie.",
-    "askFix": "À toi : tu joues souvent {{habit}} ici. Quel coup est meilleur ?"
+    "askFix": "À toi : tu joues souvent {{habit}} ici. Quel coup est meilleur ?",
+    "askBetter": "{{habit}} est ton coup ici, mais tes parties après ce coup se passent moins bien qu’après un meilleur coup. Lequel ?",
+    "betterFirst": "{{fix}} est le meilleur coup, bien vu. Ton répertoire joue encore {{habit}} ici : joue-le d’abord.",
+    "ownHasFix": "{{habit}} est ton coup ici, mais il a un défaut : tes parties se passent mieux après {{fix}}. Travaille la correction pour le changer."
   },
   "openingIdea": {
     "title": "L’idée",
@@ -1200,6 +1206,12 @@
     "failed": "Impossible de lire tes parties. Réessaie.",
     "practise_one": "Travailler la correction · {{count}}",
     "practise_other": "Travailler les corrections · {{count}}",
+    "dismiss": "Retirer cette correction",
+    "dismissing": "Retrait…",
+    "dismissLabel": "Retirer la correction {{fix}}",
+    "dismissFailed": "Impossible de retirer la correction. Réessaie.",
+    "dismissConfirm": "Retirer la correction {{fix}} ?",
+    "dismissConfirmBody": "Tes révisions dessus sont perdues, et l’entraînement reprend le coup de ton répertoire ici.",
     "lines": {
       "show": "Suites après {{fix}}",
       "hide": "Masquer les suites",
@@ -1643,6 +1655,8 @@
     "suggested": "Suggérés pour toi",
     "failed": "Les objectifs n’ont pas pu être chargés ou enregistrés.",
     "remove": "Retirer",
+    "removeConfirm": "Retirer cet objectif ?",
+    "removeConfirmBody": "Sa progression est perdue.",
     "hide": "Masquer",
     "reached": "Atteint le {{date}}",
     "cancel": "Annuler",
@@ -2211,7 +2225,14 @@
       "new": "Un coach pour débutants, un petit plan du jour et une progression simple.",
       "standard": "Le coach complet, le plan et les graphiques."
     },
-    "failed": "Impossible d’enregistrer le niveau. Réessaie."
+    "failed": "Impossible d’enregistrer le niveau. Réessaie.",
+    "up": {
+      "eyebrow": "Ton niveau",
+      "title": "Place au coach complet",
+      "body": "Tes dernières parties n’ont presque plus eu besoin d’alertes avant une gaffe : le coach débutant s’efface. Tu passes au coach complet, avec le plan et les graphiques ?",
+      "switch": "Changer",
+      "later": "Pas encore"
+    }
   },
   "placement": {
     "title": "Test de niveau",
@@ -2544,15 +2565,17 @@
   },
   "starters": {
     "title": "Tes premières ouvertures",
-    "intro": "Une ouverture avec les Blancs et deux réponses avec les Noirs, quelques coups à la fois. Lis d’abord l’idée, puis joue les coups. De nouveaux coups arrivent quand tu réussis tes exercices.",
-    "load": "Charger mes premières ouvertures",
-    "loading": "Chargement…",
-    "failed": "Impossible de charger tes ouvertures. Réessaie.",
+    "intro": "Une ouverture avec les Blancs et deux réponses avec les Noirs, quelques coups à la fois. Lis d’abord l’idée. Si elle te plaît, ajoute ses premiers coups à ton répertoire, puis joue-les ; ajoute les coups suivants quand tu veux.",
+    "add": "Ajouter à mon répertoire",
+    "addMore": "Ajouter les coups suivants",
+    "adding": "Ajout…",
+    "complete": "Toute la ligne est dans ton répertoire.",
+    "conflict": "Ton répertoire joue {{repertoire}} là où cette ligne joue {{starter}}. Change-le sur la page Ouvertures pour ajouter la suite.",
+    "failed": "Les coups n’ont pas pu être ajoutés. Réessaie.",
     "drill": {
       "white": "Entraîne-toi sur tes coups avec les Blancs",
       "black": "Entraîne-toi sur tes coups avec les Noirs"
     },
-    "grown": "Bravo : de nouveaux coups ont été ajoutés à tes ouvertures.",
     "ideas": {
       "italian": "Avance le pion du roi au centre, sors ton cavalier en f3 et ton fou en c4, d’où il vise f7, la case la plus faible près du roi noir. Puis roque.",
       "open-game": "Réponds à 1.e4 par 1…\u2060e5 pour prendre tout de suite ta part du centre. Sors tes cavaliers et tes fous, puis roque.",

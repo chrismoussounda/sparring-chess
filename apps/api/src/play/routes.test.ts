@@ -428,6 +428,44 @@ describe('WS /ws/play', () => {
     await vi.waitFor(() => expect(player.coachSupport).toBe(2));
     expect(recordBotGame).toHaveBeenCalledWith(player.id, expect.objectContaining({ warnings: 1 }));
     expect(recentWarnings).toHaveBeenCalledWith(player.id, null, 3);
+    expect(player.levelUp).toBe(false);
+    client.ws.terminate();
+  });
+
+  it('offers the full coach once calm games fade the support to off', async () => {
+    const players = memoryPlayerRepo();
+    const player = (await players.createSparring('Léa', 'lea.ac'))!;
+    await players.addToken(player.id, hashToken('secret'));
+    await players.setCoachSupport(player.id, 1);
+    const { open } = await connect(
+      engine,
+      new SessionStore(),
+      {
+        players,
+        repo: {
+          offered: async () => {},
+          answered: async () => {},
+          truncate: async () => {},
+          setPuzzle: async () => {},
+          history: async () => [],
+        },
+        profile: async () => null,
+      },
+      null,
+      null,
+      null,
+      { recordBotGame: async () => {} },
+      null,
+      null,
+      { support: { players, warnings: { recentWarnings: async () => [0, 0, 1] } } },
+    );
+    const client = await open();
+    client.send({ ...start, token: 'secret' });
+    await client.next();
+    client.send({ type: 'resign' });
+    while ((await client.next()).type !== 'game.over');
+    await vi.waitFor(() => expect(player.coachSupport).toBe(0));
+    expect(player.levelUp).toBe(true);
     client.ws.terminate();
   });
 

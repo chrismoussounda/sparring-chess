@@ -16,6 +16,7 @@ export function toView(row: PlayerRow, summary: PlayerSummary, canEdit: boolean)
     createdAt: row.createdAt.toISOString(),
     lastSyncAt: row.lastSyncAt?.toISOString() ?? null,
     coachSupport: row.coachSupport,
+    levelUp: canEdit && row.levelUp,
     canEdit,
     ...summary,
   };
@@ -36,6 +37,7 @@ export function memoryPlayerRepo(): PlayerRepo & { rows: PlayerRow[]; merged: st
       lastSyncAt: null,
       coachSupport: fields.level === 'new' ? 3 : 0,
       coachSupportAt: null,
+      levelUp: false,
     };
     rows.push(row);
     return row;
@@ -95,7 +97,10 @@ export function memoryPlayerRepo(): PlayerRepo & { rows: PlayerRow[]; merged: st
     },
     async setLevel(playerId, level) {
       const row = rows.find((r) => r.id === playerId);
-      if (row) row.level = level;
+      if (row) {
+        row.level = level;
+        row.levelUp = false;
+      }
     },
     async setCoachSupport(playerId, support) {
       const row = rows.find((r) => r.id === playerId);
@@ -103,6 +108,10 @@ export function memoryPlayerRepo(): PlayerRepo & { rows: PlayerRow[]; merged: st
         row.coachSupport = support;
         row.coachSupportAt = new Date();
       }
+    },
+    async setLevelUp(playerId, levelUp) {
+      const row = rows.find((r) => r.id === playerId);
+      if (row) row.levelUp = levelUp;
     },
     async remove(playerId) {
       rows.splice(

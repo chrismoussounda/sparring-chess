@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyFixes,
   cardStatus,
   drillCounts,
   drillGrade,
@@ -10,6 +9,7 @@ import {
   replyShares,
   type CardMove,
   type FixCard,
+  withFixes,
 } from './drill.js';
 import type { ExplorerPosition } from './explorer.js';
 import { lineMoves, type RepertoireMove } from './repertoire.js';
@@ -117,7 +117,7 @@ describe('drill', () => {
     expect(fresh.lines.map((line) => sans(line.moves))).toEqual(['e4 e5 Nf3']);
   });
 
-  it('drills a fix in place of the habit and ends the line there', () => {
+  it("asks the player's own move, then its fix from the same position", () => {
     const moves = tree([['e2e4', 'e7e5', 'f1e2', 'g8f6', 'd2d3']]);
     const habitAt = moves.find((m) => m.san === 'Be2')!;
     const fix: FixCard = {
@@ -127,12 +127,25 @@ describe('drill', () => {
       fix: { uci: 'g1f3', san: 'Nf3' },
       card: null,
     };
-    const fixed = applyFixes(moves, [fix]);
-    expect(sans(fixed)).toBe('e4 e5 Nf3');
-    expect(fixed.find((m) => m.san === 'Nf3')).toMatchObject({ own: true, habit: fix.habit });
-    expect(drillCounts(fixed, now)).toEqual({ due: 0, new: 2, total: 2 });
-    const session = drillSession('learn', fixed, () => 1, now);
-    expect(session.lines.map((l) => sans(l.moves))).toEqual(['e4 e5 Nf3']);
+    const fixed = withFixes(moves, [fix]);
+    expect(sans(fixed)).toBe(sans(moves));
+    expect(fixed.find((m) => m.san === 'Be2')).toMatchObject({ fix: { ...fix.fix, card: null } });
+    expect(drillCounts(fixed, now)).toEqual({ due: 0, new: 4, total: 4 });
+
+    const learn = drillSession('learn', fixed, () => 1, now).lines;
+    expect(learn.map((l) => sans(l.moves))).toEqual(['e4 e5 Be2 Nf3 Nf6 d3']);
+    expect(learn[0]!.moves[2]).toMatchObject({ san: 'Be2', fix: fix.fix, status: 'new' });
+    expect(learn[0]!.moves[3]).toMatchObject({
+      position: fix.position,
+      habit: fix.habit,
+      followUp: true,
+      status: 'new',
+    });
+
+    const fixLater = withFixes(moves, [{ ...fix, card: later }]);
+    const noFollowUp = drillSession('learn', fixLater, () => 1, now).lines;
+    expect(noFollowUp.map((l) => sans(l.moves))).toEqual(['e4 e5 Be2 Nf6 d3']);
+    expect(noFollowUp[0]!.moves[2]).toMatchObject({ fix: fix.fix });
 
     const later2 = { ...fix, position: 'p2', card: later };
     const lines = fixSession('white', [fix, later2], fixed, now).lines;
@@ -141,25 +154,16 @@ describe('drill', () => {
     expect(lines[0]!.moves[2]).toMatchObject({ position: fix.position, habit: fix.habit });
   });
 
-  it('leaves out a fix whose habit the repertoire no longer plays or no longer reaches', () => {
+  it('leaves out a fix whose habit the repertoire no longer plays', () => {
     const moves = tree([['e2e4', 'e7e5', 'f1e2', 'g8f6', 'd2d3']]);
-    const at = (san: string) => moves.find((m) => m.san === san)!.position;
-    const fix = (position: string, habit: string, line: string[]): FixCard => ({
-      position,
-      line,
-      habit: { uci: habit, san: habit },
+    const changed: FixCard = {
+      position: moves.find((m) => m.san === 'Be2')!.position,
+      line: ['e2e4', 'e7e5'],
+      habit: { uci: 'f1c4', san: 'Bc4' },
       fix: { uci: 'b1c3', san: 'Nc3' },
       card: null,
-    });
-    const changed = fix(at('Be2'), 'f1c4', ['e2e4', 'e7e5']);
-    expect(applyFixes(moves, [changed])).toEqual(moves);
-    expect(fixSession('white', [changed], applyFixes(moves, [changed]), now).lines).toEqual([]);
-
-    const upper = { ...fix(at('Be2'), 'f1e2', ['e2e4', 'e7e5']), fix: { uci: 'g1f3', san: 'Nf3' } };
-    const below = fix(at('d3'), 'd2d3', ['e2e4', 'e7e5', 'f1e2', 'g8f6']);
-    const fixed = applyFixes(moves, [upper, below]);
-    expect(sans(fixed)).toBe('e4 e5 Nf3');
-    const lines = fixSession('white', [upper, below], fixed, now).lines;
-    expect(lines.map((l) => sans(l.moves))).toEqual(['e4 e5 Nf3']);
+    };
+    expect(withFixes(moves, [changed])).toEqual(moves);
+    expect(fixSession('white', [changed], withFixes(moves, [changed]), now).lines).toEqual([]);
   });
 });
