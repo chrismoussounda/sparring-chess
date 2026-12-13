@@ -119,12 +119,24 @@ async function enqueueIndexing() {
   await systemQueue.add('index-positions', {}, { jobId: 'index-positions', ...once });
 }
 
+const repertoireAgainKey = (playerId: string) => `sparring:repertoire-again:${playerId}`;
+
+// One job id per player keeps two rebuilds of a repertoire from running at once; a request made
+// while one runs is kept in the key (never downgraded from dropping starters) and queued after it.
 async function enqueueRepertoire(playerId: string, dropStarters = false) {
+  const key = repertoireAgainKey(playerId);
+  if (dropStarters) await redis.set(key, 'starters', 'EX', 86_400);
+  else await redis.set(key, '1', 'EX', 86_400, 'NX');
   await profileQueue.add(
     'rebuild-repertoire',
-    { playerId, dropStarters },
-    { jobId: `repertoire-${dropStarters ? 'starters-' : ''}${playerId}`, delay: 5000, ...once },
+    { playerId },
+    { jobId: `repertoire-${playerId}`, delay: 5000, ...once },
   );
+}
+
+async function runRepertoire(playerId: string) {
+  const again = await redis.getdel(repertoireAgainKey(playerId));
+  await rebuildRepertoire(repertoire, positions, playerId, again === 'starters');
 }
 
 async function enqueueProfile(playerId: string) {
@@ -228,7 +240,7 @@ const workers = [
     QUEUES.profile,
     (job) =>
       job.name === 'rebuild-repertoire'
-        ? rebuildRepertoire(repertoire, positions, job.data.playerId, job.data.dropStarters)
+        ? runRepertoire(job.data.playerId)
         : rebuildProfile(mistakes, job.data.playerId),
     {
       connection,
@@ -272,17 +284,35 @@ async function afterAnalysis(playerId: string, result: { gameId: string | null; 
   }
 }
 
+// Repertoires filled from beginner starters before they came from games: rebuilt once from games,
+// after every game is indexed so a starter move the games play is not taken for unplayed. The key
+// is set once every job is queued, so a crash before then runs it again.
+async function rebuildOnce() {
+  if (await redis.get('once:repertoire-from-games')) return;
+  for (const playerId of await positions.gamePlayers()) await enqueueRepertoire(playerId, true);
+  await redis.set('once:repertoire-from-games', '1');
+}
+
 // A game saved while the indexing job finished its last batch was refused by the fixed id.
 workers[0]!.on('completed', (job, result) => {
   if (job.name !== 'index-positions') return;
   positions
     .unindexedGames(1)
-    .then((left) => (left.length > 0 ? enqueueIndexing() : undefined))
+    .then((left) => (left.length > 0 ? enqueueIndexing() : rebuildOnce()))
     .catch((err: unknown) => log.error({ err }, 'could not queue the indexing again'));
   const { players } = result as Awaited<ReturnType<typeof indexPositions>>;
   Promise.all(players.map((id) => enqueueRepertoire(id))).catch((err: unknown) =>
     log.error({ err }, 'could not queue the repertoire rebuilds'),
   );
+});
+
+workers[3]!.on('completed', (job) => {
+  if (job.name !== 'rebuild-repertoire') return;
+  const { playerId } = job.data;
+  redis
+    .exists(repertoireAgainKey(playerId))
+    .then((again) => (again ? enqueueRepertoire(playerId) : undefined))
+    .catch((err: unknown) => log.error({ err, playerId }, 'could not queue the repertoire again'));
 });
 
 workers[4]!.on('completed', (job) => {
@@ -310,12 +340,6 @@ for (const scout of await scouts.unfinished()) {
   await enqueueScout(scout.id, scout.status === 'analysing' ? 'scout-analyse' : 'scout-fetch');
 }
 await enqueueIndexing();
-// Repertoires filled from beginner starters before they came from games: rebuilt once from games.
-// The key is set once every job is queued, so a crash before then runs it again on the next start.
-if (!(await redis.get('once:repertoire-from-games'))) {
-  for (const playerId of await positions.gamePlayers()) await enqueueRepertoire(playerId, true);
-  await redis.set('once:repertoire-from-games', '1');
-}
 
 await syncQueue.upsertJobScheduler(
   'daily-sync',
