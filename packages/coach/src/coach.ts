@@ -3,6 +3,7 @@ import { positionKey, type CoachStage, type CoachStep, type Language } from '@sp
 import { UNLIMITED_QUOTA, type CoachQuota } from './budget.js';
 import type { CoachModel, CoachRequest } from './client.js';
 import { factsComment, opponentComment } from './fallback.js';
+import { dropFalseRetreat, fixLinePrompt, type FixLineFacts } from './fixLine.js';
 import {
   askPrompt,
   formatScore,
@@ -354,6 +355,70 @@ export class Coach {
    * A follow-up answers a question already counted (the steps fell through), so it is not checked
    * against the quota again.
    */
+  /**
+   * Why a habit's fix and each line after it work, null where the coach cannot answer.
+   * The lines are one question for the player's budget, whatever their number, and none
+   * when no new text came back.
+   */
+  async explainFixLines(
+    list: readonly FixLineFacts[],
+    options: CoachOptions,
+  ): Promise<(CoachResult | null)[]> {
+    const { lang, tone, simple } = options;
+    const keys = list.map(
+      (facts) =>
+        `coach:v1:fixline:${createHash('sha1')
+          .update(
+            [
+              positionKey(facts.fen),
+              facts.habit,
+              facts.line.join(' '),
+              facts.kind,
+              facts.share === null ? '' : Math.round(facts.share * 100),
+              facts.rank ?? '',
+              // The text speaks to the player's level: close ratings share it.
+              options.rating === undefined ? '' : Math.round(options.rating / 200),
+              lang,
+              tone,
+              ...(simple ? ['simple'] : []),
+            ].join('|'),
+          )
+          .digest('hex')}`,
+    );
+    const cached = await Promise.all(keys.map((key) => this.deps.cache.get(key)));
+    const results: (CoachResult | null)[] = cached.map((text) =>
+      text ? { text, source: 'cache' } : null,
+    );
+    if (results.every(Boolean)) return results;
+    const { model, budget } = this.deps;
+    if (!model || (await budget.check(options.subject)) !== 'ok') return results;
+    await Promise.all(
+      list.map(async (facts, i) => {
+        if (results[i]) return;
+        const text = await this.generate(
+          {
+            model: this.deps.models.fast,
+            system: systemPrompt(lang, tone, simple),
+            prompt: fixLinePrompt(facts, options),
+            effort: 'medium',
+          },
+          [...facts.before, facts.habit, ...facts.line],
+          options,
+          undefined,
+          true,
+        );
+        const kept = text && dropFalseRetreat(text, facts, lang);
+        if (!kept) return;
+        await this.deps.cache.set(keys[i]!, kept, 'EX', CACHE_SECONDS);
+        results[i] = { text: kept, source: 'llm' };
+      }),
+    );
+    if (results.some((result) => result?.source === 'llm')) {
+      await budget.record(options.subject, 0, true);
+    }
+    return results;
+  }
+
   private async generate(
     request: CoachRequest,
     allowed: readonly string[],

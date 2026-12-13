@@ -1,4 +1,5 @@
 import type {
+  FixLinesView,
   BookView,
   Coverage,
   DrillAnswerResponse,
@@ -113,3 +114,18 @@ export const fetchFromGames = async (color: RepertoireColor) =>
 
 export const rebuildFromGames = async (color: RepertoireColor) =>
   (await apiFetch<RebuildResult>(`/repertoire/${color}/from-games`, { method: 'POST' }))!;
+
+export const fetchFixLines = async (
+  color: RepertoireColor,
+  position: string,
+  query: { rating: number; lang: string; tone: string; simple?: boolean },
+) => {
+  const params = new URLSearchParams({
+    position,
+    rating: String(query.rating),
+    lang: query.lang,
+    tone: query.tone,
+    simple: String(query.simple ?? false),
+  });
+  return (await apiFetch<FixLinesView>(`/repertoire/${color}/fixes/lines?${params}`))!;
+};

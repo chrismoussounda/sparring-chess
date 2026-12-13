@@ -148,7 +148,9 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     await app.register(gamesRoutes, { ...deps.games, ownCoach: deps.ownCoach ?? null });
   }
   if (deps.explorer) await app.register(explorerRoutes, deps.explorer);
-  if (deps.repertoire) await app.register(repertoireRoutes, deps.repertoire);
+  if (deps.repertoire) {
+    await app.register(repertoireRoutes, { ...deps.repertoire, ownCoach: deps.ownCoach ?? null });
+  }
   if (deps.thinking) await app.register(thinkingRoutes, deps.thinking);
   if (deps.revengeOverview) await app.register(revengeRoutes, deps.revengeOverview);
   if (deps.scouting) await app.register(scoutsRoutes, deps.scouting);

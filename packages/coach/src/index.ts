@@ -4,6 +4,7 @@ export * from './coach.js';
 export * from './explain.js';
 export * from './takeBack.js';
 export * from './fallback.js';
+export * from './fixLine.js';
 export * from './note.js';
 export * from './openai.js';
 export * from './prompts.js';

@@ -1,3 +1,4 @@
+import type { Coach } from '@sparring/coach';
 import type { PlayerRepo, PositionIndex, RepertoireRepo } from '@sparring/db';
 import {
   FROM_GAMES,
@@ -9,6 +10,9 @@ import {
   rebuildPreview,
   repertoireFromGames,
   type FixesView,
+  type FixLinesView,
+  coachToneSchema,
+  SUPPORTED_LANGUAGES,
   type FromGamesView,
   type RebuildResult,
   bookExit,
@@ -50,10 +54,14 @@ import {
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { coachFor, type OwnCoach } from '../auth/coachKey.js';
+import { coachSubject } from '../coach/subject.js';
+import type { LineEngine } from '../coach/gameCoach.js';
 import type { LichessExplorer } from '../explorer/lichess.js';
 import { LichessError } from '../lichess/queue.js';
 import { editorOf } from '../auth/editor.js';
 import { cardMoves, drillMoves, fixCards } from './drillMoves.js';
+import { fixLines } from './fixLines.js';
 
 export interface RepertoireDeps {
   repo: RepertoireRepo;
@@ -61,7 +69,20 @@ export interface RepertoireDeps {
   explorer: LichessExplorer | null;
   positions: Pick<PositionIndex, 'openings' | 'openingGames'>;
   drillLookupMs?: number;
+  /** Explains the lines after a fix; null when no engine runs. */
+  coach?: { service: Coach; engine: LineEngine } | null;
+  ownCoach?: OwnCoach | null;
 }
+
+const fixLinesQuerySchema = z.object({
+  position: z.string().max(100),
+  rating: z.coerce.number().int().min(0).max(4000).optional(),
+  lang: z.enum(SUPPORTED_LANGUAGES),
+  tone: coachToneSchema.default('encouraging'),
+  simple: z.enum(['true', 'false']).optional(),
+});
+/** The explorer waits behind other lookups; past this the lines come without played replies. */
+const FIX_LINES_LOOKUP_MS = 5000;
 
 const coverageQuerySchema = z.object({
   rating: z.coerce.number().int().min(0).max(4000).optional(),
@@ -444,6 +465,44 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
         drill: held.has(fix.position) ? cardStatus((card as SrsCard | null) ?? null, now) : 'later',
       })),
     };
+    return view;
+  });
+
+  app.get('/repertoire/:color/fixes/lines', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const query = fixLinesQuerySchema.safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: 'invalid query' });
+    const { coach, explorer } = deps;
+    if (!coach) return reply.code(503).send({ error: 'engine-unavailable' });
+    const { position, rating, lang, tone, simple } = query.data;
+    const fix = (await repo.fixes(who.playerId, who.color)).find((f) => f.position === position);
+    if (!fix) return reply.code(404).send({ error: 'unknown fix' });
+    const { service } = await coachFor(request, coach.service, deps.ownCoach ?? null);
+    const view: FixLinesView = await fixLines(
+      fix,
+      {
+        engine: coach.engine,
+        coach: service,
+        explorer:
+          explorer &&
+          (async (fen) => {
+            const found = await within(
+              explorer.position({ db: 'lichess', fen, rating }),
+              FIX_LINES_LOOKUP_MS,
+            );
+            if (!found) throw new Error('explorer timeout');
+            return found;
+          }),
+      },
+      {
+        lang,
+        tone,
+        ...(simple === 'true' && { simple: true }),
+        ...(rating !== undefined && { rating }),
+        subject: coachSubject(request, who.playerId),
+      },
+    );
     return view;
   });
 

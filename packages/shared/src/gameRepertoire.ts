@@ -305,3 +305,23 @@ export interface HabitFixView extends HabitFix {
 export interface FixesView {
   fixes: HabitFixView[];
 }
+
+/** The engine's best line after a fix, or a reply people at the player's level play to it. */
+export interface FixLine {
+  kind: 'engine' | 'played';
+  /** From the habit's position, starting with the fix. */
+  uci: string[];
+  san: string[];
+  /** For a played reply: its games and share among the replies to the fix. */
+  games: number | null;
+  share: number | null;
+  /** The coach's explanation; null when the coach is unavailable. */
+  text: string | null;
+}
+
+/** GET /repertoire/:color/fixes/lines */
+export interface FixLinesView {
+  /** The habit's position, with move counters. */
+  fen: string;
+  lines: FixLine[];
+}

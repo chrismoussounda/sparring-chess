@@ -1109,6 +1109,7 @@
     },
     "again": "Another session",
     "lineDone": "Line complete.",
+    "nextLine": "Next line",
     "watch": "Watch the moves…",
     "learn": "Your repertoire plays {{move}} here: play it.",
     "wrong": "Not this one: your repertoire plays {{move}}. Play it to go on.",
@@ -1194,7 +1195,17 @@
     "rebuilt": "Done: {{added}} moves added, {{replaced}} replaced, {{fixes}} new habits to fix.",
     "failed": "Could not read your games. Try again.",
     "practise_one": "Practise the fix · {{count}}",
-    "practise_other": "Practise the fixes · {{count}}"
+    "practise_other": "Practise the fixes · {{count}}",
+    "lines": {
+      "show": "Lines after {{fix}}",
+      "hide": "Hide the lines",
+      "engine": "Engine’s best line",
+      "played_one": "Played in {{count}} game ({{share}}%)",
+      "played_other": "Played in {{count}} games ({{share}}%)",
+      "loading": "The coach is studying the lines…",
+      "failed": "Could not load the lines. Try again.",
+      "noText": "No explanation for now."
+    }
   },
   "book": {
     "title": "Opening preparation",

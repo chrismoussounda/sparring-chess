@@ -1,4 +1,4 @@
-import { MemoryStore } from '@sparring/coach';
+import { Coach, CoachBudget, MemoryStore } from '@sparring/coach';
 import type {
   GameOpening,
   OpeningFixRow,
@@ -9,6 +9,7 @@ import type {
 import { openingPositions, starterById, starterMoves } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
+import type { LineEngine } from '../coach/gameCoach.js';
 import { LichessExplorer } from '../explorer/lichess.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { repertoireRoutes } from './routes.js';
@@ -79,6 +80,7 @@ async function setup(
     level?: 'new' | 'standard';
     repo?: RepertoireRepo;
     blackGames?: OpeningGameRow[];
+    coach?: { service: Coach; engine: LineEngine } | null;
   } = {},
 ) {
   const players = memoryPlayerRepo();
@@ -117,6 +119,7 @@ async function setup(
     players,
     explorer,
     drillLookupMs: 50,
+    coach: options.coach ?? null,
     positions: {
       openings: async (filter) =>
         games.filter((g) =>
@@ -504,5 +507,72 @@ describe('repertoire routes', () => {
       }
     }
     expect(grown.filter((g) => g !== null)).toEqual([8]);
+  });
+});
+
+describe('fix lines', () => {
+  const habitGames = () =>
+    Array.from({ length: 4 }, () => ({
+      score: 0.5,
+      playedAt: new Date('2026-12-01'),
+      plies: openingPositions('1. e4 e5 2. Nf3 Nc6 3. Bc4 h6 *').map((p) => ({
+        ...p,
+        drop: p.ply === 6 ? 6 : null,
+        best: p.ply === 6 ? 'f8c5' : null,
+      })),
+    }));
+  const coach = () => {
+    const store = new MemoryStore();
+    return new Coach({
+      model: {
+        complete: async () => ({
+          text: 'Bc5 develops and eyes f2, where h6 did nothing.',
+          inputTokens: 10,
+          outputTokens: 10,
+          refused: false,
+        }),
+      },
+      budget: new CoachBudget(store, { messagesPerPlayer: 20, tokensPerDay: 10_000 }),
+      cache: store,
+      models: { fast: 'f', deep: 'd' },
+    });
+  };
+  const engine: LineEngine = {
+    lines: async () => [{ moves: ['c2c3', 'g8f6'], score: { cp: -20 } }],
+  };
+  const position = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq -';
+  const url = (pos: string) =>
+    `/repertoire/black/fixes/lines?lang=en&position=${encodeURIComponent(pos)}`;
+
+  it('gives the engine line after a saved fix with the coach explanation', async () => {
+    const app = await setup({ blackGames: habitGames(), coach: { service: coach(), engine } });
+    await app.inject({ method: 'POST', url: '/repertoire/black/from-games', headers: auth });
+    const response = await app.inject({ url: url(position), headers: auth });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      fen: `${position} 3 3`,
+      lines: [
+        {
+          kind: 'engine',
+          uci: ['f8c5', 'c2c3', 'g8f6'],
+          san: ['Bc5', 'c3', 'Nf6'],
+          games: null,
+          share: null,
+          text: 'Bc5 develops and eyes f2, where h6 did nothing.',
+        },
+      ],
+    });
+  });
+
+  it('needs a player, a saved fix and an engine', async () => {
+    const app = await setup({ blackGames: habitGames(), coach: { service: coach(), engine } });
+    await app.inject({ method: 'POST', url: '/repertoire/black/from-games', headers: auth });
+    expect((await app.inject({ url: url(position) })).statusCode).toBe(401);
+    expect((await app.inject({ url: url(afterE4), headers: auth })).statusCode).toBe(404);
+    expect(
+      (await app.inject({ url: '/repertoire/black/fixes/lines', headers: auth })).statusCode,
+    ).toBe(400);
+    const without = await setup({ blackGames: habitGames() });
+    expect((await without.inject({ url: url(position), headers: auth })).statusCode).toBe(503);
   });
 });
