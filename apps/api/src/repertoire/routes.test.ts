@@ -31,20 +31,21 @@ function memoryRepertoire(): RepertoireRepo {
       [...rows.values()]
         .filter((r) => r.playerId === playerId && r.color === color)
         .map(({ position, uci, san, own, card }) => ({ position, uci, san, own, card })),
-    change: async (playerId, color, { remove, add }) => {
+    change: async (playerId, color, { remove, add, deleted = [], fill = false }) => {
       for (const move of remove) rows.delete(key(playerId, color, move));
+      for (const { position, uci } of deleted) {
+        removed.set(key(playerId, color, { position, uci }), { position, uci });
+      }
       let added = 0;
       for (const move of add) {
         const k = key(playerId, color, move);
-        removed.delete(k);
+        if (fill && removed.has(k)) continue;
+        if (!fill) removed.delete(k);
         if (rows.has(k)) continue;
         rows.set(k, { ...move, playerId, color, card: null });
         added += 1;
       }
       return added;
-    },
-    markRemoved: async (playerId, color, { position, uci }) => {
-      removed.set(key(playerId, color, { position, uci }), { position, uci });
     },
     removedMoves: async (playerId, color) =>
       [...removed.entries()]
@@ -87,6 +88,15 @@ function memoryRepertoire(): RepertoireRepo {
     },
   };
 }
+
+/** Records the moves each change remembers as deleted, as "<colour> <uci>". */
+const spyDeleted = (repo: RepertoireRepo, deleted: string[]): RepertoireRepo => ({
+  ...repo,
+  change: (playerId, color, change) => {
+    deleted.push(...(change.deleted ?? []).map((m) => `${color} ${m.uci}`));
+    return repo.change(playerId, color, change);
+  },
+});
 
 const afterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
 const auth = { authorization: 'Bearer bob-token' };
@@ -165,7 +175,9 @@ describe('repertoire routes', () => {
   });
 
   it('adds lines, refuses a second own move unless replaced, and drops what it cut off', async () => {
-    const app = await setup();
+    const repo = memoryRepertoire();
+    const deleted: string[] = [];
+    const app = await setup({ repo: spyDeleted(repo, deleted) });
     expect((await addLine(app, ['e2e4', 'e7e5', 'g1f3'])).json().moves).toHaveLength(3);
     expect((await addLine(app, ['e2e5'])).statusCode).toBe(400);
 
@@ -175,17 +187,13 @@ describe('repertoire routes', () => {
 
     const replaced = await addLine(app, ['d2d4', 'd7d5'], true);
     expect(replaced.json().moves.map((m: { san: string }) => m.san)).toEqual(['d4', 'd5']);
+    expect(deleted).toEqual(['white e2e4']);
   });
 
   it('removes a move with the branch after it and remembers the move', async () => {
-    const marked: unknown[] = [];
     const repo = memoryRepertoire();
-    const app = await setup({
-      repo: {
-        ...repo,
-        markRemoved: async (_player, color, move) => void marked.push({ color, ...move }),
-      },
-    });
+    const deleted: string[] = [];
+    const app = await setup({ repo: spyDeleted(repo, deleted) });
     await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
     await addLine(app, ['e2e4', 'c7c5', 'g1f3']);
     const response = await app.inject({
@@ -195,7 +203,7 @@ describe('repertoire routes', () => {
       query: { position: afterE4, uci: 'c7c5' },
     });
     expect(response.json().moves.map((m: { san: string }) => m.san)).toEqual(['e4', 'e5', 'Nf3']);
-    expect(marked).toMatchObject([{ color: 'white', position: afterE4, uci: 'c7c5' }]);
+    expect(deleted).toEqual(['white c7c5']);
   });
 
   it('imports PGN variations and keeps existing own moves', async () => {

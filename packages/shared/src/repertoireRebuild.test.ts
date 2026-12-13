@@ -22,10 +22,12 @@ function store(
 ) {
   let saved = [...moves];
   const fixes: HabitFix[] = [];
+  const fills: boolean[] = [];
   const fake: RebuildStore = {
     games: async () => games,
     moves: async () => saved,
-    change: async (_player, _color, { remove, add }) => {
+    change: async (_player, _color, { remove, add, fill }) => {
+      fills.push(fill ?? false);
       const gone = new Set(remove.map((m) => `${m.position}|${m.uci}`));
       saved = [...saved.filter((m) => !gone.has(`${m.position}|${m.uci}`)), ...add];
       return add.length;
@@ -36,7 +38,7 @@ function store(
     },
     removedMoves: async () => removed,
   };
-  return { fake, fixes, own: () => saved.filter((m) => m.own).map((m) => m.san) };
+  return { fake, fixes, fills, own: () => saved.filter((m) => m.own).map((m) => m.san) };
 }
 
 describe('rebuildFromGames', () => {
@@ -84,13 +86,15 @@ describe('rebuildFromGames', () => {
 
   it('with keep, leaves out a move the player deleted', async () => {
     const deleted = repertoireFromGames('white', games).moves.find((m) => m.san === 'Nc3')!;
-    const { fake, own } = store(italian.slice(0, 2), games, [deleted]);
+    const { fake, fills, own } = store(italian.slice(0, 2), games, [deleted]);
     await rebuildFromGames(fake, 'p', 'white', { keep: true });
     expect(own()).toEqual(['e4', 'Nf3']);
+    expect(fills).toEqual([true]);
 
     const manual = store(italian.slice(0, 2), games, [deleted]);
     await rebuildFromGames(manual.fake, 'p', 'white');
     expect(manual.own()).toContain('Nc3');
+    expect(manual.fills).toEqual([false]);
   });
 
   describe('habit fixes', () => {

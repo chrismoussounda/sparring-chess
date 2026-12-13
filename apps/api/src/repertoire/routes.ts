@@ -155,8 +155,9 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     current: RepertoireMove[],
     remove: RepertoireMove[],
     add: RepertoireMove[],
+    deleted: RepertoireMove[] = [],
   ) {
-    return repo.change(playerId, color, reachableChange(current, remove, add));
+    return repo.change(playerId, color, { ...reachableChange(current, remove, add), deleted });
   }
 
   const drilled = (playerId: string, color: RepertoireColor) => drillMoves(repo, playerId, color);
@@ -341,6 +342,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       current,
       replaced,
       line.filter((move) => !known.has(keyOf(move))),
+      replaced,
     );
     return view(who.playerId, who.color);
   });
@@ -353,8 +355,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     const current = await repo.moves(who.playerId, who.color);
     const target = current.find((move) => keyOf(move) === keyOf(query.data));
     if (!target) return reply.code(404).send({ error: 'unknown move' });
-    await change(who.playerId, who.color, current, [target], []);
-    await repo.markRemoved(who.playerId, who.color, target);
+    await change(who.playerId, who.color, current, [target], [], [target]);
     return view(who.playerId, who.color);
   });
 

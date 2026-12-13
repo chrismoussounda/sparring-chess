@@ -85,19 +85,24 @@ describe.skipIf(!testDatabaseUrl)('repertoireRepo fixes', () => {
 });
 
 describe.skipIf(!testDatabaseUrl)('repertoireRepo removed moves', () => {
-  it('remembers a deleted move per colour until it is added again', () =>
+  it('remembers a deleted move per colour, which a fill leaves out and an add forgets', () =>
     withRollback(async (db) => {
       const repo = repertoireRepo(db);
       const id = await player(db, 'removed-test-a');
-      const move = { position: 'p1', uci: 'e2e4', san: 'e4', own: true };
+      const e4 = { position: 'p1', uci: 'e2e4', san: 'e4', own: true };
+      const d4 = { position: 'p2', uci: 'd2d4', san: 'd4', own: true };
 
-      await repo.markRemoved(id, 'white', move);
-      await repo.markRemoved(id, 'white', move);
-      await repo.markRemoved(id, 'white', { position: 'p2', uci: 'd2d4' });
-      await repo.markRemoved(id, 'black', move);
+      await repo.change(id, 'white', { remove: [], add: [e4, d4] });
+      await repo.change(id, 'white', { remove: [e4, d4], add: [], deleted: [e4, d4] });
+      await repo.change(id, 'white', { remove: [e4], add: [], deleted: [e4] });
+      await repo.change(id, 'black', { remove: [], add: [], deleted: [e4] });
       expect(await repo.removedMoves(id, 'white')).toHaveLength(2);
 
-      await repo.change(id, 'white', { remove: [], add: [move] });
+      expect(await repo.change(id, 'white', { remove: [], add: [e4], fill: true })).toBe(0);
+      expect(await repo.moves(id, 'white')).toEqual([]);
+      expect(await repo.removedMoves(id, 'white')).toHaveLength(2);
+
+      expect(await repo.change(id, 'white', { remove: [], add: [e4] })).toBe(1);
       expect(await repo.removedMoves(id, 'white')).toEqual([{ position: 'p2', uci: 'd2d4' }]);
       expect(await repo.removedMoves(id, 'black')).toEqual([{ position: 'p1', uci: 'e2e4' }]);
     }));
