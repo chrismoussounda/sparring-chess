@@ -7,6 +7,9 @@ import {
 } from './gameRepertoire.js';
 import { unreachableMoves, type RepertoireColor, type RepertoireMove } from './repertoire.js';
 
+/** The latest games of a colour a repertoire is built from. */
+export const FROM_GAMES_LIMIT = 300;
+
 const keyOf = (move: { position: string; uci: string }) => `${move.position}|${move.uci}`;
 
 /** A change that also drops whatever it cuts off from the start position. */
@@ -35,15 +38,24 @@ export interface RebuildStore {
   addFixes(playerId: string, color: RepertoireColor, fixes: HabitFix[]): Promise<string[]>;
 }
 
-/** Makes the repertoire play what the games play; the positions whose fix was added or replaced. */
+/**
+ * Makes the repertoire play what the games play; the positions whose fix was added or replaced.
+ * With `keep`, a move the repertoire already plays stays and only the gaps are filled.
+ */
 export async function rebuildFromGames(
   store: RebuildStore,
   playerId: string,
   color: RepertoireColor,
+  { keep = false } = {},
 ): Promise<{ replaced: number; added: number; fixes: string[] }> {
   const built = repertoireFromGames(color, await store.games(playerId, color));
   const current = await store.moves(playerId, color);
-  const { remove, add } = rebuildChanges(current, built);
+  const changes = rebuildChanges(current, built);
+  const playing = new Set(current.filter((move) => move.own).map((move) => move.position));
+  const remove = keep ? [] : changes.remove;
+  const add = keep
+    ? changes.add.filter((move) => !(move.own && playing.has(move.position)))
+    : changes.add;
   const added = await store.change(playerId, color, reachableChange(current, remove, add));
   const fixes = await store.addFixes(playerId, color, habitFixes(built.own));
   return { replaced: remove.length, added, fixes };

@@ -4,6 +4,7 @@ import {
   lichessPuzzleStore,
   mistakeStore,
   positionIndex,
+  repertoireRepo,
   scoutStore,
   skillRepo,
   syncStore,
@@ -28,6 +29,7 @@ import { extractMistakes } from './jobs/mistakes.js';
 import { withPuzzles } from './jobs/puzzles.js';
 import { indexPositions } from './jobs/positions.js';
 import { profileDue, rebuildProfile } from './jobs/profile.js';
+import { rebuildRepertoire } from './jobs/repertoire.js';
 import { rebuildSkills } from './jobs/skills.js';
 import { analyseScoutGame, fetchScout, type ScoutStep } from './jobs/scout.js';
 import { syncPlayer } from './jobs/sync.js';
@@ -43,6 +45,7 @@ const store = syncStore(db);
 const analyses = analysisStore(db);
 const mistakes = mistakeStore(db);
 const positions = positionIndex(db);
+const repertoire = repertoireRepo(db);
 const lichessPuzzles = lichessPuzzleStore(db);
 const scouts = scoutStore(db);
 const skills = skillRepo(db);
@@ -114,6 +117,14 @@ async function enqueueAnalysis(playerId: string) {
 // keeps one indexing job at a time.
 async function enqueueIndexing() {
   await systemQueue.add('index-positions', {}, { jobId: 'index-positions', ...once });
+}
+
+async function enqueueRepertoire(playerId: string) {
+  await profileQueue.add(
+    'rebuild-repertoire',
+    { playerId },
+    { jobId: `repertoire-${playerId}`, delay: 5000, ...once },
+  );
 }
 
 async function enqueueProfile(playerId: string) {
@@ -213,10 +224,17 @@ const workers = [
     // game, so a few stalls must not fail it and stop the player's analysis.
     { connection, concurrency: config.ENGINE_POOL_BATCH, maxStalledCount: 10 },
   ),
-  new Worker(QUEUES.profile, (job) => rebuildProfile(mistakes, job.data.playerId), {
-    connection,
-    concurrency: 2,
-  }),
+  new Worker(
+    QUEUES.profile,
+    (job) =>
+      job.name === 'rebuild-repertoire'
+        ? rebuildRepertoire(repertoire, positions, job.data.playerId)
+        : rebuildProfile(mistakes, job.data.playerId),
+    {
+      connection,
+      concurrency: 2,
+    },
+  ),
   new Worker(
     QUEUES.skills,
     async (job) => {
@@ -245,6 +263,7 @@ async function afterAnalysis(playerId: string, result: { gameId: string | null; 
   // A game added after the job's last look was refused by the fixed id while the job ran.
   const more = result.more || (await analyses.hasPendingGames(playerId));
   if (more) await enqueueAnalysis(playerId);
+  else await enqueueRepertoire(playerId);
   if (!result.gameId) return;
   await enqueueEndgameScan(playerId);
   await enqueueSkills(playerId);
@@ -254,12 +273,16 @@ async function afterAnalysis(playerId: string, result: { gameId: string | null; 
 }
 
 // A game saved while the indexing job finished its last batch was refused by the fixed id.
-workers[0]!.on('completed', (job) => {
+workers[0]!.on('completed', (job, result) => {
   if (job.name !== 'index-positions') return;
   positions
     .unindexedGames(1)
     .then((left) => (left.length > 0 ? enqueueIndexing() : undefined))
     .catch((err: unknown) => log.error({ err }, 'could not queue the indexing again'));
+  const { players } = result as Awaited<ReturnType<typeof indexPositions>>;
+  Promise.all(players.map(enqueueRepertoire)).catch((err: unknown) =>
+    log.error({ err }, 'could not queue the repertoire rebuilds'),
+  );
 });
 
 workers[4]!.on('completed', (job) => {

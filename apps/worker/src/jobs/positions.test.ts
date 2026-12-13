@@ -18,7 +18,7 @@ describe('indexPositions', () => {
         saved.set(g.id, positions);
       },
     });
-    expect(result).toEqual({ indexed: 120 });
+    expect(result).toEqual({ indexed: 120, players: ['p'] });
     expect(saved.get('g0')).toEqual([]);
     expect(saved.get('g1')?.map((p) => p.san)).toEqual(['e4', 'e5', 'Nf3']);
   });

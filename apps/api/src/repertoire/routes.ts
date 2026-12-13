@@ -5,6 +5,7 @@ import {
   cardStatus,
   fixProgress,
   fixSession,
+  FROM_GAMES_LIMIT,
   rebuildFromGames,
   reachableChange,
   type RebuildStore,
@@ -96,8 +97,6 @@ const MAX_DRILL_LOOKUPS = 12;
 // A Lichess back-off can hold the queue for a minute: drill with even replies rather than wait.
 const DRILL_LOOKUP_MS = 3000;
 const BOOK_GAMES = 300;
-/** The latest games of a colour a repertoire is built from. */
-const FROM_GAMES_LIMIT = 300;
 
 function within<T>(promise: Promise<T | null>, ms: number): Promise<T | null> {
   let timer: NodeJS.Timeout | undefined;
