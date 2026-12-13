@@ -351,6 +351,13 @@
       "when": 1797153295686,
       "tag": "0049_dismissed_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797166619912,
+      "tag": "0050_level_up",
+      "breakpoints": true
     }
   ]
 }

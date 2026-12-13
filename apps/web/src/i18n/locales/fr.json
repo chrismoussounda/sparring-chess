@@ -2225,7 +2225,14 @@
       "new": "Un coach pour débutants, un petit plan du jour et une progression simple.",
       "standard": "Le coach complet, le plan et les graphiques."
     },
-    "failed": "Impossible d’enregistrer le niveau. Réessaie."
+    "failed": "Impossible d’enregistrer le niveau. Réessaie.",
+    "up": {
+      "eyebrow": "Ton niveau",
+      "title": "Place au coach complet",
+      "body": "Tes dernières parties n’ont presque plus eu besoin d’alertes avant une gaffe : le coach débutant s’efface. Tu passes au coach complet, avec le plan et les graphiques ?",
+      "switch": "Changer",
+      "later": "Pas encore"
+    }
   },
   "placement": {
     "title": "Test de niveau",

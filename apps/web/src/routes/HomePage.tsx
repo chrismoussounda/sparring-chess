@@ -16,6 +16,7 @@ import { useDue } from '../openings/useDue.js';
 import { setDevice, useDevice } from '../players/device.js';
 import { useAutoSync } from '../players/useAutoSync.js';
 import { usePlayer } from '../players/usePlayer.js';
+import { LevelUpCard } from '../players/LevelUpCard.js';
 import { WeaknessCard } from '../players/WeaknessCard.js';
 import { ReadyCard } from '../progress/ReadyCard.js';
 import { TrendCard } from '../progress/TrendCard.js';
@@ -148,6 +149,7 @@ function Dashboard({ username }: { username: string }) {
           <SyncLine username={username} />
         </div>
         <div className="order-2 flex flex-col gap-4 md:order-none">
+          <LevelUpCard username={username} />
           <ReadyCard username={username} />
           {plan ? (
             <>

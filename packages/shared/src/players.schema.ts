@@ -35,6 +35,7 @@ export const updatePlayerSchema = z
     lichessUsername: chessUsernameSchema.nullable().optional(),
     level: z.enum(PLAYER_LEVELS).optional(),
     coachSupport: coachSupportSchema.optional(),
+    levelUp: z.literal(false).optional(),
   })
   .refine((u) => Object.values(u).some((v) => v !== undefined));
 

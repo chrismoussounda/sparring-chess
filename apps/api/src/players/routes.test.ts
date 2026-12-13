@@ -181,7 +181,7 @@ describe('player changes', () => {
   });
 
   it('switches the level without touching the imports', async () => {
-    const { app, synced } = await setup();
+    const { app, synced, repo } = await setup();
     const { player, token } = (
       await app.inject({ method: 'POST', url: '/players', payload: { name: 'Léa', new: true } })
     ).json<CreatePlayerResponse>();
@@ -193,9 +193,13 @@ describe('player changes', () => {
         headers: { authorization: `Bearer ${token}` },
       });
 
+    const row = repo.rows.find((r) => r.handle === player.handle)!;
+    row.levelUp = true;
+    expect((await patch({ levelUp: false })).json<PlayerView>().levelUp).toBe(false);
+    row.levelUp = true;
     const res = await patch({ level: 'standard' });
     expect(res.statusCode).toBe(200);
-    expect(res.json<PlayerView>().level).toBe('standard');
+    expect(res.json<PlayerView>()).toMatchObject({ level: 'standard', levelUp: false });
     expect(synced).toEqual([]);
     expect((await patch({ level: 'expert' })).statusCode).toBe(400);
     expect((await patch({})).statusCode).toBe(400);

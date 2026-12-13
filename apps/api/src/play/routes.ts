@@ -86,7 +86,7 @@ export interface PlayRoutesOptions {
   training?: Pick<TrainingRepo, 'recordBotGame'> | null;
   /** The beginner coach's support, eased after each game by the warnings it gave. */
   support?: {
-    players: Pick<PlayerRepo, 'findById' | 'setCoachSupport'>;
+    players: Pick<PlayerRepo, 'findById' | 'setCoachSupport' | 'setLevelUp'>;
     warnings: Pick<TrainingRepo, 'recentWarnings'>;
     /** The answers to guided questions; kinds the player has down are not asked again. */
     guide?: Pick<GuideRepo, 'record' | 'mastered'> | null;
@@ -399,7 +399,9 @@ export const playRoutes: FastifyPluginAsync<PlayRoutesOptions> = async (
     if (!support || !player || player.coachSupport === 0) return;
     const warnings = await support.warnings.recentWarnings(playerId, player.coachSupportAt, 3);
     const next = coachSupportAfter(player.coachSupport, warnings);
-    if (next !== player.coachSupport) await support.players.setCoachSupport(playerId, next);
+    if (next === player.coachSupport) return;
+    await support.players.setCoachSupport(playerId, next);
+    if (next === 0 && player.level === 'new') await support.players.setLevelUp(playerId, true);
   };
 
   const ratingFor = async (

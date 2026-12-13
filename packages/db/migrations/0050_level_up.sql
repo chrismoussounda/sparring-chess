@@ -1,0 +1,1 @@
+ALTER TABLE "players" ADD COLUMN "level_up" boolean DEFAULT false NOT NULL;

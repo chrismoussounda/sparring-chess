@@ -21,6 +21,8 @@ export interface PlayerView {
   origin: PlayerOrigin;
   level: PlayerLevel;
   coachSupport: number;
+  /** Learning faded its coach support to off: home offers the full coach. */
+  levelUp: boolean;
   chesscomUsername: string | null;
   lichessUsername: string | null;
   createdAt: string;

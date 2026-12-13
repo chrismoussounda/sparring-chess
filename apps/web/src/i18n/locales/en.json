@@ -2221,7 +2221,14 @@
       "new": "Beginner coach, a short daily plan and simple progress.",
       "standard": "The full coach, plan and charts."
     },
-    "failed": "The level could not be saved. Try again."
+    "failed": "The level could not be saved. Try again.",
+    "up": {
+      "eyebrow": "Your level",
+      "title": "Time for the full coach",
+      "body": "Your recent games needed almost no blunder warnings, so the beginner coach has stepped back. Switch to the full coach, plan and charts?",
+      "switch": "Switch now",
+      "later": "Not yet"
+    }
   },
   "placement": {
     "title": "Placement check",
