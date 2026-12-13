@@ -90,6 +90,16 @@ describe('explainFixLines', () => {
     expect(requests).toHaveLength(1);
   });
 
+  it('asks again when the share, rank or level the text quotes differ', async () => {
+    const { coach, requests } = setup(['One.', 'Two.', 'Three.', 'Four.']);
+    await coach.explainFixLines([facts], options);
+    await coach.explainFixLines([facts], { ...options, rating: 1150 });
+    expect(requests).toHaveLength(1);
+    await coach.explainFixLines([{ ...facts, share: 0.2, rank: 2 }], options);
+    await coach.explainFixLines([facts], { ...options, rating: 2000 });
+    expect(requests).toHaveLength(3);
+  });
+
   it('counts all the lines as one question', async () => {
     const { coach, store } = setup(['Nf3 develops.', 'Nf3 develops and Nc6 answers.']);
     const results = await coach.explainFixLines([engineFacts, facts], options);

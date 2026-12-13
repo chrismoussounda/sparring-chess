@@ -373,6 +373,11 @@ export class Coach {
               positionKey(facts.fen),
               facts.habit,
               facts.line.join(' '),
+              facts.kind,
+              facts.share === null ? '' : Math.round(facts.share * 100),
+              facts.rank ?? '',
+              // The text speaks to the player's level: close ratings share it.
+              options.rating === undefined ? '' : Math.round(options.rating / 200),
               lang,
               tone,
               ...(simple ? ['simple'] : []),
