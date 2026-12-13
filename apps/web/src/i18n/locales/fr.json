@@ -2570,6 +2570,7 @@
     "addMore": "Ajouter les coups suivants",
     "adding": "Ajout…",
     "complete": "Toute la ligne est dans ton répertoire.",
+    "conflict": "Ton répertoire joue {{repertoire}} là où cette ligne joue {{starter}}. Change-le sur la page Ouvertures pour ajouter la suite.",
     "failed": "Les coups n’ont pas pu être ajoutés. Réessaie.",
     "drill": {
       "white": "Entraîne-toi sur tes coups avec les Blancs",

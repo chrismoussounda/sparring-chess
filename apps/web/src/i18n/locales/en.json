@@ -2566,6 +2566,7 @@
     "addMore": "Add the next moves",
     "adding": "Adding…",
     "complete": "The whole line is in your repertoire.",
+    "conflict": "Your repertoire plays {{repertoire}} where this line plays {{starter}}. Change it on the Openings page to add the rest.",
     "failed": "The moves could not be added. Try again.",
     "drill": {
       "white": "Practise your White moves",

@@ -4,6 +4,7 @@ import {
   BEGINNER_STARTERS,
   STARTER_REPERTOIRES,
   nextStarterDepth,
+  starterConflict,
   starterById,
   starterDepth,
   starterMoves,
@@ -72,6 +73,23 @@ describe('beginner starters', () => {
     expect(nextStarterDepth(italian, starterMoves(italian, 4))).toBe(8);
     expect(nextStarterDepth(italian, starterMoves(italian, 8))).toBe(12);
     expect(nextStarterDepth(italian, starterMoves(italian, 12))).toBeNull();
+  });
+
+  it('names the move the repertoire already plays instead of the starter', () => {
+    const italian = starterById('italian')!;
+    const first = starterMoves(italian, 4).find((move) => move.own)!;
+    expect(starterConflict(italian, 4, [])).toBeNull();
+    expect(starterConflict(italian, 4, starterMoves(italian, 4))).toBeNull();
+    expect(
+      starterConflict(italian, 4, [
+        { position: first.position, uci: 'd2d4', san: 'd4', own: true },
+      ]),
+    ).toEqual({ starter: first.san, repertoire: 'd4' });
+    expect(
+      starterConflict(italian, 4, [
+        { position: first.position, uci: 'd2d4', san: 'd4', own: false },
+      ]),
+    ).toBeNull();
   });
 
   it('accepts only known starters and steps', () => {

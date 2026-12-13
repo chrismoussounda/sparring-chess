@@ -126,3 +126,17 @@ export function nextStarterDepth(
     ? STARTER_DEPTHS[0]
     : (STARTER_DEPTHS[STARTER_DEPTHS.indexOf(depth) + 1] ?? null);
 }
+
+/** The first own move of the step that the repertoire already answers with another move. */
+export function starterConflict(
+  starter: StarterRepertoire,
+  depth: StarterDepth,
+  moves: readonly RepertoireMove[],
+): { starter: string; repertoire: string } | null {
+  const own = new Map(moves.filter((move) => move.own).map((move) => [move.position, move]));
+  for (const move of starterMoves(starter, depth)) {
+    const mine = move.own ? own.get(move.position) : undefined;
+    if (mine && mine.uci !== move.uci) return { starter: move.san, repertoire: mine.san };
+  }
+  return null;
+}
