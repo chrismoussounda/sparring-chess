@@ -67,5 +67,10 @@ describe.skipIf(!testDatabaseUrl)('repertoireRepo fixes', () => {
         fix: { uci: 'w', san: 'w' },
         card: null,
       });
+
+      expect(await repo.removeFix(id, 'white', 'p2')).toBe(true);
+      expect(await repo.removeFix(id, 'white', 'p2')).toBe(false);
+      expect((await repo.fixes(id, 'white')).map((r) => r.position).sort()).toEqual(['p1', 'p3']);
+      expect(await repo.fixes(id, 'black')).toHaveLength(1);
     }));
 });

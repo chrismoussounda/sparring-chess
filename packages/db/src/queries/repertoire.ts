@@ -56,6 +56,8 @@ export interface RepertoireRepo {
   ): Promise<string[]>;
   /** Saves a fix's card with the attempt; false when the position has no fix. */
   reviewFix(playerId: string, color: Color, review: RepertoireReview): Promise<boolean>;
+  /** False when the position has no fix. */
+  removeFix(playerId: string, color: Color, position: string): Promise<boolean>;
 }
 
 export function repertoireRepo(db: Db): RepertoireRepo {
@@ -196,5 +198,19 @@ export function repertoireRepo(db: Db): RepertoireRepo {
         });
         return true;
       }),
+
+    async removeFix(playerId, color, position) {
+      const removed = await db
+        .delete(openingFixes)
+        .where(
+          and(
+            eq(openingFixes.playerId, playerId),
+            eq(openingFixes.color, color),
+            eq(openingFixes.position, position),
+          ),
+        )
+        .returning({ position: openingFixes.position });
+      return removed.length > 0;
+    },
   };
 }

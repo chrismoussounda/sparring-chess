@@ -66,6 +66,8 @@ function memoryRepertoire(): RepertoireRepo {
       fix.card = review.card;
       return true;
     },
+    removeFix: async (playerId, color, position) =>
+      fixes.delete(`${playerId}|${color}|${position}`),
   };
 }
 
@@ -396,6 +398,19 @@ describe('repertoire routes', () => {
     expect(taken.json().fixes).toEqual([
       expect.objectContaining({ fix: { uci: 'f8c5', san: 'Bc5' }, drill: 'later' }),
     ]);
+
+    const dismiss = (position: string, headers: Record<string, string> = auth) =>
+      app.inject({
+        method: 'DELETE',
+        url: `/repertoire/black/fixes?${new URLSearchParams({ position })}`,
+        headers,
+      });
+    const position = taken.json().fixes[0].position;
+    expect((await dismiss(position, {})).statusCode).toBe(401);
+    expect((await dismiss(position)).statusCode).toBe(204);
+    expect((await dismiss(position)).statusCode).toBe(404);
+    const gone = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(gone.json()).toEqual({ fixes: [] });
   });
 
   it('loads a starter up to the given plies, once', async () => {

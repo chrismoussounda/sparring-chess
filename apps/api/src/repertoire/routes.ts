@@ -74,8 +74,8 @@ export interface RepertoireDeps {
   ownCoach?: OwnCoach | null;
 }
 
-const fixLinesQuerySchema = z.object({
-  position: z.string().max(100),
+const fixQuerySchema = z.object({ position: z.string().max(100) });
+const fixLinesQuerySchema = fixQuerySchema.extend({
   rating: z.coerce.number().int().min(0).max(4000).optional(),
   lang: z.enum(SUPPORTED_LANGUAGES),
   tone: coachToneSchema.default('encouraging'),
@@ -466,6 +466,16 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       })),
     };
     return view;
+  });
+
+  app.delete('/repertoire/:color/fixes', async (request, reply) => {
+    const who = await owner(request, reply);
+    if (!who) return;
+    const query = fixQuerySchema.safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: 'invalid query' });
+    if (!(await repo.removeFix(who.playerId, who.color, query.data.position)))
+      return reply.code(404).send({ error: 'unknown fix' });
+    return reply.code(204).send();
   });
 
   app.get('/repertoire/:color/fixes/lines', async (request, reply) => {
