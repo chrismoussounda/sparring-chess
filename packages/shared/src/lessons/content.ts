@@ -402,7 +402,7 @@ export const LESSONS: readonly Lesson[] = [
         t('Attack the pinned knight with a pawn.', 'Attaque le cavalier cloué avec un pion.'),
       ),
       best(
-        '4k3/pp4pp/3p4/4n3/8/8/PP3PPP/4R1K1 w - - 0 1',
+        '2r1k3/pp4pp/3p4/4n3/8/8/PP3PPP/2B1R1K1 w - - 0 1',
         ['f2f4'],
         t('Attack the pinned knight with a pawn.', 'Attaque le cavalier cloué avec un pion.'),
       ),
