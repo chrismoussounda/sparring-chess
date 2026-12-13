@@ -64,7 +64,7 @@ export async function rebuildFromGames(
   const starters = dropStarters ? starterKeys() : new Set<string>();
   const unplayed = current.filter((m) => starters.has(keyOf(m)) && !played.has(keyOf(m)));
   const remove = keep
-    ? []
+    ? unplayed
     : [...changes.remove, ...unplayed.filter((m) => !changes.remove.includes(m))];
   const gone = new Set(remove.map(keyOf));
   const playing = new Map(

@@ -7,12 +7,15 @@ import {
   type RebuildStore,
 } from '@sparring/shared';
 
-/** Fills both colours of the repertoire with what the player's games play, keeping the player's own picks. */
+/**
+ * Fills both colours of the repertoire with what the player's games play, keeping the player's
+ * own picks; with `dropStarters`, starter moves the games never play go.
+ */
 export async function rebuildRepertoire(
   repo: Omit<RebuildStore, 'games'>,
   positions: Pick<PositionIndex, 'openingGames'>,
   playerId: string,
-  replace = false,
+  dropStarters = false,
 ) {
   const store: RebuildStore = {
     ...repo,
@@ -20,6 +23,6 @@ export async function rebuildRepertoire(
       positions.openingGames(id, color, { limit: FROM_GAMES_LIMIT, maxPlies: FROM_GAMES.maxPlies }),
   };
   for (const color of REPERTOIRE_COLORS) {
-    await rebuildFromGames(store, playerId, color, { keep: !replace, dropStarters: replace });
+    await rebuildFromGames(store, playerId, color, { keep: true, dropStarters });
   }
 }

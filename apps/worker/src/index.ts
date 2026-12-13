@@ -119,11 +119,11 @@ async function enqueueIndexing() {
   await systemQueue.add('index-positions', {}, { jobId: 'index-positions', ...once });
 }
 
-async function enqueueRepertoire(playerId: string, replace = false) {
+async function enqueueRepertoire(playerId: string, dropStarters = false) {
   await profileQueue.add(
     'rebuild-repertoire',
-    { playerId, replace },
-    { jobId: `repertoire-${replace ? 'replace-' : ''}${playerId}`, delay: 5000, ...once },
+    { playerId, dropStarters },
+    { jobId: `repertoire-${dropStarters ? 'starters-' : ''}${playerId}`, delay: 5000, ...once },
   );
 }
 
@@ -228,7 +228,7 @@ const workers = [
     QUEUES.profile,
     (job) =>
       job.name === 'rebuild-repertoire'
-        ? rebuildRepertoire(repertoire, positions, job.data.playerId, job.data.replace)
+        ? rebuildRepertoire(repertoire, positions, job.data.playerId, job.data.dropStarters)
         : rebuildProfile(mistakes, job.data.playerId),
     {
       connection,

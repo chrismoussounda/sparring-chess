@@ -63,6 +63,20 @@ describe('rebuildFromGames', () => {
     expect(kept.own()).toEqual(italian.filter((m) => m.own).map((m) => m.san));
   });
 
+  it('with keep and dropStarters, drops unplayed starter moves but keeps other own moves', async () => {
+    const starter = store(italian, games);
+    await rebuildFromGames(starter.fake, 'p', 'white', { keep: true, dropStarters: true });
+    expect(starter.own()).toEqual(['e4', 'Nf3', 'Nc3']);
+
+    const h3 = repertoireFromGames(
+      'white',
+      Array.from({ length: 5 }, () => game('1. e4 e5 2. Nf3 Nc6 3. h3 *')),
+    ).moves.map(({ line: _line, ...move }) => move);
+    const hand = store(h3, games);
+    await rebuildFromGames(hand.fake, 'p', 'white', { keep: true, dropStarters: true });
+    expect(hand.own()).toEqual(['e4', 'Nf3', 'h3']);
+  });
+
   describe('habit fixes', () => {
     const h6 = Array.from({ length: 3 }, () =>
       game('1. e4 e5 2. Nf3 h6 *', { 4: { drop: 5, best: 'f8c5' } }),
