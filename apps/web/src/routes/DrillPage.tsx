@@ -215,7 +215,7 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
       return;
     }
     if (graded) {
-      if (!missed) record('missed');
+      if (!missed || missed === 'better') record('missed');
       const habit = expected.habit && sameMove(expected.habit.uci, from, to, promotion);
       setMissed(habit ? 'habit' : 'other');
       setPhase(expected.habit && phase === 'play' ? 'retry' : 'wrong');
