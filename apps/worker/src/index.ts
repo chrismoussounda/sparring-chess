@@ -311,8 +311,10 @@ for (const scout of await scouts.unfinished()) {
 }
 await enqueueIndexing();
 // Repertoires filled from beginner starters before they came from games: rebuilt once from games.
-if (await redis.set('once:repertoire-from-games', '1', 'NX')) {
+// The key is set once every job is queued, so a crash before then runs it again on the next start.
+if (!(await redis.get('once:repertoire-from-games'))) {
   for (const playerId of await positions.gamePlayers()) await enqueueRepertoire(playerId, true);
+  await redis.set('once:repertoire-from-games', '1');
 }
 
 await syncQueue.upsertJobScheduler(
