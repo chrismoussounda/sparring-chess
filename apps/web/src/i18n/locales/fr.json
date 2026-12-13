@@ -1130,7 +1130,10 @@
     "fixLearn": "Dans tes parties, tu joues {{habit}} ici. Joue plutôt {{fix}}.",
     "habitPlayed": "C’est ton habitude, {{habit}}. Réessaie : quel coup est meilleur ici ?",
     "retry": "Pas celui-ci. Réessaie.",
-    "askFix": "À toi : tu joues souvent {{habit}} ici. Quel coup est meilleur ?"
+    "askFix": "À toi : tu joues souvent {{habit}} ici. Quel coup est meilleur ?",
+    "askBetter": "{{habit}} est ton coup ici, mais tes parties après ce coup se passent moins bien qu’après un meilleur coup. Lequel ?",
+    "betterFirst": "{{fix}} est le meilleur coup, bien vu. Ton répertoire joue encore {{habit}} ici : joue-le d’abord.",
+    "ownHasFix": "{{habit}} est ton coup ici, mais il a un défaut : tes parties se passent mieux après {{fix}}. Travaille la correction pour le changer."
   },
   "openingIdea": {
     "title": "L’idée",

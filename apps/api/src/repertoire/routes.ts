@@ -161,9 +161,9 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
 
   const drilled = (playerId: string, color: RepertoireColor) => drillMoves(repo, playerId, color);
 
-  /** Positions whose fix the drill asks in place of the habit. */
+  /** Positions whose fix the drill asks after the own move it improves. */
   const heldFixes = async (playerId: string, color: RepertoireColor) =>
-    new Set((await drilled(playerId, color)).filter((m) => m.habit).map((m) => m.position));
+    new Set((await drilled(playerId, color)).filter((m) => m.fix).map((m) => m.position));
 
   const view = async (playerId: string, color: RepertoireColor): Promise<RepertoireView> => ({
     color,
@@ -292,11 +292,12 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     const body = drillAnswerSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid answer' });
     const { position, uci, result, timeMs } = body.data;
-    const move = (await drilled(who.playerId, who.color)).find(
-      (m) => m.own && m.position === position && m.uci === uci,
+    const own = (await drilled(who.playerId, who.color)).find(
+      (m) => m.own && m.position === position && (m.uci === uci || m.fix?.uci === uci),
     );
-    if (!move) return reply.code(404).send({ error: 'unknown move' });
-    const card = reviewCard(move.card, drillGrade(result), new Date());
+    if (!own) return reply.code(404).send({ error: 'unknown move' });
+    const isFix = own.uci !== uci;
+    const card = reviewCard(isFix ? own.fix!.card : own.card, drillGrade(result), new Date());
     const review = {
       position,
       uci,
@@ -305,7 +306,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       hints: result === 'hinted' ? 1 : 0,
       timeMs,
     };
-    if (move.habit) await repo.reviewFix(who.playerId, who.color, review);
+    if (isFix) await repo.reviewFix(who.playerId, who.color, review);
     else await repo.review(who.playerId, who.color, review);
     const answer: DrillAnswerResponse = { card };
     return answer;

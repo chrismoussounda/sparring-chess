@@ -365,8 +365,30 @@ describe('repertoire routes', () => {
     const sans = (line: { moves: { san: string }[] }) => line.moves.map((m) => m.san).join(' ');
     const learn = await app.inject({ url: '/repertoire/black/drill?mode=learn', headers: auth });
     const learnLines = learn.json().lines.map(sans);
-    expect(learnLines.some((l: string) => l.endsWith('Bc4 Bc5'))).toBe(true);
-    expect(learnLines.some((l: string) => l.includes('h6'))).toBe(false);
+    expect(learnLines).toContain('e4 e5 Nf3 Nc6 Bc4 h6 Bc5');
+    const followUp = learn
+      .json()
+      .lines.find((l: { moves: unknown[] }) => sans(l as never).includes('h6'));
+    expect(followUp.moves.at(-2)).toMatchObject({ san: 'h6', fix: { san: 'Bc5' } });
+    expect(followUp.moves.at(-1)).toMatchObject({
+      san: 'Bc5',
+      habit: { san: 'h6' },
+      followUp: true,
+    });
+    const own = await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/drill',
+      headers: auth,
+      payload: {
+        position: followUp.moves.at(-2).position,
+        uci: 'h7h6',
+        result: 'clean',
+        timeMs: 900,
+      },
+    });
+    expect(own.statusCode).toBe(200);
+    const stillNew = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(stillNew.json().fixes[0].drill).toBe('new');
 
     const drill = await app.inject({ url: '/repertoire/black/drill?mode=fixes', headers: auth });
     expect(drill.json().lines.map(sans)).toEqual(['e4 e5 Nf3 Nc6 Bc4 Bc5']);

@@ -1126,7 +1126,10 @@
     "fixLearn": "Your games play {{habit}} here. Play {{fix}} instead.",
     "habitPlayed": "That is your habit, {{habit}}. Try again: what is better here?",
     "retry": "Not this one. Try again.",
-    "askFix": "Your move: you usually play {{habit}} here. What is better?"
+    "askFix": "Your move: you usually play {{habit}} here. What is better?",
+    "askBetter": "{{habit}} is your move here, but your games after it go worse than after a better move. Which one?",
+    "betterFirst": "{{fix}} is the better move, well seen. Your repertoire still plays {{habit}} here: play it first.",
+    "ownHasFix": "{{habit}} is your move here, but it has a problem: your games go better after {{fix}}. Practise the fix to change it."
   },
   "openingIdea": {
     "title": "The idea",

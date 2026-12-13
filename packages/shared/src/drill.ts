@@ -5,7 +5,6 @@ import {
   lineMoves,
   MAX_REPERTOIRE_PLIES,
   positionAfter,
-  unreachableMoves,
   type RepertoireColor,
   type RepertoireMove,
 } from './repertoire.js';
@@ -21,14 +20,19 @@ export type DrillResult = 'clean' | 'hinted' | 'missed';
 
 export interface CardMove extends RepertoireMove {
   card: SrsCard | null;
-  /** Set when the move is a fix: the move the player's games keep playing instead. */
-  habit?: { uci: string; san: string };
+  /** On an own move with a problem: the better move the player trains, with its own card. */
+  fix?: { uci: string; san: string; card: SrsCard | null };
 }
 
 export interface DrillMove extends RepertoireMove {
   /** Null on a move that is played for the player: an opponent move, or one before a fix. */
   status: CardStatus | null;
+  /** Set on a fix: the player's own move it improves. */
   habit?: { uci: string; san: string };
+  /** On an own move with a problem: the better move. */
+  fix?: { uci: string; san: string };
+  /** A fix asked right after the own move it improves, from the same position. */
+  followUp?: true;
 }
 
 export interface FixCard {
@@ -86,9 +90,11 @@ export function drillCounts(moves: readonly CardMove[], now: Date): DrillCounts 
   const counts: DrillCounts = { due: 0, new: 0, total: 0 };
   for (const move of moves) {
     if (!move.own) continue;
-    counts.total += 1;
-    const status = cardStatus(move.card, now);
-    if (status !== 'later') counts[status] += 1;
+    for (const card of move.fix ? [move.card, move.fix.card] : [move.card]) {
+      counts.total += 1;
+      const status = cardStatus(card, now);
+      if (status !== 'later') counts[status] += 1;
+    }
   }
   return counts;
 }
@@ -144,37 +150,20 @@ export function replyShares(
 
 const keyOf = (move: RepertoireMove) => `${move.position}|${move.uci}`;
 
-/**
- * The repertoire with each fix in place of the habit it corrects, without what followed the habit.
- * A fix whose habit the repertoire no longer plays is left out: the player chose another move.
- */
-export function applyFixes(moves: readonly CardMove[], fixes: readonly FixCard[]): CardMove[] {
+/** The repertoire with each fix on the own move it improves; a fix whose move is gone is left out. */
+export function withFixes(moves: readonly CardMove[], fixes: readonly FixCard[]): CardMove[] {
   const at = new Map(fixes.map((fix) => [fix.position, fix]));
-  const swapped = new Set<string>();
-  const result: CardMove[] = [];
-  for (const move of moves) {
+  return moves.map((move) => {
     const fix = move.own ? at.get(move.position) : undefined;
-    if (!fix || fix.habit.uci !== move.uci) {
-      result.push(move);
-      continue;
-    }
-    if (swapped.has(fix.position)) continue;
-    swapped.add(fix.position);
-    result.push({
-      ...fix.fix,
-      position: fix.position,
-      own: true,
-      card: fix.card,
-      habit: fix.habit,
-    });
-  }
-  const cut = new Set(unreachableMoves(result).map(keyOf));
-  return result.filter((move) => !cut.has(keyOf(move)));
+    return fix && fix.habit.uci === move.uci
+      ? { ...move, fix: { ...fix.fix, card: fix.card } }
+      : move;
+  });
 }
 
 /**
  * One line per fix not yet scheduled for later, from the start to the fix; only the fixes
- * `drilled` (the repertoire after applyFixes) still holds, since answers are checked against it.
+ * `drilled` (the repertoire after withFixes) still holds, since answers are checked against it.
  */
 export function fixSession(
   color: RepertoireColor,
@@ -182,7 +171,7 @@ export function fixSession(
   drilled: readonly CardMove[],
   now: Date,
 ): DrillSession {
-  const held = new Set(drilled.filter((move) => move.habit).map((move) => move.position));
+  const held = new Set(drilled.filter((move) => move.fix).map((move) => move.position));
   const lines: DrillLine[] = [];
   for (const fix of fixes) {
     const status = cardStatus(fix.card, now);
@@ -213,10 +202,20 @@ export function drillSession(
   const target: CardStatus = mode === 'review' ? 'due' : 'new';
   const candidates = repertoireLines(moves)
     .map((line) => ({
-      moves: line.map(({ card, ...move }): DrillMove => ({
-        ...move,
-        status: move.own ? cardStatus(card, now) : null,
-      })),
+      moves: line.flatMap(({ card, fix, ...move }): DrillMove[] => {
+        if (!move.own) return [{ ...move, status: null }];
+        if (!fix) return [{ ...move, status: cardStatus(card, now) }];
+        const own: DrillMove = {
+          ...move,
+          status: cardStatus(card, now),
+          fix: { uci: fix.uci, san: fix.san },
+        };
+        const status = cardStatus(fix.card, now);
+        if (status !== target) return [own];
+        const habit = { uci: move.uci, san: move.san };
+        const better = { position: move.position, uci: fix.uci, san: fix.san, own: true };
+        return [own, { ...better, status, habit, followUp: true }];
+      }),
       weight: line.reduce((product, move) => product * share(move), 1),
     }))
     .sort((a, b) => b.weight - a.weight);

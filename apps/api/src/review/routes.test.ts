@@ -30,7 +30,7 @@ const rows: ReviewDueRow[] = [
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
 const card = (hours: number) => ({ due: at(hours).toISOString() });
 
-/** White's due 1.e4 is a habit whose fix 1.d4 is due later: the queue lists the fix. */
+/** White's 1.e4 has a fix, 1.d4, overdue longer than 1.e4: the queue lists the fix. */
 const repertoire: DrillMovesRepo = {
   moves: async (_, color) =>
     color === 'white'
@@ -40,7 +40,7 @@ const repertoire: DrillMovesRepo = {
             uci: 'e2e4',
             san: 'e4',
             own: true,
-            card: card(10),
+            card: card(3),
           } as RepertoireCardRow,
         ]
       : [],
@@ -52,7 +52,7 @@ const repertoire: DrillMovesRepo = {
             line: [],
             habit: { uci: 'e2e4', san: 'e4' },
             fix: { uci: 'd2d4', san: 'd4' },
-            card: card(3),
+            card: card(10),
             createdAt: at(20),
           } as OpeningFixRow,
         ]
@@ -69,7 +69,7 @@ async function setup() {
       expect(playerId).toBe(ana!.id);
       expect(content).toEqual({
         ...REVIEW_CONTENT,
-        openings: [{ color: 'white', position: START, uci: 'd2d4', due: at(3) }],
+        openings: [{ color: 'white', position: START, uci: 'd2d4', due: at(10) }],
       });
       calls.push({ limit, now: when });
       return rows.slice(0, limit);

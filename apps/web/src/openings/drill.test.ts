@@ -1,6 +1,6 @@
 import type { DrillLine, DrillMove } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { isTarget, moveKey, stepAt } from './drill.js';
+import { boardMoves, isTarget, moveKey, stepAt } from './drill.js';
 
 const move = (uci: string, own: boolean, status: DrillMove['status']): DrillMove => ({
   position: `p-${uci}`,
@@ -46,5 +46,28 @@ describe('drill steps', () => {
     expect(isTarget({ ...fixLine.moves[2]!, status: 'due' }, 'fixes', done)).toBe(true);
     expect(isTarget({ ...fixLine.moves[2]!, status: 'later' }, 'fixes', done)).toBe(false);
     expect(isTarget(line.moves[2]!, 'fixes', done)).toBe(false);
+  });
+});
+
+describe('follow-up fix', () => {
+  const own = { ...move('f1c4', true, 'due'), fix: { uci: 'b1c3', san: 'b1c3' } };
+  const fix: DrillMove = {
+    ...move('b1c3', true, 'due'),
+    position: own.position,
+    habit: { uci: 'f1c4', san: 'f1c4' },
+    followUp: true,
+  };
+  const withFix: DrillLine = {
+    weight: 1,
+    moves: [move('e2e4', true, null), own, fix, move('g8f6', false, null)],
+  };
+
+  it('asks the own move, then the fix from the same position', () => {
+    const done = new Set<string>();
+    expect(stepAt(withFix, 1, 'review', done)).toBe('ask');
+    expect(stepAt(withFix, 2, 'review', done)).toBe('ask');
+    expect(boardMoves(withFix, 1)).toEqual(['e2e4']);
+    expect(boardMoves(withFix, 2)).toEqual(['e2e4']);
+    expect(boardMoves(withFix, 3)).toEqual(['e2e4', 'f1c4']);
   });
 });
