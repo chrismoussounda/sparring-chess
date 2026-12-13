@@ -91,6 +91,11 @@ export function repertoireRepo(db: Db): RepertoireRepo {
 
     change: (playerId, color, { remove, add, deleted = [], fill = false }) =>
       db.transaction(async (tx) => {
+        // Read committed lets a fill read the marks before a delete commits and then insert the
+        // deleted move again; one change per repertoire at a time closes that gap.
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtext(${`repertoire:${playerId}:${color}`}))`,
+        );
         const mine = and(eq(repertoireMoves.playerId, playerId), eq(repertoireMoves.color, color));
         const marks = and(
           eq(repertoireRemoved.playerId, playerId),
