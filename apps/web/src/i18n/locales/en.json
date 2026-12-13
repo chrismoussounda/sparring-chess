@@ -1010,6 +1010,9 @@
     "yours": "your move",
     "theirs": "their move",
     "remove": "Remove {{move}} and what follows",
+    "removeAction": "Remove",
+    "removeConfirm": "Remove {{move}} and what follows?",
+    "removeConfirmBody": "The moves after it leave your repertoire too, with their practice.",
     "failed": "Your repertoire could not be loaded or saved.",
     "bar": {
       "review": "Review",
@@ -1645,6 +1648,8 @@
     "suggested": "Suggested for you",
     "failed": "Goals could not be saved or loaded.",
     "remove": "Remove",
+    "removeConfirm": "Remove this goal?",
+    "removeConfirmBody": "Its progress is lost.",
     "hide": "Hide",
     "reached": "Reached on {{date}}",
     "cancel": "Cancel",

@@ -1014,6 +1014,9 @@
     "yours": "ton coup",
     "theirs": "son coup",
     "remove": "Retirer {{move}} et la suite",
+    "removeAction": "Retirer",
+    "removeConfirm": "Retirer {{move}} et la suite ?",
+    "removeConfirmBody": "Les coups qui suivent quittent aussi ton répertoire, avec leurs révisions.",
     "failed": "Ton répertoire n’a pas pu être chargé ou enregistré.",
     "bar": {
       "review": "Réviser",
@@ -1649,6 +1652,8 @@
     "suggested": "Suggérés pour toi",
     "failed": "Les objectifs n’ont pas pu être chargés ou enregistrés.",
     "remove": "Retirer",
+    "removeConfirm": "Retirer cet objectif ?",
+    "removeConfirmBody": "Sa progression est perdue.",
     "hide": "Masquer",
     "reached": "Atteint le {{date}}",
     "cancel": "Annuler",
