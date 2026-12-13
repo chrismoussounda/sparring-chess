@@ -12,12 +12,14 @@ export async function rebuildRepertoire(
   repo: Omit<RebuildStore, 'games'>,
   positions: Pick<PositionIndex, 'openingGames'>,
   playerId: string,
+  replace = false,
 ) {
   const store: RebuildStore = {
     ...repo,
     games: (id, color) =>
       positions.openingGames(id, color, { limit: FROM_GAMES_LIMIT, maxPlies: FROM_GAMES.maxPlies }),
   };
-  for (const color of REPERTOIRE_COLORS)
-    await rebuildFromGames(store, playerId, color, { keep: true });
+  for (const color of REPERTOIRE_COLORS) {
+    await rebuildFromGames(store, playerId, color, { keep: !replace, dropStarters: replace });
+  }
 }

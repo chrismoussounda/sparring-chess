@@ -38,6 +38,12 @@ describe('rebuildFromGames', () => {
     expect(result.replaced).toBe(1);
   });
 
+  it('with dropStarters, drops the starter lines the games never reach', async () => {
+    const { fake, own } = store(italian, games);
+    await rebuildFromGames(fake, 'p', 'white', { dropStarters: true });
+    expect(own()).toEqual(['e4', 'Nf3', 'Nc3']);
+  });
+
   it('with keep, leaves a move the repertoire plays and fills only the gaps', async () => {
     const { fake, own } = store(italian.slice(0, 2), games);
     const result = await rebuildFromGames(fake, 'p', 'white', { keep: true });

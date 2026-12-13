@@ -119,11 +119,11 @@ async function enqueueIndexing() {
   await systemQueue.add('index-positions', {}, { jobId: 'index-positions', ...once });
 }
 
-async function enqueueRepertoire(playerId: string) {
+async function enqueueRepertoire(playerId: string, replace = false) {
   await profileQueue.add(
     'rebuild-repertoire',
-    { playerId },
-    { jobId: `repertoire-${playerId}`, delay: 5000, ...once },
+    { playerId, replace },
+    { jobId: `repertoire-${replace ? 'replace-' : ''}${playerId}`, delay: 5000, ...once },
   );
 }
 
@@ -228,7 +228,7 @@ const workers = [
     QUEUES.profile,
     (job) =>
       job.name === 'rebuild-repertoire'
-        ? rebuildRepertoire(repertoire, positions, job.data.playerId)
+        ? rebuildRepertoire(repertoire, positions, job.data.playerId, job.data.replace)
         : rebuildProfile(mistakes, job.data.playerId),
     {
       connection,
@@ -280,7 +280,7 @@ workers[0]!.on('completed', (job, result) => {
     .then((left) => (left.length > 0 ? enqueueIndexing() : undefined))
     .catch((err: unknown) => log.error({ err }, 'could not queue the indexing again'));
   const { players } = result as Awaited<ReturnType<typeof indexPositions>>;
-  Promise.all(players.map(enqueueRepertoire)).catch((err: unknown) =>
+  Promise.all(players.map((id) => enqueueRepertoire(id))).catch((err: unknown) =>
     log.error({ err }, 'could not queue the repertoire rebuilds'),
   );
 });
@@ -310,6 +310,10 @@ for (const scout of await scouts.unfinished()) {
   await enqueueScout(scout.id, scout.status === 'analysing' ? 'scout-analyse' : 'scout-fetch');
 }
 await enqueueIndexing();
+// Repertoires filled from beginner starters before they came from games: rebuilt once from games.
+if (await redis.set('once:repertoire-from-games', '1', 'NX')) {
+  for (const playerId of await positions.gamePlayers()) await enqueueRepertoire(playerId, true);
+}
 
 await syncQueue.upsertJobScheduler(
   'daily-sync',
