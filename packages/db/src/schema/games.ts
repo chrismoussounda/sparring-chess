@@ -144,6 +144,7 @@ export const openingFixes = pgTable(
     fixSan: text().notNull(),
     card: jsonb(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    dismissedAt: timestamp({ withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.playerId, t.color, t.position] })],
 );

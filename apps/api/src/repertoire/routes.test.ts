@@ -24,6 +24,7 @@ function memoryRepertoire(): RepertoireRepo {
   const key = (playerId: string, color: string, m: { position: string; uci: string }) =>
     `${playerId}|${color}|${m.position}|${m.uci}`;
   const fixes = new Map<string, OpeningFixRow>();
+  const dismissed = new Map<string, OpeningFixRow>();
   return {
     moves: async (playerId, color) =>
       [...rows.values()]
@@ -54,7 +55,8 @@ function memoryRepertoire(): RepertoireRepo {
       const added: string[] = [];
       for (const fix of add) {
         const k = `${playerId}|${color}|${fix.position}`;
-        if (fixes.get(k)?.habit.uci === fix.habit.uci) continue;
+        if ((fixes.get(k) ?? dismissed.get(k))?.habit.uci === fix.habit.uci) continue;
+        dismissed.delete(k);
         fixes.set(k, { ...fix, card: null, createdAt: fixedAt });
         added.push(fix.position);
       }
@@ -66,8 +68,14 @@ function memoryRepertoire(): RepertoireRepo {
       fix.card = review.card;
       return true;
     },
-    removeFix: async (playerId, color, position) =>
-      fixes.delete(`${playerId}|${color}|${position}`),
+    removeFix: async (playerId, color, position) => {
+      const k = `${playerId}|${color}|${position}`;
+      const fix = fixes.get(k);
+      if (!fix) return false;
+      fixes.delete(k);
+      dismissed.set(k, fix);
+      return true;
+    },
   };
 }
 
@@ -411,6 +419,15 @@ describe('repertoire routes', () => {
     expect((await dismiss(position)).statusCode).toBe(404);
     const gone = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
     expect(gone.json()).toEqual({ fixes: [] });
+
+    const rebuilt = await app.inject({
+      method: 'POST',
+      url: '/repertoire/black/from-games',
+      headers: auth,
+    });
+    expect(rebuilt.json().fixes).toBe(0);
+    const still = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
+    expect(still.json()).toEqual({ fixes: [] });
   });
 
   it('loads a starter up to the given plies, once', async () => {

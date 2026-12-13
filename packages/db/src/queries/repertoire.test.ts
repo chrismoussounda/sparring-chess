@@ -22,7 +22,7 @@ const fix = (position: string, habit: string, fixMove: string) => ({
 });
 
 describe.skipIf(!testDatabaseUrl)('repertoireRepo fixes', () => {
-  it("keeps a position's fix until its habit changes and reads only the player's colour", () =>
+  it("keeps a position's fix, dropped or not, until its habit changes and reads only the player's colour", () =>
     withRollback(async (db) => {
       const repo = repertoireRepo(db);
       const id = await player(db, 'fixes-test-a');
@@ -72,5 +72,14 @@ describe.skipIf(!testDatabaseUrl)('repertoireRepo fixes', () => {
       expect(await repo.removeFix(id, 'white', 'p2')).toBe(false);
       expect((await repo.fixes(id, 'white')).map((r) => r.position).sort()).toEqual(['p1', 'p3']);
       expect(await repo.fixes(id, 'black')).toHaveLength(1);
+      expect(await repo.reviewFix(id, 'white', { ...answer, position: 'p2' })).toBe(false);
+
+      expect(await repo.addFixes(id, 'white', [fix('p2', 'z', 'w')])).toEqual([]);
+      expect((await repo.fixes(id, 'white')).map((r) => r.position).sort()).toEqual(['p1', 'p3']);
+      expect(await repo.addFixes(id, 'white', [fix('p2', 'q', 'r')])).toEqual(['p2']);
+      expect((await repo.fixes(id, 'white')).find((r) => r.position === 'p2')).toMatchObject({
+        habit: { uci: 'q', san: 'q' },
+        card: null,
+      });
     }));
 });

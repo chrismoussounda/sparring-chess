@@ -1,4 +1,4 @@
-import { and, asc, eq, or, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { openingFixes, puzzleAttempts, repertoireMoves } from '../schema/games.js';
 
@@ -46,8 +46,9 @@ export interface RepertoireRepo {
   review(playerId: string, color: Color, review: RepertoireReview): Promise<boolean>;
   fixes(playerId: string, color: Color): Promise<OpeningFixRow[]>;
   /**
-   * A position that already has a fix for the same habit keeps it, with its date and card; a new
-   * habit there replaces it and starts again. Returns the positions whose fix was added or replaced.
+   * A position that already has a fix for the same habit keeps it, with its date and card, and a
+   * dropped one stays dropped; a new habit there replaces it and starts again. Returns the
+   * positions whose fix was added or replaced.
    */
   addFixes(
     playerId: string,
@@ -56,7 +57,7 @@ export interface RepertoireRepo {
   ): Promise<string[]>;
   /** Saves a fix's card with the attempt; false when the position has no fix. */
   reviewFix(playerId: string, color: Color, review: RepertoireReview): Promise<boolean>;
-  /** False when the position has no fix. */
+  /** Drops the fix until the position shows another habit; false when the position has no fix. */
   removeFix(playerId: string, color: Color, position: string): Promise<boolean>;
 }
 
@@ -129,7 +130,13 @@ export function repertoireRepo(db: Db): RepertoireRepo {
       const rows = await db
         .select()
         .from(openingFixes)
-        .where(and(eq(openingFixes.playerId, playerId), eq(openingFixes.color, color)))
+        .where(
+          and(
+            eq(openingFixes.playerId, playerId),
+            eq(openingFixes.color, color),
+            isNull(openingFixes.dismissedAt),
+          ),
+        )
         .orderBy(asc(openingFixes.createdAt), asc(openingFixes.position));
       return rows.map((row) => ({
         position: row.position,
@@ -167,6 +174,7 @@ export function repertoireRepo(db: Db): RepertoireRepo {
             fixSan: sql`excluded.fix_san`,
             card: null,
             createdAt: sql`now()`,
+            dismissedAt: null,
           },
           setWhere: sql`${openingFixes.habitUci} <> excluded.habit_uci`,
         })
@@ -184,6 +192,7 @@ export function repertoireRepo(db: Db): RepertoireRepo {
               eq(openingFixes.playerId, playerId),
               eq(openingFixes.color, color),
               eq(openingFixes.position, review.position),
+              isNull(openingFixes.dismissedAt),
             ),
           )
           .returning({ position: openingFixes.position });
@@ -201,12 +210,14 @@ export function repertoireRepo(db: Db): RepertoireRepo {
 
     async removeFix(playerId, color, position) {
       const removed = await db
-        .delete(openingFixes)
+        .update(openingFixes)
+        .set({ dismissedAt: sql`now()` })
         .where(
           and(
             eq(openingFixes.playerId, playerId),
             eq(openingFixes.color, color),
             eq(openingFixes.position, position),
+            isNull(openingFixes.dismissedAt),
           ),
         )
         .returning({ position: openingFixes.position });
