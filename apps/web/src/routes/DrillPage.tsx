@@ -186,10 +186,7 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
       result,
       timeMs: Math.min(Date.now() - askedAt.current, 3_600_000),
     })
-      .then((answer) => {
-        starter.onAnswer(answer);
-        setSaved((n) => n + 1);
-      })
+      .then(() => setSaved((n) => n + 1))
       .catch(() => setSaveFailed(true));
   };
 
@@ -230,7 +227,6 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
       <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         {header}
         <h1 className={`${heading} text-2xl`}>{t('drill.summary.title')}</h1>
-        {starter.grown && <p className={`${card} text-sm`}>{t('starters.grown')}</p>}
         <Say
           channel="summary"
           text={sentences([
@@ -355,14 +351,6 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
         >
           {t('drill.hint')}
         </button>
-      )}
-      {starter.grown && (
-        <p
-          role="status"
-          className="rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm"
-        >
-          {t('starters.grown')}
-        </p>
       )}
       {lineIndex === 0 && ply === (color === 'white' ? 0 : 1) && starter.ideas.length > 0 && (
         <ul className="flex flex-col gap-2 text-sm">

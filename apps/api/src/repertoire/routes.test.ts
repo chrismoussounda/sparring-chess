@@ -87,7 +87,6 @@ const GAME_ID = '00000000-0000-4000-8000-000000000001';
 async function setup(
   options: {
     hang?: boolean;
-    level?: 'new' | 'standard';
     repo?: RepertoireRepo;
     blackGames?: OpeningGameRow[];
     coach?: { service: Coach; engine: LineEngine } | null;
@@ -95,7 +94,6 @@ async function setup(
 ) {
   const players = memoryPlayerRepo();
   const bob = await players.createChesscom('bob');
-  if (options.level) await players.setLevel(bob.id, options.level);
   const games: GameOpening[] = [
     {
       gameId: GAME_ID,
@@ -380,7 +378,7 @@ describe('repertoire routes', () => {
       headers: auth,
       payload: { position: fixMove.position, uci: 'f8c5', result: 'clean', timeMs: 900 },
     });
-    expect(answer.json().grown).toBeNull();
+    expect(answer.statusCode).toBe(200);
     const after = await app.inject({ url: '/repertoire/black/fixes', headers: auth });
     expect(after.json().fixes[0].drill).toBe('later');
     const again = await app.inject({ url: '/repertoire/black/drill?mode=fixes', headers: auth });
@@ -448,97 +446,6 @@ describe('repertoire routes', () => {
     });
     const view = await app.inject({ url: '/repertoire/white', headers: auth });
     expect(view.json().moves).toHaveLength(expected);
-  });
-
-  it("grows a new player's starter once every own move passed its drill", async () => {
-    for (const level of ['new', 'standard'] as const) {
-      const app = await setup({ level });
-      await app.inject({
-        method: 'POST',
-        url: '/repertoire/white/starter',
-        headers: auth,
-        payload: { key: 'italian', depth: 4 },
-      });
-      const own = starterMoves(starterById('italian')!, 4).filter((move) => move.own);
-      const grown: unknown[] = [];
-      for (const move of own) {
-        const res = await app.inject({
-          method: 'POST',
-          url: '/repertoire/white/drill',
-          headers: auth,
-          payload: { position: move.position, uci: move.uci, result: 'clean', timeMs: 900 },
-        });
-        grown.push(res.json().grown);
-      }
-      const after = (await app.inject({ url: '/repertoire/white', headers: auth })).json().moves;
-      if (level === 'new') {
-        expect(grown.at(-1)).toBe(8);
-        expect(grown.slice(0, -1).every((g) => g === null)).toBe(true);
-        expect(after).toHaveLength(starterMoves(starterById('italian')!, 8).length);
-      } else {
-        expect(grown.every((g) => g === null)).toBe(true);
-        expect(after).toHaveLength(starterMoves(starterById('italian')!, 4).length);
-      }
-    }
-  });
-
-  it('saves a drill answer when the starter growth fails', async () => {
-    const repo = memoryRepertoire();
-    let broken = false;
-    let saved = 0;
-    const app = await setup({
-      level: 'new',
-      repo: {
-        ...repo,
-        change: async (...args) => {
-          if (broken) throw new Error('db down');
-          return repo.change(...args);
-        },
-        review: async (...args) => {
-          const ok = await repo.review(...args);
-          if (ok) saved += 1;
-          return ok;
-        },
-      },
-    });
-    const post = (url: string, payload: object) =>
-      app.inject({ method: 'POST', url, headers: auth, payload });
-    await post('/repertoire/white/starter', { key: 'italian', depth: 4 });
-    broken = true;
-    const own = starterMoves(starterById('italian')!, 4).filter((move) => move.own);
-    for (const move of own) {
-      const res = await post('/repertoire/white/drill', {
-        position: move.position,
-        uci: move.uci,
-        result: 'clean',
-        timeMs: 900,
-      });
-      expect(res.statusCode).toBe(200);
-      expect(res.json().grown).toBeNull();
-    }
-    expect(saved).toBe(own.length);
-  });
-
-  it('reports a starter growth once when a deeper move clashes with one the player plays', async () => {
-    const app = await setup({ level: 'new' });
-    const post = (url: string, payload: object) =>
-      app.inject({ method: 'POST', url, headers: auth, payload });
-    await post('/repertoire/white/import', { pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 *' });
-    await post('/repertoire/white/starter', { key: 'italian', depth: 4 });
-    const own = starterMoves(starterById('italian')!, 4).filter((move) => move.own);
-    const grown: unknown[] = [];
-    for (const round of [1, 2]) {
-      for (const move of own) {
-        const res = await post('/repertoire/white/drill', {
-          position: move.position,
-          uci: move.uci,
-          result: 'clean',
-          timeMs: 900 + round,
-        });
-        grown.push(res.json().grown);
-      }
-    }
-    expect(grown.filter((g) => g !== null)).toEqual([8]);
   });
 });
 

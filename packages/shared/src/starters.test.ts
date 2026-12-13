@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { CardMove } from './drill.js';
 import { pgnMoves, unreachableMoves } from './repertoire.js';
-import { reviewCard, type SrsGrade } from './srs.js';
 import {
   BEGINNER_STARTERS,
   STARTER_REPERTOIRES,
   starterById,
-  starterDepth,
-  starterGrowth,
   starterMoves,
   starterRequestSchema,
 } from './starters.js';
@@ -38,14 +34,7 @@ describe('STARTER_REPERTOIRES', () => {
   });
 });
 
-const NOW = new Date('2026-12-07T10:00:00Z');
 const italian = starterById('italian')!;
-
-const withCards = (depth: 4 | 8 | 12, grade: SrsGrade | null): CardMove[] =>
-  starterMoves(italian, depth).map((move) => ({
-    ...move,
-    card: move.own && grade ? reviewCard(null, grade, NOW) : null,
-  }));
 
 describe('beginner starters', () => {
   it('names starters that exist, in their colour', () => {
@@ -66,48 +55,6 @@ describe('beginner starters', () => {
     expect(moves.map((m) => m.san)).toContain('c3');
     expect(moves.map((m) => m.san)).not.toContain('Bc4');
     expect(starterMoves(italian, 8).length).toBeGreaterThan(moves.length);
-  });
-
-  it('reads the depth from the moves present', () => {
-    expect(starterDepth(italian, [])).toBeNull();
-    expect(starterDepth(italian, starterMoves(italian, 4))).toBe(4);
-    expect(starterDepth(italian, starterMoves(italian, 8))).toBe(8);
-    expect(starterDepth(italian, pgnMoves('white', italian.pgn))).toBe(12);
-    expect(starterDepth(italian, starterMoves(italian, 4).slice(1))).toBeNull();
-  });
-
-  it('grows once every own move passed its last drill', () => {
-    expect(starterGrowth(italian, withCards(4, null))).toBeNull();
-    expect(starterGrowth(italian, withCards(4, 'good'))).toBe(8);
-    expect(starterGrowth(italian, withCards(4, 'hard'))).toBe(8);
-    expect(starterGrowth(italian, withCards(8, 'good'))).toBe(12);
-    expect(starterGrowth(italian, withCards(12, 'good'))).toBeNull();
-  });
-
-  it('waits while one move was missed last time', () => {
-    const moves = withCards(4, 'good');
-    const own = moves.findIndex((move) => move.own);
-    moves[own] = { ...moves[own]!, card: reviewCard(moves[own]!.card, 'again', NOW) };
-    expect(starterGrowth(italian, moves)).toBeNull();
-  });
-
-  it('stops at a fix on its line', () => {
-    const passed = withCards(4, 'good');
-    const own = passed.filter((move) => move.own);
-    /** The drill with `habit` swapped for a fix and the moves after it cut, as applyFixes does. */
-    const drilled = (habit: CardMove): CardMove[] => [
-      ...passed.slice(0, passed.indexOf(habit)),
-      {
-        ...habit,
-        uci: 'a2a3',
-        san: 'a3',
-        card: reviewCard(null, 'good', NOW),
-        habit: { uci: habit.uci, san: habit.san },
-      },
-    ];
-    expect(starterGrowth(italian, passed, passed)).toBe(8);
-    expect(starterGrowth(italian, passed, drilled(own.at(-1)!))).toBeNull();
-    expect(starterGrowth(italian, passed, drilled(own[0]!))).toBeNull();
   });
 
   it('accepts only known starters and steps', () => {

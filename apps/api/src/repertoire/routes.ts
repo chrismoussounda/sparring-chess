@@ -31,9 +31,7 @@ import {
   positionKey,
   replyShares,
   reviewCard,
-  BEGINNER_STARTERS,
   starterById,
-  starterGrowth,
   starterMoves,
   starterRequestSchema,
   pgnMoves,
@@ -61,7 +59,7 @@ import type { LineEngine } from '../coach/gameCoach.js';
 import type { LichessExplorer } from '../explorer/lichess.js';
 import { LichessError } from '../lichess/queue.js';
 import { editorOf } from '../auth/editor.js';
-import { cardMoves, drillMoves, fixCards } from './drillMoves.js';
+import { drillMoves, fixCards } from './drillMoves.js';
 import { fixLines } from './fixLines.js';
 
 export interface RepertoireDeps {
@@ -197,25 +195,6 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     return { added: await change(playerId, color, current, [], add), conflicts };
   }
 
-  /** Grows a new player's beginner starters whose drilled moves all passed; the deepest step reached. */
-  async function grow(playerId: string, color: RepertoireColor): Promise<number | null> {
-    if ((await deps.players.findById(playerId))?.level !== 'new') return null;
-    let grown: number | null = null;
-    for (const id of BEGINNER_STARTERS[color]) {
-      const starter = starterById(id)!;
-      const next = starterGrowth(
-        starter,
-        await cardMoves(repo, playerId, color),
-        await drilled(playerId, color),
-      );
-      if (next === null) continue;
-      // A move the player already answers differently never merges, so the step is never reached.
-      const { added } = await merge(playerId, color, starterMoves(starter, next));
-      if (added > 0) grown = Math.max(grown ?? 0, next);
-    }
-    return grown;
-  }
-
   app.get('/repertoire/due', async (request, reply) => {
     const playerId = await editorOf(deps.players, request);
     if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
@@ -328,12 +307,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     };
     if (move.habit) await repo.reviewFix(who.playerId, who.color, review);
     else await repo.review(who.playerId, who.color, review);
-    // The answer is saved: a failed growth is tried again on the next drill, not reported as an error.
-    const grown = await grow(who.playerId, who.color).catch((err: unknown) => {
-      request.log.error({ err }, 'starter growth failed');
-      return null;
-    });
-    const answer: DrillAnswerResponse = { card, grown };
+    const answer: DrillAnswerResponse = { card };
     return answer;
   });
 

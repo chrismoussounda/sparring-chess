@@ -3,7 +3,6 @@ import {
   REPERTOIRE_COLORS,
   STARTER_DEPTHS,
   starterById,
-  type DrillAnswerResponse,
   type RepertoireColor,
   type StarterRepertoire,
 } from '@sparring/shared';
@@ -49,15 +48,8 @@ export function useStarters() {
   return { due, loaded, ...loading };
 }
 
-/** For a new player's drill: the starter ideas to read first, and whether an answer grew them. */
+/** For a new player's drill: the starter ideas to read first. */
 export function useStarterDrill(color: RepertoireColor) {
   const isNew = useIsNewPlayer();
-  const [grown, setGrown] = useState(false);
-  return {
-    ideas: isNew ? beginnerStarters(color) : [],
-    grown,
-    onAnswer: (answer: DrillAnswerResponse) => {
-      if (answer.grown) setGrown(true);
-    },
-  };
+  return { ideas: isNew ? beginnerStarters(color) : [] };
 }
