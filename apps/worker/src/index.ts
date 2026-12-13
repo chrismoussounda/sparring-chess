@@ -19,7 +19,7 @@ import {
   skillsAgainKey,
   skillsJob,
 } from '@sparring/shared';
-import { Queue, Worker } from 'bullmq';
+import { type Job, Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { loadConfig } from './config.js';
@@ -134,9 +134,15 @@ async function enqueueRepertoire(playerId: string, dropStarters = false) {
   );
 }
 
-async function runRepertoire(playerId: string) {
-  const again = await redis.getdel(repertoireAgainKey(playerId));
-  await rebuildRepertoire(repertoire, positions, playerId, again === 'starters');
+// The flag leaves redis when the run starts, so it goes into the job data for a stalled job's rerun.
+async function runRepertoire(job: Job<{ playerId: string; dropStarters?: boolean }>) {
+  const { playerId } = job.data;
+  let dropStarters = job.data.dropStarters === true;
+  if ((await redis.getdel(repertoireAgainKey(playerId))) === 'starters' && !dropStarters) {
+    dropStarters = true;
+    await job.updateData({ playerId, dropStarters });
+  }
+  await rebuildRepertoire(repertoire, positions, playerId, dropStarters);
 }
 
 async function enqueueProfile(playerId: string) {
@@ -240,7 +246,7 @@ const workers = [
     QUEUES.profile,
     (job) =>
       job.name === 'rebuild-repertoire'
-        ? runRepertoire(job.data.playerId)
+        ? runRepertoire(job)
         : rebuildProfile(mistakes, job.data.playerId),
     {
       connection,
