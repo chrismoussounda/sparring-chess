@@ -56,6 +56,33 @@ export function DrillPage() {
   );
 }
 
+/** Opened on request: each line's coach text counts against the player's daily questions. */
+function FixEndLines({
+  color,
+  position,
+  fix,
+  username,
+}: {
+  color: RepertoireColor;
+  position: string;
+  fix: string;
+  username: string;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return open ? (
+    <FixLines color={color} position={position} username={username} />
+  ) : (
+    <button
+      type="button"
+      className="self-start rounded-lg px-2 py-1 text-sm font-semibold text-accent hover:bg-soft"
+      onClick={() => setOpen(true)}
+    >
+      {t('habits.lines.show', { fix })}
+    </button>
+  );
+}
+
 function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username: string }) {
   const { t } = useTranslation();
   const [rating, , ratingReady] = usePlayerRating(props.username);
@@ -386,7 +413,13 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
       )}
       {fixEnded && (
         <>
-          <FixLines color={color} position={fixEnded.position} username={username} />
+          <FixEndLines
+            key={lineIndex}
+            color={color}
+            position={fixEnded.position}
+            fix={san(fixEnded.san)}
+            username={username}
+          />
           <button
             type="button"
             className={primaryButton}
