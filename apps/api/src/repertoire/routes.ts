@@ -5,8 +5,9 @@ import {
   cardStatus,
   fixProgress,
   fixSession,
-  habitFixes,
-  rebuildChanges,
+  rebuildFromGames,
+  reachableChange,
+  type RebuildStore,
   rebuildPreview,
   repertoireFromGames,
   type FixesView,
@@ -40,7 +41,6 @@ import {
   repertoireImportSchema,
   repertoireLineSchema,
   repertoireRemoveSchema,
-  unreachableMoves,
   type BookView,
   type GameBookView,
   type DrillAnswerResponse,
@@ -159,13 +159,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     remove: RepertoireMove[],
     add: RepertoireMove[],
   ) {
-    const removed = new Set(remove.map(keyOf));
-    const next = [...current.filter((move) => !removed.has(keyOf(move))), ...add];
-    const cut = new Set(unreachableMoves(next).map(keyOf));
-    return repo.change(playerId, color, {
-      remove: [...remove, ...current.filter((move) => cut.has(keyOf(move)))],
-      add: add.filter((move) => !cut.has(keyOf(move))),
-    });
+    return repo.change(playerId, color, reachableChange(current, remove, add));
   }
 
   const drilled = (playerId: string, color: RepertoireColor) => drillMoves(repo, playerId, color);
@@ -414,6 +408,8 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       maxPlies: FROM_GAMES.maxPlies,
     });
 
+  const rebuildStore: RebuildStore = { ...repo, games: gamesOf };
+
   app.get('/repertoire/:color/from-games', async (request, reply) => {
     const who = await owner(request, reply);
     if (!who) return;
@@ -430,14 +426,10 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
   app.post('/repertoire/:color/from-games', async (request, reply) => {
     const who = await owner(request, reply);
     if (!who) return;
-    const built = repertoireFromGames(who.color, await gamesOf(who.playerId, who.color));
-    const current = await repo.moves(who.playerId, who.color);
-    const { remove, add } = rebuildChanges(current, built);
-    const added = await change(who.playerId, who.color, current, remove, add);
-    const saved = await repo.addFixes(who.playerId, who.color, habitFixes(built.own));
+    const rebuilt = await rebuildFromGames(rebuildStore, who.playerId, who.color);
     const held = await heldFixes(who.playerId, who.color);
-    const fixes = saved.filter((position) => held.has(position)).length;
-    const result: RebuildResult = { replaced: remove.length, added, fixes };
+    const fixes = rebuilt.fixes.filter((position) => held.has(position)).length;
+    const result: RebuildResult = { replaced: rebuilt.replaced, added: rebuilt.added, fixes };
     return result;
   });
 
