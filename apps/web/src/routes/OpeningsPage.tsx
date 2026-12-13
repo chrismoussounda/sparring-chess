@@ -8,7 +8,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { Square } from 'chess.js';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarButton } from '../components/ActionBar.js';
 import { BAR_ICONS } from '../components/barIcons.js';
@@ -115,7 +115,8 @@ function Builder({
       : check.data
         ? { kind: 'ready', coverage: check.data }
         : { kind: 'idle' };
-  const due = useDue(moves);
+  const [dismissed, setDismissed] = useState(0);
+  const due = useDue(useMemo(() => ({ moves, dismissed }), [moves, dismissed]));
 
   const reload = () => {
     void queryClient.invalidateQueries({ queryKey: repertoireKey });
@@ -401,6 +402,7 @@ function Builder({
         username={username}
         onOpen={(next) => goTo(next)}
         onRebuilt={reload}
+        onDismissed={() => setDismissed((n) => n + 1)}
       />
       {idea && (
         <IdeaCard

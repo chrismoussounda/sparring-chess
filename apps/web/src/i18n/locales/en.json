@@ -1196,6 +1196,12 @@
     "failed": "Could not read your games. Try again.",
     "practise_one": "Practise the fix · {{count}}",
     "practise_other": "Practise the fixes · {{count}}",
+    "dismiss": "Drop this fix",
+    "dismissing": "Dropping…",
+    "dismissLabel": "Drop the fix {{fix}}",
+    "dismissFailed": "Could not drop the fix. Try again.",
+    "dismissConfirm": "Drop the fix {{fix}}?",
+    "dismissConfirmBody": "Your practice of it is lost, and the drill goes back to your repertoire move here.",
     "lines": {
       "show": "Lines after {{fix}}",
       "hide": "Hide the lines",

@@ -1200,6 +1200,12 @@
     "failed": "Impossible de lire tes parties. Réessaie.",
     "practise_one": "Travailler la correction · {{count}}",
     "practise_other": "Travailler les corrections · {{count}}",
+    "dismiss": "Retirer cette correction",
+    "dismissing": "Retrait…",
+    "dismissLabel": "Retirer la correction {{fix}}",
+    "dismissFailed": "Impossible de retirer la correction. Réessaie.",
+    "dismissConfirm": "Retirer la correction {{fix}} ?",
+    "dismissConfirmBody": "Tes révisions dessus sont perdues, et l’entraînement reprend le coup de ton répertoire ici.",
     "lines": {
       "show": "Suites après {{fix}}",
       "hide": "Masquer les suites",

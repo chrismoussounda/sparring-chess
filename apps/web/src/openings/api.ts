@@ -109,6 +109,11 @@ export const fetchGameBook = async (gameId: string, rating: number) =>
 export const fetchFixes = async (color: RepertoireColor) =>
   (await apiFetch<FixesView>(`/repertoire/${color}/fixes`))!;
 
+export const dismissFix = (color: RepertoireColor, position: string) =>
+  apiFetch(`/repertoire/${color}/fixes?${new URLSearchParams({ position })}`, {
+    method: 'DELETE',
+  });
+
 export const fetchFromGames = async (color: RepertoireColor) =>
   (await apiFetch<FromGamesView>(`/repertoire/${color}/from-games`))!;
 
