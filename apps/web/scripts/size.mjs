@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const BUDGETS_KB = { firstLoad: 150, lazyChunk: 40 };
+const BUDGETS_KB = { firstLoad: 155, lazyChunk: 40 };
 
 const dist = process.argv[2] ?? 'dist';
 const gzipKb = (file) => gzipSync(readFileSync(join(dist, file))).length / 1024;

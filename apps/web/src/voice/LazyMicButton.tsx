@@ -1,6 +1,7 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
+import { lazyNamed } from '../lazyNamed.js';
 
-const MicButton = lazy(() => import('./MicButton.js').then((m) => ({ default: m.MicButton })));
+const MicButton = lazyNamed(() => import('./MicButton.js'), 'MicButton');
 
 export function LazyMicButton() {
   return (
