@@ -13,6 +13,7 @@ import {
   type Device,
 } from '../players/device.js';
 import { readStorage, writeStorage } from '../storage.js';
+import { onReturn } from '../onReturn.js';
 
 export const OUTBOX_KEY = 'sparring.offlineGames';
 const MAX_GAMES = 50;
@@ -149,5 +150,5 @@ export function startOutbox(onSent?: () => void) {
       if (sent > 0) onSent?.();
     });
   flush();
-  window.addEventListener('online', flush);
+  onReturn(flush);
 }

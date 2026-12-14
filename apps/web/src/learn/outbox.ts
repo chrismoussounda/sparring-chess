@@ -7,6 +7,7 @@ import {
 import { API_BASE } from '../api.js';
 import { authHeaders, getDevice } from '../players/device.js';
 import { readStorage, removeStorage, writeStorage } from '../storage.js';
+import { onReturn } from '../onReturn.js';
 
 export const learnOutboxKey = (handle: string) => `sparring.offlineLearn.${handle}`;
 
@@ -130,5 +131,5 @@ export function startLearnOutbox(onSent?: () => void) {
       if (sent > 0) onSent?.();
     });
   flush();
-  window.addEventListener('online', flush);
+  onReturn(flush);
 }
