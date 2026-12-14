@@ -958,7 +958,12 @@
       "show": "See your session",
       "empty": "No puzzle tried in this session yet.",
       "chance": "Missed chance, {{date}}",
-      "lichess": "Lichess puzzle: {{themes}}"
+      "lichess": "Lichess puzzle: {{themes}}",
+      "panel": {
+        "title": "This session",
+        "empty": "The puzzles you try in this session show up here.",
+        "ideas": "Ideas to work on"
+      }
     },
     "focus": "Training: {{name}}",
     "all": "All your mistakes",

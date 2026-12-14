@@ -65,6 +65,7 @@ export function PuzzleTrainer({
   attempts,
   focus,
   training,
+  panel,
   onAttempt,
   onEnd,
   onNext,
@@ -74,6 +75,7 @@ export function PuzzleTrainer({
   attempts: readonly PuzzleSessionItem[] | null;
   focus: WeaknessRef | null;
   training: ReactNode;
+  panel?: ReactNode;
   onAttempt: () => void;
   onEnd: () => void;
   onNext?: () => void;
@@ -490,6 +492,7 @@ export function PuzzleTrainer({
           {t(full ? 'puzzles.session.show' : 'puzzles.nextPuzzle')}
         </button>
       )}
+      {panel}
     </BoardPanes>
   );
 }

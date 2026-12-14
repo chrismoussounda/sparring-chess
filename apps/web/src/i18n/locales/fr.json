@@ -962,7 +962,12 @@
       "show": "Voir le bilan",
       "empty": "Aucun exercice tenté dans cette séance.",
       "chance": "Occasion manquée, le {{date}}",
-      "lichess": "Exercice Lichess : {{themes}}"
+      "lichess": "Exercice Lichess : {{themes}}",
+      "panel": {
+        "title": "Cette séance",
+        "empty": "Les exercices tentés pendant cette séance s’affichent ici.",
+        "ideas": "Idées à travailler"
+      }
     },
     "focus": "Entraînement : {{name}}",
     "all": "Toutes tes erreurs",

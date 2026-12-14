@@ -1,14 +1,19 @@
-import { sessionTotals, SESSION_SIZE, type PuzzleSessionItem } from '@sparring/shared';
+import {
+  isPuzzleTheme,
+  sessionTotals,
+  SESSION_SIZE,
+  type PuzzleSessionItem,
+} from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { formatDuration } from '../games/clock.js';
 import { motifName } from '../i18n/motifs.js';
 import { lichessThemes, puzzleIdeas } from '../puzzles/ideas.js';
-import { resultLabel, sessionRounds, type Result } from '../puzzles/rounds.js';
+import { resultLabel, sessionRounds, type Result, type Round } from '../puzzles/rounds.js';
 import { relativeTime } from '../puzzles/time.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
-import { button, card, primaryButton } from './ui.js';
+import { button, card, chip, eyebrow, primaryButton } from './ui.js';
 
 const COLORS: Record<Result, string> = {
   firstTry: 'bg-accent',
@@ -75,24 +80,12 @@ export function SessionSummary({
   username: string;
   onMore: () => void;
 }) {
-  const { t, i18n } = useTranslation();
-  const shortDate = (iso: string) =>
-    new Date(iso).toLocaleDateString(i18n.language, { dateStyle: 'medium' });
+  const { t } = useTranslation();
   const totals = sessionTotals(attempts);
   const rounds = sessionRounds(attempts);
-  const ideas = new Map<string, number>();
-  for (const round of rounds) {
-    if (round.result === 'firstTry') continue;
-    for (const motif of puzzleIdeas(round.item.motifs, round.item.source)) {
-      ideas.set(motif, (ideas.get(motif) ?? 0) + 1);
-    }
-  }
-  const toWork = [...ideas]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([motif, count]) =>
-      count > 1 ? `${motifName(t, motif)} (${count})` : motifName(t, motif),
-    );
+  const toWork = sessionIdeas(rounds).map(([motif, count]) =>
+    count > 1 ? `${motifName(t, motif)} (${count})` : motifName(t, motif),
+  );
   const counts = (['firstTry', 'withHints', 'failed', 'solvedLater', 'fixed'] as const).filter(
     (key) => totals[key] > 0,
   );
@@ -160,52 +153,114 @@ export function SessionSummary({
         </Link>
       </div>
       {rounds.length > 0 && (
-        <ol className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-surface px-4 py-1 md:max-h-full md:self-start md:overflow-y-auto">
-          {rounds.map((round) => (
-            <li key={round.item.puzzleId} className="flex items-start gap-3 py-2 text-sm">
-              <span className={`mt-1.5 size-2.5 shrink-0 rounded-sm ${COLORS[round.result]}`} />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium">{resultLabel(t, round)}</span>
-                {round.item.source === 'lichess' ? (
-                  <a
-                    href={`https://lichess.org/training/${round.item.puzzleId}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="truncate text-muted hover:underline"
-                  >
-                    {t('puzzles.session.lichess', {
-                      themes: lichessThemes(round.item.motifs)
-                        .map((motif) => motifName(t, motif))
-                        .join(', '),
-                    })}
-                  </a>
-                ) : round.item.gameId === null ? (
-                  <span className="truncate text-muted">
-                    {t('puzzles.session.chance', { date: shortDate(round.item.playedAt) })}
-                  </span>
-                ) : (
-                  <Link
-                    to="/games/$id"
-                    params={{ id: round.item.gameId }}
-                    search={{ ply: round.item.ply }}
-                    className="truncate text-muted hover:underline"
-                  >
-                    {t('puzzles.session.vs', {
-                      opponent: round.item.opponent,
-                      date: shortDate(round.item.playedAt),
-                    })}
-                  </Link>
-                )}
-              </div>
-              <span className="shrink-0 text-muted">
-                {round.item.status === 'fixed'
-                  ? t('puzzles.session.row.fixed')
-                  : round.item.nextDueAt &&
-                    t('puzzles.next', { when: relativeTime(round.item.nextDueAt, i18n.language) })}
+        <SessionRounds
+          rounds={rounds}
+          className="rounded-2xl border border-line bg-surface px-4 py-1 md:max-h-full md:self-start md:overflow-y-auto"
+        />
+      )}
+    </section>
+  );
+}
+
+function sessionIdeas(rounds: readonly Round[]) {
+  const ideas = new Map<string, number>();
+  for (const round of rounds) {
+    if (round.result === 'firstTry') continue;
+    for (const motif of puzzleIdeas(round.item.motifs, round.item.source)) {
+      ideas.set(motif, (ideas.get(motif) ?? 0) + 1);
+    }
+  }
+  return [...ideas].sort((a, b) => b[1] - a[1]).slice(0, 3);
+}
+
+function SessionRounds({ rounds, className }: { rounds: readonly Round[]; className: string }) {
+  const { t, i18n } = useTranslation();
+  const shortDate = (iso: string) =>
+    new Date(iso).toLocaleDateString(i18n.language, { dateStyle: 'medium' });
+  return (
+    <ol className={`flex flex-col divide-y divide-line ${className}`}>
+      {rounds.map((round) => (
+        <li key={round.item.puzzleId} className="flex items-start gap-3 py-2 text-sm">
+          <span className={`mt-1.5 size-2.5 shrink-0 rounded-sm ${COLORS[round.result]}`} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="font-medium">{resultLabel(t, round)}</span>
+            {round.item.source === 'lichess' ? (
+              <a
+                href={`https://lichess.org/training/${round.item.puzzleId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="truncate text-muted hover:underline"
+              >
+                {t('puzzles.session.lichess', {
+                  themes: lichessThemes(round.item.motifs)
+                    .map((motif) => motifName(t, motif))
+                    .join(', '),
+                })}
+              </a>
+            ) : round.item.gameId === null ? (
+              <span className="truncate text-muted">
+                {t('puzzles.session.chance', { date: shortDate(round.item.playedAt) })}
               </span>
-            </li>
-          ))}
-        </ol>
+            ) : (
+              <Link
+                to="/games/$id"
+                params={{ id: round.item.gameId }}
+                search={{ ply: round.item.ply }}
+                className="truncate text-muted hover:underline"
+              >
+                {t('puzzles.session.vs', {
+                  opponent: round.item.opponent,
+                  date: shortDate(round.item.playedAt),
+                })}
+              </Link>
+            )}
+          </div>
+          <span className="shrink-0 text-muted">
+            {round.item.status === 'fixed'
+              ? t('puzzles.session.row.fixed')
+              : round.item.nextDueAt &&
+                t('puzzles.next', { when: relativeTime(round.item.nextDueAt, i18n.language) })}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function SessionPanel({ attempts }: { attempts: readonly PuzzleSessionItem[] }) {
+  const { t } = useTranslation();
+  const rounds = sessionRounds(attempts);
+  const ideas = sessionIdeas(rounds);
+  return (
+    <section className={`${card} hidden md:flex`} aria-labelledby="session-rounds">
+      <h2 id="session-rounds" className={eyebrow}>
+        {t('puzzles.session.panel.title')}
+      </h2>
+      {rounds.length === 0 ? (
+        <p className="text-sm text-muted">{t('puzzles.session.panel.empty')}</p>
+      ) : (
+        <SessionRounds rounds={rounds} className="-my-2" />
+      )}
+      {ideas.length > 0 && (
+        <>
+          <h3 className={eyebrow}>{t('puzzles.session.panel.ideas')}</h3>
+          <div className="flex flex-wrap gap-1">
+            {ideas.map(([motif]) =>
+              isPuzzleTheme(motif) ? (
+                <Link key={motif} to="/puzzles" search={{ theme: motif }} className={chip}>
+                  {motifName(t, motif)}
+                </Link>
+              ) : (
+                <span
+                  key={motif}
+                  className="rounded-lg border border-line px-2 py-1 text-sm font-semibold text-muted"
+                >
+                  {motifName(t, motif)}
+                </span>
+              ),
+            )}
+          </div>
+        </>
       )}
     </section>
   );

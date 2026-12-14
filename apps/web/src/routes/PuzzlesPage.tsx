@@ -15,7 +15,7 @@ import { LoadError } from '../components/LoadError.js';
 import { BoardSkeleton } from '../components/Skeleton.js';
 import { button } from '../components/ui.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { SessionSummary } from '../components/PuzzleSession.js';
+import { SessionPanel, SessionSummary } from '../components/PuzzleSession.js';
 import { motifName } from '../i18n/motifs.js';
 import { ApiError } from '../players/api.js';
 import { useDevice } from '../players/device.js';
@@ -95,6 +95,7 @@ export function PuzzlesPage() {
           attempts={done}
           focus={focus}
           training={training}
+          panel={<SessionPanel attempts={done} />}
           onAttempt={onAttempt}
           onEnd={() => setEnded(true)}
         />
