@@ -148,6 +148,17 @@ describe('offline game outbox', () => {
     expect(ids.map(offlineGameStatus)).toEqual(['added', 'recorded', 'refused']);
   });
 
+  it('sends the games behind one whose player the server does not know', async () => {
+    setDevice({ username: 'bob', token: 'bob-token' });
+    queueOfflineGame(game(ids[0]!));
+    setDevice({ username: 'ann', token: 'ann-token' });
+    queueOfflineGame(game(ids[1]!));
+    const answers = [new Response('{}', { status: 401 }), new Response('{}')];
+    expect(await flushOutbox(vi.fn(async () => answers.shift()!))).toBe(1);
+    expect(offlineGameStatus(ids[0]!)).toBe('queued');
+    expect(pendingOfflineGames()).toBe(1);
+  });
+
   it('keeps the badges a sent game earned', async () => {
     setDevice({ username: 'bob', token: 'bob-token' });
     queueOfflineGame(game(ids[0]!));

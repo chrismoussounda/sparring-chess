@@ -119,6 +119,8 @@ async function send(fetcher: typeof fetch): Promise<number> {
     } catch {
       break;
     }
+    // An unknown player is this game's problem: the games of other players still go.
+    if (response.status === 401) continue;
     if (response.status >= 500 || RETRY_STATUSES.has(response.status)) break;
     const answer = response.ok ? await answerOf(response) : null;
     outcomes.set(game.id, !answer ? 'refused' : answer.added ? 'added' : 'recorded');
@@ -129,7 +131,7 @@ async function send(fetcher: typeof fetch): Promise<number> {
   return sent;
 }
 
-const RETRY_STATUSES = new Set([401, 408, 429]);
+const RETRY_STATUSES = new Set([408, 429]);
 
 async function answerOf(response: Response): Promise<OfflineGameResponse> {
   try {
