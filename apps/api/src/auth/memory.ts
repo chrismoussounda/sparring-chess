@@ -8,7 +8,10 @@ import {
   type PlayerRow,
 } from '@sparring/db';
 
-export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
+export function memoryAccountRepo(players: {
+  rows: PlayerRow[];
+  dropTokens?(playerId: string, keep: string | null): void;
+}) {
   const accounts: Account[] = [];
   const tokens = new Map<
     string,
@@ -114,8 +117,9 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       const live = codes.get(`${playerId}:${accountId}`);
       return live && live.expiresAt > new Date() ? live.code : null;
     },
-    async claimPlayer(accountId, playerId) {
+    async claimPlayer(accountId, playerId, proved) {
       owners.set(playerId, accountId);
+      if (proved) players.dropTokens?.(playerId, proved.keepTokenHash);
       for (const key of codes.keys()) if (key.startsWith(`${playerId}:`)) codes.delete(key);
     },
     async signInWith(provider: AccountProvider, subject: string, email: string | null) {

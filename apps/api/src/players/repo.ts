@@ -22,7 +22,11 @@ export function toView(row: PlayerRow, summary: PlayerSummary, canEdit: boolean)
   };
 }
 
-export function memoryPlayerRepo(): PlayerRepo & { rows: PlayerRow[]; merged: string[][] } {
+export function memoryPlayerRepo(): PlayerRepo & {
+  rows: PlayerRow[];
+  merged: string[][];
+  dropTokens(playerId: string, keep: string | null): void;
+} {
   const rows: PlayerRow[] = [];
   const merged: string[][] = [];
   const tokens = new Map<string, string>();
@@ -124,6 +128,10 @@ export function memoryPlayerRepo(): PlayerRepo & { rows: PlayerRow[]; merged: st
     },
     async tokenOwner(tokenHash) {
       return tokens.get(tokenHash) ?? null;
+    },
+    dropTokens(playerId, keep) {
+      for (const [hash, owner] of tokens)
+        if (owner === playerId && hash !== keep) tokens.delete(hash);
     },
     async summary() {
       return { imports: [], games: { total: 0, analysed: 0, pending: 0, failed: 0 } };

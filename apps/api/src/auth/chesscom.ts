@@ -3,7 +3,8 @@ import type { AccountRepo, PlayerRepo } from '@sparring/db';
 import { RateLimited } from '@sparring/import';
 import { chessUsernameSchema, playerHandleSchema, type ChesscomCode } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
-import { editorOf } from './editor.js';
+import { hashToken } from '../players/repo.js';
+import { bearer, editorOf } from './editor.js';
 
 export interface ChesscomClaimDeps {
   accounts: Pick<
@@ -91,7 +92,11 @@ export const chesscomClaimRoutes: FastifyPluginAsync<ChesscomClaimDeps> = async 
       // chess.com serves its profiles from a cache, so a fresh edit can take a few minutes.
       return reply.code(409).send({ error: 'the code is not in the chess.com Location yet' });
     }
-    await accounts.claimPlayer(accountId, player.id);
+    const token = bearer(request);
+    const own = token && (await players.tokenOwner(hashToken(token))) === player.id;
+    await accounts.claimPlayer(accountId, player.id, {
+      keepTokenHash: own ? hashToken(token) : null,
+    });
     return reply.code(204).send();
   });
 

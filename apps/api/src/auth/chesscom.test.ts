@@ -106,7 +106,9 @@ describe('chess.com verification by Location code', () => {
   it('releases a player back to its devices, with its data', async () => {
     const { app, cookie, token, locations } = await withPlayer();
     locations.set('bob', (await askCode(app, cookie)).json<ChesscomCode>().code);
-    await check(app, cookie);
+    await post(app, '/account/players/bob/verify', {}, cookie, {
+      authorization: `Bearer ${token}`,
+    });
     const eve = (await signUp(app, 'eve@example.com')).cookie;
     expect((await release(app)).statusCode).toBe(401);
     expect((await release(app, cookie, 'nobody')).statusCode).toBe(404);

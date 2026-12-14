@@ -199,6 +199,29 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       expect(await playersRepo.tokenOwner('device')).toBe(player!.id);
     }));
 
+  it('drops the other device tokens of a player claimed through the site', () =>
+    withRollback(async (db) => {
+      const repo = accountRepo(db);
+      const playersRepo = playerRepo(db);
+      const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
+      const [player] = await db
+        .insert(players)
+        .values({
+          handle: 'rollback-ann',
+          chesscomUsername: 'rollback-ann',
+          displayName: 'rollback-ann',
+        })
+        .returning();
+      await db.insert(deviceTokens).values([
+        { tokenHash: 'stranger', playerId: player!.id },
+        { tokenHash: 'mine', playerId: player!.id },
+      ]);
+      await repo.claimPlayer(ann.id, player!.id, { keepTokenHash: 'mine' });
+      expect(await repo.releasePlayer(ann.id, player!.id)).toBe(true);
+      expect(await playersRepo.tokenOwner('stranger')).toBeNull();
+      expect(await playersRepo.tokenOwner('mine')).toBe(player!.id);
+    }));
+
   it('releases a player back to its device tokens, for its own account only', () =>
     withRollback(async (db) => {
       const repo = accountRepo(db);

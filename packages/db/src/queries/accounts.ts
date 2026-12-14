@@ -1,7 +1,7 @@
-import { and, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { accounts, emailTokens, type Account } from '../schema/accounts.js';
-import { players, verificationCodes } from '../schema/players.js';
+import { deviceTokens, players, verificationCodes } from '../schema/players.js';
 import { playerColumns, type PlayerRow } from './players.js';
 
 export type AccountProvider = 'google' | 'lichess';
@@ -89,8 +89,16 @@ export interface AccountRepo {
     expiresAt: Date,
   ): Promise<void>;
   verificationCode(playerId: string, accountId: string): Promise<string | null>;
-  /** The player now belongs to the account: devices without it can only view. */
-  claimPlayer(accountId: string, playerId: string): Promise<void>;
+  /**
+   * The player now belongs to the account: devices without it can only view. A claim proved on
+   * the site drops the player's device tokens, which would edit it again once it is released,
+   * except the claiming device's own.
+   */
+  claimPlayer(
+    accountId: string,
+    playerId: string,
+    proved?: { keepTokenHash: string | null },
+  ): Promise<void>;
   /**
    * The player and its data stay, and its device tokens can edit again. False when the account
    * does not own it.
@@ -308,13 +316,24 @@ export function accountRepo(db: Db): AccountRepo {
         );
       return row?.code ?? null;
     },
-    async claimPlayer(accountId, playerId) {
+    async claimPlayer(accountId, playerId, proved) {
       await db.transaction(async (tx) => {
         await tx
           .update(players)
           .set({ accountId, verifiedAt: sql`now()` })
           .where(eq(players.id, playerId));
         await tx.delete(verificationCodes).where(eq(verificationCodes.playerId, playerId));
+        if (proved) {
+          const keep = proved.keepTokenHash;
+          await tx
+            .delete(deviceTokens)
+            .where(
+              and(
+                eq(deviceTokens.playerId, playerId),
+                keep ? ne(deviceTokens.tokenHash, keep) : undefined,
+              ),
+            );
+        }
       });
     },
     async releasePlayer(accountId, playerId) {
