@@ -1592,7 +1592,7 @@
     "continue": "Continue",
     "why": {
       "build-repertoire": "You need a few prepared moves before you can train them.",
-      "drill": "These moves from your own openings are due, before you forget them.",
+      "drill": "Moves from your own openings: the ones due first, before you forget them, then new ones.",
       "puzzles": "Picked for what costs you points: your own mistakes, then your weakest themes.",
       "endgames": "Endgames you lost or still have to learn.",
       "game": "Use what you trained against a bot that leaves you chances.",
