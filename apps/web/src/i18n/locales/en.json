@@ -2363,6 +2363,12 @@
       "white": "White to move",
       "black": "Black to move"
     },
+    "steps": {
+      "title": "Steps",
+      "show": "Explanation",
+      "done": "Right",
+      "missed": "Missed"
+    },
     "goals": {
       "moves": "Find the best move.",
       "check": "Give check.",

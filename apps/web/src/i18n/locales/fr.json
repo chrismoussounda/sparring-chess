@@ -2367,6 +2367,12 @@
       "white": "Les Blancs jouent",
       "black": "Les Noirs jouent"
     },
+    "steps": {
+      "title": "Étapes",
+      "show": "Explication",
+      "done": "Réussi",
+      "missed": "Manqué"
+    },
     "goals": {
       "moves": "Trouve le meilleur coup.",
       "check": "Fais échec.",
