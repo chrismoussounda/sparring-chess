@@ -1,12 +1,11 @@
 import { Link } from '@tanstack/react-router';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from './Logo.js';
+import { lazyNamed } from '../lazyNamed.js';
 import { setPrefs, usePrefs } from '../prefs.js';
 
-const SettingsSheet = lazy(() =>
-  import('./SettingsSheet.js').then((m) => ({ default: m.SettingsSheet })),
-);
+const SettingsSheet = lazyNamed(() => import('./SettingsSheet.js'), 'SettingsSheet');
 
 const GEAR =
   'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1';
