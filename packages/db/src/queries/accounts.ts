@@ -8,6 +8,22 @@ export type AccountProvider = 'google' | 'lichess';
 export type EmailTokenKind = 'verify' | 'reset';
 export type EmailChange = { accountId: string; email: string } | 'taken' | null;
 
+export interface OwnCoachKey {
+  sealed: string;
+  hint: string;
+  baseUrl: string;
+  modelFast: string;
+  modelDeep: string | null;
+}
+
+export const NO_COACH_KEY = {
+  coachKey: null,
+  coachKeyHint: null,
+  coachBaseUrl: null,
+  coachModelFast: null,
+  coachModelDeep: null,
+} as const;
+
 export interface AccountRepo {
   /** Null when the email already has an account. */
   createWithPassword(email: string, passwordHash: string): Promise<Account | null>;
@@ -82,7 +98,7 @@ export interface AccountRepo {
   releasePlayer(accountId: string, playerId: string): Promise<boolean>;
   players(accountId: string): Promise<PlayerRow[]>;
   owns(accountId: string, playerId: string): Promise<boolean>;
-  setCoachKey(accountId: string, sealed: string | null, hint: string | null): Promise<void>;
+  setCoachKey(accountId: string, key: OwnCoachKey | null): Promise<void>;
   remove(accountId: string): Promise<void>;
 }
 
@@ -149,8 +165,7 @@ export function accountRepo(db: Db): AccountRepo {
           emailVerifiedAt: sql`now()`,
           googleSub: null,
           lichessId: null,
-          coachKey: null,
-          coachKeyHint: null,
+          ...NO_COACH_KEY,
         })
         .where(and(eq(accounts.id, accountId), isNull(accounts.emailVerifiedAt)));
     },
@@ -323,10 +338,20 @@ export function accountRepo(db: Db): AccountRepo {
         .where(and(eq(players.id, playerId), eq(players.accountId, accountId)));
       return !!row;
     },
-    async setCoachKey(accountId, sealed, hint) {
+    async setCoachKey(accountId, key) {
       await db
         .update(accounts)
-        .set({ coachKey: sealed, coachKeyHint: sealed ? hint : null })
+        .set(
+          key
+            ? {
+                coachKey: key.sealed,
+                coachKeyHint: key.hint,
+                coachBaseUrl: key.baseUrl,
+                coachModelFast: key.modelFast,
+                coachModelDeep: key.modelDeep,
+              }
+            : NO_COACH_KEY,
+        )
         .where(eq(accounts.id, accountId));
     },
     async remove(accountId) {
