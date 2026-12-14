@@ -8,11 +8,12 @@ import {
 } from '@sparring/shared';
 import { readStorage, removeStorage, writeStorage } from '../storage.js';
 import type { EngineGameAction, EngineGameState } from './engineGame.js';
-import { LOCAL_GAME_KEY, LocalGame, handoverSave, type LocalEngine } from './localGame.js';
+import { GAME_KEY, LOCAL_GAME_KEY } from './gameKeys.js';
+import { LocalGame, handoverSave, type LocalEngine } from './localGame.js';
 import { flushOutbox, queueOfflineGame } from './outbox.js';
 import type { ConnectionStatus, PlaySocket } from './socket.js';
 
-export const GAME_KEY = 'sparring.currentGame';
+export { GAME_KEY };
 /** How long a game waits for the server to come back before the browser takes it over. */
 const TABS_CHANNEL = 'sparring.localGame';
 export const HANDOVER_MS = 3000;

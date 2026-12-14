@@ -11,7 +11,12 @@ export interface Device {
 }
 
 const STORAGE_KEY = 'sparring.device';
-const listeners = new Set<() => void>();
+/** `merged`: the old player became the new one, so what was kept for it is still theirs. */
+export interface DeviceChange {
+  merged: boolean;
+}
+
+const listeners = new Set<(change: DeviceChange) => void>();
 
 export function parseDevice(raw: string | null): Device | null {
   try {
@@ -31,14 +36,14 @@ export function getDevice(): Device | null {
   return current;
 }
 
-export function setDevice(device: Device | null) {
+export function setDevice(device: Device | null, change: DeviceChange = { merged: false }) {
   current = device;
   if (device) writeStorage(STORAGE_KEY, JSON.stringify(device));
   else removeStorage(STORAGE_KEY);
-  for (const listener of listeners) listener();
+  for (const listener of listeners) listener(change);
 }
 
-export function subscribeDevice(listener: () => void) {
+export function subscribeDevice(listener: (change: DeviceChange) => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
