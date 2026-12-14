@@ -279,14 +279,20 @@ export function weaknessWhere({ kind, key }: WeaknessFilter): SQL {
   }
 }
 
+// Postgres takes at most 65535 parameters in one statement, and a game binds a few dozen.
+const INSERT_BATCH = 500;
+
 export async function insertGames(db: Db, rows: NewGame[]): Promise<number> {
-  if (rows.length === 0) return 0;
-  const inserted = await db
-    .insert(games)
-    .values(rows)
-    .onConflictDoNothing()
-    .returning({ id: games.id });
-  return inserted.length;
+  let added = 0;
+  for (let i = 0; i < rows.length; i += INSERT_BATCH) {
+    const inserted = await db
+      .insert(games)
+      .values(rows.slice(i, i + INSERT_BATCH))
+      .onConflictDoNothing()
+      .returning({ id: games.id });
+    added += inserted.length;
+  }
+  return added;
 }
 
 export interface OpeningRow {
