@@ -128,7 +128,11 @@
   "board": {
     "title": "Free play",
     "open": "Open on the free board",
-    "badPosition": "That position could not be set up, so the board starts from the beginning."
+    "badPosition": "That position could not be set up, so the board starts from the beginning.",
+    "moves": {
+      "title": "Moves",
+      "empty": "Play a move for either side: the moves show up here, and you can step back through them."
+    }
   },
   "newGame": {
     "title": "New game",
