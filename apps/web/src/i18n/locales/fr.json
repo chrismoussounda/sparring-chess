@@ -1211,6 +1211,12 @@
       "again": "Rejouer",
       "line": "La ligne",
       "next": "Suivant"
+    },
+    "state": {
+      "done": "Piège tendu",
+      "avoided": "Évité",
+      "fell": "Tombé dedans",
+      "none": "Pas encore essayé"
     }
   },
   "habits": {

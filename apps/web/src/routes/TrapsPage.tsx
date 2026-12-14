@@ -32,6 +32,7 @@ import { playSound } from '../sound.js';
 import { useMoveSound } from '../hooks/useMoveSound.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { useTrapText } from '../openings/useTrapText.js';
+import { readTrapProgress, saveTrapResult, type TrapResult } from '../openings/trapProgress.js';
 
 const AUTO_MS = 600;
 const REPLY_DEPTH = 12;
@@ -45,6 +46,7 @@ export function TrapsPage() {
 
 function TrapList() {
   const { t } = useTranslation();
+  const [progress] = useState(readTrapProgress);
   return (
     <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
       <PageHeader title={t('traps.title')} />
@@ -52,7 +54,7 @@ function TrapList() {
       <p className="max-w-prose text-sm text-muted">{t('traps.intro')}</p>
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {OPENING_TRAPS.map((trap) => (
-          <TrapRow key={trap.id} trap={trap} />
+          <TrapRow key={trap.id} trap={trap} results={progress[trap.id] ?? {}} />
         ))}
       </ul>
       <Link
@@ -66,16 +68,32 @@ function TrapList() {
   );
 }
 
-function TrapRow({ trap }: { trap: OpeningTrap }) {
+function TrapRow({
+  trap,
+  results,
+}: {
+  trap: OpeningTrap;
+  results: Partial<Record<TrapSide, TrapResult>>;
+}) {
   const { t } = useTranslation();
+  const san = useSan();
   const text = useTrapText(trap);
+  const moves = trap.line.split(' ').map(san);
+  const before = lineText(moves.slice(0, trap.errorPly));
+  const throughError = lineText(moves.slice(0, trap.errorPly + 1));
+  const full = lineText(moves);
   return (
     <li className={`${card} justify-between`}>
-      <div>
+      <div className="flex flex-col gap-1">
         <h2 className={heading}>{text.name}</h2>
         <p className="text-xs text-muted">{t(`traps.setBy.${trap.setter}`)}</p>
+        <p className="text-sm tabular-nums">
+          {before}
+          <span className="font-semibold text-danger">{throughError.slice(before.length)}</span>
+          {full.slice(throughError.length)}
+        </p>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-x-2 gap-y-1">
         {SIDES.map((side) => (
           <Link
             key={side}
@@ -85,6 +103,20 @@ function TrapRow({ trap }: { trap: OpeningTrap }) {
           >
             {t(`traps.sides.${side}`)}
           </Link>
+        ))}
+        {SIDES.map((side) => (
+          <p
+            key={side}
+            className={`text-center text-xs ${
+              results[side] === 'fell'
+                ? 'text-danger'
+                : results[side]
+                  ? 'text-accent'
+                  : 'text-muted'
+            }`}
+          >
+            {t(`traps.state.${results[side] ?? 'none'}`)}
+          </p>
         ))}
       </div>
     </li>
@@ -123,6 +155,10 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
   ).san;
   const expected = line.moves[state.ply];
   useMoveSound(fen);
+
+  useEffect(() => {
+    if (state.outcome !== 'playing') saveTrapResult(trap.id, side, state.outcome);
+  }, [state.outcome, trap.id, side]);
 
   useEffect(() => {
     if (state.outcome === 'fell' && side === 'avoid') playSound('wrong');

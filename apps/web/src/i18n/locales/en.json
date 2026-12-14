@@ -1207,6 +1207,12 @@
       "again": "Again",
       "line": "The line",
       "next": "Next"
+    },
+    "state": {
+      "done": "Trap set",
+      "avoided": "Avoided",
+      "fell": "Fell for it",
+      "none": "Not tried yet"
     }
   },
   "habits": {
