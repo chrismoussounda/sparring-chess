@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../client.js';
 import { goals } from '../schema/goals.js';
-import { lessonProgress } from '../schema/lessons.js';
+import { learnSyncs, lessonProgress } from '../schema/lessons.js';
 import { visionScores } from '../schema/vision.js';
 import {
   coachMessages,
@@ -319,5 +319,26 @@ describe.skipIf(!testDatabaseUrl)('mergePlayers', () => {
         { game: 'find-square', best: 15, last: 11, plays: 4 },
         { game: 'knight-route', best: 5, last: 5, plays: 2 },
       ]);
+    }));
+
+  it('keeps one copy of a run both players already sent', () =>
+    withRollback(async (db) => {
+      const from = await player(db, 'merge-s1');
+      const into = await player(db, 'merge-s2');
+      const shared = '00000000-0000-4000-8000-000000000001';
+      const own = '00000000-0000-4000-8000-000000000002';
+      await db.insert(learnSyncs).values([
+        { playerId: from, syncId: shared },
+        { playerId: from, syncId: own },
+        { playerId: into, syncId: shared },
+      ]);
+
+      await mergePlayers(db, from, into);
+
+      const rows = await db
+        .select({ syncId: learnSyncs.syncId })
+        .from(learnSyncs)
+        .where(eq(learnSyncs.playerId, into));
+      expect(rows.map((r) => r.syncId).sort()).toEqual([shared, own]);
     }));
 });
