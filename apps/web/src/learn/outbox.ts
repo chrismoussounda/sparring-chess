@@ -60,9 +60,9 @@ export function pendingLearn(handle: string): number {
 }
 
 // The id stays with the run through every resend, so the server counts it once.
-export function queueLessonAttempt(handle: string, attempt: Omit<QueuedLessonAttempt, 'syncId'>) {
+export function queueLessonAttempt(handle: string, attempt: QueuedLessonAttempt) {
   const queue = readQueue(handle);
-  const run = { ...attempt, syncId: crypto.randomUUID() };
+  const run = { ...attempt, syncId: attempt.syncId ?? crypto.randomUUID() };
   writeQueue(handle, { ...queue, lessons: [...queue.lessons, run] });
 }
 

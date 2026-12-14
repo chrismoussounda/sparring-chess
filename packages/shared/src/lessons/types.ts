@@ -120,6 +120,7 @@ export type LessonAnswer = z.infer<typeof lessonAnswerSchema>;
 export const lessonAttemptSchema = z.object({
   answers: z.array(lessonAnswerSchema).max(40),
   ms: z.number().int().min(0).max(3_600_000),
+  syncId: z.uuid().optional(),
 });
 export type LessonAttemptInput = z.infer<typeof lessonAttemptSchema>;
 

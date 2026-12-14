@@ -8,7 +8,7 @@ import { visionGameSchema, visionScoreSchema } from './vision/games.js';
  */
 export const learnSyncSchema = z.object({
   lessons: lessonAttemptSchema
-    .extend({ id: z.string().max(64), at: z.iso.datetime(), syncId: z.uuid().optional() })
+    .extend({ id: z.string().max(64), at: z.iso.datetime() })
     .array()
     .max(50)
     .default([]),

@@ -108,6 +108,16 @@ describe('learn outbox', () => {
     expect(new Set(ids[0]).size).toBe(2);
   });
 
+  it('keeps the sync id the run was first sent with', async () => {
+    const syncId = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
+    queueLessonAttempt('ana', { ...lessonRun, syncId });
+    const fetcher = vi.fn(ok({ lessons: 0, vision: 0 }));
+    await flushLearnOutbox(fetcher as typeof fetch);
+    expect(JSON.parse(fetcher.mock.calls[0]![1].body as string)).toMatchObject({
+      lessons: [{ syncId }],
+    });
+  });
+
   it('drops only the runs that no longer read', () => {
     localStorage.setItem(
       learnOutboxKey('ana'),
