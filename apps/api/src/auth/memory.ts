@@ -1,4 +1,12 @@
-import type { Account, AccountProvider, AccountRepo, PlayerRepo, PlayerRow } from '@sparring/db';
+import {
+  NO_COACH_KEY,
+  type Account,
+  type AccountProvider,
+  type AccountRepo,
+  type OwnCoachKey,
+  type PlayerRepo,
+  type PlayerRow,
+} from '@sparring/db';
 
 export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
   const accounts: Account[] = [];
@@ -23,8 +31,7 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       emailVerifiedAt: null,
       googleSub: null,
       lichessId: null,
-      coachKey: null,
-      coachKeyHint: null,
+      ...NO_COACH_KEY,
       createdAt: new Date(0),
       updatedAt: new Date(0),
       ...fields,
@@ -67,8 +74,7 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
           emailVerifiedAt: new Date(0),
           googleSub: null,
           lichessId: null,
-          coachKey: null,
-          coachKeyHint: null,
+          ...NO_COACH_KEY,
         });
       }
     },
@@ -144,9 +150,21 @@ export function memoryAccountRepo(players: { rows: PlayerRow[] }) {
       account[field[provider]] = null;
       return true;
     },
-    async setCoachKey(accountId: string, sealed: string | null, hint: string | null) {
+    async setCoachKey(accountId: string, key: OwnCoachKey | null) {
       const account = byId(accountId);
-      if (account) Object.assign(account, { coachKey: sealed, coachKeyHint: sealed ? hint : null });
+      if (!account) return;
+      Object.assign(
+        account,
+        key
+          ? {
+              coachKey: key.sealed,
+              coachKeyHint: key.hint,
+              coachBaseUrl: key.baseUrl,
+              coachModelFast: key.modelFast,
+              coachModelDeep: key.modelDeep,
+            }
+          : NO_COACH_KEY,
+      );
     },
     async remove(accountId: string) {
       accounts.splice(

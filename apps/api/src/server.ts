@@ -1,4 +1,10 @@
-import { checkAnthropicKey, Coach, CoachBudget, createCoachModel } from '@sparring/coach';
+import {
+  checkOpenAICompatibleKey,
+  Coach,
+  CoachBudget,
+  createCoachModel,
+  publicFetch,
+} from '@sparring/coach';
 import {
   accountRepo,
   createDb,
@@ -38,7 +44,7 @@ import {
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
-import { OWN_KEY_MODELS, ownCoach } from './auth/coachKey.js';
+import { ownCoach } from './auth/coachKey.js';
 import { logMailer, smtpMailer } from './auth/mailer.js';
 import { googleProvider, lichessProvider } from './auth/oauth.js';
 import { argon2Passwords } from './auth/passwords.js';
@@ -306,7 +312,8 @@ const app = await buildApp(
       coachKey: {
         accounts,
         secret: config.BYOK_ENCRYPTION_KEY ?? null,
-        check: (key) => checkAnthropicKey(key, OWN_KEY_MODELS.fast),
+        check: ({ baseUrl, key, model }) =>
+          checkOpenAICompatibleKey({ baseURL: baseUrl, apiKey: key, model, fetch: publicFetch }),
       },
     },
     ownCoach:

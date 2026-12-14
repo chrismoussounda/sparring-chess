@@ -15,7 +15,7 @@ describe('account routes', () => {
       google: false,
       lichess: null,
       players: [],
-      coachKey: { available: true, hint: null },
+      coachKey: { available: true, saved: null },
     });
     const set = response.cookies.find((c) => c.name === SESSION_COOKIE)!;
     expect(set).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/' });
