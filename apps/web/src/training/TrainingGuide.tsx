@@ -24,6 +24,7 @@ function Guide({ rail }: { rail: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const search = useRouterState({ select: (s) => s.location.search });
   const { day, current, skipped, goTo, skip, stop } = useTrainingSession();
   const { plan } = usePlan(true, REFRESH_MS);
   const due = useDue(`${path} ${plan?.items.map((item) => item.progress).join()}`);
@@ -51,11 +52,15 @@ function Guide({ rail }: { rail: boolean }) {
   const place = left && stepLink(left, due);
   const away =
     !!place &&
-    path !==
+    (path !==
       Object.entries(('params' in place && place.params) || {}).reduce(
         (to, [name, value]) => to.replace(`$${name}`, String(value)),
         place.to as string,
-      );
+      ) ||
+      // Play drops its search once read, so only the drill's mode counts.
+      (left.kind === 'drill' &&
+        'search' in place &&
+        (search as { mode?: unknown }).mode !== (place.search as { mode: unknown }).mode));
 
   const open = (item: NonNullable<typeof step>) => {
     goTo(item.kind);
