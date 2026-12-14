@@ -16,6 +16,7 @@ import { useLearn } from '../../learn/useLearn.js';
 import { useLessonRun } from '../../learn/useLessonRun.js';
 import { useMoveSound } from '../../hooks/useMoveSound.js';
 import { LessonResult } from './LessonResult.js';
+import { LessonSteps } from './LessonSteps.js';
 import { StepDots } from './StepDots.js';
 
 export function LessonPage() {
@@ -268,6 +269,7 @@ function LessonRunner({ lesson, next }: { lesson: Lesson; next: string | null })
           )}
         </div>
       </section>
+      <LessonSteps lesson={lesson} run={run} />
     </BoardLayout>
   );
 }

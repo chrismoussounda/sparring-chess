@@ -1,4 +1,4 @@
-import { squareColour, type VisionGameId } from '@sparring/shared';
+import { squareColour, type VisionGameId, type VisionRound } from '@sparring/shared';
 import type { TFunction } from 'i18next';
 import type { RoundResult, VisionRun } from './run.js';
 
@@ -65,4 +65,23 @@ export function visionChoices(t: TFunction, run: VisionRun | null, san: Writer =
   if (round?.kind === 'colour')
     return (['light', 'dark'] as const).map((c) => ({ value: c, label: t(`vision.colour.${c}`) }));
   return [];
+}
+
+/** What a finished round asked, short enough for the run log; position rounds have no short name. */
+export function visionRoundLabel(round: VisionRound, san: Writer = asIs): string | null {
+  switch (round.kind) {
+    case 'find':
+    case 'name':
+    case 'colour':
+      return round.square;
+    case 'route':
+      return `${round.from}–${round.to}`;
+    case 'capture':
+      return san(`${round.piece.toUpperCase()}${round.from}`);
+    case 'read':
+    case 'write':
+      return san(round.san);
+    default:
+      return null;
+  }
 }

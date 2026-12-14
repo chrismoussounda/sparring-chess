@@ -165,3 +165,17 @@ describe('nextRound', () => {
     expect(wrong.at).toBeNull();
   });
 });
+
+describe('run log', () => {
+  it('keeps every finished round in order', () => {
+    const first = roundOf('find');
+    const second = roundOf('find', 2);
+    let run = pick(startRun(first), { kind: 'square', square: first.square });
+    run = nextRound(run, second);
+    run = nextRound(run, roundOf('find', 3));
+    expect(run.log.map((r) => [r.round, r.right])).toEqual([
+      [first, true],
+      [second, false],
+    ]);
+  });
+});

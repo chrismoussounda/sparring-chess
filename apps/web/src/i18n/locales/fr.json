@@ -2367,6 +2367,12 @@
       "white": "Les Blancs jouent",
       "black": "Les Noirs jouent"
     },
+    "steps": {
+      "title": "Étapes",
+      "show": "Explication",
+      "done": "Réussi",
+      "missed": "Manqué"
+    },
     "goals": {
       "moves": "Trouve le meilleur coup.",
       "check": "Fais échec.",
@@ -2458,6 +2464,12 @@
     }
   },
   "vision": {
+    "log": {
+      "title": "Cette partie",
+      "empty": "Chaque réponse s’affiche ici pendant que tu joues.",
+      "right": "Juste :",
+      "wrong": "Faux :"
+    },
     "title": "Vision de l’échiquier",
     "intro": "De courts jeux chronométrés pour lire l’échiquier plus vite. Chacun dure 30 ou 60 secondes : réussis le plus de manches possible.",
     "noPlayer": "Crée d’abord ton joueur sur la page d’accueil : tes records y sont enregistrés.",

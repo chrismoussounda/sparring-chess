@@ -27,6 +27,7 @@ export interface VisionRun {
   /** The last wrong pick, drawn on the board until the next pick. */
   miss: string | null;
   last: RoundResult | null;
+  log: RoundResult[];
 }
 
 const fresh = (round: VisionRound) => ({
@@ -43,6 +44,7 @@ export const startRun = (round: VisionRound): VisionRun => ({
   index: 0,
   score: 0,
   last: null,
+  log: [],
   ...fresh(round),
 });
 
@@ -64,12 +66,14 @@ export const solved = (run: VisionRun): boolean | null => {
 
 export function nextRound(run: VisionRun, round: VisionRound): VisionRun {
   const right = solved(run) ?? false;
+  const last = { right, round: run.round, moves: run.moves };
   return {
     ...run,
     ...fresh(round),
     index: run.index + 1,
     score: run.score + (right ? 1 : 0),
-    last: { right, round: run.round, moves: run.moves },
+    last,
+    log: [...run.log, last],
   };
 }
 
