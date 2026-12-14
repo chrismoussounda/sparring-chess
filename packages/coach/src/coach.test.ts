@@ -236,6 +236,24 @@ describe('Coach.commentMove', () => {
     expect(systemPrompt('fr', 'neutral', true)).toContain('Le joueur débute');
   });
 
+  it('keeps answers apart for another grade of the move or a distant rating', async () => {
+    const line = 'Nc7+ forks king and rook, then Nxa8 wins the rook.';
+    const { model, requests } = fakeModel([line, line, line]);
+    const c = coach(model);
+    await c.commentMove(forkReport(), 'player', options);
+    expect((await c.commentMove(forkReport(), 'player', { ...options, rating: 1150 })).source).toBe(
+      'cache',
+    );
+    await c.commentMove(forkReport(), 'player', { ...options, rating: 1800 });
+    const report = forkReport();
+    const good = {
+      ...report,
+      classification: { ...report.classification, class: 'good' as const },
+    };
+    await c.commentMove(good, 'player', options);
+    expect(requests).toHaveLength(3);
+  });
+
   it('retries once when the model invents a move, then strips it', async () => {
     const { model, requests } = fakeModel([
       'Nc7+ is strong. Qh5 would also win.',

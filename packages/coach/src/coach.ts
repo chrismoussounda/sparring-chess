@@ -92,6 +92,10 @@ const RETRY_NOTE: Record<Language, (moves: string) => string> = {
     `\n\nTa réponse précédente utilisait des coups absents des variantes ci-dessus (${moves}). N'utilise que les coups fournis.`,
 };
 
+// The text speaks to the player's level: close ratings share it.
+const ratingBand = (options: CoachOptions) =>
+  options.rating === undefined ? '' : Math.round(options.rating / 200);
+
 export class Coach {
   constructor(private readonly deps: CoachDeps) {}
 
@@ -166,7 +170,9 @@ export class Coach {
         [
           positionKey(report.fen),
           report.played.uci,
+          report.classification.class,
           perspective,
+          ratingBand(options),
           lang,
           tone,
           ...(simple ? ['simple'] : []),
@@ -208,7 +214,9 @@ export class Coach {
         [
           positionKey(report.fen),
           report.played.uci,
+          report.classification.class,
           perspective,
+          ratingBand(options),
           lang,
           tone,
           ...(simple ? ['simple'] : []),
@@ -387,8 +395,7 @@ export class Coach {
               facts.kind,
               facts.share === null ? '' : Math.round(facts.share * 100),
               facts.rank ?? '',
-              // The text speaks to the player's level: close ratings share it.
-              options.rating === undefined ? '' : Math.round(options.rating / 200),
+              ratingBand(options),
               lang,
               tone,
               ...(simple ? ['simple'] : []),
