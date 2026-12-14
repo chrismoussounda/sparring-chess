@@ -20,13 +20,17 @@ export function SessionLines(props: {
   ends: readonly number[];
   results: readonly (DrillResult | undefined)[];
   done: ReadonlySet<string>;
+  phones?: boolean;
 }) {
   const { t } = useTranslation();
   const san = useSan();
   const left = (line: DrillLine, from: number) =>
     line.moves.slice(from).filter((move) => isTarget(move, props.mode, props.done)).length;
   return (
-    <section className={`${card} hidden md:flex`} aria-labelledby="session-lines">
+    <section
+      className={`${card} ${props.phones ? '' : 'hidden md:flex'}`}
+      aria-labelledby="session-lines"
+    >
       <h2 id="session-lines" className={eyebrow}>
         {t('drill.lines.title')}
       </h2>
