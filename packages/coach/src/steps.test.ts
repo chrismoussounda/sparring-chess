@@ -213,11 +213,24 @@ describe('Coach.explainSteps', () => {
     expect(await store.get(`coach:tokens:${day}`)).toBe('360');
   });
 
+  it('gives the message back when the model is down for the steps and the comment', async () => {
+    const down: CoachModel = {
+      complete: () => Promise.reject(new Error('model down')),
+    };
+    const store = new MemoryStore();
+    const budget = new CoachBudget(store, { messagesPerPlayer: 1, tokensPerDay: 10_000 });
+    const c = new Coach({ model: down, budget, cache: store, models: { fast: 'f', deep: 'd' } });
+    expect((await c.explainSteps(report(), 'player', options)).source).toBe('facts');
+    const day = new Date().toISOString().slice(0, 10);
+    expect(await store.get(`coach:messages:${day}:${options.subject}`)).toBe('0');
+    expect(await budget.check(options.subject)).toBe('ok');
+  });
+
   it('falls back to the facts over budget, without calling the model', async () => {
     const { model, requests } = fakeModel([answer(step(), step({ plies: 3 }))]);
     const store = new MemoryStore();
     const budget = new CoachBudget(store, { messagesPerPlayer: 1, tokensPerDay: 10_000 });
-    await budget.record(options.subject, 10);
+    await budget.claim(options.subject);
     const c = new Coach({ model, budget, cache: store, models: { fast: 'f', deep: 'd' } });
     const result = await c.explainSteps(report(), 'player', options);
     expect(result.source).toBe('facts');

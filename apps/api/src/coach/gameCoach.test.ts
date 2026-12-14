@@ -264,6 +264,33 @@ describe('GameCoach', () => {
       message: { id: 'q1', ply: null, question: 'Why not Nc6?', source: 'facts' },
     });
   });
+  it('answers questions sent together one at a time', async () => {
+    const service = coachService();
+    let running = 0;
+    let most = 0;
+    vi.spyOn(service, 'ask').mockImplementation(async () => {
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running--;
+      return { text: 'An answer.', source: 'llm' };
+    });
+    const messages: ServerMessage[] = [];
+    const coach = new GameCoach(
+      { level: 'every', tone: 'neutral', lang: 'en' },
+      {
+        engine: fakeEngine(),
+        coach: service,
+        subject: 'test',
+        rating: 1200,
+        send: (m) => messages.push(m),
+      },
+    );
+    const fen = '4k3/8/3p4/4N3/8/8/8/4K3 w - - 0 1';
+    await Promise.all(['q1', 'q2', 'q3'].map((id) => coach.ask(id, 'Why?', fen, ['Ne5'])));
+    expect(most).toBe(1);
+    expect(messages.filter((m) => m.type === 'coach.done')).toHaveLength(3);
+  });
+
   it('passes the simple words setting to the move comments and the answers', async () => {
     const service = coachService();
     const comment = vi.spyOn(service, 'commentMove');

@@ -221,13 +221,22 @@ export class Coach {
       return { steps, text: stepsText(steps), source: 'cache' };
     }
     const { model, budget } = this.deps;
-    if (!model || (await budget.check(options.subject)) !== 'ok') {
+    if (!model || (await budget.claim(options.subject)) !== 'ok') {
       return this.comment(report, perspective, options, onText, false);
     }
-    const steps = await this.generateSteps(model, report, perspective, options, onStage);
+    const { steps, answered } = await this.generateSteps(
+      model,
+      report,
+      perspective,
+      options,
+      onStage,
+    );
     if (!steps) {
       onStage?.('writing');
-      return this.comment(report, perspective, options, onText, true);
+      const comment = await this.comment(report, perspective, options, onText, true);
+      // The claimed message goes back when the model never answered either try.
+      if (!answered && comment.source !== 'llm') await budget.refund(options.subject);
+      return comment;
     }
     await this.deps.cache.set(key, JSON.stringify(steps), 'EX', CACHE_SECONDS);
     return { steps, text: stepsText(steps), source: 'llm' };
@@ -239,8 +248,9 @@ export class Coach {
     perspective: Perspective,
     options: CoachOptions,
     onStage?: (stage: CoachStage) => void,
-  ): Promise<CoachStep[] | null> {
+  ): Promise<{ steps: CoachStep[] | null; answered: boolean }> {
     const { budget } = this.deps;
+    let answered = false;
     const request: CoachRequest = {
       model: this.deps.models.fast,
       system: systemPrompt(options.lang, options.tone, options.simple),
@@ -252,8 +262,9 @@ export class Coach {
     const run = async (prompt: string, newMessage: boolean) => {
       onStage?.(newMessage ? 'thinking' : 'retrying');
       const reply = await model.complete({ ...request, prompt });
+      answered = true;
       onStage?.('checking');
-      await budget.record(options.subject, reply.inputTokens + reply.outputTokens, newMessage);
+      await budget.spend(reply.inputTokens + reply.outputTokens);
       if (reply.refused || !reply.text) return null;
       const checked = checkSteps(reply.text, report, perspective, options.lang);
       checked.steps.forEach((step) => (step.text = typo(step.text)));
@@ -261,16 +272,16 @@ export class Coach {
     };
     try {
       const first = await run(request.prompt, true);
-      if (!first) return null;
-      if (first.errors.length === 0) return first.steps;
+      if (!first) return { steps: null, answered };
+      if (first.errors.length === 0) return { steps: first.steps, answered };
       const retry = await run(
         request.prompt + STEPS_RETRY_NOTE[options.lang](first.errors.join('\n')),
         false,
       );
       const best = [retry?.steps ?? [], first.steps].find((steps) => steps.length >= MIN_STEPS);
-      return best ?? null;
+      return { steps: best ?? null, answered };
     } catch {
-      return null;
+      return { steps: null, answered };
     }
   }
 
@@ -391,7 +402,7 @@ export class Coach {
     );
     if (results.every(Boolean)) return results;
     const { model, budget } = this.deps;
-    if (!model || (await budget.check(options.subject)) !== 'ok') return results;
+    if (!model || (await budget.claim(options.subject)) !== 'ok') return results;
     await Promise.all(
       list.map(async (facts, i) => {
         if (results[i]) return;
@@ -413,9 +424,7 @@ export class Coach {
         results[i] = { text: kept, source: 'llm' };
       }),
     );
-    if (results.some((result) => result?.source === 'llm')) {
-      await budget.record(options.subject, 0, true);
-    }
+    if (!results.some((result) => result?.source === 'llm')) await budget.refund(options.subject);
     return results;
   }
 
@@ -427,11 +436,13 @@ export class Coach {
     followUp = false,
   ): Promise<string | null> {
     const { model, budget } = this.deps;
-    if (!model || (!followUp && (await budget.check(options.subject)) !== 'ok')) return null;
+    if (!model || (!followUp && (await budget.claim(options.subject)) !== 'ok')) return null;
     const typo = typography(options.lang);
+    let answered = false;
     try {
       const first = await model.complete(request, onText && ((delta) => onText(typo(delta))));
-      await budget.record(options.subject, first.inputTokens + first.outputTokens, !followUp);
+      answered = true;
+      await budget.spend(first.inputTokens + first.outputTokens);
       if (first.refused || !first.text) return null;
       const checked = validateMoves(first.text, allowed, options.lang);
       if (checked.ok) return typo(first.text);
@@ -440,11 +451,12 @@ export class Coach {
         ...request,
         prompt: request.prompt + RETRY_NOTE[options.lang](checked.invented.join(', ')),
       });
-      await budget.record(options.subject, retry.inputTokens + retry.outputTokens, false);
+      await budget.spend(retry.inputTokens + retry.outputTokens);
       if (retry.refused || !retry.text) return null;
       const again = validateMoves(retry.text, allowed, options.lang);
       return typo(stripInventedMoves(retry.text, again.invented)) || null;
     } catch {
+      if (!followUp && !answered) await budget.refund(options.subject);
       return null;
     }
   }

@@ -395,13 +395,20 @@ describe('CoachBudget', () => {
       { messagesPerPlayer: 1, tokensPerDay: 100 },
       () => now,
     );
-    await budget.record('a', 10);
+    expect(await budget.claim('a')).toBe('ok');
     expect(await budget.check('a')).toBe('player-limit');
     expect(await budget.check('b')).toBe('ok');
-    await budget.record('b', 200);
+    await budget.spend(200);
     expect(await budget.check('c')).toBe('global-limit');
     now = new Date('2026-12-02T10:00:00Z');
     expect(await budget.check('a')).toBe('ok');
+  });
+
+  it('lets only the allowed number of requests sent together through', async () => {
+    const budget = new CoachBudget(new MemoryStore(), { messagesPerPlayer: 2, tokensPerDay: 100 });
+    const claims = await Promise.all(Array.from({ length: 5 }, () => budget.claim('a')));
+    expect(claims.filter((c) => c === 'ok')).toHaveLength(2);
+    expect(await budget.claim('b')).toBe('ok');
   });
 });
 
