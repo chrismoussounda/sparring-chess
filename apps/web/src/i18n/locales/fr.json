@@ -2435,7 +2435,17 @@
     "doneMore_other": "Cette série est finie. Il reste {{count}} positions à revoir.",
     "again": "Voir s’il en reste",
     "nextRound": "Série suivante",
-    "learn": "Aller aux leçons"
+    "learn": "Aller aux leçons",
+    "round": {
+      "title": "Cette série",
+      "now": "En cours",
+      "result": {
+        "clean": "Résolu",
+        "hinted": "Avec un indice",
+        "missed": "Manqué",
+        "skipped": "Passé"
+      }
+    }
   },
   "vision": {
     "title": "Vision de l’échiquier",

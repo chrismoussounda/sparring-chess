@@ -76,7 +76,7 @@ export function PuzzleTrainer({
   focus: WeaknessRef | null;
   training: ReactNode;
   panel?: ReactNode;
-  onAttempt: () => void;
+  onAttempt: (result: { success: boolean; hints: number }) => void;
   onEnd: () => void;
   onNext?: () => void;
 }) {
@@ -116,7 +116,7 @@ export function PuzzleTrainer({
   const attempt = useMutation({
     mutationFn: ({ success, hints }: { success: boolean; hints: number }) =>
       recordAttempt(puzzle.id, success, Date.now() - started, hints),
-    onSuccess: onAttempt,
+    onSuccess: (_, result) => onAttempt(result),
   });
   const { mutate } = attempt;
 

@@ -2431,7 +2431,17 @@
     "doneMore_other": "This round is done. {{count}} more positions are still due.",
     "again": "Check for more",
     "nextRound": "Next round",
-    "learn": "Go to the lessons"
+    "learn": "Go to the lessons",
+    "round": {
+      "title": "This round",
+      "now": "Now",
+      "result": {
+        "clean": "Solved",
+        "hinted": "With a hint",
+        "missed": "Missed",
+        "skipped": "Skipped"
+      }
+    }
   },
   "vision": {
     "title": "Board vision",

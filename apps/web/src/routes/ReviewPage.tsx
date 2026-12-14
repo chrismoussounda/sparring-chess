@@ -10,9 +10,9 @@ import { BoardSkeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { LoadError } from '../components/LoadError.js';
 import { PuzzleTrainer } from '../components/PuzzleTrainer.js';
-import { button, card, primaryButton } from '../components/ui.js';
+import { button, card, eyebrow, primaryButton } from '../components/ui.js';
 import { reviewSide, reviewTarget, type ReviewTarget } from '../review/target.js';
-import { useReview, useReviewCount } from '../review/useReview.js';
+import { useReview, useReviewCount, type ReviewResult } from '../review/useReview.js';
 
 const NO_DESTS = new Map<string, string[]>();
 const ignoreMove = () => {};
@@ -22,6 +22,7 @@ export function ReviewPage() {
   const review = useReview();
   const { item, items, index } = review;
   const title = t('reviewQueue.title');
+  const panel = <RoundPanel items={items} index={index} results={review.results} />;
 
   if (item && review.puzzle)
     return (
@@ -32,6 +33,7 @@ export function ReviewPage() {
           attempts={null}
           focus={null}
           training={<Progress item={item} index={index} total={items.length} />}
+          panel={panel}
           onAttempt={review.onAttempt}
           onEnd={review.next}
           onNext={review.next}
@@ -74,6 +76,7 @@ export function ReviewPage() {
               </button>
             </div>
           </section>
+          {panel}
         </BoardPanes>
       </BoardScreen>
     );
@@ -146,6 +149,53 @@ function Progress({ item, index, total }: { item: ReviewItem; index: number; tot
         })}
       </span>
     </p>
+  );
+}
+
+const RESULT_STYLE: Record<ReviewResult, string> = {
+  clean: 'text-accent',
+  hinted: 'text-warn-ink',
+  missed: 'text-danger',
+  skipped: 'text-muted',
+};
+
+function RoundPanel(props: {
+  items: readonly ReviewItem[];
+  index: number;
+  results: readonly (ReviewResult | undefined)[];
+}) {
+  const { t } = useTranslation();
+  return (
+    <section className={`${card} hidden md:flex`} aria-labelledby="review-round">
+      <h2 id="review-round" className={eyebrow}>
+        {t('reviewQueue.round.title')}
+      </h2>
+      <ol className="flex flex-col text-sm">
+        {props.items.map((item, i) => {
+          const result = props.results[i];
+          const now = i === props.index;
+          return (
+            <li
+              key={item.id}
+              aria-current={now ? 'step' : undefined}
+              className={`flex items-baseline justify-between gap-3 rounded-xl px-3 py-1.5 ${now ? 'bg-soft font-semibold' : ''}`}
+            >
+              <span>
+                <span className="text-muted tabular-nums">{i + 1}.</span>{' '}
+                {t(`reviewQueue.source.${item.source}`)}
+              </span>
+              {result ? (
+                <span className={`text-xs font-semibold ${RESULT_STYLE[result]}`}>
+                  {t(`reviewQueue.round.result.${result}`)}
+                </span>
+              ) : (
+                now && <span className="text-xs text-muted">{t('reviewQueue.round.now')}</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 
