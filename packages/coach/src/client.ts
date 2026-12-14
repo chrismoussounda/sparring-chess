@@ -69,27 +69,5 @@ export function anthropicModel(apiKey: string): CoachModel {
   };
 }
 
-export type KeyCheck = 'ok' | 'refused' | 'unreachable';
-
-/** Whether Anthropic accepts the key for this model; costs no tokens. */
-export async function checkAnthropicKey(
-  apiKey: string,
-  model: string,
-  fetch?: typeof globalThis.fetch,
-): Promise<KeyCheck> {
-  const client = new Anthropic({
-    apiKey,
-    authToken: null,
-    maxRetries: 0,
-    timeout: 10_000,
-    ...(fetch && { fetch }),
-  });
-  try {
-    await client.models.retrieve(model);
-    return 'ok';
-  } catch (err) {
-    return err instanceof Anthropic.APIError && (err.status === 401 || err.status === 403)
-      ? 'refused'
-      : 'unreachable';
-  }
-}
+export type KeyCheck =
+  'ok' | 'refused' | 'no-credit' | 'unknown-model' | 'private-address' | 'unreachable';

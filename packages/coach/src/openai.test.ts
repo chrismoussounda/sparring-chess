@@ -1,7 +1,8 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { openaiCompatibleModel } from './openai.js';
+import { checkOpenAICompatibleKey, openaiCompatibleModel } from './openai.js';
+import { PrivateAddressError } from './publicFetch.js';
 
 interface Received {
   url: string;
@@ -106,5 +107,70 @@ describe('openaiCompatibleModel', () => {
     await new Promise<void>((resolve) => server!.close(() => resolve()));
     const filtered = await fakeServer([delta({ content: 'Fine' }, 'content_filter')]);
     expect((await openaiCompatibleModel(filtered).complete(request)).refused).toBe(true);
+  });
+});
+
+describe('checkOpenAICompatibleKey', () => {
+  async function answering(status: number, keyMessage = false) {
+    const received: Received[] = [];
+    server = createServer(async (req, res) => {
+      received.push({
+        url: req.url ?? '',
+        authorization: req.headers.authorization,
+        body: await readBody(req),
+      });
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify(
+          status === 200
+            ? { id: 'c1', object: 'chat.completion', created: 0, model: 'm', choices: [] }
+            : { error: { message: status === 400 && keyMessage ? 'API key not valid.' : 'no' } },
+        ),
+      );
+    });
+    await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    return { baseURL: `http://127.0.0.1:${port}/v1`, received };
+  }
+  const close = () => new Promise<void>((resolve) => server!.close(() => resolve()));
+
+  it('asks the model for a short answer with the key', async () => {
+    const { baseURL, received } = await answering(200);
+    expect(await checkOpenAICompatibleKey({ baseURL, apiKey: 'k1', model: 'gpt-x' })).toBe('ok');
+    expect(received[0]).toMatchObject({
+      url: '/v1/chat/completions',
+      authorization: 'Bearer k1',
+      body: { model: 'gpt-x' },
+    });
+  });
+
+  it('tells a refused key, an unknown model and an unreachable server apart', async () => {
+    for (const [status, result] of [
+      [401, 'refused'],
+      [403, 'refused'],
+      [402, 'no-credit'],
+      [404, 'unknown-model'],
+      [400, 'unknown-model'],
+      [500, 'unreachable'],
+    ] as const) {
+      const { baseURL } = await answering(status);
+      expect(await checkOpenAICompatibleKey({ baseURL, apiKey: 'k', model: 'm' })).toBe(result);
+      await close();
+    }
+    const wrongKey = await answering(400, true);
+    expect(await checkOpenAICompatibleKey({ ...wrongKey, apiKey: 'k', model: 'm' })).toBe(
+      'refused',
+    );
+    await close();
+    server = undefined;
+    const offline: typeof globalThis.fetch = () => Promise.reject(new TypeError('offline'));
+    const baseURL = 'https://example.invalid/v1';
+    expect(await checkOpenAICompatibleKey({ baseURL, model: 'm', fetch: offline })).toBe(
+      'unreachable',
+    );
+    const guarded: typeof globalThis.fetch = () => Promise.reject(new PrivateAddressError('x'));
+    expect(await checkOpenAICompatibleKey({ baseURL, model: 'm', fetch: guarded })).toBe(
+      'private-address',
+    );
   });
 });
