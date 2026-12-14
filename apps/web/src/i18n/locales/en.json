@@ -2460,6 +2460,12 @@
     }
   },
   "vision": {
+    "log": {
+      "title": "This run",
+      "empty": "Each answer shows here as you play.",
+      "right": "Right:",
+      "wrong": "Wrong:"
+    },
     "title": "Board vision",
     "intro": "Short timed games to read the board faster. Each lasts 30 or 60 seconds: get as many rounds right as you can.",
     "noPlayer": "Create your player on the home page first: your best scores are saved with it.",

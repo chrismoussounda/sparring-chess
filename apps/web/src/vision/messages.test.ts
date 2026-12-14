@@ -3,7 +3,13 @@ import i18next from 'i18next';
 import { describe, expect, it } from 'vitest';
 import en from '../i18n/locales/en.json';
 import fr from '../i18n/locales/fr.json';
-import { visionChoices, visionFeedback, visionPrompt, visionTitle } from './messages.js';
+import {
+  visionChoices,
+  visionFeedback,
+  visionPrompt,
+  visionRoundLabel,
+  visionTitle,
+} from './messages.js';
 import { nextRound, pick, startRun } from './run.js';
 import { detourStep, quietMove, roundOf, shortestStep, toPick } from './testRounds.js';
 
@@ -134,5 +140,21 @@ describe('visionChoices', () => {
     );
     expect(visionChoices(t, startRun(roundOf('find')))).toEqual([]);
     expect(visionChoices(t, null)).toEqual([]);
+  });
+});
+
+describe('visionRoundLabel', () => {
+  it('names squares, routes, pieces and moves, and leaves position rounds out', () => {
+    const find = roundOf('find');
+    expect(visionRoundLabel(find)).toBe(find.square);
+    const route = roundOf('route');
+    expect(visionRoundLabel(route)).toBe(`${route.from}–${route.to}`);
+    const capture = roundOf('capture');
+    expect(visionRoundLabel(capture, frSan)).toBe(
+      frSan(`${capture.piece.toUpperCase()}${capture.from}`),
+    );
+    const read = roundOf('read');
+    expect(visionRoundLabel(read, frSan)).toBe(frSan(read.san));
+    expect(visionRoundLabel(roundOf('checks'))).toBeNull();
   });
 });

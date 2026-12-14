@@ -13,6 +13,7 @@ import { visionChoices, visionFeedback, visionPrompt, visionTitle } from '../../
 import type { VisionPick, VisionRun } from '../../vision/run.js';
 import { useVision } from '../../vision/useVision.js';
 import { useVisionGame } from '../../vision/useVisionGame.js';
+import { VisionLog } from './VisionLog.js';
 
 export function VisionGamePage() {
   const { t } = useTranslation();
@@ -208,6 +209,7 @@ function VisionGame({ game }: { game: VisionGameId }) {
           </button>
         </div>
       </section>
+      <VisionLog log={run?.log ?? []} />
     </BoardLayout>
   );
 }
