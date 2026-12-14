@@ -25,7 +25,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { LoadError } from '../components/LoadError.js';
 import { StatusChip } from '../components/StatusChip.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
-import { button, card, heading, primaryButton } from '../components/ui.js';
+import { button, card, eyebrow, heading, primaryButton } from '../components/ui.js';
 import { recordEndgameAttempt } from '../endgames/api.js';
 import { moveSan, ownTask, type EndgameTask } from '../endgames/trainer.js';
 import { useSan } from '../i18n/useSan.js';
@@ -493,10 +493,18 @@ function Trainer({
       {method && (
         <Disclosure
           summary={t('endgames.method')}
-          className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm"
+          className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm md:hidden"
         >
           <p className="mt-2 text-ink">{method}</p>
         </Disclosure>
+      )}
+      {method && (
+        <section aria-labelledby="endgame-method" className={`${card} hidden md:flex`}>
+          <h2 id="endgame-method" className={eyebrow}>
+            {t('endgames.method')}
+          </h2>
+          <p className="text-sm">{method}</p>
+        </section>
       )}
       {phase === 'player' && (
         <button
