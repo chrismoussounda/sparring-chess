@@ -10,8 +10,14 @@ export function useWalk(side: 'w' | 'b') {
   const san = useSan();
   const [walk, setWalk] = useState<Walk | null>(null);
   const start = useCallback(
-    (base: string, line: readonly string[], text: string | null, refutation: Refutation | null) =>
-      setWalk({ base, steps: walkLine(base, withExchange(base, line)), at: 1, text, refutation }),
+    (base: string, line: readonly string[], explained: boolean, refutation: Refutation | null) =>
+      setWalk({
+        base,
+        steps: walkLine(base, withExchange(base, line)),
+        at: 1,
+        explained,
+        refutation,
+      }),
     [],
   );
   const show = useCallback((at: number) => setWalk((w) => w && { ...w, at }), []);

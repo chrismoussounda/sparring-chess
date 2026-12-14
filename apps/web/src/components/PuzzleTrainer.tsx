@@ -1,6 +1,7 @@
 import {
   legalDests,
   SESSION_SIZE,
+  type MoveExplanation,
   type PuzzleSessionItem,
   type PuzzleView,
   type Side,
@@ -23,7 +24,7 @@ import { SessionStrip } from './PuzzleSession.js';
 import { button, chip, primaryButton } from './ui.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { useMoveCheck } from '../engine/useMoveCheck.js';
-import { explanationText } from '../games/explain.js';
+import { explanationParts, lineStartsAfter } from '../games/explain.js';
 import { sanOf } from '../games/review.js';
 import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
@@ -46,19 +47,21 @@ import {
 import { moveIdea } from '../puzzles/moveIdea.js';
 import { relativeTime } from '../puzzles/time.js';
 import { useWalk } from '../puzzles/useWalk.js';
-import { refutationOf } from '../puzzles/walk.js';
+import { explainedLine, refutationOf, type Walk } from '../puzzles/walk.js';
 import { playSound } from '../sound.js';
 import { useMoveSound } from '../hooks/useMoveSound.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { OpenOnBoard } from './OpenOnBoard.js';
 import { arrow } from './board/shapes.js';
+import { QuotedParts } from './QuotedParts.js';
 import { mediumDate } from '../i18n/dates.js';
 
 const REPLY_MS = 500;
 
 const HINT_LADDER = ['idea', 'piece', 'move'] as const;
 const REPLY_PLIES = 5;
+const WHY_MARK = '\u0001';
 
 export function PuzzleTrainer({
   puzzle,
@@ -165,16 +168,12 @@ export function PuzzleTrainer({
     close();
     setEngineMove(false);
   };
-  const gameMoveText =
-    puzzle.explanation &&
-    t('puzzles.inGame', {
-      move: san(sanOf(puzzle.fen, puzzle.played)),
-      why: explanationText(t, san, puzzle.explanation, puzzle.ply),
-    });
   // A one-move solution that does none of the named ideas still has the game's explanation.
-  const solutionText =
-    puzzle.line.length === 1 && !moveIdea(puzzle.fen, puzzle.line[0]!) ? gameMoveText : null;
+  const solutionExplained =
+    !!puzzle.explanation && puzzle.line.length === 1 && !moveIdea(puzzle.fen, puzzle.line[0]!);
   const repeated = state.index === 0 && state.wrong === puzzle.played;
+  const gameLine = repeated ? explainedLine(puzzle.fen, puzzle.played, puzzle.explanation) : null;
+  const wrongLine = gameLine ?? (state.wrong ? [state.wrong, ...replyLine] : []);
   const nextIn = attempt.data?.nextDueAt && relativeTime(attempt.data.nextDueAt, i18n.language);
   const rating = attempt.data?.rating;
   const toPlay = puzzle.goal ? t(`puzzles.toPlay.${color}`) : null;
@@ -438,7 +437,14 @@ export function PuzzleTrainer({
               </button>
             ))}
           </div>
-          {walk.text && <p className="text-sm">{walk.text}</p>}
+          {walk.explained && puzzle.explanation && (
+            <GameMoveText
+              puzzle={puzzle}
+              explanation={puzzle.explanation}
+              walk={walk}
+              onShow={show}
+            />
+          )}
           {stepText && <p className="text-sm">{stepText}</p>}
           <p className="text-sm">{endText}</p>
           <button type="button" className={`${button} self-start`} onClick={close}>
@@ -446,15 +452,15 @@ export function PuzzleTrainer({
           </button>
         </section>
       )}
-      {finished && !walk && state.wrong && refuted && replyLine.length > 0 && (
+      {finished && !walk && state.wrong && refuted && wrongLine.length > 1 && (
         <button
           type="button"
           className={button}
           onClick={() =>
             startWalk(
               state.fen,
-              [state.wrong!, ...replyLine],
-              state.wrong === puzzle.played && state.index === 0 ? gameMoveText : null,
+              wrongLine,
+              repeated && !!puzzle.explanation,
               refutationOf(refuted.score, puzzle.steps[state.index / 2]?.[0]?.win ?? null),
             )
           }
@@ -466,7 +472,7 @@ export function PuzzleTrainer({
         <button
           type="button"
           className={button}
-          onClick={() => startWalk(puzzle.fen, puzzle.line, solutionText, null)}
+          onClick={() => startWalk(puzzle.fen, puzzle.line, solutionExplained, null)}
         >
           {t('puzzles.whyWorks', { move: san(sanOf(puzzle.fen, puzzle.line[0]!)) })}
         </button>
@@ -494,5 +500,49 @@ export function PuzzleTrainer({
       )}
       {panel}
     </BoardPanes>
+  );
+}
+
+/** Why the game move was a mistake; its quoted moves preview, and show the step of the walk. */
+function GameMoveText({
+  puzzle,
+  explanation,
+  walk,
+  onShow,
+}: {
+  puzzle: PuzzleView;
+  explanation: MoveExplanation;
+  walk: Walk;
+  onShow: (at: number) => void;
+}) {
+  const { t } = useTranslation();
+  const san = useSan();
+  const stepOf = (fen: string) => walk.steps.findIndex((step) => step.fen === fen) + 1;
+  const [before, after] = t('puzzles.inGame', {
+    move: san(sanOf(puzzle.fen, puzzle.played)),
+    why: WHY_MARK,
+  }).split(WHY_MARK);
+  return (
+    <p className="text-sm">
+      {before}
+      <QuotedParts
+        parts={explanationParts(t, san, explanation, puzzle.ply)}
+        startFen={
+          lineStartsAfter(explanation)
+            ? (walkLine(puzzle.fen, [puzzle.played])[0]?.fen ?? puzzle.fen)
+            : puzzle.fen
+        }
+        shown={(_, moves) => {
+          const shownFen = walk.steps[walk.at - 1]?.fen;
+          const index = moves.findIndex((move) => move.fenAfter === shownFen);
+          return index < 0 ? null : index + 1;
+        }}
+        onPlay={(_, moves, index) => {
+          const at = stepOf(moves[index - 1]!.fenAfter);
+          return at > 0 ? () => onShow(at) : undefined;
+        }}
+      />
+      {after}
+    </p>
   );
 }
