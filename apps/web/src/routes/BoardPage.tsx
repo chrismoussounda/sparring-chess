@@ -149,10 +149,17 @@ function FreeBoard({ link }: { link: BoardSearch }) {
         </h2>
         <AskCoach answers={answers} onAsk={ask} />
       </section>
-      <div className="hidden flex-col gap-3 md:flex">
-        <MoveList moves={moves} ply={game.ply} onSelect={navigate} />
+      <section aria-labelledby="board-moves" className={`${card} hidden md:flex`}>
+        <h2 id="board-moves" className={eyebrow}>
+          {t('board.moves.title')}
+        </h2>
+        {moves.length === 0 ? (
+          <p className="text-sm text-muted">{t('board.moves.empty')}</p>
+        ) : (
+          <MoveList moves={moves} ply={game.ply} onSelect={navigate} />
+        )}
         <MoveNavigation ply={game.ply} last={moves.length} onNavigate={navigate} />
-      </div>
+      </section>
       <div className="hidden grid-cols-2 gap-2 md:grid">{actions}</div>
       {more && (
         <Sheet title={t('play.options')} onClose={() => setMore(false)}>

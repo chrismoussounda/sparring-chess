@@ -65,6 +65,7 @@ export function PuzzleTrainer({
   attempts,
   focus,
   training,
+  panel,
   onAttempt,
   onEnd,
   onNext,
@@ -74,7 +75,8 @@ export function PuzzleTrainer({
   attempts: readonly PuzzleSessionItem[] | null;
   focus: WeaknessRef | null;
   training: ReactNode;
-  onAttempt: () => void;
+  panel?: ReactNode;
+  onAttempt: (result: { success: boolean; hints: number }) => void;
   onEnd: () => void;
   onNext?: () => void;
 }) {
@@ -114,7 +116,7 @@ export function PuzzleTrainer({
   const attempt = useMutation({
     mutationFn: ({ success, hints }: { success: boolean; hints: number }) =>
       recordAttempt(puzzle.id, success, Date.now() - started, hints),
-    onSuccess: onAttempt,
+    onSuccess: (_, result) => onAttempt(result),
   });
   const { mutate } = attempt;
 
@@ -490,6 +492,7 @@ export function PuzzleTrainer({
           {t(full ? 'puzzles.session.show' : 'puzzles.nextPuzzle')}
         </button>
       )}
+      {panel}
     </BoardPanes>
   );
 }

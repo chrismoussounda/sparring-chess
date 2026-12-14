@@ -5,6 +5,8 @@ import { useDevice } from '../players/device.js';
 import { fetchPuzzle, fetchReviewCount, fetchReviewDue } from './api.js';
 import { startWalk, type Walk } from './walk.js';
 
+export type ReviewResult = 'clean' | 'hinted' | 'missed' | 'skipped';
+
 export function useReviewCount() {
   const handle = useDevice()?.username;
   const query = useQuery({
@@ -27,6 +29,7 @@ export function useReview() {
   });
   const [from, setFrom] = useState(() => Date.now());
   const [walk, setWalk] = useState<Walk | null>(null);
+  const [results, setResults] = useState<readonly (ReviewResult | undefined)[]>([]);
   const started = startWalk(walk, due.data, due.dataUpdatedAt, from);
   if (started !== walk) setWalk(started);
   const items = started?.items ?? [];
@@ -51,12 +54,27 @@ export function useReview() {
     puzzle: solvable ? (puzzle.data ?? null) : null,
     puzzleLoading: solvable && puzzle.isPending,
     puzzleMissing: solvable && puzzle.isError,
-    next: () => setWalk((w) => w && { ...w, index: w.index + 1 }),
-    onAttempt: () => void queryClient.invalidateQueries({ queryKey: ['review', 'count'] }),
+    results,
+    next: () => {
+      setResults((done) => (done[index] ? done : setAt(done, index, 'skipped')));
+      setWalk((w) => w && { ...w, index: w.index + 1 });
+    },
+    onAttempt: ({ success, hints }: { success: boolean; hints: number }) => {
+      const result = !success ? 'missed' : hints > 0 ? 'hinted' : 'clean';
+      setResults((done) => (done[index] ? done : setAt(done, index, result)));
+      void queryClient.invalidateQueries({ queryKey: ['review', 'count'] });
+    },
     again: () => {
       setWalk(null);
+      setResults([]);
       setFrom(Date.now());
       void due.refetch();
     },
   };
+}
+
+function setAt<T>(list: readonly (T | undefined)[], index: number, value: T) {
+  const copy = [...list];
+  copy[index] = value;
+  return copy;
 }

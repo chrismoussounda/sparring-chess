@@ -128,7 +128,11 @@
   "board": {
     "title": "Free play",
     "open": "Open on the free board",
-    "badPosition": "That position could not be set up, so the board starts from the beginning."
+    "badPosition": "That position could not be set up, so the board starts from the beginning.",
+    "moves": {
+      "title": "Moves",
+      "empty": "Play a move for either side: the moves show up here, and you can step back through them."
+    }
   },
   "newGame": {
     "title": "New game",
@@ -958,7 +962,12 @@
       "show": "See your session",
       "empty": "No puzzle tried in this session yet.",
       "chance": "Missed chance, {{date}}",
-      "lichess": "Lichess puzzle: {{themes}}"
+      "lichess": "Lichess puzzle: {{themes}}",
+      "panel": {
+        "title": "This session",
+        "empty": "The puzzles you try in this session show up here.",
+        "ideas": "Ideas to work on"
+      }
     },
     "focus": "Training: {{name}}",
     "all": "All your mistakes",
@@ -1129,6 +1138,24 @@
     "askFix": "Your move: you usually play {{habit}} here. What is better?",
     "askBetter": "{{habit}} is your move here, but your games after it go worse than after a better move. Which one?",
     "betterFirst": "{{fix}} is the better move, well seen. Your repertoire still plays {{habit}} here: play it first.",
+    "lines": {
+      "title": "Lines in this session",
+      "line": "Line {{number}}",
+      "left": {
+        "review_one": "{{count}} move to find",
+        "review_other": "{{count}} moves to find",
+        "learn_one": "{{count}} new move",
+        "learn_other": "{{count}} new moves",
+        "fixes_one": "{{count}} fix to find",
+        "fixes_other": "{{count}} fixes to find"
+      },
+      "result": {
+        "clean": "Clean",
+        "hinted": "After a hint",
+        "missed": "Missed",
+        "learned": "Learned"
+      }
+    },
     "ownHasFix": "{{habit}} is your move here, but it has a problem: your games go better after {{fix}}. Practise the fix to change it."
   },
   "openingIdea": {
@@ -2408,7 +2435,17 @@
     "doneMore_other": "This round is done. {{count}} more positions are still due.",
     "again": "Check for more",
     "nextRound": "Next round",
-    "learn": "Go to the lessons"
+    "learn": "Go to the lessons",
+    "round": {
+      "title": "This round",
+      "now": "Now",
+      "result": {
+        "clean": "Solved",
+        "hinted": "With a hint",
+        "missed": "Missed",
+        "skipped": "Skipped"
+      }
+    }
   },
   "vision": {
     "title": "Board vision",
