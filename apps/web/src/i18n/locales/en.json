@@ -1129,6 +1129,24 @@
     "askFix": "Your move: you usually play {{habit}} here. What is better?",
     "askBetter": "{{habit}} is your move here, but your games after it go worse than after a better move. Which one?",
     "betterFirst": "{{fix}} is the better move, well seen. Your repertoire still plays {{habit}} here: play it first.",
+    "lines": {
+      "title": "Lines in this session",
+      "line": "Line {{number}}",
+      "left": {
+        "review_one": "{{count}} move to find",
+        "review_other": "{{count}} moves to find",
+        "learn_one": "{{count}} new move",
+        "learn_other": "{{count}} new moves",
+        "fixes_one": "{{count}} fix to find",
+        "fixes_other": "{{count}} fixes to find"
+      },
+      "result": {
+        "clean": "Clean",
+        "hinted": "After a hint",
+        "missed": "Missed",
+        "learned": "Learned"
+      }
+    },
     "ownHasFix": "{{habit}} is your move here, but it has a problem: your games go better after {{fix}}. Practise the fix to change it."
   },
   "openingIdea": {

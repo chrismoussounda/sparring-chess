@@ -1133,6 +1133,24 @@
     "askFix": "À toi : tu joues souvent {{habit}} ici. Quel coup est meilleur ?",
     "askBetter": "{{habit}} est ton coup ici, mais tes parties après ce coup se passent moins bien qu’après un meilleur coup. Lequel ?",
     "betterFirst": "{{fix}} est le meilleur coup, bien vu. Ton répertoire joue encore {{habit}} ici : joue-le d’abord.",
+    "lines": {
+      "title": "Les lignes de cette séance",
+      "line": "Ligne {{number}}",
+      "left": {
+        "review_one": "{{count}} coup à trouver",
+        "review_other": "{{count}} coups à trouver",
+        "learn_one": "{{count}} nouveau coup",
+        "learn_other": "{{count}} nouveaux coups",
+        "fixes_one": "{{count}} correction à trouver",
+        "fixes_other": "{{count}} corrections à trouver"
+      },
+      "result": {
+        "clean": "Sans faute",
+        "hinted": "Avec un indice",
+        "missed": "Manquée",
+        "learned": "Apprise"
+      }
+    },
     "ownHasFix": "{{habit}} est ton coup ici, mais il a un défaut : tes parties se passent mieux après {{fix}}. Travaille la correction pour le changer."
   },
   "openingIdea": {

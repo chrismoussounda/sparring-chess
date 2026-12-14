@@ -21,6 +21,7 @@ import { button, card, heading, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { answerDrill, fetchDrill } from '../openings/api.js';
 import { FixLines } from '../openings/FixLines.js';
+import { SessionLines } from '../openings/SessionLines.js';
 import { boardMoves, moveKey, stepAt } from '../openings/drill.js';
 import { usePlayerRating } from '../openings/rating.js';
 import { useStarterDrill } from '../openings/useStarters.js';
@@ -38,6 +39,7 @@ const NEXT_LINE_MS = 900;
 
 type Phase = 'play' | 'hint' | 'retry' | 'wrong';
 type Tally = Record<DrillResult, number>;
+const WORSE: Record<DrillResult, number> = { clean: 0, hinted: 1, missed: 2 };
 
 export function DrillPage() {
   const { t } = useTranslation();
@@ -168,6 +170,8 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
   const [tally, setTally] = useState<Tally>({ clean: 0, hinted: 0, missed: 0 });
   const [saveFailed, setSaveFailed] = useState(false);
   const [saved, setSaved] = useState(0);
+  const [ends, setEnds] = useState<number[]>([]);
+  const [results, setResults] = useState<(DrillResult | undefined)[]>([]);
   const askedAt = useRef(0);
   const starter = useStarterDrill(color);
 
@@ -196,6 +200,7 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
       () => {
         if (step === 'auto') setPly((p) => p + 1);
         else {
+          setEnds((e) => [...e, ply]);
           setLineIndex((i) => i + 1);
           setPly(0);
           setNote(null);
@@ -209,6 +214,12 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
   const record = (result: DrillResult) => {
     if (!expected) return;
     setTally((current) => ({ ...current, [result]: current[result] + 1 }));
+    setResults((current) => {
+      const next = [...current];
+      const before = next[lineIndex];
+      next[lineIndex] = before && WORSE[before] >= WORSE[result] ? before : result;
+      return next;
+    });
     answerDrill(color, {
       position: expected.position,
       uci: expected.uci,
@@ -366,7 +377,6 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
         />
       }
     >
-      {' '}
       <p className="text-xs font-semibold tracking-wider text-warn-ink uppercase">
         {t('drill.progress', { current: lineIndex + 1, total: session.lines.length })}
       </p>
@@ -437,6 +447,7 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
             type="button"
             className={primaryButton}
             onClick={() => {
+              setEnds((e) => [...e, ply]);
               setLineIndex((i) => i + 1);
               setPly(0);
             }}
@@ -446,6 +457,15 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
         </>
       )}
       {saveFailed && <p className="text-sm text-danger">{t('drill.saveFailed')}</p>}
+      <SessionLines
+        lines={session.lines}
+        mode={mode}
+        current={lineIndex}
+        ply={ply}
+        ends={ends}
+        results={results}
+        done={done}
+      />
       <div className="hidden flex-col md:flex">
         <BackLink color={color} />
       </div>
