@@ -46,9 +46,13 @@ function writeOutbox(queue: Queued[]) {
   for (const listener of listeners) listener();
 }
 
-// Queued games hold their player's token: forgetting the player must not leave it behind.
+// A game queued with a token must not leave it behind once the device forgets its player. One
+// queued through the account holds no secret: it waits for the next sign-in.
 subscribeDevice(() => {
-  if (!getDevice() && readOutbox().length > 0) writeOutbox([]);
+  if (getDevice()) return;
+  const queue = readOutbox();
+  const kept = queue.filter(({ player }) => player && !player.token);
+  if (kept.length < queue.length) writeOutbox(kept);
 });
 
 export function pendingOfflineGames(): number {

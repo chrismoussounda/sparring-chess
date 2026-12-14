@@ -111,6 +111,13 @@ describe('offline game outbox', () => {
     expect(localStorage.getItem(OUTBOX_KEY)).not.toContain('bob-token');
   });
 
+  it('keeps the games queued through the account when the session ends', () => {
+    setDevice({ username: 'ann', token: null });
+    queueOfflineGame(game(ids[0]!));
+    setDevice(null);
+    expect(pendingOfflineGames()).toBe(1);
+  });
+
   it('tells listeners when a game is queued and when it is sent', async () => {
     setDevice({ username: 'bob', token: 'bob-token' });
     const listener = vi.fn();
