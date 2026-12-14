@@ -2,6 +2,12 @@ import type { PlayedMove } from '@sparring/shared';
 
 export const moveNumber = (ply: number) => `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '...'}`;
 
+/** Ply of the move to play in `fen`, counted like a game's from 1 for White's first move. */
+export function fenPly(fen: string) {
+  const [, turn, , , , fullmove = '1'] = fen.split(' ');
+  return (Number(fullmove) - 1) * 2 + (turn === 'b' ? 2 : 1);
+}
+
 export function moveLabel(
   moves: readonly Pick<PlayedMove, 'san'>[],
   ply: number,

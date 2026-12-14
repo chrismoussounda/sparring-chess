@@ -17,6 +17,8 @@ export interface Refutation {
 
 export interface Walk {
   base: string;
+  /** The line asked for; `steps` may go on with an exchange. */
+  line: readonly string[];
   steps: LineStep[];
   /** The step shown, from 1. */
   at: number;

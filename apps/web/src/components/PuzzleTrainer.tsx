@@ -21,10 +21,11 @@ import { BAR_ICONS } from './barIcons.js';
 import { BoardPanes } from './BoardLayout.js';
 import { ThinkingRoutine } from './ThinkingRoutine.js';
 import { SessionStrip } from './PuzzleSession.js';
-import { button, chip, primaryButton } from './ui.js';
+import { button, primaryButton } from './ui.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { useMoveCheck } from '../engine/useMoveCheck.js';
-import { explanationParts, lineStartsAfter } from '../games/explain.js';
+import { explanationParts, lineStartsAfter, lineText } from '../games/explain.js';
+import { fenPly } from '../games/moveNumber.js';
 import { sanOf } from '../games/review.js';
 import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
@@ -60,7 +61,6 @@ import { mediumDate } from '../i18n/dates.js';
 const REPLY_MS = 500;
 
 const HINT_LADDER = ['idea', 'piece', 'move'] as const;
-const REPLY_PLIES = 5;
 const WHY_MARK = '\u0001';
 
 export function PuzzleTrainer({
@@ -107,10 +107,19 @@ export function PuzzleTrainer({
       : null;
   const refutation = useAnalysis(afterWrong);
   const refuted = refutation?.done ? refutation.lines[0] : undefined;
-  const replyLine = refuted?.pv.slice(0, REPLY_PLIES) ?? [];
+  const replyLine = refuted?.pv ?? [];
   const color: Side = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black';
   const side = color === 'white' ? 'w' : 'b';
-  const { walk, step: walkStep, stepText, endText, start: startWalk, show, close } = useWalk(side);
+  const {
+    walk,
+    step: walkStep,
+    stepText,
+    endText,
+    start: startWalk,
+    grow,
+    show,
+    close,
+  } = useWalk(side);
   const [engineMove, setEngineMove] = useState(false);
   const [thinking, setThinking] = useState(false);
   const shownPreferred = !walk && engineMove ? state.preferred : undefined;
@@ -144,6 +153,20 @@ export function PuzzleTrainer({
 
   const expected = puzzle.line[state.index];
   const finished = state.outcome === 'solved' || state.outcome === 'failed';
+  const solutionEnd = useMemo(() => {
+    const fen = walkLine(puzzle.fen, puzzle.line).at(-1)?.fen;
+    return fen && !new Chess(fen).isGameOver() ? fen : null;
+  }, [puzzle.fen, puzzle.line]);
+  // One browser engine: the solution's continuation waits for the refutation.
+  const continuation = useAnalysis(
+    finished && (!afterWrong || refutation?.done) ? solutionEnd : null,
+  );
+  const continued = continuation?.done ? continuation.lines[0]?.pv : undefined;
+  const solutionLine = useMemo(
+    () => [...puzzle.line, ...(continued ?? [])],
+    [puzzle.line, continued],
+  );
+  useEffect(() => grow(puzzle.fen, solutionLine), [grow, puzzle.fen, solutionLine]);
   const ideas = puzzleIdeas(puzzle.motifs, puzzle.source).map((m) => motifName(t, m));
   const why = focusIdeaText(t, focus, puzzle);
   // The ladder of Lichess and chess.com hints (piece, then move), with the idea first.
@@ -424,16 +447,21 @@ export function PuzzleTrainer({
 
       {finished && walk && (
         <section className="flex flex-col gap-2">
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-x-1 gap-y-0.5 rounded-xl border border-line bg-surface p-2">
             {walk.steps.map((step, i) => (
               <button
                 key={i}
                 type="button"
                 aria-current={walk.at === i + 1 ? 'step' : undefined}
-                className={chip}
+                className="whitespace-nowrap rounded px-1 py-0.5 text-sm font-semibold text-ink hover:bg-soft aria-[current=step]:bg-accent aria-[current=step]:text-accent-ink"
                 onClick={() => show(i + 1)}
               >
-                {san(sanOf(i === 0 ? walk.base : walk.steps[i - 1]!.fen, step.uci))}
+                {lineText(
+                  [sanOf(i === 0 ? walk.base : walk.steps[i - 1]!.fen, step.uci)],
+                  fenPly(walk.base) + i,
+                  san,
+                  i === 0,
+                )}
               </button>
             ))}
           </div>
@@ -472,7 +500,7 @@ export function PuzzleTrainer({
         <button
           type="button"
           className={button}
-          onClick={() => startWalk(puzzle.fen, puzzle.line, solutionExplained, null)}
+          onClick={() => startWalk(puzzle.fen, solutionLine, solutionExplained, null)}
         >
           {t('puzzles.whyWorks', { move: san(sanOf(puzzle.fen, puzzle.line[0]!)) })}
         </button>

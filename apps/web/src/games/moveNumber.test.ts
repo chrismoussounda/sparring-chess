@@ -1,6 +1,6 @@
 import { START_FEN } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { moveLabel } from './moveNumber.js';
+import { fenPly, moveLabel } from './moveNumber.js';
 
 const moves = [{ san: 'e4' }, { san: 'e5' }, { san: 'Nf3' }];
 const upper = (s: string) => s.toUpperCase();
@@ -20,5 +20,13 @@ describe('moveLabel', () => {
 
   it('is empty past the last move', () => {
     expect(moveLabel(moves, 4, START_FEN, (s) => s)).toBe('');
+  });
+});
+
+describe('fenPly', () => {
+  it('counts the ply to play from the move number and the side to move', () => {
+    expect(fenPly(START_FEN)).toBe(1);
+    expect(fenPly('8/8/5k2/8/6p1/8/5P1P/3K4 b - - 0 38')).toBe(76);
+    expect(fenPly('8/8/5k2/8/8/6P1/7P/3K4 w - - 0 39')).toBe(77);
   });
 });
