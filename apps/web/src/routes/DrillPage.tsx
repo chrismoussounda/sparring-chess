@@ -307,6 +307,18 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
           </p>
         )}
         <DrillNext color={color} mode={mode} saved={saved} onAgain={onAgain} />
+        <div className="md:max-w-2xl">
+          <SessionLines
+            lines={session.lines}
+            mode={mode}
+            current={lineIndex}
+            ply={0}
+            ends={ends}
+            results={results}
+            done={done}
+            phones
+          />
+        </div>
       </main>
     );
   }
