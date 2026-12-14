@@ -1,6 +1,7 @@
 import {
   legalDests,
   SESSION_SIZE,
+  type MoveExplanation,
   type PuzzleSessionItem,
   type PuzzleView,
   type Side,
@@ -20,10 +21,11 @@ import { BAR_ICONS } from './barIcons.js';
 import { BoardPanes } from './BoardLayout.js';
 import { ThinkingRoutine } from './ThinkingRoutine.js';
 import { SessionStrip } from './PuzzleSession.js';
-import { button, chip, primaryButton } from './ui.js';
+import { button, primaryButton } from './ui.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { useMoveCheck } from '../engine/useMoveCheck.js';
-import { explanationText } from '../games/explain.js';
+import { explanationParts, lineStartsAfter, lineText } from '../games/explain.js';
+import { fenPly } from '../games/moveNumber.js';
 import { sanOf } from '../games/review.js';
 import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
@@ -46,19 +48,20 @@ import {
 import { moveIdea } from '../puzzles/moveIdea.js';
 import { relativeTime } from '../puzzles/time.js';
 import { useWalk } from '../puzzles/useWalk.js';
-import { refutationOf } from '../puzzles/walk.js';
+import { explainedLine, refutationOf, type Walk } from '../puzzles/walk.js';
 import { playSound } from '../sound.js';
 import { useMoveSound } from '../hooks/useMoveSound.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { OpenOnBoard } from './OpenOnBoard.js';
 import { arrow } from './board/shapes.js';
+import { QuotedParts } from './QuotedParts.js';
 import { mediumDate } from '../i18n/dates.js';
 
 const REPLY_MS = 500;
 
 const HINT_LADDER = ['idea', 'piece', 'move'] as const;
-const REPLY_PLIES = 5;
+const WHY_MARK = '\u0001';
 
 export function PuzzleTrainer({
   puzzle,
@@ -104,10 +107,19 @@ export function PuzzleTrainer({
       : null;
   const refutation = useAnalysis(afterWrong);
   const refuted = refutation?.done ? refutation.lines[0] : undefined;
-  const replyLine = refuted?.pv.slice(0, REPLY_PLIES) ?? [];
+  const replyLine = refuted?.pv ?? [];
   const color: Side = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black';
   const side = color === 'white' ? 'w' : 'b';
-  const { walk, step: walkStep, stepText, endText, start: startWalk, show, close } = useWalk(side);
+  const {
+    walk,
+    step: walkStep,
+    stepText,
+    endText,
+    start: startWalk,
+    grow,
+    show,
+    close,
+  } = useWalk(side);
   const [engineMove, setEngineMove] = useState(false);
   const [thinking, setThinking] = useState(false);
   const shownPreferred = !walk && engineMove ? state.preferred : undefined;
@@ -141,6 +153,20 @@ export function PuzzleTrainer({
 
   const expected = puzzle.line[state.index];
   const finished = state.outcome === 'solved' || state.outcome === 'failed';
+  const solutionEnd = useMemo(() => {
+    const fen = walkLine(puzzle.fen, puzzle.line).at(-1)?.fen;
+    return fen && !new Chess(fen).isGameOver() ? fen : null;
+  }, [puzzle.fen, puzzle.line]);
+  // One browser engine: the solution's continuation waits for the refutation.
+  const continuation = useAnalysis(
+    finished && (!afterWrong || refutation?.done) ? solutionEnd : null,
+  );
+  const continued = continuation?.done ? continuation.lines[0]?.pv : undefined;
+  const solutionLine = useMemo(
+    () => [...puzzle.line, ...(continued ?? [])],
+    [puzzle.line, continued],
+  );
+  useEffect(() => grow(puzzle.fen, solutionLine), [grow, puzzle.fen, solutionLine]);
   const ideas = puzzleIdeas(puzzle.motifs, puzzle.source).map((m) => motifName(t, m));
   const why = focusIdeaText(t, focus, puzzle);
   // The ladder of Lichess and chess.com hints (piece, then move), with the idea first.
@@ -165,16 +191,12 @@ export function PuzzleTrainer({
     close();
     setEngineMove(false);
   };
-  const gameMoveText =
-    puzzle.explanation &&
-    t('puzzles.inGame', {
-      move: san(sanOf(puzzle.fen, puzzle.played)),
-      why: explanationText(t, san, puzzle.explanation, puzzle.ply),
-    });
   // A one-move solution that does none of the named ideas still has the game's explanation.
-  const solutionText =
-    puzzle.line.length === 1 && !moveIdea(puzzle.fen, puzzle.line[0]!) ? gameMoveText : null;
+  const solutionExplained =
+    !!puzzle.explanation && puzzle.line.length === 1 && !moveIdea(puzzle.fen, puzzle.line[0]!);
   const repeated = state.index === 0 && state.wrong === puzzle.played;
+  const gameLine = repeated ? explainedLine(puzzle.fen, puzzle.played, puzzle.explanation) : null;
+  const wrongLine = gameLine ?? (state.wrong ? [state.wrong, ...replyLine] : []);
   const nextIn = attempt.data?.nextDueAt && relativeTime(attempt.data.nextDueAt, i18n.language);
   const rating = attempt.data?.rating;
   const toPlay = puzzle.goal ? t(`puzzles.toPlay.${color}`) : null;
@@ -425,20 +447,32 @@ export function PuzzleTrainer({
 
       {finished && walk && (
         <section className="flex flex-col gap-2">
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-x-1 gap-y-0.5 rounded-xl border border-line bg-surface p-2">
             {walk.steps.map((step, i) => (
               <button
                 key={i}
                 type="button"
                 aria-current={walk.at === i + 1 ? 'step' : undefined}
-                className={chip}
+                className="whitespace-nowrap rounded px-1 py-0.5 text-sm font-semibold text-ink hover:bg-soft aria-[current=step]:bg-accent aria-[current=step]:text-accent-ink"
                 onClick={() => show(i + 1)}
               >
-                {san(sanOf(i === 0 ? walk.base : walk.steps[i - 1]!.fen, step.uci))}
+                {lineText(
+                  [sanOf(i === 0 ? walk.base : walk.steps[i - 1]!.fen, step.uci)],
+                  fenPly(walk.base) + i,
+                  san,
+                  i === 0,
+                )}
               </button>
             ))}
           </div>
-          {walk.text && <p className="text-sm">{walk.text}</p>}
+          {walk.explained && puzzle.explanation && (
+            <GameMoveText
+              puzzle={puzzle}
+              explanation={puzzle.explanation}
+              walk={walk}
+              onShow={show}
+            />
+          )}
           {stepText && <p className="text-sm">{stepText}</p>}
           <p className="text-sm">{endText}</p>
           <button type="button" className={`${button} self-start`} onClick={close}>
@@ -446,15 +480,15 @@ export function PuzzleTrainer({
           </button>
         </section>
       )}
-      {finished && !walk && state.wrong && refuted && replyLine.length > 0 && (
+      {finished && !walk && state.wrong && refuted && wrongLine.length > 1 && (
         <button
           type="button"
           className={button}
           onClick={() =>
             startWalk(
               state.fen,
-              [state.wrong!, ...replyLine],
-              state.wrong === puzzle.played && state.index === 0 ? gameMoveText : null,
+              wrongLine,
+              repeated && !!puzzle.explanation,
               refutationOf(refuted.score, puzzle.steps[state.index / 2]?.[0]?.win ?? null),
             )
           }
@@ -466,7 +500,7 @@ export function PuzzleTrainer({
         <button
           type="button"
           className={button}
-          onClick={() => startWalk(puzzle.fen, puzzle.line, solutionText, null)}
+          onClick={() => startWalk(puzzle.fen, solutionLine, solutionExplained, null)}
         >
           {t('puzzles.whyWorks', { move: san(sanOf(puzzle.fen, puzzle.line[0]!)) })}
         </button>
@@ -494,5 +528,49 @@ export function PuzzleTrainer({
       )}
       {panel}
     </BoardPanes>
+  );
+}
+
+/** Why the game move was a mistake; its quoted moves preview, and show the step of the walk. */
+function GameMoveText({
+  puzzle,
+  explanation,
+  walk,
+  onShow,
+}: {
+  puzzle: PuzzleView;
+  explanation: MoveExplanation;
+  walk: Walk;
+  onShow: (at: number) => void;
+}) {
+  const { t } = useTranslation();
+  const san = useSan();
+  const stepOf = (fen: string) => walk.steps.findIndex((step) => step.fen === fen) + 1;
+  const [before, after] = t('puzzles.inGame', {
+    move: san(sanOf(puzzle.fen, puzzle.played)),
+    why: WHY_MARK,
+  }).split(WHY_MARK);
+  return (
+    <p className="text-sm">
+      {before}
+      <QuotedParts
+        parts={explanationParts(t, san, explanation, puzzle.ply)}
+        startFen={
+          lineStartsAfter(explanation)
+            ? (walkLine(puzzle.fen, [puzzle.played])[0]?.fen ?? puzzle.fen)
+            : puzzle.fen
+        }
+        shown={(_, moves) => {
+          const shownFen = walk.steps[walk.at - 1]?.fen;
+          const index = moves.findIndex((move) => move.fenAfter === shownFen);
+          return index < 0 ? null : index + 1;
+        }}
+        onPlay={(_, moves, index) => {
+          const at = stepOf(moves[index - 1]!.fenAfter);
+          return at > 0 ? () => onShow(at) : undefined;
+        }}
+      />
+      {after}
+    </p>
   );
 }

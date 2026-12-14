@@ -10,8 +10,35 @@ export function useWalk(side: 'w' | 'b') {
   const san = useSan();
   const [walk, setWalk] = useState<Walk | null>(null);
   const start = useCallback(
-    (base: string, line: readonly string[], text: string | null, refutation: Refutation | null) =>
-      setWalk({ base, steps: walkLine(base, withExchange(base, line)), at: 1, text, refutation }),
+    (base: string, line: readonly string[], explained: boolean, refutation: Refutation | null) =>
+      setWalk({
+        base,
+        line,
+        steps: walkLine(base, withExchange(base, line)),
+        at: 1,
+        explained,
+        refutation,
+      }),
+    [],
+  );
+  // An engine line can come in after the walk is open: a walk of its start takes it, and a step
+  // shown past the moves both share (an exchange the line replaces) falls back to the last shared.
+  const grow = useCallback(
+    (base: string, line: readonly string[]) =>
+      setWalk((w) => {
+        if (
+          !w ||
+          w.base !== base ||
+          line.length <= w.line.length ||
+          w.line.some((move, i) => line[i] !== move)
+        ) {
+          return w;
+        }
+        const steps = walkLine(base, withExchange(base, line));
+        const shared = steps.findIndex((step, i) => step.fen !== w.steps[i]?.fen);
+        const at = Math.min(w.at, shared < 0 ? steps.length : shared);
+        return { ...w, line, steps, at };
+      }),
     [],
   );
   const show = useCallback((at: number) => setWalk((w) => w && { ...w, at }), []);
@@ -22,6 +49,7 @@ export function useWalk(side: 'w' | 'b') {
     stepText: walk && walkStepText(t, san, walk, side),
     endText: walk && walkEndText(t, walkEnd(walk.base, walk.steps, side), walk.refutation),
     start,
+    grow,
     show,
     close,
   };

@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import en from '../i18n/locales/en.json';
 import fr from '../i18n/locales/fr.json';
 import { walkLine } from './session.js';
-import { refutationOf, walkEnd, walkEndText, walkStepText, type Walk } from './walk.js';
+import {
+  explainedLine,
+  refutationOf,
+  walkEnd,
+  walkEndText,
+  walkStepText,
+  type Walk,
+} from './walk.js';
 
 const i18n = i18next.createInstance();
 await i18n.init({
@@ -19,9 +26,10 @@ const SCHOLAR = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq -
 const KINGS = '4k3/8/8/8/8/8/8/4K3 w - - 0 1';
 const walkOf = (base: string, line: string[], at = 1): Walk => ({
   base,
+  line,
   steps: walkLine(base, line),
   at,
-  text: null,
+  explained: false,
   refutation: null,
 });
 
@@ -80,5 +88,34 @@ describe('walkStepText', () => {
       'Kc2 protects the knight on b1, which you threatened to take.',
     );
     expect(walkStepText(t, san, walkOf(KINGS, ['e1d1', 'e8d8'], 2), 'w')).toBeNull();
+  });
+});
+
+describe('explainedLine', () => {
+  const fen = '8/8/5k2/8/6p1/8/5P1P/3K4 b - - 0 38';
+  const loses = {
+    kind: 'loses' as const,
+    line: ['fxg3', 'Kf5', 'Kc2'],
+    motif: null,
+    pawns: 1,
+    piece: { type: 'p', square: 'g3' },
+  };
+
+  it('plays the game move then the line its explanation quotes', () => {
+    expect(explainedLine(fen, 'g4g3', loses)).toEqual(['g4g3', 'f2g3', 'f6f5', 'd1c2']);
+  });
+
+  it('stops the line at a move that is not legal', () => {
+    expect(explainedLine(fen, 'g4g3', { ...loses, line: ['fxg3', 'Kd5', 'Ke8'] })).toEqual([
+      'g4g3',
+      'f2g3',
+    ]);
+  });
+
+  it('is null when the explanation quotes no line after the move', () => {
+    expect(explainedLine(fen, 'g4g3', null)).toBeNull();
+    expect(explainedLine(fen, 'g4g3', { ...loses, line: [] })).toBeNull();
+    expect(explainedLine(fen, 'g4g3', { ...loses, kind: 'misses', line: ['Kf5'] })).toBeNull();
+    expect(explainedLine(fen, 'g4g3', { ...loses, line: ['Kd5'] })).toBeNull();
   });
 });

@@ -8,11 +8,12 @@ import {
   type Side,
 } from '@sparring/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { coachSettings } from '../coach/settings.js';
 import { CoachText } from './CoachText.js';
 import { MoveButton } from './MoveButton.js';
+import { QuotedParts } from './QuotedParts.js';
 import { Suggestions } from './Suggestions.js';
 import { AskCoach } from './AskCoach.js';
 import { useCoachStore } from '../coach/store.js';
@@ -24,7 +25,7 @@ import { commentMove } from '../games/api.js';
 import { chanceAt, chanceText, moveLabel } from '../games/chances.js';
 import { clocksOf, formatClock, spentMs, troubleBelowMs } from '../games/clock.js';
 import { explanationParts, explanationText, lineStartsAfter, lineText } from '../games/explain.js';
-import { lineOf, sanLine, type Exploration, type ExploreKind } from '../games/explore.js';
+import { lineOf, type Exploration, type ExploreKind } from '../games/explore.js';
 import { fenAt, moveNumber, sanOf, scoreAt, type Review } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
 import { useIsNewPlayer } from '../players/usePlayer.js';
@@ -121,53 +122,17 @@ function Explanation({
 }) {
   const { t } = useTranslation();
   const san = useSan();
-  const parts = explanationParts(t, san, explanation, ply);
-  // Punctuation right after a line stays on the line's last move instead of wrapping alone.
-  const glue = (p: number) => {
-    const next = parts[p + 1];
-    return typeof next === 'string' ? (/^[^\s]+/.exec(next)?.[0] ?? '') : '';
-  };
   return (
     <p>
-      {parts.map((part, p) => {
-        if (typeof part === 'string') {
-          return <Fragment key={p}>{p > 0 ? part.slice(glue(p - 1).length) : part}</Fragment>;
+      <QuotedParts
+        parts={explanationParts(t, san, explanation, ply)}
+        startFen={startFen}
+        describedBy={describedBy}
+        shown={(part) => (exploration?.kind === part.kind ? exploration.index : null)}
+        onPlay={(part, moves, index) => () =>
+          onExplore({ kind: part.kind, startFen, moves, index })
         }
-        const moves = sanLine(startFen, part.moves);
-        const active = exploration?.kind === part.kind ? exploration.index : null;
-        const shown = moves.slice(part.from, part.to);
-        return (
-          <Fragment key={p}>
-            {shown.map((move, i) => {
-              const index = part.from + i;
-              const movePly = part.firstPly + index;
-              const button = (
-                <MoveButton
-                  move={move}
-                  label={lineText([move.san], movePly, san, i === 0)}
-                  active={active === index + 1}
-                  describedBy={describedBy}
-                  onPlay={() => onExplore({ kind: part.kind, startFen, moves, index: index + 1 })}
-                />
-              );
-              const tail = i === shown.length - 1 ? glue(p) : '';
-              return (
-                <Fragment key={index}>
-                  {i > 0 && ' '}
-                  {tail ? (
-                    <span className="whitespace-nowrap">
-                      {button}
-                      {tail}
-                    </span>
-                  ) : (
-                    button
-                  )}
-                </Fragment>
-              );
-            })}
-          </Fragment>
-        );
-      })}
+      />
     </p>
   );
 }

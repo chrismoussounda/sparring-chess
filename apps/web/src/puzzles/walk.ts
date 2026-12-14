@@ -1,8 +1,10 @@
-import { winPercent, type Score } from '@sparring/shared';
+import { winPercent, type MoveExplanation, type Score } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import type { TFunction } from 'i18next';
+import { lineStartsAfter } from '../games/explain.js';
+import { sanLine } from '../games/explore.js';
 import { moveIdeaText } from './moveIdea.js';
-import { materialBalance, type LineStep } from './session.js';
+import { materialBalance, walkLine, type LineStep } from './session.js';
 
 /** The engine's view of a refuted move, for the player: win chances before and after it. */
 export interface Refutation {
@@ -15,10 +17,13 @@ export interface Refutation {
 
 export interface Walk {
   base: string;
+  /** The line asked for; `steps` may go on with an exchange. */
+  line: readonly string[];
   steps: LineStep[];
   /** The step shown, from 1. */
   at: number;
-  text: string | null;
+  /** The game move's explanation goes with the walk. */
+  explained: boolean;
   refutation: Refutation | null;
 }
 
@@ -69,4 +74,19 @@ export function walkEndText(t: TFunction, end: WalkEnd, refutation: Refutation |
   // A shallow engine can rate the wrong move as good or better: only a real fall is called a drop.
   if (refutation.after >= refutation.before) return t('puzzles.material.even');
   return t('puzzles.walk.chances', { before: refutation.before, after: refutation.after });
+}
+
+/**
+ * The game move then the line its explanation quotes after it, as UCI, so a walk of the game move
+ * shows the moves its text names; null when the explanation has no line after the move.
+ */
+export function explainedLine(
+  fen: string,
+  played: string,
+  explanation: MoveExplanation | null,
+): string[] | null {
+  if (!explanation || !lineStartsAfter(explanation)) return null;
+  const after = walkLine(fen, [played])[0];
+  const line = after ? sanLine(after.fen, explanation.line) : [];
+  return line.length > 0 ? [played, ...line.map((move) => move.uci)] : null;
 }
