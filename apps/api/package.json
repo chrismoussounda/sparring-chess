@@ -28,6 +28,7 @@
     "fastify": "^5.12.8",
     "ioredis": "^6.1.0",
     "nodemailer": "^10.6.3",
+    "undici": "7.30.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

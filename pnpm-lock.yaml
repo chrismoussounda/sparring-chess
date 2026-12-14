@@ -95,6 +95,9 @@ importers:
       nodemailer:
         specifier: ^10.6.3
         version: 10.6.3
+      undici:
+        specifier: 7.30.5
+        version: 7.30.5
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -217,6 +220,9 @@ importers:
       pino:
         specifier: ^10.4.0
         version: 10.4.0
+      undici:
+        specifier: 7.30.5
+        version: 7.30.5
       zod:
         specifier: ^4.6.7
         version: 4.6.7
