@@ -2136,13 +2136,18 @@
       "confirmed": "Thanks, you can make the change now."
     },
     "coachKey": {
-      "title": "Your own Anthropic key",
-      "help": "The coach answers a limited number of questions each day. With your own Anthropic key it has no limit: Anthropic bills you for what it uses.",
-      "label": "Anthropic API key",
+      "title": "Your own AI key",
+      "help": "The coach answers a limited number of questions each day. With your own key from an AI provider it has no limit: the provider bills you for what it uses. Any provider with an OpenAI-compatible API works, such as OpenAI, Google Gemini, Groq, Mistral, OpenRouter or Anthropic.",
+      "baseUrl": "API address (base URL)",
+      "baseUrlHelp": "For example https://api.openai.com/v1 or https://generativelanguage.googleapis.com/v1beta/openai/",
+      "label": "API key",
+      "modelFast": "Model",
+      "modelDeep": "Model for game reviews (optional)",
+      "modelDeepHelp": "Leave it empty to use the same model.",
       "save": "Save the key",
       "saving": "Checking the key…",
-      "get": "Create a key in the Anthropic console",
-      "saved": "The coach uses your key ending in …{{hint}}.",
+      "saved": "The coach uses your key ending in …{{hint}} at {{host}}, with the model {{model}}.",
+      "savedDeep": "Game reviews use {{model}}.",
       "remove": "Remove the key",
       "removeConfirm": "Remove your key? The coach goes back to its daily limit."
     },
@@ -2160,9 +2165,12 @@
       "codeExpired": "The code has expired. Get a new one.",
       "busy": "Too many tries. Wait a minute.",
       "failed": "Something went wrong. Try again.",
-      "keyFormat": "This is not an Anthropic API key: it starts with sk-ant-.",
-      "keyRefused": "Anthropic refused this key. Check it in the console, or create a new one.",
-      "keyUnchecked": "Anthropic is not answering, so the key could not be checked. Try again in a minute.",
+      "keyFormat": "Check the fields: the address starts with https://, and the key and the model are needed.",
+      "keyRefused": "The provider refused this key. Check it, or create a new one.",
+      "keyAddress": "This address is not allowed. Use the provider's public https address.",
+      "keyModel": "The provider does not know this model. Check its exact name.",
+      "keyNoCredit": "The provider accepted the key, but its account has no credit or plan.",
+      "keyUnchecked": "The provider is not answering, so the key could not be checked. Try again in a minute.",
       "notYours": "This device cannot delete this player: sign in with the account that owns it, or use the device that added it.",
       "lastSignIn": "This is your last way to sign in, so it stays linked.",
       "invalidPassword": "Use a password of at least 8 characters.",
@@ -2183,7 +2191,7 @@
     "intro": "Sparring is a personal open-source project, run as a demo. It keeps only what it needs to train you, sells nothing and shows no ads.",
     "stored": {
       "title": "What Sparring keeps",
-      "body": "The chess.com or Lichess username you type, the public games imported from it, their analysis, and your puzzles, drills, goals and training plan. With an account: your email, a hash of your password (never the password itself), the Google or Lichess account you link, and your own Anthropic key if you add one, stored encrypted."
+      "body": "The chess.com or Lichess username you type, the public games imported from it, their analysis, and your puzzles, drills, goals and training plan. With an account: your email, a hash of your password (never the password itself), the Google or Lichess account you link, and your own AI key if you add one (stored encrypted), with its provider address and model."
     },
     "browser": {
       "title": "In your browser",

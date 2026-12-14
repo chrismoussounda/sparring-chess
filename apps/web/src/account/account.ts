@@ -94,6 +94,18 @@ export const COACH_KEY_ERRORS: ErrorKeys = {
   502: 'keyUnchecked',
 };
 
+const COACH_KEY_REASONS: Record<string, string> = {
+  'no-credit': 'keyNoCredit',
+  'unknown-model': 'keyModel',
+  'private-address': 'keyAddress',
+};
+
+export function coachKeyError(error: unknown): string {
+  const reason = error instanceof ApiError && (error.body as { reason?: unknown } | null)?.reason;
+  const key = typeof reason === 'string' ? COACH_KEY_REASONS[reason] : undefined;
+  return key ? `account.errors.${key}` : errorKey(error, COACH_KEY_ERRORS);
+}
+
 export const SIGN_IN_AGAIN = 'account.errors.signInAgain';
 
 /** The `account.errors` key to show for a failed request. */

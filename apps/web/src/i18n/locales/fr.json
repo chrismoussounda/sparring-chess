@@ -2140,13 +2140,18 @@
       "confirmed": "Merci, tu peux faire le changement maintenant."
     },
     "coachKey": {
-      "title": "Ta propre clé Anthropic",
-      "help": "Le coach répond à un nombre limité de questions par jour. Avec ta propre clé Anthropic, il n’a plus de limite : Anthropic te facture ce qu’il utilise.",
-      "label": "Clé d’API Anthropic",
+      "title": "Ta propre clé d’IA",
+      "help": "Le coach répond à un nombre limité de questions par jour. Avec ta propre clé d’un fournisseur d’IA, il n’a plus de limite : le fournisseur te facture ce qu’il utilise. Tout fournisseur avec une API compatible OpenAI convient, comme OpenAI, Google Gemini, Groq, Mistral, OpenRouter ou Anthropic.",
+      "baseUrl": "Adresse de l’API (URL de base)",
+      "baseUrlHelp": "Par exemple https://api.openai.com/v1 ou https://generativelanguage.googleapis.com/v1beta/openai/",
+      "label": "Clé d’API",
+      "modelFast": "Modèle",
+      "modelDeep": "Modèle pour les analyses de parties (facultatif)",
+      "modelDeepHelp": "Laisse vide pour utiliser le même modèle.",
       "save": "Enregistrer la clé",
       "saving": "Vérification de la clé…",
-      "get": "Créer une clé dans la console Anthropic",
-      "saved": "Le coach utilise ta clé qui se termine par …{{hint}}.",
+      "saved": "Le coach utilise ta clé qui se termine par …{{hint}} chez {{host}}, avec le modèle {{model}}.",
+      "savedDeep": "Les analyses de parties utilisent {{model}}.",
       "remove": "Retirer la clé",
       "removeConfirm": "Retirer ta clé ? Le coach revient à sa limite quotidienne."
     },
@@ -2164,9 +2169,12 @@
       "codeExpired": "Le code a expiré. Demandes-en un nouveau.",
       "busy": "Trop d’essais. Attends une minute.",
       "failed": "Un problème est survenu. Réessaie.",
-      "keyFormat": "Ce n’est pas une clé d’API Anthropic : elle commence par sk-ant-.",
-      "keyRefused": "Anthropic a refusé cette clé. Vérifie-la dans la console, ou crées-en une nouvelle.",
-      "keyUnchecked": "Anthropic ne répond pas : impossible de vérifier la clé. Réessaie dans une minute.",
+      "keyFormat": "Vérifie les champs : l’adresse commence par https://, et la clé et le modèle sont nécessaires.",
+      "keyRefused": "Le fournisseur a refusé cette clé. Vérifie-la, ou crées-en une nouvelle.",
+      "keyAddress": "Cette adresse n’est pas autorisée. Utilise l’adresse https publique du fournisseur.",
+      "keyModel": "Le fournisseur ne connaît pas ce modèle. Vérifie son nom exact.",
+      "keyNoCredit": "Le fournisseur a accepté la clé, mais son compte n’a ni crédit ni abonnement.",
+      "keyUnchecked": "Le fournisseur ne répond pas, la clé n’a donc pas pu être vérifiée. Réessaie dans une minute.",
       "notYours": "Cet appareil ne peut pas supprimer ce joueur : connecte-toi avec le compte qui le possède, ou utilise l’appareil qui l’a ajouté.",
       "lastSignIn": "C’est ta dernière façon de te connecter : il reste associé.",
       "invalidPassword": "Choisis un mot de passe d’au moins 8 caractères.",
@@ -2187,7 +2195,7 @@
     "intro": "Sparring est un projet personnel open source, en ligne comme démo. Il ne garde que ce qu’il faut pour t’entraîner, ne vend rien et n’affiche aucune publicité.",
     "stored": {
       "title": "Ce que Sparring garde",
-      "body": "Le pseudo chess.com ou Lichess que tu saisis, les parties publiques importées, leur analyse, et tes exercices, révisions, objectifs et plan d’entraînement. Avec un compte : ton e-mail, une empreinte de ton mot de passe (jamais le mot de passe lui-même), le compte Google ou Lichess que tu associes, et ta propre clé Anthropic si tu en ajoutes une, chiffrée."
+      "body": "Le pseudo chess.com ou Lichess que tu saisis, les parties publiques importées, leur analyse, et tes exercices, révisions, objectifs et plan d’entraînement. Avec un compte : ton e-mail, une empreinte de ton mot de passe (jamais le mot de passe lui-même), le compte Google ou Lichess que tu associes, et ta propre clé d’IA si tu en ajoutes une (chiffrée), avec l’adresse et le modèle du fournisseur."
     },
     "browser": {
       "title": "Dans ton navigateur",

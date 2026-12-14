@@ -2,6 +2,7 @@ import {
   pickLanguage,
   type AccountView,
   type ChesscomCode,
+  type CoachKeyInput,
   type CoachKeyView,
   type PlayerView,
 } from '@sparring/shared';
@@ -90,10 +91,10 @@ export const setLichessUsername = async (username: string, lichessUsername: stri
     body: JSON.stringify({ lichessUsername }),
   }))!;
 
-export const saveCoachKey = async (key: string) =>
+export const saveCoachKey = async (input: CoachKeyInput) =>
   (await apiFetch<CoachKeyView>('/account/coach-key', {
     method: 'PUT',
-    body: JSON.stringify({ key }),
+    body: JSON.stringify(input),
   }))!;
 
 export const removeCoachKey = () => apiFetch('/account/coach-key', { method: 'DELETE' });

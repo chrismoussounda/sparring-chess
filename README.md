@@ -22,7 +22,7 @@ You can use it without an account: the username is enough. An optional account k
 - **Scouting**: read an opponent's recent chess.com or Lichess games before you meet them (openings, habits, clock use), then play a bot that plays like them.
 - **Voice**: the coach reads its comments aloud, and you can say your moves (on the device when the browser can, online otherwise), hands-free or blindfold.
 - **Accounts (optional)**: email and password, or sign in with Google or Lichess. An account proves a chess.com username with a code in the profile's location field and brings its players to every device.
-- **Your own Anthropic key**: an account can save its own key (stored encrypted) to use the coach without the shared daily limit.
+- **Your own AI key**: an account can save its own key for any OpenAI-compatible provider (base URL, key, model; the key stored encrypted) to use the coach without the shared daily limit.
 - **Privacy**: a [privacy page](#privacy) says what is kept, and any player's data can be deleted from it.
 - **Sounds** for moves, captures, checks, castling, promotions, low time, wins, losses and draws, right and wrong answers and a finished daily plan, in four sets with a volume slider, plus vibrations with their own switch.
 - **Board themes and piece sets**: five board colours and six piece sets, remembered on the device.
@@ -112,7 +112,7 @@ Accounts are optional. They use an `httpOnly` session cookie kept in Redis, veri
 | `API_PUBLIC_URL`                            | `WEB_ORIGIN/api`                | Where the browser reaches the API, for the sign-in callbacks                                                                                                           |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | none                            | Google OAuth web client, redirect URI `API_PUBLIC_URL/account/google/callback`                                                                                         |
 | `LICHESS_CLIENT_ID`                         | `sparring`                      | Shown on the Lichess consent page; Lichess needs no registration                                                                                                       |
-| `BYOK_ENCRYPTION_KEY`                       | none                            | 64 hex characters; lets accounts save their own Anthropic key. Keep it: changing it makes saved keys unreadable                                                        |
+| `BYOK_ENCRYPTION_KEY`                       | none                            | 64 hex characters; lets accounts save their own AI key. Keep it: changing it makes saved keys unreadable                                                               |
 | `TRUST_PROXY`                               | none (required in production)   | Who may set `X-Forwarded-For` and `X-Forwarded-Proto` behind a reverse proxy (addresses such as `loopback`, not a hop count); `false` when the API serves HTTPS itself |
 
 ### Import and analysis
@@ -171,7 +171,7 @@ To update, run `git pull` then `infra/scripts/deploy.sh`. It saves the database,
 
 ## Privacy
 
-Sparring is a personal open-source project run as a public demo. It keeps the usernames typed in, the public games imported from them, their analysis and the training built on them; with an account, the email, a password hash, linked sign-in accounts and an encrypted Anthropic key if one is saved. The only cookie is the sign-in cookie. Coach questions go to the configured model provider, and voice input uses the browser's speech recognition. The in-app `/privacy` page says the same and deletes a player's data.
+Sparring is a personal open-source project run as a public demo. It keeps the usernames typed in, the public games imported from them, their analysis and the training built on them; with an account, the email, a password hash, linked sign-in accounts and an encrypted AI key with its provider address and model if one is saved. The only cookie is the sign-in cookie. Coach questions go to the configured model provider, and voice input uses the browser's speech recognition. The in-app `/privacy` page says the same and deletes a player's data.
 
 ## Contributing
 
