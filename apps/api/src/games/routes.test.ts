@@ -622,6 +622,19 @@ describe('POST /games/offline', () => {
     expect(analysed).toHaveLength(1);
   });
 
+  it('moves a game from a device clock ahead of the server back to now', async () => {
+    const { app, botGames, games, bob } = await setup();
+    const ahead = {
+      ...offline,
+      startedAt: '2026-12-02T11:56:00.000Z',
+      endedAt: '2026-12-02T12:00:00.000Z',
+    };
+    expect((await send(app, ahead)).json()).toMatchObject({ added: true });
+    expect(botGames[0]!.game.endedAt).toEqual(NOW);
+    const [stored] = await games.repo.list(bob.id, { limit: 10 });
+    expect(stored!.playedAt).toEqual(new Date('2026-12-01T11:56:00.000Z'));
+  });
+
   it('refuses unknown devices, impossible games and games out of the time window', async () => {
     const { app, botGames } = await setup();
     expect((await send(app, offline, 'nobody')).statusCode).toBe(401);
@@ -629,9 +642,6 @@ describe('POST /games/offline', () => {
     expect(
       (await send(app, { ...offline, over: { result: '0-1', reason: 'checkmate' } })).statusCode,
     ).toBe(400);
-    expect((await send(app, { ...offline, endedAt: '2026-12-02T12:00:00.000Z' })).statusCode).toBe(
-      400,
-    );
     expect((await send(app, { ...offline, endedAt: '2026-10-01T12:00:00.000Z' })).statusCode).toBe(
       400,
     );
