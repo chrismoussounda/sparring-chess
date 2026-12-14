@@ -95,6 +95,9 @@ importers:
       nodemailer:
         specifier: ^10.6.3
         version: 10.6.3
+      undici:
+        specifier: 7.30.5
+        version: 7.30.5
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -217,6 +220,9 @@ importers:
       pino:
         specifier: ^10.4.0
         version: 10.4.0
+      undici:
+        specifier: 7.30.5
+        version: 7.30.5
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -244,7 +250,10 @@ importers:
         version: 1.4.0
       openai:
         specifier: 7.57.0
-        version: 7.57.0(ws@8.23.1)(zod@4.6.7)
+        version: 7.57.0(undici@7.30.5)(ws@8.23.1)(zod@4.6.7)
+      undici:
+        specifier: 7.30.5
+        version: 7.30.5
 
   packages/db:
     dependencies:
@@ -4037,6 +4046,10 @@ packages:
   undici-types@7.24.6:
     resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
 
+  undici@7.30.5:
+    resolution: {integrity: sha512-i3Q7zyqV+qOwVSWUtILr0mXTQt0oUevFobbyCKiQ2MZKgYufbel4+RtdTcfvFt89g0kIaLkTzuYsNZNrUNnwHA==}
+    engines: {node: '>=20.18.1'}
+
   unicode-canonical-property-names-ecmascript@2.0.1:
     resolution: {integrity: sha512-dA8WbNeb2a6oQzAQ55YlT5vQAWGV9WXOsi3SskE3bcCdM0P4SDd+24zS/OCacdRq5BkdsRj9q3Pg6YyQoxIGqg==}
     engines: {node: '>=4'}
@@ -7239,8 +7252,9 @@ snapshots:
     dependencies:
       wrappy: 1.0.2
 
-  openai@7.57.0(ws@8.23.1)(zod@4.6.7):
+  openai@7.57.0(undici@7.30.5)(ws@8.23.1)(zod@4.6.7):
     optionalDependencies:
+      undici: 7.30.5
       ws: 8.23.1
       zod: 4.6.7
 
@@ -7905,6 +7919,8 @@ snapshots:
       which-boxed-primitive: 1.1.1
 
   undici-types@7.24.6: {}
+
+  undici@7.30.5: {}
 
   unicode-canonical-property-names-ecmascript@2.0.1: {}
 

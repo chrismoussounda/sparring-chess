@@ -13,6 +13,7 @@ import {
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { hashToken, newToken } from '../players/repo.js';
+import { savedCoachKey } from './coachKey.js';
 import { accountMail, emailChangeNotice, type Mail, type Mailer, type MailKind } from './mailer.js';
 import type { Passwords } from './passwords.js';
 import { restartSessions, signedInRecently, startSession } from './sessions.js';
@@ -36,7 +37,7 @@ export interface AccountDeps {
   >;
   passwords: Passwords;
   mail: Mailer;
-  /** Whether accounts can save their own Anthropic key (BYOK_ENCRYPTION_KEY is set). */
+  /** Whether accounts can save their own coach key (BYOK_ENCRYPTION_KEY is set). */
   coachKeys: boolean;
   webOrigin: string;
   now?: () => Date;
@@ -59,7 +60,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     google: account.googleSub !== null,
     lichess: account.lichessId,
     players: (await accounts.players(account.id)).map((p) => p.handle),
-    coachKey: { available: deps.coachKeys, hint: account.coachKey ? account.coachKeyHint : null },
+    coachKey: { available: deps.coachKeys, saved: savedCoachKey(account) },
   });
 
   async function deliver(mail: Mail, kind: string) {

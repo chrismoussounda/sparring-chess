@@ -4,6 +4,7 @@ import { ApiError } from '../players/api.js';
 import {
   CLAIM_ERRORS,
   COACH_KEY_ERRORS,
+  coachKeyError,
   deviceAfterRelease,
   deviceAfterSignOut,
   deviceForAccount,
@@ -28,7 +29,7 @@ const account = (players: string[]): AccountView => ({
   google: false,
   lichess: null,
   players,
-  coachKey: { available: true, hint: null },
+  coachKey: { available: true, saved: null },
 });
 
 describe('deviceForAccount', () => {
@@ -119,6 +120,19 @@ describe('linkedProviders', () => {
       'google',
       'lichess',
     ]);
+  });
+});
+
+describe('coachKeyError', () => {
+  it('names the reason the server gave, else falls back to the status', () => {
+    const refused = (reason?: string) => new ApiError(422, reason ? { reason } : null);
+    expect(coachKeyError(refused('no-credit'))).toBe('account.errors.keyNoCredit');
+    expect(coachKeyError(refused('unknown-model'))).toBe('account.errors.keyModel');
+    expect(coachKeyError(refused('private-address'))).toBe('account.errors.keyAddress');
+    expect(coachKeyError(refused('refused'))).toBe('account.errors.keyRefused');
+    expect(coachKeyError(refused())).toBe('account.errors.keyRefused');
+    expect(coachKeyError(new ApiError(400))).toBe('account.errors.keyFormat');
+    expect(coachKeyError(new TypeError('offline'))).toBe('account.errors.failed');
   });
 });
 

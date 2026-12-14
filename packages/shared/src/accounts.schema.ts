@@ -37,9 +37,16 @@ export const changeEmailSchema = z.object({
   language: languageSchema,
 });
 
+const modelSchema = z.string().trim().min(1).max(200);
+
 export const coachKeySchema = z.object({
-  key: z
+  baseUrl: z
     .string()
     .trim()
-    .regex(/^sk-ant-[A-Za-z0-9_-]{20,200}$/),
+    .max(300)
+    .pipe(z.url({ protocol: /^https$/ })),
+  key: z.string().trim().min(1).max(500),
+  modelFast: modelSchema,
+  modelDeep: modelSchema.optional().or(z.literal('').transform(() => undefined)),
 });
+export type CoachKeyInput = z.input<typeof coachKeySchema>;

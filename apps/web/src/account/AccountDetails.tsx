@@ -1,4 +1,4 @@
-import type { AccountView } from '@sparring/shared';
+import type { AccountView, CoachKeyInput, SavedCoachKey } from '@sparring/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,7 @@ import { button, card, dangerButton, field, heading, primaryButton } from '../co
 import { fetchPlayer } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { forgetPlan } from '../training/usePlan.js';
-import { canSetPassword, COACH_KEY_ERRORS, errorKey, linkedProviders } from './account.js';
+import { canSetPassword, coachKeyError, errorKey, linkedProviders } from './account.js';
 import {
   deleteAccount,
   removeCoachKey,
@@ -61,7 +61,7 @@ export function AccountDetails({ account }: { account: AccountView }) {
           )}
           <ProviderLinks signedIn account={account} />
         </section>
-        {account.coachKey.available && <CoachKey hint={account.coachKey.hint} />}
+        {account.coachKey.available && <CoachKey saved={account.coachKey.saved} />}
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
@@ -185,30 +185,57 @@ function LichessOffer({ lichess, players }: { lichess: string | null; players: s
   );
 }
 
-function CoachKey({ hint }: { hint: string | null }) {
+const EMPTY_COACH_KEY: CoachKeyInput = { baseUrl: '', key: '', modelFast: '', modelDeep: '' };
+
+function CoachKey({ saved }: { saved: SavedCoachKey | null }) {
   const { t } = useTranslation();
   const { confirm, dialog } = useConfirm();
   const id = useId();
   const queryClient = useQueryClient();
-  const [key, setKey] = useState('');
+  const [input, setInput] = useState<CoachKeyInput>(EMPTY_COACH_KEY);
   const update = (coachKey: AccountView['coachKey']) =>
     queryClient.setQueryData<AccountView | null>(ACCOUNT_KEY, (account) =>
       account ? { ...account, coachKey } : account,
     );
   const save = useMutation({
-    mutationFn: () => saveCoachKey(key),
+    mutationFn: () => saveCoachKey(input),
     onSuccess: (view) => {
-      setKey('');
+      setInput(EMPTY_COACH_KEY);
       update(view);
     },
   });
   const remove = useMutation({
     mutationFn: removeCoachKey,
-    onSuccess: () => update({ available: true, hint: null }),
+    onSuccess: () => update({ available: true, saved: null }),
   });
-  const error = save.error
-    ? errorKey(save.error, COACH_KEY_ERRORS)
-    : remove.error && errorKey(remove.error, {});
+  const error = save.error ? coachKeyError(save.error) : remove.error && errorKey(remove.error, {});
+  const describedBy = error ? `${id}-error` : undefined;
+  const fieldFor = (name: keyof CoachKeyInput, label: string, help?: string) => (
+    <div className="flex flex-col gap-1">
+      <label className="text-sm font-semibold" htmlFor={`${id}-${name}`}>
+        {label}
+      </label>
+      {help && (
+        <p id={`${id}-${name}-help`} className="text-xs text-muted break-words">
+          {help}
+        </p>
+      )}
+      <input
+        id={`${id}-${name}`}
+        type={name === 'key' ? 'password' : name === 'baseUrl' ? 'url' : 'text'}
+        required={name !== 'modelDeep'}
+        value={input[name] ?? ''}
+        onChange={(event) => setInput({ ...input, [name]: event.target.value })}
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        aria-describedby={
+          [help && `${id}-${name}-help`, describedBy].filter(Boolean).join(' ') || undefined
+        }
+        className={`${field} w-full`}
+      />
+    </div>
+  );
 
   return (
     <section className={`${card} p-5`} aria-labelledby={`${id}-title`}>
@@ -216,11 +243,20 @@ function CoachKey({ hint }: { hint: string | null }) {
         {t('account.coachKey.title')}
       </h2>
       <p className="text-sm text-muted">{t('account.coachKey.help')}</p>
-      {hint ? (
+      {saved ? (
         <>
-          <p className="text-sm" role="status">
-            {t('account.coachKey.saved', { hint })}
-          </p>
+          <div className="text-sm break-words" role="status">
+            <p>
+              {t('account.coachKey.saved', {
+                hint: saved.hint,
+                host: new URL(saved.baseUrl).host,
+                model: saved.modelFast,
+              })}
+            </p>
+            {saved.modelDeep && (
+              <p>{t('account.coachKey.savedDeep', { model: saved.modelDeep })}</p>
+            )}
+          </div>
           <button
             type="button"
             className={`${button} self-start`}
@@ -238,36 +274,20 @@ function CoachKey({ hint }: { hint: string | null }) {
         </>
       ) : (
         <form
-          className="flex flex-col gap-2"
+          className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             save.mutate();
           }}
         >
-          <label className="text-sm font-semibold" htmlFor={`${id}-key`}>
-            {t('account.coachKey.label')}
-          </label>
-          <input
-            id={`${id}-key`}
-            type="password"
-            required
-            value={key}
-            onChange={(event) => setKey(event.target.value)}
-            placeholder="sk-ant-…"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            aria-describedby={error ? `${id}-error` : undefined}
-            className={`${field} w-full`}
-          />
-          <a
-            href="https://console.anthropic.com/settings/keys"
-            target="_blank"
-            rel="noreferrer"
-            className="self-start text-sm text-muted underline underline-offset-4 hover:text-ink"
-          >
-            {t('account.coachKey.get')}
-          </a>
+          {fieldFor('baseUrl', t('account.coachKey.baseUrl'), t('account.coachKey.baseUrlHelp'))}
+          {fieldFor('key', t('account.coachKey.label'))}
+          {fieldFor('modelFast', t('account.coachKey.modelFast'))}
+          {fieldFor(
+            'modelDeep',
+            t('account.coachKey.modelDeep'),
+            t('account.coachKey.modelDeepHelp'),
+          )}
           <button type="submit" className={`${primaryButton} self-start`} disabled={save.isPending}>
             {t(save.isPending ? 'account.coachKey.saving' : 'account.coachKey.save')}
           </button>

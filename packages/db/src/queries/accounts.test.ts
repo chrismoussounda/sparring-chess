@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { deviceTokens, players } from '../schema/players.js';
 import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
-import { accountRepo } from './accounts.js';
+import { accountRepo, NO_COACH_KEY, type OwnCoachKey } from './accounts.js';
 import { playerRepo } from './players.js';
+
+const OWN_KEY: OwnCoachKey = {
+  sealed: 'v1.sealed',
+  hint: 'AbCd',
+  baseUrl: 'https://api.example.com/v1',
+  modelFast: 'fast-1',
+  modelDeep: null,
+};
 
 describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
   it('creates one password account per email, whatever its case', () =>
@@ -218,18 +226,21 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       expect(await repo.releasePlayer(ann.id, player!.id)).toBe(false);
     }));
 
-  it('saves a sealed coach key with its hint and clears both', () =>
+  it('saves a sealed coach key with its endpoint and clears it all', () =>
     withRollback(async (db) => {
       const repo = accountRepo(db);
       const ann = (await repo.createWithPassword('ann@example.com', 'hash'))!;
-      expect(ann).toMatchObject({ coachKey: null, coachKeyHint: null });
-      await repo.setCoachKey(ann.id, 'v1.sealed', 'AbCd');
+      expect(ann).toMatchObject(NO_COACH_KEY);
+      await repo.setCoachKey(ann.id, OWN_KEY);
       expect(await repo.byId(ann.id)).toMatchObject({
         coachKey: 'v1.sealed',
         coachKeyHint: 'AbCd',
+        coachBaseUrl: 'https://api.example.com/v1',
+        coachModelFast: 'fast-1',
+        coachModelDeep: null,
       });
-      await repo.setCoachKey(ann.id, null, 'AbCd');
-      expect(await repo.byId(ann.id)).toMatchObject({ coachKey: null, coachKeyHint: null });
+      await repo.setCoachKey(ann.id, null);
+      expect(await repo.byId(ann.id)).toMatchObject(NO_COACH_KEY);
     }));
 
   it('takes an unverified account over for the inbox, dropping what was linked before', () =>
@@ -237,10 +248,10 @@ describe.skipIf(!testDatabaseUrl)('accountRepo', () => {
       const repo = accountRepo(db);
       const eve = (await repo.createWithPassword('ann@example.com', 'hash'))!;
       await repo.link(eve.id, 'lichess', 'eve');
-      await repo.setCoachKey(eve.id, 'v1.sealed', 'AbCd');
+      await repo.setCoachKey(eve.id, OWN_KEY);
       await repo.takeOver(eve.id);
       const ann = (await repo.byId(eve.id))!;
-      expect(ann).toMatchObject({ lichessId: null, coachKey: null, coachKeyHint: null });
+      expect(ann).toMatchObject({ lichessId: null, ...NO_COACH_KEY });
       expect(ann.emailVerifiedAt).not.toBeNull();
 
       await repo.link(ann.id, 'lichess', 'ann');

@@ -8,6 +8,7 @@ export * from './fixLine.js';
 export * from './note.js';
 export * from './openai.js';
 export * from './prompts.js';
+export * from './publicFetch.js';
 export * from './provider.js';
 export * from './report.js';
 export * from './san.js';

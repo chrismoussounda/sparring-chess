@@ -47,12 +47,12 @@ export async function setup({ rateLimits = false, coachKeys = true } = {}) {
     webOrigin: WEB,
     coachKeys,
   });
-  // Anthropic's answer for each key; unknown keys are accepted.
+  // The server's answer for each model; unknown models are accepted.
   const keyChecks = new Map<string, KeyCheck>();
   await app.register(coachKeyRoutes, {
     accounts,
     secret: coachKeys ? COACH_SECRET : null,
-    check: async (key) => keyChecks.get(key) ?? 'ok',
+    check: async ({ model }) => keyChecks.get(model) ?? 'ok',
   });
   const locations = new Map<string, string | null | Error>();
   await app.register(chesscomClaimRoutes, {

@@ -1,6 +1,13 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { anthropicModel, DEFAULT_COACH_MODELS, type Coach, type CoachModel } from '@sparring/coach';
-import type { AccountRepo } from '@sparring/db';
+import {
+  openaiCompatibleModel,
+  publicFetch,
+  type Coach,
+  type CoachModel,
+  type OpenAICompatibleOptions,
+} from '@sparring/coach';
+import type { Account, AccountRepo } from '@sparring/db';
+import type { SavedCoachKey } from '@sparring/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { SessionAccount } from './sessions.js';
 
@@ -35,8 +42,18 @@ export function openCoachKey(sealed: string, secret: Buffer, accountId: string):
 
 export const coachKeyHint = (key: string) => key.slice(-4);
 
-/** Own keys always go to Anthropic, whichever provider the server's own coach uses. */
-export const OWN_KEY_MODELS = DEFAULT_COACH_MODELS.anthropic!;
+export const savedCoachKey = (account: Account): SavedCoachKey | null =>
+  account.coachKey && account.coachKeyHint && account.coachBaseUrl && account.coachModelFast
+    ? {
+        hint: account.coachKeyHint,
+        baseUrl: account.coachBaseUrl,
+        modelFast: account.coachModelFast,
+        modelDeep: account.coachModelDeep,
+      }
+    : null;
+
+const ownModel = (options: OpenAICompatibleOptions) =>
+  openaiCompatibleModel({ ...options, fetch: publicFetch });
 
 export type OwnCoach = (accountId: string) => Promise<Coach | null>;
 
@@ -44,20 +61,21 @@ export interface OwnCoachDeps {
   accounts: Pick<AccountRepo, 'byId'>;
   secret: Buffer;
   coach: Coach;
-  model?: (apiKey: string) => CoachModel;
+  model?: (options: OpenAICompatibleOptions) => CoachModel;
   log: FastifyBaseLogger;
 }
 
 export function ownCoach(deps: OwnCoachDeps): OwnCoach {
-  const { accounts, secret, coach, model = anthropicModel } = deps;
+  const { accounts, secret, coach, model = ownModel } = deps;
   // deps.log is read when needed: the server passes a getter for a logger made later.
   return async (accountId) => {
-    const sealed = await accounts.byId(accountId).then(
-      (account) => account?.coachKey,
+    const account = await accounts.byId(accountId).then(
+      (row) => row,
       (err: unknown) => void deps.log.warn({ err }, 'could not read the coach key'),
     );
-    if (!sealed) return null;
-    const key = openCoachKey(sealed, secret, accountId);
+    const saved = account && savedCoachKey(account);
+    if (!account?.coachKey || !saved) return null;
+    const key = openCoachKey(account.coachKey, secret, accountId);
     if (!key) {
       deps.log.warn(
         { accountId },
@@ -65,7 +83,10 @@ export function ownCoach(deps: OwnCoachDeps): OwnCoach {
       );
       return null;
     }
-    return coach.withOwnKey(model(key), OWN_KEY_MODELS);
+    return coach.withOwnKey(model({ baseURL: saved.baseUrl, apiKey: key }), {
+      fast: saved.modelFast,
+      deep: saved.modelDeep ?? saved.modelFast,
+    });
   };
 }
 
