@@ -38,6 +38,7 @@ import {
   analysisJob,
   QUEUES,
   skillsAgainKey,
+  syncAgainKey,
   skillsJob,
   type PlayerProfile,
 } from '@sparring/shared';
@@ -183,6 +184,7 @@ const app = await buildApp(
       repo: players,
       jobs: {
         sync: async (playerId) => {
+          await redis.set(syncAgainKey(playerId), '1', 'EX', 3600);
           await syncQueue.add('sync-player', { playerId }, { jobId: `sync-${playerId}`, ...once });
         },
         analyse: async (playerId) => {

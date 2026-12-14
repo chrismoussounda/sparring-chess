@@ -51,3 +51,6 @@ export const skillsJob = (playerId: string) => ({
  * while that player's rebuild runs, so the worker queues another if it is still set at the end.
  */
 export const skillsAgainKey = (playerId: string) => `sparring:skills-again:${playerId}`;
+
+/** The same for a player's sync: a link made while one runs is imported right after it. */
+export const syncAgainKey = (playerId: string) => `sparring:sync-again:${playerId}`;
