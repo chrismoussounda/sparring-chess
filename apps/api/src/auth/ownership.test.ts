@@ -66,7 +66,7 @@ describe('who may edit a player', () => {
       app.inject({
         method: 'PATCH',
         url: '/players/bob',
-        payload: { lichessUsername: 'bobby' },
+        payload: { levelUp: false },
         headers: { authorization: `Bearer ${token}` },
       });
     expect((await patch()).statusCode).toBe(200);

@@ -3,18 +3,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { button, card, dangerButton, field, heading, primaryButton } from '../components/ui.js';
-import { fetchPlayer } from '../players/api.js';
-import { useDevice } from '../players/device.js';
+import { fetchPlayer, linkPlayer } from '../players/api.js';
+import { setDevice, useDevice } from '../players/device.js';
 import { forgetPlan } from '../training/usePlan.js';
-import { canSetPassword, coachKeyError, errorKey, linkedProviders } from './account.js';
 import {
-  deleteAccount,
-  removeCoachKey,
-  resendVerification,
-  saveCoachKey,
-  setLichessUsername,
-  signOut,
-} from './api.js';
+  canSetPassword,
+  coachKeyError,
+  errorKey,
+  lichessLinkError,
+  linkedProviders,
+} from './account.js';
+import { deleteAccount, removeCoachKey, resendVerification, saveCoachKey, signOut } from './api.js';
 import { AccountPlayers } from './AccountPlayers.js';
 import { ClaimDevicePlayer } from './ClaimDevicePlayer.js';
 import { ClaimChesscom } from './ClaimChesscom.js';
@@ -161,16 +160,25 @@ function LichessOffer({ lichess, players }: { lichess: string | null; players: s
     enabled: !!lichess && !!username,
   });
   const save = useMutation({
-    mutationFn: () => setLichessUsername(username!, lichess!),
-    onSuccess: (view) => queryClient.setQueryData(['player', username], view),
+    mutationFn: () => linkPlayer(username!, 'lichess', lichess!),
+    onSuccess: async ({ player: into, merged }) => {
+      if (!merged) return queryClient.setQueryData(['player', username], into);
+      setDevice({ username: into.handle, token: device!.token }, { merged: true });
+      await queryClient.invalidateQueries();
+    },
   });
   if (!lichess || !username || !player.data || player.data.lichessUsername) return null;
+  const error = save.error && lichessLinkError(save.error);
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-soft p-3 text-sm text-soft-ink">
       <p>{t('account.lichessOffer', { lichess, username })}</p>
-      {save.error && (
+      {error && (
         <p className="text-danger" role="alert">
-          {t(errorKey(save.error, {}))}
+          {t(error.key, {
+            source: t('sources.lichess'),
+            other: t('sources.chesscom'),
+            handle: error.handle,
+          })}
         </p>
       )}
       <button

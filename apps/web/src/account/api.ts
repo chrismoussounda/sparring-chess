@@ -4,7 +4,6 @@ import {
   type ChesscomCode,
   type CoachKeyInput,
   type CoachKeyView,
-  type PlayerView,
 } from '@sparring/shared';
 import { API_BASE } from '../api.js';
 import { ApiError, apiFetch } from '../players/api.js';
@@ -84,12 +83,6 @@ export const releasePlayer = (username: string) =>
 export const claimPlayer = (handle: string) => post(`${playerPath(handle)}/claim`);
 
 export const verifyChesscom = (username: string) => post(`${playerPath(username)}/verify`);
-
-export const setLichessUsername = async (username: string, lichessUsername: string) =>
-  (await apiFetch<PlayerView>(`/players/${encodeURIComponent(username)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ lichessUsername }),
-  }))!;
 
 export const saveCoachKey = async (input: CoachKeyInput) =>
   (await apiFetch<CoachKeyView>('/account/coach-key', {

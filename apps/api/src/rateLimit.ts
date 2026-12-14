@@ -73,6 +73,8 @@ export const RULES: Rule[] = [
     limit: { max: 10, timeWindow: 10 * MINUTE },
   },
   { method: 'POST', url: '/players/:handle/sync', limit: { max: 10, timeWindow: 10 * MINUTE } },
+  // A chess.com name the server does not know yet is looked up there.
+  { method: 'POST', url: '/players/:handle/link', limit: { max: 20, timeWindow: 10 * MINUTE } },
   // A scout fetches a year of games and may run the engine for an hour.
   { method: 'POST', url: '/scouts', limit: { max: 10, timeWindow: HOUR } },
   { method: 'POST', url: '/coach/ask', limit: { max: 20, timeWindow: MINUTE } },

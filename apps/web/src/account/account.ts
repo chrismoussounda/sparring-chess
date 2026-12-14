@@ -1,5 +1,5 @@
 import type { AccountView } from '@sparring/shared';
-import { ApiError } from '../players/api.js';
+import { ApiError, linkRefusal } from '../players/api.js';
 import type { Device } from '../players/device.js';
 import type { Provider } from './api.js';
 
@@ -112,6 +112,14 @@ export const SIGN_IN_AGAIN = 'account.errors.signInAgain';
 export function errorKey(error: unknown, keys: ErrorKeys): string {
   const status = error instanceof ApiError ? error.status : 0;
   return `account.errors.${keys[status] ?? (status === 429 ? 'busy' : 'failed')}`;
+}
+
+/** The Lichess link refusal (409) in the link page's words, else the account fallback. */
+export function lichessLinkError(error: unknown): { key: string; handle?: string } {
+  const refused = linkRefusal(error);
+  return refused
+    ? { key: `link.${refused.error}`, handle: refused.handle }
+    : { key: errorKey(error, {}) };
 }
 
 const OAUTH_ERRORS = ['expired', 'cancelled', 'failed', 'taken', 'unverified'] as const;

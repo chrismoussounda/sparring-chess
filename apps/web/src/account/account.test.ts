@@ -14,6 +14,7 @@ import {
   EMAIL_ERRORS,
   EMAIL_LINK_ERRORS,
   errorKey,
+  lichessLinkError,
   PASSWORD_ERRORS,
   linkedProviders,
   oauthNotice,
@@ -133,6 +134,20 @@ describe('coachKeyError', () => {
     expect(coachKeyError(refused())).toBe('account.errors.keyRefused');
     expect(coachKeyError(new ApiError(400))).toBe('account.errors.keyFormat');
     expect(coachKeyError(new TypeError('offline'))).toBe('account.errors.failed');
+  });
+});
+
+describe('lichessLinkError', () => {
+  it('words each link refusal like the link page, and anything else as an account error', () => {
+    const refused = (body: unknown) => new ApiError(409, body);
+    expect(lichessLinkError(refused({ error: 'taken', handle: 'magnus' }))).toEqual({
+      key: 'link.taken',
+      handle: 'magnus',
+    });
+    expect(lichessLinkError(refused({ error: 'conflict' })).key).toBe('link.conflict');
+    expect(lichessLinkError(refused({ error: 'linked' })).key).toBe('link.linked');
+    expect(lichessLinkError(refused(null))).toEqual({ key: 'account.errors.failed' });
+    expect(lichessLinkError(new ApiError(429))).toEqual({ key: 'account.errors.busy' });
   });
 });
 
