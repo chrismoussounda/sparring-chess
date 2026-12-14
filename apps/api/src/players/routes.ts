@@ -49,9 +49,9 @@ export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) 
 
   const rateLimit = newPlayerLimit(async (request) => {
     const body = createPlayerSchema.safeParse(request.body);
-    return (
-      body.success && 'username' in body.data && !(await repo.findByChesscom(body.data.username))
-    );
+    if (!body.success) return null;
+    if ('name' in body.data) return 'sparring';
+    return (await repo.findByChesscom(body.data.username)) ? null : 'chesscom';
   });
 
   app.post('/players', { config: { rateLimit } }, async (request, reply) => {
