@@ -5,8 +5,9 @@ import { Chess } from 'chess.js';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sanOf } from '../games/review.js';
+import { useDevice } from '../players/device.js';
 import { useSan } from '../i18n/useSan.js';
-import { saveThinkingRun } from '../thinking/api.js';
+import { saveThinkingRun, thinkingProfileKey } from '../thinking/api.js';
 import { forcingChips } from '../thinking/routine.js';
 import { ChipGroup } from './ThinkingRoutine.js';
 import { sentences } from '../voice/spoken.js';
@@ -26,6 +27,7 @@ export function BlunderCheck({ fen, uci, onPlay, onCancel, onStopAsking }: Blund
   const { t } = useTranslation();
   const san = useSan();
   const queryClient = useQueryClient();
+  const handle = useDevice()?.username;
   const [after] = useState(() => {
     const chess = new Chess(fen);
     chess.move(parseUci(uci));
@@ -43,7 +45,8 @@ export function BlunderCheck({ fen, uci, onPlay, onCancel, onStopAsking }: Blund
     const score = scorePicks(picks, expected);
     saveThinkingRun({ source: 'blunder', fen: after, scores: { forcing: score }, guided: false })
       .then(
-        (next) => next && queryClient.setQueryData<ThinkingProfile>(['thinking', 'profile'], next),
+        (next) =>
+          next && queryClient.setQueryData<ThinkingProfile>(thinkingProfileKey(handle), next),
       )
       .catch(() => {});
   };
