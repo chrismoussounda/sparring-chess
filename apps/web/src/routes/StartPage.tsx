@@ -351,7 +351,7 @@ function Check({
 
 function ResultCard({ handle, result }: { handle: string; result: PlacementResult }) {
   const { t } = useTranslation();
-  const { open } = useNextLesson(handle);
+  const { open, opening } = useNextLesson(handle);
   return (
     <section className={card} aria-labelledby="placement-result">
       <h2 id="placement-result" className={`${heading} text-lg`}>
@@ -388,7 +388,14 @@ function ResultCard({ handle, result }: { handle: string; result: PlacementResul
         <dd className="font-semibold">{t(`placement.units.${result.startUnit}`)}</dd>
       </dl>
       <p className="text-xs text-muted">{t('placement.changeLater')}</p>
-      <button type="button" className={primaryButton} onClick={() => void open()}>
+      <button
+        type="button"
+        className={`${primaryButton} inline-flex items-center justify-center gap-2`}
+        disabled={opening}
+        aria-busy={opening}
+        onClick={() => void open()}
+      >
+        {opening && <Spinner />}
         {t('placement.toPath')}
       </button>
       <Link to="/" className={`${button} text-center`}>

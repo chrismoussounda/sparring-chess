@@ -38,6 +38,9 @@ export function useLearn() {
   };
 }
 
+const OPEN_WAIT_MS = 3000;
+const wait = (ms: number) => new Promise<null>((resolve) => setTimeout(() => resolve(null), ms));
+
 /** Loads the path and the suggested lesson's page ahead, and opens that lesson (else the path). */
 export function useNextLesson(handle: string) {
   const queryClient = useQueryClient();
@@ -50,13 +53,24 @@ export function useNextLesson(handle: string) {
     [queryClient, handle],
   );
   const prepare = useCallback(async () => {
+    // Marks the cached path stale, so open waits for this request and not the old start unit.
+    void queryClient.invalidateQueries({
+      queryKey: learnQuery(handle).queryKey,
+      refetchType: 'none',
+    });
     const id = await nextId(0);
     if (id) void router.preloadRoute({ to: '/learn/$id', params: { id } }).catch(() => {});
-  }, [router, nextId]);
+  }, [queryClient, handle, router, nextId]);
+  const [opening, setOpening] = useState(false);
   const open = useCallback(async () => {
-    // Takes what prepare fetched, or joins its request while it is still running.
-    const id = await nextId(Infinity);
-    await navigate(id ? { to: '/learn/$id', params: { id } } : { to: '/learn' });
+    setOpening(true);
+    try {
+      // Takes what prepare fetched, or joins its request; a slow line gets the path page instead.
+      const id = await Promise.race([nextId(Infinity), wait(OPEN_WAIT_MS)]);
+      await navigate(id ? { to: '/learn/$id', params: { id } } : { to: '/learn' });
+    } finally {
+      setOpening(false);
+    }
   }, [navigate, nextId]);
-  return { prepare, open };
+  return { prepare, open, opening };
 }
