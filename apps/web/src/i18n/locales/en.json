@@ -86,7 +86,7 @@
     }
   },
   "play": {
-    "title": "Play the engine",
+    "title": "New game",
     "standIn": "Maia is unavailable: Stockfish plays for now.",
     "promoteTo": "Promote to",
     "navigation": "Move navigation",
@@ -193,7 +193,7 @@
     "revenges": {
       "off": "Off",
       "auto": "Automatic",
-      "pick": "Pick a mistake"
+      "pick": "My pick"
     },
     "revengeHints": {
       "off": "A normal game.",

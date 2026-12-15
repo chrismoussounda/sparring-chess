@@ -90,7 +90,7 @@
     }
   },
   "play": {
-    "title": "Jouer contre le moteur",
+    "title": "Nouvelle partie",
     "standIn": "Maia ne répond pas : Stockfish joue à sa place pour l’instant.",
     "promoteTo": "Promouvoir en",
     "navigation": "Navigation dans les coups",
@@ -197,7 +197,7 @@
     "revenges": {
       "off": "Non",
       "auto": "Automatique",
-      "pick": "Choisir une erreur"
+      "pick": "Au choix"
     },
     "revengeHints": {
       "off": "Une partie normale.",
