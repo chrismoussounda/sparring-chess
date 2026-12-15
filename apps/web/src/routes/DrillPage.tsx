@@ -20,6 +20,9 @@ import { NeedsPlayer } from '../components/EmptyState.js';
 import { BoardSkeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
+import { relativeTime } from '../puzzles/time.js';
+import { stepTarget } from '../training/step.js';
+import { reloadPlan, usePlan } from '../training/usePlan.js';
 import { useSan } from '../i18n/useSan.js';
 import { answerDrill, fetchDrill } from '../openings/api.js';
 import { FixLines } from '../openings/FixLines.js';
@@ -174,6 +177,7 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
   const [saved, setSaved] = useState(0);
   const [ends, setEnds] = useState<number[]>([]);
   const [results, setResults] = useState<(DrillResult | undefined)[]>([]);
+  const [marks, setMarks] = useState<ReadonlyMap<string, DrillResult>>(new Map());
   const askedAt = useRef(0);
   const starter = useStarterDrill(color);
 
@@ -221,6 +225,11 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
       const before = next[lineIndex];
       next[lineIndex] = before && WORSE[before] >= WORSE[result] ? before : result;
       return next;
+    });
+    setMarks((current) => {
+      const key = moveKey(expected);
+      const before = current.get(key);
+      return before && WORSE[before] >= WORSE[result] ? current : new Map(current).set(key, result);
     });
     answerDrill(color, {
       position: expected.position,
@@ -277,51 +286,62 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
   }
 
   if (!line) {
+    const lastLine = session.lines.at(-1)!;
+    const { chess: final, steps: finalSteps } = walkLine(boardMoves(lastLine, ends.at(-1) ?? 0));
+    const finalMove = finalSteps.at(-1);
+    const stats = [
+      t('drill.summary.clean', { count: tally.clean }),
+      graded && tally.hinted > 0 && t('drill.summary.hinted', { count: tally.hinted }),
+      graded && tally.missed > 0 && t('drill.summary.missed', { count: tally.missed }),
+    ];
     return (
-      <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
-        {header}
-        <h1 className={`${heading} text-2xl`}>{t('drill.summary.title')}</h1>
-        <Say
-          channel="summary"
-          text={sentences([
-            t('drill.summary.title'),
-            t('drill.summary.clean', { count: tally.clean }),
-            graded && t('drill.summary.hinted', { count: tally.hinted }),
-            graded && t('drill.summary.missed', { count: tally.missed }),
-          ])}
-        />
-        <ul className="grid gap-3 sm:grid-cols-3">
-          <li className={`${card} text-sm`}>{t('drill.summary.clean', { count: tally.clean })}</li>
-          {graded && (
-            <li className={`${card} text-sm`}>
-              {t('drill.summary.hinted', { count: tally.hinted })}
-            </li>
-          )}
-          {graded && (
-            <li className={`${card} text-sm`}>
-              {t('drill.summary.missed', { count: tally.missed })}
-            </li>
-          )}
-        </ul>
+      <BoardLayout
+        title={title}
+        fit
+        mic={false}
+        barLabel={title}
+        bar={
+          <BarButton
+            icon={BAR_ICONS.back}
+            label={t('drill.bar.back')}
+            onClick={() => void navigate({ to: '/openings', search: { color } })}
+          />
+        }
+        board={
+          <Board
+            fen={final.fen()}
+            orientation={color}
+            turn={sideOf(final.turn())}
+            dests={new Map()}
+            lastMove={
+              finalMove ? [finalMove.uci.slice(0, 2), finalMove.uci.slice(2, 4)] : undefined
+            }
+            check={final.inCheck()}
+            onMove={() => undefined}
+          />
+        }
+      >
+        <h2 className={`${heading} text-xl`}>{t('drill.summary.title')}</h2>
+        <Say channel="summary" text={sentences([t('drill.summary.title'), ...stats])} />
+        <p className="text-sm text-muted">{stats.filter(Boolean).join(' · ')}</p>
         {saveFailed && (
           <p role="alert" className="text-sm text-danger">
             {t('drill.saveFailed')}
           </p>
         )}
         <DrillNext color={color} mode={mode} saved={saved} onAgain={onAgain} />
-        <div className="md:max-w-2xl">
-          <SessionLines
-            lines={session.lines}
-            mode={mode}
-            current={lineIndex}
-            ply={0}
-            ends={ends}
-            results={results}
-            done={done}
-            phones
-          />
-        </div>
-      </main>
+        <SessionLines
+          lines={session.lines}
+          mode={mode}
+          current={lineIndex}
+          ply={0}
+          ends={ends}
+          results={results}
+          done={done}
+          marks={marks}
+          phones
+        />
+      </BoardLayout>
     );
   }
 
@@ -483,6 +503,7 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
         ends={ends}
         results={results}
         done={done}
+        marks={marks}
       />
       <div className="hidden flex-col md:flex">
         <BackLink color={color} />
@@ -498,9 +519,15 @@ function DrillNext(props: {
   saved: number;
   onAgain: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // Fetched again as late answers land, so the counts include the whole session.
   const due = useDue(props.saved);
+  const { plan } = usePlan(true);
+  useEffect(() => {
+    void reloadPlan();
+  }, [props.saved]);
+  const step = plan?.items.find((item) => item.kind === 'drill' && item.color === props.color);
+  const stepLeft = step && !step.done ? stepTarget(step) - step.progress : 0;
   const mine = props.mode === 'fixes' ? undefined : due?.[props.color];
   const waiting = (mode: DrillMode) => (mode === 'review' ? mine?.due : mine?.new) ?? 0;
   const otherMode: DrillMode = props.mode === 'review' ? 'learn' : 'review';
@@ -512,7 +539,25 @@ function DrillNext(props: {
   return (
     <>
       {mine && waiting('review') + waiting('learn') === 0 && (
-        <p className={`${card} text-sm`}>{t('drill.summary.allDone')}</p>
+        <p className="text-sm">{t('drill.summary.allDone')}</p>
+      )}
+      {stepLeft > 0 && waiting(props.mode) + waiting(otherMode) > 0 && (
+        <p className="text-sm">
+          {t(
+            waiting(props.mode) > 0
+              ? 'drill.summary.stepLeft'
+              : `drill.summary.stepLeftTo.${otherMode}`,
+            { count: stepLeft },
+          )}
+        </p>
+      )}
+      {mine?.next && mine.due === 0 && (
+        <p className="text-sm text-muted">
+          {t('drill.summary.next', {
+            count: mine.next.count,
+            when: relativeTime(mine.next.at, i18n.language),
+          })}
+        </p>
       )}
       <div className="grid gap-2 sm:flex sm:flex-wrap">
         {!mine ? (

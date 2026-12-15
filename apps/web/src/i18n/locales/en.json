@@ -1121,6 +1121,16 @@
       "missed_one": "{{count}} move missed",
       "missed_other": "{{count}} moves missed",
       "allDone": "Nothing else is waiting in this repertoire for now.",
+      "stepLeft_one": "{{count}} more move finishes today’s plan step.",
+      "stepLeft_other": "{{count}} more moves finish today’s plan step.",
+      "stepLeftTo": {
+        "learn_one": "{{count}} more move finishes today’s plan step: learn new moves to get there.",
+        "learn_other": "{{count}} more moves finish today’s plan step: learn new moves to get there.",
+        "review_one": "{{count}} more move finishes today’s plan step: review the moves that are due.",
+        "review_other": "{{count}} more moves finish today’s plan step: review the moves that are due."
+      },
+      "next_one": "Next review {{when}}: {{count}} move.",
+      "next_other": "Next review {{when}}: {{count}} moves.",
       "other": "Train {{color}}"
     },
     "again": "Another session",

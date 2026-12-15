@@ -1125,6 +1125,16 @@
       "missed_one": "{{count}} coup raté",
       "missed_other": "{{count}} coups ratés",
       "allDone": "Plus rien n’attend dans ce répertoire pour l’instant.",
+      "stepLeft_one": "Encore {{count}} coup pour finir l’étape du jour.",
+      "stepLeft_other": "Encore {{count}} coups pour finir l’étape du jour.",
+      "stepLeftTo": {
+        "learn_one": "Encore {{count}} coup pour finir l’étape du jour : apprends de nouveaux coups pour y arriver.",
+        "learn_other": "Encore {{count}} coups pour finir l’étape du jour : apprends de nouveaux coups pour y arriver.",
+        "review_one": "Encore {{count}} coup pour finir l’étape du jour : révise les coups à revoir.",
+        "review_other": "Encore {{count}} coups pour finir l’étape du jour : révise les coups à revoir."
+      },
+      "next_one": "Prochaine révision {{when}} : {{count}} coup.",
+      "next_other": "Prochaine révision {{when}} : {{count}} coups.",
       "other": "S’entraîner avec les {{color}}"
     },
     "again": "Une autre séance",
