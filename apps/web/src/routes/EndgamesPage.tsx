@@ -25,6 +25,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { LoadError } from '../components/LoadError.js';
 import { StatusChip } from '../components/StatusChip.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
+import { EndgameVerdict } from '../components/EndgameVerdict.js';
 import { button, card, eyebrow, heading, primaryButton } from '../components/ui.js';
 import { recordEndgameAttempt } from '../endgames/api.js';
 import { moveSan, ownTask, type EndgameTask } from '../endgames/trainer.js';
@@ -306,6 +307,8 @@ function Trainer({
     failed,
     reached,
     end,
+    verdict,
+    replyNote,
     stop,
     retry,
     onMove,
@@ -497,6 +500,9 @@ function Trainer({
       <p aria-live="polite" className={`rounded-2xl border px-4 py-3 text-sm ${tone}`}>
         {message}
       </p>
+      {(phase === 'player' || phase === 'reply') && (
+        <EndgameVerdict goal={task.goal} verdict={verdict} reply={replyNote} />
+      )}
       {phase === 'done' && inGame && <p className="text-sm">{inGame}</p>}
       {result && (
         <p className="text-sm text-muted">

@@ -1938,6 +1938,26 @@
       },
       "slower": "{{move}} gagne encore, mais le mat s’éloigne beaucoup.",
       "best": "Coup repris : essaie plutôt {{move}}, la flèche bleue."
+    },
+    "verdict": {
+      "only": {
+        "win": "{{move}} est le seul coup qui garde le gain.",
+        "draw": "{{move}} est le seul coup qui tient la nulle."
+      },
+      "fastest": "{{move}} est le chemin le plus court vers le gain.",
+      "keeps": {
+        "win": "{{move}} garde le gain.",
+        "draw": "{{move}} tient la nulle."
+      },
+      "mate_one": "Mat en 1 contre la meilleure défense.",
+      "mate_other": "Mat en {{count}} contre la meilleure défense.",
+      "line": "Voir la ligne",
+      "longest": "{{move}} est la défense la plus tenace.",
+      "onlyWin": "Un seul coup garde le gain maintenant.",
+      "onlyDraw": "Après {{move}}, un seul coup tient la nulle.",
+      "traps_one": "Après {{move}}, un de tes coups perdrait.",
+      "traps_other": "Après {{move}}, {{count}} de tes coups perdraient.",
+      "safe": "Après {{move}}, tous tes coups tiennent la nulle."
     }
   },
   "voice": {

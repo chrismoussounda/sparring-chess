@@ -10,10 +10,15 @@ import {
   guideFor,
   hintFor,
   judgeMove,
+  mateLine,
+  mateMoves,
+  moveVerdict,
   ownTask,
   playUci,
+  replyVerdict,
   retrySlot,
   trickiestDraw,
+  verdictSentences,
   moveSan,
   newRun,
 } from './trainer.js';
@@ -276,5 +281,130 @@ describe('guideFor', () => {
   it('lets good moves through', () => {
     expect(guide('c1c8')).toBeNull();
     expect(guide('c1a1')).toBeNull();
+  });
+});
+
+describe('moveVerdict', () => {
+  const lesson = endgameLesson('queen-mate')!;
+  const hold = { ...lesson, goal: 'draw' as const };
+  const fen = '8/8/8/4k3/8/8/8/3QK3 w - - 0 1';
+
+  it('names the only move that keeps the goal', () => {
+    const probe = position([move('d1d4', 'win', 9), move('d1d5', 'draw')]);
+    expect(moveVerdict(lesson, fen, probe, 'd1d4')).toEqual({
+      fen,
+      san: 'd1d4',
+      only: true,
+      fastest: false,
+      line: null,
+    });
+    const drawn = position([move('a1a2', 'draw'), move('a1b1', 'loss')]);
+    expect(moveVerdict(hold, fen, drawn, 'a1a2')?.only).toBe(true);
+  });
+
+  it('calls the shortest win the fastest, and only when winning', () => {
+    const probe = position([move('d1d4', 'win', -9), move('d1e2', 'win', 15)]);
+    expect(moveVerdict(lesson, fen, probe, 'd1d4')).toMatchObject({ only: false, fastest: true });
+    expect(moveVerdict(lesson, fen, probe, 'd1e2')).toMatchObject({ fastest: false });
+    const drawn = position([move('a1a2', 'draw', 3), move('a1b1', 'draw', 5)]);
+    expect(moveVerdict(hold, fen, drawn, 'a1a2')).toMatchObject({ only: false, fastest: false });
+  });
+
+  it('says nothing of a move the tablebase does not list or confirm', () => {
+    expect(moveVerdict(lesson, fen, position([move('d1d4', 'win')]), 'e1e2')).toBeNull();
+    const unsure = position([move('d1d4', 'win'), move('d1e2', 'unknown')]);
+    expect(moveVerdict(lesson, fen, unsure, 'd1e2')).toBeNull();
+  });
+
+  it('does not call a lone legal move the only one', () => {
+    expect(moveVerdict(lesson, fen, position([move('d1d4', 'win')]), 'd1d4')?.only).toBe(false);
+  });
+});
+
+describe('mateLine', () => {
+  const mateIn1 = '7k/8/6K1/8/8/8/8/Q7 w - - 0 1';
+  const mating = { ...move('a1a8', 'win', 1), san: 'Qa8#', checkmate: true };
+
+  it('follows the best moves to mate', async () => {
+    const probe = vi.fn(async () => position([mating, move('a1a2', 'win', 5)]));
+    await expect(mateLine(mateIn1, probe)).resolves.toEqual(['Qa8#']);
+    expect(probe).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up when no mate comes within the plies', async () => {
+    const plies = ['d1d2', 'e5e6', 'd2d1'];
+    const probe = vi.fn(async () => position([move(plies.shift()!, 'win', 9)]));
+    await expect(mateLine('8/8/8/4k3/8/8/8/3QK3 w - - 0 1', probe, 3)).resolves.toBeNull();
+    expect(probe).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up when the tablebase has no move or an illegal one', async () => {
+    await expect(mateLine(mateIn1, async () => position([]))).resolves.toBeNull();
+    await expect(
+      mateLine(mateIn1, async () => position([move('a1b3', 'win', 1)])),
+    ).resolves.toBeNull();
+  });
+
+  it("counts the player's moves to mate", () => {
+    expect(mateMoves(['Qa8#'])).toBe(1);
+    expect(mateMoves(['Qd4', 'Kf5', 'Qe3', 'Kg4', 'Qg3#'])).toBe(3);
+  });
+});
+
+describe('replyVerdict', () => {
+  const lesson = endgameLesson('queen-mate')!;
+
+  it('counts the moves that keep the goal and those that lose', () => {
+    const probe = position([
+      move('a1a2', 'draw'),
+      move('a1b1', 'loss'),
+      move('a1b2', 'loss'),
+      move('a1a3', 'unknown'),
+    ]);
+    expect(replyVerdict({ ...lesson, goal: 'draw' }, 'Kb7', probe)).toEqual({
+      san: 'Kb7',
+      keeping: 1,
+      losing: 2,
+    });
+    expect(replyVerdict(lesson, 'Kb7', probe)).toMatchObject({ keeping: 0, losing: 2 });
+  });
+});
+
+describe('verdictSentences', () => {
+  const verdict = { fen: '', san: 'Qd5', only: false, fastest: true, line: null };
+
+  it('picks the strongest thing to say of the move, then the mate', () => {
+    expect(verdictSentences('win', { ...verdict, only: true }, null)).toEqual([
+      { key: 'only.win', move: 'Qd5' },
+    ]);
+    expect(verdictSentences('win', { ...verdict, line: ['Qd5', 'Kg4', 'Qg2#'] }, null)).toEqual([
+      { key: 'fastest', move: 'Qd5' },
+      { key: 'mate', count: 2 },
+    ]);
+    expect(verdictSentences('draw', { ...verdict, fastest: false }, null)).toEqual([
+      { key: 'keeps.draw', move: 'Qd5' },
+    ]);
+  });
+
+  it('says how the defence went and what is left to the player', () => {
+    const reply = { san: 'Kg4', keeping: 1, losing: 0 };
+    expect(verdictSentences('win', null, reply)).toEqual([
+      { key: 'longest', move: 'Kg4' },
+      { key: 'onlyWin' },
+    ]);
+    expect(verdictSentences('win', null, { ...reply, keeping: 3 })).toEqual([
+      { key: 'longest', move: 'Kg4' },
+    ]);
+    expect(verdictSentences('draw', null, reply)).toEqual([{ key: 'onlyDraw', move: 'Kg4' }]);
+    expect(verdictSentences('draw', null, { ...reply, keeping: 4, losing: 2 })).toEqual([
+      { key: 'traps', move: 'Kg4', count: 2 },
+    ]);
+    expect(verdictSentences('draw', null, { ...reply, keeping: 4 })).toEqual([
+      { key: 'safe', move: 'Kg4' },
+    ]);
+  });
+
+  it('says nothing before a move', () => {
+    expect(verdictSentences('win', null, null)).toEqual([]);
   });
 });

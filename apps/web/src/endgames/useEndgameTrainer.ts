@@ -22,13 +22,19 @@ import {
   guideFor,
   hintFor,
   judgeMove,
+  MATE_LINE_PLIES,
+  mateLine,
   MAX_HINTS,
+  moveVerdict,
   newRun,
   playUci,
+  replyVerdict,
   retrySlot,
   type EndgameTask,
   type GameEnd,
   type Guide,
+  type MoveVerdict,
+  type ReplyVerdict,
 } from './trainer.js';
 
 const REPLY_MS = 400;
@@ -70,6 +76,8 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
   const [failed, setFailed] = useState(false);
   const [reached, setReached] = useState(false);
   const [end, setEnd] = useState<{ reason: GameEnd; kept: boolean } | null>(null);
+  const [verdict, setVerdict] = useState<MoveVerdict | null>(null);
+  const [replyNote, setReplyNote] = useState<ReplyVerdict | null>(null);
   const run = useRef(newRun(0, task.fen));
   const [retry] = useState(retrySlot);
   const chess = new Chess(fen);
@@ -136,7 +144,15 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
           }
           setFen(answered);
           setLastMove([best.uci.slice(0, 2), best.uci.slice(2, 4)]);
-          if (!advance(answered)) setPhase('player');
+          if (advance(answered)) return;
+          setPhase('player');
+          probeTablebase(answered).then(
+            (position) =>
+              shown.current === answered &&
+              run.current.id === id &&
+              setReplyNote(replyVerdict(task, best.san, position)),
+            () => undefined,
+          );
         }, wait);
       },
       () => {
@@ -162,6 +178,8 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
     setLastMove([uci.slice(0, 2), uci.slice(2, 4)]);
     setHintMove(null);
     setGuide(null);
+    setVerdict(null);
+    setReplyNote(null);
     setMoved(true);
     setPhase('judging');
     probeTablebase(before).then(
@@ -190,7 +208,20 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
           return;
         }
         run.current.playerMoves += 1;
-        if (!advance(after)) reply(after);
+        if (advance(after)) return;
+        const said = moveVerdict(task, before, position, uci);
+        setVerdict(said);
+        const plies = position.moves.find((m) => m.uci === uci)?.dtm;
+        if (said && task.goal === 'win' && plies && Math.abs(plies) <= MATE_LINE_PLIES + 1) {
+          mateLine(after, probeTablebase).then(
+            (line) =>
+              line &&
+              run.current.id === id &&
+              setVerdict((v) => (v === said ? { ...said, line: [said.san, ...line] } : v)),
+            () => undefined,
+          );
+        }
+        reply(after);
       },
       () => {
         if (run.current.id !== id) return;
@@ -213,6 +244,8 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
     if (wrong) setFen(wrong.before);
     setLastMove(undefined);
     setWrong(null);
+    setVerdict(null);
+    setReplyNote(null);
     setPhase('player');
   };
 
@@ -226,6 +259,8 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
     setWrong(null);
     setHintMove(null);
     setGuide(null);
+    setVerdict(null);
+    setReplyNote(null);
     setHints(0);
     setResult(null);
     setRecordFailed(false);
@@ -275,6 +310,8 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
     failed,
     reached,
     end,
+    verdict,
+    replyNote,
     stop: () => {
       if (run.current.reached && phase === 'player') setPhase('done');
     },

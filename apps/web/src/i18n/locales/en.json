@@ -1934,6 +1934,26 @@
       },
       "slower": "{{move}} still wins, but the mate gets much further away.",
       "best": "Move taken back: try {{move}} instead, the blue arrow."
+    },
+    "verdict": {
+      "only": {
+        "win": "{{move}} is the only move that keeps the win.",
+        "draw": "{{move}} is the only move that holds the draw."
+      },
+      "fastest": "{{move}} is the fastest way to win.",
+      "keeps": {
+        "win": "{{move}} keeps the win.",
+        "draw": "{{move}} holds the draw."
+      },
+      "mate_one": "Mate in 1 against the best defence.",
+      "mate_other": "Mate in {{count}} against the best defence.",
+      "line": "Show the line",
+      "longest": "{{move}} puts up the longest defence.",
+      "onlyWin": "Only one move keeps the win now.",
+      "onlyDraw": "After {{move}}, only one move holds the draw.",
+      "traps_one": "After {{move}}, one of your moves would lose.",
+      "traps_other": "After {{move}}, {{count}} of your moves would lose.",
+      "safe": "After {{move}}, every move holds the draw."
     }
   },
   "voice": {
