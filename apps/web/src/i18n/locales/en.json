@@ -2271,6 +2271,7 @@
     "link": "Privacy"
   },
   "nav": {
+    "opening": "Opening the page",
     "label": "Main",
     "menu": "Menu",
     "home": "Home",

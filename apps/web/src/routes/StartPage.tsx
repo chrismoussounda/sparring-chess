@@ -16,8 +16,9 @@ import { useTranslation } from 'react-i18next';
 import { BoardLayout, BoardScreen } from '../components/BoardLayout.js';
 import { LoadError } from '../components/LoadError.js';
 import { Board } from '../components/board/Board.js';
+import { Spinner } from '../components/Spinner.js';
 import { button, card, eyebrow, heading, primaryButton, tapArea } from '../components/ui.js';
-import { applyPlacement, fetchPlacement, savePlacement } from '../placement/api.js';
+import { applyPlacement, placementQuery, savePlacement } from '../placement/api.js';
 import {
   answer,
   currentQuestion,
@@ -45,11 +46,7 @@ interface Played {
 export function StartPage() {
   const { t } = useTranslation();
   const handle = useDevice()?.username;
-  const view = useQuery({
-    queryKey: ['placement', handle],
-    queryFn: fetchPlacement,
-    enabled: !!handle,
-  });
+  const view = useQuery(placementQuery(handle));
   const [session, setSession] = useState<PlacementSession | null>(null);
 
   if (!handle) {
@@ -134,10 +131,12 @@ function Intro({
         {failed && <LoadError text={t('placement.loadFailed')} onRetry={onRetry} />}
         <button
           type="button"
-          className={primaryButton}
+          className={`${primaryButton} inline-flex items-center justify-center gap-2`}
           disabled={!ready}
+          aria-busy={!ready && !failed}
           onClick={() => onStart(false)}
         >
+          {!ready && !failed && <Spinner />}
           {t('placement.start')}
         </button>
         <button type="button" className={button} disabled={!ready} onClick={() => onStart(true)}>
@@ -202,8 +201,8 @@ function Check({
     onSuccess: (last) => {
       applyPlacement(last.result);
       void prepare();
-      queryClient.setQueryData(['placement', handle], (old: unknown) =>
-        old && typeof old === 'object' ? { ...old, last } : old,
+      queryClient.setQueryData(placementQuery(handle).queryKey, (old) =>
+        old ? { ...old, last } : old,
       );
       void queryClient.invalidateQueries({ queryKey: ['puzzle'] });
     },

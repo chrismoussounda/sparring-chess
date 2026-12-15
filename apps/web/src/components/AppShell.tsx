@@ -40,6 +40,7 @@ function Icon({ path }: { path: string }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const opening = useRouterState({ select: (s) => s.status === 'pending' });
   const device = useDevice();
   const username = device?.username;
   const active = sectionOf(path);
@@ -91,6 +92,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="md:flex">
+      {opening && (
+        <div
+          role="progressbar"
+          aria-label={t('nav.opening')}
+          className="fixed inset-x-0 top-0 z-[60] h-0.5 origin-left animate-route-wait bg-accent"
+        />
+      )}
       {menuOpen && (
         <div
           aria-hidden

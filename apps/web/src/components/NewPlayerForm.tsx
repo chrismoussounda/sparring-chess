@@ -1,8 +1,9 @@
 import { parsePlayerName, PLAYER_NAME_MAX } from '@sparring/shared';
-import { useMutation } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { placementQuery } from '../placement/api.js';
 import { createPlayer } from '../players/api.js';
 import { setDevice } from '../players/device.js';
 import { field, primaryButton } from './ui.js';
@@ -11,9 +12,23 @@ export function NewPlayerForm() {
   const { t } = useTranslation();
   const id = useId();
   const navigate = useNavigate();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const start = useMutation({
-    mutationFn: (value: string) => createPlayer({ name: value, new: true }),
+    // The check's page and questions load before the device signs in, so home never shows
+    // itself signed in on the way and the check's Start button is ready when it shows.
+    mutationFn: async (value: string) => {
+      const page = router.preloadRoute({ to: '/start' }).catch(() => undefined);
+      const created = await createPlayer({ name: value, new: true });
+      const { player, token } = created;
+      if (token)
+        void queryClient.prefetchQuery(
+          placementQuery(player.handle, { username: player.handle, token }),
+        );
+      await page;
+      return created;
+    },
     onSuccess: ({ player, token }) => {
       if (token) setDevice({ username: player.handle, token });
       void navigate({ to: '/start' });
