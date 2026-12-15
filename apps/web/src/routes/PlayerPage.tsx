@@ -93,7 +93,7 @@ function PlayerContent({ player }: { player: PlayerView }) {
             search={name === 'overview' ? {} : { tab: name }}
             replace
             activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }}
-            className="shrink-0 border-b-2 border-transparent px-2.5 py-2 text-sm font-semibold md:px-3 text-muted hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink"
+            className="shrink-0 border-b-2 border-transparent px-1.5 py-2 text-sm font-semibold text-muted min-[400px]:px-2.5 md:px-3 hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink"
           >
             {t(`player.tabs.${name}`)}
           </Link>
