@@ -46,13 +46,13 @@ export function PageHeader({ title, shortTitle }: { title: ReactNode; shortTitle
     };
   }, [title]);
   const iconButton =
-    'grid size-10 place-items-center rounded-xl text-muted hover:bg-soft hover:text-ink';
+    'grid size-10 shrink-0 place-items-center rounded-xl text-muted hover:bg-soft hover:text-ink';
   return (
     <div className="flex items-center gap-2 md:gap-3">
       {bare ? (
         <button
           type="button"
-          className={`${iconButton} -ml-2 shrink-0`}
+          className={`${iconButton} -ml-2`}
           aria-label={t('nav.menu')}
           title={t('nav.menu')}
           onClick={() => setMenuOpen(true)}
