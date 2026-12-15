@@ -1,11 +1,11 @@
 import { Link, useRouterState } from '@tanstack/react-router';
-import { useEffect, useLayoutEffect, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from './Logo.js';
 import { TrainingGuide } from '../training/TrainingGuide.js';
 import { useDevice } from '../players/device.js';
 import { setMenuOpen, useBoardMode, useBoardScreen } from './boardMode.js';
-import { sectionOf, type Section } from './nav.js';
+import { isBoardPath, sectionOf, type Section } from './nav.js';
 
 type NavLink = { to: string; params?: Record<string, string>; label: string };
 
@@ -41,10 +41,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const opening = useRouterState({ select: (s) => s.status === 'pending' });
+  const [painted, setPainted] = useState(false);
   const device = useDevice();
   const username = device?.username;
   const active = sectionOf(path);
-  const bare = useBoardScreen();
+  // The store is subscribed to only after the first paint, too late for a board screen's hold.
+  const bare = useBoardScreen() || (!painted && !!device && isBoardPath(path));
   const menuOpen = useBoardMode((s) => s.menuOpen) && bare;
 
   useLayoutEffect(() => {
@@ -52,6 +54,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     document.documentElement.dataset.board = '';
     return () => void delete document.documentElement.dataset.board;
   }, [bare]);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setPainted(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
   useEffect(() => setMenuOpen(false), [path]);
   useEffect(() => {
     if (!menuOpen) return;

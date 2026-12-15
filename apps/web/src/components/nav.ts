@@ -7,3 +7,9 @@ export function sectionOf(path: string): Section {
   if (/^\/(account|privacy)(\/|$)/.test(path)) return 'account';
   return 'home';
 }
+
+const BOARD_PATH =
+  /^\/(board|puzzles|review|openings(\/(drill|traps))?|games\/[^/]+|learn\/vision\/[^/]+|learn\/(?!(openings|online|vision)$)[^/]+)$/;
+
+/** Screens that open on a board for a player, so the shell can make room on the first paint. */
+export const isBoardPath = (path: string) => BOARD_PATH.test(path);
