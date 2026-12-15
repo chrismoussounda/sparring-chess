@@ -1,7 +1,7 @@
 import type { LessonUnit } from '@sparring/shared';
-import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useDevice } from '../players/device.js';
 import { fetchLearn } from './api.js';
 import { cachedLearnView, keepLearnView } from './offline.js';
@@ -41,36 +41,42 @@ export function useLearn() {
 const OPEN_WAIT_MS = 3000;
 const wait = (ms: number) => new Promise<null>((resolve) => setTimeout(() => resolve(null), ms));
 
+/** Fetches the path ahead, then gives the lesson it suggests from that request, not from an older copy. */
+export function nextLessonLoader(queryClient: QueryClient, handle: string) {
+  let preparedAt: number | null = null;
+  const nextId = async (staleTime: number) =>
+    (await queryClient.fetchQuery({ ...learnQuery(handle), staleTime }).catch(() => null))?.next ??
+    null;
+  return {
+    prepare: () => {
+      preparedAt = Date.now();
+      return nextId(0);
+    },
+    // Data older than prepare (the offline copy has time 0) is stale, so this joins prepare's request.
+    next: () => nextId(preparedAt === null ? Infinity : Date.now() - preparedAt),
+  };
+}
+
 /** Loads the path and the suggested lesson's page ahead, and opens that lesson (else the path). */
 export function useNextLesson(handle: string) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const navigate = useNavigate();
-  const nextId = useCallback(
-    async (staleTime: number) =>
-      (await queryClient.fetchQuery({ ...learnQuery(handle), staleTime }).catch(() => null))
-        ?.next ?? null,
-    [queryClient, handle],
-  );
+  const loader = useMemo(() => nextLessonLoader(queryClient, handle), [queryClient, handle]);
   const prepare = useCallback(async () => {
-    // Marks the cached path stale, so open waits for this request and not the old start unit.
-    void queryClient.invalidateQueries({
-      queryKey: learnQuery(handle).queryKey,
-      refetchType: 'none',
-    });
-    const id = await nextId(0);
+    const id = await loader.prepare();
     if (id) void router.preloadRoute({ to: '/learn/$id', params: { id } }).catch(() => {});
-  }, [queryClient, handle, router, nextId]);
+  }, [loader, router]);
   const [opening, setOpening] = useState(false);
   const open = useCallback(async () => {
     setOpening(true);
     try {
-      // Takes what prepare fetched, or joins its request; a slow line gets the path page instead.
-      const id = await Promise.race([nextId(Infinity), wait(OPEN_WAIT_MS)]);
+      // A slow line gets the path page instead.
+      const id = await Promise.race([loader.next(), wait(OPEN_WAIT_MS)]);
       await navigate(id ? { to: '/learn/$id', params: { id } } : { to: '/learn' });
     } finally {
       setOpening(false);
     }
-  }, [navigate, nextId]);
+  }, [navigate, loader]);
   return { prepare, open, opening };
 }
