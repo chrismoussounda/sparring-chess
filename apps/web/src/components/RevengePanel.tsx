@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useSan } from '../i18n/useSan.js';
 import { useShare } from '../i18n/useShare.js';
 import { routineAt, routineAtPosition, type RoutineStart } from '../thinking/routine.js';
+import { CoachText } from './CoachText.js';
 import { Say } from '../voice/Say.js';
 import { sentences } from '../voice/spoken.js';
 import { Board } from './board/Board.js';
@@ -35,6 +36,7 @@ export function RevengePanel({
   const share = useShare();
   const { target, pause, result, left } = revenge;
   if (!target) return null;
+  const fens = result ? [target.fen, result.fen] : [target.fen];
   // Texts that differ for a common mistake at the player's level live under `revenge.pitfall`.
   const own = target.kind === 'pitfall' ? 'revenge.pitfall' : 'revenge';
   const past =
@@ -58,7 +60,9 @@ export function RevengePanel({
           text={sentences([title, text, result.helped && t('revenge.helped')])}
         />
         <p className="font-semibold">{title}</p>
-        <p>{text}</p>
+        <p>
+          <CoachText text={text} fens={fens} />
+        </p>
         {result.helped && <p className="text-muted">{t('revenge.helped')}</p>}
       </div>
     );
@@ -76,9 +80,11 @@ export function RevengePanel({
     return (
       <div className={`${card} border-danger`} aria-live="polite">
         <Say channel="feedback" text={sentences([title, ideaText, best])} />
-        <p className="font-semibold">{title}</p>
+        <p className="font-semibold">
+          <CoachText text={title} fens={fens} />
+        </p>
         <p>
-          {ideaText} {best}
+          <CoachText text={`${ideaText ? `${ideaText} ` : ''}${best}`} fens={fens} />
         </p>
         {positionKey(now) !== positionKey(target.fen) && (
           <div className="grid grid-cols-2 gap-2">
@@ -115,7 +121,9 @@ export function RevengePanel({
           text={sentences([t(`${own}.pause.title`), t(`${own}.pause.text`, past)])}
         />
         <p className="font-semibold">{t(`${own}.pause.title`)}</p>
-        <p>{t(`${own}.pause.text`, past)}</p>
+        <p>
+          <CoachText text={t(`${own}.pause.text`, past)} fens={fens} />
+        </p>
         <p className="text-muted">{t('revenge.pause.clock')}</p>
         <button
           type="button"
@@ -130,7 +138,9 @@ export function RevengePanel({
   if (left !== null && !over)
     return (
       <div className={card}>
-        <p>{t(`${own}.left`, past)}</p>
+        <p>
+          <CoachText text={t(`${own}.left`, past)} fens={fens} />
+        </p>
         <p className="text-muted">{t(`${own}.jumpHint`)}</p>
         <button type="button" className={primaryButton} onClick={onJump}>
           {t('revenge.jump')}
@@ -140,7 +150,7 @@ export function RevengePanel({
 
   return (
     <p className="text-sm text-muted" aria-live="polite">
-      {t(over ? `${own}.notReached` : `${own}.steering`, past)}
+      <CoachText text={t(over ? `${own}.notReached` : `${own}.steering`, past)} fens={fens} />
     </p>
   );
 }

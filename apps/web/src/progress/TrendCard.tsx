@@ -2,7 +2,7 @@ import { progressTrend } from '@sparring/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { card, heading } from '../components/ui.js';
+import { card, heading, tapArea } from '../components/ui.js';
 import { fetchProgress } from './api.js';
 import { Sparkline } from './charts.js';
 import { changeText, formatNumber, seriesLabel } from './labels.js';
@@ -25,7 +25,7 @@ export function TrendCard({ username }: { username: string }) {
         <Link
           to="/u/$handle/progress"
           params={{ handle: username }}
-          className="ml-auto text-sm font-semibold text-accent hover:underline"
+          className={`${tapArea} ml-auto text-sm font-semibold text-accent hover:underline`}
         >
           {t('progress.open')}
         </Link>

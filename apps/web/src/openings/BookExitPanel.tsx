@@ -2,10 +2,12 @@ import type { BookExit } from '@sparring/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { CoachText } from '../components/CoachText.js';
 import { button, primaryButton } from '../components/ui.js';
 import { moveNumber } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
 import { answerDrill, fetchGameBook } from './api.js';
+import { walkLine } from './tree.js';
 import { usePlayerRating } from './rating.js';
 
 /** Below this share of explorer games, the played move counts as out of theory. */
@@ -40,6 +42,7 @@ export function BookExitPanel({ gameId, username }: { gameId: string; username: 
     exit.prepared.slice(0, MAX_PREPARED).map(label).join(', ') +
     (exit.prepared.length > MAX_PREPARED ? '…' : '');
   const mine = (exit.ply % 2 === 1) === (color === 'white');
+  const fens = [walkLine(exit.line).chess.fen()];
   const replyLine = mine || !exit.played ? exit.line : [...exit.line, exit.played.uci];
 
   return (
@@ -51,18 +54,28 @@ export function BookExitPanel({ gameId, username }: { gameId: string; username: 
         {t('book.title')}
       </h2>
       <p className="text-sm">
-        {exit.kind === 'stayed' || !exit.played
-          ? t('book.stayed')
-          : t(`book.${exit.kind}`, { move: label(exit.played), prepared })}
+        {exit.kind === 'stayed' || !exit.played ? (
+          t('book.stayed')
+        ) : (
+          <CoachText
+            text={t(`book.${exit.kind}`, { move: label(exit.played), prepared })}
+            fens={fens}
+          />
+        )}
       </p>
       {exit.played && theory && (
         <p className="text-xs text-muted">
-          {theory.games === 0 || theory.share < RARE_SHARE
-            ? t('book.rare', { move: label(exit.played) })
-            : t('book.theory', {
-                move: label(exit.played),
-                percent: Math.round(theory.share * 100),
-              })}
+          <CoachText
+            text={
+              theory.games === 0 || theory.share < RARE_SHARE
+                ? t('book.rare', { move: label(exit.played) })
+                : t('book.theory', {
+                    move: label(exit.played),
+                    percent: Math.round(theory.share * 100),
+                  })
+            }
+            fens={fens}
+          />
         </p>
       )}
       {exit.kind === 'you' &&

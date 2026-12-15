@@ -90,7 +90,7 @@
     }
   },
   "play": {
-    "title": "Jouer contre le moteur",
+    "title": "Nouvelle partie",
     "standIn": "Maia ne répond pas : Stockfish joue à sa place pour l’instant.",
     "promoteTo": "Promouvoir en",
     "navigation": "Navigation dans les coups",
@@ -197,7 +197,7 @@
     "revenges": {
       "off": "Non",
       "auto": "Automatique",
-      "pick": "Choisir une erreur"
+      "pick": "Au choix"
     },
     "revengeHints": {
       "off": "Une partie normale.",
@@ -1889,6 +1889,26 @@
       "hold": "Tu as gardé le résultat jusqu’au bout : bravo."
     },
     "doneAfterWrong": "Terminé, après un mauvais coup : cette position reviendra plus tôt.",
+    "reached": {
+      "mate": "Échec et mat : leçon réussie.",
+      "promote": "Promotion : le gain est acquis. Continue jusqu’au mat, ou arrête-toi ici.",
+      "bare-king": "Il ne reste que le roi : le gain est acquis. Continue jusqu’au mat, ou arrête-toi ici.",
+      "hold": "Tu as gardé le résultat : continue jusqu’au bout, ou arrête-toi ici."
+    },
+    "end": {
+      "checkmate": "Échec et mat.",
+      "stalemate": "Pat : partie nulle.",
+      "repetition": "Nulle par triple répétition.",
+      "fifty": "Nulle par la règle des 50 coups.",
+      "material": "Nulle : il ne reste pas assez de matériel pour mater."
+    },
+    "endResult": {
+      "won": "Leçon réussie.",
+      "held": "Tu as tenu la nulle : bravo.",
+      "lost": "Le gain t’a échappé : cette position reviendra plus tôt.",
+      "afterGoal": "Le but était atteint ; la prochaine fois, va jusqu’au mat."
+    },
+    "stop": "Arrêter ici",
     "nextReview": "Prochaine révision : {{date}}.",
     "saveFailed": "Cet essai n’a pas pu être enregistré.",
     "method": "La méthode",
@@ -1906,7 +1926,8 @@
       "hint": "Indice",
       "takeBack": "Reprendre",
       "again": "Rejouer",
-      "next": "Suivante"
+      "next": "Suivante",
+      "stop": "Arrêter"
     },
     "guide": {
       "stalemate": "Attention : après {{move}}, le roi n’a plus aucun coup et n’est pas en échec. C’est le pat, donc seulement la nulle.",
@@ -1917,6 +1938,40 @@
       },
       "slower": "{{move}} gagne encore, mais le mat s’éloigne beaucoup.",
       "best": "Coup repris : essaie plutôt {{move}}, la flèche bleue."
+    },
+    "coach": {
+      "explain": "Expliquer {{move}}",
+      "mine": "Pourquoi {{move}} est-il un bon coup ici ?",
+      "theirs": "Pourquoi mon adversaire a-t-il joué {{move}} ?",
+      "wrong": {
+        "draw": "Pourquoi {{move}} ne fait-il que nulle ?",
+        "loss": "Pourquoi {{move}} perd-il ?"
+      },
+      "planButton": "Comment la jouer",
+      "plan": {
+        "win": "Quel est le plan pour gagner cette finale ?",
+        "draw": "Quel est le plan pour tenir la nulle ici ?"
+      }
+    },
+    "verdict": {
+      "only": {
+        "win": "{{move}} est le seul coup qui garde le gain.",
+        "draw": "{{move}} est le seul coup qui tient la nulle."
+      },
+      "fastest": "{{move}} est le chemin le plus court vers le gain.",
+      "keeps": {
+        "win": "{{move}} garde le gain.",
+        "draw": "{{move}} tient la nulle."
+      },
+      "mate_one": "Mat en 1 contre la meilleure défense.",
+      "mate_other": "Mat en {{count}} contre la meilleure défense.",
+      "line": "Voir la ligne",
+      "longest": "{{move}} est la défense la plus tenace.",
+      "onlyWin": "Un seul coup garde le gain maintenant.",
+      "onlyDraw": "Après {{move}}, un seul coup tient la nulle.",
+      "traps_one": "Après {{move}}, un de tes coups perdrait.",
+      "traps_other": "Après {{move}}, {{count}} de tes coups perdraient.",
+      "safe": "Après {{move}}, tous tes coups tiennent la nulle."
     }
   },
   "voice": {
@@ -1945,6 +2000,7 @@
       "notHere": "Tu ne peux pas faire ça ici pour l’instant.",
       "blocked": "Le micro est bloqué. Autorise-le dans les réglages du site de ton navigateur.",
       "offline": "La reconnaissance en ligne a besoin d’une connexion.",
+      "serviceDown": "Le service de reconnaissance en ligne de ton navigateur n’a pas répondu. Réessaie, ou fais la reconnaissance sur cet appareil.",
       "failed": "La reconnaissance vocale n’a pas marché. Réessaie.",
       "setupTitle": "Dicte tes coups",
       "localText": "Ton navigateur peut reconnaître le {{language}} sur cet appareil : ce que tu dis y reste. Il faut d’abord le télécharger, une seule fois.",
@@ -2220,6 +2276,7 @@
   },
   "nav": {
     "label": "Principale",
+    "menu": "Menu",
     "home": "Accueil",
     "play": "Jouer",
     "train": "S’entraîner",

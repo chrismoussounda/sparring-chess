@@ -2,11 +2,13 @@ import {
   legalDests,
   sameMove,
   sideOf,
+  START_FEN,
   type DrillMode,
   type DrillResult,
   type DrillSession,
   type RepertoireColor,
 } from '@sparring/shared';
+import { CoachText } from '../components/CoachText.js';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -77,7 +79,7 @@ function FixEndLines({
   ) : (
     <button
       type="button"
-      className="self-start rounded-lg px-2 py-1 text-sm font-semibold text-accent hover:bg-soft"
+      className="self-start rounded-lg px-2 py-1 text-sm font-semibold text-accent hover:bg-soft max-md:py-2"
       onClick={() => setOpen(true)}
     >
       {t('habits.lines.show', { fix })}
@@ -393,7 +395,11 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
         {t('drill.progress', { current: lineIndex + 1, total: session.lines.length })}
       </p>
       <p className="min-h-[1.5rem] text-sm tabular-nums">
-        {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
+        {steps.length > 0 ? (
+          <CoachText text={lineText(steps.map((s) => san(s.san)))} fens={[START_FEN]} />
+        ) : (
+          t('repertoire.start')
+        )}
       </p>
       <Say
         channel="feedback"
@@ -407,7 +413,7 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
             : 'border-line bg-surface'
         }`}
       >
-        {message}
+        <CoachText text={message} fens={[chess.fen()]} />
       </p>
       {note && (
         <p

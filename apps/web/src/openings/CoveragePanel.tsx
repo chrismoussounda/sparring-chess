@@ -1,7 +1,8 @@
-import type { Coverage, CoverageGap } from '@sparring/shared';
+import { START_FEN, type Coverage, type CoverageGap } from '@sparring/shared';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '../components/Spinner.js';
 import { button, eyebrow } from '../components/ui.js';
+import { CoachText } from '../components/CoachText.js';
 import { useSan } from '../i18n/useSan.js';
 import { gapLine, lineText, walkLine } from './tree.js';
 
@@ -77,7 +78,9 @@ export function CoveragePanel({ state, gaps, onCheck, onPrepare }: Props) {
                   className="flex items-center gap-2 text-sm"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block">{describe(gap)}</span>
+                    <span className="block">
+                      <CoachText text={describe(gap)} fens={[START_FEN]} />
+                    </span>
                     <span className="text-xs text-muted">
                       {t('repertoire.coverage.share', { percent: percent(gap.share) })}
                     </span>

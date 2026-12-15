@@ -7,7 +7,7 @@ import { useAccount } from '../account/useAccount.js';
 import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { LoadError } from '../components/LoadError.js';
-import { eyebrow, heading } from '../components/ui.js';
+import { eyebrow, heading, tapArea } from '../components/ui.js';
 
 export function AccountPage() {
   const { t } = useTranslation();
@@ -46,10 +46,10 @@ export function AccountPage() {
         <Skeleton label={t('account.loading')} />
       )}
       <nav className="flex gap-4 text-sm text-muted">
-        <Link to="/" className="underline underline-offset-4 hover:text-ink">
+        <Link to="/" className={`${tapArea} underline underline-offset-4 hover:text-ink`}>
           {t('account.home')}
         </Link>
-        <Link to="/privacy" className="underline underline-offset-4 hover:text-ink">
+        <Link to="/privacy" className={`${tapArea} underline underline-offset-4 hover:text-ink`}>
           {t('privacy.link')}
         </Link>
       </nav>

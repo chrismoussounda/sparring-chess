@@ -12,6 +12,8 @@ export interface ExplainFrame {
 export interface ExplainLine {
   /** The blunder on the board first, then each move of the opponent's line. */
   frames: ExplainFrame[];
+  /** The position the blunder was played in. */
+  fen: string;
   move: string;
   reply: string;
 }
@@ -28,6 +30,7 @@ export function explainLine(startFen: string, explain: ExplainView): ExplainLine
         lastMove: [m.from, m.to],
         check: new Chess(m.fenAfter).inCheck(),
       })),
+      fen: moves[explain.before.length - 1]?.fenAfter ?? startFen,
       move: move.san,
       reply: reply.san,
     };

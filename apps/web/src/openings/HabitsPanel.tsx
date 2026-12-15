@@ -1,8 +1,14 @@
-import type { HabitFixView, RebuildResult, RepertoireColor } from '@sparring/shared';
+import {
+  START_FEN,
+  type HabitFixView,
+  type RebuildResult,
+  type RepertoireColor,
+} from '@sparring/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CoachText } from '../components/CoachText.js';
 import { StatusChip } from '../components/StatusChip.js';
 import { button, eyebrow, primaryButton } from '../components/ui.js';
 import { useConfirm } from '../account/useConfirm.js';
@@ -86,14 +92,14 @@ function FixItem({
         <button
           type="button"
           aria-expanded={showLines}
-          className="rounded-lg px-2 py-1 text-xs font-semibold text-accent hover:bg-soft"
+          className="rounded-lg px-2 py-1 text-xs font-semibold text-accent hover:bg-soft max-md:py-2"
           onClick={() => setShowLines((open) => !open)}
         >
           {showLines ? t('habits.lines.hide') : t('habits.lines.show', { fix: san(fix.fix.san) })}
         </button>
         <button
           type="button"
-          className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-soft disabled:opacity-60"
+          className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-soft disabled:opacity-60 max-md:py-2"
           disabled={dismissing}
           aria-label={t('habits.dismissLabel', { fix: san(fix.fix.san) })}
           onClick={() => void dismiss()}
@@ -224,12 +230,19 @@ export function HabitsPanel({
                     className="rounded-lg bg-warn px-2 py-1.5 text-warn-ink"
                   >
                     <span className="block text-xs tabular-nums">
-                      {conflict.line.length === 0 ? t('habits.start') : lineText(conflict.line)}
+                      {conflict.line.length === 0 ? (
+                        t('habits.start')
+                      ) : (
+                        <CoachText text={lineText(conflict.line)} fens={[START_FEN]} />
+                      )}
                     </span>
-                    {t('habits.conflict', {
-                      saved: san(conflict.saved.san),
-                      played: san(conflict.played.san),
-                    })}
+                    <CoachText
+                      text={t('habits.conflict', {
+                        saved: san(conflict.saved.san),
+                        played: san(conflict.played.san),
+                      })}
+                      fens={[walkLine(conflict.line).chess.fen()]}
+                    />
                   </li>
                 ))}
               </ul>

@@ -10,6 +10,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { Square } from 'chess.js';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CoachText } from '../components/CoachText.js';
 import { BarButton } from '../components/ActionBar.js';
 import { BAR_ICONS } from '../components/barIcons.js';
 import { BoardLayout } from '../components/BoardLayout.js';
@@ -201,9 +202,12 @@ function Builder({
       className="flex flex-col gap-2 rounded-2xl bg-warn p-4 text-sm"
     >
       <p>
-        {t('repertoire.replaceQuestion', {
-          moves: conflict.map((move) => san(move.san)).join(', '),
-        })}
+        <CoachText
+          text={t('repertoire.replaceQuestion', {
+            moves: conflict.map((move) => san(move.san)).join(', '),
+          })}
+          fens={[fen]}
+        />
       </p>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className={button} onClick={() => setConflict(null)}>

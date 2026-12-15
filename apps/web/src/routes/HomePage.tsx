@@ -9,7 +9,7 @@ import { LoadError } from '../components/LoadError.js';
 import { NewPlayerForm } from '../components/NewPlayerForm.js';
 import { UsernameForm } from '../components/UsernameForm.js';
 import { changeLanguage } from '../i18n/index.js';
-import { button, card, eyebrow, heading, primaryButton } from '../components/ui.js';
+import { button, card, eyebrow, heading, primaryButton, tapArea } from '../components/ui.js';
 import { Segmented } from '../components/controls/Segmented.js';
 import { DrillLinks } from '../openings/DrillLinks.js';
 import { useDue } from '../openings/useDue.js';
@@ -218,7 +218,7 @@ function Dashboard({ username }: { username: string }) {
           )}
           <button
             type="button"
-            className="self-center text-xs text-muted underline underline-offset-4 hover:text-ink"
+            className={`${tapArea} self-center text-xs text-muted underline underline-offset-4 hover:text-ink`}
             onClick={forget}
           >
             {t('home.forget')}
@@ -267,14 +267,14 @@ function HomeFooter({ className = '' }: { className?: string }) {
         {t('server.status', { status: t(`server.${server}`) })}
       </p>
       <p className="flex gap-4 text-xs text-muted">
-        <Link to="/privacy" className="underline underline-offset-4 hover:text-ink">
+        <Link to="/privacy" className={`${tapArea} underline underline-offset-4 hover:text-ink`}>
           {t('privacy.link')}
         </Link>
         <a
           href={SOURCE_URL}
           target="_blank"
           rel="noreferrer"
-          className="underline underline-offset-4 hover:text-ink"
+          className={`${tapArea} underline underline-offset-4 hover:text-ink`}
         >
           {t('home.features.source')}
         </a>
@@ -294,7 +294,7 @@ function HomeDrills({ due }: { due: RepertoireDue | null }) {
     <section className={`${card} p-5`}>
       <span className={eyebrow}>{t('home.openings')}</span>
       {colors.map((color) => (
-        <div key={color} className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-2">
+        <div key={color} className="flex flex-col gap-1.5">
           <p className="text-xs text-muted">{t(`repertoire.colors.${color}`)}</p>
           <DrillLinks color={color} counts={due[color]} size="sm" />
         </div>

@@ -18,3 +18,6 @@ export const card = 'flex flex-col gap-3 rounded-2xl border border-line bg-surfa
 export const heading = 'font-semibold tracking-tight';
 
 export const eyebrow = 'text-xs font-semibold tracking-wider text-warn-ink uppercase';
+
+/** Widens a small text link's touch area to about 40 px without moving the layout. */
+export const tapArea = 'relative after:absolute after:-inset-x-1 after:-inset-y-3';

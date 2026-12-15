@@ -5,6 +5,7 @@ import { useDesktop } from '../hooks/useMedia.js';
 import { useSan } from '../i18n/useSan.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
+import { CoachText } from './CoachText.js';
 import { Sheet } from './Sheet.js';
 import { button, primaryButton } from './ui.js';
 
@@ -32,7 +33,9 @@ export function MoveWarningPanel({ fen, warning, onPlay, onBack }: MoveWarningPa
 
   const body = (
     <>
-      <p>{line}</p>
+      <p>
+        <CoachText text={line} fens={[fen]} />
+      </p>
       <p className="font-semibold">{question}</p>
     </>
   );

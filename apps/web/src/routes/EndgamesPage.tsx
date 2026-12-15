@@ -25,6 +25,10 @@ import { PageHeader } from '../components/PageHeader.js';
 import { LoadError } from '../components/LoadError.js';
 import { StatusChip } from '../components/StatusChip.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
+import { CoachText } from '../components/CoachText.js';
+import { EndgameVerdict } from '../components/EndgameVerdict.js';
+import { AskCoach } from '../components/AskCoach.js';
+import { useEndgameCoach } from '../endgames/useEndgameCoach.js';
 import { button, card, eyebrow, heading, primaryButton } from '../components/ui.js';
 import { recordEndgameAttempt } from '../endgames/api.js';
 import { moveSan, ownTask, type EndgameTask } from '../endgames/trainer.js';
@@ -304,12 +308,18 @@ function Trainer({
     recordFailed,
     moved,
     failed,
+    reached,
+    end,
+    verdict,
+    replyNote,
+    stop,
     retry,
     onMove,
     takeBack,
     restart,
     hint,
   } = useEndgameTrainer(task, record);
+  const coach = useEndgameCoach(`endgame:${task.fen}`, wrong);
 
   const message = (() => {
     switch (phase) {
@@ -326,6 +336,7 @@ function Trainer({
             : drift;
         }
         if (hintMove) return t('endgames.hinted', { move: san(moveSan(fen, hintMove)) });
+        if (reached) return t(`endgames.reached.${task.finish}`);
         return !moved ? goal : t('endgames.yourMove');
       case 'judging':
         return t('endgames.judging');
@@ -340,8 +351,15 @@ function Trainer({
               result: t(`endgames.result.${wrong.result}`),
             }) + (wrong.best ? ` ${t('endgames.best', { move: san(wrong.best) })}` : '')
           : '';
-      case 'done':
-        return failed ? t('endgames.doneAfterWrong') : t(`endgames.done.${task.finish}`);
+      case 'done': {
+        if (!end) return failed ? t('endgames.doneAfterWrong') : t(`endgames.done.${task.finish}`);
+        const outcome = failed
+          ? 'endgames.doneAfterWrong'
+          : end.kept
+            ? `endgames.endResult.${task.goal === 'win' ? 'won' : 'held'}`
+            : `endgames.endResult.${reached ? 'afterGoal' : 'lost'}`;
+        return `${t(`endgames.end.${end.reason}`)} ${t(outcome)}`;
+      }
     }
   })();
 
@@ -418,12 +436,23 @@ function Trainer({
               )}
             </>
           ) : (
-            <BarButton
-              icon={BAR_ICONS.hint}
-              label={t('endgames.bar.hint')}
-              onClick={hint}
-              disabled={phase !== 'player' || !canHint}
-            />
+            <>
+              <BarButton
+                icon={BAR_ICONS.hint}
+                label={t('endgames.bar.hint')}
+                onClick={hint}
+                disabled={phase !== 'player' || !canHint}
+              />
+              {reached && (
+                <BarButton
+                  icon={BAR_ICONS.next}
+                  tone="primary"
+                  label={t('endgames.bar.stop')}
+                  onClick={stop}
+                  disabled={phase !== 'player'}
+                />
+              )}
+            </>
           )}
         </>
       }
@@ -473,8 +502,35 @@ function Trainer({
         <p className="text-sm text-muted">{t(`endgames.youPlay.${player}`)}</p>
       </div>
       <p aria-live="polite" className={`rounded-2xl border px-4 py-3 text-sm ${tone}`}>
-        {message}
+        <CoachText text={message} fens={wrong ? [wrong.before, fen] : [fen]} />
       </p>
+      {(phase === 'player' || phase === 'reply') && (
+        <EndgameVerdict
+          goal={task.goal}
+          verdict={verdict}
+          reply={replyNote}
+          busy={coach.busy}
+          onExplain={coach.explain}
+        />
+      )}
+      {!coach.hidden && (
+        <section aria-labelledby="endgame-coach" className={card}>
+          <h2 id="endgame-coach" className={eyebrow}>
+            {t('coach.title')}
+          </h2>
+          {!method && (
+            <button
+              type="button"
+              className={`${button} self-start`}
+              disabled={coach.busy}
+              onClick={() => coach.plan(task.goal, task.fen)}
+            >
+              {t('endgames.coach.planButton')}
+            </button>
+          )}
+          <AskCoach answers={coach.answers} onAsk={(question) => coach.askAbout(question, fen)} />
+        </section>
+      )}
       {phase === 'done' && inGame && <p className="text-sm">{inGame}</p>}
       {result && (
         <p className="text-sm text-muted">
@@ -514,6 +570,11 @@ function Trainer({
           onClick={hint}
         >
           {t('endgames.hint')}
+        </button>
+      )}
+      {phase === 'player' && reached && (
+        <button type="button" className={`${primaryButton} max-md:hidden`} onClick={stop}>
+          {t('endgames.stop')}
         </button>
       )}
       {phase === 'error' && (

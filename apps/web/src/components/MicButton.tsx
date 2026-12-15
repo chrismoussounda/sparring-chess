@@ -17,7 +17,7 @@ export function MicButton({ listening, disabled, label, onClick }: Props) {
       aria-pressed={listening}
       disabled={disabled && !listening}
       onClick={onClick}
-      className="absolute inset-y-1 right-1 flex w-8 items-center justify-center rounded-lg text-muted hover:bg-soft focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 aria-pressed:bg-danger aria-pressed:text-white"
+      className="absolute inset-y-1 right-1 flex w-8 items-center justify-center rounded-lg text-muted after:absolute after:-inset-1 hover:bg-soft focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 aria-pressed:bg-danger aria-pressed:text-white"
     >
       {listening && (
         <span

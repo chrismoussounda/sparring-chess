@@ -37,6 +37,7 @@ import { BoardPanes } from './BoardLayout.js';
 import { Board } from './board/Board.js';
 import { Say } from '../voice/Say.js';
 import { sentences } from '../voice/spoken.js';
+import { CoachText } from './CoachText.js';
 import { button, chip as chipButton, primaryButton } from './ui.js';
 import { arrow, circle } from './board/shapes.js';
 
@@ -445,7 +446,11 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
             ))}
           </ul>
         )}
-        {checked && <p className="font-semibold">{verdictText}</p>}
+        {checked && verdictText && (
+          <p className="font-semibold">
+            <CoachText text={verdictText} fens={[fen]} />
+          </p>
+        )}
         {checked && step === 'plan' && <p className="text-muted">{t('thinking.plan.next')}</p>}
       </section>
       {checked ? (

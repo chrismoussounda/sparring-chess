@@ -2,8 +2,8 @@ import {
   bestTablebaseMove,
   endgameDrift,
   keepsGoal,
-  lessonFinished,
   pieceCount,
+  positionKey,
   tablebaseOutcome,
   type EndgameDrift,
   type EndgameLesson,
@@ -56,8 +56,24 @@ export function guideFor(
   return drift && { drift, best: bestTablebaseMove(position) };
 }
 
-export function taskDone(task: EndgameTask, fen: string, playerMoves: number): boolean {
-  return lessonFinished(task, fen, playerMoves) || new Chess(fen).isGameOver();
+export type GameEnd = 'checkmate' | 'stalemate' | 'repetition' | 'fifty' | 'material';
+
+/** How the game in `fen` ended, if it did; `seen` holds the key of every position so far. */
+export function gameEnd(fen: string, seen: readonly string[]): GameEnd | null {
+  const chess = new Chess(fen);
+  if (chess.isCheckmate()) return 'checkmate';
+  if (chess.isStalemate()) return 'stalemate';
+  if (chess.isInsufficientMaterial()) return 'material';
+  const key = positionKey(fen);
+  if (seen.filter((k) => k === key).length >= 3) return 'repetition';
+  if (chess.isDrawByFiftyMoves()) return 'fifty';
+  return null;
+}
+
+/** Whether the game's end meets the goal: a mate by the player, or for a draw goal any draw. */
+export function endKeepsGoal(task: EndgameTask, end: GameEnd, fen: string): boolean {
+  if (end !== 'checkmate') return task.goal === 'draw';
+  return new Chess(fen).turn() !== new Chess(task.fen).turn();
 }
 
 export function playUci(fen: string, uci: string): string | null {
@@ -109,21 +125,28 @@ export function drawCandidates(position: TablebasePosition): TablebaseMove[] {
 }
 
 /**
- * When the defender can only draw, it still plays for a win: the draw that leaves the player the
- * most losing replies, then the one that keeps the most material.
+ * When the defender can only draw, it still plays for a win: a draw that leaves nothing hanging,
+ * then the one that leaves the player the most losing replies. A piece is hanging when every reply
+ * that does not lose is a capture: the many losing replies are then no real chance.
  */
 export function trickiestDraw(
   candidates: readonly { move: TablebaseMove; after: string; replies: TablebasePosition }[],
 ): TablebaseMove | null {
-  let best: { move: TablebaseMove; traps: number; pieces: number } | null = null;
+  let best: { move: TablebaseMove; traps: number; hangs: boolean } | null = null;
   for (const { move, after, replies } of candidates) {
     const traps = replies.moves.filter((m) => tablebaseOutcome(m.category) === 'loss').length;
-    const pieces = pieceCount(after);
-    if (!best || traps > best.traps || (traps === best.traps && pieces > best.pieces)) {
-      best = { move, traps, pieces };
+    const safe = replies.moves.filter((m) => tablebaseOutcome(m.category) !== 'loss');
+    const hangs = safe.length > 0 && safe.every((m) => isCapture(after, m.uci));
+    if (!best || (best.hangs && !hangs) || (best.hangs === hangs && traps > best.traps)) {
+      best = { move, traps, hangs };
     }
   }
   return best?.move ?? null;
+}
+
+function isCapture(fen: string, uci: string) {
+  const next = playUci(fen, uci);
+  return next !== null && pieceCount(next) < pieceCount(fen);
 }
 
 /** Lichess answers one probe at a time for every player: a few tries are enough to set a trap. */
@@ -154,10 +177,121 @@ export async function defenderMove(
   return trickiestDraw(candidates) ?? bestTablebaseMove(position);
 }
 
+const keepers = (goal: EndgameTask['goal'], position: TablebasePosition) =>
+  position.moves.filter((m) => m.category !== 'unknown' && keepsGoal(goal, m.category));
+
+export interface MoveVerdict {
+  fen: string;
+  san: string;
+  only: boolean;
+  fastest: boolean;
+  /** The moves from this one to mate against the best defence, when the mate is near. */
+  line: string[] | null;
+}
+
+export function moveVerdict(
+  task: EndgameTask,
+  fen: string,
+  position: TablebasePosition,
+  uci: string,
+): MoveVerdict | null {
+  const keeping = keepers(task.goal, position);
+  const move = keeping.find((m) => m.uci === uci);
+  if (!move) return null;
+  const only = keeping.length === 1 && position.moves.length > 1;
+  const distances = keeping.flatMap((m) => (m.dtm === null ? [] : [Math.abs(m.dtm)]));
+  const fastest =
+    !only &&
+    task.goal === 'win' &&
+    move.dtm !== null &&
+    Math.abs(move.dtm) === Math.min(...distances);
+  return { fen, san: move.san, only, fastest, line: null };
+}
+
+/** A mate line is only looked for this close, each ply costing a probe. */
+export const MATE_LINE_PLIES = 9;
+
+/** Best play from `fen` to mate, or null when the probes find no mate within the limit. */
+export async function mateLine(
+  fen: string,
+  probe: (fen: string) => Promise<TablebasePosition>,
+  plies = MATE_LINE_PLIES,
+): Promise<string[] | null> {
+  const sans: string[] = [];
+  let current = fen;
+  for (let i = 0; i < plies; i += 1) {
+    const best = bestTablebaseMove(await probe(current));
+    const next = best && playUci(current, best.uci);
+    if (!best || !next) return null;
+    sans.push(best.san);
+    if (new Chess(next).isCheckmate()) return sans;
+    current = next;
+  }
+  return null;
+}
+
+export const mateMoves = (line: readonly string[]) => Math.ceil(line.length / 2);
+
+export interface ReplyVerdict {
+  fen: string;
+  san: string;
+  /** The player's moves that keep the goal after the reply, and those that lose. */
+  keeping: number;
+  losing: number;
+}
+
+export function replyVerdict(
+  task: EndgameTask,
+  fen: string,
+  san: string,
+  position: TablebasePosition,
+): ReplyVerdict {
+  return {
+    fen,
+    san,
+    keeping: keepers(task.goal, position).length,
+    losing: position.moves.filter((m) => tablebaseOutcome(m.category) === 'loss').length,
+  };
+}
+
+export interface Said {
+  key: string;
+  move?: string;
+  count?: number;
+}
+
+export function verdictSentences(
+  goal: EndgameTask['goal'],
+  verdict: MoveVerdict | null,
+  reply: ReplyVerdict | null,
+): Said[] {
+  const said: Said[] = [];
+  if (verdict) {
+    const kind = verdict.only ? `only.${goal}` : verdict.fastest ? 'fastest' : `keeps.${goal}`;
+    said.push({ key: kind, move: verdict.san });
+    if (verdict.line) said.push({ key: 'mate', count: mateMoves(verdict.line) });
+  }
+  if (reply && goal === 'win') {
+    said.push({ key: 'longest', move: reply.san });
+    if (reply.keeping === 1) said.push({ key: 'onlyWin' });
+  } else if (reply) {
+    said.push(
+      reply.keeping === 1
+        ? { key: 'onlyDraw', move: reply.san }
+        : reply.losing > 0
+          ? { key: 'traps', move: reply.san, count: reply.losing }
+          : { key: 'safe', move: reply.san },
+    );
+  }
+  return said;
+}
+
 export const clock = () => performance.now();
 
-export const newRun = (id: number) => ({
+export const newRun = (id: number, fen: string) => ({
   id,
+  seen: [positionKey(fen)],
+  reached: false,
   startedAt: clock(),
   playerMoves: 0,
   guides: 0,

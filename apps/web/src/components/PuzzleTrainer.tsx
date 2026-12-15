@@ -55,6 +55,7 @@ import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { OpenOnBoard } from './OpenOnBoard.js';
 import { arrow } from './board/shapes.js';
+import { CoachText } from './CoachText.js';
 import { QuotedParts } from './QuotedParts.js';
 import { mediumDate } from '../i18n/dates.js';
 
@@ -317,15 +318,17 @@ export function PuzzleTrainer({
             ) : (
               <p className="text-sm text-muted">
                 {toPlay && `${toPlay} `}
-                {t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}
-                {why && ` ${why}`}
+                <CoachText
+                  text={`${t('puzzles.played', { move: san(sanOf(puzzle.fen, puzzle.played)) })}${why ? ` ${why}` : ''}`}
+                  fens={[puzzle.fen]}
+                />
               </p>
             )}
             {playerTurn(state) &&
               expected &&
               shown.map((step) => (
                 <p key={step} className="text-sm">
-                  {hintText(step)}
+                  <CoachText text={hintText(step)} fens={[state.fen]} />
                 </p>
               ))}
             <div className="hidden flex-wrap gap-2 md:flex">
@@ -351,9 +354,12 @@ export function PuzzleTrainer({
             {state.preferred && (
               <>
                 <p className="text-sm">
-                  {t('puzzles.preferred', {
-                    move: san(sanOf(state.preferred.fen, state.preferred.uci)),
-                  })}
+                  <CoachText
+                    text={t('puzzles.preferred', {
+                      move: san(sanOf(state.preferred.fen, state.preferred.uci)),
+                    })}
+                    fens={[state.preferred.fen]}
+                  />
                 </p>
                 {!walk && (
                   <button
@@ -376,7 +382,10 @@ export function PuzzleTrainer({
             <p className="text-sm">{t(repeated ? 'puzzles.sameMove' : 'puzzles.otherMove')}</p>
             {expected && (
               <p className="text-sm">
-                {t('puzzles.solution', { move: san(sanOf(state.fen, expected)) })}
+                <CoachText
+                  text={t('puzzles.solution', { move: san(sanOf(state.fen, expected)) })}
+                  fens={[state.fen]}
+                />
               </p>
             )}
           </>

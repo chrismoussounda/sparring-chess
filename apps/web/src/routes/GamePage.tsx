@@ -31,8 +31,9 @@ import { MovePanel } from '../components/MovePanel.js';
 import { OpenOnBoard } from '../components/OpenOnBoard.js';
 import { PgnButtons } from '../components/PgnButtons.js';
 import { BoardSkeleton } from '../components/Skeleton.js';
+import { BoardScreen } from '../components/BoardLayout.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { button, card, eyebrow, primaryButton } from '../components/ui.js';
+import { button, card, eyebrow, primaryButton, tapArea } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { useRetryAnalysis } from '../games/useRetryAnalysis.js';
@@ -197,8 +198,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
   );
 
   return (
-    <main className="flex h-[calc(100dvh-var(--nav-h)-var(--guide-h,0px))] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-dvh md:gap-3 md:px-8 md:py-4">
-      <PageHeader title={t('review.title')} />
+    <BoardScreen title={t('review.title')}>
       <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6 tall:flex-col tall:gap-3">
         {/* On phones the board stays in view while the review scrolls beneath it. */}
         <div
@@ -281,7 +281,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             <Link
               to="/u/$handle"
               params={{ handle: game.player }}
-              className="text-sm text-muted hover:underline"
+              className={`${tapArea} self-start text-sm text-muted hover:underline`}
             >
               ← {t('review.back', { player: game.playerName })}
             </Link>
@@ -400,7 +400,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
           <BarButton icon={BAR_ICONS.flip} iconOnly label={t('play.flip')} onClick={flip} />
         </ActionBar>
       </div>
-    </main>
+    </BoardScreen>
   );
 }
 

@@ -79,7 +79,7 @@ export function ActionBar({
     <div
       role="toolbar"
       aria-label={label}
-      className="flex h-14 shrink-0 items-center gap-0.5 border-t border-line md:hidden"
+      className="hidden h-14 shrink-0 items-center gap-0.5 border-t border-line max-md:has-[>:not(:empty)]:flex"
     >
       {mic && <div ref={setMicSlot} className="flex shrink-0 items-center pr-1 empty:hidden" />}
       {children}

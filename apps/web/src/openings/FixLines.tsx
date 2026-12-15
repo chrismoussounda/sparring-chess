@@ -1,17 +1,15 @@
 import type { FixLine, RepertoireColor } from '@sparring/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { PreviewLine } from '../components/PreviewLine.js';
 import { coachSettings } from '../coach/settings.js';
-import { useSan } from '../i18n/useSan.js';
 import { useIsNewPlayer } from '../players/usePlayer.js';
 import { usePrefs } from '../prefs.js';
 import { fetchFixLines } from './api.js';
-import { numberedSans } from './numbered.js';
 import { usePlayerRating } from './rating.js';
 
 function LineItem({ fen, line }: { fen: string; line: FixLine }) {
   const { t } = useTranslation();
-  const san = useSan();
   return (
     <li className="flex flex-col gap-1 rounded-xl bg-soft px-3 py-2">
       <span className="text-xs font-semibold text-soft-ink">
@@ -23,10 +21,7 @@ function LineItem({ fen, line }: { fen: string; line: FixLine }) {
             })}
       </span>
       <span className="text-sm font-medium tabular-nums">
-        {numberedSans(
-          fen,
-          line.san.map((s) => san(s)),
-        )}
+        <PreviewLine fen={fen} sans={line.san} />
       </span>
       <p className="text-sm">{line.text ?? t('habits.lines.noText')}</p>
     </li>

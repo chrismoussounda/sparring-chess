@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { card, eyebrow, heading, primaryButton } from '../components/ui.js';
+import { card, eyebrow, heading, primaryButton, tapArea } from '../components/ui.js';
 import { usePlayer } from './usePlayer.js';
 import { useProfile } from './useProfile.js';
 import { fixedText, weaknessCounts, weaknessTitle } from './weakness.js';
@@ -18,7 +18,7 @@ export function WeaknessCard({ username }: { username: string }) {
         <Link
           to="/u/$handle"
           params={{ handle: username }}
-          className="ml-auto text-sm font-semibold text-accent hover:underline"
+          className={`${tapArea} ml-auto text-sm font-semibold text-accent hover:underline`}
         >
           {t('home.weakness.all')}
         </Link>

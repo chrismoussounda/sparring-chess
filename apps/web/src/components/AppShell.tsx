@@ -1,10 +1,11 @@
 import { Link, useRouterState } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from './Logo.js';
 import { TrainingGuide } from '../training/TrainingGuide.js';
 import { useDevice } from '../players/device.js';
-import { isBoardRoute, sectionOf, type Section } from './nav.js';
+import { setMenuOpen, useBoardMode, useBoardScreen } from './boardMode.js';
+import { sectionOf, type Section } from './nav.js';
 
 type NavLink = { to: string; params?: Record<string, string>; label: string };
 
@@ -42,7 +43,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   const device = useDevice();
   const username = device?.username;
   const active = sectionOf(path);
-  const rail = isBoardRoute(path);
+  const bare = useBoardScreen();
+  const menuOpen = useBoardMode((s) => s.menuOpen) && bare;
+
+  useLayoutEffect(() => {
+    if (!bare) return;
+    document.documentElement.dataset.board = '';
+    return () => void delete document.documentElement.dataset.board;
+  }, [bare]);
+  useEffect(() => setMenuOpen(false), [path]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: KeyboardEvent) => event.key === 'Escape' && setMenuOpen(false);
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [menuOpen]);
 
   const top: Record<Section, NavLink> = {
     home: { to: '/', label: t('nav.home') },
@@ -76,20 +91,25 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="md:flex">
+      {menuOpen && (
+        <div
+          aria-hidden
+          className="fixed inset-0 z-40 bg-black/40"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
       <nav
         aria-label={t('nav.label')}
-        className={`fixed inset-x-0 bottom-0 z-40 grid in-data-in-game:max-md:hidden grid-cols-5 border-t border-line bg-side px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:sticky md:top-0 md:flex md:h-dvh md:flex-none md:flex-col md:overflow-y-auto md:gap-1 md:border-t-0 md:border-r md:pt-5 ${
-          rail
-            ? 'md:w-19 md:items-center md:px-2 xl:w-58 xl:items-stretch xl:px-3.5'
-            : 'md:w-58 md:px-3.5'
-        }`}
+        className={`fixed inset-x-0 bottom-0 z-50 grid-cols-5 border-t border-line bg-side px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:top-0 md:h-dvh md:w-58 md:flex-none md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:px-3.5 md:pt-5 ${
+          bare && !menuOpen ? 'hidden' : 'grid md:flex'
+        } ${bare ? 'md:right-auto' : 'md:sticky'}`}
       >
         <Link
           to="/"
-          className={`hidden items-center gap-2.5 pb-4 text-2xl font-semibold text-ink md:flex ${rail ? 'xl:px-3' : 'px-3'}`}
+          className="hidden items-center gap-2.5 px-3 pb-4 text-2xl font-semibold text-ink md:flex"
         >
           <Logo />
-          <span className={rail ? 'sr-only xl:not-sr-only' : undefined}>Sparring</span>
+          Sparring
         </Link>
         {SECTIONS.map((section) => {
           const on = section === active;
@@ -100,15 +120,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 to={link.to}
                 params={link.params}
                 aria-current={on ? 'page' : undefined}
-                className={`flex h-13 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold ${
+                className={`flex h-13 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold md:h-10 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-[15px] md:font-medium ${
                   on ? 'text-accent md:bg-soft md:text-soft-ink' : 'text-muted md:text-ink'
-                } ${rail ? 'md:h-14 md:w-15 xl:h-10 xl:w-auto xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-[15px] xl:font-medium' : 'md:h-10 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-[15px] md:font-medium'}`}
+                }`}
               >
                 <Icon path={ICONS[section]} />
                 {link.label}
               </Link>
               {on && subs[section] && (
-                <div className={`hidden flex-col ${rail ? 'xl:flex' : 'md:flex'}`}>
+                <div className="hidden flex-col md:flex">
                   {subs[section].map((sub) => {
                     const here = sub.params
                       ? path === sub.to.replace('$handle', sub.params.handle ?? '')
@@ -134,9 +154,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           );
         })}
-        <TrainingGuide rail={rail} />
+        {!bare && <TrainingGuide />}
       </nav>
-      <div className="flex min-h-dvh min-w-0 flex-1 flex-col pb-[calc(var(--nav-h)+var(--guide-h,0px))] md:pb-0">
+      {bare && (
+        <div className="fixed inset-x-0 bottom-0 z-30 bg-side pb-[env(safe-area-inset-bottom)] in-data-in-game:hidden">
+          <TrainingGuide bar />
+        </div>
+      )}
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col pb-[calc(var(--nav-h)+var(--guide-h,0px))] md:pb-[var(--guide-h,0px)]">
         {children}
       </div>
     </div>

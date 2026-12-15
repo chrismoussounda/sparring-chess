@@ -1,6 +1,7 @@
-import type { DrillLine, DrillMode, DrillResult } from '@sparring/shared';
+import { START_FEN, type DrillLine, type DrillMode, type DrillResult } from '@sparring/shared';
 import { useTranslation } from 'react-i18next';
 import { card, eyebrow } from '../components/ui.js';
+import { CoachText } from '../components/CoachText.js';
 import { useSan } from '../i18n/useSan.js';
 import { boardMoves, isTarget } from './drill.js';
 import { lineText, walkLine } from './tree.js';
@@ -64,7 +65,10 @@ export function SessionLines(props: {
               </span>
               {end !== undefined && (
                 <span className="text-muted tabular-nums">
-                  {lineText(walkLine(boardMoves(line, end)).steps.map((s) => san(s.san)))}
+                  <CoachText
+                    text={lineText(walkLine(boardMoves(line, end)).steps.map((s) => san(s.san)))}
+                    fens={[START_FEN]}
+                  />
                 </span>
               )}
             </li>

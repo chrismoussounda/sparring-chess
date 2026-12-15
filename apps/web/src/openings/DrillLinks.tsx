@@ -20,15 +20,11 @@ export function DrillLinks({
       <Link
         to="/openings/drill"
         search={{ color, mode: 'review' }}
-        className={`${counts.due > 0 ? primaryButton : button} flex items-center justify-center px-2 text-center ${pad}`}
+        className={`${counts.due > 0 ? primaryButton : button} flex items-center ${counts.new > 0 ? '' : 'col-span-2'} justify-center px-2 text-center ${pad}`}
       >
         {t('drill.reviewCount', { count: counts.due })}
       </Link>
-      {counts.new === 0 ? (
-        <button type="button" disabled className={`${button} px-2 ${pad}`}>
-          {t('drill.learnCount', { count: 0 })}
-        </button>
-      ) : (
+      {counts.new > 0 && (
         <Link
           to="/openings/drill"
           search={{ color, mode: 'learn' }}

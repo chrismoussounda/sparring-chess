@@ -9,6 +9,7 @@ import { useDevice } from '../players/device.js';
 import { useSan } from '../i18n/useSan.js';
 import { saveThinkingRun, thinkingProfileKey } from '../thinking/api.js';
 import { forcingChips } from '../thinking/routine.js';
+import { CoachText } from './CoachText.js';
 import { ChipGroup } from './ThinkingRoutine.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
@@ -65,7 +66,9 @@ export function BlunderCheck({ fen, uci, onPlay, onCancel, onStopAsking }: Blund
       aria-live="polite"
       className="flex flex-col gap-2 rounded-2xl border border-accent bg-surface px-4 py-3 text-sm max-md:px-3 max-md:py-2"
     >
-      <p className="font-semibold">{t('blunderCheck.title', { move })}</p>
+      <p className="font-semibold">
+        <CoachText text={t('blunderCheck.title', { move })} fens={[fen]} />
+      </p>
       <p>{t('blunderCheck.text')}</p>
       <ChipGroup
         label={null}
