@@ -97,25 +97,52 @@ describe('endgame trainer', () => {
     expect(attemptTime(0, 4_000_000)).toBe(3_600_000);
   });
 
-  it('plays the draw that sets the most traps, keeping material', () => {
+  it('plays a draw that hangs nothing, then sets the most traps', () => {
     const probe = position([move('e5e6', 'draw'), move('d3e3', 'draw'), move('d3c3', 'draw')]);
     expect(drawCandidates(probe).map((m) => m.uci)).toEqual(['e5e6', 'd3e3', 'd3c3']);
     expect(drawCandidates(position([move('a1a2', 'win'), move('a1b1', 'draw')]))).toEqual([]);
     expect(drawCandidates(position([move('a1b1', 'draw')]))).toEqual([]);
+    const toE3 = '8/8/8/3kP3/8/4K3/8/8 b - - 0 1';
+    const toC3 = '8/8/8/3kP3/8/2K5/8/8 b - - 0 1';
     const picked = trickiestDraw([
-      { move: probe.moves[0]!, after: '8/8/4k3/8/8/3K4/8/8 w - - 0 1', replies: position([]) },
       {
         move: probe.moves[1]!,
-        after: '8/8/8/3kP3/8/4K3/8/8 b - - 0 1',
-        replies: position([move('d5e5', 'draw'), move('d5c4', 'loss')]),
+        after: toE3,
+        replies: position([move('d5c6', 'draw'), move('d5c4', 'loss')]),
       },
       {
         move: probe.moves[2]!,
-        after: '8/8/8/3kP3/8/2K5/8/8 b - - 0 1',
-        replies: position([move('d5e5', 'draw'), move('d5e4', 'loss'), move('d5e6', 'loss')]),
+        after: toC3,
+        replies: position([move('d5c6', 'draw'), move('d5e4', 'loss'), move('d5e6', 'loss')]),
       },
     ]);
     expect(picked?.uci).toBe('d3c3');
+    const hanging = trickiestDraw([
+      {
+        move: probe.moves[1]!,
+        after: toE3,
+        replies: position([move('d5e5', 'draw'), move('d5c4', 'loss'), move('d5c6', 'loss')]),
+      },
+      {
+        move: probe.moves[2]!,
+        after: toC3,
+        replies: position([move('d5c6', 'draw'), move('d5e4', 'loss')]),
+      },
+    ]);
+    expect(hanging?.uci).toBe('d3c3');
+    const capturing = trickiestDraw([
+      {
+        move: probe.moves[2]!,
+        after: toC3,
+        replies: position([move('d5c6', 'draw'), move('d5e4', 'loss')]),
+      },
+      {
+        move: probe.moves[0]!,
+        after: '8/8/4k3/8/8/3K4/8/8 w - - 0 1',
+        replies: position([move('d3e3', 'draw'), move('d3c4', 'loss'), move('d3e4', 'loss')]),
+      },
+    ]);
+    expect(capturing?.uci).toBe('e5e6');
     expect(trickiestDraw([])).toBeNull();
   });
 

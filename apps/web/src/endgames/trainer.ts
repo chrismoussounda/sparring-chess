@@ -125,21 +125,28 @@ export function drawCandidates(position: TablebasePosition): TablebaseMove[] {
 }
 
 /**
- * When the defender can only draw, it still plays for a win: the draw that leaves the player the
- * most losing replies, then the one that keeps the most material.
+ * When the defender can only draw, it still plays for a win: a draw that leaves nothing hanging,
+ * then the one that leaves the player the most losing replies. A piece is hanging when every reply
+ * that does not lose is a capture: the many losing replies are then no real chance.
  */
 export function trickiestDraw(
   candidates: readonly { move: TablebaseMove; after: string; replies: TablebasePosition }[],
 ): TablebaseMove | null {
-  let best: { move: TablebaseMove; traps: number; pieces: number } | null = null;
+  let best: { move: TablebaseMove; traps: number; hangs: boolean } | null = null;
   for (const { move, after, replies } of candidates) {
     const traps = replies.moves.filter((m) => tablebaseOutcome(m.category) === 'loss').length;
-    const pieces = pieceCount(after);
-    if (!best || traps > best.traps || (traps === best.traps && pieces > best.pieces)) {
-      best = { move, traps, pieces };
+    const safe = replies.moves.filter((m) => tablebaseOutcome(m.category) !== 'loss');
+    const hangs = safe.length > 0 && safe.every((m) => isCapture(after, m.uci));
+    if (!best || (best.hangs && !hangs) || (best.hangs === hangs && traps > best.traps)) {
+      best = { move, traps, hangs };
     }
   }
   return best?.move ?? null;
+}
+
+function isCapture(fen: string, uci: string) {
+  const next = playUci(fen, uci);
+  return next !== null && pieceCount(next) < pieceCount(fen);
 }
 
 /** Lichess answers one probe at a time for every player: a few tries are enough to set a trap. */
