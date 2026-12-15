@@ -294,7 +294,7 @@ function HomeDrills({ due }: { due: RepertoireDue | null }) {
     <section className={`${card} p-5`}>
       <span className={eyebrow}>{t('home.openings')}</span>
       {colors.map((color) => (
-        <div key={color} className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-2">
+        <div key={color} className="flex flex-col gap-1.5">
           <p className="text-xs text-muted">{t(`repertoire.colors.${color}`)}</p>
           <DrillLinks color={color} counts={due[color]} size="sm" />
         </div>
