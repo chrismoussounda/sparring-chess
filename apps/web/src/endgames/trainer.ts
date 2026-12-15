@@ -233,6 +233,7 @@ export async function mateLine(
 export const mateMoves = (line: readonly string[]) => Math.ceil(line.length / 2);
 
 export interface ReplyVerdict {
+  fen: string;
   san: string;
   /** The player's moves that keep the goal after the reply, and those that lose. */
   keeping: number;
@@ -241,10 +242,12 @@ export interface ReplyVerdict {
 
 export function replyVerdict(
   task: EndgameTask,
+  fen: string,
   san: string,
   position: TablebasePosition,
 ): ReplyVerdict {
   return {
+    fen,
     san,
     keeping: keepers(task.goal, position).length,
     losing: position.moves.filter((m) => tablebaseOutcome(m.category) === 'loss').length,

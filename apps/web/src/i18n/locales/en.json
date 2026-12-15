@@ -1935,6 +1935,20 @@
       "slower": "{{move}} still wins, but the mate gets much further away.",
       "best": "Move taken back: try {{move}} instead, the blue arrow."
     },
+    "coach": {
+      "explain": "Explain {{move}}",
+      "mine": "Why is {{move}} a good move here?",
+      "theirs": "Why did my opponent play {{move}}?",
+      "wrong": {
+        "draw": "Why does {{move}} only draw?",
+        "loss": "Why does {{move}} lose?"
+      },
+      "planButton": "How to play it",
+      "plan": {
+        "win": "What is the plan to win this endgame?",
+        "draw": "What is the plan to hold the draw here?"
+      }
+    },
     "verdict": {
       "only": {
         "win": "{{move}} is the only move that keeps the win.",

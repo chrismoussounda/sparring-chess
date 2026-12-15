@@ -47,7 +47,7 @@ export type EndgameRecord = (attempt: {
 
 type Phase = 'player' | 'judging' | 'reply' | 'wrong' | 'done' | 'error';
 
-interface Wrong {
+export interface Wrong {
   before: string;
   move: string;
   result: 'draw' | 'loss';
@@ -150,7 +150,7 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
             (position) =>
               shown.current === answered &&
               run.current.id === id &&
-              setReplyNote(replyVerdict(task, best.san, position)),
+              setReplyNote(replyVerdict(task, after, best.san, position)),
             () => undefined,
           );
         }, wait);

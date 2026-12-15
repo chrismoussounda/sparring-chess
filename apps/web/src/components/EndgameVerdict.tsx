@@ -5,18 +5,24 @@ import {
   type MoveVerdict,
   type ReplyVerdict,
 } from '../endgames/trainer.js';
+import type { ExplainKind } from '../endgames/useEndgameCoach.js';
 import { useSan } from '../i18n/useSan.js';
 import { numberedSans } from '../openings/numbered.js';
 import { Disclosure } from './controls/Disclosure.js';
+import { button } from './ui.js';
 
 export function EndgameVerdict({
   goal,
   verdict,
   reply,
+  busy,
+  onExplain,
 }: {
   goal: EndgameTask['goal'];
   verdict: MoveVerdict | null;
   reply: ReplyVerdict | null;
+  busy: boolean;
+  onExplain: (kind: ExplainKind, fen: string, move: string) => void;
 }) {
   const { t } = useTranslation();
   const san = useSan();
@@ -32,6 +38,28 @@ export function EndgameVerdict({
           )
           .join(' ')}
       </p>
+      <div className="flex flex-wrap gap-2">
+        {verdict && (
+          <button
+            type="button"
+            className={button}
+            disabled={busy}
+            onClick={() => onExplain('mine', verdict.fen, verdict.san)}
+          >
+            {t('endgames.coach.explain', { move: san(verdict.san) })}
+          </button>
+        )}
+        {reply && (
+          <button
+            type="button"
+            className={button}
+            disabled={busy}
+            onClick={() => onExplain('theirs', reply.fen, reply.san)}
+          >
+            {t('endgames.coach.explain', { move: san(reply.san) })}
+          </button>
+        )}
+      </div>
       {verdict?.line && (
         <Disclosure
           key={verdict.fen}

@@ -26,6 +26,8 @@ import { LoadError } from '../components/LoadError.js';
 import { StatusChip } from '../components/StatusChip.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
 import { EndgameVerdict } from '../components/EndgameVerdict.js';
+import { AskCoach } from '../components/AskCoach.js';
+import { useEndgameCoach } from '../endgames/useEndgameCoach.js';
 import { button, card, eyebrow, heading, primaryButton } from '../components/ui.js';
 import { recordEndgameAttempt } from '../endgames/api.js';
 import { moveSan, ownTask, type EndgameTask } from '../endgames/trainer.js';
@@ -316,6 +318,7 @@ function Trainer({
     restart,
     hint,
   } = useEndgameTrainer(task, record);
+  const coach = useEndgameCoach(`endgame:${task.fen}`, wrong);
 
   const message = (() => {
     switch (phase) {
@@ -501,7 +504,31 @@ function Trainer({
         {message}
       </p>
       {(phase === 'player' || phase === 'reply') && (
-        <EndgameVerdict goal={task.goal} verdict={verdict} reply={replyNote} />
+        <EndgameVerdict
+          goal={task.goal}
+          verdict={verdict}
+          reply={replyNote}
+          busy={coach.busy}
+          onExplain={coach.explain}
+        />
+      )}
+      {!coach.hidden && (
+        <section aria-labelledby="endgame-coach" className={card}>
+          <h2 id="endgame-coach" className={eyebrow}>
+            {t('coach.title')}
+          </h2>
+          {!method && (
+            <button
+              type="button"
+              className={`${button} self-start`}
+              disabled={coach.busy}
+              onClick={() => coach.plan(task.goal, task.fen)}
+            >
+              {t('endgames.coach.planButton')}
+            </button>
+          )}
+          <AskCoach answers={coach.answers} onAsk={(question) => coach.askAbout(question, fen)} />
+        </section>
       )}
       {phase === 'done' && inGame && <p className="text-sm">{inGame}</p>}
       {result && (

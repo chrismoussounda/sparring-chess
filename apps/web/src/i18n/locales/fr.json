@@ -1939,6 +1939,20 @@
       "slower": "{{move}} gagne encore, mais le mat s’éloigne beaucoup.",
       "best": "Coup repris : essaie plutôt {{move}}, la flèche bleue."
     },
+    "coach": {
+      "explain": "Expliquer {{move}}",
+      "mine": "Pourquoi {{move}} est-il un bon coup ici ?",
+      "theirs": "Pourquoi mon adversaire a-t-il joué {{move}} ?",
+      "wrong": {
+        "draw": "Pourquoi {{move}} ne fait-il que nulle ?",
+        "loss": "Pourquoi {{move}} perd-il ?"
+      },
+      "planButton": "Comment la jouer",
+      "plan": {
+        "win": "Quel est le plan pour gagner cette finale ?",
+        "draw": "Quel est le plan pour tenir la nulle ici ?"
+      }
+    },
     "verdict": {
       "only": {
         "win": "{{move}} est le seul coup qui garde le gain.",

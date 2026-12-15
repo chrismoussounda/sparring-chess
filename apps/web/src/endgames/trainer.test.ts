@@ -361,12 +361,13 @@ describe('replyVerdict', () => {
       move('a1b2', 'loss'),
       move('a1a3', 'unknown'),
     ]);
-    expect(replyVerdict({ ...lesson, goal: 'draw' }, 'Kb7', probe)).toEqual({
+    expect(replyVerdict({ ...lesson, goal: 'draw' }, 'f', 'Kb7', probe)).toEqual({
+      fen: 'f',
       san: 'Kb7',
       keeping: 1,
       losing: 2,
     });
-    expect(replyVerdict(lesson, 'Kb7', probe)).toMatchObject({ keeping: 0, losing: 2 });
+    expect(replyVerdict(lesson, 'f', 'Kb7', probe)).toMatchObject({ keeping: 0, losing: 2 });
   });
 });
 
@@ -387,7 +388,7 @@ describe('verdictSentences', () => {
   });
 
   it('says how the defence went and what is left to the player', () => {
-    const reply = { san: 'Kg4', keeping: 1, losing: 0 };
+    const reply = { fen: '', san: 'Kg4', keeping: 1, losing: 0 };
     expect(verdictSentences('win', null, reply)).toEqual([
       { key: 'longest', move: 'Kg4' },
       { key: 'onlyWin' },
