@@ -73,6 +73,8 @@ export const RULES: Rule[] = [
     limit: { max: 10, timeWindow: 10 * MINUTE },
   },
   { method: 'POST', url: '/players/:handle/sync', limit: { max: 10, timeWindow: 10 * MINUTE } },
+  // A chess.com name the server does not know yet is looked up there.
+  { method: 'POST', url: '/players/:handle/link', limit: { max: 20, timeWindow: 10 * MINUTE } },
   // A scout fetches a year of games and may run the engine for an hour.
   { method: 'POST', url: '/scouts', limit: { max: 10, timeWindow: HOUR } },
   { method: 'POST', url: '/coach/ask', limit: { max: 20, timeWindow: MINUTE } },
@@ -103,18 +105,29 @@ function routeConfig(limit: Limit): RateLimitOptions {
   return perAccount ? { ...rest, hook: 'preHandler', keyGenerator: accountKey } : rest;
 }
 
-// Each new chess.com player is checked with chess.com and then imports its games.
-const NEW_CHESSCOM_LIMIT = { max: 10, timeWindow: HOUR };
+export type NewPlayer = 'chesscom' | 'sparring' | null;
+
+const NEW_PLAYER_LIMITS: Record<Exclude<NewPlayer, null>, Limit> = {
+  // Each new chess.com player is checked with chess.com and then imports its games.
+  chesscom: { max: 10, timeWindow: HOUR },
+  // Coach quotas are counted per player: fresh players would get fresh ones.
+  sparring: { max: 30, timeWindow: HOUR },
+};
 
 export function newPlayerLimit(
-  isNewChesscom: (request: FastifyRequest) => Promise<boolean>,
+  newPlayer: (request: FastifyRequest) => Promise<NewPlayer>,
 ): RateLimitOptions {
-  const limitOf = (key: string) => (key.startsWith('new:') ? NEW_CHESSCOM_LIMIT : GLOBAL_LIMIT);
+  const limitOf = (key: string) => {
+    const kind = key.split(':')[0] as keyof typeof NEW_PLAYER_LIMITS;
+    return NEW_PLAYER_LIMITS[kind] ?? GLOBAL_LIMIT;
+  };
   return {
     // Late enough that the body is parsed.
     hook: 'preHandler',
-    keyGenerator: async (request) =>
-      `${(await isNewChesscom(request)) ? 'new:' : ''}${normalizeIP(request.ip)}`,
+    keyGenerator: async (request) => {
+      const kind = await newPlayer(request);
+      return `${kind ? `${kind}:` : ''}${normalizeIP(request.ip)}`;
+    },
     max: (_request, key) => limitOf(key).max,
     timeWindow: (_request, key) => limitOf(key).timeWindow,
   };

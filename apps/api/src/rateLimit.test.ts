@@ -58,6 +58,22 @@ describe('rate limits', () => {
     expect(await add({ username: 'player10' }, '10.0.0.2')).toBe(201);
   });
 
+  it('limits new Sparring players per address', async () => {
+    const { app } = await setup({ rateLimits: true });
+    const add = async (remoteAddress = '10.0.0.1') =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/players',
+          payload: { name: 'Ann', new: true },
+          remoteAddress,
+        })
+      ).statusCode;
+    for (let i = 0; i < 30; i++) expect(await add()).toBe(201);
+    expect(await add()).toBe(429);
+    expect(await add('10.0.0.2')).toBe(201);
+  });
+
   it('holds existing players to the global limit', async () => {
     const { app } = await setup({ rateLimits: true });
     const add = async () => (await post(app, '/players', { username: 'ann' })).statusCode;

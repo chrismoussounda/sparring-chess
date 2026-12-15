@@ -31,7 +31,7 @@ import type { Chess } from 'chess.js';
 import type { BrowserEngine } from '../engine/browserEngine.js';
 import { clockTime, type EngineGameState } from './engineGame.js';
 
-export const LOCAL_GAME_KEY = 'sparring.localGame';
+export { LOCAL_GAME_KEY } from './gameKeys.js';
 
 const DRAW_DEPTH = 12;
 

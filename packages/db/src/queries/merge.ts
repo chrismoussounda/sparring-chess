@@ -29,7 +29,6 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   placements: [],
   endgame_mistakes: [],
   game_positions: [],
-  learn_syncs: [],
   device_tokens: [],
   player_profiles: [{ keys: [], newer: (a) => `${a}.updated_at` }],
   // A placement seeds a rating with no games, which must not beat one earned over many puzzles.
@@ -43,6 +42,7 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   // `into`'s row, already holding both players' scores (mergePlayers), is the one kept.
   lesson_progress: [{ keys: ['lesson_id'], newer: () => 'false' }],
   vision_scores: [{ keys: ['game'], newer: () => 'false' }],
+  learn_syncs: [{ keys: ['sync_id'], newer: () => 'false' }],
   player_skills: [{ keys: ['skill'], newer: (a) => `${a}.level` }],
   // The first time either player earned it.
   badges: [{ keys: ['key'], newer: (a) => `-extract(epoch from ${a}.earned_at)` }],

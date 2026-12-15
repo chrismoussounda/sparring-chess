@@ -31,6 +31,8 @@ export function useLessonRun(lesson: Lesson) {
   const [run, setRun] = useState<LessonRun>(startRun);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const startedAt = useRef(0);
+  // Sent live and kept when the run is queued, so a run whose answer was lost counts once.
+  const syncId = useRef(crypto.randomUUID());
   const over = runOver(lesson, run);
   const save = useMutation({
     mutationFn: async (input: LessonAttemptInput): Promise<Saved<LessonAttemptResult>> => {
@@ -54,6 +56,7 @@ export function useLessonRun(lesson: Lesson) {
   const input = (): LessonAttemptInput => ({
     answers: run.answers,
     ms: Math.min(Math.round(performance.now() - startedAt.current), MAX_MS),
+    syncId: syncId.current,
   });
 
   useEffect(() => {
@@ -89,6 +92,7 @@ export function useLessonRun(lesson: Lesson) {
     restart: () => {
       save.reset();
       startedAt.current = performance.now();
+      syncId.current = crypto.randomUUID();
       setRun(startRun());
     },
     result: save.data ?? null,

@@ -20,7 +20,8 @@ import { useTranslation } from 'react-i18next';
 import { browserEngine } from '../engine/worker.js';
 import { sanOf } from '../games/review.js';
 import { useSan } from '../i18n/useSan.js';
-import { fetchThinkingProfile, saveThinkingRun } from '../thinking/api.js';
+import { fetchThinkingProfile, saveThinkingRun, thinkingProfileKey } from '../thinking/api.js';
+import { useDevice } from '../players/device.js';
 import {
   forcingChips,
   passTurn,
@@ -54,8 +55,9 @@ export interface ThinkingRoutineProps {
 
 export function ThinkingRoutine({ source, fen, last = null, onClose }: ThinkingRoutineProps) {
   const { t } = useTranslation();
+  const handle = useDevice()?.username;
   const profile = useQuery({
-    queryKey: ['thinking', 'profile'],
+    queryKey: thinkingProfileKey(handle),
     queryFn: fetchThinkingProfile,
     retry: false,
     staleTime: 60_000,
@@ -182,6 +184,7 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
   const { t } = useTranslation();
   const san = useSan();
   const queryClient = useQueryClient();
+  const handle = useDevice()?.username;
   const chess = useMemo(() => new Chess(fen), [fen]);
   const color: Side = chess.turn() === 'w' ? 'white' : 'black';
   const answers = useMemo(() => routineAnswers(fen, last), [fen, last]);
@@ -236,10 +239,11 @@ function Walk({ source, fen, last, steps: planned, guided, onFull, onClose }: Wa
     saved.current = true;
     saveThinkingRun({ source, fen, scores, guided })
       .then(
-        (next) => next && queryClient.setQueryData<ThinkingProfile>(['thinking', 'profile'], next),
+        (next) =>
+          next && queryClient.setQueryData<ThinkingProfile>(thinkingProfileKey(handle), next),
       )
       .catch(() => {});
-  }, [done, source, fen, scores, guided, queryClient]);
+  }, [done, source, fen, scores, guided, queryClient, handle]);
 
   const advance = (score: number | null) => {
     setScores((s) => ({ ...s, [step!]: score }));

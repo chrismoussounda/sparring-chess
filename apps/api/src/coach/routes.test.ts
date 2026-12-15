@@ -108,6 +108,10 @@ describe('the coach quota', () => {
         subjects.push(subject);
         return super.check(subject);
       }
+      override claim(subject: string) {
+        subjects.push(subject);
+        return super.claim(subject);
+      }
     }
     const spyStore = new MemoryStore();
     const players = memoryPlayerRepo();
@@ -162,7 +166,7 @@ describe('the coach quota', () => {
     await ask('10.0.0.1', { authorization: `Bearer ${token}` });
     await ask('10.0.0.2', { authorization: `Bearer ${token}` });
     await ask('10.0.0.3');
-    // Each question checks the quota before the engine runs, then again before the model.
+    // Each question checks the quota before the engine runs, then claims it before the model.
     expect(subjects).toEqual(
       [`player:${playerId}`, `player:${playerId}`, 'ip:10.0.0.3'].flatMap((s) => [s, s]),
     );

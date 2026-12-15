@@ -92,12 +92,12 @@ async function setup(placement: PlacementRow | null = null) {
     now: () => new Date('2026-12-06T12:00:00Z'),
   });
   const view = async () => (await app.inject({ url: '/learn', headers: auth })).json<LearnView>();
-  const attempt = (id: string, answers: LessonAnswer[]) =>
+  const attempt = (id: string, answers: LessonAnswer[], syncId?: string) =>
     app.inject({
       method: 'POST',
       url: `/learn/lessons/${id}/attempt`,
       headers: auth,
-      payload: { answers, ms: 30_000 },
+      payload: { answers, ms: 30_000, syncId },
     });
   const sync = (payload: object, headers: Record<string, string> = auth) =>
     app.inject({ method: 'POST', url: '/learn/sync', headers, payload });
@@ -251,6 +251,25 @@ describe('learn routes', () => {
     expect((await sync(queue)).json<LearnSyncResult>()).toEqual({ lessons: 0, vision: 0 });
     expect(scores).toHaveLength(1);
     expect((await view()).units[0]!.lessons[0]).toMatchObject({ status: 'passed' });
+  });
+
+  it('records a run sent live and again from the queue once', async () => {
+    const { attempt, sync, repo, playerId } = await setup();
+    const run = answers('rook-and-bishop');
+    expect((await attempt('rook-and-bishop', run, SYNC_IDS[0])).json()).toMatchObject({
+      passed: true,
+    });
+    expect((await attempt('rook-and-bishop', run, SYNC_IDS[0])).json()).toMatchObject({
+      passed: true,
+      status: 'passed',
+    });
+    const at = '2026-12-05T09:00:00Z';
+    const queued = { id: 'rook-and-bishop', answers: run, ms: 20_000, at, syncId: SYNC_IDS[0] };
+    expect((await sync({ lessons: [queued] })).json<LearnSyncResult>()).toEqual({
+      lessons: 0,
+      vision: 0,
+    });
+    expect(await repo.progress(playerId)).toMatchObject([{ attempts: 1 }]);
   });
 
   it('takes a resent run whose recording failed', async () => {

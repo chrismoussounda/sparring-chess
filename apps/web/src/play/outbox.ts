@@ -13,6 +13,7 @@ import {
   type Device,
 } from '../players/device.js';
 import { readStorage, writeStorage } from '../storage.js';
+import { onReturn } from '../onReturn.js';
 
 export const OUTBOX_KEY = 'sparring.offlineGames';
 const MAX_GAMES = 50;
@@ -46,9 +47,13 @@ function writeOutbox(queue: Queued[]) {
   for (const listener of listeners) listener();
 }
 
-// Queued games hold their player's token: forgetting the player must not leave it behind.
+// A game queued with a token must not leave it behind once the device forgets its player. One
+// queued through the account holds no secret: it waits for the next sign-in.
 subscribeDevice(() => {
-  if (!getDevice() && readOutbox().length > 0) writeOutbox([]);
+  if (getDevice()) return;
+  const queue = readOutbox();
+  const kept = queue.filter(({ player }) => player && !player.token);
+  if (kept.length < queue.length) writeOutbox(kept);
 });
 
 export function pendingOfflineGames(): number {
@@ -115,6 +120,8 @@ async function send(fetcher: typeof fetch): Promise<number> {
     } catch {
       break;
     }
+    // An unknown player is this game's problem: the games of other players still go.
+    if (response.status === 401) continue;
     if (response.status >= 500 || RETRY_STATUSES.has(response.status)) break;
     const answer = response.ok ? await answerOf(response) : null;
     outcomes.set(game.id, !answer ? 'refused' : answer.added ? 'added' : 'recorded');
@@ -125,7 +132,7 @@ async function send(fetcher: typeof fetch): Promise<number> {
   return sent;
 }
 
-const RETRY_STATUSES = new Set([401, 408, 429]);
+const RETRY_STATUSES = new Set([408, 429]);
 
 async function answerOf(response: Response): Promise<OfflineGameResponse> {
   try {
@@ -143,5 +150,5 @@ export function startOutbox(onSent?: () => void) {
       if (sent > 0) onSent?.();
     });
   flush();
-  window.addEventListener('online', flush);
+  onReturn(flush);
 }

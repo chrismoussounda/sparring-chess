@@ -54,6 +54,7 @@ export class GameCoach {
   private comments: CoachMessage[] = [];
   private reasons = new Map<number, MoveReason>();
   private queue: Promise<void> = Promise.resolve();
+  private asking: Promise<void> = Promise.resolve();
   /** Bumped by a takeback so work on undone moves is dropped. */
   private epoch = 0;
   private disposed = false;
@@ -109,7 +110,14 @@ export class GameCoach {
     return [...this.reasons.values()].sort((a, b) => a.ply - b.ply);
   }
 
-  async ask(id: string, question: string, fen: string, history: readonly string[]) {
+  /** One question at a time: a socket can send many at once, and each may reach the model. */
+  ask(id: string, question: string, fen: string, history: readonly string[]): Promise<void> {
+    const answer = this.asking.then(() => this.answer(id, question, fen, history));
+    this.asking = answer.catch(() => undefined);
+    return answer;
+  }
+
+  private async answer(id: string, question: string, fen: string, history: readonly string[]) {
     const epoch = this.epoch;
     const { lang, tone, simple } = this.settings;
     const result = await askCoach(

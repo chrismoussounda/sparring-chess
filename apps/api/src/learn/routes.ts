@@ -93,6 +93,22 @@ export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
     );
   });
 
+  // Taken before it is recorded, so a run sent twice (a lost answer, a resent queue) counts once.
+  const once = async (
+    playerId: string,
+    syncId: string | undefined,
+    save: () => Promise<unknown>,
+  ) => {
+    if (syncId && !(await repo.claimSync(playerId, syncId))) return false;
+    try {
+      await save();
+    } catch (err) {
+      if (syncId) await repo.releaseSync(playerId, syncId);
+      throw err;
+    }
+    return true;
+  };
+
   app.post('/learn/lessons/:id/attempt', async (request, reply) => {
     const playerId = await editorOf(players, request);
     if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
@@ -101,12 +117,12 @@ export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
     if (!lesson) return reply.code(404).send({ error: 'unknown lesson' });
     const input = lessonAttemptSchema.safeParse(request.body);
     const score = input.success ? scoreLesson(lesson, input.data.answers) : null;
-    if (!score) return reply.code(400).send({ error: 'invalid answers' });
+    if (!input.success || !score) return reply.code(400).send({ error: 'invalid answers' });
     if ((await statuses(playerId)).get(lesson.id) === 'locked') {
       return reply.code(409).send({ error: 'this lesson is locked' });
     }
 
-    await record(playerId, lesson, score, now());
+    await once(playerId, input.data.syncId, () => record(playerId, lesson, score, now()));
 
     const result: LessonAttemptResult = {
       right: score.right,
@@ -128,29 +144,18 @@ export const learnRoutes: FastifyPluginAsync<LearnDeps> = async (
       new Date(Math.min(end, Math.max(end - MAX_SYNC_AGE_MS, Date.parse(at))));
     const result: LearnSyncResult = { lessons: 0, vision: 0 };
     const { lessons, vision: plays } = input.data;
-    // Taken before it is recorded, so two syncs of the same queue cannot both record a run.
-    const once = async (syncId: string | undefined, save: () => Promise<unknown>) => {
-      if (syncId && !(await repo.claimSync(playerId, syncId))) return false;
-      try {
-        await save();
-      } catch (err) {
-        if (syncId) await repo.releaseSync(playerId, syncId);
-        throw err;
-      }
-      return true;
-    };
     for (const run of lessons) {
       const lesson = lessonById(run.id);
       const score = lesson ? scoreLesson(lesson, run.answers) : null;
       if (!lesson || !score) continue;
       if ((await statuses(playerId)).get(lesson.id) === 'locked') continue;
       const save = () => record(playerId, lesson, score, when(run.at));
-      if (await once(run.syncId, save)) result.lessons++;
+      if (await once(playerId, run.syncId, save)) result.lessons++;
     }
     for (const play of plays) {
       if (!plausibleVisionScore(play.game, play.score)) continue;
       const save = () => vision.record(playerId, play.game, play.score);
-      if (await once(play.syncId, save)) result.vision++;
+      if (await once(playerId, play.syncId, save)) result.vision++;
     }
     return result;
   });

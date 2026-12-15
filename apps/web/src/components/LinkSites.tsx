@@ -42,7 +42,7 @@ export function LinkSites({ player }: { player: PlayerView }) {
       if (merged) {
         const device = getDevice();
         if (device?.username === player.handle) {
-          setDevice({ username: into.handle, token: device.token });
+          setDevice({ username: into.handle, token: device.token }, { merged: true });
         }
         await navigate({
           to: '/u/$handle',

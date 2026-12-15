@@ -199,7 +199,7 @@ function Check({
       queryClient.setQueryData(['placement', handle], (old: unknown) =>
         old && typeof old === 'object' ? { ...old, last } : old,
       );
-      void queryClient.invalidateQueries({ queryKey: ['puzzles'] });
+      void queryClient.invalidateQueries({ queryKey: ['puzzle'] });
     },
   });
   const { mutate } = save;

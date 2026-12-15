@@ -7,6 +7,7 @@ import {
 import { API_BASE } from '../api.js';
 import { authHeaders, getDevice } from '../players/device.js';
 import { readStorage, removeStorage, writeStorage } from '../storage.js';
+import { onReturn } from '../onReturn.js';
 
 export const learnOutboxKey = (handle: string) => `sparring.offlineLearn.${handle}`;
 
@@ -60,9 +61,9 @@ export function pendingLearn(handle: string): number {
 }
 
 // The id stays with the run through every resend, so the server counts it once.
-export function queueLessonAttempt(handle: string, attempt: Omit<QueuedLessonAttempt, 'syncId'>) {
+export function queueLessonAttempt(handle: string, attempt: QueuedLessonAttempt) {
   const queue = readQueue(handle);
-  const run = { ...attempt, syncId: crypto.randomUUID() };
+  const run = { ...attempt, syncId: attempt.syncId ?? crypto.randomUUID() };
   writeQueue(handle, { ...queue, lessons: [...queue.lessons, run] });
 }
 
@@ -130,5 +131,5 @@ export function startLearnOutbox(onSent?: () => void) {
       if (sent > 0) onSent?.();
     });
   flush();
-  window.addEventListener('online', flush);
+  onReturn(flush);
 }

@@ -32,7 +32,6 @@ export const createPlayerSchema = z.union([
 
 export const updatePlayerSchema = z
   .object({
-    lichessUsername: chessUsernameSchema.nullable().optional(),
     level: z.enum(PLAYER_LEVELS).optional(),
     coachSupport: coachSupportSchema.optional(),
     levelUp: z.literal(false).optional(),

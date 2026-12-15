@@ -10,7 +10,7 @@ export const PLAYER_HEADER = 'x-sparring-player';
 type Request = Pick<FastifyRequest, 'headers'> & { account?: SessionAccount | null };
 type Tokens = Pick<PlayerRepo, 'tokenOwner'>;
 
-function bearer(request: Request): string | null {
+export function bearer(request: Request): string | null {
   const match = request.headers.authorization?.match(/^Bearer\s+(\S+)$/);
   return match?.[1] ?? null;
 }

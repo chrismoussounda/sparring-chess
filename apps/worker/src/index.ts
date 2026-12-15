@@ -17,6 +17,7 @@ import {
   QUEUES,
   SCOUT_ENGINE,
   skillsAgainKey,
+  syncAgainKey,
   skillsJob,
 } from '@sparring/shared';
 import { type Job, Queue, Worker } from 'bullmq';
@@ -106,6 +107,7 @@ const skillsQueue = new Queue(QUEUES.skills, { connection });
 const once = { removeOnComplete: true, removeOnFail: true };
 
 async function enqueueSync(playerId: string) {
+  await redis.set(syncAgainKey(playerId), '1', 'EX', 3600);
   await syncQueue.add('sync-player', { playerId }, { jobId: `sync-${playerId}`, ...once });
 }
 
@@ -209,6 +211,7 @@ const workers = [
         await Promise.all(ids.map(enqueueSync));
         return { queued: ids.length };
       }
+      await redis.del(syncAgainKey(job.data.playerId));
       return syncPlayer(
         { store, fetch, log, maxGames: config.IMPORT_MAX_GAMES, enqueueAnalysis },
         job.data.playerId,
@@ -319,6 +322,15 @@ workers[3]!.on('completed', (job) => {
     .exists(repertoireAgainKey(playerId))
     .then((again) => (again ? enqueueRepertoire(playerId) : undefined))
     .catch((err: unknown) => log.error({ err, playerId }, 'could not queue the repertoire again'));
+});
+
+workers[1]!.on('completed', (job) => {
+  if (job.name === 'sync-active') return;
+  const { playerId } = job.data;
+  redis
+    .exists(syncAgainKey(playerId))
+    .then((again) => (again ? enqueueSync(playerId) : undefined))
+    .catch((err: unknown) => log.error({ err, playerId }, 'could not queue the sync again'));
 });
 
 workers[4]!.on('completed', (job) => {

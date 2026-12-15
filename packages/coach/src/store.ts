@@ -15,6 +15,10 @@ export class MemoryStore implements KeyValueStore {
   ) {}
 
   async get(key: string) {
+    return this.read(key);
+  }
+
+  private read(key: string) {
     const entry = this.values.get(key);
     if (!entry) return null;
     if (entry.expires <= this.now()) {
@@ -34,7 +38,8 @@ export class MemoryStore implements KeyValueStore {
   }
 
   async incrby(key: string, by: number) {
-    const current = Number((await this.get(key)) ?? 0) + by;
+    // Read and written in one step, as Redis does: claims sent together rely on it.
+    const current = Number(this.read(key) ?? 0) + by;
     const expires = this.values.get(key)?.expires ?? Number.POSITIVE_INFINITY;
     this.values.set(key, { value: String(current), expires });
     return current;

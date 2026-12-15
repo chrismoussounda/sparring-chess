@@ -111,6 +111,13 @@ describe('offline game outbox', () => {
     expect(localStorage.getItem(OUTBOX_KEY)).not.toContain('bob-token');
   });
 
+  it('keeps the games queued through the account when the session ends', () => {
+    setDevice({ username: 'ann', token: null });
+    queueOfflineGame(game(ids[0]!));
+    setDevice(null);
+    expect(pendingOfflineGames()).toBe(1);
+  });
+
   it('tells listeners when a game is queued and when it is sent', async () => {
     setDevice({ username: 'bob', token: 'bob-token' });
     const listener = vi.fn();
@@ -139,6 +146,17 @@ describe('offline game outbox', () => {
     ];
     expect(await flushOutbox(vi.fn(async () => answers.shift()!))).toBe(2);
     expect(ids.map(offlineGameStatus)).toEqual(['added', 'recorded', 'refused']);
+  });
+
+  it('sends the games behind one whose player the server does not know', async () => {
+    setDevice({ username: 'bob', token: 'bob-token' });
+    queueOfflineGame(game(ids[0]!));
+    setDevice({ username: 'ann', token: 'ann-token' });
+    queueOfflineGame(game(ids[1]!));
+    const answers = [new Response('{}', { status: 401 }), new Response('{}')];
+    expect(await flushOutbox(vi.fn(async () => answers.shift()!))).toBe(1);
+    expect(offlineGameStatus(ids[0]!)).toBe('queued');
+    expect(pendingOfflineGames()).toBe(1);
   });
 
   it('keeps the badges a sent game earned', async () => {

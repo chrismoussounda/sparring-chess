@@ -49,9 +49,9 @@ export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) 
 
   const rateLimit = newPlayerLimit(async (request) => {
     const body = createPlayerSchema.safeParse(request.body);
-    return (
-      body.success && 'username' in body.data && !(await repo.findByChesscom(body.data.username))
-    );
+    if (!body.success) return null;
+    if ('name' in body.data) return 'sparring';
+    return (await repo.findByChesscom(body.data.username)) ? null : 'chesscom';
   });
 
   app.post('/players', { config: { rateLimit } }, async (request, reply) => {
@@ -123,14 +123,10 @@ export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) 
     if (!body.success) return reply.code(400).send({ error: 'invalid change' });
     const player = await editable(request, reply);
     if (!player) return;
-    const { lichessUsername, level, coachSupport, levelUp } = body.data;
+    const { level, coachSupport, levelUp } = body.data;
     if (level) await repo.setLevel(player.id, level);
     if (levelUp === false) await repo.setLevelUp(player.id, false);
     if (coachSupport !== undefined) await repo.setCoachSupport(player.id, coachSupport);
-    if (lichessUsername !== undefined) {
-      await repo.setLichess(player.id, lichessUsername);
-      await jobs.sync(player.id);
-    }
     const updated = (await repo.findById(player.id))!;
     return toView(updated, await repo.summary(player.id), true);
   });

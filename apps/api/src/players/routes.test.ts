@@ -155,14 +155,18 @@ describe('player changes', () => {
     const view = await app.inject({ method: 'GET', url: '/players/BOB' });
     expect(view.json<PlayerView>()).toMatchObject({ handle: 'bob', canEdit: false });
 
-    const patch = {
-      method: 'PATCH' as const,
-      url: '/players/bob',
-      payload: { lichessUsername: 'Bob_L' },
+    const link = {
+      method: 'POST' as const,
+      url: '/players/bob/link',
+      payload: { source: 'lichess', username: 'Bob_L' },
     };
-    expect((await app.inject(patch)).statusCode).toBe(403);
-    const patched = await app.inject({ ...patch, headers: auth });
-    expect(patched.json<PlayerView>().lichessUsername).toBe('bob_l');
+    expect((await app.inject(link)).statusCode).toBe(403);
+    const linked = await app.inject({ ...link, headers: auth });
+    expect(linked.json<LinkPlayerResponse>().player.lichessUsername).toBe('bob_l');
+    const patch = { method: 'PATCH' as const, url: '/players/bob', headers: auth };
+    expect((await app.inject({ ...patch, payload: { lichessUsername: 'other' } })).statusCode).toBe(
+      400,
+    );
 
     expect(
       (await app.inject({ method: 'POST', url: '/players/bob/sync', headers: auth })).statusCode,
