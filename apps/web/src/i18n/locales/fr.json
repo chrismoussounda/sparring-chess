@@ -488,6 +488,7 @@
     "noGames": "Aucune partie pour l’instant.",
     "analysis": "Avancement de l’analyse",
     "analysed": "{{analysed}} parties analysées sur {{total}}",
+    "timeLeft": "Encore environ {{left}} · {{pace}} par partie en moyenne",
     "failed_one": "{{count}} partie n’a pas pu être analysée.",
     "failed_other": "{{count}} parties n’ont pas pu être analysées.",
     "retryFailed": "Relancer leur analyse",

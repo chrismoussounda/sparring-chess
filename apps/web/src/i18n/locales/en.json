@@ -484,6 +484,7 @@
     "noGames": "No games yet.",
     "analysis": "Analysis progress",
     "analysed": "{{analysed}} of {{total}} games analysed",
+    "timeLeft": "About {{left}} left · ~{{pace}} per game",
     "failed_one": "{{count}} game could not be analysed.",
     "failed_other": "{{count}} games could not be analysed.",
     "retryFailed": "Analyse them again",

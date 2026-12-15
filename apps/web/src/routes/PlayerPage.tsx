@@ -24,6 +24,7 @@ import {
   syncPlayer,
 } from '../players/api.js';
 import { isBusy } from '../players/busy.js';
+import { formatSpan } from '../players/eta.js';
 import { useProfile } from '../players/useProfile.js';
 import { useRetryFailed } from '../players/useRetryFailed.js';
 import { PLAYER_TABS } from '../players/tabs.js';
@@ -179,6 +180,14 @@ function Progress({ player }: { player: PlayerView }) {
           >
             <div className="h-full rounded-full bg-accent" style={{ width: `${done}%` }} />
           </div>
+        )}
+        {!importing && player.games.pending > 0 && player.games.secondsPerGame && (
+          <p className="text-xs text-muted">
+            {t('player.timeLeft', {
+              left: formatSpan(player.games.pending * player.games.secondsPerGame, i18n.language),
+              pace: formatSpan(player.games.secondsPerGame, i18n.language),
+            })}
+          </p>
         )}
         {failed > 0 && <FailedGames player={player} />}
         {importFailed && (
