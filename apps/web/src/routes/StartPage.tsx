@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { BoardLayout, BoardScreen } from '../components/BoardLayout.js';
 import { LoadError } from '../components/LoadError.js';
 import { Board } from '../components/board/Board.js';
-import { button, card, eyebrow, heading, primaryButton } from '../components/ui.js';
+import { button, card, eyebrow, heading, primaryButton, tapArea } from '../components/ui.js';
 import { applyPlacement, fetchPlacement, savePlacement } from '../placement/api.js';
 import {
   answer,
@@ -80,7 +80,7 @@ function SkipLink({ handle }: { handle: string }) {
     <Link
       to="/u/$handle"
       params={{ handle }}
-      className="text-sm font-semibold text-muted underline"
+      className={`${tapArea} text-sm font-semibold text-muted underline`}
     >
       {t('placement.skip')}
     </Link>

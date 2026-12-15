@@ -79,7 +79,7 @@ function FixEndLines({
   ) : (
     <button
       type="button"
-      className="self-start rounded-lg px-2 py-1 text-sm font-semibold text-accent hover:bg-soft"
+      className="self-start rounded-lg px-2 py-1 text-sm font-semibold text-accent hover:bg-soft max-md:py-2"
       onClick={() => setOpen(true)}
     >
       {t('habits.lines.show', { fix })}

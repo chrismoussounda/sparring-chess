@@ -33,7 +33,7 @@ import { PgnButtons } from '../components/PgnButtons.js';
 import { BoardSkeleton } from '../components/Skeleton.js';
 import { BoardScreen } from '../components/BoardLayout.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { button, card, eyebrow, primaryButton } from '../components/ui.js';
+import { button, card, eyebrow, primaryButton, tapArea } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { useRetryAnalysis } from '../games/useRetryAnalysis.js';
@@ -281,7 +281,7 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
             <Link
               to="/u/$handle"
               params={{ handle: game.player }}
-              className="text-sm text-muted hover:underline"
+              className={`${tapArea} self-start text-sm text-muted hover:underline`}
             >
               ← {t('review.back', { player: game.playerName })}
             </Link>

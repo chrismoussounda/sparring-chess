@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Segmented } from '../components/controls/Segmented.js';
-import { card, field, primaryButton } from '../components/ui.js';
+import { card, field, primaryButton, tapArea } from '../components/ui.js';
 import { errorKey, SIGN_IN_ERRORS, SIGN_UP_ERRORS } from './account.js';
 import { requestReset, signIn, signUp } from './api.js';
 import { ProviderLinks } from './ProviderLinks.js';
@@ -106,7 +106,7 @@ function PasswordForm({ mode, onForgot }: { mode: 'signIn' | 'signUp'; onForgot:
       {mode === 'signIn' && (
         <button
           type="button"
-          className="self-center text-sm text-muted underline underline-offset-4 hover:text-ink"
+          className={`${tapArea} self-center text-sm text-muted underline underline-offset-4 hover:text-ink`}
           onClick={onForgot}
         >
           {t('account.forgot')}

@@ -92,14 +92,14 @@ function FixItem({
         <button
           type="button"
           aria-expanded={showLines}
-          className="rounded-lg px-2 py-1 text-xs font-semibold text-accent hover:bg-soft"
+          className="rounded-lg px-2 py-1 text-xs font-semibold text-accent hover:bg-soft max-md:py-2"
           onClick={() => setShowLines((open) => !open)}
         >
           {showLines ? t('habits.lines.hide') : t('habits.lines.show', { fix: san(fix.fix.san) })}
         </button>
         <button
           type="button"
-          className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-soft disabled:opacity-60"
+          className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-soft disabled:opacity-60 max-md:py-2"
           disabled={dismissing}
           aria-label={t('habits.dismissLabel', { fix: san(fix.fix.san) })}
           onClick={() => void dismiss()}
