@@ -58,7 +58,11 @@ export interface DrillCounts {
   due: number;
   new: number;
   total: number;
+  /** The first card not yet due, and how many come due within a day of it. */
+  next?: { at: string; count: number } | null;
 }
+
+const DAY_MS = 86_400_000;
 
 export type RepertoireDue = Record<RepertoireColor, DrillCounts>;
 
@@ -87,14 +91,23 @@ export function cardStatus(card: SrsCard | null, now: Date): CardStatus {
 }
 
 export function drillCounts(moves: readonly CardMove[], now: Date): DrillCounts {
-  const counts: DrillCounts = { due: 0, new: 0, total: 0 };
+  const counts: DrillCounts = { due: 0, new: 0, total: 0, next: null };
+  const later: number[] = [];
   for (const move of moves) {
     if (!move.own) continue;
     for (const card of move.fix ? [move.card, move.fix.card] : [move.card]) {
       counts.total += 1;
       const status = cardStatus(card, now);
-      if (status !== 'later') counts[status] += 1;
+      if (status === 'later') later.push(new Date(card!.due).getTime());
+      else counts[status] += 1;
     }
+  }
+  if (later.length > 0) {
+    const first = Math.min(...later);
+    counts.next = {
+      at: new Date(first).toISOString(),
+      count: later.filter((at) => at < first + DAY_MS).length,
+    };
   }
   return counts;
 }

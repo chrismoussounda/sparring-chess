@@ -233,7 +233,7 @@ describe('repertoire routes', () => {
     await addLine(app, ['e2e4', 'c7c5', 'g1f3']);
     await addLine(app, ['e2e4', 'e7e5', 'g1f3']);
     const due = await app.inject({ url: '/repertoire/due', headers: auth });
-    expect(due.json().white).toEqual({ due: 0, new: 3, total: 3 });
+    expect(due.json().white).toEqual({ due: 0, new: 3, total: 3, next: null });
 
     const learn = await app.inject({ url: '/repertoire/white/drill?mode=learn', headers: auth });
     const lines = learn.json().lines as { moves: { san: string }[] }[];
@@ -255,7 +255,12 @@ describe('repertoire routes', () => {
       (await answer({ position: start, uci: 'e2e4', result: 'nope', timeMs: 1 })).statusCode,
     ).toBe(400);
     const after = await app.inject({ url: '/repertoire/due', headers: auth });
-    expect(after.json().white).toEqual({ due: 0, new: 2, total: 3 });
+    expect(after.json().white).toEqual({
+      due: 0,
+      new: 2,
+      total: 3,
+      next: { at: new Date(saved.json().card.due).toISOString(), count: 1 },
+    });
   });
 
   it('drills without reply shares when the explorer does not answer in time', async () => {

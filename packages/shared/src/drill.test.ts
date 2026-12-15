@@ -50,7 +50,31 @@ describe('drill', () => {
       ['e2e4', 'c7c5', 'c2c3'],
     ]);
     expect(repertoireLines(moves).map(sans)).toEqual(['e4 e5 Nf3', 'e4 c5 c3']);
-    expect(drillCounts(withCard(moves, 'e4', due), now)).toEqual({ due: 1, new: 2, total: 3 });
+    expect(drillCounts(withCard(moves, 'e4', due), now)).toEqual({
+      due: 1,
+      new: 2,
+      total: 3,
+      next: null,
+    });
+  });
+
+  it('gives the next card to come due and how many follow within a day', () => {
+    const moves = tree([['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4']]);
+    const at = (iso: string) => ({ ...later, due: iso });
+    const carded = withCard(
+      withCard(
+        withCard(moves, 'e4', at('2026-12-03T08:00:00Z')),
+        'Nf3',
+        at('2026-12-04T07:00:00Z'),
+      ),
+      'Bc4',
+      at('2026-12-05T08:00:00Z'),
+    );
+    expect(drillCounts(carded, now)).toMatchObject({
+      due: 0,
+      new: 0,
+      next: { at: '2026-12-03T08:00:00.000Z', count: 2 },
+    });
   });
 
   it('ends a line that comes back to a position on it', () => {
@@ -130,7 +154,7 @@ describe('drill', () => {
     const fixed = withFixes(moves, [fix]);
     expect(sans(fixed)).toBe(sans(moves));
     expect(fixed.find((m) => m.san === 'Be2')).toMatchObject({ fix: { ...fix.fix, card: null } });
-    expect(drillCounts(fixed, now)).toEqual({ due: 0, new: 4, total: 4 });
+    expect(drillCounts(fixed, now)).toEqual({ due: 0, new: 4, total: 4, next: null });
 
     const learn = drillSession('learn', fixed, () => 1, now).lines;
     expect(learn.map((l) => sans(l.moves))).toEqual(['e4 e5 Be2 Nf3 Nf6 d3']);
