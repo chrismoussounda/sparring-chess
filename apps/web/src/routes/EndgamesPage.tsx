@@ -304,6 +304,9 @@ function Trainer({
     recordFailed,
     moved,
     failed,
+    reached,
+    end,
+    stop,
     retry,
     onMove,
     takeBack,
@@ -326,6 +329,7 @@ function Trainer({
             : drift;
         }
         if (hintMove) return t('endgames.hinted', { move: san(moveSan(fen, hintMove)) });
+        if (reached) return t(`endgames.reached.${task.finish}`);
         return !moved ? goal : t('endgames.yourMove');
       case 'judging':
         return t('endgames.judging');
@@ -340,8 +344,15 @@ function Trainer({
               result: t(`endgames.result.${wrong.result}`),
             }) + (wrong.best ? ` ${t('endgames.best', { move: san(wrong.best) })}` : '')
           : '';
-      case 'done':
-        return failed ? t('endgames.doneAfterWrong') : t(`endgames.done.${task.finish}`);
+      case 'done': {
+        if (!end) return failed ? t('endgames.doneAfterWrong') : t(`endgames.done.${task.finish}`);
+        const outcome = failed
+          ? 'endgames.doneAfterWrong'
+          : end.kept
+            ? `endgames.endResult.${task.goal === 'win' ? 'won' : 'held'}`
+            : `endgames.endResult.${reached ? 'afterGoal' : 'lost'}`;
+        return `${t(`endgames.end.${end.reason}`)} ${t(outcome)}`;
+      }
     }
   })();
 
@@ -418,12 +429,23 @@ function Trainer({
               )}
             </>
           ) : (
-            <BarButton
-              icon={BAR_ICONS.hint}
-              label={t('endgames.bar.hint')}
-              onClick={hint}
-              disabled={phase !== 'player' || !canHint}
-            />
+            <>
+              <BarButton
+                icon={BAR_ICONS.hint}
+                label={t('endgames.bar.hint')}
+                onClick={hint}
+                disabled={phase !== 'player' || !canHint}
+              />
+              {reached && (
+                <BarButton
+                  icon={BAR_ICONS.next}
+                  tone="primary"
+                  label={t('endgames.bar.stop')}
+                  onClick={stop}
+                  disabled={phase !== 'player'}
+                />
+              )}
+            </>
           )}
         </>
       }
@@ -514,6 +536,11 @@ function Trainer({
           onClick={hint}
         >
           {t('endgames.hint')}
+        </button>
+      )}
+      {phase === 'player' && reached && (
+        <button type="button" className={`${primaryButton} max-md:hidden`} onClick={stop}>
+          {t('endgames.stop')}
         </button>
       )}
       {phase === 'error' && (

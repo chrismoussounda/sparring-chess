@@ -1,5 +1,7 @@
 import {
   isPromotionMove,
+  lessonFinished,
+  positionKey,
   sideOf,
   tablebaseOutcome,
   type EndgameAttemptResult,
@@ -15,6 +17,8 @@ import {
   attemptTime,
   clock,
   defenderMove,
+  endKeepsGoal,
+  gameEnd,
   guideFor,
   hintFor,
   judgeMove,
@@ -22,8 +26,8 @@ import {
   newRun,
   playUci,
   retrySlot,
-  taskDone,
   type EndgameTask,
+  type GameEnd,
   type Guide,
 } from './trainer.js';
 
@@ -64,15 +68,17 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
   const [recordFailed, setRecordFailed] = useState(false);
   const [moved, setMoved] = useState(false);
   const [failed, setFailed] = useState(false);
-  const run = useRef(newRun(0));
+  const [reached, setReached] = useState(false);
+  const [end, setEnd] = useState<{ reason: GameEnd; kept: boolean } | null>(null);
+  const run = useRef(newRun(0, task.fen));
   const [retry] = useState(retrySlot);
   const chess = new Chess(fen);
   useMoveSound(fen);
 
   useEffect(() => {
     if (phase === 'wrong') playSound('wrong');
-    if (phase === 'done') playSound(failed ? 'notify' : 'right');
-  }, [phase, failed]);
+    if (phase === 'done') playSound(failed || end?.kept === false ? 'notify' : 'right');
+  }, [phase, failed, end]);
 
   useEffect(() => {
     if (phase === 'player') void probeTablebase(fen).catch(() => undefined);
@@ -95,6 +101,24 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
     );
   };
 
+  /** Counts the position the game reached; true when the game ended there. */
+  const advance = (next: string): boolean => {
+    const current = run.current;
+    current.seen.push(positionKey(next));
+    const ended = gameEnd(next, current.seen);
+    const keeps = !ended || endKeepsGoal(task, ended, next);
+    if (!current.reached && keeps && lessonFinished(task, next, current.playerMoves)) {
+      current.reached = true;
+      setReached(true);
+      save(true, hints);
+    }
+    if (!ended) return false;
+    if (!current.reached) save(keeps, hints);
+    setEnd({ reason: ended, kept: keeps });
+    setPhase('done');
+    return true;
+  };
+
   const reply = (after: string) => {
     const id = run.current.id;
     setPhase('reply');
@@ -112,10 +136,7 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
           }
           setFen(answered);
           setLastMove([best.uci.slice(0, 2), best.uci.slice(2, 4)]);
-          if (taskDone(task, answered, run.current.playerMoves)) {
-            setPhase('done');
-            save(true, hints);
-          } else setPhase('player');
+          if (!advance(answered)) setPhase('player');
         }, wait);
       },
       () => {
@@ -169,10 +190,7 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
           return;
         }
         run.current.playerMoves += 1;
-        if (taskDone(task, after, run.current.playerMoves)) {
-          setPhase('done');
-          save(true, hints);
-        } else reply(after);
+        if (!advance(after)) reply(after);
       },
       () => {
         if (run.current.id !== id) return;
@@ -199,7 +217,9 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
   };
 
   const restart = () => {
-    run.current = newRun(run.current.id + 1);
+    run.current = newRun(run.current.id + 1, task.fen);
+    setReached(false);
+    setEnd(null);
     setFen(task.fen);
     setLastMove(undefined);
     setPhase('player');
@@ -253,6 +273,11 @@ export function useEndgameTrainer(task: EndgameTask, record: EndgameRecord | nul
     recordFailed,
     moved,
     failed,
+    reached,
+    end,
+    stop: () => {
+      if (run.current.reached && phase === 'player') setPhase('done');
+    },
     retry: () => retry.run(),
     onMove,
     takeBack,

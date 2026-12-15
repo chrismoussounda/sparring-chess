@@ -1889,6 +1889,26 @@
       "hold": "Tu as gardé le résultat jusqu’au bout : bravo."
     },
     "doneAfterWrong": "Terminé, après un mauvais coup : cette position reviendra plus tôt.",
+    "reached": {
+      "mate": "Échec et mat : leçon réussie.",
+      "promote": "Promotion : le gain est acquis. Continue jusqu’au mat, ou arrête-toi ici.",
+      "bare-king": "Il ne reste que le roi : le gain est acquis. Continue jusqu’au mat, ou arrête-toi ici.",
+      "hold": "Tu as gardé le résultat : continue jusqu’au bout, ou arrête-toi ici."
+    },
+    "end": {
+      "checkmate": "Échec et mat.",
+      "stalemate": "Pat : partie nulle.",
+      "repetition": "Nulle par triple répétition.",
+      "fifty": "Nulle par la règle des 50 coups.",
+      "material": "Nulle : il ne reste pas assez de matériel pour mater."
+    },
+    "endResult": {
+      "won": "Leçon réussie.",
+      "held": "Tu as tenu la nulle : bravo.",
+      "lost": "Le gain t’a échappé : cette position reviendra plus tôt.",
+      "afterGoal": "Le but était atteint ; la prochaine fois, va jusqu’au mat."
+    },
+    "stop": "Arrêter ici",
     "nextReview": "Prochaine révision : {{date}}.",
     "saveFailed": "Cet essai n’a pas pu être enregistré.",
     "method": "La méthode",
@@ -1906,7 +1926,8 @@
       "hint": "Indice",
       "takeBack": "Reprendre",
       "again": "Rejouer",
-      "next": "Suivante"
+      "next": "Suivante",
+      "stop": "Arrêter"
     },
     "guide": {
       "stalemate": "Attention : après {{move}}, le roi n’a plus aucun coup et n’est pas en échec. C’est le pat, donc seulement la nulle.",

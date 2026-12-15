@@ -2,8 +2,8 @@ import {
   bestTablebaseMove,
   endgameDrift,
   keepsGoal,
-  lessonFinished,
   pieceCount,
+  positionKey,
   tablebaseOutcome,
   type EndgameDrift,
   type EndgameLesson,
@@ -56,8 +56,24 @@ export function guideFor(
   return drift && { drift, best: bestTablebaseMove(position) };
 }
 
-export function taskDone(task: EndgameTask, fen: string, playerMoves: number): boolean {
-  return lessonFinished(task, fen, playerMoves) || new Chess(fen).isGameOver();
+export type GameEnd = 'checkmate' | 'stalemate' | 'repetition' | 'fifty' | 'material';
+
+/** How the game in `fen` ended, if it did; `seen` holds the key of every position so far. */
+export function gameEnd(fen: string, seen: readonly string[]): GameEnd | null {
+  const chess = new Chess(fen);
+  if (chess.isCheckmate()) return 'checkmate';
+  if (chess.isStalemate()) return 'stalemate';
+  if (chess.isInsufficientMaterial()) return 'material';
+  const key = positionKey(fen);
+  if (seen.filter((k) => k === key).length >= 3) return 'repetition';
+  if (chess.isDrawByFiftyMoves()) return 'fifty';
+  return null;
+}
+
+/** Whether the game's end meets the goal: a mate by the player, or for a draw goal any draw. */
+export function endKeepsGoal(task: EndgameTask, end: GameEnd, fen: string): boolean {
+  if (end !== 'checkmate') return task.goal === 'draw';
+  return new Chess(fen).turn() !== new Chess(task.fen).turn();
 }
 
 export function playUci(fen: string, uci: string): string | null {
@@ -156,8 +172,10 @@ export async function defenderMove(
 
 export const clock = () => performance.now();
 
-export const newRun = (id: number) => ({
+export const newRun = (id: number, fen: string) => ({
   id,
+  seen: [positionKey(fen)],
+  reached: false,
   startedAt: clock(),
   playerMoves: 0,
   guides: 0,

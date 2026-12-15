@@ -5,13 +5,14 @@ import {
   DRAW_TRIES,
   defenderMove,
   drawCandidates,
+  endKeepsGoal,
+  gameEnd,
   guideFor,
   hintFor,
   judgeMove,
   ownTask,
   playUci,
   retrySlot,
-  taskDone,
   trickiestDraw,
   moveSan,
   newRun,
@@ -63,14 +64,30 @@ describe('endgame trainer', () => {
     expect(judgeMove(hold, probe, 'a1b1').keeps).toBe(false);
   });
 
-  it('finishes on mate, or on any game end in an own endgame', () => {
-    expect(taskDone(lesson, '3k4/3Q4/3K4/8/8/8/8/8 b - - 0 1', 5)).toBe(true);
-    expect(taskDone(lesson, '8/8/8/4k3/8/8/8/3QK3 w - - 0 1', 5)).toBe(false);
+  it('ends the game on mate, stalemate, bare material, repetition or the 50-move rule', () => {
+    const start = '8/8/8/4k3/8/8/8/3QK3 w - - 0 1';
+    const key = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
+    expect(gameEnd('3k4/3Q4/3K4/8/8/8/8/8 b - - 0 1', [])).toBe('checkmate');
+    expect(gameEnd('k7/2Q5/1K6/8/8/8/8/8 b - - 0 1', [])).toBe('stalemate');
+    expect(gameEnd('8/8/8/4k3/8/8/8/4K3 w - - 0 1', [])).toBe('material');
+    expect(gameEnd(start, [key(start), key(start)])).toBeNull();
+    expect(gameEnd(start, [key(start), key(start), key(start)])).toBe('repetition');
+    expect(gameEnd('8/8/8/4k3/8/8/8/3QK3 w - - 100 80', [])).toBe('fifty');
+    expect(gameEnd(start, [key(start)])).toBeNull();
+  });
+
+  it('counts a game end as the goal only when it is the player who mates, or any draw to hold', () => {
+    const mated = '3k4/3Q4/3K4/8/8/8/8/8 b - - 0 1';
+    expect(endKeepsGoal(lesson, 'checkmate', mated)).toBe(true);
+    expect(endKeepsGoal(lesson, 'repetition', lesson.fen)).toBe(false);
+    const hold = { ...lesson, goal: 'draw' as const };
+    expect(endKeepsGoal(hold, 'repetition', lesson.fen)).toBe(true);
+    expect(endKeepsGoal(hold, 'checkmate', '8/8/8/8/8/3k4/3q4/3K4 w - - 0 1')).toBe(false);
+  });
+
+  it('starts an own endgame with a fresh 50-move count', () => {
     const own = ownTask({ fen: '7k/7P/6P1/6K1/8/8/8/8 w - - 37 61', before: 'win' });
     expect(own).toEqual({ fen: '7k/7P/6P1/6K1/8/8/8/8 w - - 0 1', goal: 'win', finish: 'hold' });
-    expect(taskDone(own, own.fen, 11)).toBe(false);
-    expect(taskDone(own, own.fen, 12)).toBe(true);
-    expect(taskDone(own, '7k/5K1P/6P1/8/8/8/8/8 b - - 0 1', 1)).toBe(true);
   });
 
   it('plays moves and bounds the attempt time', () => {
@@ -201,7 +218,14 @@ describe('moveSan', () => {
 
 describe('newRun', () => {
   it('starts a run with no moves recorded', () => {
-    expect(newRun(3)).toMatchObject({ id: 3, playerMoves: 0, guides: 0, recorded: false });
+    expect(newRun(3, '8/8/8/4k3/8/8/8/3QK3 w - - 0 1')).toMatchObject({
+      id: 3,
+      seen: ['8/8/8/4k3/8/8/8/3QK3 w - -'],
+      reached: false,
+      playerMoves: 0,
+      guides: 0,
+      recorded: false,
+    });
   });
 });
 

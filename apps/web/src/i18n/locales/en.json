@@ -1885,6 +1885,26 @@
       "hold": "You kept the result to the end: well done."
     },
     "doneAfterWrong": "Finished, after one wrong move: this one comes back sooner.",
+    "reached": {
+      "mate": "Checkmate: lesson done.",
+      "promote": "Promoted: the win is in hand. Play on to mate, or stop here.",
+      "bare-king": "Only the king is left: the win is in hand. Play on to mate, or stop here.",
+      "hold": "You kept the result: play on to the end, or stop here."
+    },
+    "end": {
+      "checkmate": "Checkmate.",
+      "stalemate": "Stalemate: a draw.",
+      "repetition": "Draw by threefold repetition.",
+      "fifty": "Draw by the 50-move rule.",
+      "material": "Draw: not enough material left to mate."
+    },
+    "endResult": {
+      "won": "Lesson done.",
+      "held": "You held the draw: well done.",
+      "lost": "The win slipped away: this one comes back sooner.",
+      "afterGoal": "The goal was reached; next time, take it all the way to mate."
+    },
+    "stop": "Stop here",
     "nextReview": "Next review: {{date}}.",
     "saveFailed": "This attempt could not be saved.",
     "method": "The method",
@@ -1902,7 +1922,8 @@
       "hint": "Hint",
       "takeBack": "Undo",
       "again": "Again",
-      "next": "Next"
+      "next": "Next",
+      "stop": "Stop"
     },
     "guide": {
       "stalemate": "Careful: after {{move}} the king has no move and is not in check. That is stalemate, only a draw.",
