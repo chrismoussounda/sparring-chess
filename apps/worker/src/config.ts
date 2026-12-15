@@ -9,7 +9,7 @@ const configSchema = z.object({
   STOCKFISH_PATH: z.string().default('../../.engines/stockfish'),
   SYZYGY_PATH: z.string().default('../../.engines/syzygy'),
   ENGINE_POOL_BATCH: z.coerce.number().int().positive().default(2),
-  ANALYSIS_DEPTH: z.coerce.number().int().min(8).max(30).default(18),
+  ANALYSIS_DEPTH: z.coerce.number().int().min(8).max(30).default(14),
   MAIA3_URL: z.string().url().optional(),
   PUZZLES_URL: z.string().url().optional(),
   /** Loads only this many Lichess puzzles: a small sample for development machines. */
