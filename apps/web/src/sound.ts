@@ -1,5 +1,5 @@
 import type { GameResult, RepertoireColor } from '@sparring/shared';
-import { audioContext } from './audio.js';
+import { afterFirstTap, audioContext, beforeFirstTap } from './audio.js';
 import { getPrefs } from './prefs.js';
 
 /** Enigmahack's sets from Lichess, the only ones there under a free licence (AGPLv3+). */
@@ -80,6 +80,7 @@ function buffer(context: AudioContext, src: string) {
 const STALE_MS = 600;
 
 function playFile(set: SoundSet, name: keyof typeof FILES, volume: number, delay = 0) {
+  if (beforeFirstTap()) return;
   const src = url(set, FILES[name]);
   const context = audioContext();
   if (!context) {
@@ -115,6 +116,7 @@ const FIRST = new Set<string>([FILES.move, FILES.capture]);
  * Only the move sounds load at once: the rest would compete with the page's code on a slow line.
  */
 export function preloadSounds() {
+  if (beforeFirstTap()) return afterFirstTap(preloadSounds);
   const prefs = getPrefs();
   const context = audioContext();
   if (!context || !prefs.sound) return;
@@ -136,12 +138,12 @@ export function playSound(name: SoundName, vibrate = true) {
     prefs.haptics &&
     pattern !== null &&
     typeof navigator !== 'undefined' &&
-    navigator.vibrate
+    navigator.vibrate &&
+    !beforeFirstTap()
   )
     navigator.vibrate(pattern);
   if (!prefs.sound || prefs.soundVolume <= 0) return;
   const set = soundSet(prefs.soundSet);
-  // Browsers refuse playback before the first user gesture; a missed sound is fine.
   if (name === 'castle') {
     playFile(set, 'move', prefs.soundVolume);
     playFile(set, 'move', prefs.soundVolume, 0.09);

@@ -54,6 +54,7 @@ describe('soundSet', () => {
 describe('playSound', () => {
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'vibrate');
+    Reflect.deleteProperty(navigator, 'userActivation');
   });
 
   it('vibrates with the sound unless asked not to', () => {
@@ -63,5 +64,19 @@ describe('playSound', () => {
     playSound('move', false);
     playSound('notify');
     expect(vibrate.mock.calls).toEqual([[25]]);
+  });
+
+  it('waits for the first tap before vibrating', () => {
+    const vibrate = vi.fn(() => true);
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vibrate });
+    const userActivation = { hasBeenActive: false };
+    Object.defineProperty(navigator, 'userActivation', {
+      configurable: true,
+      value: userActivation,
+    });
+    playSound('capture');
+    userActivation.hasBeenActive = true;
+    playSound('capture');
+    expect(vibrate).toHaveBeenCalledTimes(1);
   });
 });
