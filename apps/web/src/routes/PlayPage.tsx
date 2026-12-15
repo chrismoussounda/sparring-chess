@@ -80,6 +80,7 @@ import { setPrefs, usePrefs } from '../prefs.js';
 import { playSound } from '../sound.js';
 import { Suggestions } from '../components/Suggestions.js';
 import { BoardScreen } from '../components/BoardLayout.js';
+import { useHoldBoardScreen } from '../components/boardMode.js';
 import { ThinkingRoutine } from '../components/ThinkingRoutine.js';
 import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
 import { useDevice } from '../players/device.js';
@@ -197,6 +198,7 @@ export function PlayPage() {
   const notice =
     (!state.local && state.connection !== 'open') || state.drawPending || state.drawDeclined;
   const inGame = !!game && !over;
+  useHoldBoardScreen(!!game);
   useEffect(() => {
     if (!inGame) return;
     document.documentElement.dataset.inGame = '';
@@ -556,7 +558,7 @@ export function PlayPage() {
   );
   return (
     <main
-      className={`flex flex-col gap-2 px-4 pt-3 md:h-dvh md:overflow-hidden md:px-8 md:py-4 ${
+      className={`flex flex-col gap-2 px-4 pt-3 md:h-[calc(100dvh-var(--guide-h,0px))] md:overflow-hidden md:px-8 md:py-4 ${
         over
           ? ''
           : 'max-md:h-[calc(100dvh-var(--nav-h)-var(--guide-h,0px))] max-md:overflow-hidden max-md:pb-[env(safe-area-inset-bottom)]'

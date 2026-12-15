@@ -14,13 +14,14 @@ const REFRESH_MS = 10_000;
 const HEIGHT_VAR = '--guide-h';
 
 /** Walks the player through the day's plan, step after step, on whatever page they are. */
-export function TrainingGuide({ rail }: { rail: boolean }) {
+/** `bar` lays it out as a strip under a board screen instead of inside the navigation. */
+export function TrainingGuide({ bar = false }: { bar?: boolean }) {
   const device = useDevice();
   const day = useTrainingSession((s) => s.day);
-  return device && day !== null ? <Guide rail={rail} /> : null;
+  return device && day !== null ? <Guide bar={bar} /> : null;
 }
 
-function Guide({ rail }: { rail: boolean }) {
+function Guide({ bar }: { bar: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -83,28 +84,23 @@ function Guide({ rail }: { rail: boolean }) {
   return (
     <section
       aria-label={t('trainingGuide.title')}
-      className={`order-first col-span-5 flex h-14 items-center gap-2 border-b border-line px-2 md:order-none md:mt-4 md:mb-20 md:h-auto md:flex-col md:items-stretch md:gap-2.5 md:rounded-2xl md:border md:border-accent md:bg-surface md:p-3.5 ${rail ? 'md:max-xl:w-full md:max-xl:p-1.5' : ''}`}
+      className={
+        bar
+          ? 'flex h-14 items-center gap-2 border-t border-line px-2 md:gap-4 md:px-8'
+          : 'order-first col-span-5 flex h-14 items-center gap-2 border-b border-line px-2 md:order-none md:mt-4 md:mb-20 md:h-auto md:flex-col md:items-stretch md:gap-2.5 md:rounded-2xl md:border md:border-accent md:bg-surface md:p-3.5'
+      }
     >
       <div
         aria-live="polite"
-        className={`flex min-w-0 flex-1 flex-col md:flex-none md:gap-1 ${rail ? 'md:max-xl:items-center' : ''}`}
+        className={`flex min-w-0 flex-1 flex-col ${bar ? '' : 'md:flex-none md:gap-1'}`}
       >
         <p className="text-[11px] font-semibold text-accent md:text-xs">
-          <span className={rail ? 'md:max-xl:sr-only' : undefined}>
-            {finished
-              ? t('trainingGuide.title')
-              : t('trainingGuide.step', { step: position, total: plan.items.length })}
-            {step && left && stepTarget(step) > 1 && ` · ${step.progress}/${stepTarget(step)}`}
-          </span>
-          {rail && (
-            <span aria-hidden className="hidden md:max-xl:inline">
-              {position}/{plan.items.length}
-            </span>
-          )}
+          {finished
+            ? t('trainingGuide.title')
+            : t('trainingGuide.step', { step: position, total: plan.items.length })}
+          {step && left && stepTarget(step) > 1 && ` · ${step.progress}/${stepTarget(step)}`}
         </p>
-        <p
-          className={`truncate text-sm font-semibold md:whitespace-normal ${rail ? 'md:max-xl:sr-only' : ''}`}
-        >
+        <p className={`truncate text-sm font-semibold ${bar ? '' : 'md:whitespace-normal'}`}>
           {finished ? (
             t('trainingGuide.finished')
           ) : left ? (
@@ -115,14 +111,14 @@ function Guide({ rail }: { rail: boolean }) {
         </p>
         {left && (
           <p
-            className={`hidden text-xs text-muted [@media(max-height:720px)]:hidden! ${rail ? 'xl:block' : 'md:block'}`}
+            className={`hidden text-xs text-muted [@media(max-height:720px)]:hidden! ${bar ? '' : 'md:block'}`}
           >
             {t(`plan.why.${whyOf(left)}`)}
           </p>
         )}
         {!left && upcoming && (
           <p
-            className={`hidden text-xs text-muted [@media(max-height:720px)]:hidden! ${rail ? 'xl:block' : 'md:block'}`}
+            className={`hidden text-xs text-muted [@media(max-height:720px)]:hidden! ${bar ? '' : 'md:block'}`}
           >
             {t('trainingGuide.upNext')} <StepText item={upcoming} />
           </p>
@@ -142,9 +138,7 @@ function Guide({ rail }: { rail: boolean }) {
         </Link>
       ) : null}
       {!finished && (
-        <div
-          className={`flex shrink-0 gap-3 md:justify-between ${rail ? 'md:max-xl:flex-col md:max-xl:items-center md:max-xl:gap-1' : ''}`}
-        >
+        <div className={`flex shrink-0 gap-3 ${bar ? '' : 'md:justify-between'}`}>
           {left && (
             <button type="button" className={quiet} onClick={skipStep}>
               {t('trainingGuide.skip')}

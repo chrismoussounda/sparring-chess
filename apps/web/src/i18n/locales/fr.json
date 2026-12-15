@@ -2242,6 +2242,7 @@
   },
   "nav": {
     "label": "Principale",
+    "menu": "Menu",
     "home": "Accueil",
     "play": "Jouer",
     "train": "S’entraîner",
