@@ -55,7 +55,7 @@ export function MoveButton({ move, label, active = false, onPlay, describedBy }:
         hidePreview(id);
         onPlay();
       }}
-      className="-mx-0.5 whitespace-nowrap rounded px-0.5 underline decoration-dotted underline-offset-2 hover:bg-soft aria-[current=step]:bg-accent aria-[current=step]:text-accent-ink aria-[current=step]:no-underline"
+      className="whitespace-nowrap rounded-md bg-soft px-1 font-semibold text-accent hover:bg-accent/20 focus-visible:bg-accent/20 aria-[current=step]:bg-accent aria-[current=step]:text-accent-ink"
     >
       {label}
     </button>

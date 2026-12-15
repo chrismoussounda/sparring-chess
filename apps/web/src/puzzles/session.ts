@@ -7,12 +7,20 @@ export interface PuzzleState {
   outcome: 'playing' | 'checking' | 'solved' | 'failed';
   lastMove?: readonly [string, string];
   wrong?: string;
-  /** The engine's move, and where it was due, when another move that keeps the result solved the puzzle. */
-  preferred?: { uci: string; fen: string };
+  /** The engine's move, where it was due and the player's move, when another move that keeps the result solved the puzzle. */
+  preferred?: Preferred;
   /** The position before a move the stored lines could not judge, to go back to if it fails. */
   before?: { fen: string; lastMove?: readonly [string, string]; uci: string };
   /** A move taken back because the engine could not check it. */
   unchecked?: string;
+}
+
+export interface Preferred {
+  uci: string;
+  fen: string;
+  played: string;
+  /** Win chances in percent after each move, when known. */
+  wins?: { engine: number; played: number };
 }
 
 export interface PuzzleLines {
@@ -70,17 +78,25 @@ export function playerMove(current: PuzzleState, puzzle: PuzzleLines, uci: strin
       outcome: index >= puzzle.line.length || moved.mate ? 'solved' : 'playing',
     };
   }
-  const verdict = judgeMove(stepOf(puzzle, state.index), uci, new Chess(state.fen).moves().length);
+  const step = stepOf(puzzle, state.index);
+  const verdict = judgeMove(step, uci, new Chess(state.fen).moves().length);
   if (verdict === 'good' || verdict === 'best') {
+    const engine = step.find((m) => m.uci === expected) ?? step[0];
+    const mine = step.find((m) => m.uci === uci);
     return {
       ...state,
       fen: moved.fen,
       lastMove: moved.lastMove,
       outcome: 'solved',
-      preferred: { uci: expected, fen: state.fen },
+      preferred: {
+        uci: expected,
+        fen: state.fen,
+        played: uci,
+        ...(engine && mine && { wins: { engine: engine.win, played: mine.win } }),
+      },
     };
   }
-  if (verdict === 'unknown' && stepOf(puzzle, state.index).length > 0) {
+  if (verdict === 'unknown' && step.length > 0) {
     return {
       ...state,
       fen: moved.fen,
@@ -102,7 +118,12 @@ export function checkedMove(
   const { before } = state;
   if (state.outcome !== 'checking' || !before) return state;
   if (keepsResult(best, played)) {
-    const preferred = { uci: puzzle.line[state.index]!, fen: before.fen };
+    const preferred = {
+      uci: puzzle.line[state.index]!,
+      fen: before.fen,
+      played: before.uci,
+      wins: { engine: best, played },
+    };
     return { ...state, outcome: 'solved', preferred, before: undefined };
   }
   return {

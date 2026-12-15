@@ -54,5 +54,6 @@ describe('goCommand', () => {
     expect(goCommand({ depth: 12 })).toBe('go depth 12');
     expect(goCommand({ movetimeMs: 300 })).toBe('go movetime 300');
     expect(goCommand({ nodes: 1 })).toBe('go nodes 1');
+    expect(goCommand({ depth: 12 }, ['e2e4', 'd2d4'])).toBe('go depth 12 searchmoves e2e4 d2d4');
   });
 });

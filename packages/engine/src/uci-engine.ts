@@ -101,7 +101,10 @@ export class UciEngine {
     clearTimeout(timer);
   }
 
-  private async search(fen: string, { limit, multiPv = 1 }: SearchOptions): Promise<Analysis> {
+  private async search(
+    fen: string,
+    { limit, multiPv = 1, searchMoves }: SearchOptions,
+  ): Promise<Analysis> {
     const lines = new Map<number, AnalysisLine>();
     let bestMove: string | null = null;
     const collect = (line: string) => {
@@ -115,7 +118,7 @@ export class UciEngine {
     try {
       this.send(`setoption name MultiPV value ${multiPv}`);
       this.send(`position fen ${fen}`);
-      this.send(goCommand(limit));
+      this.send(goCommand(limit, searchMoves));
       await this.waitFor((l) => parseBestMove(l) !== undefined);
     } finally {
       this.listeners.delete(collect);

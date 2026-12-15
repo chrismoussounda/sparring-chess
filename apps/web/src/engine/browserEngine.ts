@@ -134,6 +134,6 @@ export class BrowserEngine {
     }
     this.worker.postMessage(`setoption name MultiPV value ${multiPv}`);
     this.worker.postMessage(`position fen ${search.fen}`);
-    this.worker.postMessage(goCommand(search.options.limit));
+    this.worker.postMessage(goCommand(search.options.limit, search.options.searchMoves));
   }
 }

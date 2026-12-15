@@ -57,7 +57,7 @@ describe('puzzle session', () => {
     };
     expect(playerMove(startPuzzle(FORK), puzzle, 'e1d1')).toMatchObject({
       outcome: 'solved',
-      preferred: { uci: 'f2d3', fen: FORK },
+      preferred: { uci: 'f2d3', fen: FORK, played: 'e1d1', wins: { engine: 60, played: 58 } },
       lastMove: ['e1', 'd1'],
     });
     expect(playerMove(startPuzzle(FORK), puzzle, 'e1f1')).toMatchObject({
@@ -84,7 +84,7 @@ describe('puzzle session', () => {
     expect(playerTurn(checking)).toBe(false);
     expect(checkedMove(checking, puzzle, 40, 36)).toMatchObject({
       outcome: 'solved',
-      preferred: { uci: 'f2d3', fen: FORK },
+      preferred: { uci: 'f2d3', fen: FORK, played: 'f2h3', wins: { engine: 40, played: 36 } },
       fen: checking.fen,
     });
     expect(checkedMove(checking, puzzle, 40, 30)).toMatchObject({

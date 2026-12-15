@@ -17,4 +17,6 @@ export type SearchLimit = { depth: number } | { movetimeMs: number } | { nodes: 
 export interface SearchOptions {
   limit: SearchLimit;
   multiPv?: number;
+  /** Only these moves (UCI) are searched at the root. */
+  searchMoves?: readonly string[];
 }

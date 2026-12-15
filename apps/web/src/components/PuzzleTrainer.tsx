@@ -57,6 +57,7 @@ import { OpenOnBoard } from './OpenOnBoard.js';
 import { arrow } from './board/shapes.js';
 import { CoachText } from './CoachText.js';
 import { QuotedParts } from './QuotedParts.js';
+import { PreferredMove } from './PreferredMove.js';
 import { mediumDate } from '../i18n/dates.js';
 
 const REPLY_MS = 500;
@@ -121,10 +122,14 @@ export function PuzzleTrainer({
     show,
     close,
   } = useWalk(side);
-  const [engineMove, setEngineMove] = useState(false);
+  const [compare, setCompare] = useState(false);
   const [thinking, setThinking] = useState(false);
-  const shownPreferred = !walk && engineMove ? state.preferred : undefined;
-  const boardFen = walk ? (walkStep?.fen ?? walk.base) : (shownPreferred?.fen ?? state.fen);
+  const { preferred } = state;
+  const compared = useAnalysis(
+    compare && preferred ? preferred.fen : null,
+    preferred && [preferred.uci, preferred.played],
+  );
+  const boardFen = walk ? (walkStep?.fen ?? walk.base) : state.fen;
   const chess = useMemo(() => new Chess(boardFen), [boardFen]);
   const attempt = useMutation({
     mutationFn: ({ success, hints }: { success: boolean; hints: number }) =>
@@ -190,7 +195,7 @@ export function PuzzleTrainer({
     setHint({ index: 0, level: 0, used: 0 });
     setTries((n) => n + 1);
     close();
-    setEngineMove(false);
+    setCompare(false);
   };
   // A one-move solution that does none of the named ideas still has the game's explanation.
   const solutionExplained =
@@ -220,9 +225,8 @@ export function PuzzleTrainer({
   const spoken =
     state.outcome === 'solved'
       ? sentences([
-          t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved'),
-          state.preferred &&
-            t('puzzles.preferred', { move: san(sanOf(state.preferred.fen, state.preferred.uci)) }),
+          t(preferred ? 'puzzles.goodToo' : 'puzzles.solved'),
+          preferred && t('puzzles.preferred', { move: san(sanOf(preferred.fen, preferred.uci)) }),
           ideasText,
         ])
       : state.outcome === 'failed'
@@ -293,9 +297,9 @@ export function PuzzleTrainer({
           turn={chess.turn() === 'w' ? 'white' : 'black'}
           movable={!walk && playerTurn(state) ? color : undefined}
           dests={legalDests(chess)}
-          lastMove={walk ? walkStep?.lastMove : shownPreferred ? undefined : state.lastMove}
+          lastMove={walk ? walkStep?.lastMove : state.lastMove}
           check={chess.inCheck()}
-          shapes={walk ? [] : shownPreferred ? [arrow(shownPreferred.uci, 'green')] : shapes}
+          shapes={walk ? [] : shapes}
           onMove={onMove}
           voiceCommands={{ hint: canHint ? askHint : undefined }}
         />
@@ -351,27 +355,13 @@ export function PuzzleTrainer({
             <p className="text-lg font-semibold tracking-tight text-accent md:text-xl">
               {t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved')}
             </p>
-            {state.preferred && (
-              <>
-                <p className="text-sm">
-                  <CoachText
-                    text={t('puzzles.preferred', {
-                      move: san(sanOf(state.preferred.fen, state.preferred.uci)),
-                    })}
-                    fens={[state.preferred.fen]}
-                  />
-                </p>
-                {!walk && (
-                  <button
-                    type="button"
-                    aria-pressed={engineMove}
-                    className={`${button} self-start`}
-                    onClick={() => setEngineMove((on) => !on)}
-                  >
-                    {t(engineMove ? 'puzzles.hideEngineMove' : 'puzzles.showEngineMove')}
-                  </button>
-                )}
-              </>
+            {preferred && !walk && (
+              <PreferredMove
+                preferred={preferred}
+                lines={compared?.lines ?? null}
+                open={compare}
+                onToggle={() => setCompare((on) => !on)}
+              />
             )}
           </>
         ) : (
