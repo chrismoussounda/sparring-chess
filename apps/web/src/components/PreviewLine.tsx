@@ -14,7 +14,7 @@ export function PreviewLine({ fen, sans }: { fen: string; sans: readonly string[
   return moves.map((move, i) => (
     <Fragment key={i}>
       {i > 0 && ' '}
-      <MoveButton move={move} label={labels[i]!} />
+      <MoveButton move={move} label={labels[i]!} plain />
     </Fragment>
   ));
 }

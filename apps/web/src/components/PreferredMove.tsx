@@ -9,6 +9,8 @@ import { CoachText } from './CoachText.js';
 import { PreviewLine } from './PreviewLine.js';
 import { button } from './ui.js';
 
+const LINE_PLIES = 8;
+
 /** A solve with another move than the engine's: both moves compared, their lines on demand. */
 export function PreferredMove({
   preferred,
@@ -72,7 +74,9 @@ export function PreferredMove({
                     fen={preferred.fen}
                     sans={
                       line
-                        ? replay(preferred.fen, line.pv).moves.map((m) => m.san)
+                        ? replay(preferred.fen, line.pv.slice(0, LINE_PLIES)).moves.map(
+                            (m) => m.san,
+                          )
                         : [sanOf(preferred.fen, uci)]
                     }
                   />
