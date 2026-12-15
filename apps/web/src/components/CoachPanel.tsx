@@ -95,6 +95,15 @@ export function CoachPanel({
   const opened = live && open;
   const folded = live && !open ? 'max-md:hidden' : '';
 
+  if (level === 'off' && moveComments.length === 0 && answers.length === 0) {
+    return reason || children ? (
+      <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 text-sm">
+        {reason}
+        {children}
+      </section>
+    ) : null;
+  }
+
   return (
     <>
       {opened && (
