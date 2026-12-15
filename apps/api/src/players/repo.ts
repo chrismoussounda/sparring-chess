@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { PlayerRepo, PlayerRow, PlayerSummary } from '@sparring/db';
-import type { PlayerView } from '@sparring/shared';
+import { analysisPace, type PlayerView } from '@sparring/shared';
 
 export const newToken = () => randomBytes(32).toString('base64url');
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -18,7 +18,19 @@ export function toView(row: PlayerRow, summary: PlayerSummary, canEdit: boolean)
     coachSupport: row.coachSupport,
     levelUp: canEdit && row.levelUp,
     canEdit,
-    ...summary,
+    imports: summary.imports,
+    games: {
+      total: summary.games.total,
+      analysed: summary.games.analysed,
+      pending: summary.games.pending,
+      failed: summary.games.failed,
+      secondsPerGame: summary.games.pending
+        ? analysisPace(
+            summary.games.finishedAt.map((at) => at.getTime()),
+            Date.now(),
+          )
+        : null,
+    },
   };
 }
 
@@ -134,7 +146,10 @@ export function memoryPlayerRepo(): PlayerRepo & {
         if (owner === playerId && hash !== keep) tokens.delete(hash);
     },
     async summary() {
-      return { imports: [], games: { total: 0, analysed: 0, pending: 0, failed: 0 } };
+      return {
+        imports: [],
+        games: { total: 0, analysed: 0, pending: 0, failed: 0, finishedAt: [] },
+      };
     },
   };
 }

@@ -29,7 +29,13 @@ export interface PlayerView {
   lastSyncAt: string | null;
   canEdit: boolean;
   imports: ImportView[];
-  games: { total: number; analysed: number; pending: number; failed: number };
+  games: {
+    total: number;
+    analysed: number;
+    pending: number;
+    failed: number;
+    secondsPerGame: number | null;
+  };
 }
 
 export interface CreatePlayerResponse {
@@ -76,4 +82,23 @@ export function handleFromName(
   for (let i = 0; i < suffixLength; i++)
     suffix += HANDLE_SUFFIX[Math.floor(random() * HANDLE_SUFFIX.length)];
   return `${slug.length >= 2 ? slug : `player${slug}`}.${suffix}`;
+}
+
+const PACE_SAMPLE = 11;
+
+/**
+ * Seconds the worker takes per game, from when the latest games finished (newest first): the median
+ * gap, so one idle stretch between imports does not count. Null with too few games, or when the
+ * worker has not finished one for long enough that the pace no longer says when the rest will be done.
+ */
+export function analysisPace(finishedAt: number[], now: number): number | null {
+  if (finishedAt.length < 3) return null;
+  const gaps = finishedAt
+    .slice(0, PACE_SAMPLE)
+    .slice(1)
+    .map((at, i) => finishedAt[i]! - at)
+    .sort((a, b) => a - b);
+  const median = gaps[Math.floor(gaps.length / 2)]!;
+  if (now - finishedAt[0]! > Math.max(5 * 60_000, 10 * median)) return null;
+  return Math.max(1, Math.round(median / 1000));
 }
