@@ -1966,6 +1966,7 @@
       "notHere": "Tu ne peux pas faire ça ici pour l’instant.",
       "blocked": "Le micro est bloqué. Autorise-le dans les réglages du site de ton navigateur.",
       "offline": "La reconnaissance en ligne a besoin d’une connexion.",
+      "serviceDown": "Le service de reconnaissance en ligne de ton navigateur n’a pas répondu. Réessaie, ou fais la reconnaissance sur cet appareil.",
       "failed": "La reconnaissance vocale n’a pas marché. Réessaie.",
       "setupTitle": "Dicte tes coups",
       "localText": "Ton navigateur peut reconnaître le {{language}} sur cet appareil : ce que tu dis y reste. Il faut d’abord le télécharger, une seule fois.",

@@ -174,6 +174,22 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
     activeVoiceBoard()?.onMove(move.from, move.to, move.promotion);
   };
 
+  const failed = (error: string, session: Session) => {
+    playTone('missed');
+    // Online, a 'network' error means the browser's speech service did not answer (Edge often
+    // fails so): offer recognition on this device instead of saying the connection is gone.
+    if (error !== 'network' || session.local || !navigator.onLine) {
+      setMessage(t(ERRORS[error] ?? 'voice.mic.failed'));
+      return;
+    }
+    setMessage(t('voice.mic.serviceDown'));
+    void deviceStatus().then((status) => {
+      if (status !== 'unavailable') {
+        setSetup({ download: true, auto: session.auto, question: session.question });
+      }
+    });
+  };
+
   const understand = (heard: Heard, session: Session) => {
     const current = activeVoiceBoard();
     if (heard.kind === 'silence') {
@@ -182,8 +198,7 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
       return;
     }
     if (heard.kind === 'error') {
-      playTone('missed');
-      setMessage(t(ERRORS[heard.error] ?? 'voice.mic.failed'));
+      failed(heard.error, session);
       return;
     }
     if (!current) return;
@@ -226,12 +241,10 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
     }
   };
 
-  const heardQuestion = (heard: Heard, ask: Ask) => {
+  const heardQuestion = (heard: Heard, ask: Ask, session: Session) => {
     const question = heard.kind === 'heard' ? voiceQuestion(heard.alternatives[0] ?? '', lang) : '';
-    if (heard.kind === 'error') {
-      playTone('missed');
-      setMessage(t(ERRORS[heard.error] ?? 'voice.mic.failed'));
-    } else if (!question) {
+    if (heard.kind === 'error') failed(heard.error, session);
+    else if (!question) {
       playTone('missed');
       setMessage(t('voice.mic.noQuestion'));
     } else {
@@ -272,7 +285,7 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
     void session.result.then((heard) => {
       setListening((now) => (now === session ? null : now));
       if (dropped.current.has(session)) return;
-      if (question) heardQuestion(heard, question);
+      if (question) heardQuestion(heard, question, session);
       else if (auto) heardHandsFree(heard, session);
       else understand(heard, session);
     });
