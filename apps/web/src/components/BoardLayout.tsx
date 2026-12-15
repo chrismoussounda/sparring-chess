@@ -13,6 +13,8 @@ interface PanesProps {
   barLabel: string;
   /** Phones: the panel takes its content's height, up to just over half the pane, and the board yields. */
   fit?: boolean;
+  /** False on a screen whose board never takes moves, so the phone bar can stay hidden. */
+  mic?: boolean;
   children: ReactNode;
 }
 
@@ -31,7 +33,16 @@ export function BoardScreen({ title, children }: { title: string; children: Reac
  * On phones the board stays in view, the panel scrolls beneath it and the actions sit in a bar
  * holding the microphone; on desktop the panel sits beside the board.
  */
-export function BoardPanes({ board, under, strip, bar, barLabel, fit, children }: PanesProps) {
+export function BoardPanes({
+  board,
+  under,
+  strip,
+  bar,
+  barLabel,
+  fit,
+  mic = true,
+  children,
+}: PanesProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-6 tall:flex-col tall:gap-3">
       <div className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),max(55%,100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal] tall:mx-auto tall:w-[min(100%,max(calc(100dvh-30rem),55dvh))]">
@@ -46,7 +57,7 @@ export function BoardPanes({ board, under, strip, bar, barLabel, fit, children }
       >
         {children}
       </aside>
-      <ActionBar label={barLabel} mic>
+      <ActionBar label={barLabel} mic={mic}>
         {bar}
       </ActionBar>
     </div>

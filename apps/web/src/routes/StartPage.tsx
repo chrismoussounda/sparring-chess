@@ -107,6 +107,7 @@ function Intro({
     <BoardLayout
       title={t('placement.title')}
       fit
+      mic={false}
       barLabel={t('placement.title')}
       board={
         <Board
