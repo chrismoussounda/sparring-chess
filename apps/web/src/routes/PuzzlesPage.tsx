@@ -12,7 +12,7 @@ import { Select } from '../components/controls/Select.js';
 import { BoardScreen } from '../components/BoardLayout.js';
 import { EmptyState, NeedsPlayer } from '../components/EmptyState.js';
 import { LoadError } from '../components/LoadError.js';
-import { BoardSkeleton } from '../components/Skeleton.js';
+import { BoardSkeleton } from '../components/BoardSkeleton.js';
 import { button } from '../components/ui.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SessionPanel, SessionSummary } from '../components/PuzzleSession.js';
@@ -101,6 +101,12 @@ export function PuzzlesPage() {
         />
       </BoardScreen>
     );
+  if (!summary && device && puzzle.isPending)
+    return (
+      <BoardScreen title={t('puzzles.title')}>
+        <BoardSkeleton label={t('player.loading')} fit panel={training} />
+      </BoardScreen>
+    );
   return (
     <main className="flex grow flex-col gap-3 px-4 py-3 md:px-8 md:py-4">
       <PageHeader title={t('puzzles.title')} />
@@ -120,8 +126,6 @@ export function PuzzlesPage() {
           {device && training}
           {!device || unauthorized ? (
             <NeedsPlayer text={t('needsPlayer.puzzles')} />
-          ) : puzzle.isPending ? (
-            <BoardSkeleton label={t('player.loading')} />
           ) : puzzle.isError ? (
             <LoadError text={t('puzzles.loadFailed')} onRetry={puzzle.refetch} />
           ) : (

@@ -20,7 +20,7 @@ import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
 import { BoardLayout } from '../components/BoardLayout.js';
 import { PromotionDialog } from '../components/board/PromotionDialog.js';
-import { Skeleton } from '../components/Skeleton.js';
+import { Bone, Skeleton, SkeletonCard } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { LoadError } from '../components/LoadError.js';
 import { StatusChip } from '../components/StatusChip.js';
@@ -87,6 +87,8 @@ function EndgameList({
   const { t } = useTranslation();
   const next = view && nextEndgame(view);
   const hasOwn = !!view && view.own.length > 0;
+  const loading = signedIn && !view && !failed;
+  const side = hasOwn || loading;
   const states = new Map(view?.lessons.map((l) => [l.id, l]));
   return (
     <main className="flex flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
@@ -103,18 +105,22 @@ function EndgameList({
             {t('endgames.trainNext')}
           </Link>
         )}
+        {loading && <Bone className="h-10 shrink-0 rounded-xl md:w-40" />}
       </div>
       {failed && <LoadError text={t('endgames.failed')} onRetry={retry} />}
-      {signedIn && !view && !failed && <Skeleton label={t('endgames.loading')} />}
       <div
-        className={`flex flex-col gap-5 ${hasOwn ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6' : ''}`}
+        className={`flex flex-col gap-5 ${side ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6' : ''}`}
       >
-        {hasOwn && (
+        {side && (
           <div className="lg:order-2">
-            <OwnList own={view.own} />
+            {hasOwn ? (
+              <OwnList own={view.own} />
+            ) : (
+              <SkeletonCard label={t('endgames.loading')} title={t('endgames.own')} rows={5} />
+            )}
           </div>
         )}
-        <div className={`grid gap-4 md:grid-cols-2 lg:order-1 ${hasOwn ? '' : 'xl:grid-cols-3'}`}>
+        <div className={`grid gap-4 md:grid-cols-2 lg:order-1 ${side ? '' : 'xl:grid-cols-3'}`}>
           {ENDGAME_CHAPTERS.map((chapter) => (
             <section key={chapter} className={card}>
               <h2 className={heading}>{t(`endgames.chapters.${chapter}`)}</h2>

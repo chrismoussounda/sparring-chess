@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../components/Logo.js';
 import { useAccount } from '../account/useAccount.js';
-import { Bone, SkeletonCard } from '../components/Skeleton.js';
+import { Bone } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { LoadError } from '../components/LoadError.js';
 import { NewPlayerForm } from '../components/NewPlayerForm.js';
@@ -21,7 +21,7 @@ import { WeaknessCard } from '../players/WeaknessCard.js';
 import { ReadyCard } from '../progress/ReadyCard.js';
 import { TrendCard } from '../progress/TrendCard.js';
 import { GoalsCard } from '../training/GoalsCard.js';
-import { PlanCard } from '../training/PlanCard.js';
+import { PlanCard, PlanCardSkeleton } from '../training/PlanCard.js';
 import { StreakCard } from '../training/StreakCard.js';
 import { forgetPlan, usePlan } from '../training/usePlan.js';
 import { useConfirm } from '../account/useConfirm.js';
@@ -161,7 +161,7 @@ function Dashboard({ username }: { username: string }) {
           ) : (
             <>
               <Bone className="h-20 w-full rounded-2xl" />
-              <SkeletonCard label={t('plan.loading')} title={t('plan.title')} rows={4} />
+              <PlanCardSkeleton />
             </>
           )}
         </div>
@@ -234,17 +234,18 @@ function Dashboard({ username }: { username: string }) {
 function SyncLine({ username }: { username: string }) {
   const { t, i18n } = useTranslation();
   const { checking, lastSyncAt } = useAutoSync(username);
-  if (!checking && !lastSyncAt) return null;
   return (
-    <p aria-live="polite" className="text-xs text-muted">
-      {checking
-        ? t('home.sync.checking')
-        : t('home.sync.checked', {
-            when: new Date(lastSyncAt!).toLocaleString(i18n.language, {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            }),
-          })}
+    <p aria-live="polite" className="min-h-4 text-xs text-muted">
+      {!checking && !lastSyncAt
+        ? null
+        : checking
+          ? t('home.sync.checking')
+          : t('home.sync.checked', {
+              when: new Date(lastSyncAt!).toLocaleString(i18n.language, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }),
+            })}
     </p>
   );
 }

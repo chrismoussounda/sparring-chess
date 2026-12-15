@@ -15,9 +15,9 @@ import { useTranslation } from 'react-i18next';
 import { BarButton } from '../components/ActionBar.js';
 import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
-import { BoardLayout } from '../components/BoardLayout.js';
+import { BoardLayout, BoardScreen } from '../components/BoardLayout.js';
 import { NeedsPlayer } from '../components/EmptyState.js';
-import { BoardSkeleton } from '../components/Skeleton.js';
+import { BoardSkeleton } from '../components/BoardSkeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
 import { relativeTime } from '../puzzles/time.js';
@@ -113,10 +113,9 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
   const header = <PageHeader title={title} />;
   if (loaded?.round !== round) {
     return (
-      <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
-        {header}
-        <BoardSkeleton label={t('drill.loading')} />
-      </main>
+      <BoardScreen title={title}>
+        <BoardSkeleton label={t('drill.loading')} orientation={props.color} fit />
+      </BoardScreen>
     );
   }
   if (!loaded.session) {
