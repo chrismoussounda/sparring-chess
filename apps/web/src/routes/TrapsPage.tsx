@@ -1,4 +1,4 @@
-import { legalDests, OPENING_TRAPS, sideOf, type OpeningTrap } from '@sparring/shared';
+import { legalDests, OPENING_TRAPS, sideOf, START_FEN, type OpeningTrap } from '@sparring/shared';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Chess } from 'chess.js';
 import { useEffect, useState } from 'react';
@@ -26,6 +26,7 @@ import {
   type TrapSide,
   type TrapState,
 } from '../openings/trap.js';
+import { CoachText } from '../components/CoachText.js';
 import { lineText, walkLine } from '../openings/tree.js';
 import { useAsk } from '../coach/useAsk.js';
 import { playSound } from '../sound.js';
@@ -150,9 +151,8 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
   const triedSide = triedColor(trap);
   const engineTurn = tried !== null && !chess.isGameOver() && sideOf(chess.turn()) !== triedSide;
   const fen = chess.fen();
-  const safeSan = new Chess(walkLine(line.moves.slice(0, trap.errorPly)).chess.fen()).move(
-    line.safe,
-  ).san;
+  const decidedFen = walkLine(decided).chess.fen();
+  const safeSan = new Chess(decidedFen).move(line.safe).san;
   const expected = line.moves[state.ply];
   useMoveSound(fen);
 
@@ -316,7 +316,11 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
         }
       />
       <p className="min-h-[1.5rem] text-sm tabular-nums">
-        {lineText(steps.map((s) => san(s.san))) || t('repertoire.start')}
+        {steps.length > 0 ? (
+          <CoachText text={lineText(steps.map((s) => san(s.san)))} fens={[START_FEN]} />
+        ) : (
+          t('repertoire.start')
+        )}
       </p>
       <p
         aria-live="polite"
@@ -330,7 +334,7 @@ function Trainer({ trap, side }: { trap: OpeningTrap; side: TrapSide }) {
                 : 'border-line bg-surface'
         }`}
       >
-        {message}
+        <CoachText text={message} fens={[fen, decidedFen]} />
       </p>
       {critical && !showSafe && (
         <button

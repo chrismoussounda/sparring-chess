@@ -4,6 +4,7 @@ import { deriveGame } from '../game/derive.js';
 import { motifName } from '../i18n/motifs.js';
 import { useSan } from '../i18n/useSan.js';
 import { routineAt, type RoutineStart } from '../thinking/routine.js';
+import { CoachText } from './CoachText.js';
 import { button } from './ui.js';
 
 interface Props {
@@ -41,7 +42,10 @@ export function ChanceTracker({ chances, startFen, moves, onPlayFrom, onThink }:
       {missed.map((c) => (
         <div key={c.ply} className="flex flex-col gap-1">
           <p className="text-muted">
-            {t('chances.missed', { move: san(c.move), reply: san(c.reply) })}
+            <CoachText
+              text={t('chances.missed', { move: san(c.move), reply: san(c.reply) })}
+              fens={[deriveGame(startFen, moves.slice(0, c.ply - 1), null).fen]}
+            />
           </p>
           <div className="grid grid-cols-2 gap-2">
             <button

@@ -505,6 +505,7 @@ export function PlayPage() {
     />
   ) : explained && state.explain ? (
     <ExplainPanel
+      fen={explained.fen}
       move={explained.move}
       reply={explained.reply}
       wins={state.explain.wins}

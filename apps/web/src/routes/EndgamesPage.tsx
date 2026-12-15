@@ -25,6 +25,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { LoadError } from '../components/LoadError.js';
 import { StatusChip } from '../components/StatusChip.js';
 import { Disclosure } from '../components/controls/Disclosure.js';
+import { CoachText } from '../components/CoachText.js';
 import { EndgameVerdict } from '../components/EndgameVerdict.js';
 import { AskCoach } from '../components/AskCoach.js';
 import { useEndgameCoach } from '../endgames/useEndgameCoach.js';
@@ -501,7 +502,7 @@ function Trainer({
         <p className="text-sm text-muted">{t(`endgames.youPlay.${player}`)}</p>
       </div>
       <p aria-live="polite" className={`rounded-2xl border px-4 py-3 text-sm ${tone}`}>
-        {message}
+        <CoachText text={message} fens={wrong ? [wrong.before, fen] : [fen]} />
       </p>
       {(phase === 'player' || phase === 'reply') && (
         <EndgameVerdict

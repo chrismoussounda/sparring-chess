@@ -7,8 +7,9 @@ import {
 } from '../endgames/trainer.js';
 import type { ExplainKind } from '../endgames/useEndgameCoach.js';
 import { useSan } from '../i18n/useSan.js';
-import { numberedSans } from '../openings/numbered.js';
+import { CoachText } from './CoachText.js';
 import { Disclosure } from './controls/Disclosure.js';
+import { PreviewLine } from './PreviewLine.js';
 import { button } from './ui.js';
 
 export function EndgameVerdict({
@@ -26,17 +27,28 @@ export function EndgameVerdict({
 }) {
   const { t } = useTranslation();
   const san = useSan();
-  const said = verdictSentences(goal, verdict, reply);
-  if (said.length === 0) return null;
+  const parts = [
+    { fen: verdict?.fen, said: verdictSentences(goal, verdict, null) },
+    { fen: reply?.fen, said: verdictSentences(goal, null, reply) },
+  ].filter((part) => part.fen !== undefined && part.said.length > 0);
+  if (parts.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p>
-        {said
-          .map(({ key, move, count }) =>
-            t(`endgames.verdict.${key}`, { move: move && san(move), count }),
-          )
-          .join(' ')}
+        {parts.map(({ fen, said }, i) => (
+          <span key={i}>
+            {i > 0 && ' '}
+            <CoachText
+              text={said
+                .map(({ key, move, count }) =>
+                  t(`endgames.verdict.${key}`, { move: move && san(move), count }),
+                )
+                .join(' ')}
+              fens={[fen!]}
+            />
+          </span>
+        ))}
       </p>
       <div className="flex flex-wrap gap-2">
         {verdict && (
@@ -67,7 +79,7 @@ export function EndgameVerdict({
           className="rounded-2xl border border-line bg-surface px-4 py-3"
         >
           <p className="mt-2 font-medium text-ink tabular-nums">
-            {numberedSans(verdict.fen, verdict.line.map(san))}
+            <PreviewLine fen={verdict.fen} sans={verdict.line} />
           </p>
         </Disclosure>
       )}

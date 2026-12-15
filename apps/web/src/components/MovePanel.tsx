@@ -462,19 +462,24 @@ export function MovePanel({ game, review, ply, exploration, analysis, onExplore,
 
       {trying ? (
         <p aria-live="polite" className="tabular-nums">
-          {exploration.index === 0
-            ? t('review.panel.trying', { side: t(`colors.${mover}`) })
-            : engineLine && analysis
-              ? t('review.panel.engine', {
-                  score: formatScore(
-                    whiteScore(
-                      engineLine.score,
-                      analysis.fen.split(' ')[1] === 'w' ? 'white' : 'black',
-                    ),
+          {exploration.index === 0 ? (
+            t('review.panel.trying', { side: t(`colors.${mover}`) })
+          ) : engineLine && analysis ? (
+            <CoachText
+              text={t('review.panel.engine', {
+                score: formatScore(
+                  whiteScore(
+                    engineLine.score,
+                    analysis.fen.split(' ')[1] === 'w' ? 'white' : 'black',
                   ),
-                  move: engineLine.pv[0] ? san(sanOf(analysis.fen, engineLine.pv[0])) : '—',
-                })
-              : t('review.panel.thinking')}
+                ),
+                move: engineLine.pv[0] ? san(sanOf(analysis.fen, engineLine.pv[0])) : '—',
+              })}
+              fens={[analysis.fen]}
+            />
+          ) : (
+            t('review.panel.thinking')
+          )}
         </p>
       ) : (
         <button
