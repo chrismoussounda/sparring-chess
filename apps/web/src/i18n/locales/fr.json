@@ -133,6 +133,11 @@
     "title": "Partie libre",
     "open": "Ouvrir sur l’échiquier libre",
     "badPosition": "Cette position n’a pas pu être placée : l’échiquier part du début.",
+    "hint": "Montrer les meilleurs coups",
+    "arrows": "Flèches sur les meilleurs coups du moteur",
+    "bar": {
+      "hint": "Indice"
+    },
     "moves": {
       "title": "Coups",
       "empty": "Joue un coup pour l’un ou l’autre camp : les coups s’affichent ici et tu peux revenir dessus."

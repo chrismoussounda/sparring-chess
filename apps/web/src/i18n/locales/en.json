@@ -129,6 +129,11 @@
     "title": "Free play",
     "open": "Open on the free board",
     "badPosition": "That position could not be set up, so the board starts from the beginning.",
+    "hint": "Show the best moves",
+    "arrows": "Arrows on the engine’s best moves",
+    "bar": {
+      "hint": "Hint"
+    },
     "moves": {
       "title": "Moves",
       "empty": "Play a move for either side: the moves show up here, and you can step back through them."
