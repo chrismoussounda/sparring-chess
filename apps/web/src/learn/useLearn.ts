@@ -44,16 +44,23 @@ const wait = (ms: number) => new Promise<null>((resolve) => setTimeout(() => res
 /** Fetches the path ahead, then gives the lesson it suggests from that request, not from an older copy. */
 export function nextLessonLoader(queryClient: QueryClient, handle: string) {
   let preparedAt: number | null = null;
-  const nextId = async (staleTime: number) =>
-    (await queryClient.fetchQuery({ ...learnQuery(handle), staleTime }).catch(() => null))?.next ??
-    null;
+  const nextId = async (staleTime: (updatedAt: number) => number) =>
+    (
+      await queryClient
+        .fetchQuery({
+          ...learnQuery(handle),
+          staleTime: (query) => staleTime(query.state.dataUpdatedAt),
+        })
+        .catch(() => null)
+    )?.next ?? null;
   return {
     prepare: () => {
       preparedAt = Date.now();
-      return nextId(0);
+      return nextId(() => 0);
     },
     // Data older than prepare (the offline copy has time 0) is stale, so this joins prepare's request.
-    next: () => nextId(preparedAt === null ? Infinity : Date.now() - preparedAt),
+    next: () =>
+      nextId((updatedAt) => (preparedAt === null || updatedAt >= preparedAt ? Infinity : 0)),
   };
 }
 
