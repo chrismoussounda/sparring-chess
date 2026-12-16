@@ -1,5 +1,4 @@
-import { endgameScanJob, QUEUES } from '@sparring/shared';
-import { Queue, Worker } from 'bullmq';
+import { isLastTry, jobs, QUEUES, work, type PgBoss } from '@sparring/queue';
 import type { FastifyBaseLogger } from 'fastify';
 import { scanEndgames, type EndgameScanDeps, type EndgameScanResult } from './scan.js';
 
@@ -9,17 +8,14 @@ export class EndgameScanIncomplete extends Error {
   }
 }
 
-/** A failed probe fails the job after the other games are saved, so BullMQ retries it later. */
+/** A failed probe fails the job after the other games are saved, so the queue retries it later. */
 export async function runEndgameScan(deps: EndgameScanDeps, playerId: string, lastTry = false) {
   const result = await scanEndgames(deps, playerId, { lastTry });
   if (result.failed > 0) throw new EndgameScanIncomplete(result);
   return result;
 }
 
-/**
- * A scan queued while a job for the player is still running is refused by the job id, so once
- * the job is gone the games still waiting are queued again.
- */
+/** A job scans one batch of games: the ones still waiting are queued again. */
 export async function requeueIfPending(
   store: EndgameScanDeps['store'],
   playerId: string,
@@ -32,10 +28,10 @@ export async function requeueIfPending(
 type Enqueue = (playerId: string, delay?: number) => Promise<void>;
 
 // After a job gives up, its games wait a while: Lichess may be down for longer than the retries.
-export const RESCAN_AFTER_FAILURE_MS = 30 * 60_000;
+export const RESCAN_AFTER_FAILURE_SECONDS = 30 * 60;
 
 export interface EndgameScansOptions extends EndgameScanDeps {
-  redisUrl: string;
+  boss: PgBoss;
   log: FastifyBaseLogger;
 }
 
@@ -49,13 +45,13 @@ export function scanEvents(
       log.error({ err, playerId }, 'could not queue the endgame scan'),
     );
   return {
-    completed: (playerId: string, result: EndgameScanResult) => {
+    completed: async (playerId: string, result: EndgameScanResult) => {
       if (result.found > 0) log.info({ playerId, ...result }, 'endgames scanned');
-      return requeue(playerId);
+      await requeue(playerId);
     },
-    failed: async (playerId: string | undefined, err: Error, lastTry: boolean) => {
+    failed: async (playerId: string, err: unknown, lastTry: boolean) => {
       log.warn({ err, playerId }, 'the endgame scan failed');
-      if (playerId && lastTry) await requeue(playerId, RESCAN_AFTER_FAILURE_MS);
+      if (lastTry) await requeue(playerId, RESCAN_AFTER_FAILURE_SECONDS);
     },
   };
 }
@@ -64,25 +60,23 @@ export function scanEvents(
  * The scan runs inside the API rather than the worker so that the API's one Lichess tablebase
  * queue, with its back-off, serves every request; the worker only queues scans.
  */
-export function startEndgameScans({ redisUrl, log, ...deps }: EndgameScansOptions) {
-  const connection = { url: redisUrl };
-  const queue = new Queue(QUEUES.endgames, { connection });
+export async function startEndgameScans({ boss, log, ...deps }: EndgameScansOptions) {
   const enqueue: Enqueue = async (playerId, delay) => {
-    await queue.add('scan-endgames', { playerId }, { ...endgameScanJob(playerId), delay });
+    await jobs(boss).endgameScan(playerId, delay);
   };
-  const attempts = endgameScanJob('').attempts;
-
-  const worker = new Worker<{ playerId: string }, EndgameScanResult>(
-    QUEUES.endgames,
-    (job) => runEndgameScan(deps, job.data.playerId, job.attemptsMade + 1 >= attempts),
-    { connection, concurrency: 1, maxStalledCount: 10 },
-  );
   const events = scanEvents(deps.store, enqueue, log);
-  worker.on('completed', (job, result) => void events.completed(job.data.playerId, result));
-  worker.on(
-    'failed',
-    (job, err) => void events.failed(job?.data.playerId, err, (job?.attemptsMade ?? 0) >= attempts),
-  );
+  await work(boss, QUEUES.endgames, 1, async (job) => {
+    const { playerId } = job.data;
+    const lastTry = isLastTry(QUEUES.endgames, job);
+    try {
+      const result = await runEndgameScan(deps, playerId, lastTry);
+      await events.completed(playerId, result);
+      return result;
+    } catch (err) {
+      await events.failed(playerId, err, lastTry);
+      throw err;
+    }
+  });
 
   return {
     enqueue,
@@ -91,10 +85,6 @@ export function startEndgameScans({ redisUrl, log, ...deps }: EndgameScansOption
       const players = await deps.store.playersToScan();
       await Promise.all(players.map((playerId) => enqueue(playerId)));
       return players.length;
-    },
-    close: async () => {
-      await worker.close();
-      await queue.close();
     },
   };
 }

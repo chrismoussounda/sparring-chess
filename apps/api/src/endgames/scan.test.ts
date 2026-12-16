@@ -15,7 +15,7 @@ import { localTablebase } from '../tablebase/local.js';
 import {
   EndgameScanIncomplete,
   requeueIfPending,
-  RESCAN_AFTER_FAILURE_MS,
+  RESCAN_AFTER_FAILURE_SECONDS,
   runEndgameScan,
   scanEvents,
 } from './queue.js';
@@ -292,12 +292,12 @@ describe('scanEvents', () => {
     const log = logger();
     const events = scanEvents(store, enqueue, log as unknown as FastifyBaseLogger);
 
-    events.completed('p1', { scanned: 3, found: 2, failed: 0 });
+    await events.completed('p1', { scanned: 3, found: 2, failed: 0 });
     expect(log.info).toHaveBeenCalledWith(
       { playerId: 'p1', scanned: 3, found: 2, failed: 0 },
       'endgames scanned',
     );
-    await vi.waitFor(() => expect(enqueue).toHaveBeenCalledWith('p1', undefined));
+    expect(enqueue).toHaveBeenCalledWith('p1', undefined);
 
     enqueue.mockClear();
     await events.failed('p1', new Error('probe failed'), false);
@@ -314,7 +314,7 @@ describe('scanEvents', () => {
     const events = scanEvents(store, enqueue, logger() as unknown as FastifyBaseLogger);
 
     await events.failed('p1', new Error('probe failed'), true);
-    expect(enqueue).toHaveBeenCalledWith('p1', RESCAN_AFTER_FAILURE_MS);
+    expect(enqueue).toHaveBeenCalledWith('p1', RESCAN_AFTER_FAILURE_SECONDS);
   });
 });
 
