@@ -1,6 +1,7 @@
 import type { DailyPlanView, PlanItemView, RepertoireDue } from '@sparring/shared';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { Bone } from '../components/Skeleton.js';
 import { card, heading, primaryButton } from '../components/ui.js';
 import { useIsNewPlayer } from '../players/usePlayer.js';
 import { minutesLeft, nextStep, openStep, useTrainingSession } from './session.js';
@@ -104,6 +105,41 @@ export function PlanCard({ plan, due }: { plan: DailyPlanView; due: RepertoireDu
         {plan.items.map((item) => (
           <li key={item.kind}>
             <ItemLink item={item} day={plan.day} due={due} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const shade = 'animate-pulse rounded-md bg-line';
+
+export function PlanCardSkeleton() {
+  const { t } = useTranslation();
+  return (
+    <section role="status" aria-label={t('plan.loading')} className={`${card} gap-3 p-5`}>
+      <div className="flex items-baseline justify-between gap-x-2">
+        <h2 className={`${heading} text-xl`}>{t('plan.title')}</h2>
+        <Bone className="h-3 w-24" />
+      </div>
+      <div className="flex flex-col gap-3 rounded-xl bg-soft p-4 sm:flex-row sm:items-center">
+        <div aria-hidden className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className={`${shade} h-5 w-full`} />
+          <div className={`${shade} h-5 w-1/2 sm:hidden`} />
+          <div className={`${shade} h-4 w-full`} />
+          <div className={`${shade} h-4 w-full`} />
+          <div className={`${shade} h-4 w-1/3 sm:hidden`} />
+        </div>
+        <div aria-hidden className={`${shade} h-10 shrink-0 rounded-xl sm:w-24`} />
+      </div>
+      <ul aria-hidden className="-mx-2 flex flex-col divide-y divide-line">
+        {[true, false, false, true, true].map((long, i) => (
+          <li key={i} className="flex items-center gap-3 px-2 py-2.5">
+            <span className="size-6 shrink-0 rounded-full border-2 border-line" />
+            <span className="flex flex-1 flex-col gap-1.5">
+              <Bone className={`h-4 ${long ? 'w-full' : 'w-1/2'}`} />
+              {long && <Bone className="h-4 w-1/3 md:hidden" />}
+            </span>
           </li>
         ))}
       </ul>

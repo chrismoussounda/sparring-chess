@@ -6,6 +6,7 @@ import { BAR_ICONS } from '../../components/barIcons.js';
 import { Board } from '../../components/board/Board.js';
 import { PromotionDialog } from '../../components/board/PromotionDialog.js';
 import { BoardLayout, BoardScreen } from '../../components/BoardLayout.js';
+import { BoardSkeleton } from '../../components/BoardSkeleton.js';
 import { LoadError } from '../../components/LoadError.js';
 import { button, card, eyebrow, heading, primaryButton } from '../../components/ui.js';
 import { lessonBoard } from '../../learn/board.js';
@@ -37,6 +38,13 @@ export function LessonPage() {
           : status === 'locked'
             ? t('learn.lessonLocked')
             : null;
+  if (lesson && handle && !failed && !view) {
+    return (
+      <BoardScreen title={t('learn.title')}>
+        <BoardSkeleton label={t('learn.loading')} />
+      </BoardScreen>
+    );
+  }
   if (notice || !lesson) {
     return (
       <BoardScreen title={lesson ? lesson.title[pickLanguage([i18n.language])] : t('learn.title')}>

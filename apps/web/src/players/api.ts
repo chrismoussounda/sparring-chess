@@ -30,7 +30,9 @@ export class ApiError extends Error {
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T | null> {
   const headers = new Headers(init.headers);
-  for (const [name, value] of Object.entries(authHeaders())) headers.set(name, value);
+  for (const [name, value] of Object.entries(authHeaders())) {
+    if (!headers.has(name)) headers.set(name, value);
+  }
   if (init.body) headers.set('content-type', 'application/json');
   const response = await fetch(`${API_BASE}${path}`, { credentials: 'include', ...init, headers });
   if (!response.ok) {

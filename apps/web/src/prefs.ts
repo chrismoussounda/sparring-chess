@@ -16,6 +16,8 @@ export interface Prefs {
   coordinates: string;
   animation: string;
   moveDots: boolean;
+  /** On the free board, arrows on the engine's best moves. */
+  engineArrows: boolean;
   coachLevel: string;
   coachTone: string;
   /** 'on', 'off', or 'auto': simple words while the player is new. */
@@ -48,6 +50,7 @@ export const DEFAULT_PREFS: Prefs = {
   coordinates: 'inside',
   animation: 'normal',
   moveDots: true,
+  engineArrows: false,
   coachLevel: 'mistakes',
   coachTone: 'encouraging',
   coachSimple: 'auto',

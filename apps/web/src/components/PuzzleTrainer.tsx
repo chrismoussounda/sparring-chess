@@ -54,9 +54,11 @@ import { useMoveSound } from '../hooks/useMoveSound.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { OpenOnBoard } from './OpenOnBoard.js';
+import type { PuzzleResume } from '../puzzles/parked.js';
 import { arrow } from './board/shapes.js';
 import { CoachText } from './CoachText.js';
 import { QuotedParts } from './QuotedParts.js';
+import { PreferredMove } from './PreferredMove.js';
 import { mediumDate } from '../i18n/dates.js';
 
 const REPLY_MS = 500;
@@ -73,6 +75,9 @@ export function PuzzleTrainer({
   onAttempt,
   onEnd,
   onNext,
+  resume,
+  onOpenBoard,
+  onLeave,
 }: {
   puzzle: PuzzleView;
   /** Null outside a puzzles session: no session strip, and Next calls `onNext`. */
@@ -83,11 +88,17 @@ export function PuzzleTrainer({
   onAttempt: (result: { success: boolean; hints: number }) => void;
   onEnd: () => void;
   onNext?: () => void;
+  /** Where a puzzle left for the free board was: it is not played or recorded again. */
+  resume?: PuzzleResume;
+  onOpenBoard?: (resume: PuzzleResume) => void;
+  onLeave?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const san = useSan();
   const queryClient = useQueryClient();
-  const [stored, setState] = useState<PuzzleState>(() => startPuzzle(puzzle.fen, puzzle.lastMove));
+  const [stored, setState] = useState<PuzzleState>(
+    () => resume?.state ?? startPuzzle(puzzle.fen, puzzle.lastMove),
+  );
   const onUnchecked = useCallback(() => setState(uncheckedMove), []);
   const check = useMoveCheck(
     playerTurn(stored) ? stored.fen : (stored.before?.fen ?? null),
@@ -100,7 +111,7 @@ export function PuzzleTrainer({
   );
   const [started] = useState(() => Date.now());
   // Only the first try is scheduled; a retry right after is practice, like Chessable's.
-  const [tries, setTries] = useState(0);
+  const [tries, setTries] = useState(resume?.tries ?? 0);
   const [hint, setHint] = useState({ index: 0, level: 0, used: 0 });
   const afterWrong =
     state.outcome === 'failed' && state.wrong
@@ -121,10 +132,10 @@ export function PuzzleTrainer({
     show,
     close,
   } = useWalk(side);
-  const [engineMove, setEngineMove] = useState(false);
+  const [compare, setCompare] = useState(false);
   const [thinking, setThinking] = useState(false);
-  const shownPreferred = !walk && engineMove ? state.preferred : undefined;
-  const boardFen = walk ? (walkStep?.fen ?? walk.base) : (shownPreferred?.fen ?? state.fen);
+  const { preferred } = state;
+  const boardFen = walk ? (walkStep?.fen ?? walk.base) : state.fen;
   const chess = useMemo(() => new Chess(boardFen), [boardFen]);
   const attempt = useMutation({
     mutationFn: ({ success, hints }: { success: boolean; hints: number }) =>
@@ -136,7 +147,7 @@ export function PuzzleTrainer({
   useMoveSound(boardFen);
 
   useEffect(() => {
-    if (state.outcome === 'checking') return;
+    if (state === resume?.state || state.outcome === 'checking') return;
     if (state.outcome !== 'playing') {
       playSound(state.outcome === 'solved' ? 'right' : 'wrong');
       if (tries === 0) mutate({ success: state.outcome === 'solved', hints: hint.used });
@@ -145,7 +156,7 @@ export function PuzzleTrainer({
     if (playerTurn(state)) return;
     const timer = setTimeout(() => setState((s) => replyMove(s, puzzle.line)), REPLY_MS);
     return () => clearTimeout(timer);
-  }, [state, puzzle.line, mutate, tries, hint.used]);
+  }, [state, resume, puzzle.line, mutate, tries, hint.used]);
 
   const onMove = (from: string, to: string, promotion?: string) => {
     const uci = boardUci(state.fen, from, to, puzzle.line[state.index], promotion);
@@ -163,6 +174,10 @@ export function PuzzleTrainer({
     finished && (!afterWrong || refutation?.done) ? solutionEnd : null,
   );
   const continued = continuation?.done ? continuation.lines[0]?.pv : undefined;
+  const compared = useAnalysis(
+    compare && preferred && (!solutionEnd || continuation?.done) ? preferred.fen : null,
+    preferred && [preferred.uci, preferred.played],
+  );
   const solutionLine = useMemo(
     () => [...puzzle.line, ...(continued ?? [])],
     [puzzle.line, continued],
@@ -190,7 +205,7 @@ export function PuzzleTrainer({
     setHint({ index: 0, level: 0, used: 0 });
     setTries((n) => n + 1);
     close();
-    setEngineMove(false);
+    setCompare(false);
   };
   // A one-move solution that does none of the named ideas still has the game's explanation.
   const solutionExplained =
@@ -198,8 +213,9 @@ export function PuzzleTrainer({
   const repeated = state.index === 0 && state.wrong === puzzle.played;
   const gameLine = repeated ? explainedLine(puzzle.fen, puzzle.played, puzzle.explanation) : null;
   const wrongLine = gameLine ?? (state.wrong ? [state.wrong, ...replyLine] : []);
-  const nextIn = attempt.data?.nextDueAt && relativeTime(attempt.data.nextDueAt, i18n.language);
-  const rating = attempt.data?.rating;
+  const result = attempt.data ?? (state === resume?.state ? resume.result : undefined);
+  const nextIn = result?.nextDueAt && relativeTime(result.nextDueAt, i18n.language);
+  const rating = result?.rating;
   const toPlay = puzzle.goal ? t(`puzzles.toPlay.${color}`) : null;
   const full = !!attempts && sessionRounds(attempts).length >= SESSION_SIZE;
   const canHint = state.outcome === 'playing' && playerTurn(state) && level < ladder.length;
@@ -220,9 +236,8 @@ export function PuzzleTrainer({
   const spoken =
     state.outcome === 'solved'
       ? sentences([
-          t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved'),
-          state.preferred &&
-            t('puzzles.preferred', { move: san(sanOf(state.preferred.fen, state.preferred.uci)) }),
+          t(preferred ? 'puzzles.goodToo' : 'puzzles.solved'),
+          preferred && t('puzzles.preferred', { move: san(sanOf(preferred.fen, preferred.uci)) }),
           ideasText,
         ])
       : state.outcome === 'failed'
@@ -241,9 +256,12 @@ export function PuzzleTrainer({
           : null;
   useSpeak(spoken, { channel: 'feedback' });
 
-  const next =
-    onNext ??
-    (full ? onEnd : () => void queryClient.invalidateQueries({ queryKey: ['puzzle', 'next'] }));
+  const next = () => {
+    onLeave?.();
+    if (onNext) onNext();
+    else if (full) onEnd();
+    else void queryClient.invalidateQueries({ queryKey: ['puzzle', 'next'] });
+  };
 
   if (thinking)
     return (
@@ -293,9 +311,9 @@ export function PuzzleTrainer({
           turn={chess.turn() === 'w' ? 'white' : 'black'}
           movable={!walk && playerTurn(state) ? color : undefined}
           dests={legalDests(chess)}
-          lastMove={walk ? walkStep?.lastMove : shownPreferred ? undefined : state.lastMove}
+          lastMove={walk ? walkStep?.lastMove : state.lastMove}
           check={chess.inCheck()}
-          shapes={walk ? [] : shownPreferred ? [arrow(shownPreferred.uci, 'green')] : shapes}
+          shapes={walk ? [] : shapes}
           onMove={onMove}
           voiceCommands={{ hint: canHint ? askHint : undefined }}
         />
@@ -351,27 +369,13 @@ export function PuzzleTrainer({
             <p className="text-lg font-semibold tracking-tight text-accent md:text-xl">
               {t(state.preferred ? 'puzzles.goodToo' : 'puzzles.solved')}
             </p>
-            {state.preferred && (
-              <>
-                <p className="text-sm">
-                  <CoachText
-                    text={t('puzzles.preferred', {
-                      move: san(sanOf(state.preferred.fen, state.preferred.uci)),
-                    })}
-                    fens={[state.preferred.fen]}
-                  />
-                </p>
-                {!walk && (
-                  <button
-                    type="button"
-                    aria-pressed={engineMove}
-                    className={`${button} self-start`}
-                    onClick={() => setEngineMove((on) => !on)}
-                  >
-                    {t(engineMove ? 'puzzles.hideEngineMove' : 'puzzles.showEngineMove')}
-                  </button>
-                )}
-              </>
+            {preferred && !walk && (
+              <PreferredMove
+                preferred={preferred}
+                lines={compared?.lines ?? null}
+                open={compare}
+                onToggle={() => setCompare((on) => !on)}
+              />
             )}
           </>
         ) : (
@@ -395,9 +399,9 @@ export function PuzzleTrainer({
           <p className="text-sm text-muted">{t('hints.used', { count: hint.used })}</p>
         )}
         {finished && tries > 0 && <p className="text-sm text-muted">{t('puzzles.practice')}</p>}
-        {finished && attempt.data && (
+        {finished && result && (
           <p className="text-sm text-muted">
-            {attempt.data.status === 'fixed'
+            {result.status === 'fixed'
               ? t('puzzles.fixed')
               : nextIn
                 ? t('puzzles.next', { when: nextIn })
@@ -524,7 +528,13 @@ export function PuzzleTrainer({
           {t('play.fromHere')}
         </Link>
       )}
-      {finished && <OpenOnBoard fen={puzzle.fen} />}
+      {finished && (
+        <OpenOnBoard
+          fen={puzzle.fen}
+          back={onOpenBoard && 'puzzle'}
+          onOpen={onOpenBoard && (() => onOpenBoard({ state, tries, result }))}
+        />
+      )}
       {finished && (
         <button
           type="button"

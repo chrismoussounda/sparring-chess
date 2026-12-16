@@ -30,8 +30,8 @@ import { MoveNavigation } from '../components/MoveNavigation.js';
 import { MovePanel } from '../components/MovePanel.js';
 import { OpenOnBoard } from '../components/OpenOnBoard.js';
 import { PgnButtons } from '../components/PgnButtons.js';
-import { BoardSkeleton } from '../components/Skeleton.js';
 import { BoardScreen } from '../components/BoardLayout.js';
+import { BoardSkeleton } from '../components/BoardSkeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button, card, eyebrow, primaryButton, tapArea } from '../components/ui.js';
 import { whiteScore } from '../engine/evaluation.js';
@@ -73,12 +73,16 @@ export function GamePage() {
   const unknown = game.error instanceof ApiError && game.error.status === 404;
 
   if (game.data && review) return <GameReview game={game.data} review={review} />;
+  if (game.isPending)
+    return (
+      <BoardScreen title={t('review.title')}>
+        <BoardSkeleton label={t('player.loading')} />
+      </BoardScreen>
+    );
   return (
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8">
       <PageHeader title={t('review.title')} />
-      {game.isPending ? (
-        <BoardSkeleton label={t('player.loading')} />
-      ) : unknown || game.data ? (
+      {unknown || game.data ? (
         <p role="alert" className="text-muted">
           {unknown ? t('review.unknown') : t('review.unreadable')}
         </p>

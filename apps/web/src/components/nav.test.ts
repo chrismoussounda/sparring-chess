@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sectionOf } from './nav.js';
+import { isBoardPath, sectionOf } from './nav.js';
 
 describe('sectionOf', () => {
   it.each([
@@ -21,5 +21,25 @@ describe('sectionOf', () => {
     ['/playground', 'home'],
   ])('%s is in %s', (path, section) => {
     expect(sectionOf(path)).toBe(section);
+  });
+});
+
+describe('isBoardPath', () => {
+  it.each([
+    ['/board', true],
+    ['/puzzles', true],
+    ['/openings', true],
+    ['/openings/drill', true],
+    ['/games/abc', true],
+    ['/learn/knight-fork', true],
+    ['/learn/vision/abc', true],
+    ['/learn', false],
+    ['/learn/openings', false],
+    ['/learn/vision', false],
+    ['/endgames', false],
+    ['/u/mchris105', false],
+    ['/', false],
+  ])('%s: %s', (path, board) => {
+    expect(isBoardPath(path)).toBe(board);
   });
 });

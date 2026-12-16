@@ -19,6 +19,16 @@
       transform: scale(1);
     }
   }
+  /* Waits a beat before showing, so a page that opens at once never flashes the bar. */
+  --animate-route-wait: route-wait 10s cubic-bezier(0.1, 0.7, 0.2, 1) 200ms both;
+  @keyframes route-wait {
+    0% {
+      transform: scaleX(0);
+    }
+    100% {
+      transform: scaleX(0.95);
+    }
+  }
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   /* The two sides' colours stay the same in both schemes, like the pieces. */
   --color-white-side: #f4f1ea;

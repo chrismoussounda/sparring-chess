@@ -23,8 +23,11 @@ export function stepAt(
 }
 
 /** The moves on the board before `ply`: a follow-up is asked from the position before its own move. */
-export function boardMoves(line: DrillLine, ply: number): string[] {
+export function shownMoves(line: DrillLine, ply: number): DrillMove[] {
   const moves = line.moves.slice(0, ply).filter((move) => !move.followUp);
   if (line.moves[ply]?.followUp) moves.pop();
-  return moves.map((move) => move.uci);
+  return moves;
 }
+
+export const boardMoves = (line: DrillLine, ply: number) =>
+  shownMoves(line, ply).map((move) => move.uci);

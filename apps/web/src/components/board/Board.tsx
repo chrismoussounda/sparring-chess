@@ -14,7 +14,7 @@ import { boardBackground, boardTheme, pieceCss, pieceSet } from '../../themes.js
 import type { Blindfold } from '../../voice/blindfold.js';
 import { useVoiceBoard, type VoiceCommands } from '../../voice/voiceBoard.js';
 import { refusedMove } from './refused.js';
-import { circle } from './shapes.js';
+import { arrow, candidateBrushes, circle } from './shapes.js';
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
@@ -118,7 +118,12 @@ export function Board({
     },
     premovable: { enabled: !!premove && !preview },
     drawable: {
-      autoShapes: preview ? [] : shown?.by ? [...shapes, circle(shown.by, 'red')] : shapes,
+      brushes: candidateBrushes,
+      autoShapes: preview
+        ? [arrow(preview.from + preview.to, 'paleBlue')]
+        : shown?.by
+          ? [...shapes, circle(shown.by, 'red')]
+          : shapes,
     },
   };
 

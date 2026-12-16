@@ -124,10 +124,10 @@ A player starts from a chess.com username, with no account needed: the device ke
 | `IMPORT_MAX_GAMES`  | `300`                      | Newest games imported per player                         |
 | `SYNC_ACTIVE_DAYS`  | `30`                       | Players seen within this many days are synced each night |
 | `ENGINE_POOL_BATCH` | `2`                        | Stockfish processes the worker uses for analysis         |
-| `ANALYSIS_DEPTH`    | `18`                       | Stockfish depth for imported games                       |
+| `ANALYSIS_DEPTH`    | `14`                       | Stockfish depth for imported games                       |
 | `STOCKFISH_PATH`    | `../../.engines/stockfish` | Native engine, shared with the API                       |
 
-A game takes about 30 to 70 seconds at depth 18 with two to four engines, so a first import of 300 games takes a few hours; the player page fills in as it goes.
+A game takes about 30 seconds at depth 14 on one engine, so a first import of 300 games takes two to three hours; the player page fills in as it goes.
 
 ### Lichess puzzles
 

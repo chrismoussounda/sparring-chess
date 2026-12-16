@@ -7,7 +7,7 @@ import {
   type PlacementResult,
 } from '@sparring/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { Chess } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
@@ -16,8 +16,10 @@ import { useTranslation } from 'react-i18next';
 import { BoardLayout, BoardScreen } from '../components/BoardLayout.js';
 import { LoadError } from '../components/LoadError.js';
 import { Board } from '../components/board/Board.js';
+import { Spinner } from '../components/Spinner.js';
 import { button, card, eyebrow, heading, primaryButton, tapArea } from '../components/ui.js';
-import { applyPlacement, fetchPlacement, savePlacement } from '../placement/api.js';
+import { placementQuery, savePlacement } from '../placement/api.js';
+import { applyPlacement } from '../placement/apply.js';
 import {
   answer,
   currentQuestion,
@@ -27,11 +29,14 @@ import {
   toInput,
   type PlacementSession,
 } from '../placement/session.js';
+import { useNextLesson } from '../learn/useLearn.js';
 import { useDevice } from '../players/device.js';
 import { useMoveSound } from '../hooks/useMoveSound.js';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const NEXT_DELAY_MS = 700;
+// Long enough to see the right move drawn after a miss.
+const RESULT_AFTER_MISS_MS = 1800;
 
 interface Played {
   fen: string;
@@ -42,11 +47,7 @@ interface Played {
 export function StartPage() {
   const { t } = useTranslation();
   const handle = useDevice()?.username;
-  const view = useQuery({
-    queryKey: ['placement', handle],
-    queryFn: fetchPlacement,
-    enabled: !!handle,
-  });
+  const view = useQuery(placementQuery(handle));
   const [session, setSession] = useState<PlacementSession | null>(null);
 
   if (!handle) {
@@ -131,10 +132,12 @@ function Intro({
         {failed && <LoadError text={t('placement.loadFailed')} onRetry={onRetry} />}
         <button
           type="button"
-          className={primaryButton}
+          className={`${primaryButton} inline-flex items-center justify-center gap-2`}
           disabled={!ready}
+          aria-busy={!ready && !failed}
           onClick={() => onStart(false)}
         >
+          {!ready && !failed && <Spinner />}
           {t('placement.start')}
         </button>
         <button type="button" className={button} disabled={!ready} onClick={() => onStart(true)}>
@@ -193,12 +196,14 @@ function Check({
   const [showResult, setShowResult] = useState(false);
   const askedAt = useRef(0);
   const over = sessionOver(session);
+  const { prepare, open, opening } = useNextLesson(handle);
   const save = useMutation({
     mutationFn: savePlacement,
     onSuccess: (last) => {
       applyPlacement(last.result);
-      queryClient.setQueryData(['placement', handle], (old: unknown) =>
-        old && typeof old === 'object' ? { ...old, last } : old,
+      void prepare();
+      queryClient.setQueryData(placementQuery(handle).queryKey, (old) =>
+        old ? { ...old, last } : old,
       );
       void queryClient.invalidateQueries({ queryKey: ['puzzle'] });
     },
@@ -223,6 +228,17 @@ function Check({
     return () => clearTimeout(timer);
   }, [question, shown.id]);
 
+  const result = save.data?.result ?? null;
+  const missed = over && session.right.at(-1) === false;
+  useEffect(() => {
+    if (!result) return;
+    const timer = setTimeout(
+      () => setShowResult(true),
+      missed ? RESULT_AFTER_MISS_MS : NEXT_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [result, missed]);
+
   const fen = played?.fen ?? shown.fen;
   useMoveSound(fen);
   const chess = new Chess(shown.fen);
@@ -244,7 +260,6 @@ function Check({
     onAnswer(answer(session, uci, ms));
   };
 
-  const missed = over && session.right.at(-1) === false;
   const solution = missed ? shownAnswer(shown) : null;
   const shapes: DrawShape[] = [];
   if (shown.target && !played) shapes.push({ orig: shown.target as Key, brush: 'green' });
@@ -257,12 +272,11 @@ function Check({
       brush: 'green',
     });
 
-  const result = save.data?.result ?? null;
   if (showResult && result) {
     return (
       <BoardScreen title={t('placement.title')}>
         <div className="mx-auto flex w-full max-w-md flex-col overflow-y-auto">
-          <ResultCard result={result} />
+          <ResultCard result={result} open={open} opening={opening} />
         </div>
       </BoardScreen>
     );
@@ -324,10 +338,6 @@ function Check({
               {t('placement.retry')}
             </button>
           </>
-        ) : result ? (
-          <button type="button" className={primaryButton} onClick={() => setShowResult(true)}>
-            {t('placement.seeResult')}
-          </button>
         ) : over ? (
           <p className="text-sm text-muted">{t('placement.saving')}</p>
         ) : (
@@ -340,9 +350,16 @@ function Check({
   );
 }
 
-function ResultCard({ result }: { result: PlacementResult }) {
+function ResultCard({
+  result,
+  open,
+  opening,
+}: {
+  result: PlacementResult;
+  open: () => Promise<void>;
+  opening: boolean;
+}) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   return (
     <section className={card} aria-labelledby="placement-result">
       <h2 id="placement-result" className={`${heading} text-lg`}>
@@ -381,9 +398,12 @@ function ResultCard({ result }: { result: PlacementResult }) {
       <p className="text-xs text-muted">{t('placement.changeLater')}</p>
       <button
         type="button"
-        className={primaryButton}
-        onClick={() => void navigate({ to: '/learn' })}
+        className={`${primaryButton} inline-flex items-center justify-center gap-2`}
+        disabled={opening}
+        aria-busy={opening}
+        onClick={() => void open()}
       >
+        {opening && <Spinner />}
         {t('placement.toPath')}
       </button>
       <Link to="/" className={`${button} text-center`}>

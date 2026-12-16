@@ -57,30 +57,6 @@ export function Skeleton({ label, cards = 2 }: { label: string; cards?: number }
   );
 }
 
-/** Stands in for a board screen that is loading, at the size the board will have. */
-export function BoardSkeleton({ label }: { label: string }) {
-  return (
-    <div
-      role="status"
-      aria-label={label}
-      className="flex min-h-0 flex-1 flex-col gap-4 md:flex-row md:gap-6 tall:flex-col tall:gap-3"
-    >
-      <div className="aspect-square w-full shrink-0 animate-pulse rounded-sm bg-soft md:w-[min(calc(100dvh-8rem),max(55%,100%-24rem))] tall:mx-auto tall:w-[min(100%,calc(100dvh-30rem))]" />
-      <div className="flex flex-1 flex-col gap-4">
-        <section className={card}>
-          <Bone className="h-5 w-1/3" />
-          <Bone className="h-4 w-5/6" />
-        </section>
-        <section className={card}>
-          <Bone className="h-4 w-2/3" />
-          <Bone className="h-4 w-1/2" />
-          <Bone className="h-4 w-3/5" />
-        </section>
-      </div>
-    </div>
-  );
-}
-
 /** Stands in for a row of number tiles. */
 export function TilesSkeleton({ className, count = 4 }: { className: string; count?: number }) {
   return (

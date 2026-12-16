@@ -1,12 +1,14 @@
 import { START_FEN, type Side } from '@sparring/shared';
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAsk } from '../coach/useAsk.js';
 import { BarButton } from '../components/ActionBar.js';
 import { AskCoach } from '../components/AskCoach.js';
 import { BAR_ICONS } from '../components/barIcons.js';
 import { Board } from '../components/board/Board.js';
+import { candidateArrows } from '../components/board/shapes.js';
+import { Switch } from '../components/controls/Toggle.js';
 import { BoardLayout } from '../components/BoardLayout.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { GameStatusLine } from '../components/GameStatusLine.js';
@@ -20,11 +22,14 @@ import { boardStart, type BoardSearch } from '../game/boardLink.js';
 import { pgnDate } from '../game/derive.js';
 import { useGame } from '../game/useGame.js';
 import { useMoveSound } from '../hooks/useMoveSound.js';
+import { useAnalysis } from '../engine/useAnalysis.js';
+import { setPrefs, usePrefs } from '../prefs.js';
+import { parkedPuzzle } from '../puzzles/parked.js';
 
 export function BoardPage() {
   const link = useSearch({ from: '/board' });
   // A new link remounts the board, so it starts afresh from its position.
-  return <FreeBoard key={`${link.fen ?? START_FEN}|${link.side}`} link={link} />;
+  return <FreeBoard key={`${link.fen ?? START_FEN}|${link.side}|${link.back}`} link={link} />;
 }
 
 function FreeBoard({ link }: { link: BoardSearch }) {
@@ -54,6 +59,13 @@ function FreeBoard({ link }: { link: BoardSearch }) {
   );
 
   const playing = game.isLive && game.status.kind === 'playing';
+  const { engineArrows } = usePrefs();
+  const backTo = link.back === 'puzzle' ? parkedPuzzle()?.search : undefined;
+  const [hintFen, setHintFen] = useState<string | null>(null);
+  const showArrows = game.status.kind === 'playing' && (engineArrows || hintFen === game.fen);
+  const analysis = useAnalysis(showArrows ? game.fen : null, undefined, 3);
+  const arrows = useMemo(() => (analysis ? candidateArrows(analysis.lines) : []), [analysis]);
+  const hint = () => setHintFen(hintFen === game.fen ? null : game.fen);
   useMoveSound(game.fen);
   const takeback = () => dispatch({ type: 'takeback' });
   const flip = () => setOrientation((o) => (o === 'white' ? 'black' : 'white'));
@@ -66,6 +78,17 @@ function FreeBoard({ link }: { link: BoardSearch }) {
       <button type="button" className={button} onClick={flip}>
         {t('play.flip')}
       </button>
+      {!engineArrows && (
+        <button
+          type="button"
+          className={button}
+          aria-pressed={hintFen === game.fen}
+          onClick={hint}
+          disabled={game.status.kind !== 'playing'}
+        >
+          {t('board.hint')}
+        </button>
+      )}
       <PgnButtons
         pgn={() => game.pgn({ Event: 'Sparring', Site: window.location.origin, Date: pgnDate() })}
         disabled={moves.length === 0}
@@ -82,6 +105,12 @@ function FreeBoard({ link }: { link: BoardSearch }) {
       >
         {t('play.newGame')}
       </button>
+      <Switch
+        className="col-span-2"
+        label={t('board.arrows')}
+        checked={engineArrows}
+        onChange={(on) => setPrefs({ engineArrows: on })}
+      />
     </>
   );
 
@@ -107,6 +136,7 @@ function FreeBoard({ link }: { link: BoardSearch }) {
             dests={game.dests}
             lastMove={game.lastMove}
             check={game.inCheck}
+            shapes={arrows}
             onMove={play}
             voiceCommands={{ takeback: moves.length > 0 ? takeback : undefined, flip }}
           />
@@ -129,6 +159,15 @@ function FreeBoard({ link }: { link: BoardSearch }) {
             disabled={moves.length === 0}
           />
           <BarButton icon={BAR_ICONS.flip} label={t('play.bar.flip')} onClick={flip} />
+          {!engineArrows && (
+            <BarButton
+              icon={BAR_ICONS.hint}
+              label={t('board.bar.hint')}
+              onClick={hint}
+              pressed={hintFen === game.fen}
+              disabled={game.status.kind !== 'playing'}
+            />
+          )}
           <BarButton
             icon={BAR_ICONS.more}
             label={t('play.bar.more')}
@@ -137,6 +176,11 @@ function FreeBoard({ link }: { link: BoardSearch }) {
         </>
       }
     >
+      {backTo && (
+        <Link to="/puzzles" search={backTo} className={`${button} text-center`}>
+          {t('board.backToPuzzle')}
+        </Link>
+      )}
       {start.bad && (
         <p role="status" className="rounded-xl bg-warn px-3 py-2 text-sm text-warn-ink">
           {t('board.badPosition')}

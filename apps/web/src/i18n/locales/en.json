@@ -129,6 +129,12 @@
     "title": "Free play",
     "open": "Open on the free board",
     "badPosition": "That position could not be set up, so the board starts from the beginning.",
+    "hint": "Show the best moves",
+    "backToPuzzle": "Back to the puzzle",
+    "arrows": "Arrows on the engine’s best moves",
+    "bar": {
+      "hint": "Hint"
+    },
     "moves": {
       "title": "Moves",
       "empty": "Play a move for either side: the moves show up here, and you can step back through them."
@@ -484,6 +490,7 @@
     "noGames": "No games yet.",
     "analysis": "Analysis progress",
     "analysed": "{{analysed}} of {{total}} games analysed",
+    "timeLeft": "About {{left}} left · ~{{pace}} per game",
     "failed_one": "{{count}} game could not be analysed.",
     "failed_other": "{{count}} games could not be analysed.",
     "retryFailed": "Analyse them again",
@@ -880,8 +887,12 @@
     "unchecked": "Could not check that move. Try again or ask for a hint.",
     "goodToo": "Good too!",
     "preferred": "The engine preferred {{move}}.",
-    "showEngineMove": "Show the engine’s move",
-    "hideEngineMove": "Hide the engine’s move",
+    "compare": "Your {{played}} keeps {{playedWin}}% winning chances; the engine's {{engine}} keeps {{engineWin}}%.",
+    "showMore": "Show more",
+    "showLess": "Show less",
+    "engineLine": "Engine",
+    "yourLine": "You",
+    "thinking": "Thinking…",
     "played": "In the game you played {{move}}.",
     "focusIdea": {
       "missed": "This move missed {{idea}}.",
@@ -1117,6 +1128,16 @@
       "missed_one": "{{count}} move missed",
       "missed_other": "{{count}} moves missed",
       "allDone": "Nothing else is waiting in this repertoire for now.",
+      "stepLeft_one": "{{count}} more move finishes today’s plan step.",
+      "stepLeft_other": "{{count}} more moves finish today’s plan step.",
+      "stepLeftTo": {
+        "learn_one": "{{count}} more move finishes today’s plan step: learn new moves to get there.",
+        "learn_other": "{{count}} more moves finish today’s plan step: learn new moves to get there.",
+        "review_one": "{{count}} more move finishes today’s plan step: review the moves that are due.",
+        "review_other": "{{count}} more moves finish today’s plan step: review the moves that are due."
+      },
+      "next_one": "Next review {{when}}: {{count}} move.",
+      "next_other": "Next review {{when}}: {{count}} moves.",
       "other": "Train {{color}}"
     },
     "again": "Another session",
@@ -2271,6 +2292,7 @@
     "link": "Privacy"
   },
   "nav": {
+    "opening": "Opening the page",
     "label": "Main",
     "menu": "Menu",
     "home": "Home",
@@ -2395,8 +2417,7 @@
     },
     "changeLater": "You can change all of this in Settings, or take the check again.",
     "continue": "Continue",
-    "retake": "Retake the placement check",
-    "seeResult": "See my result"
+    "retake": "Retake the placement check"
   },
   "learn": {
     "title": "Learn",

@@ -1,6 +1,6 @@
 import type { DrillLine, DrillMove } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { boardMoves, isTarget, moveKey, stepAt } from './drill.js';
+import { boardMoves, isTarget, moveKey, shownMoves, stepAt } from './drill.js';
 
 const move = (uci: string, own: boolean, status: DrillMove['status']): DrillMove => ({
   position: `p-${uci}`,
@@ -69,5 +69,6 @@ describe('follow-up fix', () => {
     expect(boardMoves(withFix, 1)).toEqual(['e2e4']);
     expect(boardMoves(withFix, 2)).toEqual(['e2e4']);
     expect(boardMoves(withFix, 3)).toEqual(['e2e4', 'f1c4']);
+    expect(shownMoves(withFix, 3)).toEqual([withFix.moves[0], own]);
   });
 });

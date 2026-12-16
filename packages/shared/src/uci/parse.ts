@@ -44,8 +44,9 @@ export function parseBestMove(line: string): string | null | undefined {
   return !move || move === '(none)' ? null : move;
 }
 
-export function goCommand(limit: SearchLimit) {
-  if ('depth' in limit) return `go depth ${limit.depth}`;
-  if ('movetimeMs' in limit) return `go movetime ${limit.movetimeMs}`;
-  return `go nodes ${limit.nodes}`;
+export function goCommand(limit: SearchLimit, searchMoves: readonly string[] = []) {
+  const only = searchMoves.length > 0 ? ` searchmoves ${searchMoves.join(' ')}` : '';
+  if ('depth' in limit) return `go depth ${limit.depth}${only}`;
+  if ('movetimeMs' in limit) return `go movetime ${limit.movetimeMs}${only}`;
+  return `go nodes ${limit.nodes}${only}`;
 }

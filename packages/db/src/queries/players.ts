@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, imports } from '../schema/games.js';
 import { deviceTokens, players } from '../schema/players.js';
@@ -28,7 +28,14 @@ export interface PlayerSummary {
     lastSyncAt: string | null;
     ratings: Partial<Record<string, number>> | null;
   }[];
-  games: { total: number; analysed: number; pending: number; failed: number };
+  games: {
+    total: number;
+    analysed: number;
+    pending: number;
+    failed: number;
+    /** When the latest analysed games finished, newest first. */
+    finishedAt: Date[];
+  };
 }
 
 export interface PlayerRepo {
@@ -158,6 +165,15 @@ export function playerRepo(db: Db): PlayerRepo {
         .where(eq(games.playerId, playerId))
         .groupBy(games.analysisStatus);
       const by = Object.fromEntries(statusRows.map((r) => [r.status, r.n]));
+      const finished =
+        by.pending || by.running
+          ? await db
+              .select({ at: games.analysedAt })
+              .from(games)
+              .where(and(eq(games.playerId, playerId), isNotNull(games.analysedAt)))
+              .orderBy(desc(games.analysedAt))
+              .limit(11)
+          : [];
       return {
         imports: importRows.map((r) => ({
           source: r.source,
@@ -172,6 +188,7 @@ export function playerRepo(db: Db): PlayerRepo {
           analysed: by.done ?? 0,
           pending: (by.pending ?? 0) + (by.running ?? 0),
           failed: by.failed ?? 0,
+          finishedAt: finished.flatMap((r) => (r.at ? [r.at] : [])),
         },
       };
     },

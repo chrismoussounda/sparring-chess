@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handleFromName, parsePlayerName } from './players.js';
+import { analysisPace, handleFromName, parsePlayerName } from './players.js';
 import {
   createPlayerSchema,
   playerHandleSchema,
@@ -71,5 +71,30 @@ describe('player schemas', () => {
       new: true,
     });
     expect(createPlayerSchema.safeParse({ name: 'Ana' }).success).toBe(false);
+  });
+});
+
+describe('analysisPace', () => {
+  const now = 1_000_000_000;
+  const every = (ms: number, n: number) => Array.from({ length: n }, (_, i) => now - i * ms);
+
+  it('gives the median seconds between the latest finished games', () => {
+    expect(analysisPace(every(25_000, 11), now)).toBe(25);
+    expect(analysisPace([now, now - 20_000, now - 50_000, now - 70_000], now)).toBe(20);
+  });
+
+  it('leaves out one idle stretch between imports', () => {
+    const times = [...every(30_000, 6), now - 2 * 86_400_000, now - 2 * 86_400_000 - 30_000];
+    expect(analysisPace(times, now)).toBe(30);
+  });
+
+  it('waits for three finished games', () => {
+    expect(analysisPace(every(25_000, 2), now)).toBeNull();
+  });
+
+  it('gives none once the worker has stopped finishing games', () => {
+    expect(analysisPace(every(25_000, 5), now + 4 * 60_000)).toBe(25);
+    expect(analysisPace(every(25_000, 5), now + 6 * 60_000)).toBeNull();
+    expect(analysisPace(every(60_000, 5), now + 9 * 60_000)).toBe(60);
   });
 });

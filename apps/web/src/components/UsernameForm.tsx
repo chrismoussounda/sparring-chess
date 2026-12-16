@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, createPlayer } from '../players/api.js';
@@ -16,9 +16,17 @@ const ERRORS: Record<number, string> = {
 export function UsernameForm() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const router = useRouter();
   const [username, setUsername] = useState('');
   const start = useMutation({
-    mutationFn: (name: string) => createPlayer({ username: name }),
+    // The player's page loads before the device signs in, so home never shows itself signed in on the way.
+    mutationFn: async (name: string) => {
+      const created = await createPlayer({ username: name });
+      await router
+        .preloadRoute({ to: '/u/$handle', params: { handle: created.player.handle } })
+        .catch(() => undefined);
+      return created;
+    },
     onSuccess: ({ player, token }) => {
       if (token) setDevice({ username: player.handle, token });
       void navigate({ to: '/u/$handle', params: { handle: player.handle } });
