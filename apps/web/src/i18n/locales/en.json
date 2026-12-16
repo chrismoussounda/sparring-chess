@@ -927,6 +927,10 @@
     },
     "walk": {
       "youMate": "The line ends in mate: you win.",
+      "draw": {
+        "stalemate": "The line ends in stalemate: the game is a draw.",
+        "material": "The line ends in a draw: neither side has enough pieces left to mate."
+      },
       "mated": "The line ends in mate against you.",
       "mateAgainst_one": "Your opponent mates next move.",
       "mateAgainst_other": "Your opponent mates in {{count}} moves.",

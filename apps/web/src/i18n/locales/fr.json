@@ -931,6 +931,10 @@
     },
     "walk": {
       "youMate": "La ligne finit par un mat : tu gagnes.",
+      "draw": {
+        "stalemate": "La ligne finit par un pat : la partie est nulle.",
+        "material": "La ligne aboutit à une partie nulle : aucun camp n’a assez de matériel pour mater."
+      },
       "mated": "La ligne finit par un mat contre toi.",
       "mateAgainst_one": "Ton adversaire fait mat au coup suivant.",
       "mateAgainst_other": "Ton adversaire fait mat en {{count}} coups.",

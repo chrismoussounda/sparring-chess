@@ -27,14 +27,19 @@ export interface Walk {
   refutation: Refutation | null;
 }
 
-/** How a line ends for `side`: a mate either way, or the material won or lost on the way. */
-export type WalkEnd = { kind: 'mate'; won: boolean } | { kind: 'material'; gain: number };
+/** How a line ends for `side`: a mate either way, a dead draw, or the material won or lost on the way. */
+export type WalkEnd =
+  | { kind: 'mate'; won: boolean }
+  | { kind: 'draw'; reason: 'stalemate' | 'material' }
+  | { kind: 'material'; gain: number };
 
 export function walkEnd(base: string, steps: readonly LineStep[], side: 'w' | 'b'): WalkEnd {
   const last = steps[steps.length - 1];
   if (!last) return { kind: 'material', gain: 0 };
   const chess = new Chess(last.fen);
   if (chess.isCheckmate()) return { kind: 'mate', won: chess.turn() !== side };
+  if (chess.isStalemate()) return { kind: 'draw', reason: 'stalemate' };
+  if (chess.isInsufficientMaterial()) return { kind: 'draw', reason: 'material' };
   return { kind: 'material', gain: materialBalance(last.fen, side) - materialBalance(base, side) };
 }
 
@@ -63,6 +68,7 @@ export function walkStepText(
 /** How the line ends: mate, material, or when material stays even, what the engine says. */
 export function walkEndText(t: TFunction, end: WalkEnd, refutation: Refutation | null): string {
   if (end.kind === 'mate') return t(end.won ? 'puzzles.walk.youMate' : 'puzzles.walk.mated');
+  if (end.kind === 'draw') return t(`puzzles.walk.draw.${end.reason}`);
   if (refutation?.mateIn) return t('puzzles.walk.mateAgainst', { count: refutation.mateIn });
   if (end.gain !== 0)
     return t(end.gain > 0 ? 'puzzles.material.up' : 'puzzles.material.down', {
