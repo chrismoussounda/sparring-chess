@@ -1,8 +1,10 @@
 import type { MoveClass, MoveReview, Side } from '@sparring/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { fetchGame } from '../games/api.js';
 import { liveCurve, whiteCurve } from '../games/graph.js';
 import { reviewOf } from '../games/review.js';
+import { markReviewed } from '../training/api.js';
 import { liveSummary, storedSummary, type MoveSummary } from './summary.js';
 import { useThreeThings } from './useThreeThings.js';
 
@@ -40,6 +42,11 @@ export function useGameSummary(
     queryFn: () => fetchGame(gameId!),
     enabled: !!gameId,
   });
+  const analysed = game.data?.analysisStatus === 'done';
+  useEffect(() => {
+    // The game-over screen is the review of a game played here: the plan should not offer it again.
+    if (gameId && analysed) markReviewed(gameId).catch(() => undefined);
+  }, [gameId, analysed]);
   const stored = game.data ? storedSummary(game.data) : null;
   const review = game.data && reviewOf(game.data);
   const live =
