@@ -920,6 +920,7 @@ describe('WS /ws/play', () => {
       playedAt: new Date('2026-11-01T10:00:00Z'),
       pgn: '[White "rival"]\n[Black "me"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 *',
       timeControl: '600',
+      winBefore: 70,
     };
     const repo = (rows: RevengeTargetRow[]): RevengeDeps => ({
       candidates: vi.fn(async () => rows),
@@ -1014,7 +1015,7 @@ describe('WS /ws/play', () => {
           moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'],
           timeControl: { initialMs: 600_000, incrementMs: 0 },
           clocks: { white: 570_000, black: 580_000, running: null },
-          revenge: { pause: { ply: 5, distance: 0 } },
+          revenge: { pause: { ply: 5, distance: 0 }, target: { goal: 'win' } },
         },
       });
       client.ws.terminate();

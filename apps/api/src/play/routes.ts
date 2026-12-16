@@ -28,6 +28,7 @@ import {
   parseTimeControl,
   pickRevengeTarget,
   playerResult,
+  replayGoal,
   scheduleRevenge,
   type SrsCard,
   parseUci,
@@ -143,6 +144,7 @@ export function revengeTarget(
     best: sanOf(row.fen, row.best),
     allowed: row.allowedMotifs,
     missed: row.missedMotifs,
+    goal: replayGoal(row.winBefore),
   };
 }
 
