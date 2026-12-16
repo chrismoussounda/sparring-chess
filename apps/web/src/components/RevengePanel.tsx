@@ -10,6 +10,7 @@ import { sentences } from '../voice/spoken.js';
 import { Board } from './board/Board.js';
 import { primaryButton } from './ui.js';
 import { ideaOf } from '../play/revengeIdea.js';
+import { verdictShown } from '../play/revengeVerdict.js';
 
 const card = 'flex flex-col gap-2 rounded-md border px-3 py-2 text-sm';
 
@@ -35,7 +36,7 @@ export function RevengePanel({
   const san = useSan();
   const share = useShare();
   const { target, pause, result, left } = revenge;
-  if (!target) return null;
+  if (!target || (result && !verdictShown(result, moves.length, over))) return null;
   const fens = result ? [target.fen, result.fen] : [target.fen];
   // Texts that differ for a common mistake at the player's level live under `revenge.pitfall`.
   const own = target.kind === 'pitfall' ? 'revenge.pitfall' : 'revenge';
