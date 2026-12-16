@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
-import { games, mistakeContexts, mistakes, revengeEncounters } from '../schema/games.js';
+import { analyses, games, mistakeContexts, mistakes, revengeEncounters } from '../schema/games.js';
 
 export interface RevengeTargetRow {
   mistakeId: string;
@@ -28,6 +28,8 @@ export interface RevengeTargetRow {
   playedAt: Date;
   pgn: string;
   timeControl: string | null;
+  /** The player's win chance before the mistake, 0-100; null when the game has no analysis there. */
+  winBefore: number | null;
 }
 
 export interface RevengeEncounter {
@@ -88,6 +90,7 @@ const targetColumns = {
   playedAt: games.playedAt,
   pgn: games.pgn,
   timeControl: games.timeControl,
+  winBefore: analyses.winBefore,
 };
 
 export function revengeRepo(db: Db): RevengeRepo {
@@ -96,7 +99,11 @@ export function revengeRepo(db: Db): RevengeRepo {
       .select(targetColumns)
       .from(mistakes)
       .innerJoin(mistakeContexts, eq(mistakeContexts.mistakeId, mistakes.id))
-      .innerJoin(games, eq(games.id, mistakes.gameId));
+      .innerJoin(games, eq(games.id, mistakes.gameId))
+      .leftJoin(
+        analyses,
+        and(eq(analyses.gameId, mistakes.gameId), eq(analyses.ply, mistakes.ply)),
+      );
   // A puzzle marked skip means the game move was as good as the best: nothing to take revenge on.
   const worthIt = sql`coalesce((${mistakes.puzzle} ->> 'skip')::boolean, false) = false`;
 
