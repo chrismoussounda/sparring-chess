@@ -44,6 +44,25 @@ describe('walkEnd', () => {
     const base = '4k3/8/4p3/3P4/8/8/8/4K3 w - - 0 1';
     expect(walkEnd(base, walkLine(base, ['d5e6']), 'w')).toEqual({ kind: 'material', gain: 1 });
   });
+
+  it('calls a line that ends with too little to mate a draw, not a pawn won', () => {
+    const base = '4k3/8/8/8/8/8/4p3/4K3 w - - 0 1';
+    expect(walkEnd(base, walkLine(base, ['e1e2']), 'w')).toEqual({
+      kind: 'draw',
+      reason: 'material',
+    });
+    expect(walkEndText(t, { kind: 'draw', reason: 'material' }, null)).toBe(
+      en.puzzles.walk.draw.material,
+    );
+  });
+
+  it('calls a stalemate a draw', () => {
+    const base = '7k/8/6Q1/8/8/8/8/K7 w - - 0 1';
+    expect(walkEnd(base, walkLine(base, ['g6f7']), 'w')).toEqual({
+      kind: 'draw',
+      reason: 'stalemate',
+    });
+  });
 });
 
 describe('walkEndText', () => {

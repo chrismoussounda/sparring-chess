@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { games, mistakeContexts, mistakes } from '../schema/games.js';
+import { analyses, games, mistakeContexts, mistakes } from '../schema/games.js';
 import { players } from '../schema/players.js';
 import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
 import { revengeRepo } from './revenge.js';
@@ -64,9 +64,23 @@ describe.skipIf(!testDatabaseUrl)('revengeRepo.candidates', () => {
       const dueFork = await mistake(3, 'fork', new Date('2026-12-01T00:00:00Z'), 3);
       await mistake(5, 'fork', new Date('2026-12-03T00:00:00Z'), 3);
       const pin = await mistake(7, 'pin', null, 1);
+      await db.insert(analyses).values({
+        gameId: game!.id,
+        ply: 3,
+        fen: 'start',
+        moveUci: 'd2d4',
+        multipv: [],
+        classification: 'blunder',
+        winBefore: 72,
+        winAfter: 40,
+        depth: 14,
+      });
 
       const rows = await revengeRepo(db).candidates(playerId, 10);
-      expect(rows.map((r) => r.mistakeId)).toEqual([pin, dueFork]);
+      expect(rows.map((r) => [r.mistakeId, r.winBefore])).toEqual([
+        [pin, null],
+        [dueFork, 72],
+      ]);
       expect(await revengeRepo(db).candidates(playerId, 1)).toHaveLength(1);
     }));
 });

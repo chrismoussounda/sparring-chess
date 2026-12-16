@@ -1,6 +1,6 @@
-import type { GameDetail, MoveView } from '@sparring/shared';
+import type { GameDetail, MoveReview, MoveView } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { whiteCurve } from './graph.js';
+import { liveCurve, whiteCurve } from './graph.js';
 import { reviewOf } from './review.js';
 
 const move = (ply: number, winBefore: number, winAfter: number) =>
@@ -14,5 +14,20 @@ describe('whiteCurve', () => {
       moves,
     } as unknown as GameDetail)!;
     expect(whiteCurve(moves, review)).toEqual([52, 45, 40, 40, 0]);
+  });
+});
+
+const review = (ply: number, winBefore: number, winAfter: number) =>
+  ({ ply, winBefore, winAfter }) as MoveReview;
+
+describe('liveCurve', () => {
+  it("reads the opponent's moves from the player's next review", () => {
+    // Black's moves 2 and 4 are reviewed; the curve starts at the position before ply 1.
+    const reviews = [review(2, 50, 40), review(4, 30, 90)];
+    expect(liveCurve(reviews, 0, 4, 'white')).toEqual([50, 50, 60, 70, 10]);
+  });
+
+  it('starts after the setup moves of a jump', () => {
+    expect(liveCurve([review(7, 80, 20)], 6, 2, 'black')).toEqual([20, 80, 80]);
   });
 });

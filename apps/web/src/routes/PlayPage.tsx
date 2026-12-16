@@ -5,6 +5,7 @@ import {
   gameStatus,
   isValidFen,
   MIN_STORED_PLIES,
+  playerResult,
   resultOf,
   type GuideQuestion,
   type Side,
@@ -26,6 +27,7 @@ import { CoachPanel } from '../components/CoachPanel.js';
 import { ReasonField } from '../components/ReasonField.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
+import { EvalGraph } from '../components/EvalGraph.js';
 import { ExplainPanel } from '../components/ExplainPanel.js';
 import { GameOverLine } from '../components/GameOverLine.js';
 import { GameSummary } from '../components/GameSummary.js';
@@ -57,6 +59,7 @@ import { materialDiff } from '../game/material.js';
 import {
   clockTime,
   hasPlayerMove,
+  playedSpan,
   playerMoveCount,
   type EngineGameState,
 } from '../play/engineGame.js';
@@ -132,6 +135,7 @@ export function PlayPage() {
   const {
     fen: linkFen,
     revenge: revengeLink,
+    jump: jumpLink,
     pitfall: pitfallLink,
     imitate: imitateLink,
     opportunity: opportunityLink,
@@ -153,7 +157,12 @@ export function PlayPage() {
     if (imitateLink) return { ...saved, imitate: { scoutId: imitateLink } };
     if (pitfallLink) return revengeOn(saved, { kind: 'pitfall', id: pitfallLink });
     if (revengeLink)
-      return revengeOn(saved, revengeLink === 'auto' ? null : { kind: 'mistake', id: revengeLink });
+      return revengeOn(
+        saved,
+        revengeLink === 'auto'
+          ? null
+          : { kind: 'mistake', id: revengeLink, ...(jumpLink && { jump: true }) },
+      );
     if (opportunityLink && saved.opportunity === 'off')
       return { ...saved, opportunity: 'on' as const };
     if (adaptiveLink) return { ...saved, adaptive: true };
@@ -236,6 +245,7 @@ export function PlayPage() {
     storedId,
     Object.values(state.reviews),
     game ? playerMoveCount(game, state.moves) : 0,
+    over && game ? playedSpan(game, state.moves) : null,
   );
   const start = (next: NewGameSettings) => {
     saveSettings(settingsToSave(next, loadSettings(), playedFrom));
@@ -460,6 +470,7 @@ export function PlayPage() {
     <RevengePanel
       revenge={state.revenge}
       over={!!over}
+      outcome={over ? playerResult(over, color) : undefined}
       startFen={game.startFen}
       moves={state.moves}
       onJump={() =>
@@ -684,10 +695,22 @@ export function PlayPage() {
             )}
             {storedId && <ThreeThingsCard gameId={storedId} />}
             {over && <GameSummary state={summary} result={gameOverText(t, over, color)} />}
-            {over && device && !state.local && (
-              <PlanGameOver plies={state.moves.length - game.setupPlies} />
+            {over && summary.graph && summary.graph.curve.length > 1 && (
+              <EvalGraph
+                curve={summary.graph.curve}
+                ply={Math.max(0, derived.ply - game.setupPlies)}
+                grades={summary.graph.grades}
+                onSelect={(ply) => navigate(ply + game.setupPlies)}
+              />
             )}
-            {over && <OpenOnBoard fen={derived.fen} side={color} className="self-start" />}
+            {over && (
+              <PlanGameOver
+                plan={!!device && !state.local}
+                plies={state.moves.length - game.setupPlies}
+              >
+                <OpenOnBoard fen={derived.fen} side={color} />
+              </PlanGameOver>
+            )}
             {over && game.opportunity !== 'off' && (
               <ChanceTracker
                 chances={state.opportunities}

@@ -5,7 +5,7 @@ import type { Api } from 'chessground/api';
 import type { Config } from 'chessground/config';
 import type { DrawShape } from 'chessground/draw';
 import type { Dests, Key } from 'chessground/types';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { clearPreview, usePreviewedMove } from '../../game/movePreview.js';
 import { usePrefs } from '../../prefs.js';
@@ -13,6 +13,7 @@ import { ANIMATION_SPEEDS, animationSpeed, coordinates } from '../../boardOption
 import { boardBackground, boardTheme, pieceCss, pieceSet } from '../../themes.js';
 import type { Blindfold } from '../../voice/blindfold.js';
 import { useVoiceBoard, type VoiceCommands } from '../../voice/voiceBoard.js';
+import { premoveDests } from './premove.js';
 import { refusedMove } from './refused.js';
 import { arrow, candidateBrushes, circle } from './shapes.js';
 import 'chessground/assets/chessground.base.css';
@@ -95,6 +96,11 @@ export function Board({
   const preview = blindfold === 'off' && !still ? previewed?.move : undefined;
   useEffect(() => clearPreview, [fen]);
 
+  const premoves = useMemo(
+    () => (premove ? premoveDests(fen, premove) : new Map<string, string[]>()),
+    [fen, premove],
+  );
+
   const prefs = usePrefs();
   const coords = coordinates(prefs.coordinates);
   const duration = ANIMATION_SPEEDS[animationSpeed(prefs.animation)];
@@ -116,7 +122,7 @@ export function Board({
       dests: (movable && !preview ? dests : new Map()) as Dests,
       showDests: prefs.moveDots,
     },
-    premovable: { enabled: !!premove && !preview },
+    premovable: { enabled: !!premove && !preview, customDests: premoves as Dests },
     drawable: {
       brushes: candidateBrushes,
       autoShapes: preview

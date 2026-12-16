@@ -6,6 +6,22 @@ import type { SrsCard } from './srs.js';
 export const REVENGE_OUTCOMES = ['fixed', 'repeated'] as const;
 export type RevengeOutcome = (typeof REVENGE_OUTCOMES)[number];
 
+export const REPLAY_GOALS = ['win', 'draw'] as const;
+export type ReplayGoal = (typeof REPLAY_GOALS)[number];
+
+/**
+ * What to aim for from the position before a mistake, by the player's win chance there (0-100):
+ * nothing when it was lost anyway.
+ */
+export function replayGoal(winBefore: number | null): ReplayGoal | null {
+  if (winBefore === null) return null;
+  if (winBefore >= 65) return 'win';
+  return winBefore >= 35 ? 'draw' : null;
+}
+
+export const goalReached = (goal: ReplayGoal, result: 'win' | 'draw' | 'loss') =>
+  result === 'win' || (goal === 'draw' && result === 'draw');
+
 /**
  * Meeting a mistake again over the board is scheduled like its puzzle: getting it right counts as a
  * clean solve, or a solve with a hint when the thinking routine helped; playing it again resets the

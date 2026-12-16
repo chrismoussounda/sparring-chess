@@ -33,6 +33,7 @@ const row: RevengeTargetRow = {
   playedAt: new Date('2026-11-01T10:00:00Z'),
   pgn: '',
   timeControl: '600',
+  winBefore: 50,
 };
 
 const pitfallOption = {
@@ -76,6 +77,7 @@ describe('revenge routes', () => {
       color: 'black',
       move: 'Nd4',
       best: 'Nf6',
+      goal: 'draw',
       status: 'repeated',
       timesSeen: 3,
       due: false,

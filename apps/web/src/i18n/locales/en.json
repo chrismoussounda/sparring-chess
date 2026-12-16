@@ -210,6 +210,8 @@
     "revengeLoading": "Loading your mistakes…",
     "revengeNone": "No mistake to take revenge on yet: import and analyse some games first.",
     "revengeFailed": "Your mistakes could not be loaded.",
+    "revengeJump": "Start at the mistake",
+    "revengeJumpHint": "The moves of your past game are played for you, with the clocks you had then.",
     "imitating": "Playing like {{name}}",
     "imitateHint": "Their openings, their style and their clock, at their level ({{rating}} on Lichess).",
     "imitateNoRating": "Their openings, their style and their clock.",
@@ -765,6 +767,7 @@
     "daily": "daily"
   },
   "review": {
+    "playFromMistake": "Play from this mistake",
     "title": "Game review",
     "panel": {
       "label": "Selected move",
@@ -924,6 +927,10 @@
     },
     "walk": {
       "youMate": "The line ends in mate: you win.",
+      "draw": {
+        "stalemate": "The line ends in stalemate: the game is a draw.",
+        "material": "The line ends in a draw: neither side has enough pieces left to mate."
+      },
       "mated": "The line ends in mate against you.",
       "mateAgainst_one": "Your opponent mates next move.",
       "mateAgainst_other": "Your opponent mates in {{count}} moves.",
@@ -1345,6 +1352,18 @@
     "openPuzzles": "Open your puzzles"
   },
   "revenge": {
+    "goal": {
+      "win": "You were winning here. Your goal: win the game.",
+      "draw": "The position was balanced here. Your goal: at least a draw.",
+      "reached": {
+        "win": "Goal reached: this time you won from the position you once spoiled.",
+        "draw": "Goal reached: this time you held the position."
+      },
+      "missed": {
+        "win": "Goal missed: this position was winning. Try it again later.",
+        "draw": "Goal missed: this position could be held. Try it again later."
+      }
+    },
     "left": "The game has moved away from your mistake against {{opponent}}.",
     "jumpHint": "Start again from that position, with the colour and clocks you had then.",
     "jump": "Jump straight there",

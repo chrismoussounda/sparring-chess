@@ -6,6 +6,7 @@ import {
   engineGameReducer,
   hasPlayerMove,
   initialEngineGame,
+  playedSpan,
   playerMoveCount,
 } from './engineGame.js';
 
@@ -269,6 +270,18 @@ describe('playerMoveCount', () => {
     expect(playerMoveCount(snapshot, moves)).toBe(3);
     expect(playerMoveCount({ ...snapshot, color: 'black' }, moves)).toBe(2);
     expect(playerMoveCount({ ...snapshot, setupPlies: 2 }, moves)).toBe(2);
+  });
+});
+
+describe('playedSpan', () => {
+  it('starts after the setup moves, with the side to move there', () => {
+    const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'];
+    expect(playedSpan(snapshot, moves)).toEqual({ from: 0, plies: 5, first: 'white' });
+    expect(playedSpan({ ...snapshot, setupPlies: 3 }, moves)).toEqual({
+      from: 3,
+      plies: 2,
+      first: 'black',
+    });
   });
 });
 

@@ -7,7 +7,7 @@ import { coachLevelSchema, coachToneSchema } from '../coach/settings.js';
 import { MOVE_CLASSES } from '../eval/classify.js';
 import { playerHandleSchema } from '../players.schema.js';
 import { SUPPORTED_LANGUAGES } from '../i18n.js';
-import { REVENGE_OUTCOMES } from '../revenge.js';
+import { REPLAY_GOALS, REVENGE_OUTCOMES } from '../revenge.js';
 import { SCOUT_SOURCES } from '../scout.js';
 import {
   MAX_RATING,
@@ -217,6 +217,8 @@ export const revengeTargetSchema = z.discriminatedUnion('kind', [
     /** ISO date. */
     playedAt: z.string(),
     opponent: z.string(),
+    /** What to reach from the position, by the player's chances there; null when it was lost. */
+    goal: z.enum(REPLAY_GOALS).nullable().optional(),
     ...revengeTargetBase,
   }),
   z.object({

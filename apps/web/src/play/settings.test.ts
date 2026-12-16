@@ -57,6 +57,9 @@ describe('toGameStart', () => {
       toGameStart(revengeOn(DEFAULT_SETTINGS, { kind, id }))?.revenge;
     expect(pick('mistake')).toEqual({ mistakeId: id });
     expect(pick('pitfall')).toEqual({ pitfallId: id });
+    expect(
+      toGameStart(revengeOn(DEFAULT_SETTINGS, { kind: 'mistake', id, jump: true }))?.revenge,
+    ).toEqual({ mistakeId: id, jump: true });
   });
 
   it('refuses an invalid FEN', () => {

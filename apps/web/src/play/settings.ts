@@ -25,14 +25,18 @@ export type StartPosition =
 export interface RevengePick {
   kind: 'mistake' | 'pitfall';
   id: string;
+  /** Start at the mistake itself, replaying the past game's moves up to it. */
+  jump?: boolean;
 }
 
 /** Off, a target drawn by the server, or one the player chose (the first listed until then). */
 export type RevengeChoice =
   { kind: 'off' } | { kind: 'auto' } | { kind: 'pick'; pick: RevengePick | null };
 
-const revengeStart = (pick: RevengePick) =>
-  pick.kind === 'mistake' ? { mistakeId: pick.id } : { pitfallId: pick.id };
+const revengeStart = (pick: RevengePick) => ({
+  ...(pick.kind === 'mistake' ? { mistakeId: pick.id } : { pitfallId: pick.id }),
+  ...(pick.jump && { jump: true }),
+});
 
 export interface NewGameSettings {
   rating: number;

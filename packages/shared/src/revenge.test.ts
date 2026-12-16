@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { pickRevengeTarget, revengeWeight, scheduleRevenge } from './revenge.js';
+import {
+  goalReached,
+  pickRevengeTarget,
+  replayGoal,
+  revengeWeight,
+  scheduleRevenge,
+} from './revenge.js';
 
 const now = new Date('2026-12-02T12:00:00Z');
 const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
@@ -60,5 +66,24 @@ describe('pickRevengeTarget', () => {
   it('finds nothing when every mistake is fixed', () => {
     expect(pickRevengeTarget([candidate({ status: 'fixed' })], now)).toBeNull();
     expect(pickRevengeTarget([], now)).toBeNull();
+  });
+});
+
+describe('replayGoal', () => {
+  it('aims to win a won position, to hold a balanced one, and at nothing in a lost one', () => {
+    expect(replayGoal(80)).toBe('win');
+    expect(replayGoal(65)).toBe('win');
+    expect(replayGoal(50)).toBe('draw');
+    expect(replayGoal(35)).toBe('draw');
+    expect(replayGoal(20)).toBeNull();
+    expect(replayGoal(null)).toBeNull();
+  });
+
+  it('counts a win for either goal and a draw only for a draw goal', () => {
+    expect(goalReached('win', 'win')).toBe(true);
+    expect(goalReached('win', 'draw')).toBe(false);
+    expect(goalReached('draw', 'draw')).toBe(true);
+    expect(goalReached('draw', 'win')).toBe(true);
+    expect(goalReached('draw', 'loss')).toBe(false);
   });
 });
