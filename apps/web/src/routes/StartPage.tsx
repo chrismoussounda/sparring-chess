@@ -195,7 +195,7 @@ function Check({
   const [showResult, setShowResult] = useState(false);
   const askedAt = useRef(0);
   const over = sessionOver(session);
-  const { prepare } = useNextLesson(handle);
+  const { prepare, open, opening } = useNextLesson(handle);
   const save = useMutation({
     mutationFn: savePlacement,
     onSuccess: (last) => {
@@ -275,7 +275,7 @@ function Check({
     return (
       <BoardScreen title={t('placement.title')}>
         <div className="mx-auto flex w-full max-w-md flex-col overflow-y-auto">
-          <ResultCard handle={handle} result={result} />
+          <ResultCard result={result} open={open} opening={opening} />
         </div>
       </BoardScreen>
     );
@@ -349,9 +349,16 @@ function Check({
   );
 }
 
-function ResultCard({ handle, result }: { handle: string; result: PlacementResult }) {
+function ResultCard({
+  result,
+  open,
+  opening,
+}: {
+  result: PlacementResult;
+  open: () => Promise<void>;
+  opening: boolean;
+}) {
   const { t } = useTranslation();
-  const { open, opening } = useNextLesson(handle);
   return (
     <section className={card} aria-labelledby="placement-result">
       <h2 id="placement-result" className={`${heading} text-lg`}>
