@@ -6,7 +6,7 @@ import {
 } from '@sparring/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useReducer, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select } from '../components/controls/Select.js';
 import { BoardScreen } from '../components/BoardLayout.js';
@@ -21,6 +21,7 @@ import { ApiError } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { weaknessTitle } from '../players/weakness.js';
 import { fetchNextPuzzle, fetchSession } from '../puzzles/api.js';
+import { parkPuzzle, parkedPuzzle, unparkPuzzle } from '../puzzles/parked.js';
 import { currentSession, focusOf, startSession, touchSession } from '../puzzles/sessionStore.js';
 
 import { PuzzleTrainer } from '../components/PuzzleTrainer.js';
@@ -85,13 +86,34 @@ export function PuzzlesPage() {
     setEnded(false);
     void queryClient.resetQueries({ queryKey: ['puzzle', 'next'] });
   };
+  const parked = device ? parkedPuzzle({ username: device.username, focus: focusKey }) : null;
+  const [, unparked] = useReducer((n: number) => n + 1, 0);
+  const leaveParked = () => {
+    unparkPuzzle();
+    unparked();
+  };
+  const shown = parked?.puzzle ?? puzzle.data;
   const summary = !!device && !!attempts.data && (ended || (nothingDue && done.length > 0));
-  if (!summary && puzzle.data)
+  if (!summary && shown)
     return (
       <BoardScreen title={t('puzzles.title')}>
         <PuzzleTrainer
-          key={puzzle.data.id}
-          puzzle={puzzle.data}
+          key={parked ? `${shown.id}|parked` : shown.id}
+          puzzle={shown}
+          resume={parked?.resume}
+          onLeave={parked ? leaveParked : undefined}
+          onOpenBoard={
+            device
+              ? (resume) =>
+                  parkPuzzle({
+                    username: device.username,
+                    focus: focusKey,
+                    search,
+                    puzzle: shown,
+                    resume,
+                  })
+              : undefined
+          }
           attempts={done}
           focus={focus}
           training={training}

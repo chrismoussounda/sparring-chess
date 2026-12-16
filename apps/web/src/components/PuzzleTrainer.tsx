@@ -54,6 +54,7 @@ import { useMoveSound } from '../hooks/useMoveSound.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { OpenOnBoard } from './OpenOnBoard.js';
+import type { PuzzleResume } from '../puzzles/parked.js';
 import { arrow } from './board/shapes.js';
 import { CoachText } from './CoachText.js';
 import { QuotedParts } from './QuotedParts.js';
@@ -74,6 +75,9 @@ export function PuzzleTrainer({
   onAttempt,
   onEnd,
   onNext,
+  resume,
+  onOpenBoard,
+  onLeave,
 }: {
   puzzle: PuzzleView;
   /** Null outside a puzzles session: no session strip, and Next calls `onNext`. */
@@ -84,11 +88,17 @@ export function PuzzleTrainer({
   onAttempt: (result: { success: boolean; hints: number }) => void;
   onEnd: () => void;
   onNext?: () => void;
+  /** Where a puzzle left for the free board was: it is not played or recorded again. */
+  resume?: PuzzleResume;
+  onOpenBoard?: (resume: PuzzleResume) => void;
+  onLeave?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const san = useSan();
   const queryClient = useQueryClient();
-  const [stored, setState] = useState<PuzzleState>(() => startPuzzle(puzzle.fen, puzzle.lastMove));
+  const [stored, setState] = useState<PuzzleState>(
+    () => resume?.state ?? startPuzzle(puzzle.fen, puzzle.lastMove),
+  );
   const onUnchecked = useCallback(() => setState(uncheckedMove), []);
   const check = useMoveCheck(
     playerTurn(stored) ? stored.fen : (stored.before?.fen ?? null),
@@ -101,7 +111,7 @@ export function PuzzleTrainer({
   );
   const [started] = useState(() => Date.now());
   // Only the first try is scheduled; a retry right after is practice, like Chessable's.
-  const [tries, setTries] = useState(0);
+  const [tries, setTries] = useState(resume?.tries ?? 0);
   const [hint, setHint] = useState({ index: 0, level: 0, used: 0 });
   const afterWrong =
     state.outcome === 'failed' && state.wrong
@@ -141,7 +151,7 @@ export function PuzzleTrainer({
   useMoveSound(boardFen);
 
   useEffect(() => {
-    if (state.outcome === 'checking') return;
+    if (state === resume?.state || state.outcome === 'checking') return;
     if (state.outcome !== 'playing') {
       playSound(state.outcome === 'solved' ? 'right' : 'wrong');
       if (tries === 0) mutate({ success: state.outcome === 'solved', hints: hint.used });
@@ -150,7 +160,7 @@ export function PuzzleTrainer({
     if (playerTurn(state)) return;
     const timer = setTimeout(() => setState((s) => replyMove(s, puzzle.line)), REPLY_MS);
     return () => clearTimeout(timer);
-  }, [state, puzzle.line, mutate, tries, hint.used]);
+  }, [state, resume, puzzle.line, mutate, tries, hint.used]);
 
   const onMove = (from: string, to: string, promotion?: string) => {
     const uci = boardUci(state.fen, from, to, puzzle.line[state.index], promotion);
@@ -203,8 +213,9 @@ export function PuzzleTrainer({
   const repeated = state.index === 0 && state.wrong === puzzle.played;
   const gameLine = repeated ? explainedLine(puzzle.fen, puzzle.played, puzzle.explanation) : null;
   const wrongLine = gameLine ?? (state.wrong ? [state.wrong, ...replyLine] : []);
-  const nextIn = attempt.data?.nextDueAt && relativeTime(attempt.data.nextDueAt, i18n.language);
-  const rating = attempt.data?.rating;
+  const result = attempt.data ?? (state === resume?.state ? resume.result : undefined);
+  const nextIn = result?.nextDueAt && relativeTime(result.nextDueAt, i18n.language);
+  const rating = result?.rating;
   const toPlay = puzzle.goal ? t(`puzzles.toPlay.${color}`) : null;
   const full = !!attempts && sessionRounds(attempts).length >= SESSION_SIZE;
   const canHint = state.outcome === 'playing' && playerTurn(state) && level < ladder.length;
@@ -245,9 +256,12 @@ export function PuzzleTrainer({
           : null;
   useSpeak(spoken, { channel: 'feedback' });
 
-  const next =
-    onNext ??
-    (full ? onEnd : () => void queryClient.invalidateQueries({ queryKey: ['puzzle', 'next'] }));
+  const next = () => {
+    onLeave?.();
+    if (onNext) onNext();
+    else if (full) onEnd();
+    else void queryClient.invalidateQueries({ queryKey: ['puzzle', 'next'] });
+  };
 
   if (thinking)
     return (
@@ -385,9 +399,9 @@ export function PuzzleTrainer({
           <p className="text-sm text-muted">{t('hints.used', { count: hint.used })}</p>
         )}
         {finished && tries > 0 && <p className="text-sm text-muted">{t('puzzles.practice')}</p>}
-        {finished && attempt.data && (
+        {finished && result && (
           <p className="text-sm text-muted">
-            {attempt.data.status === 'fixed'
+            {result.status === 'fixed'
               ? t('puzzles.fixed')
               : nextIn
                 ? t('puzzles.next', { when: nextIn })
@@ -514,7 +528,13 @@ export function PuzzleTrainer({
           {t('play.fromHere')}
         </Link>
       )}
-      {finished && <OpenOnBoard fen={puzzle.fen} />}
+      {finished && (
+        <OpenOnBoard
+          fen={puzzle.fen}
+          back={onOpenBoard && 'puzzle'}
+          onOpen={onOpenBoard && (() => onOpenBoard({ state, tries, result }))}
+        />
+      )}
       {finished && (
         <button
           type="button"

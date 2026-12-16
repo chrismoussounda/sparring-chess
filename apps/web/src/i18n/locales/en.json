@@ -130,6 +130,7 @@
     "open": "Open on the free board",
     "badPosition": "That position could not be set up, so the board starts from the beginning.",
     "hint": "Show the best moves",
+    "backToPuzzle": "Back to the puzzle",
     "arrows": "Arrows on the engine’s best moves",
     "bar": {
       "hint": "Hint"

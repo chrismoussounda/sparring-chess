@@ -81,6 +81,7 @@ const routeTree = rootRoute.addChildren([
     validateSearch: (search: Record<string, unknown>): BoardSearch => ({
       ...(typeof search.fen === 'string' && { fen: search.fen }),
       ...((search.side === 'white' || search.side === 'black') && { side: search.side }),
+      ...(search.back === 'puzzle' && { back: 'puzzle' as const }),
     }),
   }),
   createRoute({

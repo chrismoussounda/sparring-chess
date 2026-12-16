@@ -1,5 +1,5 @@
 import { START_FEN, type Side } from '@sparring/shared';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAsk } from '../coach/useAsk.js';
@@ -24,11 +24,12 @@ import { useGame } from '../game/useGame.js';
 import { useMoveSound } from '../hooks/useMoveSound.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { setPrefs, usePrefs } from '../prefs.js';
+import { parkedPuzzle } from '../puzzles/parked.js';
 
 export function BoardPage() {
   const link = useSearch({ from: '/board' });
   // A new link remounts the board, so it starts afresh from its position.
-  return <FreeBoard key={`${link.fen ?? START_FEN}|${link.side}`} link={link} />;
+  return <FreeBoard key={`${link.fen ?? START_FEN}|${link.side}|${link.back}`} link={link} />;
 }
 
 function FreeBoard({ link }: { link: BoardSearch }) {
@@ -59,6 +60,7 @@ function FreeBoard({ link }: { link: BoardSearch }) {
 
   const playing = game.isLive && game.status.kind === 'playing';
   const { engineArrows } = usePrefs();
+  const backTo = link.back === 'puzzle' ? parkedPuzzle()?.search : undefined;
   const [hintFen, setHintFen] = useState<string | null>(null);
   const showArrows = game.status.kind === 'playing' && (engineArrows || hintFen === game.fen);
   const analysis = useAnalysis(showArrows ? game.fen : null, undefined, 3);
@@ -174,6 +176,11 @@ function FreeBoard({ link }: { link: BoardSearch }) {
         </>
       }
     >
+      {backTo && (
+        <Link to="/puzzles" search={backTo} className={`${button} text-center`}>
+          {t('board.backToPuzzle')}
+        </Link>
+      )}
       {start.bad && (
         <p role="status" className="rounded-xl bg-warn px-3 py-2 text-sm text-warn-ink">
           {t('board.badPosition')}
