@@ -13,7 +13,7 @@ import { Chess } from 'chess.js';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
 import type { Square } from 'chess.js';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Board } from './board/Board.js';
 import { BarButton } from './ActionBar.js';
@@ -25,6 +25,7 @@ import { button, primaryButton } from './ui.js';
 import { useAnalysis } from '../engine/useAnalysis.js';
 import { useMoveCheck } from '../engine/useMoveCheck.js';
 import { explanationParts, lineStartsAfter, lineText } from '../games/explain.js';
+import { sanLine } from '../games/explore.js';
 import { fenPly } from '../games/moveNumber.js';
 import { sanOf } from '../games/review.js';
 import { motifName } from '../i18n/motifs.js';
@@ -57,6 +58,7 @@ import { OpenOnBoard } from './OpenOnBoard.js';
 import type { PuzzleResume } from '../puzzles/parked.js';
 import { arrow } from './board/shapes.js';
 import { CoachText } from './CoachText.js';
+import { MoveButton } from './MoveButton.js';
 import { QuotedParts } from './QuotedParts.js';
 import { PreferredMove } from './PreferredMove.js';
 import { mediumDate } from '../i18n/dates.js';
@@ -460,24 +462,23 @@ export function PuzzleTrainer({
 
       {finished && walk && (
         <section className="flex flex-col gap-2">
-          <div className="flex flex-wrap gap-x-1 gap-y-0.5 rounded-xl border border-line bg-surface p-2">
-            {walk.steps.map((step, i) => (
-              <button
-                key={i}
-                type="button"
-                aria-current={walk.at === i + 1 ? 'step' : undefined}
-                className="whitespace-nowrap rounded px-1 py-0.5 text-sm font-semibold text-ink hover:bg-soft aria-[current=step]:bg-accent aria-[current=step]:text-accent-ink"
-                onClick={() => show(i + 1)}
-              >
-                {lineText(
-                  [sanOf(i === 0 ? walk.base : walk.steps[i - 1]!.fen, step.uci)],
-                  fenPly(walk.base) + i,
-                  san,
-                  i === 0,
-                )}
-              </button>
+          <p className="text-sm">
+            {sanLine(
+              walk.base,
+              walk.steps.map((step) => step.uci),
+            ).map((move, i) => (
+              <Fragment key={i}>
+                {i > 0 && ' '}
+                <MoveButton
+                  move={move}
+                  label={lineText([move.san], fenPly(walk.base) + i, san, i === 0)}
+                  active={walk.at === i + 1}
+                  onPlay={() => show(i + 1)}
+                  plain
+                />
+              </Fragment>
             ))}
-          </div>
+          </p>
           {walk.explained && puzzle.explanation && (
             <GameMoveText
               puzzle={puzzle}
