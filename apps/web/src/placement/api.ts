@@ -1,9 +1,7 @@
-import type { PlacementInput, PlacementResult, PlacementView } from '@sparring/shared';
+import type { PlacementInput, PlacementView } from '@sparring/shared';
 import { queryOptions } from '@tanstack/react-query';
-import { loadSettings, saveSettings } from '../play/settings.js';
 import { apiFetch } from '../players/api.js';
 import { authHeaders, type Device } from '../players/device.js';
-import { setPrefs } from '../prefs.js';
 
 export const fetchPlacement = async (device?: Device) =>
   (await apiFetch<PlacementView>('/placement', device && { headers: authHeaders(device) }))!;
@@ -21,8 +19,3 @@ export const savePlacement = async (input: PlacementInput) =>
     method: 'POST',
     body: JSON.stringify(input),
   }))!;
-
-export function applyPlacement(result: PlacementResult) {
-  saveSettings({ ...loadSettings(), rating: result.engineRating });
-  setPrefs({ coachLevel: result.coachLevel });
-}

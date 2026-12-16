@@ -18,7 +18,8 @@ import { LoadError } from '../components/LoadError.js';
 import { Board } from '../components/board/Board.js';
 import { Spinner } from '../components/Spinner.js';
 import { button, card, eyebrow, heading, primaryButton, tapArea } from '../components/ui.js';
-import { applyPlacement, placementQuery, savePlacement } from '../placement/api.js';
+import { placementQuery, savePlacement } from '../placement/api.js';
+import { applyPlacement } from '../placement/apply.js';
 import {
   answer,
   currentQuestion,
