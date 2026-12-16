@@ -151,6 +151,15 @@ export function clockTime(clocks: Clocks, clocksAt: number, side: Side, now: num
 }
 
 /** How many moves the player has made since the game's setup moves. */
+export function playedSpan(game: GameSnapshot, moves: readonly string[]) {
+  const startTurn = sideOf(new Chess(game.startFen).turn());
+  return {
+    from: game.setupPlies,
+    plies: moves.length - game.setupPlies,
+    first: game.setupPlies % 2 === 0 ? startTurn : other(startTurn),
+  };
+}
+
 export function playerMoveCount(game: GameSnapshot, moves: readonly string[]): number {
   const startTurn = sideOf(new Chess(game.startFen).turn());
   let count = 0;

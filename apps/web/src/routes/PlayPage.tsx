@@ -26,6 +26,7 @@ import { CoachPanel } from '../components/CoachPanel.js';
 import { ReasonField } from '../components/ReasonField.js';
 import { PromotionDialog, type PromotionPiece } from '../components/board/PromotionDialog.js';
 import { EvalBar } from '../components/EvalBar.js';
+import { EvalGraph } from '../components/EvalGraph.js';
 import { ExplainPanel } from '../components/ExplainPanel.js';
 import { GameOverLine } from '../components/GameOverLine.js';
 import { GameSummary } from '../components/GameSummary.js';
@@ -57,6 +58,7 @@ import { materialDiff } from '../game/material.js';
 import {
   clockTime,
   hasPlayerMove,
+  playedSpan,
   playerMoveCount,
   type EngineGameState,
 } from '../play/engineGame.js';
@@ -236,6 +238,7 @@ export function PlayPage() {
     storedId,
     Object.values(state.reviews),
     game ? playerMoveCount(game, state.moves) : 0,
+    over && game ? playedSpan(game, state.moves) : null,
   );
   const start = (next: NewGameSettings) => {
     saveSettings(settingsToSave(next, loadSettings(), playedFrom));
@@ -684,6 +687,14 @@ export function PlayPage() {
             )}
             {storedId && <ThreeThingsCard gameId={storedId} />}
             {over && <GameSummary state={summary} result={gameOverText(t, over, color)} />}
+            {over && summary.graph && summary.graph.curve.length > 1 && (
+              <EvalGraph
+                curve={summary.graph.curve}
+                ply={Math.max(0, derived.ply - game.setupPlies)}
+                grades={summary.graph.grades}
+                onSelect={(ply) => navigate(ply + game.setupPlies)}
+              />
+            )}
             {over && device && !state.local && (
               <PlanGameOver plies={state.moves.length - game.setupPlies} />
             )}

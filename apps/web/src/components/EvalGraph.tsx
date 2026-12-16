@@ -63,7 +63,7 @@ export function EvalGraph({ curve, ply, grades, onSelect }: Props) {
       aria-valuenow={ply}
       onPointerDown={select}
       onKeyDown={step}
-      className="h-16 w-full cursor-pointer touch-none rounded-lg bg-black-side"
+      className="h-16 w-full shrink-0 cursor-pointer touch-none rounded-lg bg-black-side"
     >
       {width > 0 && (
         <>
