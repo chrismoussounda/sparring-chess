@@ -27,7 +27,7 @@ export async function setup({ rateLimits = false, coachKeys = true } = {}) {
   // Mails to these addresses fail, as when the mail service is down.
   const bounced = new Set<string>();
   const app = Fastify();
-  if (rateLimits) await registerRateLimits(app, null);
+  if (rateLimits) await registerRateLimits(app);
   await app.register(sessionsPlugin, {
     secret: 'a-test-secret-that-is-long-enough-to-sign',
     secure: false,

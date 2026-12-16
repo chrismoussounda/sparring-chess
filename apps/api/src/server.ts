@@ -12,6 +12,7 @@ import {
   endgameScanStore,
   gameRepo,
   goalRepo,
+  keyValueRepo,
   placementRepo,
   lessonRepo,
   visionRepo,
@@ -27,6 +28,7 @@ import {
   revengeRepo,
   playerRepo,
   scoutStore,
+  sessionRepo,
   positionIndex,
   repertoireRepo,
   thinkingRepo,
@@ -50,7 +52,7 @@ import { logMailer, smtpMailer } from './auth/mailer.js';
 import { googleProvider, lichessProvider } from './auth/oauth.js';
 import { argon2Passwords } from './auth/passwords.js';
 import { SESSION_TTL_MS } from './auth/sessions.js';
-import { redisSessionEpochs, redisSessionStore } from './auth/store.js';
+import { pgSessionEpochs, pgSessionStore } from './auth/store.js';
 import { loadConfig } from './config.js';
 import { cachedLines } from './coach/cachedLines.js';
 import { fallbackStore } from './coach/store.js';
@@ -101,7 +103,7 @@ try {
 
 const maia = config.MAIA3_URL ? new Maia3Client({ url: config.MAIA3_URL, timeoutMs: 3000 }) : null;
 
-const cacheStore = fallbackStore(redis);
+const cacheStore = fallbackStore(keyValueRepo(db));
 const coachModel = createCoachModel({
   provider: config.COACH_PROVIDER,
   apiKey: config.COACH_API_KEY,
@@ -276,8 +278,8 @@ const app = await buildApp(
         secret: config.SESSION_SECRET,
         secure: config.NODE_ENV === 'production',
         webOrigin: config.WEB_ORIGIN,
-        store: redisSessionStore(redis, SESSION_TTL_MS),
-        epochs: redisSessionEpochs(redis),
+        store: pgSessionStore(sessionRepo(db), SESSION_TTL_MS),
+        epochs: pgSessionEpochs(sessionRepo(db)),
         accounts,
       },
       account: {
@@ -328,7 +330,7 @@ const app = await buildApp(
           return app.log;
         },
       }),
-    rateLimits: { redis },
+    rateLimits: true,
     scouting: {
       store: scouts,
       players,

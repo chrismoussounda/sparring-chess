@@ -1,7 +1,6 @@
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyServerOptions } from 'fastify';
-import type { Redis } from 'ioredis';
 import { chesscomClaimRoutes, type ChesscomClaimDeps } from './auth/chesscom.js';
 import { coachKeyRoutes, type CoachKeyDeps } from './auth/coach-key-routes.js';
 import type { OwnCoach } from './auth/coachKey.js';
@@ -78,8 +77,7 @@ export interface AppDeps {
     coachKey: CoachKeyDeps;
   } | null;
   ownCoach?: OwnCoach | null;
-  /** Counts in Redis when given one, else in memory; no limits without it. */
-  rateLimits?: { redis: Redis | null } | null;
+  rateLimits?: boolean;
 }
 
 const SLOW_REQUEST_MS = 1000;
@@ -106,7 +104,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true,
   });
-  if (deps.rateLimits) await registerRateLimits(app, deps.rateLimits.redis);
+  if (deps.rateLimits) await registerRateLimits(app);
   if (deps.auth) {
     await app.register(sessionsPlugin, deps.auth.sessions);
     await app.register(accountRoutes, deps.auth.account);

@@ -88,7 +88,7 @@ describe('rate limits', () => {
       version: 'test',
       checks: { database: up, redis: up, engine: up },
       engine: null,
-      rateLimits: { redis: null },
+      rateLimits: true,
     });
     for (let i = 0; i < GLOBAL_LIMIT.max + 1; i++) {
       expect((await app.inject({ url: '/health' })).statusCode).toBe(200);
@@ -153,7 +153,7 @@ describe('TRUST_PROXY', () => {
           version: 'test',
           checks: { database: up, redis: up, engine: up },
           engine: null,
-          rateLimits: { redis: null },
+          rateLimits: true,
         },
         { trustProxy },
       );
