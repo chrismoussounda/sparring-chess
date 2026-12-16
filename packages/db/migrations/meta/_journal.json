@@ -379,6 +379,20 @@
       "when": 1797406545817,
       "tag": "0053_sessions_and_key_values",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797432329787,
+      "tag": "0054_sync_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797432546895,
+      "tag": "0055_sync_triggers",
+      "breakpoints": true
     }
   ]
 }

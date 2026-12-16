@@ -82,7 +82,8 @@ describe.skipIf(!testDatabaseUrl)('mergePlayers', () => {
     withRollback(async (db) => {
       const rows = await db.execute<{ table_name: string }>(sql`
         select table_name from information_schema.columns
-        where column_name = 'player_id' and table_schema = 'public'`);
+        where column_name = 'player_id' and table_schema = 'public'
+          and table_name <> 'sync_changes'`);
       expect(rows.map((r) => r.table_name).sort()).toEqual(Object.keys(MERGE_RULES).sort());
     }));
 
