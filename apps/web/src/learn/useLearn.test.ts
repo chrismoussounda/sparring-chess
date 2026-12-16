@@ -14,7 +14,10 @@ vi.mock('./offline.js', () => ({
 const view = (next: string) => ({ next }) as never;
 
 describe('nextLessonLoader', () => {
-  beforeEach(() => vi.mocked(cachedLearnView).mockReturnValue(view('old-start')));
+  beforeEach(() => {
+    vi.mocked(fetchLearn).mockClear();
+    vi.mocked(cachedLearnView).mockReturnValue(view('old-start'));
+  });
 
   it('waits for the fresh path when only the offline copy is cached', async () => {
     let answer!: (v: unknown) => void;
@@ -36,7 +39,6 @@ describe('nextLessonLoader', () => {
   });
 
   it('uses the cached path when nothing was prepared', async () => {
-    vi.mocked(fetchLearn).mockClear();
     expect(await nextLessonLoader(new QueryClient(), 'lea').next()).toBe('old-start');
     expect(fetchLearn).not.toHaveBeenCalled();
   });
