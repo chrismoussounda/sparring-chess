@@ -7,6 +7,7 @@ import type { OwnCoach } from './auth/coachKey.js';
 import { oauthRoutes, type OAuthDeps } from './auth/oauth-routes.js';
 import { accountRoutes, type AccountDeps } from './auth/routes.js';
 import { sessionsPlugin, type SessionsOptions } from './auth/sessions.js';
+import { coachProxyRoutes, type CoachProxyDeps } from './coach/proxy.js';
 import { coachRoutes } from './coach/routes.js';
 import { endgamesRoutes, type EndgamesDeps } from './endgames/routes.js';
 import { explorerRoutes, type ExplorerDeps } from './explorer/routes.js';
@@ -70,6 +71,7 @@ export interface AppDeps {
   vision?: VisionDeps | null;
   review?: ReviewDeps | null;
   sync?: SyncDeps | null;
+  coachProxy?: CoachProxyDeps | null;
   /** Without it requests carry no account: device tokens only. */
   auth?: {
     sessions: SessionsOptions;
@@ -114,6 +116,7 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     await app.register(oauthRoutes, deps.auth.oauth);
     await app.register(coachKeyRoutes, deps.auth.coachKey);
     if (deps.sync) await app.register(syncRoutes, deps.sync);
+    if (deps.coachProxy) await app.register(coachProxyRoutes, deps.coachProxy);
   } else {
     app.decorateRequest('account', null);
   }

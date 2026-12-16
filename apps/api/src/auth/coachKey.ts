@@ -56,6 +56,9 @@ const ownModel = (options: OpenAICompatibleOptions) =>
   openaiCompatibleModel({ ...options, fetch: publicFetch });
 
 export type OwnCoach = (accountId: string) => Promise<Coach | null>;
+export type OwnCoachModel = (
+  accountId: string,
+) => Promise<{ model: CoachModel; models: { fast: string; deep: string } } | null>;
 
 export interface OwnCoachDeps {
   accounts: Pick<AccountRepo, 'byId'>;
@@ -65,8 +68,8 @@ export interface OwnCoachDeps {
   log: FastifyBaseLogger;
 }
 
-export function ownCoach(deps: OwnCoachDeps): OwnCoach {
-  const { accounts, secret, coach, model = ownModel } = deps;
+export function ownCoachModel(deps: Omit<OwnCoachDeps, 'coach'>): OwnCoachModel {
+  const { accounts, secret, model = ownModel } = deps;
   // deps.log is read when needed: the server passes a getter for a logger made later.
   return async (accountId) => {
     const account = await accounts.byId(accountId).then(
@@ -83,10 +86,18 @@ export function ownCoach(deps: OwnCoachDeps): OwnCoach {
       );
       return null;
     }
-    return coach.withOwnKey(model({ baseURL: saved.baseUrl, apiKey: key }), {
-      fast: saved.modelFast,
-      deep: saved.modelDeep ?? saved.modelFast,
-    });
+    return {
+      model: model({ baseURL: saved.baseUrl, apiKey: key }),
+      models: { fast: saved.modelFast, deep: saved.modelDeep ?? saved.modelFast },
+    };
+  };
+}
+
+export function ownCoach(deps: OwnCoachDeps): OwnCoach {
+  const own = ownCoachModel(deps);
+  return async (accountId) => {
+    const found = await own(accountId);
+    return found && deps.coach.withOwnKey(found.model, found.models);
   };
 }
 

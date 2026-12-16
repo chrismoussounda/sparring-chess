@@ -77,6 +77,11 @@ export const RULES: Rule[] = [
   // A scout fetches a year of games and may run the engine for an hour.
   { method: 'POST', url: '/scouts', limit: { max: 10, timeWindow: HOUR } },
   { method: 'POST', url: '/coach/ask', limit: { max: 20, timeWindow: MINUTE } },
+  {
+    method: 'POST',
+    url: '/coach/proxy',
+    limit: { max: 20, timeWindow: MINUTE, perAccount: true },
+  },
   { method: 'POST', url: '/games/:id/summary', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/moves/:ply/comment', limit: { max: 20, timeWindow: MINUTE } },
   // Each call may ask the coach about every mistake of a game.

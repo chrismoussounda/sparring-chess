@@ -20,6 +20,7 @@ const configSchema = z.object({
   COACH_MODEL_FAST: z.string().min(1).optional(),
   COACH_MODEL_DEEP: z.string().min(1).optional(),
   COACH_MESSAGES_PER_PLAYER: z.coerce.number().int().nonnegative().default(20),
+  COACH_PROXY_CALLS_PER_ACCOUNT: z.coerce.number().int().nonnegative().default(60),
   COACH_DAILY_TOKEN_CAP: z.coerce.number().int().nonnegative().default(2_000_000),
   COACH_SUMMARIES_PER_DAY: z.coerce.number().int().nonnegative().default(1),
   COACH_THREES_PER_DAY: z.coerce.number().int().nonnegative().default(3),
