@@ -695,10 +695,14 @@ export function PlayPage() {
                 onSelect={(ply) => navigate(ply + game.setupPlies)}
               />
             )}
-            {over && device && !state.local && (
-              <PlanGameOver plies={state.moves.length - game.setupPlies} />
+            {over && (
+              <PlanGameOver
+                plan={!!device && !state.local}
+                plies={state.moves.length - game.setupPlies}
+              >
+                <OpenOnBoard fen={derived.fen} side={color} />
+              </PlanGameOver>
             )}
-            {over && <OpenOnBoard fen={derived.fen} side={color} className="self-start" />}
             {over && game.opportunity !== 'off' && (
               <ChanceTracker
                 chances={state.opportunities}
