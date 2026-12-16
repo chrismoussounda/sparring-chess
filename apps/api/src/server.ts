@@ -12,6 +12,7 @@ import {
   endgameScanStore,
   gameRepo,
   goalRepo,
+  keyValueRepo,
   placementRepo,
   lessonRepo,
   visionRepo,
@@ -27,6 +28,7 @@ import {
   revengeRepo,
   playerRepo,
   scoutStore,
+  sessionRepo,
   positionIndex,
   repertoireRepo,
   thinkingRepo,
@@ -34,23 +36,15 @@ import {
 } from '@sparring/db';
 import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
-import {
-  analysisJob,
-  QUEUES,
-  skillsAgainKey,
-  syncAgainKey,
-  skillsJob,
-  type PlayerProfile,
-} from '@sparring/shared';
-import { Queue } from 'bullmq';
-import { Redis } from 'ioredis';
+import { jobs, startQueues } from '@sparring/queue';
+import type { PlayerProfile } from '@sparring/shared';
 import { buildApp } from './app.js';
 import { ownCoach } from './auth/coachKey.js';
 import { logMailer, smtpMailer } from './auth/mailer.js';
 import { googleProvider, lichessProvider } from './auth/oauth.js';
 import { argon2Passwords } from './auth/passwords.js';
 import { SESSION_TTL_MS } from './auth/sessions.js';
-import { redisSessionEpochs, redisSessionStore } from './auth/store.js';
+import { pgSessionEpochs, pgSessionStore } from './auth/store.js';
 import { loadConfig } from './config.js';
 import { cachedLines } from './coach/cachedLines.js';
 import { fallbackStore } from './coach/store.js';
@@ -64,13 +58,14 @@ import { Tablebase } from './tablebase/tablebase.js';
 
 const config = loadConfig();
 const { db, ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
-const redis = new Redis(config.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
-const syncQueue = new Queue(QUEUES.sync, { connection: { url: config.REDIS_URL } });
-const analysisQueue = new Queue(QUEUES.analysis, { connection: { url: config.REDIS_URL } });
-const scoutQueue = new Queue(QUEUES.scout, { connection: { url: config.REDIS_URL } });
-const skillsQueue = new Queue(QUEUES.skills, { connection: { url: config.REDIS_URL } });
-// One queued job per player; removing finished jobs frees the id for the next one.
-const once = { removeOnComplete: true, removeOnFail: true };
+// Errors before the app exists go to the console; the app's logger takes over once it does.
+let queueLog = { error: (obj: object, msg: string) => console.error(msg, obj) };
+const boss = await startQueues(
+  config.DATABASE_URL,
+  (err) => queueLog.error({ err }, 'queue error'),
+  { max: 3 },
+);
+const queue = jobs(boss);
 const players = playerRepo(db);
 const games = gameRepo(db);
 const opportunities = opportunityRepo(db);
@@ -81,10 +76,8 @@ const skills = skillRepo(db);
 const endgames = endgameRepo(db);
 const scouts = scoutStore(db);
 const accounts = accountRepo(db);
-const enqueueSkills = async (playerId: string) => {
-  await redis.set(skillsAgainKey(playerId), '1', 'EX', 3600);
-  await skillsQueue.add('rebuild-skills', { playerId }, skillsJob(playerId));
-};
+const enqueueSkills = async (playerId: string) => void (await queue.skills(playerId));
+const enqueueAnalysis = async (playerId: string) => void (await queue.analysis(playerId));
 
 const syzygy = syzygyOptions(config.SYZYGY_PATH);
 let pool: EnginePool | null = null;
@@ -101,7 +94,7 @@ try {
 
 const maia = config.MAIA3_URL ? new Maia3Client({ url: config.MAIA3_URL, timeoutMs: 3000 }) : null;
 
-const cacheStore = fallbackStore(redis);
+const cacheStore = fallbackStore(keyValueRepo(db));
 const coachModel = createCoachModel({
   provider: config.COACH_PROVIDER,
   apiKey: config.COACH_API_KEY,
@@ -157,9 +150,6 @@ const app = await buildApp(
     version: process.env.npm_package_version ?? '0.0.0',
     checks: {
       database: pingDb,
-      redis: async () => {
-        await redis.ping();
-      },
       engine: async () => {
         if (!pool) throw new Error('Stockfish is not running');
       },
@@ -183,13 +173,8 @@ const app = await buildApp(
     players: {
       repo: players,
       jobs: {
-        sync: async (playerId) => {
-          await redis.set(syncAgainKey(playerId), '1', 'EX', 3600);
-          await syncQueue.add('sync-player', { playerId }, { jobId: `sync-${playerId}`, ...once });
-        },
-        analyse: async (playerId) => {
-          await analysisQueue.add('analyse-player', { playerId }, analysisJob(playerId));
-        },
+        sync: async (playerId) => void (await queue.sync(playerId)),
+        analyse: enqueueAnalysis,
         skills: enqueueSkills,
       },
       chesscomExists: async (username) => !!(await chesscomPlayer(fetch, username)),
@@ -207,9 +192,7 @@ const app = await buildApp(
         threesPerDay: config.COACH_THREES_PER_DAY,
       },
       jobs: {
-        analyse: async (playerId) => {
-          await analysisQueue.add('analyse-player', { playerId }, analysisJob(playerId));
-        },
+        analyse: enqueueAnalysis,
         skills: enqueueSkills,
       },
     },
@@ -276,8 +259,8 @@ const app = await buildApp(
         secret: config.SESSION_SECRET,
         secure: config.NODE_ENV === 'production',
         webOrigin: config.WEB_ORIGIN,
-        store: redisSessionStore(redis, SESSION_TTL_MS),
-        epochs: redisSessionEpochs(redis),
+        store: pgSessionStore(sessionRepo(db), SESSION_TTL_MS),
+        epochs: pgSessionEpochs(sessionRepo(db)),
         accounts,
       },
       account: {
@@ -328,15 +311,12 @@ const app = await buildApp(
           return app.log;
         },
       }),
-    rateLimits: { redis },
+    rateLimits: true,
     scouting: {
       store: scouts,
       players,
       jobs: {
-        scout: async (scoutId, action) => {
-          const name = action === 'fetch' ? 'scout-fetch' : 'scout-analyse';
-          await scoutQueue.add(name, { scoutId }, { jobId: `${name}-${scoutId}`, ...once });
-        },
+        scout: async (scoutId, action) => void (await queue.scout(scoutId, action)),
       },
     },
   },
@@ -350,8 +330,9 @@ const app = await buildApp(
 );
 
 // Started once the app exists: its jobs log through it.
-const endgameScans = startEndgameScans({
-  redisUrl: config.REDIS_URL,
+queueLog = app.log;
+const endgameScans = await startEndgameScans({
+  boss,
   store: endgameScanStore(db),
   // The local files answer up to 5 pieces without spending the Lichess rate limit.
   probe: localThenLichess(batchTablebase, (fen) => tablebase.probe(fen, { priority: 'low' })),
@@ -380,12 +361,9 @@ if (engineError) {
 async function shutdown(signal: string) {
   app.log.info({ signal }, 'shutting down');
   await app.close();
-  await endgameScans.close();
+  // Done within the 30 s the container is given to stop.
+  await boss.stop({ graceful: true, timeout: 20_000 });
   await pool?.close();
-  await Promise.all(
-    [syncQueue, analysisQueue, scoutQueue, skillsQueue].map((queue) => queue.close()),
-  );
-  redis.disconnect();
   await closeDb();
   process.exit(0);
 }

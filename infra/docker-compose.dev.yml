@@ -17,19 +17,6 @@ services:
       timeout: 3s
       retries: 10
 
-  redis:
-    image: redis:7-alpine
-    command: ['redis-server', '--appendonly', 'yes']
-    ports:
-      - '6379:6379'
-    volumes:
-      - redisdata:/data
-    healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   maia3:
     build: ../services/maia3
     image: sparring-maia3
@@ -54,5 +41,4 @@ services:
 
 volumes:
   pgdata:
-  redisdata:
   maia3models:

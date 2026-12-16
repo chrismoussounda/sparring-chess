@@ -372,6 +372,13 @@
       "when": 1797244146717,
       "tag": "0052_own_coach_endpoint",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797406545817,
+      "tag": "0053_sessions_and_key_values",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { MemoryStore, type KeyValueStore } from '@sparring/coach';
 
-/** Redis when it answers, memory when it does not: the coach must not stop a game. */
+/** The database when it answers, memory when it does not: the coach must not stop a game. */
 export function fallbackStore(primary: KeyValueStore, backup = new MemoryStore()): KeyValueStore {
   const attempt =
     <A extends unknown[], R>(run: (store: KeyValueStore, ...args: A) => Promise<R>) =>

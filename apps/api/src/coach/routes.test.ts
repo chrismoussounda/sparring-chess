@@ -27,7 +27,7 @@ async function app(withCoach = true) {
   const server = await buildApp({
     webOrigin: 'http://localhost:5173',
     version: 'test',
-    checks: { database: up, redis: up, engine: up },
+    checks: { database: up, engine: up },
     engine: {
       play: async () => ({ uci: 'e7e5' }),
       offer: async () => null,
@@ -118,7 +118,7 @@ describe('the coach quota', () => {
     const server = await buildApp({
       webOrigin: 'http://localhost:5173',
       version: 'test',
-      checks: { database: up, redis: up, engine: up },
+      checks: { database: up, engine: up },
       engine: {
         play: async () => ({ uci: 'e7e5' }),
         offer: async () => null,

@@ -1,6 +1,5 @@
 import rateLimit, { normalizeIP, type RateLimitOptions } from '@fastify/rate-limit';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { Redis } from 'ioredis';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -134,10 +133,10 @@ export function newPlayerLimit(
 }
 
 /**
- * Registered before the routes: the rules are applied as each route is added. Without Redis the
- * counts stay in memory (tests, one process).
+ * Registered before the routes: the rules are applied as each route is added. The counts stay in
+ * memory, which holds while one API process serves every request.
  */
-export async function registerRateLimits(app: FastifyInstance, redis: Redis | null) {
+export async function registerRateLimits(app: FastifyInstance) {
   app.addHook('onRoute', (route) => {
     const methods = Array.isArray(route.method) ? route.method : [route.method];
     const limit = methods.map((method) => ruleFor(method, route.url)).find((l) => l !== undefined);
@@ -146,9 +145,6 @@ export async function registerRateLimits(app: FastifyInstance, redis: Redis | nu
   });
   await app.register(rateLimit, {
     ...GLOBAL_LIMIT,
-    ...(redis && { redis, nameSpace: 'sparring:rate:' }),
-    // A Redis outage should not lock everyone out.
-    skipOnError: true,
     errorResponseBuilder: (_request, context) => ({
       statusCode: 429,
       error: 'too many requests',

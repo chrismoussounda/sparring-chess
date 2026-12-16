@@ -43,7 +43,7 @@ function app(options: { status?: number; token?: boolean } = {}) {
   return buildApp({
     webOrigin: 'http://localhost:5173',
     version: 'test',
-    checks: { database: up, redis: up, engine: up },
+    checks: { database: up, engine: up },
     engine: null,
     explorer: deps,
   }).then((server) => {

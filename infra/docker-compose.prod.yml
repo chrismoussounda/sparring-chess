@@ -110,6 +110,7 @@ services:
       timeout: 3s
       retries: 20
 
+  # Only the previous release uses it: kept so deploy.sh can roll back to it.
   redis:
     <<: *service
     image: redis:8-alpine

@@ -10,7 +10,7 @@ Please do not post API keys, passwords or session cookies in an issue.
 
 ## Setting up
 
-Follow [Development](./README.md#development) in the README: Node 24, pnpm 10 and Docker for Postgres, Redis and the Maia-3 service. The coach works without an API key; set `COACH_API_KEY` in `.env` to try it on a real model.
+Follow [Development](./README.md#development) in the README: Node 24, pnpm 10 and Docker for Postgres and the Maia-3 service. The coach works without an API key; set `COACH_API_KEY` in `.env` to try it on a real model.
 
 ## Making a change
 
@@ -30,7 +30,7 @@ pnpm test
 pnpm build
 ```
 
-The API and worker tests need Postgres and Redis (`pnpm services:up`), and the engine tests need Stockfish (`pnpm engines:download`).
+The API and worker tests need Postgres (`pnpm services:up`), and the engine tests need Stockfish (`pnpm engines:download`).
 
 ## Commits and pull requests
 

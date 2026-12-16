@@ -23,7 +23,7 @@ async function app(probe: (fen: string) => Promise<TablebasePosition>) {
   const server = await buildApp({
     webOrigin: 'http://localhost:5173',
     version: 'test',
-    checks: { database: up, redis: up, engine: up },
+    checks: { database: up, engine: up },
     engine: null,
     tablebase: {
       tablebase: {
