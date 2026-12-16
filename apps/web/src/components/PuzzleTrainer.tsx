@@ -135,10 +135,6 @@ export function PuzzleTrainer({
   const [compare, setCompare] = useState(false);
   const [thinking, setThinking] = useState(false);
   const { preferred } = state;
-  const compared = useAnalysis(
-    compare && preferred ? preferred.fen : null,
-    preferred && [preferred.uci, preferred.played],
-  );
   const boardFen = walk ? (walkStep?.fen ?? walk.base) : state.fen;
   const chess = useMemo(() => new Chess(boardFen), [boardFen]);
   const attempt = useMutation({
@@ -178,6 +174,10 @@ export function PuzzleTrainer({
     finished && (!afterWrong || refutation?.done) ? solutionEnd : null,
   );
   const continued = continuation?.done ? continuation.lines[0]?.pv : undefined;
+  const compared = useAnalysis(
+    compare && preferred && (!solutionEnd || continuation?.done) ? preferred.fen : null,
+    preferred && [preferred.uci, preferred.played],
+  );
   const solutionLine = useMemo(
     () => [...puzzle.line, ...(continued ?? [])],
     [puzzle.line, continued],
