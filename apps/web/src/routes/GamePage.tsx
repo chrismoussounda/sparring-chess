@@ -3,6 +3,7 @@ import {
   isPromotionMove,
   legalDests,
   pickLanguage,
+  replayGoal,
   threeLink,
   type CoachStep,
   type GameDetail,
@@ -463,7 +464,10 @@ function KeyMoments({
 }) {
   const { t } = useTranslation();
   const san = useSan();
+  const device = useDevice();
   const detailed = game.firstOnline && game.canEdit;
+  // /play starts as the device player, whose mistakes alone a revenge can target.
+  const ownGame = game.canEdit && device?.username === game.player;
   const comments = useMoveComments(game, detailed);
   const byPly = new Map(comments.data?.comments.map((c) => [c.ply, c]));
 
@@ -489,6 +493,7 @@ function KeyMoments({
             const missed = chance?.outcome === 'missed' ? chance : null;
             const mistake = game.mistakes.find((x) => x.ply === m.ply);
             const link = mistake && threeLink(mistake);
+            const replay = ownGame && mistake && replayGoal(m.winBefore) !== null;
             return (
               <li key={m.ply} className="flex flex-col items-start gap-1.5">
                 <button
@@ -534,10 +539,23 @@ function KeyMoments({
                   </span>
                 </button>
                 {detailed && isError(m.classification) && (
-                  <>
-                    <MomentComment comment={byPly.get(m.ply)} pending={comments.isPending} />
-                    {link && link.kind !== 'review' && <LearnLink link={link} gameId={game.id} />}
-                  </>
+                  <MomentComment comment={byPly.get(m.ply)} pending={comments.isPending} />
+                )}
+                {((detailed && link && link.kind !== 'review') || replay) && (
+                  <div className="flex flex-wrap gap-2">
+                    {detailed && link && link.kind !== 'review' && (
+                      <LearnLink link={link} gameId={game.id} />
+                    )}
+                    {replay && (
+                      <Link
+                        to="/play"
+                        search={{ revenge: mistake.id, jump: 'on' }}
+                        className={button}
+                      >
+                        {t('review.playFromMistake')}
+                      </Link>
+                    )}
+                  </div>
                 )}
               </li>
             );

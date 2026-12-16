@@ -1,4 +1,4 @@
-import { positionKey, type RevengeView, type Side } from '@sparring/shared';
+import { goalReached, positionKey, type RevengeView, type Side } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { useTranslation } from 'react-i18next';
 import { useSan } from '../i18n/useSan.js';
@@ -19,19 +19,36 @@ export interface RevengePanelProps {
   over: boolean;
   startFen: string;
   moves: readonly string[];
+  outcome?: 'win' | 'draw' | 'loss';
   onJump: () => void;
   /** Opens the thinking routine; `help` when it is used during the pause, before answering. */
   onThink: (start: RoutineStart, help: boolean) => void;
 }
 
-export function RevengePanel({
-  revenge,
-  over,
-  startFen,
-  moves,
-  onJump,
-  onThink,
-}: RevengePanelProps) {
+export function RevengePanel(props: RevengePanelProps) {
+  const { t } = useTranslation();
+  const { target, pause, result } = props.revenge;
+  const goal = target?.kind === 'mistake' ? target.goal : null;
+  const reached = !!(pause || result);
+  return (
+    <>
+      <RevengeCard {...props} />
+      {goal && reached && (
+        <p className="rounded-xl border border-line px-3 py-2 text-sm" aria-live="polite">
+          {props.outcome
+            ? t(
+                goalReached(goal, props.outcome)
+                  ? `revenge.goal.reached.${goal}`
+                  : `revenge.goal.missed.${goal}`,
+              )
+            : t(`revenge.goal.${goal}`)}
+        </p>
+      )}
+    </>
+  );
+}
+
+function RevengeCard({ revenge, over, startFen, moves, onJump, onThink }: RevengePanelProps) {
   const { t, i18n } = useTranslation();
   const san = useSan();
   const share = useShare();
@@ -149,10 +166,23 @@ export function RevengePanel({
       </div>
     );
 
+  if (pause) return null;
+
   return (
-    <p className="text-sm text-muted" aria-live="polite">
-      <CoachText text={t(over ? `${own}.notReached` : `${own}.steering`, past)} fens={fens} />
-    </p>
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-muted" aria-live="polite">
+        <CoachText text={t(over ? `${own}.notReached` : `${own}.steering`, past)} fens={fens} />
+      </p>
+      {!over && (
+        <button
+          type="button"
+          className="self-start text-sm underline underline-offset-2"
+          onClick={onJump}
+        >
+          {t('revenge.jump')}
+        </button>
+      )}
+    </div>
   );
 }
 

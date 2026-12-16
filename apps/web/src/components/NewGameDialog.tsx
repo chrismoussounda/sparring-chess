@@ -121,7 +121,7 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error, inline 
         type="button"
         className={pickRow}
         aria-pressed={isPicked(pick.kind, pick.id)}
-        onClick={() => set({ revenge: { kind: 'pick', pick } })}
+        onClick={() => set({ revenge: { kind: 'pick', pick: { ...pick, jump: picked?.jump } } })}
       >
         {text}
       </button>
@@ -329,42 +329,54 @@ export function NewGameDialog({ initial, onStart, onCancel, busy, error, inline 
               <p className="text-sm text-muted">{t('newGame.revengeNone')}</p>
             ) : (
               revenge.kind === 'pick' && (
-                <div className="flex max-h-80 flex-col gap-2 overflow-y-auto p-px">
-                  {mistakes.length > 0 && (
-                    <>
-                      <h3 className="text-sm font-semibold">{t('newGame.revengeOwn')}</h3>
+                <>
+                  <div className="flex max-h-80 flex-col gap-2 overflow-y-auto p-px">
+                    {mistakes.length > 0 && (
+                      <>
+                        <h3 className="text-sm font-semibold">{t('newGame.revengeOwn')}</h3>
+                        <ul className="flex flex-col gap-2">
+                          {mistakes.map((option) =>
+                            pickButton(
+                              { kind: 'mistake', id: option.mistakeId },
+                              <RevengeOptionText option={option} />,
+                            ),
+                          )}
+                        </ul>
+                      </>
+                    )}
+                    <h3 className="mt-1 text-sm font-semibold">{t('revenge.pitfall.group')}</h3>
+                    <p className="text-sm text-muted">
+                      {options.data.pitfalls.options.length > 0
+                        ? t('revenge.pitfall.groupText')
+                        : options.data.pitfalls.scanning
+                          ? t('revenge.pitfall.scanning')
+                          : t('revenge.pitfall.none')}
+                    </p>
+                    {options.data.pitfalls.options.length > 0 && (
                       <ul className="flex flex-col gap-2">
-                        {mistakes.map((option) =>
+                        {options.data.pitfalls.options.map((option) =>
                           pickButton(
-                            { kind: 'mistake', id: option.mistakeId },
-                            <RevengeOptionText option={option} />,
+                            { kind: 'pitfall', id: option.pitfallId },
+                            <PitfallOptionText option={option} />,
                           ),
                         )}
                       </ul>
-                    </>
+                    )}
+                    {options.data.pitfalls.options.length > 0 && options.data.pitfalls.scanning && (
+                      <p className="text-sm text-muted">{t('revenge.pitfall.scanning')}</p>
+                    )}
+                  </div>
+                  {picked && (
+                    <Checkbox
+                      label={t('newGame.revengeJump')}
+                      hint={t('newGame.revengeJumpHint')}
+                      checked={!!picked.jump}
+                      onChange={(jump) =>
+                        set({ revenge: { kind: 'pick', pick: { ...picked, jump } } })
+                      }
+                    />
                   )}
-                  <h3 className="mt-1 text-sm font-semibold">{t('revenge.pitfall.group')}</h3>
-                  <p className="text-sm text-muted">
-                    {options.data.pitfalls.options.length > 0
-                      ? t('revenge.pitfall.groupText')
-                      : options.data.pitfalls.scanning
-                        ? t('revenge.pitfall.scanning')
-                        : t('revenge.pitfall.none')}
-                  </p>
-                  {options.data.pitfalls.options.length > 0 && (
-                    <ul className="flex flex-col gap-2">
-                      {options.data.pitfalls.options.map((option) =>
-                        pickButton(
-                          { kind: 'pitfall', id: option.pitfallId },
-                          <PitfallOptionText option={option} />,
-                        ),
-                      )}
-                    </ul>
-                  )}
-                  {options.data.pitfalls.options.length > 0 && options.data.pitfalls.scanning && (
-                    <p className="text-sm text-muted">{t('revenge.pitfall.scanning')}</p>
-                  )}
-                </div>
+                </>
               )
             ))}
         </Field>

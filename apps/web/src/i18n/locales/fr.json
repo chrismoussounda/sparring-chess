@@ -214,6 +214,8 @@
     "revengeLoading": "Chargement de tes erreurs…",
     "revengeNone": "Pas encore d’erreur à venger : importe et analyse d’abord quelques parties.",
     "revengeFailed": "Impossible de charger tes erreurs.",
+    "revengeJump": "Commencer directement à l’erreur",
+    "revengeJumpHint": "Les coups de ton ancienne partie sont joués pour toi, avec les pendules que tu avais alors.",
     "imitating": "Le bot joue comme {{name}}",
     "imitateHint": "Ses ouvertures, son style et sa gestion du temps, à son niveau ({{rating}} sur Lichess).",
     "imitateNoRating": "Ses ouvertures, son style et sa gestion du temps.",
@@ -769,6 +771,7 @@
     "daily": "par correspondance"
   },
   "review": {
+    "playFromMistake": "Rejouer à partir de cette erreur",
     "panel": {
       "label": "Coup choisi",
       "eval": "{{before}} → {{after}}",
@@ -1349,6 +1352,18 @@
     "openPuzzles": "Ouvrir tes exercices"
   },
   "revenge": {
+    "goal": {
+      "win": "Tu gagnais dans cette position. Ton objectif : gagner la partie.",
+      "draw": "La position était équilibrée. Ton objectif : obtenir au moins la nulle.",
+      "reached": {
+        "win": "Objectif atteint : cette fois, tu as gagné la position que tu avais gâchée.",
+        "draw": "Objectif atteint : cette fois, tu as tenu la position."
+      },
+      "missed": {
+        "win": "Objectif manqué : cette position était gagnante. Retente-la plus tard.",
+        "draw": "Objectif manqué : cette position se défendait. Retente-la plus tard."
+      }
+    },
     "left": "La partie s’est éloignée de ton erreur contre {{opponent}}.",
     "jumpHint": "Reprends directement depuis cette position, avec ta couleur et tes pendules de l’époque.",
     "jump": "Y aller directement",

@@ -5,6 +5,7 @@ import {
   gameStatus,
   isValidFen,
   MIN_STORED_PLIES,
+  playerResult,
   resultOf,
   type GuideQuestion,
   type Side,
@@ -134,6 +135,7 @@ export function PlayPage() {
   const {
     fen: linkFen,
     revenge: revengeLink,
+    jump: jumpLink,
     pitfall: pitfallLink,
     imitate: imitateLink,
     opportunity: opportunityLink,
@@ -155,7 +157,12 @@ export function PlayPage() {
     if (imitateLink) return { ...saved, imitate: { scoutId: imitateLink } };
     if (pitfallLink) return revengeOn(saved, { kind: 'pitfall', id: pitfallLink });
     if (revengeLink)
-      return revengeOn(saved, revengeLink === 'auto' ? null : { kind: 'mistake', id: revengeLink });
+      return revengeOn(
+        saved,
+        revengeLink === 'auto'
+          ? null
+          : { kind: 'mistake', id: revengeLink, ...(jumpLink && { jump: true }) },
+      );
     if (opportunityLink && saved.opportunity === 'off')
       return { ...saved, opportunity: 'on' as const };
     if (adaptiveLink) return { ...saved, adaptive: true };
@@ -463,6 +470,7 @@ export function PlayPage() {
     <RevengePanel
       revenge={state.revenge}
       over={!!over}
+      outcome={over ? playerResult(over, color) : undefined}
       startFen={game.startFen}
       moves={state.moves}
       onJump={() =>

@@ -51,6 +51,7 @@ const routeTree = rootRoute.addChildren([
     ): {
       fen?: string;
       revenge?: string;
+      jump?: 'on';
       pitfall?: string;
       imitate?: string;
       opportunity?: 'on';
@@ -60,6 +61,7 @@ const routeTree = rootRoute.addChildren([
       ...(typeof search.fen === 'string' && { fen: search.fen }),
       ...(typeof search.revenge === 'string' &&
         /^(auto|[0-9a-f-]{36})$/.test(search.revenge) && { revenge: search.revenge }),
+      ...(search.jump === 'on' && { jump: 'on' as const }),
       ...(typeof search.pitfall === 'string' &&
         /^[0-9a-f-]{36}$/.test(search.pitfall) && { pitfall: search.pitfall }),
       ...(typeof search.imitate === 'string' &&
