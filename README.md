@@ -35,7 +35,7 @@ Requirements: Node 24 (see `.nvmrc`), pnpm 10, Docker.
 ```sh
 pnpm install
 cp .env.example .env
-pnpm services:up      # Postgres, Redis and the Maia-3 service in Docker
+pnpm services:up      # Postgres and the Maia-3 service in Docker
 pnpm db:migrate
 pnpm engines:download # Stockfish 18 for the server, into .engines/
 pnpm syzygy:download  # optional: Syzygy 3-4-5 endgame tablebases (~940 MB)
@@ -74,7 +74,7 @@ Cross-Origin-Embedder-Policy: require-corp
 
 During a game the server grades every move (best, good, inaccuracy, mistake, blunder, missed win, brilliant) from Stockfish lines, using Lichess's winning-chance thresholds, and shows the accuracy after the game. The coach then comments on the moves the player chose in the settings (off, mistakes only, every move, or out loud on the engine's moves too) and answers questions on `/play` and `/board`.
 
-Each comment comes from the cheapest source that can say it: a fixed sentence for plain cases (the best move, a missed or allowed mate, a hanging piece), then a Redis cache keyed by position, then a language model. The model only gets facts computed by the server (engine lines, tactical motifs ported from the [Lichess puzzler](https://github.com/ornicar/lichess-puzzler), hanging pieces). If it names a move that is not in those lines, it is asked once more, and moves still invented are removed. Without a model, or once the daily budget is spent, comments are built from the same facts and questions get the engine's best line, so the coach runs with no API key at all.
+Each comment comes from the cheapest source that can say it: a fixed sentence for plain cases (the best move, a missed or allowed mate, a hanging piece), then a cache keyed by position, then a language model. The model only gets facts computed by the server (engine lines, tactical motifs ported from the [Lichess puzzler](https://github.com/ornicar/lichess-puzzler), hanging pieces). If it names a move that is not in those lines, it is asked once more, and moves still invented are removed. Without a model, or once the daily budget is spent, comments are built from the same facts and questions get the engine's best line, so the coach runs with no API key at all.
 
 The model is set in `.env`:
 
@@ -102,7 +102,7 @@ COACH_MODEL_DEEP=qwen3:8b
 
 ### Accounts
 
-Accounts are optional. They use an `httpOnly` session cookie kept in Redis, verification and password-reset mails, and Google or Lichess sign-in. Requests are rate limited per address, and the coach's daily quota is counted per player.
+Accounts are optional. They use an `httpOnly` session cookie kept in Postgres, verification and password-reset mails, and Google or Lichess sign-in. Requests are rate limited per address, and the coach's daily quota is counted per player.
 
 | Variable                                    | Default                         | What it does                                                                                                                                                           |
 | ------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -144,7 +144,7 @@ The worker's `scout` queue studies a chess.com or Lichess player before a rematc
 
 ## Self-hosting
 
-`infra/docker-compose.prod.yml` runs the whole app on one Linux server: Caddy (which gets the HTTPS certificate), the API, the worker, Maia-3, Postgres and Redis. It needs Docker, a domain name that points to the server, and ports 80 and 443 open.
+`infra/docker-compose.prod.yml` runs the whole app on one Linux server: Caddy (which gets the HTTPS certificate), the API, the worker, Maia-3 and Postgres. It needs Docker, a domain name that points to the server, and ports 80 and 443 open.
 
 ```sh
 git clone https://github.com/chrismoussounda/sparring-chess.git && cd sparring-chess
@@ -182,13 +182,14 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md). Bugs and ideas go in [GitHub issues](h
 ```
 apps/web        React PWA (Vite, Tailwind, i18next)
 apps/api        Fastify HTTP + WebSocket API
-apps/worker     BullMQ background jobs
+apps/worker     Background jobs (pg-boss on Postgres)
 packages/shared Types and logic shared by browser and server
 packages/engine Native Stockfish process pool (UCI)
 packages/import chess.com and Lichess clients (Node)
 packages/tactics Attacks, pins and tactical motifs (port of the Lichess puzzler tagger)
 packages/coach  Move reports, comment templates and language model providers
 packages/db     Drizzle schema and migrations
+packages/queue  pg-boss queues shared by the API and the worker
 services/maia3  Maia-3 human move service (Python)
 infra/          Docker Compose and deployment files
 ```

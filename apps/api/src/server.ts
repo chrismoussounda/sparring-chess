@@ -38,7 +38,6 @@ import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
 import { jobs, startQueues } from '@sparring/queue';
 import type { PlayerProfile } from '@sparring/shared';
-import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { ownCoach } from './auth/coachKey.js';
 import { logMailer, smtpMailer } from './auth/mailer.js';
@@ -59,7 +58,6 @@ import { Tablebase } from './tablebase/tablebase.js';
 
 const config = loadConfig();
 const { db, ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
-const redis = new Redis(config.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
 // Errors before the app exists go to the console; the app's logger takes over once it does.
 let queueLog = { error: (obj: object, msg: string) => console.error(msg, obj) };
 const boss = await startQueues(
@@ -152,9 +150,6 @@ const app = await buildApp(
     version: process.env.npm_package_version ?? '0.0.0',
     checks: {
       database: pingDb,
-      redis: async () => {
-        await redis.ping();
-      },
       engine: async () => {
         if (!pool) throw new Error('Stockfish is not running');
       },
@@ -369,7 +364,6 @@ async function shutdown(signal: string) {
   // Done within the 30 s the container is given to stop.
   await boss.stop({ graceful: true, timeout: 20_000 });
   await pool?.close();
-  redis.disconnect();
   await closeDb();
   process.exit(0);
 }

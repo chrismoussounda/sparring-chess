@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from './config.js';
 
-const base = { DATABASE_URL: 'postgres://u:p@localhost/db', REDIS_URL: 'redis://localhost:6379' };
+const base = { DATABASE_URL: 'postgres://u:p@localhost/db' };
 
 describe('loadConfig', () => {
   it('defaults to Claude and still reads ANTHROPIC_API_KEY', () => {

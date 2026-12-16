@@ -1,4 +1,4 @@
-/** The few Redis commands the budget and the cache need; `ioredis` fits it. */
+/** The few key-value commands the budget and the cache need, with Redis names and expiry rules. */
 export interface KeyValueStore {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, mode: 'EX', seconds: number): Promise<unknown>;

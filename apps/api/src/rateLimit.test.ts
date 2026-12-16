@@ -86,7 +86,7 @@ describe('rate limits', () => {
     const app = await buildApp({
       webOrigin: 'http://localhost:5173',
       version: 'test',
-      checks: { database: up, redis: up, engine: up },
+      checks: { database: up, engine: up },
       engine: null,
       rateLimits: true,
     });
@@ -121,7 +121,7 @@ describe('rate limits', () => {
 });
 
 describe('TRUST_PROXY', () => {
-  const base = { DATABASE_URL: 'postgres://u:p@localhost/db', REDIS_URL: 'redis://localhost:6379' };
+  const base = { DATABASE_URL: 'postgres://u:p@localhost/db' };
   it.each([
     [undefined, false],
     ['false', false],
@@ -151,7 +151,7 @@ describe('TRUST_PROXY', () => {
         {
           webOrigin: 'http://localhost:5173',
           version: 'test',
-          checks: { database: up, redis: up, engine: up },
+          checks: { database: up, engine: up },
           engine: null,
           rateLimits: true,
         },

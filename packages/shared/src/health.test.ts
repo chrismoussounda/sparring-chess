@@ -6,7 +6,7 @@ describe('healthResponseSchema', () => {
     const payload = {
       status: 'ok',
       version: '0.0.0',
-      services: { database: 'up', redis: 'up', engine: 'up' },
+      services: { database: 'up', engine: 'up' },
     };
     expect(healthResponseSchema.parse(payload)).toEqual(payload);
   });
@@ -16,7 +16,7 @@ describe('healthResponseSchema', () => {
       healthResponseSchema.parse({
         status: 'broken',
         version: '0.0.0',
-        services: { database: 'up', redis: 'up', engine: 'up' },
+        services: { database: 'up', engine: 'up' },
       }),
     ).toThrow();
   });

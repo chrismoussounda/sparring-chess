@@ -3,7 +3,6 @@ import type { FastifyPluginAsync } from 'fastify';
 
 export interface HealthChecks {
   database: () => Promise<void>;
-  redis: () => Promise<void>;
   engine: () => Promise<void>;
 }
 
@@ -21,16 +20,12 @@ export const healthRoutes: FastifyPluginAsync<{ checks: HealthChecks; version: s
   { checks, version },
 ) => {
   app.get('/health', async (_request, reply) => {
-    const [database, redis, engine] = await Promise.all([
-      probe(checks.database),
-      probe(checks.redis),
-      probe(checks.engine),
-    ]);
-    const ok = database === 'up' && redis === 'up' && engine === 'up';
+    const [database, engine] = await Promise.all([probe(checks.database), probe(checks.engine)]);
+    const ok = database === 'up' && engine === 'up';
     const body: HealthResponse = {
       status: ok ? 'ok' : 'degraded',
       version,
-      services: { database, redis, engine },
+      services: { database, engine },
     };
     return reply.code(ok ? 200 : 503).send(body);
   });

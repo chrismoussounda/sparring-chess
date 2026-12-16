@@ -47,7 +47,7 @@ async function connect(
   const app = await buildApp({
     webOrigin: WEB,
     version: 'test',
-    checks: { database: up, redis: up, engine: up },
+    checks: { database: up, engine: up },
     engine: playEngine,
     sessions,
     chances,

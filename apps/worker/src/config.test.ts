@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from './config';
 
 const env = {
-  REDIS_URL: 'redis://localhost:6379',
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
 };
 

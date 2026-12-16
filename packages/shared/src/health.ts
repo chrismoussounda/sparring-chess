@@ -8,7 +8,6 @@ export const healthResponseSchema = z.object({
   version: z.string(),
   services: z.object({
     database: serviceStatusSchema,
-    redis: serviceStatusSchema,
     engine: serviceStatusSchema,
   }),
 });
