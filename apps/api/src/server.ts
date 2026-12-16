@@ -21,6 +21,7 @@ import {
   adaptiveRepo,
   progressRepo,
   skillRepo,
+  changesRepo,
   exportRepo,
   lichessTrainingRepo,
   opportunityRepo,
@@ -243,6 +244,7 @@ const app = await buildApp(
     badges: skills,
     estimate: skills,
     exports: { repo: exportRepo(db), players },
+    sync: { changes: changesRepo(db) },
     tablebase: { tablebase },
     endgames: { repo: endgames, players },
     learn: {
