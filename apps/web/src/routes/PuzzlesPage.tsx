@@ -6,7 +6,7 @@ import {
 } from '@sparring/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useReducer, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select } from '../components/controls/Select.js';
 import { BoardScreen } from '../components/BoardLayout.js';
@@ -94,6 +94,9 @@ export function PuzzlesPage() {
   };
   const shown = parked?.puzzle ?? puzzle.data;
   const summary = !!device && !!attempts.data && (ended || (nothingDue && done.length > 0));
+  useEffect(() => {
+    if (summary) unparkPuzzle();
+  }, [summary]);
   if (!summary && shown)
     return (
       <BoardScreen title={t('puzzles.title')}>
@@ -119,7 +122,10 @@ export function PuzzlesPage() {
           training={training}
           panel={<SessionPanel attempts={done} />}
           onAttempt={onAttempt}
-          onEnd={() => setEnded(true)}
+          onEnd={() => {
+            unparkPuzzle();
+            setEnded(true);
+          }}
         />
       </BoardScreen>
     );
