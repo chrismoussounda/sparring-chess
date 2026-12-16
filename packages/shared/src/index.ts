@@ -35,6 +35,7 @@ export * from './planLimits.js';
 export * from './training.js';
 export * from './goals.js';
 export * from './goals.schema.js';
+export * from './sync.schema.js';
 export * from './skills.js';
 export * from './milestones.js';
 export * from './playRating.js';
