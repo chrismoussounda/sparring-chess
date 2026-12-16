@@ -24,7 +24,10 @@ export interface AnalysisStore {
     accuracy: { white: number | null; black: number | null },
   ): Promise<void>;
   failGame(gameId: string): Promise<void>;
-  /** Puts games left running by a crashed worker back in the queue. */
+  /**
+   * Puts games left running by a stopped worker back to pending, and returns every player with
+   * pending games, whose jobs may be gone (a queue reset, a lost job).
+   */
   resetRunning(): Promise<string[]>;
   cached(key: string): Promise<unknown>;
   cache(key: string, value: unknown): Promise<void>;
@@ -90,12 +93,15 @@ export function analysisStore(db: Db): AnalysisStore {
       await db.update(games).set({ analysisStatus: 'failed' }).where(eq(games.id, gameId));
     },
     async resetRunning() {
-      const rows = await db
+      await db
         .update(games)
         .set({ analysisStatus: 'pending' })
-        .where(inArray(games.analysisStatus, ['running']))
-        .returning({ playerId: games.playerId });
-      return [...new Set(rows.map((r) => r.playerId))];
+        .where(inArray(games.analysisStatus, ['running']));
+      const rows = await db
+        .selectDistinct({ playerId: games.playerId })
+        .from(games)
+        .where(eq(games.analysisStatus, 'pending'));
+      return rows.map((r) => r.playerId);
     },
     async cached(key) {
       const [row] = await db

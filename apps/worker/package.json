@@ -18,11 +18,11 @@
     "@sparring/db": "workspace:*",
     "@sparring/engine": "workspace:*",
     "@sparring/import": "workspace:*",
+    "@sparring/queue": "workspace:*",
     "@sparring/shared": "workspace:*",
     "@sparring/tactics": "workspace:*",
-    "bullmq": "^6.7.10",
     "chess.js": "^1.4.0",
-    "ioredis": "^6.1.0",
+    "pg-boss": "^12.42.1",
     "pino": "^10.4.0",
     "undici": "7.30.5",
     "zod": "^4.6.7"
