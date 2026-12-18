@@ -61,4 +61,9 @@ describe('loadConfig', () => {
       loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' }),
     ).toMatchObject({ GOOGLE_CLIENT_ID: 'id', LICHESS_CLIENT_ID: 'sparring' });
   });
+
+  it('serves no web build unless WEB_DIR names one', () => {
+    expect(loadConfig(base).WEB_DIR).toBeUndefined();
+    expect(loadConfig({ ...base, WEB_DIR: '../web/dist' }).WEB_DIR).toBe('../web/dist');
+  });
 });

@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
 import { post, setup, signUp } from './auth/testing.js';
@@ -97,6 +98,29 @@ describe('rate limits', () => {
       app.inject({
         method: 'POST',
         url: '/coach/ask',
+        payload: { fen: 'nope', question: 'Hi', lang: 'en' },
+      });
+    for (let i = 0; i < 20; i++) expect((await ask()).statusCode).toBe(400);
+    expect((await ask()).statusCode).toBe(429);
+    await app.close();
+  });
+
+  it('keeps the rules when the API is mounted under /api', async () => {
+    const app = await buildApp({
+      webOrigin: 'http://127.0.0.1:3000',
+      version: 'test',
+      checks: { database: up, engine: up },
+      engine: null,
+      rateLimits: true,
+      web: { dir: tmpdir() },
+    });
+    for (let i = 0; i < GLOBAL_LIMIT.max + 1; i++) {
+      expect((await app.inject({ url: '/api/health' })).statusCode).toBe(200);
+    }
+    const ask = () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/coach/ask',
         payload: { fen: 'nope', question: 'Hi', lang: 'en' },
       });
     for (let i = 0; i < 20; i++) expect((await ask()).statusCode).toBe(400);

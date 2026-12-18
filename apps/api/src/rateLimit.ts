@@ -141,10 +141,12 @@ export function newPlayerLimit(
  * Registered before the routes: the rules are applied as each route is added. The counts stay in
  * memory, which holds while one API process serves every request.
  */
-export async function registerRateLimits(app: FastifyInstance) {
+export async function registerRateLimits(app: FastifyInstance, prefix = '') {
   app.addHook('onRoute', (route) => {
     const methods = Array.isArray(route.method) ? route.method : [route.method];
-    const limit = methods.map((method) => ruleFor(method, route.url)).find((l) => l !== undefined);
+    // The rules name routes as they are written, without the prefix they are mounted under.
+    const url = route.url.startsWith(prefix) ? route.url.slice(prefix.length) : route.url;
+    const limit = methods.map((method) => ruleFor(method, url)).find((l) => l !== undefined);
     if (limit === undefined || route.config?.rateLimit !== undefined) return;
     route.config = { ...route.config, rateLimit: limit === false ? false : routeConfig(limit) };
   });

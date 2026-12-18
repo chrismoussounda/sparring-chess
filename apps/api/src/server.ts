@@ -327,6 +327,7 @@ const app = await buildApp(
     },
     ownCoach: ownKeys && ownCoach(ownKeys),
     rateLimits: true,
+    web: config.WEB_DIR ? { dir: config.WEB_DIR } : null,
     scouting: {
       store: scouts,
       players,

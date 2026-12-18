@@ -1,6 +1,6 @@
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
-import Fastify, { type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { chesscomClaimRoutes, type ChesscomClaimDeps } from './auth/chesscom.js';
 import { coachKeyRoutes, type CoachKeyDeps } from './auth/coach-key-routes.js';
 import type { OwnCoach } from './auth/coachKey.js';
@@ -35,6 +35,7 @@ import { registerRateLimits } from './rateLimit.js';
 import { healthRoutes, type HealthChecks } from './routes/health.js';
 import { tablebaseRoutes, type TablebaseRoutesDeps } from './tablebase/routes.js';
 import { syncRoutes, type SyncDeps } from './sync/routes.js';
+import { API_PREFIX, registerWeb, type WebOptions } from './web.js';
 
 export interface AppDeps {
   webOrigin: string;
@@ -82,6 +83,8 @@ export interface AppDeps {
   } | null;
   ownCoach?: OwnCoach | null;
   rateLimits?: boolean;
+  /** Serves this web build at the root, with the API under /api. */
+  web?: WebOptions | null;
 }
 
 const SLOW_REQUEST_MS = 1000;
@@ -103,12 +106,23 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     );
   });
 
+  if (deps.web) {
+    await app.register((api) => registerApi(api, deps, API_PREFIX), { prefix: API_PREFIX });
+    await registerWeb(app, deps.web);
+  } else {
+    await registerApi(app, deps, '');
+  }
+
+  return app;
+}
+
+async function registerApi(app: FastifyInstance, deps: AppDeps, prefix: string) {
   await app.register(cors, {
     origin: deps.webOrigin,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true,
   });
-  if (deps.rateLimits) await registerRateLimits(app);
+  if (deps.rateLimits) await registerRateLimits(app, prefix);
   if (deps.auth) {
     await app.register(sessionsPlugin, deps.auth.sessions);
     await app.register(accountRoutes, deps.auth.account);
@@ -170,6 +184,4 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
   if (deps.learn) await app.register(learnRoutes, deps.learn);
   if (deps.vision) await app.register(visionRoutes, deps.vision);
   if (deps.review) await app.register(reviewRoutes, deps.review);
-
-  return app;
 }
