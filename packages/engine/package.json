@@ -4,19 +4,36 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./onnx": "./src/maia3Onnx.ts",
+    "./maia3-server": "./src/maia3Server.ts"
   },
   "scripts": {
     "typecheck": "tsc",
     "test": "vitest run",
-    "lessons:check": "tsx src/checkLessons.ts"
+    "lessons:check": "tsx src/checkLessons.ts",
+    "maia3:serve": "tsx src/maia3Serve.ts"
   },
   "dependencies": {
     "@sparring/shared": "workspace:*",
     "chess.js": "^1.4.0",
     "zod": "^4.6.7"
   },
+  "peerDependencies": {
+    "maia3-js": "0.2.0",
+    "onnxruntime-node": "^1.31.1"
+  },
+  "peerDependenciesMeta": {
+    "maia3-js": {
+      "optional": true
+    },
+    "onnxruntime-node": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "maia3-js": "0.2.0",
+    "onnxruntime-node": "1.31.1",
     "tsx": "^4.23.15"
   }
 }

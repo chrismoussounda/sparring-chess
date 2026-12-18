@@ -281,7 +281,7 @@ const app = await buildApp(
     auth: {
       sessions: {
         secret: config.SESSION_SECRET,
-        secure: config.NODE_ENV === 'production',
+        secure: config.SESSION_COOKIE_SECURE,
         webOrigin: config.WEB_ORIGIN,
         store: pgSessionStore(sessionRepo(db), SESSION_TTL_MS),
         epochs: pgSessionEpochs(sessionRepo(db)),
@@ -327,6 +327,7 @@ const app = await buildApp(
     },
     ownCoach: ownKeys && ownCoach(ownKeys),
     rateLimits: true,
+    web: config.WEB_DIR ? { dir: config.WEB_DIR } : null,
     scouting: {
       store: scouts,
       players,

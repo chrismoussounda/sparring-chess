@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sparring</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --page: #f6f1e7;
+        --card: rgb(255 253 248 / 0.72);
+        --card-edge: rgb(255 255 255 / 0.85);
+        --line: #e6dccb;
+        --ink: #1f1b16;
+        --muted: #6b6257;
+        --accent: #2f5d50;
+        --accent-glow: rgb(47 93 80 / 0.35);
+        --accent-ink: #fffdf8;
+        --danger: #b3261e;
+        --square-light: #f0d9b5;
+        --square-dark: #b58863;
+        --veil: 72%;
+        --shadow: 0 30px 80px -20px rgb(60 40 20 / 0.35), 0 2px 6px rgb(60 40 20 / 0.08);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #0e1113;
+          --card: rgb(23 27 30 / 0.66);
+          --card-edge: rgb(255 255 255 / 0.08);
+          --line: #2b3237;
+          --ink: #e8ecee;
+          --muted: #9aa4ab;
+          --accent: #4fd1b5;
+          --accent-glow: rgb(79 209 181 / 0.3);
+          --accent-ink: #06231c;
+          --danger: #f28b82;
+          --veil: 84%;
+          --shadow: 0 30px 80px -20px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.3);
+        }
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: var(--page);
+        color: var(--ink);
+        font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        cursor: default;
+      }
+      .board,
+      .veil {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      .board {
+        --square: 84px;
+        background: repeating-conic-gradient(var(--square-dark) 0 25%, var(--square-light) 0 50%) 0
+          0 / calc(var(--square) * 2) calc(var(--square) * 2);
+        animation:
+          fade-in 900ms ease-out both,
+          slide 40s linear infinite;
+      }
+      .veil {
+        background:
+          radial-gradient(ellipse 42% 55% at 50% 50%, var(--page) 20%, transparent 100%),
+          color-mix(in srgb, var(--page) var(--veil), transparent);
+      }
+      main {
+        position: relative;
+        height: 100%;
+        display: grid;
+        place-items: center;
+      }
+      .card {
+        width: 340px;
+        padding: 40px 36px 30px;
+        display: grid;
+        justify-items: center;
+        text-align: center;
+        border-radius: 28px;
+        background: var(--card);
+        border: 1px solid var(--card-edge);
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(20px) saturate(1.3);
+        animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .card > * {
+        animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation-delay: calc(120ms + var(--i, 0) * 70ms);
+      }
+      .mark {
+        position: relative;
+        width: 84px;
+        height: 84px;
+      }
+      .mark::before {
+        content: '';
+        position: absolute;
+        inset: -18px;
+        border-radius: 50%;
+        background: radial-gradient(closest-side, var(--accent-glow), transparent);
+        animation: glow 2.4s ease-in-out infinite;
+      }
+      .logo {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        filter: drop-shadow(0 10px 20px rgb(0 0 0 / 0.18));
+      }
+      .pawn {
+        transform-box: fill-box;
+        transform-origin: 50% 100%;
+      }
+      .left {
+        transform: translateX(-11.8px) rotate(8deg);
+        animation: lean-left 1.6s ease-in-out infinite;
+      }
+      .right {
+        transform: translateX(11.8px) rotate(-8deg);
+        animation: lean-right 1.6s ease-in-out infinite;
+      }
+      h1 {
+        margin: 22px 0 0;
+        font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+        font-size: 32px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .tagline {
+        margin: 4px 0 0;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .progress {
+        width: 100%;
+        margin-top: 30px;
+        display: grid;
+        gap: 10px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        font-size: 13px;
+      }
+      #status {
+        color: var(--muted);
+        text-align: left;
+      }
+      #percent {
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .bar {
+        position: relative;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--line);
+        overflow: hidden;
+      }
+      .fill {
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: linear-gradient(
+          90deg,
+          color-mix(in srgb, var(--accent) 70%, white),
+          var(--accent)
+        );
+        box-shadow: 0 0 12px var(--accent-glow);
+        transform-origin: left;
+        transform: scaleX(0);
+        overflow: hidden;
+      }
+      .fill::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        width: 35%;
+        background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+        animation: shimmer 1.6s ease-in-out infinite;
+      }
+      .help {
+        display: none;
+        margin-top: 18px;
+        gap: 16px;
+        justify-items: center;
+        font-size: 14px;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+      .help p {
+        margin: 0;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        color: var(--accent-ink);
+        background: var(--accent);
+        border: 0;
+        border-radius: 999px;
+        padding: 10px 20px;
+        cursor: pointer;
+        transition:
+          transform 150ms,
+          filter 150ms;
+      }
+      button:hover {
+        filter: brightness(1.08);
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      body.failed .fill {
+        background: var(--danger);
+        box-shadow: none;
+      }
+      body.failed .fill::after,
+      body.failed #percent {
+        display: none;
+      }
+      body.failed .pawn,
+      body.failed .mark::before {
+        animation: none;
+      }
+      body.failed .mark::before {
+        opacity: 0;
+      }
+      body.failed #status {
+        color: var(--danger);
+        font-weight: 600;
+      }
+      body.failed .help {
+        display: grid;
+      }
+      body.done .card {
+        animation: leave 380ms cubic-bezier(0.7, 0, 0.84, 0) both;
+      }
+      @keyframes lean-left {
+        0%,
+        100% {
+          transform: translateX(-11.8px) rotate(8deg);
+        }
+        50% {
+          transform: translateX(-10.8px) rotate(13deg);
+        }
+      }
+      @keyframes lean-right {
+        0%,
+        100% {
+          transform: translateX(11.8px) rotate(-13deg);
+        }
+        50% {
+          transform: translateX(11.8px) rotate(-8deg);
+        }
+      }
+      @keyframes glow {
+        0%,
+        100% {
+          opacity: 0.55;
+          transform: scale(0.92);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.08);
+        }
+      }
+      @keyframes slide {
+        to {
+          background-position: calc(var(--square) * 2) calc(var(--square) * 2);
+        }
+      }
+      @keyframes shimmer {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(290%);
+        }
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(12px) scale(0.98);
+        }
+      }
+      @keyframes fade-in {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes leave {
+        to {
+          opacity: 0;
+          transform: translateY(-6px) scale(1.03);
+          filter: blur(4px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+        }
+        .fill::after {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board" aria-hidden="true"></div>
+    <div class="veil" aria-hidden="true"></div>
+    <main>
+      <section class="card">
+        <div class="mark">
+          <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="16" fill="#2f5d50" />
+            <g transform="translate(32 32) scale(1.15) translate(-32 -28.5)">
+              <g class="pawn left" fill="#fffdf8">
+                <circle cx="32" cy="20" r="7" />
+                <rect x="24" y="26" width="16" height="4" rx="2" />
+                <path d="M28.8 29h6.4c.4 4.5 2.4 7 4.3 9.5h-15c1.9-2.5 3.9-5 4.3-9.5z" />
+                <rect x="21.5" y="37.5" width="21" height="5" rx="2.5" />
+              </g>
+              <g class="pawn right" fill="#a9d9c6">
+                <circle cx="32" cy="20" r="7" />
+                <rect x="24" y="26" width="16" height="4" rx="2" />
+                <path d="M28.8 29h6.4c.4 4.5 2.4 7 4.3 9.5h-15c1.9-2.5 3.9-5 4.3-9.5z" />
+                <rect x="21.5" y="37.5" width="21" height="5" rx="2.5" />
+              </g>
+            </g>
+          </svg>
+        </div>
+        <h1 style="--i: 1">Sparring</h1>
+        <p class="tagline" style="--i: 2" data-text="tagline"></p>
+        <div class="progress" style="--i: 3">
+          <div class="row">
+            <span id="status" aria-live="polite"></span>
+            <span id="percent">0%</span>
+          </div>
+          <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <div class="fill"></div>
+          </div>
+        </div>
+        <div class="help">
+          <p data-text="help"></p>
+          <button type="button" id="logs" data-text="logs"></button>
+        </div>
+      </section>
+    </main>
+    <script>
+      const TEXT = {
+        en: {
+          tagline: 'Train with a partner that thinks out loud.',
+          starting: 'Starting…',
+          'database-create': 'Setting up for the first time…',
+          'database-start': 'Loading your games…',
+          'database-recover': 'Sparring was not closed properly. Checking your data…',
+          migrate: 'Updating your data…',
+          server: 'Warming up the engines…',
+          worker: 'Almost ready…',
+          ready: 'Ready',
+          'start-failed': 'Sparring could not start.',
+          'stopped-working': 'Sparring stopped working.',
+          elevated: 'Sparring cannot run as administrator. Close it and open it normally.',
+          help: 'Restart the app. If it keeps happening, the logs have the details.',
+          logs: 'Open the logs folder',
+          progress: 'Starting Sparring',
+        },
+        fr: {
+          tagline: 'Un partenaire qui pense à voix haute.',
+          starting: 'Démarrage…',
+          'database-create': 'Première installation…',
+          'database-start': 'Chargement de tes parties…',
+          'database-recover': 'Sparring ne s’est pas bien fermé. Vérification de tes données…',
+          migrate: 'Mise à jour de tes données…',
+          server: 'Les moteurs chauffent…',
+          worker: 'Presque prêt…',
+          ready: 'C’est prêt',
+          'start-failed': 'Sparring n’a pas pu démarrer.',
+          'stopped-working': 'Sparring s’est arrêté.',
+          elevated:
+            'Sparring ne peut pas tourner en administrateur. Ferme-le et ouvre-le normalement.',
+          help: 'Relance l’application. Si ça se reproduit, les journaux en disent plus.',
+          logs: 'Ouvrir le dossier des journaux',
+          progress: 'Démarrage de Sparring',
+        },
+      };
+      const lang = navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en';
+      const t = (key) => TEXT[lang][key] ?? TEXT.en[key] ?? key;
+      document.documentElement.lang = lang;
+      for (const node of document.querySelectorAll('[data-text]')) {
+        node.textContent = t(node.dataset.text);
+      }
+
+      const fill = document.querySelector('.fill');
+      const bar = document.querySelector('.bar');
+      const status = document.getElementById('status');
+      const percent = document.getElementById('percent');
+      bar.setAttribute('aria-label', t('progress'));
+      status.textContent = t('starting');
+      let target = 0.04;
+      let shown = 0;
+      let failed = false;
+
+      // Between two steps the bar keeps creeping toward the next one, without ever reaching it.
+      const tick = () => {
+        const ceiling = target >= 1 ? 1 : Math.min(target + 0.2, 0.96);
+        const goal = failed ? target : target + (ceiling - target) * 0.85;
+        const speed = goal - shown > 0.1 || target >= 1 ? 0.12 : 0.012;
+        shown += (goal - shown) * speed;
+        const value = Math.min(100, Math.round(shown * 100 + (target >= 1 ? 0.5 : 0)));
+        fill.style.transform = `scaleX(${shown})`;
+        percent.textContent = `${value}%`;
+        bar.setAttribute('aria-valuenow', value);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+
+      document.getElementById('logs').addEventListener('click', () => {
+        window.__TAURI__?.core.invoke('open_logs');
+      });
+
+      window.setStatus = (key, progress, isFailed) => {
+        failed = isFailed;
+        target = Math.max(target, progress);
+        status.textContent = t(key);
+        document.body.classList.toggle('failed', isFailed);
+        document.body.classList.toggle('done', progress >= 1 && !isFailed);
+      };
+    </script>
+  </body>
+</html>

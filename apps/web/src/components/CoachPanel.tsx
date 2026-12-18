@@ -6,6 +6,7 @@ import { useSpeak } from '../voice/useSpeech.js';
 import { AskCoach } from './AskCoach.js';
 import { CoachText } from './CoachText.js';
 import { moveLabel } from '../games/moveNumber.js';
+import { commentShown } from '../play/coachComment.js';
 
 type Draft = Omit<CoachMessage, 'source'>;
 
@@ -47,10 +48,7 @@ export function CoachPanel({
     ...comments.filter((c) => c.ply !== null),
     ...Object.values(drafts).filter((d) => d.ply !== null),
   ];
-  const shown = moveComments
-    .filter((c) => (c.ply ?? 0) <= ply)
-    .sort((a, b) => (a.ply ?? 0) - (b.ply ?? 0))
-    .at(-1);
+  const shown = commentShown(moveComments, ply);
   const newest = comments
     .filter((c) => c.ply !== null)
     .reduce<CoachMessage | undefined>(

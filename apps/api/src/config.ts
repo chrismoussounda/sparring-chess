@@ -6,6 +6,7 @@ const configSchema = z.object({
   API_HOST: z.string().default('0.0.0.0'),
   API_PORT: z.coerce.number().int().positive().default(3000),
   WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
+  WEB_DIR: z.string().min(1).optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   DATABASE_URL: z.string().url(),
   STOCKFISH_PATH: z.string().default('../../.engines/stockfish'),
@@ -98,6 +99,9 @@ const withDefaults = configSchema.transform((env, ctx) => {
     API_PUBLIC_URL: env.API_PUBLIC_URL ?? `${env.WEB_ORIGIN}/api`,
     SESSION_SECRET: env.SESSION_SECRET ?? DEV_SESSION_SECRET,
     TRUST_PROXY: env.TRUST_PROXY ?? false,
+    // The session library drops a secure cookie on a plain-HTTP request, as the desktop app makes.
+    SESSION_COOKIE_SECURE:
+      env.NODE_ENV === 'production' && new URL(env.WEB_ORIGIN).protocol === 'https:',
     COACH_API_KEY:
       env.COACH_API_KEY ?? (env.COACH_PROVIDER === 'anthropic' ? env.ANTHROPIC_API_KEY : undefined),
     COACH_MODEL_FAST: fast,

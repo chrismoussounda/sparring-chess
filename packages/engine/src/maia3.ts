@@ -22,6 +22,12 @@ export interface Maia3Policy {
   after: Record<string, Wdl>;
 }
 
+/** The service over HTTP (`Maia3Client`) or the same model in process (`OnnxMaia3` in `@sparring/engine/onnx`). */
+export interface Maia3Source {
+  health(): Promise<{ model: string }>;
+  policy(positions: Maia3Position[]): Promise<Maia3Policy[]>;
+}
+
 export interface Maia3ClientOptions {
   url: string;
   timeoutMs?: number;
@@ -73,7 +79,7 @@ export function expectedScore([win, draw]: Wdl): number {
   return (win + draw / 2) / 1000;
 }
 
-export class Maia3Client {
+export class Maia3Client implements Maia3Source {
   private readonly url: string;
   private readonly timeoutMs: number;
   private readonly fetch: typeof fetch;

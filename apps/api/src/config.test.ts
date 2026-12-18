@@ -61,4 +61,22 @@ describe('loadConfig', () => {
       loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' }),
     ).toMatchObject({ GOOGLE_CLIENT_ID: 'id', LICHESS_CLIENT_ID: 'sparring' });
   });
+
+  it('serves no web build unless WEB_DIR names one', () => {
+    expect(loadConfig(base).WEB_DIR).toBeUndefined();
+    expect(loadConfig({ ...base, WEB_DIR: '../web/dist' }).WEB_DIR).toBe('../web/dist');
+  });
+
+  it('marks the session cookie secure only in production over https', () => {
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      TRUST_PROXY: 'false',
+      SESSION_SECRET: 'x'.repeat(32),
+    };
+    const secure = (env: Record<string, string>) => loadConfig(env).SESSION_COOKIE_SECURE;
+    expect(secure({ ...production, WEB_ORIGIN: 'https://sparring.app' })).toBe(true);
+    expect(secure({ ...production, WEB_ORIGIN: 'http://127.0.0.1:51247' })).toBe(false);
+    expect(secure({ ...base, WEB_ORIGIN: 'https://sparring.app' })).toBe(false);
+  });
 });
