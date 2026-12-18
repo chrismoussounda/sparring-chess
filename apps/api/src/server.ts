@@ -21,6 +21,7 @@ import {
   adaptiveRepo,
   progressRepo,
   skillRepo,
+  changesRepo,
   exportRepo,
   lichessTrainingRepo,
   opportunityRepo,
@@ -39,7 +40,7 @@ import { chesscomPlayer } from '@sparring/import';
 import { jobs, startQueues } from '@sparring/queue';
 import type { PlayerProfile } from '@sparring/shared';
 import { buildApp } from './app.js';
-import { ownCoach } from './auth/coachKey.js';
+import { ownCoach, ownCoachModel } from './auth/coachKey.js';
 import { logMailer, smtpMailer } from './auth/mailer.js';
 import { googleProvider, lichessProvider } from './auth/oauth.js';
 import { argon2Passwords } from './auth/passwords.js';
@@ -109,6 +110,27 @@ const coach = new Coach({
   cache: cacheStore,
   models: { fast: config.COACH_MODEL_FAST, deep: config.COACH_MODEL_DEEP },
 });
+
+const ownKeys = config.BYOK_ENCRYPTION_KEY
+  ? {
+      accounts,
+      secret: config.BYOK_ENCRYPTION_KEY,
+      coach,
+      get log() {
+        return app.log;
+      },
+    }
+  : null;
+
+const coachProxy = {
+  model: coachModel,
+  budget: new CoachBudget(cacheStore, {
+    messagesPerPlayer: config.COACH_PROXY_CALLS_PER_ACCOUNT,
+    tokensPerDay: config.COACH_DAILY_TOKEN_CAP,
+  }),
+  models: { fast: config.COACH_MODEL_FAST, deep: config.COACH_MODEL_DEEP },
+  own: ownKeys && ownCoachModel(ownKeys),
+};
 
 const lichessExplorer = config.LICHESS_TOKEN
   ? new LichessExplorer({
@@ -243,6 +265,8 @@ const app = await buildApp(
     badges: skills,
     estimate: skills,
     exports: { repo: exportRepo(db), players },
+    sync: { changes: changesRepo(db) },
+    coachProxy,
     tablebase: { tablebase },
     endgames: { repo: endgames, players },
     learn: {
@@ -301,16 +325,7 @@ const app = await buildApp(
           checkOpenAICompatibleKey({ baseURL: baseUrl, apiKey: key, model, fetch: publicFetch }),
       },
     },
-    ownCoach:
-      config.BYOK_ENCRYPTION_KEY &&
-      ownCoach({
-        accounts,
-        secret: config.BYOK_ENCRYPTION_KEY,
-        coach,
-        get log() {
-          return app.log;
-        },
-      }),
+    ownCoach: ownKeys && ownCoach(ownKeys),
     rateLimits: true,
     scouting: {
       store: scouts,

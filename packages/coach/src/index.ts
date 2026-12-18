@@ -22,3 +22,4 @@ export * from './validate.js';
 export * from './puzzle.js';
 export * from './human.js';
 export * from './opportunity.js';
+export * from './proxy.js';

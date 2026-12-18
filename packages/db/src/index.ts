@@ -28,3 +28,4 @@ export * from './queries/adaptive.js';
 export * from './queries/merge.js';
 export * from './queries/skills.js';
 export * from './queries/store.js';
+export * from './queries/changes.js';

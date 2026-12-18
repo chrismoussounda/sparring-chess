@@ -78,18 +78,19 @@ Each comment comes from the cheapest source that can say it: a fixed sentence fo
 
 The model is set in `.env`:
 
-| Variable                    | Default                               | What it does                                                         |
-| --------------------------- | ------------------------------------- | -------------------------------------------------------------------- |
-| `COACH_PROVIDER`            | `anthropic`                           | `anthropic`, or `openai-compatible` for any Chat Completions server  |
-| `COACH_API_KEY`             | none (`ANTHROPIC_API_KEY` also works) | Key for the provider; leave empty to run without a model             |
-| `COACH_BASE_URL`            | provider default                      | Server URL for `openai-compatible` (OpenRouter, Groq, Ollama, …)     |
-| `COACH_MODEL_FAST`          | `claude-haiku-5-5`                    | Model for move comments; required for `openai-compatible`            |
-| `COACH_MODEL_DEEP`          | `claude-sonnet-5-5`                   | Model for answers and game lessons; required for `openai-compatible` |
-| `COACH_MESSAGES_PER_PLAYER` | `20`                                  | Model messages per player per day                                    |
-| `COACH_DAILY_TOKEN_CAP`     | `2000000`                             | Tokens per day for the whole server                                  |
-| `COACH_SUMMARIES_PER_DAY`   | `1`                                   | Game lessons written by the model per player per day                 |
-| `COACH_THREES_PER_DAY`      | `3`                                   | "Three things" after a game written by the model per player per day  |
-| `COACH_ANALYSIS_DEPTH`      | `14`                                  | Stockfish depth used to grade moves                                  |
+| Variable                        | Default                               | What it does                                                         |
+| ------------------------------- | ------------------------------------- | -------------------------------------------------------------------- |
+| `COACH_PROVIDER`                | `anthropic`                           | `anthropic`, or `openai-compatible` for any Chat Completions server  |
+| `COACH_API_KEY`                 | none (`ANTHROPIC_API_KEY` also works) | Key for the provider; leave empty to run without a model             |
+| `COACH_BASE_URL`                | provider default                      | Server URL for `openai-compatible` (OpenRouter, Groq, Ollama, …)     |
+| `COACH_MODEL_FAST`              | `claude-haiku-5-5`                    | Model for move comments; required for `openai-compatible`            |
+| `COACH_MODEL_DEEP`              | `claude-sonnet-5-5`                   | Model for answers and game lessons; required for `openai-compatible` |
+| `COACH_MESSAGES_PER_PLAYER`     | `20`                                  | Model messages per player per day                                    |
+| `COACH_PROXY_CALLS_PER_ACCOUNT` | `60`                                  | Model calls per account per day from apps without their own key      |
+| `COACH_DAILY_TOKEN_CAP`         | `2000000`                             | Tokens per day for the whole server                                  |
+| `COACH_SUMMARIES_PER_DAY`       | `1`                                   | Game lessons written by the model per player per day                 |
+| `COACH_THREES_PER_DAY`          | `3`                                   | "Three things" after a game written by the model per player per day  |
+| `COACH_ANALYSIS_DEPTH`          | `14`                                  | Stockfish depth used to grade moves                                  |
 
 To run the coach on a local model with [Ollama](https://ollama.com), no key needed:
 

@@ -7,6 +7,7 @@ import type { OwnCoach } from './auth/coachKey.js';
 import { oauthRoutes, type OAuthDeps } from './auth/oauth-routes.js';
 import { accountRoutes, type AccountDeps } from './auth/routes.js';
 import { sessionsPlugin, type SessionsOptions } from './auth/sessions.js';
+import { coachProxyRoutes, type CoachProxyDeps } from './coach/proxy.js';
 import { coachRoutes } from './coach/routes.js';
 import { endgamesRoutes, type EndgamesDeps } from './endgames/routes.js';
 import { explorerRoutes, type ExplorerDeps } from './explorer/routes.js';
@@ -33,6 +34,7 @@ import { trainingRoutes, type TrainingDeps } from './training/routes.js';
 import { registerRateLimits } from './rateLimit.js';
 import { healthRoutes, type HealthChecks } from './routes/health.js';
 import { tablebaseRoutes, type TablebaseRoutesDeps } from './tablebase/routes.js';
+import { syncRoutes, type SyncDeps } from './sync/routes.js';
 
 export interface AppDeps {
   webOrigin: string;
@@ -68,6 +70,8 @@ export interface AppDeps {
   learn?: LearnDeps | null;
   vision?: VisionDeps | null;
   review?: ReviewDeps | null;
+  sync?: SyncDeps | null;
+  coachProxy?: CoachProxyDeps | null;
   /** Without it requests carry no account: device tokens only. */
   auth?: {
     sessions: SessionsOptions;
@@ -111,6 +115,8 @@ export async function buildApp(deps: AppDeps, options: FastifyServerOptions = {}
     await app.register(chesscomClaimRoutes, deps.auth.chesscom);
     await app.register(oauthRoutes, deps.auth.oauth);
     await app.register(coachKeyRoutes, deps.auth.coachKey);
+    if (deps.sync) await app.register(syncRoutes, deps.sync);
+    if (deps.coachProxy) await app.register(coachProxyRoutes, deps.coachProxy);
   } else {
     app.decorateRequest('account', null);
   }
