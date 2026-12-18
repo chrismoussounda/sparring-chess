@@ -1,0 +1,13 @@
+{
+  "name": "@sparring/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "postgres:fetch": "node scripts/fetch-postgres.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}
