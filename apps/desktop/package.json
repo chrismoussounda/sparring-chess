@@ -7,9 +7,11 @@
     "tauri": "tauri",
     "postgres:fetch": "node scripts/fetch-postgres.mjs",
     "node:fetch": "node scripts/fetch-node.mjs",
-    "stockfish:fetch": "node scripts/fetch-stockfish.mjs"
+    "stockfish:fetch": "node scripts/fetch-stockfish.mjs",
+    "stack:bundle": "node scripts/bundle-stack.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.1"
+    "@tauri-apps/cli": "^2.13.1",
+    "esbuild": "0.28.2"
   }
 }
