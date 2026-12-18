@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::elevation::is_elevated;
 use crate::error::{Context, Error, Result};
-use crate::layout::Layout;
+use crate::layout::{Entry, Layout};
 use crate::logs;
 use crate::ports::{free_port, free_ports, sticky_port};
 use crate::postgres::Postgres;
@@ -24,19 +24,13 @@ pub struct Stack {
     stopped: AtomicBool,
 }
 
-fn node_spec(
-    layout: &Layout,
-    name: &str,
-    cwd: &Path,
-    entry: &str,
-    env: Vec<(String, String)>,
-) -> Spec {
+fn node_spec(layout: &Layout, name: &str, entry: &Entry, env: Vec<(String, String)>) -> Spec {
     Spec {
         name: name.into(),
         program: layout.node.clone(),
-        args: vec![entry.into()],
+        args: entry.args.iter().map(Into::into).collect(),
         env,
-        cwd: cwd.to_path_buf(),
+        cwd: entry.cwd.clone(),
     }
 }
 
@@ -54,8 +48,8 @@ fn migrate(layout: &Layout, database_url: &str, log_dir: &Path) -> Result<()> {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     let status = command
-        .args(["--import", "tsx", "src/migrate.ts"])
-        .current_dir(layout.db_dir())
+        .args(&layout.migrate.args)
+        .current_dir(&layout.migrate.cwd)
         .env("DATABASE_URL", database_url)
         .stdout(out)
         .stderr(err)
@@ -85,15 +79,11 @@ fn wait_http(name: &str, url: &str, timeout: Duration) -> Result<()> {
 }
 
 fn start_maia(supervisor: &Supervisor, layout: &Layout, name: &str, port: u16) -> Result<String> {
-    supervisor.start(Spec {
-        name: name.into(),
-        program: layout.node.clone(),
-        args: ["--import", "tsx", "src/maia3Serve.ts"]
-            .map(Into::into)
-            .to_vec(),
-        env: vec![("MAIA3_PORT".into(), port.to_string())],
-        cwd: layout.engine_dir(),
-    })?;
+    let mut env = vec![("MAIA3_PORT".into(), port.to_string())];
+    if let Some(model) = &layout.maia_model {
+        env.push(("MAIA3_MODEL_PATH".into(), model.display().to_string()));
+    }
+    supervisor.start(node_spec(layout, name, &layout.maia, env))?;
     Ok(format!("http://127.0.0.1:{port}"))
 }
 
@@ -189,7 +179,7 @@ impl Stack {
         )?;
         let api_port = sticky_port(&data_dir.join("api-port"))?;
         let origin = format!("http://127.0.0.1:{api_port}");
-        let stockfish = layout.stockfish().display().to_string();
+        let stockfish = layout.stockfish.display().to_string();
         let shared = [
             ("NODE_ENV", "production".to_string()),
             ("DATABASE_URL", database_url),
@@ -206,13 +196,12 @@ impl Stack {
         supervisor.start(node_spec(
             layout,
             "api",
-            &layout.api_dir(),
-            "dist/server.js",
+            &layout.api,
             env(vec![
                 ("API_HOST", "127.0.0.1".into()),
                 ("API_PORT", api_port.to_string()),
                 ("WEB_ORIGIN", origin.clone()),
-                ("WEB_DIR", layout.web_dir().display().to_string()),
+                ("WEB_DIR", layout.web_dir.display().to_string()),
                 ("SESSION_SECRET", session_secret),
                 ("TRUST_PROXY", "false".into()),
                 ("MAIA3_URL", maia_live),
@@ -225,8 +214,7 @@ impl Stack {
         supervisor.start(node_spec(
             layout,
             "worker",
-            &layout.worker_dir(),
-            "dist/index.js",
+            &layout.worker,
             // One core stays free for the window and the live engine.
             env(vec![
                 (

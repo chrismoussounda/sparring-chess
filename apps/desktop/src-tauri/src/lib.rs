@@ -69,6 +69,16 @@ fn open_logs(app: AppHandle) {
     }
 }
 
+fn layout(app: &AppHandle) -> std::result::Result<Layout, String> {
+    if cfg!(debug_assertions) {
+        return Ok(Layout::dev());
+    }
+    let resources = app.path().resource_dir().map_err(|err| err.to_string())?;
+    let exe = std::env::current_exe().map_err(|err| err.to_string())?;
+    let exe_dir = exe.parent().ok_or("the executable has no folder")?;
+    Ok(Layout::packaged(&resources, exe_dir))
+}
+
 fn boot(app: AppHandle) {
     let window = app.get_webview_window("main").expect("the main window");
     let data_dir = match app.path().app_data_dir() {
@@ -79,7 +89,10 @@ fn boot(app: AppHandle) {
     let _ = logs::rotate(&log_dir, "app");
     *app.state::<Running>().log_dir.lock().unwrap() = Some(log_dir);
     let crashed = window.clone();
-    let layout = Layout::dev();
+    let layout = match layout(&app) {
+        Ok(layout) => layout,
+        Err(err) => return fail(&window, "start-failed", &err),
+    };
     let stack = match Stack::new(&layout, &data_dir, move |message| {
         stopped_working(&crashed, message)
     }) {
