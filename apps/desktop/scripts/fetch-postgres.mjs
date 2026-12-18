@@ -1,11 +1,10 @@
 // Downloads the zonky PostgreSQL binaries for this machine into src-tauri/binaries/postgres.
-import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
+import { download, pick, untar } from './download.mjs';
 
 const VERSION = '17.12.0';
 const MAVEN = 'https://repo1.maven.org/maven2/io/zonky/test/postgres';
@@ -31,12 +30,7 @@ const ARTIFACTS = {
   ],
 };
 
-const target = `${process.platform}-${process.arch}`;
-const [artifact, sha256] = ARTIFACTS[target] ?? [];
-if (!artifact) {
-  console.error(`No PostgreSQL binaries for ${target}`);
-  process.exit(1);
-}
+const [artifact, sha256] = pick(ARTIFACTS, 'PostgreSQL binaries');
 
 const dest = fileURLToPath(new URL('../src-tauri/binaries/postgres', import.meta.url));
 const marker = join(dest, 'VERSION');
@@ -47,12 +41,6 @@ if (existsSync(marker) && readFileSync(marker, 'utf8').trim() === `${artifact}-$
 
 const name = `embedded-postgres-binaries-${artifact}`;
 const url = `${MAVEN}/${name}/${VERSION}/${name}-${VERSION}.jar`;
-
-async function download(link) {
-  const response = await fetch(link);
-  if (!response.ok) throw new Error(`${link}: HTTP ${response.status}`);
-  return Buffer.from(await response.arrayBuffer());
-}
 
 /** Reads one entry of a zip file (the jar) through its central directory. */
 function unzipEntry(zip, wanted) {
@@ -80,12 +68,7 @@ function unzipEntry(zip, wanted) {
   throw new Error('no .txz in the jar');
 }
 
-console.log(`Downloading ${url}`);
-const jar = await download(url);
-if (createHash('sha256').update(jar).digest('hex') !== sha256) {
-  throw new Error(`${url}: checksum mismatch`);
-}
-
+const jar = await download(url, sha256);
 const txz = join(tmpdir(), `${name}-${VERSION}.txz`);
 writeFileSync(
   txz,
@@ -93,11 +76,10 @@ writeFileSync(
 );
 rmSync(dest, { recursive: true, force: true });
 mkdirSync(dest, { recursive: true });
-// GNU tar from Git for Windows may come first in PATH and cannot always read xz.
-const tar =
-  process.platform === 'win32' ? join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar';
-const result = spawnSync(tar, ['-xJf', txz, '-C', dest], { stdio: 'inherit' });
-rmSync(txz, { force: true });
-if (result.status !== 0) throw new Error(`tar exited with ${result.status}`);
+try {
+  untar(txz, dest);
+} finally {
+  rmSync(txz, { force: true });
+}
 writeFileSync(marker, `${artifact}-${VERSION}\n`);
 console.log(`PostgreSQL ${VERSION} (${artifact}) is in ${dest}`);

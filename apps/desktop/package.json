@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "tauri": "tauri",
-    "postgres:fetch": "node scripts/fetch-postgres.mjs"
+    "postgres:fetch": "node scripts/fetch-postgres.mjs",
+    "node:fetch": "node scripts/fetch-node.mjs",
+    "stockfish:fetch": "node scripts/fetch-stockfish.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1"
