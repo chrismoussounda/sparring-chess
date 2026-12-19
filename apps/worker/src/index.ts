@@ -50,6 +50,7 @@ const skills = skillRepo(db);
 const pool = await EnginePool.create({
   path: config.STOCKFISH_PATH,
   size: config.ENGINE_POOL_BATCH,
+  min: 0,
   options: { Threads: 1, Hash: 64, ...syzygyOptions(config.SYZYGY_PATH) },
 });
 const provider = cachedLines(
