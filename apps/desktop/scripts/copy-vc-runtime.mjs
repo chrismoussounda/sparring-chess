@@ -1,6 +1,6 @@
 // PostgreSQL, onnxruntime and argon2 link the Visual C++ runtime, which a fresh Windows may lack
 // and an offline install cannot fetch. Microsoft allows these DLLs beside the programs that use
-// them: they go to src-tauri/binaries/vc-runtime (installed beside node.exe) and PostgreSQL's bin.
+// them: they go to src-tauri/binaries/vc-runtime (installed beside the app's node.exe) and PostgreSQL's bin.
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';

@@ -1,7 +1,17 @@
 // Downloads the zonky PostgreSQL binaries for this machine into src-tauri/binaries/postgres.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import { download, pick, untar } from './download.mjs';
@@ -90,6 +100,26 @@ function pruneDlls(bin, programs) {
   }
 }
 
+/**
+ * Leaves one file per shared library in `lib`, under the soname the programs load: the bundlers
+ * copy symlinks as full files, so the ICU data would ship three times. Static and ecpg libraries
+ * are for building clients.
+ */
+function pruneLibs(lib) {
+  for (const name of readdirSync(lib)) {
+    if (/\.a$|^libecpg|^libpgtypes|^pkgconfig$/.test(name))
+      rmSync(join(lib, name), { recursive: true });
+  }
+  rmSync(join(lib, 'postgresql/pgxs'), { recursive: true, force: true });
+  const links = readdirSync(lib).filter((name) => lstatSync(join(lib, name)).isSymbolicLink());
+  for (const name of links.filter((name) => name.endsWith('.so'))) rmSync(join(lib, name));
+  for (const name of links.filter((name) => !name.endsWith('.so'))) {
+    const target = join(lib, readlinkSync(join(lib, name)));
+    rmSync(join(lib, name));
+    renameSync(target, join(lib, name));
+  }
+}
+
 const jar = await download(url, sha256);
 const txz = join(tmpdir(), `${name}-${VERSION}.txz`);
 writeFileSync(
@@ -105,7 +135,13 @@ try {
 }
 // Server messages stay in English, the app shows its own.
 rmSync(join(dest, 'share/locale'), { recursive: true, force: true });
+// The app uses no Perl, Python or Tcl functions, and their modules link interpreters a machine may
+// lack (the AppImage build fails on them).
+for (const entry of readdirSync(dest, { recursive: true })) {
+  if (/pl(perl|python|tcl)/i.test(basename(entry))) rmSync(join(dest, entry), { force: true });
+}
 if (process.platform === 'win32')
   pruneDlls(join(dest, 'bin'), ['initdb.exe', 'pg_ctl.exe', 'postgres.exe']);
+if (process.platform === 'linux') pruneLibs(join(dest, 'lib'));
 writeFileSync(marker, `${artifact}-${VERSION}\n`);
 console.log(`PostgreSQL ${VERSION} (${artifact}) is in ${dest}`);

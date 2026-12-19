@@ -1,5 +1,6 @@
 // Downloads the Node.js runtime the packaged app runs its services with into
-// src-tauri/binaries/node-<target triple>, the name Tauri's externalBin expects.
+// src-tauri/binaries/sparring-node-<target triple>, the name Tauri's externalBin expects. The
+// prefix matters on Linux, where the packages install sidecars into /usr/bin.
 import {
   copyFileSync,
   existsSync,
@@ -39,7 +40,7 @@ const ARCHIVES = {
 const [archive, sha256] = pick(ARCHIVES, 'Node.js build');
 const exe = process.platform === 'win32' ? '.exe' : '';
 const binaries = fileURLToPath(new URL('../src-tauri/binaries', import.meta.url));
-const dest = join(binaries, `node-${TRIPLES[TARGET]}${exe}`);
+const dest = join(binaries, `sparring-node-${TRIPLES[TARGET]}${exe}`);
 const marker = join(binaries, 'node.VERSION');
 if (existsSync(dest) && existsSync(marker) && readFileSync(marker, 'utf8').trim() === VERSION) {
   console.log(`Node.js ${VERSION} is already at ${dest}`);

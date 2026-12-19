@@ -26,7 +26,6 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -34,16 +33,14 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "externalBin": ["binaries/node", "binaries/stockfish", "binaries/stockfish-fast"],
+    "externalBin": [
+      "binaries/sparring-node",
+      "binaries/sparring-stockfish",
+      "binaries/sparring-stockfish-fast"
+    ],
     "resources": {
       "stack/": "stack/",
       "binaries/postgres/": "postgres/"
-    },
-    "windows": {
-      "nsis": {
-        "installMode": "currentUser",
-        "installerHooks": "windows/installer.nsh"
-      }
     }
   }
 }

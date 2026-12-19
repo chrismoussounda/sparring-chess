@@ -62,7 +62,7 @@ impl Layout {
         let stack = resources.join("stack");
         let app = |name: &str| Entry::new(stack.clone(), &[&format!("app/{name}.mjs")]);
         Self {
-            node: exe_dir.join(format!("node{}", std::env::consts::EXE_SUFFIX)),
+            node: exe_dir.join(format!("sparring-node{}", std::env::consts::EXE_SUFFIX)),
             postgres_bin: resources.join("postgres/bin"),
             stockfish: exe_dir.join(format!(
                 "{}{}",
@@ -79,13 +79,18 @@ impl Layout {
     }
 }
 
-/// The AVX2 build crashes on CPUs without it; the other one runs anywhere, slower.
+/// The AVX2 (Arm: dot product) build crashes on CPUs without it; the other one runs anywhere,
+/// slower.
 fn stockfish_build() -> &'static str {
     #[cfg(target_arch = "x86_64")]
     if !std::is_x86_feature_detected!("avx2") {
-        return "stockfish";
+        return "sparring-stockfish";
     }
-    "stockfish-fast"
+    #[cfg(target_arch = "aarch64")]
+    if !std::arch::is_aarch64_feature_detected!("dotprod") {
+        return "sparring-stockfish";
+    }
+    "sparring-stockfish-fast"
 }
 
 /// Node and PostgreSQL do not take Windows' `\\?\` verbatim paths that canonicalize returns.

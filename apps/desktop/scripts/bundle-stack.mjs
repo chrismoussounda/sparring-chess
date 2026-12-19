@@ -86,7 +86,10 @@ copyPackage(onnx, 'onnxruntime-common');
 
 const argon2 = copyPackage(join(repo, 'apps/api'), '@node-rs/argon2');
 const { optionalDependencies } = JSON.parse(readFileSync(join(argon2, 'package.json'), 'utf8'));
-const builds = Object.keys(optionalDependencies).filter((name) => packageDir(argon2, name));
+// The bundled Node is a glibc build, and linuxdeploy fails on musl binaries it cannot ldd.
+const builds = Object.keys(optionalDependencies).filter(
+  (name) => !name.endsWith('-musl') && packageDir(argon2, name),
+);
 if (builds.length === 0) throw new Error('no @node-rs/argon2 build for this platform');
 for (const name of builds) copyPackage(argon2, name);
 
