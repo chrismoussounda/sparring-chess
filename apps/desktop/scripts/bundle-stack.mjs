@@ -15,6 +15,8 @@ if (!existsSync(join(web, 'index.html'))) {
 }
 
 // Native addons load their .node files relative to their own package, so they stay packages.
+// GPU inference only: the models run on the CPU.
+const DIRECTML = ['DirectML.dll', 'dxcompiler.dll'];
 const NATIVE = ['onnxruntime-node', 'onnxruntime-common', '@node-rs/argon2'];
 
 rmSync(stack, { recursive: true, force: true });
@@ -74,7 +76,8 @@ function copyPackage(from, name, keep = () => true) {
 
 const onnx = copyPackage(engine, 'onnxruntime-node', (parts) =>
   parts[0] === 'bin'
-    ? [undefined, 'napi-v6', process.platform, process.arch].every(
+    ? !DIRECTML.includes(parts.at(-1)) &&
+      [undefined, 'napi-v6', process.platform, process.arch].every(
         (want, i) => i >= parts.length || want === undefined || parts[i] === want,
       )
     : ['package.json', 'LICENSE', 'dist'].includes(parts[0]),

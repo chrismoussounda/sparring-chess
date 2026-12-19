@@ -1,5 +1,5 @@
 // Downloads the zonky PostgreSQL binaries for this machine into src-tauri/binaries/postgres.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,6 +68,28 @@ function unzipEntry(zip, wanted) {
   throw new Error('no .txz in the jar');
 }
 
+/**
+ * Removes the DLLs in `bin` that the programs the app runs never load (the build carries the
+ * tools of a full install). Import names are read as strings, which can only keep too many.
+ */
+function pruneDlls(bin, programs) {
+  const files = new Map(readdirSync(bin).map((name) => [name.toLowerCase(), name]));
+  const used = new Set();
+  const queue = [...programs];
+  while (queue.length > 0) {
+    const name = queue.pop().toLowerCase();
+    if (used.has(name)) continue;
+    used.add(name);
+    const text = readFileSync(join(bin, files.get(name))).toString('latin1');
+    for (const dll of text.match(/[\w+.-]+\.dll/gi) ?? []) {
+      if (files.has(dll.toLowerCase())) queue.push(dll);
+    }
+  }
+  for (const [lower, name] of files) {
+    if (lower.endsWith('.dll') && !used.has(lower)) rmSync(join(bin, name));
+  }
+}
+
 const jar = await download(url, sha256);
 const txz = join(tmpdir(), `${name}-${VERSION}.txz`);
 writeFileSync(
@@ -81,5 +103,9 @@ try {
 } finally {
   rmSync(txz, { force: true });
 }
+// Server messages stay in English, the app shows its own.
+rmSync(join(dest, 'share/locale'), { recursive: true, force: true });
+if (process.platform === 'win32')
+  pruneDlls(join(dest, 'bin'), ['initdb.exe', 'pg_ctl.exe', 'postgres.exe']);
 writeFileSync(marker, `${artifact}-${VERSION}\n`);
 console.log(`PostgreSQL ${VERSION} (${artifact}) is in ${dest}`);
