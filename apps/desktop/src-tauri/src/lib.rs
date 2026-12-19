@@ -141,6 +141,8 @@ pub fn run() {
                 let mut splash = running.splash.lock().unwrap();
                 if splash.is_none() && payload.url().scheme() != "about" {
                     *splash = Some(payload.url().clone());
+                    // Hidden until now so the first frame is the splash, not an empty window.
+                    let _ = window.show();
                 }
                 drop(splash);
                 let (text, progress, failed) = running.status.lock().unwrap().clone();
