@@ -78,6 +78,12 @@ fn wait_http(name: &str, url: &str, timeout: Duration) -> Result<()> {
     Ok(())
 }
 
+/// Measured on a 22-thread laptop: 8 engines analyse 88% as fast as 21, which only heat the CPU
+/// once it hits its power limit.
+fn batch_engines(threads: usize) -> usize {
+    (threads / 2).clamp(1, 8)
+}
+
 fn start_maia(supervisor: &Supervisor, layout: &Layout, name: &str, port: u16) -> Result<String> {
     let mut env = vec![("MAIA3_PORT".into(), port.to_string())];
     if let Some(model) = &layout.maia_model {
@@ -211,17 +217,13 @@ impl Stack {
         wait_http("the API", &format!("{origin}/api/health"), READY_TIMEOUT)?;
         status("worker", 0.9);
 
-        let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get());
         supervisor.start(node_spec(
             layout,
             "worker",
             &layout.worker,
-            // One core stays free for the window and the live engine.
             env(vec![
-                (
-                    "ENGINE_POOL_BATCH",
-                    cores.saturating_sub(1).max(1).to_string(),
-                ),
+                ("ENGINE_POOL_BATCH", batch_engines(threads).to_string()),
                 ("MAIA3_URL", maia_batch),
             ]),
         ))?;
@@ -240,5 +242,18 @@ impl Stack {
         let _ = self.postgres.stop();
         self.supervisor.wait_or_kill("postgres", STOP_TIMEOUT);
         self.supervisor.kill_all();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::batch_engines;
+
+    #[test]
+    fn batch_engines_use_half_the_threads_up_to_eight() {
+        assert_eq!(batch_engines(1), 1);
+        assert_eq!(batch_engines(4), 2);
+        assert_eq!(batch_engines(8), 4);
+        assert_eq!(batch_engines(22), 8);
     }
 }
