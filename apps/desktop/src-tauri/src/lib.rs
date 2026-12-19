@@ -81,6 +81,15 @@ fn layout(app: &AppHandle) -> std::result::Result<Layout, String> {
 
 fn boot(app: AppHandle) {
     let window = app.get_webview_window("main").expect("the main window");
+    let identifier = app.config().identifier.clone();
+    // A dev build on the installed app's data would migrate it ahead of the release it belongs to.
+    if cfg!(debug_assertions) && !identifier.ends_with(".dev") {
+        return fail(
+            &window,
+            "start-failed",
+            "dev builds run with tauri.dev.conf.json: pnpm --filter @sparring/desktop dev",
+        );
+    }
     let data_dir = match app.path().app_data_dir() {
         Ok(dir) => dir,
         Err(err) => return fail(&window, "start-failed", &err.to_string()),
@@ -100,7 +109,7 @@ fn boot(app: AppHandle) {
         Err(err) => return fail(&window, "start-failed", &err.to_string()),
     };
     *app.state::<Running>().stack.lock().unwrap() = Some(stack.clone());
-    let started = stack.start(&layout, &data_dir, &|text, progress| {
+    let started = stack.start(&layout, &data_dir, &identifier, &|text, progress| {
         set_status(&window, text, progress, false)
     });
     match started {

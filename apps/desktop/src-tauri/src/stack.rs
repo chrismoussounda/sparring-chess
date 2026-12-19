@@ -113,13 +113,14 @@ impl Stack {
         &self,
         layout: &Layout,
         data_dir: &Path,
+        keychain: &str,
         status: &dyn Fn(&str, f32),
     ) -> Result<String> {
         let log_dir = data_dir.join("logs");
         if is_elevated() {
             return Err(Error::Elevated);
         }
-        let secrets = Secrets::new(data_dir.join("secrets"));
+        let secrets = Secrets::new(data_dir.join("secrets"), keychain);
         let session_secret = secrets.get_or_create("session")?;
         let (supervisor, postgres) = (&self.supervisor, &self.postgres);
 

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "tauri": "tauri",
+    "dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
     "postgres:fetch": "node scripts/fetch-postgres.mjs",
     "node:fetch": "node scripts/fetch-node.mjs",
     "stockfish:fetch": "node scripts/fetch-stockfish.mjs",
