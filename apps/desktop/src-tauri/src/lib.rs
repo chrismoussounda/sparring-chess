@@ -7,6 +7,7 @@ mod postgres;
 mod secrets;
 mod stack;
 mod supervisor;
+mod update;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -119,6 +120,9 @@ fn boot(app: AppHandle) {
             // Lets the bar finish and the splash fade out.
             std::thread::sleep(SPLASH_OUTRO);
             let _ = window.navigate(url);
+            if !cfg!(debug_assertions) {
+                update::check(app.clone());
+            }
         }
         Err(err) => {
             stack.stop();
@@ -140,6 +144,8 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Running::default())
         .invoke_handler(tauri::generate_handler![open_logs])
         .on_page_load(|webview, payload| {

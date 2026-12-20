@@ -42,5 +42,16 @@
       "stack/": "stack/",
       "binaries/postgres/": "postgres/"
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEyRkU2NjdBOTg1MjBEQzcKUldUSERWS1llbWIrRWwyUjdTYzZickhqT2RwNk5FdFlZSWtFWmE4UFFqTjVaZytBRnVTdzFINnkK",
+      "endpoints": [
+        "https://github.com/chrismoussounda/sparring-chess/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
