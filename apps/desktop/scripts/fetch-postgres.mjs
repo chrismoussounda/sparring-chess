@@ -1,11 +1,20 @@
 // Downloads the zonky PostgreSQL binaries for this machine into src-tauri/binaries/postgres.
-import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
+import { download, pick, untar } from './download.mjs';
 
 const VERSION = '17.12.0';
 const MAVEN = 'https://repo1.maven.org/maven2/io/zonky/test/postgres';
@@ -31,12 +40,7 @@ const ARTIFACTS = {
   ],
 };
 
-const target = `${process.platform}-${process.arch}`;
-const [artifact, sha256] = ARTIFACTS[target] ?? [];
-if (!artifact) {
-  console.error(`No PostgreSQL binaries for ${target}`);
-  process.exit(1);
-}
+const [artifact, sha256] = pick(ARTIFACTS, 'PostgreSQL binaries');
 
 const dest = fileURLToPath(new URL('../src-tauri/binaries/postgres', import.meta.url));
 const marker = join(dest, 'VERSION');
@@ -47,12 +51,6 @@ if (existsSync(marker) && readFileSync(marker, 'utf8').trim() === `${artifact}-$
 
 const name = `embedded-postgres-binaries-${artifact}`;
 const url = `${MAVEN}/${name}/${VERSION}/${name}-${VERSION}.jar`;
-
-async function download(link) {
-  const response = await fetch(link);
-  if (!response.ok) throw new Error(`${link}: HTTP ${response.status}`);
-  return Buffer.from(await response.arrayBuffer());
-}
 
 /** Reads one entry of a zip file (the jar) through its central directory. */
 function unzipEntry(zip, wanted) {
@@ -80,12 +78,49 @@ function unzipEntry(zip, wanted) {
   throw new Error('no .txz in the jar');
 }
 
-console.log(`Downloading ${url}`);
-const jar = await download(url);
-if (createHash('sha256').update(jar).digest('hex') !== sha256) {
-  throw new Error(`${url}: checksum mismatch`);
+/**
+ * Removes the DLLs in `bin` that the programs the app runs never load (the build carries the
+ * tools of a full install). Import names are read as strings, which can only keep too many.
+ */
+function pruneDlls(bin, programs) {
+  const files = new Map(readdirSync(bin).map((name) => [name.toLowerCase(), name]));
+  const used = new Set();
+  const queue = [...programs];
+  while (queue.length > 0) {
+    const name = queue.pop().toLowerCase();
+    if (used.has(name)) continue;
+    used.add(name);
+    const text = readFileSync(join(bin, files.get(name))).toString('latin1');
+    for (const dll of text.match(/[\w+.-]+\.dll/gi) ?? []) {
+      if (files.has(dll.toLowerCase())) queue.push(dll);
+    }
+  }
+  for (const [lower, name] of files) {
+    if (lower.endsWith('.dll') && !used.has(lower)) rmSync(join(bin, name));
+  }
 }
 
+/**
+ * Leaves one file per shared library in `lib`, under the soname the programs load: the bundlers
+ * copy symlinks as full files, so the ICU data would ship three times. Static and ecpg libraries
+ * are for building clients.
+ */
+function pruneLibs(lib) {
+  for (const name of readdirSync(lib)) {
+    if (/\.a$|^libecpg|^libpgtypes|^pkgconfig$/.test(name))
+      rmSync(join(lib, name), { recursive: true });
+  }
+  rmSync(join(lib, 'postgresql/pgxs'), { recursive: true, force: true });
+  const links = readdirSync(lib).filter((name) => lstatSync(join(lib, name)).isSymbolicLink());
+  for (const name of links.filter((name) => name.endsWith('.so'))) rmSync(join(lib, name));
+  for (const name of links.filter((name) => !name.endsWith('.so'))) {
+    const target = join(lib, readlinkSync(join(lib, name)));
+    rmSync(join(lib, name));
+    renameSync(target, join(lib, name));
+  }
+}
+
+const jar = await download(url, sha256);
 const txz = join(tmpdir(), `${name}-${VERSION}.txz`);
 writeFileSync(
   txz,
@@ -93,11 +128,20 @@ writeFileSync(
 );
 rmSync(dest, { recursive: true, force: true });
 mkdirSync(dest, { recursive: true });
-// GNU tar from Git for Windows may come first in PATH and cannot always read xz.
-const tar =
-  process.platform === 'win32' ? join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar';
-const result = spawnSync(tar, ['-xJf', txz, '-C', dest], { stdio: 'inherit' });
-rmSync(txz, { force: true });
-if (result.status !== 0) throw new Error(`tar exited with ${result.status}`);
+try {
+  untar(txz, dest);
+} finally {
+  rmSync(txz, { force: true });
+}
+// Server messages stay in English, the app shows its own.
+rmSync(join(dest, 'share/locale'), { recursive: true, force: true });
+// The app uses no Perl, Python or Tcl functions, and their modules link interpreters a machine may
+// lack (the AppImage build fails on them).
+for (const entry of readdirSync(dest, { recursive: true })) {
+  if (/pl(perl|python|tcl)/i.test(basename(entry))) rmSync(join(dest, entry), { force: true });
+}
+if (process.platform === 'win32')
+  pruneDlls(join(dest, 'bin'), ['initdb.exe', 'pg_ctl.exe', 'postgres.exe']);
+if (process.platform === 'linux') pruneLibs(join(dest, 'lib'));
 writeFileSync(marker, `${artifact}-${VERSION}\n`);
 console.log(`PostgreSQL ${VERSION} (${artifact}) is in ${dest}`);

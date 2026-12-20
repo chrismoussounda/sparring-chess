@@ -7,6 +7,7 @@ mod postgres;
 mod secrets;
 mod stack;
 mod supervisor;
+mod update;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -69,8 +70,27 @@ fn open_logs(app: AppHandle) {
     }
 }
 
+fn layout(app: &AppHandle) -> std::result::Result<Layout, String> {
+    if cfg!(debug_assertions) {
+        return Ok(Layout::dev());
+    }
+    let resources = app.path().resource_dir().map_err(|err| err.to_string())?;
+    let exe = std::env::current_exe().map_err(|err| err.to_string())?;
+    let exe_dir = exe.parent().ok_or("the executable has no folder")?;
+    Ok(Layout::packaged(&resources, exe_dir))
+}
+
 fn boot(app: AppHandle) {
     let window = app.get_webview_window("main").expect("the main window");
+    let identifier = app.config().identifier.clone();
+    // A dev build on the installed app's data would migrate it ahead of the release it belongs to.
+    if cfg!(debug_assertions) && !identifier.ends_with(".dev") {
+        return fail(
+            &window,
+            "start-failed",
+            "dev builds run with tauri.dev.conf.json: pnpm --filter @sparring/desktop dev",
+        );
+    }
     let data_dir = match app.path().app_data_dir() {
         Ok(dir) => dir,
         Err(err) => return fail(&window, "start-failed", &err.to_string()),
@@ -79,7 +99,10 @@ fn boot(app: AppHandle) {
     let _ = logs::rotate(&log_dir, "app");
     *app.state::<Running>().log_dir.lock().unwrap() = Some(log_dir);
     let crashed = window.clone();
-    let layout = Layout::dev();
+    let layout = match layout(&app) {
+        Ok(layout) => layout,
+        Err(err) => return fail(&window, "start-failed", &err),
+    };
     let stack = match Stack::new(&layout, &data_dir, move |message| {
         stopped_working(&crashed, message)
     }) {
@@ -87,7 +110,7 @@ fn boot(app: AppHandle) {
         Err(err) => return fail(&window, "start-failed", &err.to_string()),
     };
     *app.state::<Running>().stack.lock().unwrap() = Some(stack.clone());
-    let started = stack.start(&layout, &data_dir, &|text, progress| {
+    let started = stack.start(&layout, &data_dir, &identifier, &|text, progress| {
         set_status(&window, text, progress, false)
     });
     match started {
@@ -97,6 +120,9 @@ fn boot(app: AppHandle) {
             // Lets the bar finish and the splash fade out.
             std::thread::sleep(SPLASH_OUTRO);
             let _ = window.navigate(url);
+            if !cfg!(debug_assertions) {
+                update::check(app.clone());
+            }
         }
         Err(err) => {
             stack.stop();
@@ -118,6 +144,8 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Running::default())
         .invoke_handler(tauri::generate_handler![open_logs])
         .on_page_load(|webview, payload| {
@@ -128,6 +156,8 @@ pub fn run() {
                 let mut splash = running.splash.lock().unwrap();
                 if splash.is_none() && payload.url().scheme() != "about" {
                     *splash = Some(payload.url().clone());
+                    // Hidden until now so the first frame is the splash, not an empty window.
+                    let _ = window.show();
                 }
                 drop(splash);
                 let (text, progress, failed) = running.status.lock().unwrap().clone();

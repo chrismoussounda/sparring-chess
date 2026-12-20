@@ -5,9 +5,15 @@
   "type": "module",
   "scripts": {
     "tauri": "tauri",
-    "postgres:fetch": "node scripts/fetch-postgres.mjs"
+    "test": "node --test \"scripts/*.test.mjs\"",
+    "dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
+    "postgres:fetch": "node scripts/fetch-postgres.mjs",
+    "node:fetch": "node scripts/fetch-node.mjs",
+    "stockfish:fetch": "node scripts/fetch-stockfish.mjs",
+    "stack:bundle": "node scripts/bundle-stack.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.1"
+    "@tauri-apps/cli": "^2.13.1",
+    "esbuild": "0.28.2"
   }
 }

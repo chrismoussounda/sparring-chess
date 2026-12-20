@@ -28,6 +28,7 @@ fn exe(bin: &Path, name: &str) -> PathBuf {
 }
 
 fn hidden(program: PathBuf) -> Command {
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut command = Command::new(program);
     #[cfg(windows)]
     {

@@ -6,12 +6,11 @@ use rand::RngExt;
 
 use crate::error::{Context, Error, Result};
 
-const SERVICE: &str = "app.sparring.desktop";
-
 /// Secrets live in the system keychain. Where there is none (a Linux session without a Secret
 /// Service), or it refuses access, they go to files only the user can read, and stay there.
 pub struct Secrets {
     dir: PathBuf,
+    service: String,
 }
 
 fn unavailable(err: &keyring::Error) -> bool {
@@ -24,8 +23,11 @@ fn unavailable(err: &keyring::Error) -> bool {
 }
 
 impl Secrets {
-    pub fn new(dir: PathBuf) -> Self {
-        Self { dir }
+    pub fn new(dir: PathBuf, service: &str) -> Self {
+        Self {
+            dir,
+            service: service.into(),
+        }
     }
 
     pub fn get(&self, name: &'static str) -> Result<Option<String>> {
@@ -35,7 +37,7 @@ impl Secrets {
                 fs::read_to_string(&file).context(|| format!("cannot read {}", file.display()))?;
             return Ok(Some(value.trim().to_string()));
         }
-        let found = keyring::Entry::new(SERVICE, name).and_then(|entry| entry.get_password());
+        let found = keyring::Entry::new(&self.service, name).and_then(|entry| entry.get_password());
         match found {
             Ok(value) => Ok(Some(value)),
             Err(keyring::Error::NoEntry) => Ok(None),
@@ -45,7 +47,8 @@ impl Secrets {
     }
 
     pub fn store(&self, name: &'static str, value: &str) -> Result<()> {
-        let stored = keyring::Entry::new(SERVICE, name).and_then(|entry| entry.set_password(value));
+        let stored =
+            keyring::Entry::new(&self.service, name).and_then(|entry| entry.set_password(value));
         match stored {
             Ok(()) => Ok(()),
             Err(err) if unavailable(&err) => self.store_file(name, value),
@@ -102,7 +105,7 @@ mod tests {
     #[test]
     fn a_secret_in_a_file_wins_over_the_keychain() {
         let dir = std::env::temp_dir().join(format!("sparring-secrets-{}", random_hex(4)));
-        let secrets = Secrets::new(dir.clone());
+        let secrets = Secrets::new(dir.clone(), "app.sparring.desktop.test");
         secrets.store_file("test-file-secret", "from-file").unwrap();
         assert_eq!(
             secrets.get("test-file-secret").unwrap().as_deref(),

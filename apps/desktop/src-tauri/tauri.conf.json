@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "identifier": "app.sparring.desktop",
   "build": {
-    "frontendDist": "../splash"
+    "frontendDist": "../splash",
+    "beforeBuildCommand": "pnpm --filter @sparring/web build && node scripts/fetch-postgres.mjs && node scripts/copy-vc-runtime.mjs && node scripts/fetch-node.mjs && node scripts/fetch-stockfish.mjs && node scripts/bundle-stack.mjs"
   },
   "app": {
     "withGlobalTauri": true,
@@ -15,7 +16,8 @@
         "width": 1280,
         "height": 820,
         "minWidth": 360,
-        "minHeight": 600
+        "minHeight": 600,
+        "visible": false
       }
     ],
     "security": {
@@ -23,7 +25,33 @@
     }
   },
   "bundle": {
-    "active": false,
-    "icon": []
+    "active": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/sparring-node",
+      "binaries/sparring-stockfish",
+      "binaries/sparring-stockfish-fast"
+    ],
+    "resources": {
+      "stack/": "stack/",
+      "binaries/postgres/": "postgres/"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEyRkU2NjdBOTg1MjBEQzcKUldUSERWS1llbWIrRWwyUjdTYzZickhqT2RwNk5FdFlZSWtFWmE4UFFqTjVaZytBRnVTdzFINnkK",
+      "endpoints": [
+        "https://github.com/chrismoussounda/sparring-chess/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

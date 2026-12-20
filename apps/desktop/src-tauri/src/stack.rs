@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::elevation::is_elevated;
 use crate::error::{Context, Error, Result};
-use crate::layout::Layout;
+use crate::layout::{Entry, Layout};
 use crate::logs;
 use crate::ports::{free_port, free_ports, sticky_port};
 use crate::postgres::Postgres;
@@ -24,19 +24,13 @@ pub struct Stack {
     stopped: AtomicBool,
 }
 
-fn node_spec(
-    layout: &Layout,
-    name: &str,
-    cwd: &Path,
-    entry: &str,
-    env: Vec<(String, String)>,
-) -> Spec {
+fn node_spec(layout: &Layout, name: &str, entry: &Entry, env: Vec<(String, String)>) -> Spec {
     Spec {
         name: name.into(),
         program: layout.node.clone(),
-        args: vec![entry.into()],
+        args: entry.args.iter().map(Into::into).collect(),
         env,
-        cwd: cwd.to_path_buf(),
+        cwd: entry.cwd.clone(),
     }
 }
 
@@ -54,8 +48,8 @@ fn migrate(layout: &Layout, database_url: &str, log_dir: &Path) -> Result<()> {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     let status = command
-        .args(["--import", "tsx", "src/migrate.ts"])
-        .current_dir(layout.db_dir())
+        .args(&layout.migrate.args)
+        .current_dir(&layout.migrate.cwd)
         .env("DATABASE_URL", database_url)
         .stdout(out)
         .stderr(err)
@@ -84,16 +78,18 @@ fn wait_http(name: &str, url: &str, timeout: Duration) -> Result<()> {
     Ok(())
 }
 
+/// Measured on a 22-thread laptop: 8 engines analyse 88% as fast as 21, which only heat the CPU
+/// once it hits its power limit.
+fn batch_engines(threads: usize) -> usize {
+    (threads / 2).clamp(1, 8)
+}
+
 fn start_maia(supervisor: &Supervisor, layout: &Layout, name: &str, port: u16) -> Result<String> {
-    supervisor.start(Spec {
-        name: name.into(),
-        program: layout.node.clone(),
-        args: ["--import", "tsx", "src/maia3Serve.ts"]
-            .map(Into::into)
-            .to_vec(),
-        env: vec![("MAIA3_PORT".into(), port.to_string())],
-        cwd: layout.engine_dir(),
-    })?;
+    let mut env = vec![("MAIA3_PORT".into(), port.to_string())];
+    if let Some(model) = &layout.maia_model {
+        env.push(("MAIA3_MODEL_PATH".into(), model.display().to_string()));
+    }
+    supervisor.start(node_spec(layout, name, &layout.maia, env))?;
     Ok(format!("http://127.0.0.1:{port}"))
 }
 
@@ -123,13 +119,14 @@ impl Stack {
         &self,
         layout: &Layout,
         data_dir: &Path,
+        keychain: &str,
         status: &dyn Fn(&str, f32),
     ) -> Result<String> {
         let log_dir = data_dir.join("logs");
         if is_elevated() {
             return Err(Error::Elevated);
         }
-        let secrets = Secrets::new(data_dir.join("secrets"));
+        let secrets = Secrets::new(data_dir.join("secrets"), keychain);
         let session_secret = secrets.get_or_create("session")?;
         let (supervisor, postgres) = (&self.supervisor, &self.postgres);
 
@@ -189,7 +186,7 @@ impl Stack {
         )?;
         let api_port = sticky_port(&data_dir.join("api-port"))?;
         let origin = format!("http://127.0.0.1:{api_port}");
-        let stockfish = layout.stockfish().display().to_string();
+        let stockfish = layout.stockfish.display().to_string();
         let shared = [
             ("NODE_ENV", "production".to_string()),
             ("DATABASE_URL", database_url),
@@ -206,13 +203,12 @@ impl Stack {
         supervisor.start(node_spec(
             layout,
             "api",
-            &layout.api_dir(),
-            "dist/server.js",
+            &layout.api,
             env(vec![
                 ("API_HOST", "127.0.0.1".into()),
                 ("API_PORT", api_port.to_string()),
                 ("WEB_ORIGIN", origin.clone()),
-                ("WEB_DIR", layout.web_dir().display().to_string()),
+                ("WEB_DIR", layout.web_dir.display().to_string()),
                 ("SESSION_SECRET", session_secret),
                 ("TRUST_PROXY", "false".into()),
                 ("MAIA3_URL", maia_live),
@@ -221,18 +217,13 @@ impl Stack {
         wait_http("the API", &format!("{origin}/api/health"), READY_TIMEOUT)?;
         status("worker", 0.9);
 
-        let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get());
         supervisor.start(node_spec(
             layout,
             "worker",
-            &layout.worker_dir(),
-            "dist/index.js",
-            // One core stays free for the window and the live engine.
+            &layout.worker,
             env(vec![
-                (
-                    "ENGINE_POOL_BATCH",
-                    cores.saturating_sub(1).max(1).to_string(),
-                ),
+                ("ENGINE_POOL_BATCH", batch_engines(threads).to_string()),
                 ("MAIA3_URL", maia_batch),
             ]),
         ))?;
@@ -251,5 +242,18 @@ impl Stack {
         let _ = self.postgres.stop();
         self.supervisor.wait_or_kill("postgres", STOP_TIMEOUT);
         self.supervisor.kill_all();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::batch_engines;
+
+    #[test]
+    fn batch_engines_use_half_the_threads_up_to_eight() {
+        assert_eq!(batch_engines(1), 1);
+        assert_eq!(batch_engines(4), 2);
+        assert_eq!(batch_engines(8), 4);
+        assert_eq!(batch_engines(22), 8);
     }
 }

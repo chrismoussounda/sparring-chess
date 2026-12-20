@@ -102,6 +102,67 @@ describe.skipIf(!existsSync(binary) && !process.env.CI)('Stockfish', () => {
   }, 40_000);
 });
 
+describe.skipIf(!existsSync(binary) && !process.env.CI)('Elastic engine pool', () => {
+  it(
+    'starts engines for work and quits them after the idle time',
+    { timeout: 30_000 },
+    async () => {
+      const pool = await EnginePool.create({
+        path: binary,
+        size: 3,
+        min: 1,
+        // Longer than an engine takes to load its network, or the warm one quits mid-test.
+        idleMs: 4000,
+        options: { Threads: 1, Hash: 16 },
+      });
+      try {
+        expect(pool.engines).toBe(1);
+        await Promise.all(
+          Array.from({ length: 6 }, () => pool.analyse(START, { limit: { depth: 4 } })),
+        );
+        expect(pool.engines).toBe(3);
+        await new Promise((resolve) => setTimeout(resolve, 4500));
+        expect(pool.engines).toBe(1);
+        const again = await pool.analyse(START, { limit: { depth: 4 } });
+        expect(again.bestMove).not.toBeNull();
+      } finally {
+        await pool.close();
+      }
+    },
+  );
+
+  it('starts with no engine when min is 0', async () => {
+    const pool = await EnginePool.create({ path: binary, size: 2, min: 0, idleMs: 200 });
+    try {
+      expect(pool.engines).toBe(0);
+      const analysis = await pool.analyse(MATE_IN_ONE, { limit: { depth: 6 } });
+      expect(analysis.bestMove).toBe('d1d8');
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect(pool.engines).toBe(0);
+    } finally {
+      await pool.close();
+    }
+  });
+
+  it('fails the job when the engine cannot start', async () => {
+    const pool = await EnginePool.create({ path: `${binary}-missing`, size: 1, min: 0 });
+    await expect(pool.analyse(START, { limit: { depth: 2 } })).rejects.toThrow();
+    expect(pool.engines).toBe(0);
+    await pool.close();
+  });
+
+  it('fails every queued job when engines cannot start', async () => {
+    const pool = await EnginePool.create({ path: `${binary}-missing`, size: 1, min: 0 });
+    const search = { limit: { depth: 2 } };
+    const jobs = [pool.analyse(START, search), pool.analyse(START, search)];
+    await expect(Promise.allSettled(jobs)).resolves.toMatchObject([
+      { status: 'rejected' },
+      { status: 'rejected' },
+    ]);
+    await pool.close();
+  });
+});
+
 describe.skipIf(!existsSync(binary) || !tablebases.SyzygyPath)('Stockfish with Syzygy', () => {
   let pool: EnginePool;
 
