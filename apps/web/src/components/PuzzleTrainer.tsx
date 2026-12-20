@@ -487,7 +487,14 @@ export function PuzzleTrainer({
               onShow={show}
             />
           )}
-          {stepText && <p className="text-sm">{stepText}</p>}
+          {stepText && (
+            <p className="text-sm">
+              <CoachText
+                text={stepText}
+                fens={[walk.at > 1 ? walk.steps[walk.at - 2]!.fen : walk.base]}
+              />
+            </p>
+          )}
           <p className="text-sm">{endText}</p>
           <button type="button" className={`${button} self-start`} onClick={close}>
             {t('puzzles.backToPuzzle')}
