@@ -3,6 +3,7 @@ dist/
 coverage/
 packages/db/migrations/meta/
 LICENSE
+CHANGELOG.md
 packages/shared/src/games/openings.json
 packages/shared/src/vision/fixtures.json
 apps/desktop/src-tauri/target/

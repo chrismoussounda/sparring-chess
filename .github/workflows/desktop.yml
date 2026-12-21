@@ -2,16 +2,23 @@ name: Desktop
 
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
+    inputs:
+      tag:
+        description: Release tag to build and attach the bundles to
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
   pull_request:
     paths:
       - 'apps/desktop/**'
       - '.github/workflows/desktop.yml'
 
 concurrency:
-  group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+  group: desktop-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -36,6 +43,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -63,10 +72,6 @@ jobs:
             echo '{"bundle":{"createUpdaterArtifacts":true}}' > "$RUNNER_TEMP/updater.json"
             args+=(--config "$RUNNER_TEMP/updater.json")
           fi
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            echo "{\"version\":\"${GITHUB_REF_NAME#v}\"}" > "$RUNNER_TEMP/version.json"
-            args+=(--config "$RUNNER_TEMP/version.json")
-          fi
           pnpm --filter @sparring/desktop tauri build "${args[@]}"
       # The updater bundle has no version or arch in its name, so both Macs would upload the same file.
       - if: runner.os == 'macOS'
@@ -74,7 +79,6 @@ jobs:
         run: |
           if [ -e Sparring.app.tar.gz ]; then
             version=$(node -p "require('../../../../tauri.conf.json').version")
-            [ "$GITHUB_REF_TYPE" = tag ] && version=${GITHUB_REF_NAME#v}
             for ext in app.tar.gz app.tar.gz.sig; do
               mv "Sparring.$ext" "Sparring_${version}_${{ matrix.arch }}.$ext"
             done
@@ -102,13 +106,15 @@ jobs:
           compression-level: 0
 
   release:
-    if: github.ref_type == 'tag'
+    if: inputs.tag
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -116,7 +122,13 @@ jobs:
         with:
           pattern: sparring-*
           path: bundles
-      - run: node apps/desktop/scripts/updater-manifest.mjs bundles "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY"
+      - run: node apps/desktop/scripts/updater-manifest.mjs bundles "$TAG" "$GITHUB_REPOSITORY"
+        env:
+          TAG: ${{ inputs.tag }}
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: find bundles -type f -print0 | xargs -0 gh release create "$GITHUB_REF_NAME" --title "Sparring ${GITHUB_REF_NAME#v}" --generate-notes
+          TAG: ${{ inputs.tag }}
+        run: |
+          find bundles -type f -print0 | xargs -0 gh release upload "$TAG" --clobber
+          # release-please opens the release as a draft so releases/latest keeps serving a latest.json until this point.
+          gh release edit "$TAG" --draft=false --latest

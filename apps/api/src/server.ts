@@ -38,7 +38,7 @@ import {
 import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
 import { chesscomPlayer } from '@sparring/import';
 import { jobs, startQueues } from '@sparring/queue';
-import type { PlayerProfile } from '@sparring/shared';
+import { APP_VERSION, type PlayerProfile } from '@sparring/shared';
 import { buildApp } from './app.js';
 import { ownCoach, ownCoachModel } from './auth/coachKey.js';
 import { logMailer, smtpMailer } from './auth/mailer.js';
@@ -169,7 +169,7 @@ const pitfalls: PitfallDeps = {
 const app = await buildApp(
   {
     webOrigin: config.WEB_ORIGIN,
-    version: process.env.npm_package_version ?? '0.0.0',
+    version: APP_VERSION,
     checks: {
       database: pingDb,
       engine: async () => {

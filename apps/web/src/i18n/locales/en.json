@@ -38,6 +38,7 @@
       },
       "source": "Free and open source"
     },
+    "version": "Version {{version}}",
     "greeting": {
       "morning": "Good morning, {{username}}",
       "afternoon": "Good afternoon, {{username}}",
