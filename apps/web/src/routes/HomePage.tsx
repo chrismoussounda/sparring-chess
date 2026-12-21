@@ -1,4 +1,9 @@
-import { PLAN_DRILL_MAX, SUPPORTED_LANGUAGES, type RepertoireDue } from '@sparring/shared';
+import {
+  APP_VERSION,
+  PLAN_DRILL_MAX,
+  SUPPORTED_LANGUAGES,
+  type RepertoireDue,
+} from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../components/Logo.js';
@@ -278,6 +283,14 @@ function HomeFooter({ className = '' }: { className?: string }) {
           className={`${tapArea} underline underline-offset-4 hover:text-ink`}
         >
           {t('home.features.source')}
+        </a>
+        <a
+          href={`${SOURCE_URL}/releases/tag/v${APP_VERSION}`}
+          target="_blank"
+          rel="noreferrer"
+          className={`${tapArea} underline underline-offset-4 hover:text-ink`}
+        >
+          {t('home.version', { version: APP_VERSION })}
         </a>
       </p>
     </div>
