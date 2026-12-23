@@ -1,3 +1,4 @@
+import { CAMP_PRINCIPLES, type CampPrinciple, type StructureId } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import {
   Board,
@@ -11,19 +12,6 @@ import {
   type Square,
 } from './board.js';
 import { positionFacts } from './facts.js';
-
-export const STRUCTURES = [
-  'iqp',
-  'hanging-pawns',
-  'carlsbad',
-  'advance-chain',
-  'closed-centre',
-  'slav',
-  'qgd',
-  'london',
-  'big-centre',
-] as const;
-export type StructureId = (typeof STRUCTURES)[number];
 
 export interface Structure {
   id: StructureId;
@@ -230,36 +218,6 @@ export function positionalFacts(fen: string): PositionalFacts {
   };
 }
 
-export const PRINCIPLES = [
-  'develops',
-  'castles',
-  'centre-pawn',
-  'contests-centre',
-  'pawn-break',
-  'rook-open-file',
-  'same-piece-twice',
-  'early-queen',
-  'knight-rim',
-  'king-walk',
-  'weakens-king',
-  'creates-isolated',
-  'creates-doubled',
-  'flank-pawn',
-] as const;
-export type Principle = (typeof PRINCIPLES)[number];
-
-/** The principles a move breaks; the others are ones it follows. */
-export const BROKEN: ReadonlySet<Principle> = new Set([
-  'same-piece-twice',
-  'early-queen',
-  'knight-rim',
-  'king-walk',
-  'weakens-king',
-  'creates-isolated',
-  'creates-doubled',
-  'flank-pawn',
-]);
-
 /**
  * The general chess principles a move follows or breaks.
  * `history` is the game's earlier moves in UCI, used to spot a piece moved twice in the opening.
@@ -268,7 +226,7 @@ export function movePrinciples(
   fen: string,
   uci: string,
   history: readonly string[] = [],
-): Principle[] {
+): CampPrinciple[] {
   const chess = new Chess(fen);
   let move;
   try {
@@ -281,7 +239,7 @@ export function movePrinciples(
   const after = positionalFacts(move.after).sides[color];
   const { to } = parseUciMove(uci);
   const opening = before.undeveloped.length > 0;
-  const tags = new Set<Principle>();
+  const tags = new Set<CampPrinciple>();
 
   if ((move.piece === 'n' || move.piece === 'b') && HOME_MINORS[color].includes(move.from)) {
     tags.add('develops');
@@ -336,5 +294,5 @@ export function movePrinciples(
   }
   if (after.isolated.length > before.isolated.length) tags.add('creates-isolated');
   if (after.doubled.length > before.doubled.length) tags.add('creates-doubled');
-  return PRINCIPLES.filter((p) => tags.has(p));
+  return CAMP_PRINCIPLES.filter((p) => tags.has(p));
 }
