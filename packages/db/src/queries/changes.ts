@@ -27,6 +27,7 @@ import { placements } from '../schema/placements.js';
 import { playerProfiles, players } from '../schema/players.js';
 import { lichessPuzzleReviews, puzzleRatings } from '../schema/puzzles.js';
 import { badges, playerSkills, playRatings } from '../schema/skills.js';
+import { campCards } from '../schema/camp.js';
 import { syncChanges } from '../schema/sync.js';
 import { botGames, dailyPlans, trainingDays } from '../schema/training.js';
 import { visionScores } from '../schema/vision.js';
@@ -34,7 +35,7 @@ import { visionScores } from '../schema/vision.js';
 type Owner = 'id' | 'player_id' | 'game_id' | 'mistake_id';
 
 // Parents before children: pushes apply in this order and deletes in the reverse one. Must match the
-// triggers of migration 0055 (a test compares them).
+// sync_track triggers (migration 0055 and the tables added after it; a test compares them).
 const SYNCED: [PgTable, Owner][] = [
   [players, 'id'],
   [games, 'player_id'],
@@ -69,6 +70,7 @@ const SYNCED: [PgTable, Owner][] = [
   [dailyPlans, 'player_id'],
   [trainingDays, 'player_id'],
   [visionScores, 'player_id'],
+  [campCards, 'player_id'],
 ];
 
 /**

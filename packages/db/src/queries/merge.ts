@@ -38,6 +38,7 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   imports: [{ keys: ['source'], newer: (a) => `coalesce(${a}.last_sync_at, '-infinity')` }],
   lichess_puzzle_reviews: [{ keys: ['puzzle_id'], newer: reviewed }],
   endgame_lessons: [{ keys: ['lesson_id'], newer: reviewed }],
+  camp_cards: [{ keys: ['color', 'fen'], newer: reviewed }],
   lesson_positions: [{ keys: ['lesson_id', 'idx'], newer: reviewed }],
   // `into`'s row, already holding both players' scores (mergePlayers), is the one kept.
   lesson_progress: [{ keys: ['lesson_id'], newer: () => 'false' }],
