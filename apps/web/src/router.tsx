@@ -122,6 +122,7 @@ const routeTree = rootRoute.addChildren([
       ...(typeof search.opening === 'string' && openingById(search.opening)
         ? { opening: search.opening }
         : {}),
+      ...(typeof search.review === 'string' ? { review: search.review } : {}),
       ...((CAMP_RATINGS as readonly unknown[]).includes(search.elo)
         ? { elo: search.elo as number }
         : {}),

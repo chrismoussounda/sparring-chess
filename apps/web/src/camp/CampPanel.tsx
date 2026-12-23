@@ -20,6 +20,12 @@ export interface CampPanelProps {
   onBack: () => void;
   onBranch: (uci: string) => void;
   onRetry: () => void;
+  /** Replies at this position already studied in this camp. */
+  studied?: readonly string[];
+  reviewing?: boolean;
+  nextReview?: string | null;
+  gradeFailed?: boolean;
+  onRegrade?: () => void;
 }
 
 export function CampPanel({
@@ -30,13 +36,36 @@ export function CampPanel({
   onBack,
   onBranch,
   onRetry,
+  studied = [],
+  reviewing = false,
+  nextReview = null,
+  gradeFailed = false,
+  onRegrade,
 }: CampPanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const san = useSan();
   const judged = turn?.judged ?? null;
   const weak = judged && (judged.verdict === 'inaccurate' || judged.verdict === 'mistake');
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
+      {reviewing && !judged && turn && !pending && (
+        <p className="rounded-2xl border border-line px-4 py-3 text-sm">{t('camp.review.ask')}</p>
+      )}
+      {gradeFailed && onRegrade && (
+        <LoadError text={t('camp.review.gradeFailed')} onRetry={onRegrade} />
+      )}
+      {nextReview && (
+        <p className="text-sm text-muted">
+          {new Date(nextReview).toDateString() === new Date().toDateString()
+            ? t('camp.review.today')
+            : t('camp.review.next', {
+                date: new Date(nextReview).toLocaleDateString(i18n.language, {
+                  day: 'numeric',
+                  month: 'long',
+                }),
+              })}
+        </p>
+      )}
       {judged && (
         <section
           className={`rounded-2xl border px-4 py-3 text-sm ${VERDICT_STYLE[judged.verdict]}`}
@@ -64,6 +93,11 @@ export function CampPanel({
                   disabled={pending || branch.uci === turn.reply?.uci}
                   onClick={() => onBranch(branch.uci)}
                 >
+                  {studied.includes(branch.uci) && (
+                    <span aria-label={t('camp.studied')} title={t('camp.studied')}>
+                      ✓{' '}
+                    </span>
+                  )}
                   {san(branch.san)} · {Math.round(branch.share * 100)} %
                 </button>
               </li>

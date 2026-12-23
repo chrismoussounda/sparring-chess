@@ -8,4 +8,6 @@ export interface CampSearch {
   personality: Extract<Personality, 'human' | 'limited'>;
   opening?: string;
   elo?: number;
+  /** A camp card to review: the camp starts from its position. */
+  review?: string;
 }

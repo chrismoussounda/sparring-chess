@@ -1232,6 +1232,15 @@
     "thinking": "Le coach regarde ton coup…",
     "failed": "Le coach n’a pas pu répondre.",
     "over": "La partie est finie.",
+    "studied": "Déjà étudiée",
+    "review": {
+      "loading": "Chargement de la position à revoir…",
+      "missing": "Impossible de charger cette position.",
+      "ask": "Révision : l’adversaire vient de jouer ceci. Lis la position et joue le coup que son plan demande. Tout coup qui a du sens est accepté.",
+      "next": "Enregistré : cette position revient le {{date}}.",
+      "today": "Enregistré : cette position revient plus tard aujourd’hui.",
+      "gradeFailed": "Ta réponse n’a pas pu être enregistrée pour la révision."
+    },
     "bar": {
       "setup": "Réglages",
       "back": "Retour"
@@ -2579,13 +2588,15 @@
       "chance": "Occasion manquée",
       "lichess": "Exercice Lichess",
       "endgame": "Finale",
-      "opening": "Ouverture"
+      "opening": "Ouverture",
+      "camp": "Camp d’entraînement"
     },
     "elsewhere": {
       "lesson": "Cette position se travaille dans sa leçon.",
       "endgameLesson": "Cette finale se travaille avec les leçons de finales.",
       "ownEndgame": "Cette finale tirée d’une de tes parties se travaille dans l’entraîneur de finales.",
-      "opening": "C’est le moment de rejouer le coup de ton répertoire dans cette position : ouvre l’entraînement des ouvertures pour le jouer."
+      "opening": "C’est le moment de rejouer le coup de ton répertoire dans cette position : ouvre l’entraînement des ouvertures pour le jouer.",
+      "camp": "Retour à une position du camp : joue le coup que son plan demande."
     },
     "missing": "Impossible de charger cet exercice. Passe-le pour l’instant.",
     "open": "Ouvrir",

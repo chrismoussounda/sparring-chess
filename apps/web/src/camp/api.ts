@@ -1,10 +1,21 @@
-import type { CampTurn, CampTurnRequest } from '@sparring/shared';
+import type {
+  CampCardRequest,
+  CampCardView,
+  CampGradeView,
+  CampTurn,
+  CampTurnRequest,
+  CampVerdict,
+} from '@sparring/shared';
 import { apiFetch } from '../players/api.js';
+
+const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
 
 export const campApi = {
   turn: async (request: CampTurnRequest) =>
-    (await apiFetch<CampTurn>('/camp/turn', {
-      method: 'POST',
-      body: JSON.stringify(request),
-    }))!,
+    (await apiFetch<CampTurn>('/camp/turn', post(request)))!,
+  saveCard: async (card: CampCardRequest) =>
+    (await apiFetch<{ id: string }>('/camp/cards', post(card)))!,
+  card: async (id: string) => (await apiFetch<CampCardView>(`/camp/cards/${id}`))!,
+  grade: async (id: string, verdict: CampVerdict) =>
+    (await apiFetch<CampGradeView>(`/camp/cards/${id}/grade`, post({ verdict })))!,
 };

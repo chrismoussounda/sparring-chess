@@ -12,7 +12,10 @@ import { PageHeader } from '../components/PageHeader.js';
 import { button } from '../components/ui.js';
 import { CampPanel } from '../camp/CampPanel.js';
 import { CampSetupForm } from '../camp/CampSetupForm.js';
-import { useCamp, type CampSetup } from '../camp/useCamp.js';
+import { useCamp, type CampReview, type CampSetup } from '../camp/useCamp.js';
+import { useCampCard } from '../camp/useCampCard.js';
+import { LoadError } from '../components/LoadError.js';
+import { Spinner } from '../components/Spinner.js';
 import { useDevice } from '../players/device.js';
 
 export function CampPage() {
@@ -28,6 +31,7 @@ export function CampPage() {
       </main>
     );
   }
+  if (search.review) return <CampReviewPage id={search.review} />;
   if (search.elo === undefined) {
     return (
       <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
@@ -54,10 +58,35 @@ export function CampPage() {
   return <Camp key={JSON.stringify(setup)} setup={setup} />;
 }
 
-function Camp({ setup }: { setup: CampSetup }) {
+function CampReviewPage({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const card = useCampCard(id);
+  const review = useMemo(
+    () => (card.data ? { id: card.data.id, moves: card.data.moves } : null),
+    [card.data],
+  );
+  if (!card.data || !review) {
+    return (
+      <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
+        <PageHeader title={t('camp.title')} />
+        {card.isError ? (
+          <LoadError text={t('camp.review.missing')} onRetry={() => void card.refetch()} />
+        ) : (
+          <p className="flex items-center gap-2 text-sm text-muted">
+            <Spinner /> {t('camp.review.loading')}
+          </p>
+        )}
+      </main>
+    );
+  }
+  const { color, opening, elo } = card.data;
+  return <Camp setup={{ color, opening, elo, personality: 'human' }} review={review} key={id} />;
+}
+
+function Camp({ setup, review = null }: { setup: CampSetup; review?: CampReview | null }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const camp = useCamp(setup);
+  const camp = useCamp(setup, review);
   const { chess, moves } = useMemo(() => replay(START_FEN, camp.moves), [camp.moves]);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const turn = camp.current?.turn ?? null;
@@ -144,6 +173,11 @@ function Camp({ setup }: { setup: CampSetup }) {
         onBack={camp.back}
         onBranch={camp.branch}
         onRetry={camp.resend}
+        studied={camp.studied}
+        reviewing={review !== null}
+        nextReview={camp.nextReview}
+        gradeFailed={camp.gradeFailed}
+        onRegrade={camp.regrade}
       />
     </BoardLayout>
   );

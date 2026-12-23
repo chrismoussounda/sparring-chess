@@ -226,6 +226,12 @@ function OpenLink({ target }: { target: ReviewTarget }) {
           {label}
         </Link>
       );
+    case 'camp':
+      return (
+        <Link to="/camp" search={{ review: target.id }} className={className}>
+          {label}
+        </Link>
+      );
     case 'opening':
       return (
         <Link

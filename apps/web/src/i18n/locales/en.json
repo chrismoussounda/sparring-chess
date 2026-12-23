@@ -1228,6 +1228,15 @@
     "thinking": "The coach is looking at your move…",
     "failed": "The coach could not answer.",
     "over": "The game is over.",
+    "studied": "Already studied",
+    "review": {
+      "loading": "Loading the position to review…",
+      "missing": "This position could not be loaded.",
+      "ask": "Review: the opponent has just played this. Read the position and play the move its plan asks for. Any move that makes sense passes.",
+      "next": "Saved: this position comes back on {{date}}.",
+      "today": "Saved: this position comes back later today.",
+      "gradeFailed": "Your answer could not be saved for the review."
+    },
     "bar": {
       "setup": "Setup",
       "back": "Back"
@@ -2575,13 +2584,15 @@
       "chance": "Missed chance",
       "lichess": "Lichess exercise",
       "endgame": "Endgame",
-      "opening": "Opening"
+      "opening": "Opening",
+      "camp": "Training camp"
     },
     "elsewhere": {
       "lesson": "This position is trained in its lesson.",
       "endgameLesson": "This endgame is trained with the endgame lessons.",
       "ownEndgame": "This endgame from one of your games is trained in the endgame trainer.",
-      "opening": "Time to replay your repertoire move from this position: open the opening drill to play it."
+      "opening": "Time to replay your repertoire move from this position: open the opening drill to play it.",
+      "camp": "Back to a camp position: play the move its plan asks for."
     },
     "missing": "This exercise could not be loaded. Skip it for now.",
     "open": "Open",
