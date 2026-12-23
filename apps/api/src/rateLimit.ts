@@ -76,6 +76,8 @@ export const RULES: Rule[] = [
   { method: 'POST', url: '/players/:handle/link', limit: { max: 20, timeWindow: 10 * MINUTE } },
   // A scout fetches a year of games and may run the engine for an hour.
   { method: 'POST', url: '/scouts', limit: { max: 10, timeWindow: HOUR } },
+  // Each camp turn runs two engine searches and a bot move.
+  { method: 'POST', url: '/camp/turn', limit: { max: 30, timeWindow: MINUTE } },
   { method: 'POST', url: '/coach/ask', limit: { max: 20, timeWindow: MINUTE } },
   {
     method: 'POST',
