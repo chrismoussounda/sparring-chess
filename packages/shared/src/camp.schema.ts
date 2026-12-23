@@ -3,6 +3,7 @@ import { CAMP_PRINCIPLES, CAMP_VERDICTS, STRUCTURES } from './camp.js';
 import { SUPPORTED_LANGUAGES } from './i18n.js';
 import { OPENINGS } from './play/openings.js';
 import { PERSONALITIES } from './play/strength.js';
+import type { SrsGrade } from './srs.js';
 
 const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
 
@@ -43,3 +44,30 @@ export const campTurnSchema = z.object({
   over: z.boolean(),
 });
 export type CampTurn = z.infer<typeof campTurnSchema>;
+
+export const campCardRequestSchema = z.object({
+  color: z.enum(['white', 'black']),
+  /** From the start to the position to review, the opponent's reply last. */
+  moves: z.array(uci).min(1).max(300),
+  opening: campTurnRequestSchema.shape.opening,
+  elo: campTurnRequestSchema.shape.elo,
+});
+export type CampCardRequest = z.infer<typeof campCardRequestSchema>;
+
+export interface CampCardView extends CampCardRequest {
+  id: string;
+}
+
+export const campGradeSchema = z.object({ verdict: z.enum(CAMP_VERDICTS) });
+
+export interface CampGradeView {
+  dueAt: string;
+}
+
+/** A sound answer passes the card; a loose one is shaky; a weak one starts it again. */
+export const CAMP_GRADES = {
+  logical: 'good',
+  loose: 'hard',
+  inaccurate: 'again',
+  mistake: 'again',
+} as const satisfies Record<(typeof CAMP_VERDICTS)[number], SrsGrade>;

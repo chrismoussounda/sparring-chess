@@ -18,6 +18,7 @@ import {
   visionRepo,
   guideRepo,
   reviewRepo,
+  campRepo,
   adaptiveRepo,
   progressRepo,
   skillRepo,
@@ -190,7 +191,7 @@ const app = await buildApp(
       },
     },
     engine: playEngine,
-    camp: playEngine && { engine: playEngine, explorer: lichessBook, players },
+    camp: playEngine && { engine: playEngine, explorer: lichessBook, players, cards: campRepo(db) },
     coach: pool && {
       service: coach,
       engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH),

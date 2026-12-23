@@ -1,11 +1,13 @@
 import { campTurnSchema } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
+import type { CampCardRow, CampRepo } from '@sparring/db';
 import type { PlayEngine } from '../play/engine.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { campRoutes } from './routes.js';
 
 const auth = { authorization: 'Bearer bob-token' };
+const NOW = new Date('2026-12-23T12:00:00Z');
 
 function fakeEngine(lines: Record<string, { score: { cp: number }; pv: string[] }>): PlayEngine {
   return {
@@ -17,15 +19,40 @@ function fakeEngine(lines: Record<string, { score: { cp: number }; pv: string[] 
   };
 }
 
+function memoryCards(): CampRepo & { rows: Map<string, CampCardRow & { playerId: string }> } {
+  const rows = new Map<string, CampCardRow & { playerId: string }>();
+  return {
+    rows,
+    save: async (playerId, input, dueAt) => {
+      const same = [...rows.values()].find(
+        (r) => r.playerId === playerId && r.color === input.color && r.fen === input.fen,
+      );
+      if (same) return same.id;
+      const id = `00000000-0000-4000-8000-00000000000${rows.size + 1}`;
+      rows.set(id, { ...input, id, playerId, card: null, nextDueAt: dueAt, timesSeen: 0 });
+      return id;
+    },
+    get: async (playerId, id) => {
+      const row = rows.get(id);
+      return row && row.playerId === playerId ? row : null;
+    },
+    graded: async (_playerId, id, card, dueAt) => {
+      const row = rows.get(id)!;
+      rows.set(id, { ...row, card, nextDueAt: dueAt, timesSeen: row.timesSeen + 1 });
+    },
+  };
+}
+
 async function setup(
   engine: PlayEngine,
   explorer: Parameters<typeof campRoutes>[1]['explorer'] = null,
+  cards: CampRepo | null = null,
 ) {
   const players = memoryPlayerRepo();
   const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
   const app = Fastify();
-  await app.register(campRoutes, { players, engine, explorer });
+  await app.register(campRoutes, { players, engine, explorer, cards, now: () => NOW });
   return app;
 }
 
@@ -181,6 +208,83 @@ describe('POST /camp/turn', () => {
       method: 'POST',
       url: '/camp/turn',
       payload: { color: 'white', moves: [], elo: 1200, language: 'en' },
+    });
+    expect(stranger.statusCode).toBe(401);
+  });
+});
+
+describe('camp cards', () => {
+  it('saves a position to review once, then grades it once when due', async () => {
+    const cards = memoryCards();
+    const app = await setup(fakeEngine({}), null, cards);
+    const save = () =>
+      app.inject({
+        method: 'POST',
+        url: '/camp/cards',
+        headers: auth,
+        payload: { color: 'white', moves: ['e2e4', 'c7c5'], elo: 1200 },
+      });
+    const first = await save();
+    expect(first.statusCode).toBe(201);
+    const { id } = first.json();
+    expect((await save()).json().id).toBe(id);
+    expect(cards.rows.get(id)?.nextDueAt).toEqual(new Date('2026-12-24T12:00:00Z'));
+
+    const early = await app.inject({
+      method: 'POST',
+      url: `/camp/cards/${id}/grade`,
+      headers: auth,
+      payload: { verdict: 'logical' },
+    });
+    expect(early.json().dueAt).toBe('2026-12-24T12:00:00.000Z');
+    expect(cards.rows.get(id)?.timesSeen).toBe(0);
+    cards.rows.set(id, { ...cards.rows.get(id)!, nextDueAt: NOW });
+
+    const view = await app.inject({ url: `/camp/cards/${id}`, headers: auth });
+    expect(view.json()).toEqual({
+      id,
+      color: 'white',
+      moves: ['e2e4', 'c7c5'],
+      opening: null,
+      elo: 1200,
+    });
+
+    const good = await app.inject({
+      method: 'POST',
+      url: `/camp/cards/${id}/grade`,
+      headers: auth,
+      payload: { verdict: 'logical' },
+    });
+    const again = await app.inject({
+      method: 'POST',
+      url: `/camp/cards/${id}/grade`,
+      headers: auth,
+      payload: { verdict: 'mistake' },
+    });
+    expect(new Date(good.json().dueAt) > NOW).toBe(true);
+    expect(again.json().dueAt).toBe(good.json().dueAt);
+    expect(cards.rows.get(id)?.timesSeen).toBe(1);
+  });
+
+  it("refuses a position where the opponent is to move, and other players' cards", async () => {
+    const cards = memoryCards();
+    const app = await setup(fakeEngine({}), null, cards);
+    const wrongSide = await app.inject({
+      method: 'POST',
+      url: '/camp/cards',
+      headers: auth,
+      payload: { color: 'white', moves: ['e2e4'], elo: 1200 },
+    });
+    expect(wrongSide.statusCode).toBe(400);
+    const missing = await app.inject({
+      url: '/camp/cards/00000000-0000-4000-8000-000000000009',
+      headers: auth,
+    });
+    expect(missing.statusCode).toBe(404);
+    const stranger = await app.inject({
+      method: 'POST',
+      url: '/camp/cards',
+      payload: { color: 'white', moves: ['e2e4', 'e7e5'], elo: 1200 },
     });
     expect(stranger.statusCode).toBe(401);
   });
