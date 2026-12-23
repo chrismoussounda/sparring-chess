@@ -1,6 +1,6 @@
-import type { CampTurn } from '@sparring/shared';
+import type { CampPrinciple, CampTurn, CampVerdict } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { branchMoves, movesAfter, retry, type CampStep } from './game.js';
+import { branchMoves, campSummary, movesAfter, retry, type CampStep } from './game.js';
 
 const turn = (reply: string | null): CampTurn => ({
   judged: null,
@@ -31,5 +31,27 @@ describe('camp game', () => {
       'e2e4',
       'c7c5',
     ]);
+  });
+
+  it('sums up the judged moves on the board', () => {
+    const judged = (verdict: CampVerdict, principles: CampPrinciple[]): CampTurn => ({
+      ...turn(null),
+      judged: { uci: 'a', san: 'a', verdict, principles, drop: 0, best: null, text: '' },
+    });
+    const summary = campSummary([
+      { moves: [], turn: turn(null) },
+      { moves: [], turn: judged('logical', ['develops', 'contests-centre']) },
+      { moves: [], turn: judged('loose', ['develops', 'early-queen']) },
+      { moves: [], turn: judged('mistake', []) },
+    ]);
+    expect(summary).toEqual({
+      moves: 3,
+      verdicts: { logical: 1, loose: 1, inaccurate: 0, mistake: 1 },
+      followed: [
+        { principle: 'develops', count: 2 },
+        { principle: 'contests-centre', count: 1 },
+      ],
+      broken: [{ principle: 'early-queen', count: 1 }],
+    });
   });
 });

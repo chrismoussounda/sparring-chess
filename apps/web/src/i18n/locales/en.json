@@ -1237,9 +1237,21 @@
       "today": "Saved: this position comes back later today.",
       "gradeFailed": "Your answer could not be saved for the review."
     },
+    "summary": {
+      "title": "Summary of your moves",
+      "none": "No move of yours judged yet.",
+      "moves_one": "{{count}} move judged.",
+      "moves_other": "{{count}} moves judged.",
+      "verdict": "{{verdict}}: {{count}}",
+      "followed": "What your moves did",
+      "broken": "Principles you went against",
+      "times_one": "{{what}} (once)",
+      "times_other": "{{what}} ({{count}} times)"
+    },
     "bar": {
       "setup": "Setup",
-      "back": "Back"
+      "back": "Back",
+      "summary": "Summary"
     }
   },
   "traps": {

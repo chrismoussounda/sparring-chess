@@ -1241,9 +1241,21 @@
       "today": "Enregistré : cette position revient plus tard aujourd’hui.",
       "gradeFailed": "Ta réponse n’a pas pu être enregistrée pour la révision."
     },
+    "summary": {
+      "title": "Bilan de tes coups",
+      "none": "Aucun de tes coups n’a encore été jugé.",
+      "moves_one": "{{count}} coup jugé.",
+      "moves_other": "{{count}} coups jugés.",
+      "verdict": "{{verdict}} : {{count}}",
+      "followed": "Ce que tes coups ont fait",
+      "broken": "Principes que tu as enfreints",
+      "times_one": "{{what}} (une fois)",
+      "times_other": "{{what}} ({{count}} fois)"
+    },
     "bar": {
       "setup": "Réglages",
-      "back": "Retour"
+      "back": "Retour",
+      "summary": "Bilan"
     }
   },
   "traps": {

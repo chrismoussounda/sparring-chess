@@ -1,4 +1,10 @@
-import type { CampTurn } from '@sparring/shared';
+import {
+  BROKEN_PRINCIPLES,
+  CAMP_VERDICTS,
+  type CampPrinciple,
+  type CampTurn,
+  type CampVerdict,
+} from '@sparring/shared';
 
 /** A position of the camp: the moves that led to it and what the coach said there. */
 export interface CampStep {
@@ -21,4 +27,41 @@ export function retry(steps: readonly CampStep[]): CampStep[] {
 /** The opponent's other reply: the same moves with the last one swapped. */
 export function branchMoves(step: CampStep, uci: string): string[] {
   return [...step.moves.slice(0, -1), uci];
+}
+
+export interface PrincipleCount {
+  principle: CampPrinciple;
+  count: number;
+}
+
+export interface CampSummary {
+  moves: number;
+  verdicts: Record<CampVerdict, number>;
+  followed: PrincipleCount[];
+  broken: PrincipleCount[];
+}
+
+/** What the player's judged moves on the board did, the most frequent first. */
+export function campSummary(steps: readonly CampStep[]): CampSummary {
+  const verdicts = Object.fromEntries(CAMP_VERDICTS.map((v) => [v, 0])) as Record<
+    CampVerdict,
+    number
+  >;
+  const counts = new Map<CampPrinciple, number>();
+  let moves = 0;
+  for (const { turn } of steps) {
+    if (!turn.judged) continue;
+    moves += 1;
+    verdicts[turn.judged.verdict] += 1;
+    for (const p of turn.judged.principles) counts.set(p, (counts.get(p) ?? 0) + 1);
+  }
+  const sorted = [...counts]
+    .map(([principle, count]) => ({ principle, count }))
+    .sort((a, b) => b.count - a.count);
+  return {
+    moves,
+    verdicts,
+    followed: sorted.filter((c) => !BROKEN_PRINCIPLES.has(c.principle)),
+    broken: sorted.filter((c) => BROKEN_PRINCIPLES.has(c.principle)),
+  };
 }

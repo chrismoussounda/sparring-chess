@@ -12,6 +12,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { button } from '../components/ui.js';
 import { CampPanel } from '../camp/CampPanel.js';
 import { CampSetupForm } from '../camp/CampSetupForm.js';
+import { CampSummary } from '../camp/CampSummary.js';
 import { useCamp, type CampReview, type CampSetup } from '../camp/useCamp.js';
 import { useCampCard } from '../camp/useCampCard.js';
 import { LoadError } from '../components/LoadError.js';
@@ -89,6 +90,7 @@ function Camp({ setup, review = null }: { setup: CampSetup; review?: CampReview 
   const camp = useCamp(setup, review);
   const { chess, moves } = useMemo(() => replay(START_FEN, camp.moves), [camp.moves]);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
+  const [showSummary, setShowSummary] = useState(false);
   const turn = camp.current?.turn ?? null;
   const last = moves.at(-1);
   const myTurn = sideOf(chess.turn()) === setup.color && !camp.pending && !turn?.over;
@@ -120,10 +122,16 @@ function Camp({ setup, review = null }: { setup: CampSetup; review?: CampReview 
             onClick={camp.back}
             disabled={!camp.canGoBack}
           />
+          <BarButton
+            icon={BAR_ICONS.learn}
+            label={t('camp.bar.summary')}
+            onClick={() => setShowSummary((shown) => !shown)}
+            pressed={showSummary}
+          />
         </>
       }
       under={
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             className={button}
@@ -133,6 +141,14 @@ function Camp({ setup, review = null }: { setup: CampSetup; review?: CampReview 
           </button>
           <button type="button" className={button} onClick={camp.back} disabled={!camp.canGoBack}>
             {t('camp.bar.back')}
+          </button>
+          <button
+            type="button"
+            className={button}
+            aria-pressed={showSummary}
+            onClick={() => setShowSummary((shown) => !shown)}
+          >
+            {t('camp.bar.summary')}
           </button>
         </div>
       }
@@ -178,6 +194,7 @@ function Camp({ setup, review = null }: { setup: CampSetup; review?: CampReview 
         nextReview={camp.nextReview}
         gradeFailed={camp.gradeFailed}
         onRegrade={camp.regrade}
+        summary={(showSummary || turn?.over) && <CampSummary summary={camp.summary} />}
       />
     </BoardLayout>
   );

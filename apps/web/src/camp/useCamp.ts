@@ -1,10 +1,10 @@
 import { pickLanguage, type CampVerdict, type Personality, type Side } from '@sparring/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../players/api.js';
 import { campApi } from './api.js';
-import { branchMoves, movesAfter, retry, type CampStep } from './game.js';
+import { branchMoves, campSummary, movesAfter, retry, type CampStep } from './game.js';
 
 export interface CampSetup {
   color: Side;
@@ -82,8 +82,10 @@ export function useCamp(setup: CampSetup, review: CampReview | null = null) {
   }, [send, review]);
 
   const current = steps.at(-1) ?? null;
+  const summary = useMemo(() => campSummary(steps), [steps]);
   return {
     current,
+    summary,
     /** The moves on the board, the one being judged included. */
     moves: sent ?? current?.moves ?? [],
     pending: isPending,

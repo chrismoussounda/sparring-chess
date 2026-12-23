@@ -1,4 +1,5 @@
 import type { CampTurn, CampVerdict } from '@sparring/shared';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoadError } from '../components/LoadError.js';
 import { Spinner } from '../components/Spinner.js';
@@ -26,6 +27,8 @@ export interface CampPanelProps {
   nextReview?: string | null;
   gradeFailed?: boolean;
   onRegrade?: () => void;
+  /** Shown at the end of the game, or earlier when the player asks for it. */
+  summary?: ReactNode;
 }
 
 export function CampPanel({
@@ -41,6 +44,7 @@ export function CampPanel({
   nextReview = null,
   gradeFailed = false,
   onRegrade,
+  summary = null,
 }: CampPanelProps) {
   const { t, i18n } = useTranslation();
   const san = useSan();
@@ -123,6 +127,7 @@ export function CampPanel({
         </section>
       )}
       {turn?.over && <p className="text-sm font-medium">{t('camp.over')}</p>}
+      {summary}
     </div>
   );
 }
