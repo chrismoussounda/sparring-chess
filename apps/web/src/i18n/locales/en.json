@@ -13,6 +13,7 @@
     "forget": "Use another player",
     "forgetConfirm": "This device will stop managing {{username}}. You can still view the games, but no longer sync them or train on them. Continue?",
     "openings": "My openings",
+    "camp": "Training camp",
     "puzzles": "Puzzles",
     "endgames": "Endgames",
     "signIn": "Sign in",
@@ -1104,7 +1105,8 @@
   "needsPlayer": {
     "learn": "Add your username to keep your progress in the lessons.",
     "review": "Add your username: your reviews come from your lessons, games and drills.",
-    "puzzles": "Add your username: your puzzles are made from your own games."
+    "puzzles": "Add your username: your puzzles are made from your own games.",
+    "camp": "Add your username to train in the camp."
   },
   "drill": {
     "needPlayer": "Add your chess.com username: your openings are built from your own games.",
@@ -1193,6 +1195,43 @@
     "structure": "Structure:",
     "watch": "Watch out:",
     "ask": "Ask the coach about this"
+  },
+  "camp": {
+    "title": "Training camp",
+    "intro": "Play an opening against an opponent of the level you choose. Before each move the coach tells you what the position asks for; after it, whether your move makes sense, even when the engine prefers another one.",
+    "setup": {
+      "opening": "Opening",
+      "free": "Free play (no set opening)",
+      "color": "Your colour",
+      "colors": {
+        "white": "White",
+        "black": "Black"
+      },
+      "opponent": "Opponent",
+      "opponents": {
+        "human": "Maia (plays like a human)",
+        "limited": "Stockfish (held to the level)"
+      },
+      "rating": "Opponent's level",
+      "start": "Start the camp"
+    },
+    "verdict": {
+      "logical": "Makes sense",
+      "loose": "Playable, but against a principle",
+      "inaccurate": "Inaccurate",
+      "mistake": "Mistake"
+    },
+    "tryAgain": "Try again from before this move",
+    "branches": "Other replies at this level",
+    "brief": "What the position asks for",
+    "yourMove": "Your move.",
+    "thinking": "The coach is looking at your move…",
+    "failed": "The coach could not answer.",
+    "over": "The game is over.",
+    "bar": {
+      "setup": "Setup",
+      "back": "Back"
+    }
   },
   "traps": {
     "title": "Opening traps",

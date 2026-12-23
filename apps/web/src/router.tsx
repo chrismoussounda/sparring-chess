@@ -1,5 +1,6 @@
 import {
   isPuzzleTheme,
+  openingById,
   SCOUT_SOURCES,
   type DrillMode,
   type PuzzleTheme,
@@ -21,6 +22,7 @@ import { isWeaknessKind } from './players/weakness.js';
 import { isPlayerTab, type PlayerTab } from './players/tabs.js';
 import type { BoardSearch } from './game/boardLink.js';
 import type { TrapSide } from './openings/trap.js';
+import { CAMP_RATINGS, type CampSearch } from './camp/search.js';
 import { StopVoice } from './voice/StopVoice.js';
 import { LazyMicButton } from './voice/LazyMicButton.js';
 
@@ -108,6 +110,21 @@ const routeTree = rootRoute.addChildren([
     ): { color: RepertoireColor; mode: DrillMode } => ({
       color: search.color === 'black' ? 'black' : 'white',
       mode: search.mode === 'learn' || search.mode === 'fixes' ? search.mode : 'review',
+    }),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/camp',
+    component: lazyRouteComponent(() => import('./routes/CampPage.js'), 'CampPage'),
+    validateSearch: (search: Record<string, unknown>): CampSearch => ({
+      color: search.color === 'black' ? 'black' : 'white',
+      personality: search.personality === 'limited' ? 'limited' : 'human',
+      ...(typeof search.opening === 'string' && openingById(search.opening)
+        ? { opening: search.opening }
+        : {}),
+      ...((CAMP_RATINGS as readonly unknown[]).includes(search.elo)
+        ? { elo: search.elo as number }
+        : {}),
     }),
   }),
   createRoute({

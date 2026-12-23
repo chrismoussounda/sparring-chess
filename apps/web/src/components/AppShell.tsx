@@ -86,6 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       { to: '/review', label: t('nav.review') },
       { to: '/puzzles', label: t('nav.puzzles') },
       { to: '/openings', label: t('nav.openings') },
+      { to: '/camp', label: t('nav.camp') },
       { to: '/endgames', label: t('nav.endgames') },
     ],
     ...(username && {

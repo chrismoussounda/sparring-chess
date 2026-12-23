@@ -1,0 +1,11 @@
+import type { Personality, Side } from '@sparring/shared';
+
+export const CAMP_RATINGS = [800, 1200, 1600, 2000] as const;
+
+/** A camp is set up once `elo` is in the address; without it the page shows the setup. */
+export interface CampSearch {
+  color: Side;
+  personality: Extract<Personality, 'human' | 'limited'>;
+  opening?: string;
+  elo?: number;
+}
