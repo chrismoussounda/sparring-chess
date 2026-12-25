@@ -37,9 +37,11 @@ function memoryCards(): CampRepo & { rows: Map<string, CampCardRow & { playerId:
       const row = rows.get(id);
       return row && row.playerId === playerId ? row : null;
     },
-    graded: async (_playerId, id, card, dueAt) => {
+    graded: async (_playerId, id, card, dueAt, _fixed, at) => {
       const row = rows.get(id)!;
+      if (row.nextDueAt && row.nextDueAt > at) return false;
       rows.set(id, { ...row, card, nextDueAt: dueAt, timesSeen: row.timesSeen + 1 });
+      return true;
     },
   };
 }

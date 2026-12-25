@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { campCards } from '../schema/camp.js';
 
@@ -25,7 +25,15 @@ export interface CampRepo {
   save(playerId: string, input: CampCardInput, dueAt: Date): Promise<string>;
   get(playerId: string, id: string): Promise<CampCardRow | null>;
   /** Stores the card after a review; `fixed` counts the answers that made sense. */
-  graded(playerId: string, id: string, card: unknown, dueAt: Date, fixed: boolean): Promise<void>;
+  /** Grades the card only if it is due at `at`; false when it was not (already graded). */
+  graded(
+    playerId: string,
+    id: string,
+    card: unknown,
+    dueAt: Date,
+    fixed: boolean,
+    at: Date,
+  ): Promise<boolean>;
 }
 
 export function campRepo(db: Db): CampRepo {
@@ -83,8 +91,8 @@ export function campRepo(db: Db): CampRepo {
         timesSeen: row.timesSeen,
       };
     },
-    async graded(playerId, id, card, dueAt, fixed) {
-      await db
+    async graded(playerId, id, card, dueAt, fixed, at) {
+      const rows = await db
         .update(campCards)
         .set({
           card,
@@ -93,7 +101,15 @@ export function campRepo(db: Db): CampRepo {
           timesFixed: fixed ? sql`${campCards.timesFixed} + 1` : campCards.timesFixed,
           status: fixed ? 'improving' : 'repeated',
         })
-        .where(and(eq(campCards.playerId, playerId), eq(campCards.id, id)));
+        .where(
+          and(
+            eq(campCards.playerId, playerId),
+            eq(campCards.id, id),
+            or(isNull(campCards.nextDueAt), lte(campCards.nextDueAt, at)),
+          ),
+        )
+        .returning({ id: campCards.id });
+      return rows.length > 0;
     },
   };
 }

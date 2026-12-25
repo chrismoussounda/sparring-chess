@@ -34,7 +34,10 @@ describe.skipIf(!testDatabaseUrl)('campRepo', () => {
         { source: 'camp', id, fen: FEN, dueAt: now },
       ]);
 
-      await repo.graded(playerId, id, { due: tomorrow.toISOString() }, tomorrow, true);
+      expect(
+        await repo.graded(playerId, id, { due: tomorrow.toISOString() }, tomorrow, true, now),
+      ).toBe(true);
+      expect(await repo.graded(playerId, id, {}, tomorrow, false, now)).toBe(false);
       expect(await review.count(playerId, now, content)).toBe(0);
       expect(await repo.get(playerId, id)).toMatchObject({
         moves: ['e2e4', 'c7c5'],
@@ -44,7 +47,7 @@ describe.skipIf(!testDatabaseUrl)('campRepo', () => {
       expect(await repo.get('00000000-0000-0000-0000-000000000000', id)).toBeNull();
 
       const later = new Date('2027-01-20T12:00:00Z');
-      await repo.graded(playerId, id, {}, later, true);
+      await repo.graded(playerId, id, {}, later, true, tomorrow);
       await repo.save(playerId, input, tomorrow);
       expect((await repo.get(playerId, id))?.nextDueAt).toEqual(tomorrow);
     }));

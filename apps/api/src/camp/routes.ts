@@ -99,8 +99,18 @@ export const campRoutes: FastifyPluginAsync<CampRoutesDeps> = async (app, deps) 
       return view;
     }
     const { verdict } = body.data;
-    const next = reviewCard(card.card as SrsCard | null, CAMP_GRADES[verdict], now());
-    await cards.graded(playerId, card.id, next, new Date(next.due), verdict === 'logical');
+    const at = now();
+    const next = reviewCard(card.card as SrsCard | null, CAMP_GRADES[verdict], at);
+    if (
+      !(await cards.graded(playerId, card.id, next, new Date(next.due), verdict === 'logical', at))
+    ) {
+      // Another request graded it in between.
+      const latest = await cards.get(playerId, card.id);
+      const view: CampGradeView = {
+        dueAt: (latest?.nextDueAt ?? new Date(next.due)).toISOString(),
+      };
+      return view;
+    }
     const view: CampGradeView = { dueAt: next.due };
     return view;
   });
