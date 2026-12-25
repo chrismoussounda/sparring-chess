@@ -1,6 +1,9 @@
 import {
   BROKEN_PRINCIPLES,
   CAMP_VERDICTS,
+  openingById,
+  replay,
+  START_FEN,
   type CampPrinciple,
   type CampTurn,
   type CampVerdict,
@@ -69,4 +72,17 @@ export function campSummary(steps: readonly CampStep[]): CampSummary {
 /** Whether `moves` is one move played from the reviewed card's position, not from a branch. */
 export function answersCard(card: readonly string[], moves: readonly string[]): boolean {
   return moves.length === card.length + 1 && card.every((uci, i) => moves[i] === uci);
+}
+
+/** The position the chosen opening reaches, for the setup board; the start without one. */
+export function openingPreview(opening: string | null): {
+  fen: string;
+  lastMove?: [string, string];
+} {
+  const moves = (opening && openingById(opening)?.moves) || [];
+  const last = moves.at(-1);
+  return {
+    fen: moves.length ? replay(START_FEN, moves).chess.fen() : START_FEN,
+    ...(last && { lastMove: [last.slice(0, 2), last.slice(2, 4)] as [string, string] }),
+  };
 }

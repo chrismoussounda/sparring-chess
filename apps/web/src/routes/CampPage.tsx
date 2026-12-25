@@ -35,10 +35,9 @@ export function CampPage() {
   if (search.review) return <CampReviewPage id={search.review} />;
   if (search.elo === undefined) {
     return (
-      <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
+      <main className="flex grow flex-col gap-4 px-4 py-4 md:h-dvh md:gap-3 md:overflow-hidden md:px-8">
         <PageHeader title={t('camp.title')} />
         <h1 className="sr-only">{t('camp.title')}</h1>
-        <p className="max-w-prose text-sm text-muted">{t('camp.intro')}</p>
         <CampSetupForm
           onStart={(setup) =>
             void navigate({
