@@ -44,7 +44,7 @@ import {
   walkLine,
   type BlackSection,
 } from '../openings/tree.js';
-import { ApiError } from '../players/api.js';
+import { explorerFailure } from '../openings/explorerFailure.js';
 import { usePlayerRating } from '../openings/rating.js';
 import { useDevice } from '../players/device.js';
 
@@ -114,7 +114,7 @@ function Builder({
   const coverage: CoverageState = check.isFetching
     ? { kind: 'loading' }
     : check.error
-      ? { kind: 'error', busy: check.error instanceof ApiError && check.error.status === 503 }
+      ? { kind: 'error', reason: explorerFailure(check.error) }
       : check.data
         ? { kind: 'ready', coverage: check.data }
         : { kind: 'idle' };

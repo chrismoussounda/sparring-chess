@@ -10,8 +10,9 @@ import { Select } from '../components/controls/Select.js';
 import { Segmented } from '../components/controls/Segmented.js';
 import { eyebrow } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
-import { ApiError } from '../players/api.js';
 import { fetchExplorer, type ExplorerSource } from './api.js';
+import { ExplorerError } from './ExplorerError.js';
+import { explorerFailure, type ExplorerFailure } from './explorerFailure.js';
 
 const SOURCES: ExplorerSource[] = ['lichess', 'masters', 'player'];
 const MIN_SHOWN = 0.005;
@@ -30,7 +31,7 @@ interface Props {
 type State =
   | { kind: 'loading' }
   | { kind: 'ready'; position: ExplorerPosition }
-  | { kind: 'error'; busy: boolean };
+  | { kind: 'error'; reason: ExplorerFailure };
 
 export function ExplorerPanel({ fen, color, player, rating, onRating, prepared, onPlay }: Props) {
   const { t } = useTranslation();
@@ -45,9 +46,7 @@ export function ExplorerPanel({ fen, color, player, rating, onRating, prepared, 
     const settle = (next: State) => live && setAnswer({ request, state: next });
     fetchExplorer(source, fen, { rating, player, color })
       .then((position) => settle({ kind: 'ready', position }))
-      .catch((err: unknown) =>
-        settle({ kind: 'error', busy: err instanceof ApiError && err.status === 503 }),
-      );
+      .catch((err: unknown) => settle({ kind: 'error', reason: explorerFailure(err) }));
     return () => {
       live = false;
     };
@@ -87,9 +86,7 @@ export function ExplorerPanel({ fen, color, player, rating, onRating, prepared, 
       />
       {state.kind === 'loading' && <p className="text-sm text-muted">…</p>}
       {state.kind === 'error' && (
-        <p className="text-sm text-muted">
-          {t(state.busy ? 'repertoire.explorer.busy' : 'repertoire.explorer.unavailable')}
-        </p>
+        <ExplorerError reason={state.reason} failed={t('repertoire.explorer.unavailable')} />
       )}
       {state.kind === 'ready' && state.position.opening && (
         <p className="text-xs text-muted">

@@ -4,6 +4,7 @@ import {
   type ChesscomCode,
   type CoachKeyInput,
   type CoachKeyView,
+  type LichessConnectionView,
 } from '@sparring/shared';
 import { API_BASE } from '../api.js';
 import { ApiError, apiFetch } from '../players/api.js';
@@ -91,3 +92,18 @@ export const saveCoachKey = async (input: CoachKeyInput) =>
   }))!;
 
 export const removeCoachKey = () => apiFetch('/account/coach-key', { method: 'DELETE' });
+
+/** Null where the API offers no Lichess connection: only the desktop app's own API does. */
+export async function fetchLichessConnection(): Promise<LichessConnectionView | null> {
+  try {
+    return await apiFetch<LichessConnectionView>('/lichess/connection');
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+export const startLichessConnection = async () =>
+  (await post<{ url: string }>('/lichess/connection'))!;
+
+export const disconnectLichess = () => apiFetch('/lichess/connection', { method: 'DELETE' });

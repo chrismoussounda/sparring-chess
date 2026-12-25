@@ -4,13 +4,15 @@ import { Spinner } from '../components/Spinner.js';
 import { button, eyebrow } from '../components/ui.js';
 import { CoachText } from '../components/CoachText.js';
 import { useSan } from '../i18n/useSan.js';
+import { ExplorerError } from './ExplorerError.js';
+import type { ExplorerFailure } from './explorerFailure.js';
 import { gapLine, lineText, walkLine } from './tree.js';
 
 export type CoverageState =
   | { kind: 'idle' }
   | { kind: 'loading' }
   | { kind: 'ready'; coverage: Coverage }
-  | { kind: 'error'; busy: boolean };
+  | { kind: 'error'; reason: ExplorerFailure };
 
 interface Props {
   state: CoverageState;
@@ -59,9 +61,7 @@ export function CoveragePanel({ state, gaps, onCheck, onPrepare }: Props) {
         </p>
       )}
       {state.kind === 'error' && (
-        <p className="text-sm text-muted">
-          {t(state.busy ? 'repertoire.explorer.busy' : 'repertoire.coverage.failed')}
-        </p>
+        <ExplorerError reason={state.reason} failed={t('repertoire.coverage.failed')} />
       )}
       {state.kind === 'ready' && (
         <>

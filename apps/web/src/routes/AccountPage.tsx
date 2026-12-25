@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { oauthNotice, PROVIDER_NAMES } from '../account/account.js';
 import { AccountDetails } from '../account/AccountDetails.js';
 import { AuthForms } from '../account/AuthForms.js';
+import { LichessConnection } from '../account/LichessConnection.js';
 import { useAccount } from '../account/useAccount.js';
 import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -45,6 +46,7 @@ export function AccountPage() {
       ) : (
         <Skeleton label={t('account.loading')} />
       )}
+      <LichessConnection />
       <nav className="flex gap-4 text-sm text-muted">
         <Link to="/" className={`${tapArea} underline underline-offset-4 hover:text-ink`}>
           {t('account.home')}
