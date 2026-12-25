@@ -91,7 +91,8 @@ export function useCamp(setup: CampSetup, review: CampReview | null = null) {
     pending: isPending,
     failed: error !== null,
     unauthorized: error instanceof ApiError && error.status === 401,
-    canGoBack: (steps.length > 1 || sent !== null) && !isPending,
+    // Before the first turn has answered there is nothing to go back to: Retry stays.
+    canGoBack: (steps.length > 1 || (sent !== null && steps.length > 0)) && !isPending,
     play: (uci: string) => current && send([...current.moves, uci]),
     branch: (uci: string) => {
       if (!current) return;

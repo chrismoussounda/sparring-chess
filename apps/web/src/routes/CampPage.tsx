@@ -93,7 +93,8 @@ function Camp({ setup, review = null }: { setup: CampSetup; review?: CampReview 
   const [showSummary, setShowSummary] = useState(false);
   const turn = camp.current?.turn ?? null;
   const last = moves.at(-1);
-  const myTurn = sideOf(chess.turn()) === setup.color && !camp.pending && !turn?.over;
+  const myTurn =
+    camp.current !== null && sideOf(chess.turn()) === setup.color && !camp.pending && !turn?.over;
   const title = t('camp.title');
 
   if (camp.unauthorized) {
