@@ -208,6 +208,9 @@ function Dashboard({ username }: { username: string }) {
           <Link to="/openings" search={{ color: 'white' }} className={`${button} text-center`}>
             {t('home.openings')}
           </Link>
+          <Link to="/camp" className={`${button} col-span-2 text-center`}>
+            {t('home.camp')}
+          </Link>
           <Link to="/puzzles" className={`${button} text-center`}>
             {t('home.puzzles')}
           </Link>

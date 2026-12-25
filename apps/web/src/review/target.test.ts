@@ -37,6 +37,10 @@ describe('reviewTarget', () => {
   });
 
   it('opens an opening move in the drill of its colour', () => {
+    expect(reviewTarget(item({ source: 'camp', id: 'card-1' }))).toEqual({
+      kind: 'camp',
+      id: 'card-1',
+    });
     expect(reviewTarget(item({ source: 'opening', color: 'black' }))).toEqual({
       kind: 'opening',
       color: 'black',

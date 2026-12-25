@@ -7,6 +7,7 @@ import { Board } from '../components/board/Board.js';
 import { BoardPanes, BoardScreen } from '../components/BoardLayout.js';
 import { NeedsPlayer } from '../components/EmptyState.js';
 import { BoardSkeleton } from '../components/BoardSkeleton.js';
+import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { LoadError } from '../components/LoadError.js';
 import { PuzzleTrainer } from '../components/PuzzleTrainer.js';
@@ -82,11 +83,19 @@ export function ReviewPage() {
     );
   }
 
-  if (review.handle && (review.loading || item))
+  if (review.handle && item)
     return (
       <BoardScreen title={title}>
-        <BoardSkeleton label={t('reviewQueue.loading')} fit panel={item && panel} />
+        <BoardSkeleton label={t('reviewQueue.loading')} fit panel={panel} />
       </BoardScreen>
+    );
+  // Not a board yet: with nothing due, the navigation would leave and come back.
+  if (review.handle && review.loading)
+    return (
+      <main className="flex grow flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
+        <PageHeader title={title} />
+        <Skeleton label={t('reviewQueue.loading')} cards={1} />
+      </main>
     );
   return (
     <main className="flex grow flex-col gap-5 px-4 py-4 md:px-8 md:py-6">
@@ -223,6 +232,12 @@ function OpenLink({ target }: { target: ReviewTarget }) {
     case 'ownEndgame':
       return (
         <Link to="/endgames" search={{ own: target.own }} className={className}>
+          {label}
+        </Link>
+      );
+    case 'camp':
+      return (
+        <Link to="/camp" search={{ review: target.id }} className={className}>
           {label}
         </Link>
       );

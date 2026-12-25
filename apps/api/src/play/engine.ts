@@ -72,7 +72,7 @@ export const BOOK_MIN_SHARE = 0.02;
 /** Plies past the mistake the explorer still steers, as move orders differ. */
 export const BOOK_SLACK = 4;
 /** The opponent's thinking is short; a slow explorer must not hold the game up. */
-const BOOK_WAIT_MS = 1500;
+export const BOOK_WAIT_MS = 1500;
 const NEAR_PLIES = 2;
 
 /** The next move of the past game when this position is on its line, transpositions included. */

@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 
-export type ReviewSource = 'lesson' | 'mistake' | 'chance' | 'lichess' | 'endgame' | 'opening';
+export type ReviewSource =
+  'lesson' | 'mistake' | 'chance' | 'lichess' | 'endgame' | 'opening' | 'camp';
 
 export interface ReviewDueRow {
   source: ReviewSource;
@@ -67,6 +68,9 @@ const dueCards = (playerId: string, now: Date, content: ReviewContent) => {
     union all
     select 'endgame', id::text, fen, next_due_at
       from endgame_mistakes where player_id = ${playerId} and next_due_at <= ${at}
+    union all
+    select 'camp', id::text, fen, next_due_at
+      from camp_cards where player_id = ${playerId} and next_due_at <= ${at}
     union all
     select 'opening', (o->>'color') || ':' || (o->>'position') || ':' || (o->>'uci'), o->>'position',
         (o->>'due')::timestamptz

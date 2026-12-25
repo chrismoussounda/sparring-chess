@@ -10,6 +10,7 @@ import { sessionsPlugin, type SessionsOptions } from './auth/sessions.js';
 import { coachProxyRoutes, type CoachProxyDeps } from './coach/proxy.js';
 import { coachRoutes } from './coach/routes.js';
 import { endgamesRoutes, type EndgamesDeps } from './endgames/routes.js';
+import { campRoutes, type CampRoutesDeps } from './camp/routes.js';
 import { explorerRoutes, type ExplorerDeps } from './explorer/routes.js';
 import { gamesRoutes, type GamesDeps } from './games/routes.js';
 import type { PlayEngine } from './play/engine.js';
@@ -47,6 +48,7 @@ export interface AppDeps {
   players?: PlayersDeps | null;
   games?: GamesDeps | null;
   explorer?: ExplorerDeps | null;
+  camp?: CampRoutesDeps | null;
   repertoire?: RepertoireDeps | null;
   chances?: PlayRoutesOptions['chances'];
   revenge?: PlayRoutesOptions['revenge'];
@@ -166,6 +168,7 @@ async function registerApi(app: FastifyInstance, deps: AppDeps, prefix: string) 
     await app.register(gamesRoutes, { ...deps.games, ownCoach: deps.ownCoach ?? null });
   }
   if (deps.explorer) await app.register(explorerRoutes, deps.explorer);
+  if (deps.camp) await app.register(campRoutes, deps.camp);
   if (deps.repertoire) {
     await app.register(repertoireRoutes, { ...deps.repertoire, ownCoach: deps.ownCoach ?? null });
   }

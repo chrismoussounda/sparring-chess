@@ -12,7 +12,7 @@ import { Select } from '../components/controls/Select.js';
 import { BoardScreen } from '../components/BoardLayout.js';
 import { EmptyState, NeedsPlayer } from '../components/EmptyState.js';
 import { LoadError } from '../components/LoadError.js';
-import { BoardSkeleton } from '../components/BoardSkeleton.js';
+import { Skeleton } from '../components/Skeleton.js';
 import { button } from '../components/ui.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SessionPanel, SessionSummary } from '../components/PuzzleSession.js';
@@ -129,11 +129,14 @@ export function PuzzlesPage() {
         />
       </BoardScreen>
     );
+  // Not a board yet: with no puzzle to show, the navigation would leave and come back.
   if (!summary && device && puzzle.isPending)
     return (
-      <BoardScreen title={t('puzzles.title')}>
-        <BoardSkeleton label={t('player.loading')} fit panel={training} />
-      </BoardScreen>
+      <main className="flex grow flex-col gap-3 px-4 py-3 md:px-8 md:py-4">
+        <PageHeader title={t('puzzles.title')} />
+        {training}
+        <Skeleton label={t('player.loading')} cards={1} />
+      </main>
     );
   return (
     <main className="flex grow flex-col gap-3 px-4 py-3 md:px-8 md:py-4">

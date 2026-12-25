@@ -393,6 +393,13 @@
       "when": 1797432546895,
       "tag": "0055_sync_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798009352198,
+      "tag": "0056_camp_cards",
+      "breakpoints": true
     }
   ]
 }

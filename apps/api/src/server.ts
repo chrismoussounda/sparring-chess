@@ -18,6 +18,7 @@ import {
   visionRepo,
   guideRepo,
   reviewRepo,
+  campRepo,
   adaptiveRepo,
   progressRepo,
   skillRepo,
@@ -51,7 +52,7 @@ import { cachedLines } from './coach/cachedLines.js';
 import { fallbackStore } from './coach/store.js';
 import { startEndgameScans } from './endgames/queue.js';
 import { LichessExplorer } from './explorer/lichess.js';
-import { poolEngine, poolLines } from './play/engine.js';
+import { poolEngine, poolLines, type ExplorerLookup } from './play/engine.js';
 import { lichessRating } from './players/rating.js';
 import { PitfallFinder, type PitfallDeps } from './revenge/pitfalls.js';
 import { localTablebase, localThenLichess } from './tablebase/local.js';
@@ -166,6 +167,19 @@ const pitfalls: PitfallDeps = {
   rating: async (playerId) => lichessRating(await games.playerRating(playerId, null)),
 };
 
+const lichessBook: ExplorerLookup | null =
+  lichessExplorer && ((request) => lichessExplorer.position({ db: 'lichess', ...request }));
+const playEngine =
+  pool &&
+  poolEngine(pool, {
+    maia,
+    explorer: lichessBook,
+    // The game goes on with Stockfish held to the rating.
+    onMaiaError: (err) => app.log.warn({ err }, 'Maia-3 failed, Stockfish plays instead'),
+    onExplorerError: (err) =>
+      app.log.warn({ err }, 'the explorer failed, a revenge opponent plays its own move'),
+  });
+
 const app = await buildApp(
   {
     webOrigin: config.WEB_ORIGIN,
@@ -176,17 +190,14 @@ const app = await buildApp(
         if (!pool) throw new Error('Stockfish is not running');
       },
     },
-    engine:
-      pool &&
-      poolEngine(pool, {
-        maia,
-        explorer:
-          lichessExplorer && ((request) => lichessExplorer.position({ db: 'lichess', ...request })),
-        // The game goes on with Stockfish held to the rating.
-        onMaiaError: (err) => app.log.warn({ err }, 'Maia-3 failed, Stockfish plays instead'),
-        onExplorerError: (err) =>
-          app.log.warn({ err }, 'the explorer failed, a revenge opponent plays its own move'),
-      }),
+    engine: playEngine,
+    camp: playEngine && {
+      engine: playEngine,
+      explorer: lichessBook,
+      maia,
+      players,
+      cards: campRepo(db),
+    },
     coach: pool && {
       service: coach,
       engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH),

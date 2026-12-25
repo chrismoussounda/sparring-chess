@@ -13,6 +13,7 @@
     "forget": "Changer de joueur",
     "forgetConfirm": "Cet appareil ne gérera plus {{username}}. Tu pourras toujours voir ses parties, mais plus les synchroniser ni t’entraîner dessus. Continuer ?",
     "openings": "Mes ouvertures",
+    "camp": "Camp d’entraînement",
     "puzzles": "Exercices",
     "endgames": "Finales",
     "signIn": "Se connecter",
@@ -1108,7 +1109,8 @@
   "needsPlayer": {
     "learn": "Ajoute ton pseudo pour garder tes progrès dans les leçons.",
     "review": "Ajoute ton pseudo : tes révisions viennent de tes leçons, parties et entraînements.",
-    "puzzles": "Ajoute ton pseudo : tes exercices viennent de tes propres parties."
+    "puzzles": "Ajoute ton pseudo : tes exercices viennent de tes propres parties.",
+    "camp": "Ajoute ton pseudo pour t’entraîner au camp."
   },
   "drill": {
     "needPlayer": "Ajoute ton pseudo chess.com : tes ouvertures viennent de tes propres parties.",
@@ -1197,6 +1199,64 @@
     "structure": "Structure :",
     "watch": "Attention :",
     "ask": "Pose une question au coach"
+  },
+  "camp": {
+    "title": "Camp d’entraînement",
+    "intro": "Joue une ouverture contre un adversaire du niveau de ton choix. Avant chaque coup, le coach te dit ce que la position demande ; après, si ton coup est logique, même quand le moteur en préfère un autre.",
+    "setup": {
+      "opening": "Ouverture",
+      "free": "Jeu libre (sans ouverture imposée)",
+      "color": "Ta couleur",
+      "colors": {
+        "white": "Blancs",
+        "black": "Noirs"
+      },
+      "opponent": "Adversaire",
+      "opponents": {
+        "human": "Maia (joue comme un humain)",
+        "limited": "Stockfish (bridé au niveau)"
+      },
+      "rating": "Niveau de l’adversaire",
+      "start": "Lancer le camp"
+    },
+    "verdict": {
+      "logical": "Logique",
+      "loose": "Jouable, mais contre un principe",
+      "inaccurate": "Imprécis",
+      "mistake": "Erreur"
+    },
+    "tryAgain": "Rejouer depuis avant ce coup",
+    "branches": "Autres réponses à ce niveau",
+    "brief": "Ce que la position demande",
+    "yourMove": "À toi de jouer.",
+    "thinking": "Le coach regarde ton coup…",
+    "failed": "Le coach n’a pas pu répondre.",
+    "over": "La partie est finie.",
+    "studied": "Déjà étudiée",
+    "review": {
+      "loading": "Chargement de la position à revoir…",
+      "missing": "Impossible de charger cette position.",
+      "ask": "Révision : l’adversaire vient de jouer ceci. Lis la position et joue le coup que son plan demande. Tout coup qui a du sens est accepté.",
+      "next": "Enregistré : cette position revient le {{date}}.",
+      "today": "Enregistré : cette position revient plus tard aujourd’hui.",
+      "gradeFailed": "Ta réponse n’a pas pu être enregistrée pour la révision."
+    },
+    "summary": {
+      "title": "Bilan de tes coups",
+      "none": "Aucun de tes coups n’a encore été jugé.",
+      "moves_one": "{{count}} coup jugé.",
+      "moves_other": "{{count}} coups jugés.",
+      "verdict": "{{verdict}} : {{count}}",
+      "followed": "Ce que tes coups ont fait",
+      "broken": "Principes que tu as enfreints",
+      "times_one": "{{what}} (une fois)",
+      "times_other": "{{what}} ({{count}} fois)"
+    },
+    "bar": {
+      "setup": "Nouveau camp",
+      "back": "Retour",
+      "summary": "Bilan"
+    }
   },
   "traps": {
     "title": "Pièges d’ouverture",
@@ -2329,6 +2389,7 @@
     "scout": "Étudier un joueur",
     "puzzles": "Exercices",
     "openings": "Ouvertures",
+    "camp": "Camp d’entraînement",
     "endgames": "Finales",
     "overview": "Vue d’ensemble",
     "myGames": "Mes parties",
@@ -2540,13 +2601,15 @@
       "chance": "Occasion manquée",
       "lichess": "Exercice Lichess",
       "endgame": "Finale",
-      "opening": "Ouverture"
+      "opening": "Ouverture",
+      "camp": "Camp d’entraînement"
     },
     "elsewhere": {
       "lesson": "Cette position se travaille dans sa leçon.",
       "endgameLesson": "Cette finale se travaille avec les leçons de finales.",
       "ownEndgame": "Cette finale tirée d’une de tes parties se travaille dans l’entraîneur de finales.",
-      "opening": "C’est le moment de rejouer le coup de ton répertoire dans cette position : ouvre l’entraînement des ouvertures pour le jouer."
+      "opening": "C’est le moment de rejouer le coup de ton répertoire dans cette position : ouvre l’entraînement des ouvertures pour le jouer.",
+      "camp": "Retour à une position du camp : joue le coup que son plan demande."
     },
     "missing": "Impossible de charger cet exercice. Passe-le pour l’instant.",
     "open": "Ouvrir",

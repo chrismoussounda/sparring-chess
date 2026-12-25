@@ -7,6 +7,7 @@ export const REVIEW_SOURCES = [
   'lichess',
   'endgame',
   'opening',
+  'camp',
 ] as const;
 export type ReviewSource = (typeof REVIEW_SOURCES)[number];
 

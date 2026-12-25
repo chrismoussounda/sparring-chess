@@ -1,0 +1,123 @@
+import { pickLanguage, type CampVerdict, type Personality, type Side } from '@sparring/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ApiError } from '../players/api.js';
+import { campApi } from './api.js';
+import { answersCard, branchMoves, campSummary, movesAfter, retry, type CampStep } from './game.js';
+
+export interface CampSetup {
+  color: Side;
+  opening: string | null;
+  elo: number;
+  personality: Personality;
+}
+
+/** A camp card under review: the camp starts from its position and grades the first answer. */
+export interface CampReview {
+  id: string;
+  moves: string[];
+}
+
+export function useCamp(setup: CampSetup, review: CampReview | null = null) {
+  const { i18n } = useTranslation();
+  const language = pickLanguage([i18n.language]);
+  const [steps, setSteps] = useState<CampStep[]>([]);
+  const [sent, setSent] = useState<string[] | null>(null);
+  const { mutate, isPending, error, reset } = useMutation({ mutationFn: campApi.turn });
+  const { color, opening, elo, personality } = setup;
+  const queryClient = useQueryClient();
+  const refreshReview = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: ['review'] }),
+    [queryClient],
+  );
+  const save = useMutation({ mutationFn: campApi.saveCard, onSuccess: refreshReview });
+  const grade = useMutation({
+    mutationFn: (verdict: CampVerdict) => campApi.grade(review!.id, verdict),
+    onSuccess: refreshReview,
+  });
+  const [studied, setStudied] = useState<ReadonlySet<string>>(new Set());
+  const keep = save.mutate;
+  const remember = useCallback(
+    (moves: string[], missed: boolean) => {
+      if (moves.length > 0) keep({ color, opening, elo, moves, missed });
+    },
+    [keep, color, opening, elo],
+  );
+  const gradeFirst = grade.mutate;
+  /** The answer that grades the reviewed card: only the first move played from its position. */
+  const answer = useRef<CampVerdict | null>(null);
+
+  const send = useCallback(
+    (moves: string[]) => {
+      setSent(moves);
+      mutate(
+        { color, opening, elo, personality, moves, language },
+        {
+          onSuccess: (turn) => {
+            setSteps((current) => [...current, { moves: movesAfter(turn, moves), turn }]);
+            setSent(null);
+            if (!turn.judged) return;
+            if (review && answersCard(review.moves, moves) && answer.current === null) {
+              answer.current = turn.judged.verdict;
+              gradeFirst(turn.judged.verdict);
+            } else if (turn.judged.verdict === 'inaccurate' || turn.judged.verdict === 'mistake') {
+              remember(moves.slice(0, -1), true);
+            }
+          },
+        },
+      );
+    },
+    [mutate, color, opening, elo, personality, language, review, gradeFirst, remember],
+  );
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    send(review?.moves ?? []);
+  }, [send, review]);
+
+  const current = steps.at(-1) ?? null;
+  const summary = useMemo(() => campSummary(steps), [steps]);
+  return {
+    current,
+    summary,
+    /** The moves on the board, the one being judged included. */
+    moves: sent ?? current?.moves ?? [],
+    pending: isPending,
+    failed: error !== null,
+    unauthorized: error instanceof ApiError && error.status === 401,
+    // Before the first turn has answered there is nothing to go back to: Retry stays.
+    canGoBack: (steps.length > 1 || (sent !== null && steps.length > 0)) && !isPending,
+    // A failed turn shows its own moves: one played on top would be sent on the line before it.
+    play: (uci: string) => current && sent === null && send([...current.moves, uci]),
+    branch: (uci: string) => {
+      if (!current) return;
+      const moves = branchMoves(current, uci);
+      setStudied((seen) => new Set(seen).add(moves.join(' ')));
+      remember(moves, false);
+      send(moves);
+    },
+    /** The replies at this position already studied in this camp. */
+    studied: current
+      ? current.turn.branches
+          .map((b) => b.uci)
+          .filter((uci) => studied.has(branchMoves(current, uci).join(' ')))
+      : [],
+    /** When the reviewed card comes back, once its first answer is graded. */
+    nextReview: grade.data?.dueAt ?? null,
+    gradeFailed: grade.isError,
+    regrade: () => answer.current && gradeFirst(answer.current),
+    back: () => {
+      // A turn that failed leaves its move on the board: going back drops it too.
+      if (sent) {
+        setSent(null);
+        reset();
+        return;
+      }
+      setSteps(retry);
+    },
+    resend: () => sent && send(sent),
+  };
+}
