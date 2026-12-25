@@ -24,7 +24,12 @@ import {
 } from '@sparring/tactics';
 import type { Maia3Source } from '@sparring/engine';
 import { Chess } from 'chess.js';
-import { BOOK_MIN_SHARE, type ExplorerLookup, type PlayEngine } from '../play/engine.js';
+import {
+  BOOK_MIN_SHARE,
+  BOOK_WAIT_MS,
+  type ExplorerLookup,
+  type PlayEngine,
+} from '../play/engine.js';
 
 export interface CampDeps {
   engine: PlayEngine;
@@ -199,8 +204,15 @@ async function replies(
 ): Promise<CampTurn['branches']> {
   const rating = toLichess(elo, 'rapid');
   if (deps.explorer) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const position = await deps.explorer({ fen, rating, speeds: ['rapid', 'classical'] });
+      // The bot's move waits on these replies: a slow explorer must not hold the turn up.
+      const position = await Promise.race([
+        deps.explorer({ fen, rating, speeds: ['rapid', 'classical'] }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('the explorer is slow')), BOOK_WAIT_MS);
+        }),
+      ]);
       const total = position.moves.reduce((sum, m) => sum + gamesIn(m), 0);
       if (!total) return [];
       return position.moves
@@ -209,6 +221,8 @@ async function replies(
         .slice(0, MAX_BRANCHES);
     } catch {
       // Maia below still knows what players of the rating answer.
+    } finally {
+      clearTimeout(timer);
     }
   }
   if (!deps.maia || moves.length >= MAIA_BRANCH_PLIES) return [];

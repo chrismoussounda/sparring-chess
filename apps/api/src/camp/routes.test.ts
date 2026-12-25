@@ -199,7 +199,7 @@ describe('POST /camp/turn', () => {
     expect(turn.reply?.text).toMatch(/^Your opponent plays c5/);
   });
 
-  it('asks Maia for the branches when the explorer is missing or fails', async () => {
+  it('asks Maia for the branches when the explorer is missing, fails or is slow', async () => {
     const policy = vi.fn(async (): Promise<Maia3Policy[]> => [
       { moves: { c7c5: 0.3, e7e5: 0.5, a7a6: 0.03, d7d5: 0.17 }, wdl: [0, 0, 0], after: {} },
     ]);
@@ -207,7 +207,8 @@ describe('POST /camp/turn', () => {
     const failing = vi.fn(async () => {
       throw new Error('explorer down');
     });
-    for (const explorer of [null, failing]) {
+    const slow = vi.fn(() => new Promise<never>(() => {}));
+    for (const explorer of [null, failing, slow]) {
       const app = await setup(fakeEngine({}), explorer, null, maia);
       const res = await app.inject({
         method: 'POST',
