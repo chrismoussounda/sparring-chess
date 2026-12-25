@@ -20,7 +20,7 @@ export interface Structure {
 }
 
 export interface SideFacts {
-  /** Knights and bishops still on their starting squares. */
+  /** Knights and bishops that have not left their starting squares. */
   undeveloped: string[];
   castled: boolean;
   /** Castling rights left in the FEN. */
@@ -69,7 +69,13 @@ function isPassed(board: Board, color: Color, square: Square): boolean {
   });
 }
 
-function sideFacts(board: Board, color: Color, castling: string, chess: Chess): SideFacts {
+function sideFacts(
+  board: Board,
+  color: Color,
+  castling: string,
+  chess: Chess,
+  visited: ReadonlySet<string>,
+): SideFacts {
   const pawns = board.pieces('p', color);
   const files = pawns.map(fileOf);
   const count = (f: number) => files.filter((x) => x === f).length;
@@ -100,7 +106,9 @@ function sideFacts(board: Board, color: Color, castling: string, chess: Chess): 
   return {
     undeveloped: HOME_MINORS[color].filter((name) => {
       const piece = board.pieceAt(parseSquare(name));
-      return piece?.color === color && (piece.type === 'n' || piece.type === 'b');
+      return (
+        piece?.color === color && (piece.type === 'n' || piece.type === 'b') && !visited.has(name)
+      );
     }),
     castled: king.castled,
     canCastle: color === 'w' ? /[KQ]/.test(castling) : /[kq]/.test(castling),
@@ -200,7 +208,12 @@ export function structureOf(fen: string): Structure | null {
   return null;
 }
 
-export function positionalFacts(fen: string): PositionalFacts {
+/**
+ * `history` is the game's moves in UCI up to the position: a piece that came back to a starting
+ * square is developed all the same.
+ */
+export function positionalFacts(fen: string, history: readonly string[] = []): PositionalFacts {
+  const visited = new Set(history.flatMap((uci) => [uci.slice(0, 2), uci.slice(2, 4)]));
   const board = Board.fromFen(fen);
   const chess = new Chess(fen);
   const castling = fen.split(' ')[2] ?? '-';
@@ -212,15 +225,15 @@ export function positionalFacts(fen: string): PositionalFacts {
       .filter((f) => !white.includes(f) && !black.includes(f))
       .map((f) => 'abcdefgh'[f]!),
     sides: {
-      w: sideFacts(board, 'w', castling, chess),
-      b: sideFacts(board, 'b', castling, chess),
+      w: sideFacts(board, 'w', castling, chess, visited),
+      b: sideFacts(board, 'b', castling, chess, visited),
     },
   };
 }
 
 /**
  * The general chess principles a move follows or breaks.
- * `history` is the game's earlier moves in UCI, used to spot a piece moved twice in the opening.
+ * `history` is the game's earlier moves in UCI, used to tell the opening and a piece moved twice in it.
  */
 export function movePrinciples(
   fen: string,
@@ -235,9 +248,11 @@ export function movePrinciples(
     return [];
   }
   const color = move.color;
-  const before = positionalFacts(fen).sides[color];
-  const after = positionalFacts(move.after).sides[color];
-  const { to } = parseUciMove(uci);
+  const before = positionalFacts(fen, history).sides[color];
+  const after = positionalFacts(move.after, [...history, uci]).sides[color];
+  const { from, to } = parseUciMove(uci);
+  const boardBefore = Board.fromFen(fen);
+  const boardAfter = Board.fromFen(move.after);
   const opening = before.undeveloped.length > 0;
   const tags = new Set<CampPrinciple>();
 
@@ -268,22 +283,41 @@ export function movePrinciples(
     tags.add('pawn-break');
   }
   if (move.piece === 'r' && after.rooksOnOpenFiles.includes(move.to)) tags.add('rook-open-file');
-  if (move.piece === 'n' && (fileOf(to) === 0 || fileOf(to) === 7)) tags.add('knight-rim');
-  if (opening && move.piece === 'q' && before.undeveloped.length >= 2) tags.add('early-queen');
+  if (move.piece === 'n' && !move.isCapture() && (fileOf(to) === 0 || fileOf(to) === 7)) {
+    tags.add('knight-rim');
+  }
+  if (opening && move.piece === 'q' && !move.isCapture() && before.undeveloped.length >= 2) {
+    tags.add('early-queen');
+  }
   if (
     opening &&
     !move.isCapture() &&
     move.piece !== 'p' &&
     move.piece !== 'k' &&
-    history.some((earlier) => earlier.slice(2, 4) === move.from)
+    history.some((earlier) => earlier.slice(2, 4) === move.from) &&
+    boardBefore.attackers(opposite(color), from).length === 0
   ) {
     tags.add('same-piece-twice');
   }
+  const hitsPiece = boardAfter.attacks(to).some((s) => {
+    const target = boardAfter.pieceAt(s);
+    return target !== null && target.color !== color && target.type !== 'p';
+  });
+  const bishop = boardBefore.pieceAt(
+    parseSquare(`${move.from[0] === 'b' ? 'c' : 'f'}${color === 'w' ? 1 : 8}`),
+  );
+  const fianchetto =
+    ['b', 'g'].includes(move.from[0]!) &&
+    Math.abs(rankOf(to) - rankOf(from)) === 1 &&
+    bishop?.type === 'b' &&
+    bishop.color === color;
   if (
     move.piece === 'p' &&
     ['a', 'b', 'g', 'h'].includes(move.from[0]!) &&
     opening &&
-    !move.isCapture()
+    !move.isCapture() &&
+    !hitsPiece &&
+    !fianchetto
   ) {
     tags.add('flank-pawn');
   }

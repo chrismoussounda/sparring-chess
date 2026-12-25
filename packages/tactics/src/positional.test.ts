@@ -95,6 +95,27 @@ describe('movePrinciples', () => {
     expect(movePrinciples(centre, 'e1e2')).toContain('king-walk');
   });
 
+  it('accepts a retreat from an attack, a pawn that hits a piece, a fianchetto and a recapture', () => {
+    const ruy = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5'];
+    const beforeA6 = 'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
+    expect(movePrinciples(beforeA6, 'a7a6', ruy)).not.toContain('flank-pawn');
+    expect(movePrinciples(beforeA6, 'h7h6', ruy)).toContain('flank-pawn');
+    const afterA6 = 'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4';
+    expect(movePrinciples(afterA6, 'b5a4', [...ruy, 'a7a6'])).not.toContain('same-piece-twice');
+    const indian = 'rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2';
+    expect(movePrinciples(indian, 'g7g6', ['d2d4', 'g8f6', 'c2c4'])).not.toContain('flank-pawn');
+    const scandinavian = 'rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2';
+    expect(movePrinciples(scandinavian, 'd8d5', ['e2e4', 'd7d5', 'e4d5'])).not.toContain(
+      'early-queen',
+    );
+  });
+
+  it('counts a piece that came back home as developed', () => {
+    const fen = 'rnbqkb1r/pppppppp/5n2/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 3 2';
+    expect(positionalFacts(fen).sides.w.undeveloped).toContain('g1');
+    expect(positionalFacts(fen, ['g1f3', 'g8f6', 'f3g1']).sides.w.undeveloped).not.toContain('g1');
+  });
+
   it('returns nothing for an illegal move', () => {
     expect(movePrinciples(START, 'e2e5')).toEqual([]);
   });
