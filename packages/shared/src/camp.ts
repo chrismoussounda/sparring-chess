@@ -48,25 +48,18 @@ export const CAMP_VERDICTS = ['logical', 'loose', 'inaccurate', 'mistake'] as co
 export type CampVerdict = (typeof CAMP_VERDICTS)[number];
 
 /**
- * Win-percentage points a move may lose and still count as sound: about half a pawn below 1600,
- * a third of a pawn above, near equality.
- */
-export function campTolerance(rating: number): number {
-  return rating < 1600 ? 5 : 3;
-}
-
-/**
- * A move is judged by its logic first: within the tolerance it is sound even when the engine
- * prefers another move, and it only counts as loose when it breaks a principle.
+ * A move is judged by its logic first: below the drop the game review calls an inaccuracy it is
+ * sound even when the engine prefers another move, and it only counts as loose when it breaks a
+ * principle. The same move's drop moves by one or two points from one search to the next, so a
+ * finer threshold would change the verdict between two tries.
  */
 export function judgeCampMove(input: {
   principles: readonly CampPrinciple[];
   /** Win-percentage points the move loses against the engine's best, never negative. */
   drop: number;
-  rating: number;
 }): CampVerdict {
   if (input.drop >= WIN_DROP.mistake) return 'mistake';
-  if (input.drop > campTolerance(input.rating)) return 'inaccurate';
+  if (input.drop >= WIN_DROP.inaccuracy) return 'inaccurate';
   return input.principles.some((p) => BROKEN_PRINCIPLES.has(p)) ? 'loose' : 'logical';
 }
 

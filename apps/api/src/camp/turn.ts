@@ -107,7 +107,7 @@ export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promis
     const drop = sound ? 0 : Math.max(0, winPercent(best.score) - winPercent(scoreAfter));
     const all = movePrinciples(before, played, moves.slice(0, -1));
     const principles = sound ? kept(all) : all;
-    const verdict = judgeCampMove({ principles, drop, rating: request.elo });
+    const verdict = judgeCampMove({ principles, drop });
     const bestMove =
       bestUci && bestUci !== played ? { uci: bestUci, san: sanOf(before, bestUci) } : null;
     const san = game.moves.at(-1)!.san;

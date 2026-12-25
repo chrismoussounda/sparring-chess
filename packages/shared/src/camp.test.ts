@@ -9,16 +9,16 @@ import {
 
 describe('judgeCampMove', () => {
   it('accepts a sound move the engine does not prefer', () => {
-    expect(judgeCampMove({ principles: ['develops'], drop: 4, rating: 1200 })).toBe('logical');
-    expect(judgeCampMove({ principles: ['develops'], drop: 4, rating: 1800 })).toBe('inaccurate');
+    expect(judgeCampMove({ principles: ['develops'], drop: 4 })).toBe('logical');
+    expect(judgeCampMove({ principles: ['develops'], drop: 5 })).toBe('inaccurate');
   });
 
   it('calls a cheap move that breaks a principle loose', () => {
-    expect(judgeCampMove({ principles: ['early-queen'], drop: 1, rating: 1500 })).toBe('loose');
+    expect(judgeCampMove({ principles: ['early-queen'], drop: 1 })).toBe('loose');
   });
 
   it('calls a big drop a mistake whatever the principles', () => {
-    expect(judgeCampMove({ principles: ['castles'], drop: 12, rating: 1500 })).toBe('mistake');
+    expect(judgeCampMove({ principles: ['castles'], drop: 12 })).toBe('mistake');
   });
 });
 
