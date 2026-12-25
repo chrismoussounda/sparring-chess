@@ -22,18 +22,25 @@ import {
   positionalFacts,
   structureOf,
 } from '@sparring/tactics';
+import type { Maia3Source } from '@sparring/engine';
 import { Chess } from 'chess.js';
 import { BOOK_MIN_SHARE, type ExplorerLookup, type PlayEngine } from '../play/engine.js';
 
 export interface CampDeps {
   engine: PlayEngine;
   explorer?: ExplorerLookup | null;
+  /** Stands in for the explorer where there is none, as on the desktop app. */
+  maia?: Maia3Source | null;
 }
 
 const START = new Chess().fen();
 const TIME_CONTROL = { initialMs: 15 * 60_000, incrementMs: 10_000 };
 const MOVETIME_MS = 500;
 const MAX_BRANCHES = 4;
+/** Maia never runs out of moves; past this the game is no longer the opening to study. */
+const MAIA_BRANCH_PLIES = 20;
+/** Maia spreads a little weight over moves almost nobody plays: higher than the explorer's floor. */
+const MAIA_MIN_SHARE = 0.05;
 
 export class IllegalCampMoves extends Error {}
 
@@ -116,7 +123,7 @@ export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promis
         moves,
         ...(opening && { steer: { line: [...opening.moves] } }),
       }),
-      replies(deps, fen, request.elo),
+      replies(deps, fen, moves, request.elo),
     ]);
     result.branches = branches;
     if (move) {
@@ -126,7 +133,7 @@ export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promis
   } else if (moves.length && !result.judged) {
     // A branch picked from the tree: the opponent's move is already on the board.
     const before = moves.length === 1 ? START : game.moves.at(-2)!.fenAfter;
-    result.branches = await replies(deps, before, request.elo);
+    result.branches = await replies(deps, before, moves.slice(0, -1), request.elo);
     result.reply = describeReply(lang, before, moves.at(-1)!, moves.slice(0, -1));
   }
 
@@ -183,21 +190,37 @@ const afterFen = (fen: string, uci: string) => {
   return chess.fen();
 };
 
-/** What players of the opponent's rating answer here, for the study tree. */
-async function replies(deps: CampDeps, fen: string, elo: number): Promise<CampTurn['branches']> {
-  if (!deps.explorer) return [];
+/** What players of the opponent's rating answer here, after `moves` from the start, for the study tree. */
+async function replies(
+  deps: CampDeps,
+  fen: string,
+  moves: string[],
+  elo: number,
+): Promise<CampTurn['branches']> {
+  const rating = toLichess(elo, 'rapid');
+  if (deps.explorer) {
+    try {
+      const position = await deps.explorer({ fen, rating, speeds: ['rapid', 'classical'] });
+      const total = position.moves.reduce((sum, m) => sum + gamesIn(m), 0);
+      if (!total) return [];
+      return position.moves
+        .map((m) => ({ uci: m.uci, san: m.san, share: gamesIn(m) / total }))
+        .filter((m) => m.share >= BOOK_MIN_SHARE)
+        .slice(0, MAX_BRANCHES);
+    } catch {
+      // Maia below still knows what players of the rating answer.
+    }
+  }
+  if (!deps.maia || moves.length >= MAIA_BRANCH_PLIES) return [];
   try {
-    const position = await deps.explorer({
-      fen,
-      rating: toLichess(elo, 'rapid'),
-      speeds: ['rapid', 'classical'],
-    });
-    const total = position.moves.reduce((sum, m) => sum + gamesIn(m), 0);
-    if (!total) return [];
-    return position.moves
-      .map((m) => ({ uci: m.uci, san: m.san, share: gamesIn(m) / total }))
-      .filter((m) => m.share >= BOOK_MIN_SHARE)
-      .slice(0, MAX_BRANCHES);
+    const [policy] = await deps.maia.policy([
+      { fen: START, moves, eloSelf: rating, eloOppo: rating },
+    ]);
+    return Object.entries(policy?.moves ?? {})
+      .filter(([, share]) => share >= MAIA_MIN_SHARE)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, MAX_BRANCHES)
+      .map(([uci, share]) => ({ uci, san: sanOf(fen, uci), share }));
   } catch {
     return [];
   }

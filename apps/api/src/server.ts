@@ -191,7 +191,13 @@ const app = await buildApp(
       },
     },
     engine: playEngine,
-    camp: playEngine && { engine: playEngine, explorer: lichessBook, players, cards: campRepo(db) },
+    camp: playEngine && {
+      engine: playEngine,
+      explorer: lichessBook,
+      maia,
+      players,
+      cards: campRepo(db),
+    },
     coach: pool && {
       service: coach,
       engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH),

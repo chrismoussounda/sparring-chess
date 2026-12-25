@@ -2,6 +2,7 @@ import { campTurnSchema } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 import type { CampCardRow, CampRepo } from '@sparring/db';
+import type { Maia3Policy } from '@sparring/engine';
 import type { PlayEngine } from '../play/engine.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { campRoutes } from './routes.js';
@@ -47,12 +48,13 @@ async function setup(
   engine: PlayEngine,
   explorer: Parameters<typeof campRoutes>[1]['explorer'] = null,
   cards: CampRepo | null = null,
+  maia: Parameters<typeof campRoutes>[1]['maia'] = null,
 ) {
   const players = memoryPlayerRepo();
   const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
   const app = Fastify();
-  await app.register(campRoutes, { players, engine, explorer, cards, now: () => NOW });
+  await app.register(campRoutes, { players, engine, explorer, maia, cards, now: () => NOW });
   return app;
 }
 
@@ -193,6 +195,34 @@ describe('POST /camp/turn', () => {
     expect(turn.judged).toBeNull();
     expect(turn.reply).toMatchObject({ uci: 'c7c5', san: 'c5' });
     expect(turn.reply?.text).toMatch(/^Your opponent plays c5/);
+  });
+
+  it('asks Maia for the branches when the explorer is missing or fails', async () => {
+    const policy = vi.fn(async (): Promise<Maia3Policy[]> => [
+      { moves: { c7c5: 0.3, e7e5: 0.5, a7a6: 0.03, d7d5: 0.17 }, wdl: [0, 0, 0], after: {} },
+    ]);
+    const maia = { health: async () => ({ model: 'test' }), policy };
+    const failing = vi.fn(async () => {
+      throw new Error('explorer down');
+    });
+    for (const explorer of [null, failing]) {
+      const app = await setup(fakeEngine({}), explorer, null, maia);
+      const res = await app.inject({
+        method: 'POST',
+        url: '/camp/turn',
+        headers: auth,
+        payload: { color: 'white', moves: ['e2e4', 'c7c5'], elo: 1200, language: 'en' },
+      });
+      const turn = campTurnSchema.parse(res.json());
+      expect(turn.branches.map((b) => [b.san, b.share])).toEqual([
+        ['e5', 0.5],
+        ['c5', 0.3],
+        ['d5', 0.17],
+      ]);
+    }
+    expect(policy).toHaveBeenCalledWith([
+      expect.objectContaining({ moves: ['e2e4'], eloSelf: expect.any(Number) }),
+    ]);
   });
 
   it('refuses illegal moves and unknown devices', async () => {
