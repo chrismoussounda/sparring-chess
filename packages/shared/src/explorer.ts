@@ -70,3 +70,8 @@ export interface ExplorerPosition {
 
 export const gamesIn = (stats: { white: number; draws: number; black: number }) =>
   stats.white + stats.draws + stats.black;
+
+/** The Lichess account the desktop app's explorer uses; `username` is null until one is connected. */
+export interface LichessConnectionView {
+  username: string | null;
+}

@@ -12,6 +12,7 @@ import { coachRoutes } from './coach/routes.js';
 import { endgamesRoutes, type EndgamesDeps } from './endgames/routes.js';
 import { campRoutes, type CampRoutesDeps } from './camp/routes.js';
 import { explorerRoutes, type ExplorerDeps } from './explorer/routes.js';
+import { lichessConnectionRoutes, type LichessConnectionDeps } from './lichess/connection.js';
 import { gamesRoutes, type GamesDeps } from './games/routes.js';
 import type { PlayEngine } from './play/engine.js';
 import { playRoutes, type PlayRoutesOptions } from './play/routes.js';
@@ -49,6 +50,7 @@ export interface AppDeps {
   games?: GamesDeps | null;
   explorer?: ExplorerDeps | null;
   camp?: CampRoutesDeps | null;
+  lichessConnection?: LichessConnectionDeps | null;
   repertoire?: RepertoireDeps | null;
   chances?: PlayRoutesOptions['chances'];
   revenge?: PlayRoutesOptions['revenge'];
@@ -169,6 +171,9 @@ async function registerApi(app: FastifyInstance, deps: AppDeps, prefix: string) 
   }
   if (deps.explorer) await app.register(explorerRoutes, deps.explorer);
   if (deps.camp) await app.register(campRoutes, deps.camp);
+  if (deps.lichessConnection) {
+    await app.register(lichessConnectionRoutes, deps.lichessConnection);
+  }
   if (deps.repertoire) {
     await app.register(repertoireRoutes, { ...deps.repertoire, ownCoach: deps.ownCoach ?? null });
   }

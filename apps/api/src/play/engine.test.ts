@@ -2,6 +2,7 @@ import type { EnginePool, Maia3Client, UciEngine } from '@sparring/engine';
 import { START_FEN, toLichess, type ExplorerPosition } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { describe, expect, it, vi } from 'vitest';
+import { LichessNotConnected } from '../lichess/queue.js';
 import { bookMove, lineMove, poolEngine, type PlayRequest } from './engine.js';
 
 const FEN_AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
@@ -325,6 +326,17 @@ describe('poolEngine steering', () => {
     });
     expect(move).toEqual({ uci: 'c7c5', steer: 'off' });
     expect(explorer).not.toHaveBeenCalled();
+  });
+
+  it('plays as without an explorer while no Lichess account is connected', async () => {
+    const { pool } = fakePool();
+    const onExplorerError = vi.fn();
+    const waiting = poolEngine(pool, {
+      explorer: async () => Promise.reject(new LichessNotConnected('the Lichess explorer')),
+      onExplorerError,
+    });
+    expect(await waiting.play(fen, steered)).toEqual({ uci: 'c7c5', steer: 'off' });
+    expect(onExplorerError).not.toHaveBeenCalled();
   });
 
   it('falls back to its own move, not marked, when the explorer fails or is slow', async () => {

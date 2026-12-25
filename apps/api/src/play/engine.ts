@@ -9,6 +9,7 @@ import {
 } from '@sparring/coach';
 import { Chess } from 'chess.js';
 import { playMove, sampleHumanMove, type EnginePool, type Maia3Client } from '@sparring/engine';
+import { LichessNotConnected } from '../lichess/queue.js';
 import {
   DEFAULT_SPEEDS,
   gamesIn,
@@ -207,6 +208,8 @@ export function poolEngine(
       const uci = bookMove(position, fen, request.moves.length, steer.line);
       return uci ? ({ uci, steer: 'book' } as const) : 'off';
     } catch (error) {
+      // As without an explorer: the game is told at once that it left the line.
+      if (error instanceof LichessNotConnected) return 'off';
       onExplorerError?.(error);
       return null;
     } finally {

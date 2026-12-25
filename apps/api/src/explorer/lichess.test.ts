@@ -1,7 +1,7 @@
 import { MemoryStore } from '@sparring/coach';
 import { EXPLORER_SPEEDS } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { LichessError } from '../lichess/queue.js';
+import { LichessError, LichessNotConnected } from '../lichess/queue.js';
 import { LichessExplorer } from './lichess.js';
 
 const afterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
@@ -78,6 +78,39 @@ describe('LichessExplorer', () => {
     expect(call?.url.searchParams.get('ratings')).toBe('1400');
     expect(call?.url.searchParams.get('speeds')).toBe('blitz,classical,rapid');
     expect(call?.url.searchParams.get('fen')).toBe(afterE4);
+  });
+
+  it('uses the token connected now, and fails without asking while there is none', async () => {
+    const fake = fakeLichess();
+    let token: string | null = null;
+    const client = new LichessExplorer({
+      token: () => token,
+      cache: new MemoryStore(),
+      fetch: fake.fetch,
+    });
+    await expect(client.position({ db: 'lichess', fen: afterE4 })).rejects.toBeInstanceOf(
+      LichessNotConnected,
+    );
+    expect(fake.calls).toHaveLength(0);
+    token = 'connected';
+    await client.position({ db: 'lichess', fen: afterE4 });
+    expect(fake.calls[0]?.auth).toBe('Bearer connected');
+  });
+
+  it('forgets a connected token that Lichess refuses', async () => {
+    let token: string | null = 'revoked';
+    const client = new LichessExplorer({
+      token: () => token,
+      onUnauthorized: () => {
+        token = null;
+      },
+      cache: new MemoryStore(),
+      fetch: fakeLichess([401]).fetch,
+    });
+    await expect(client.position({ db: 'lichess', fen: afterE4 })).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(token).toBeNull();
   });
 
   it('sends one request at a time and answers repeats from the cache', async () => {

@@ -53,6 +53,7 @@ import { cachedLines } from './coach/cachedLines.js';
 import { fallbackStore } from './coach/store.js';
 import { startEndgameScans } from './endgames/queue.js';
 import { LichessExplorer } from './explorer/lichess.js';
+import { fileConnection } from './lichess/connection.js';
 import { poolEngine, poolLines, type ExplorerLookup } from './play/engine.js';
 import { lichessRating } from './players/rating.js';
 import { PitfallFinder, type PitfallDeps } from './revenge/pitfalls.js';
@@ -134,9 +135,15 @@ const coachProxy = {
   own: ownKeys && ownCoachModel(ownKeys),
 };
 
-const lichessExplorer = config.LICHESS_TOKEN
+const lichessConnection =
+  !config.LICHESS_TOKEN && config.LICHESS_TOKEN_FILE && config.LICHESS_TOKEN_KEY
+    ? fileConnection(config.LICHESS_TOKEN_FILE, config.LICHESS_TOKEN_KEY)
+    : null;
+const explorerToken = config.LICHESS_TOKEN ?? (lichessConnection && lichessConnection.token);
+const lichessExplorer = explorerToken
   ? new LichessExplorer({
-      token: config.LICHESS_TOKEN,
+      token: explorerToken,
+      onUnauthorized: () => void lichessConnection?.clear(),
       cache: cacheStore,
       baseUrl: config.LICHESS_EXPLORER_URL,
     })
@@ -159,6 +166,7 @@ const pitfalls: PitfallDeps = {
       lichessExplorer &&
       (({ fen, rating }) =>
         lichessExplorer.position({ db: 'lichess', fen, rating }, { priority: 'low' })),
+    connected: () => !lichessConnection || lichessConnection.token() !== null,
     lines: pool && poolLines(pool, config.COACH_ANALYSIS_DEPTH, 'batch'),
     get log() {
       return app.log;
@@ -232,6 +240,13 @@ const app = await buildApp(
       },
     },
     explorer: { lichess: lichessExplorer, positions: positionIndex(db), players },
+    lichessConnection: lichessConnection && {
+      connection: lichessConnection,
+      players,
+      apiUrl: config.API_PUBLIC_URL,
+      clientId: config.LICHESS_CLIENT_ID,
+      fetch,
+    },
     repertoire: {
       repo: repertoireRepo(db),
       players,
@@ -375,6 +390,8 @@ if (!coachModel) {
 }
 if (!lichessExplorer) {
   app.log.warn("No LICHESS_TOKEN: the opening explorer only shows the player's own games");
+} else if (lichessConnection && !lichessConnection.token()) {
+  app.log.warn('No Lichess account connected: the opening explorer waits for one');
 }
 if (!config.SMTP_URL) app.log.warn('No SMTP_URL: account mails are written to this log');
 if (!maia) app.log.warn('No MAIA3_URL: human-like opponents play with Stockfish');

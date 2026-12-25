@@ -1,6 +1,13 @@
 import { COACH_PROVIDERS, DEFAULT_COACH_MODELS } from '@sparring/coach';
 import { z } from 'zod';
 
+const encryptionKey = (name: string) =>
+  z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i, `${name} must be 64 hex characters (32 bytes)`)
+    .transform((hex) => Buffer.from(hex, 'hex'))
+    .optional();
+
 const configSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_HOST: z.string().default('0.0.0.0'),
@@ -25,12 +32,11 @@ const configSchema = z.object({
   COACH_DAILY_TOKEN_CAP: z.coerce.number().int().nonnegative().default(2_000_000),
   COACH_SUMMARIES_PER_DAY: z.coerce.number().int().nonnegative().default(1),
   COACH_THREES_PER_DAY: z.coerce.number().int().nonnegative().default(3),
-  BYOK_ENCRYPTION_KEY: z
-    .string()
-    .regex(/^[0-9a-f]{64}$/i, 'BYOK_ENCRYPTION_KEY must be 64 hex characters (32 bytes)')
-    .transform((hex) => Buffer.from(hex, 'hex'))
-    .optional(),
+  BYOK_ENCRYPTION_KEY: encryptionKey('BYOK_ENCRYPTION_KEY'),
   LICHESS_TOKEN: z.string().min(1).optional(),
+  /** Without LICHESS_TOKEN: where the desktop app keeps the token of the Lichess account it connects. */
+  LICHESS_TOKEN_FILE: z.string().min(1).optional(),
+  LICHESS_TOKEN_KEY: encryptionKey('LICHESS_TOKEN_KEY'),
   LICHESS_EXPLORER_URL: z.string().url().default('https://explorer.lichess.org'),
   LICHESS_TABLEBASE_URL: z.string().url().default('https://tablebase.lichess.ovh'),
   SESSION_SECRET: z.string().min(32).optional(),
@@ -90,6 +96,13 @@ const withDefaults = configSchema.transform((env, ctx) => {
     ctx.addIssue({
       code: 'custom',
       message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together',
+    });
+    return z.NEVER;
+  }
+  if (!env.LICHESS_TOKEN_FILE !== !env.LICHESS_TOKEN_KEY) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'LICHESS_TOKEN_FILE and LICHESS_TOKEN_KEY go together',
     });
     return z.NEVER;
   }
