@@ -14,6 +14,7 @@ describe('sectionOf', () => {
     ['/puzzles', 'train'],
     ['/openings/drill', 'train'],
     ['/endgames', 'train'],
+    ['/camp', 'train'],
     ['/u/mchris105/progress', 'progress'],
     ['/games/abc', 'progress'],
     ['/account/verify', 'account'],
