@@ -47,7 +47,7 @@ export function CampSetupForm({ onStart }: { onStart: (setup: CampSetup) => void
         />
       </div>
       <section
-        className={`${card} min-w-0 p-5 md:max-w-xl md:flex-1 md:self-start tall:mx-auto tall:w-full`}
+        className={`${card} min-w-0 p-5 md:max-h-full md:max-w-xl md:flex-1 md:self-start md:overflow-y-auto tall:mx-auto tall:w-full`}
       >
         <p className="text-sm text-muted">{t('camp.intro')}</p>
         <Field label={t('camp.setup.opening')}>
