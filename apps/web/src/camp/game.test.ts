@@ -1,6 +1,6 @@
 import type { CampPrinciple, CampTurn, CampVerdict } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { branchMoves, campSummary, movesAfter, retry, type CampStep } from './game.js';
+import { answersCard, branchMoves, campSummary, movesAfter, retry, type CampStep } from './game.js';
 
 const turn = (reply: string | null): CampTurn => ({
   judged: null,
@@ -11,6 +11,14 @@ const turn = (reply: string | null): CampTurn => ({
 });
 
 describe('camp game', () => {
+  it('only takes a move played from the card position as its answer', () => {
+    const card = ['e2e4', 'c7c5'];
+    expect(answersCard(card, ['e2e4', 'c7c5', 'g1f3'])).toBe(true);
+    expect(answersCard(card, ['e2e4', 'e7e5', 'g1f3'])).toBe(false);
+    expect(answersCard(card, ['e2e4', 'c7c5'])).toBe(false);
+    expect(answersCard(card, ['e2e4', 'c7c5', 'g1f3', 'd7d6'])).toBe(false);
+  });
+
   it('adds the reply to the moves sent', () => {
     expect(movesAfter(turn('e7e5'), ['e2e4'])).toEqual(['e2e4', 'e7e5']);
     expect(movesAfter(turn(null), [])).toEqual([]);

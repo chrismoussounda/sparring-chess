@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../players/api.js';
 import { campApi } from './api.js';
-import { branchMoves, campSummary, movesAfter, retry, type CampStep } from './game.js';
+import { answersCard, branchMoves, campSummary, movesAfter, retry, type CampStep } from './game.js';
 
 export interface CampSetup {
   color: Side;
@@ -32,13 +32,9 @@ export function useCamp(setup: CampSetup, review: CampReview | null = null) {
     [queryClient],
   );
   const save = useMutation({ mutationFn: campApi.saveCard, onSuccess: refreshReview });
-  const graded = useRef(false);
   const grade = useMutation({
     mutationFn: (verdict: CampVerdict) => campApi.grade(review!.id, verdict),
-    onSuccess: () => {
-      graded.current = true;
-      refreshReview();
-    },
+    onSuccess: refreshReview,
   });
   const [studied, setStudied] = useState<ReadonlySet<string>>(new Set());
   const keep = save.mutate;
@@ -49,7 +45,8 @@ export function useCamp(setup: CampSetup, review: CampReview | null = null) {
     [keep, color, opening, elo],
   );
   const gradeFirst = grade.mutate;
-  const lastVerdict = useRef<CampVerdict | null>(null);
+  /** The answer that grades the reviewed card: only the first move played from its position. */
+  const answer = useRef<CampVerdict | null>(null);
 
   const send = useCallback(
     (moves: string[]) => {
@@ -61,8 +58,8 @@ export function useCamp(setup: CampSetup, review: CampReview | null = null) {
             setSteps((current) => [...current, { moves: movesAfter(turn, moves), turn }]);
             setSent(null);
             if (!turn.judged) return;
-            if (review && !graded.current) {
-              lastVerdict.current = turn.judged.verdict;
+            if (review && answersCard(review.moves, moves) && answer.current === null) {
+              answer.current = turn.judged.verdict;
               gradeFirst(turn.judged.verdict);
             } else if (turn.judged.verdict === 'inaccurate' || turn.judged.verdict === 'mistake') {
               remember(moves.slice(0, -1));
@@ -110,7 +107,7 @@ export function useCamp(setup: CampSetup, review: CampReview | null = null) {
     /** When the reviewed card comes back, once its first answer is graded. */
     nextReview: grade.data?.dueAt ?? null,
     gradeFailed: grade.isError,
-    regrade: () => lastVerdict.current && gradeFirst(lastVerdict.current),
+    regrade: () => answer.current && gradeFirst(answer.current),
     back: () => {
       // A turn that failed leaves its move on the board: going back drops it too.
       if (sent) {

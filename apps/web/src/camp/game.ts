@@ -65,3 +65,8 @@ export function campSummary(steps: readonly CampStep[]): CampSummary {
     broken: sorted.filter((c) => BROKEN_PRINCIPLES.has(c.principle)),
   };
 }
+
+/** Whether `moves` is one move played from the reviewed card's position, not from a branch. */
+export function answersCard(card: readonly string[], moves: readonly string[]): boolean {
+  return moves.length === card.length + 1 && card.every((uci, i) => moves[i] === uci);
+}
