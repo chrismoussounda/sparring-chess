@@ -1,6 +1,14 @@
-import type { CampPrinciple, CampTurn, CampVerdict } from '@sparring/shared';
+import { START_FEN, type CampPrinciple, type CampTurn, type CampVerdict } from '@sparring/shared';
 import { describe, expect, it } from 'vitest';
-import { answersCard, branchMoves, campSummary, movesAfter, retry, type CampStep } from './game.js';
+import {
+  answersCard,
+  branchMoves,
+  openingPreview,
+  campSummary,
+  movesAfter,
+  retry,
+  type CampStep,
+} from './game.js';
 
 const turn = (reply: string | null): CampTurn => ({
   judged: null,
@@ -11,6 +19,15 @@ const turn = (reply: string | null): CampTurn => ({
 });
 
 describe('camp game', () => {
+  it('previews where the chosen opening leads, or the start without one', () => {
+    expect(openingPreview('sicilian')).toEqual({
+      fen: 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      lastMove: ['c7', 'c5'],
+    });
+    expect(openingPreview(null).fen).toBe(START_FEN);
+    expect(openingPreview('unknown').lastMove).toBeUndefined();
+  });
+
   it('only takes a move played from the card position as its answer', () => {
     const card = ['e2e4', 'c7c5'];
     expect(answersCard(card, ['e2e4', 'c7c5', 'g1f3'])).toBe(true);
