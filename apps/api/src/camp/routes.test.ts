@@ -256,17 +256,25 @@ describe('a move the camp never marks down', () => {
     return campTurnSchema.parse(res.json()).judged;
   };
 
-  it('is the move of the opening being studied', async () => {
-    const engine = fakeEngine({
-      [START]: { score: { cp: 30 }, pv: ['e2e4'] },
-      'rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b': { score: { cp: 20 }, pv: ['e7e5'] },
-    });
-    const request = { color: 'white', moves: ['c2c4'], elo: 2000, language: 'en' };
-    expect(await turn(engine, request)).toMatchObject({ verdict: 'inaccurate' });
-    expect(await turn(engine, { ...request, opening: 'english' })).toMatchObject({
-      verdict: 'logical',
-      drop: 0,
-    });
+  it('is a move of an opening the app teaches, chosen or not', async () => {
+    const lines = (after: string) =>
+      fakeEngine({
+        [START]: { score: { cp: 30 }, pv: ['e2e4'] },
+        [after]: { score: { cp: 40 }, pv: ['e7e5'] },
+      });
+    const request = { color: 'white', elo: 2000, language: 'en' };
+    expect(
+      await turn(lines('rnbqkbnr/pppppppp/8/8/8/7N/PPPPPPPP/RNBQKB1R b'), {
+        ...request,
+        moves: ['g1h3'],
+      }),
+    ).toMatchObject({ verdict: 'inaccurate' });
+    expect(
+      await turn(lines('rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b'), {
+        ...request,
+        moves: ['c2c4'],
+      }),
+    ).toMatchObject({ verdict: 'logical', drop: 0 });
   });
 
   it('is the engine’s own move, whatever rule it bends', async () => {

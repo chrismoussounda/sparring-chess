@@ -4,6 +4,7 @@ import {
   gamesIn,
   judgeCampMove,
   judgedText,
+  OPENINGS,
   openingById,
   replay,
   replyText,
@@ -12,7 +13,6 @@ import {
   type CampPrinciple,
   type CampTurn,
   type CampTurnRequest,
-  type Opening,
   type PieceLetter,
   type Score,
 } from '@sparring/shared';
@@ -58,10 +58,12 @@ const negate = (score: Score): Score =>
 const sanOf = (fen: string, uci: string) =>
   new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
 
-const follows = (opening: Opening | undefined, moves: readonly string[]) =>
-  opening !== undefined &&
-  moves.length <= opening.moves.length &&
-  moves.every((uci, i) => opening.moves[i] === uci);
+/** Whether `moves` are the first moves of an opening the app teaches. */
+const inBook = (moves: readonly string[]) =>
+  OPENINGS.some(
+    (opening) =>
+      moves.length <= opening.moves.length && moves.every((uci, i) => opening.moves[i] === uci),
+  );
 
 const kept = (principles: CampPrinciple[]) => principles.filter((p) => !BROKEN_PRINCIPLES.has(p));
 
@@ -99,9 +101,9 @@ export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promis
         ? { mate: 1 }
         : { cp: 0 };
     const bestUci = best.pv[0] ?? null;
-    // Two separate searches disagree a little, and a general rule knows nothing of the position:
-    // the engine's own move and the opening being studied are never marked down.
-    const sound = bestUci === played || follows(opening, moves);
+    // Two separate searches disagree a little, and neither a shallow search nor a general rule
+    // knows opening theory: the engine's own move and a book move are never marked down.
+    const sound = bestUci === played || inBook(moves);
     const drop = sound ? 0 : Math.max(0, winPercent(best.score) - winPercent(scoreAfter));
     const all = movePrinciples(before, played, moves.slice(0, -1));
     const principles = sound ? kept(all) : all;
@@ -144,14 +146,14 @@ export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promis
     ]);
     result.branches = branches;
     if (!move) throw new Error('the engine found no move');
-    result.reply = describeReply(lang, fen, move.uci, moves, opening);
+    result.reply = describeReply(lang, fen, move.uci, moves);
     chess.move({ from: move.uci.slice(0, 2), to: move.uci.slice(2, 4), promotion: move.uci[4] });
     moves.push(move.uci);
   } else if (moves.length && !result.judged) {
     // A branch picked from the tree: the opponent's move is already on the board.
     const before = moves.length === 1 ? START : game.moves.at(-2)!.fenAfter;
     result.branches = await replies(deps, before, moves.slice(0, -1), request.elo);
-    result.reply = describeReply(lang, before, moves.at(-1)!, moves.slice(0, -1), opening);
+    result.reply = describeReply(lang, before, moves.at(-1)!, moves.slice(0, -1));
   }
 
   result.over = chess.isGameOver();
@@ -184,7 +186,6 @@ function describeReply(
   fen: string,
   uci: string,
   history: readonly string[],
-  opening: Opening | undefined,
 ): NonNullable<CampTurn['reply']> {
   const facts = moveFacts(fen, uci);
   const structureBefore = structureOf(fen)?.id ?? null;
@@ -196,7 +197,7 @@ function describeReply(
     san,
     text: replyText(lang, {
       san,
-      principles: follows(opening, [...history, uci]) ? kept(principles) : principles,
+      principles: inBook([...history, uci]) ? kept(principles) : principles,
       attacks: (facts?.attacks ?? []).map((p) => ({ piece: p.piece, square: p.square })),
       structure: structureAfter !== structureBefore ? structureAfter : null,
     }),
