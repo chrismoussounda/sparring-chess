@@ -1253,7 +1253,7 @@
       "times_other": "{{what}} ({{count}} fois)"
     },
     "bar": {
-      "setup": "Réglages",
+      "setup": "Nouveau camp",
       "back": "Retour",
       "summary": "Bilan"
     }

@@ -1249,7 +1249,7 @@
       "times_other": "{{what}} ({{count}} times)"
     },
     "bar": {
-      "setup": "Setup",
+      "setup": "New camp",
       "back": "Back",
       "summary": "Summary"
     }
