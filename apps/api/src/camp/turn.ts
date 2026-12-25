@@ -1,4 +1,5 @@
 import {
+  BROKEN_PRINCIPLES,
   briefLines,
   gamesIn,
   judgeCampMove,
@@ -8,8 +9,10 @@ import {
   replyText,
   toLichess,
   winPercent,
+  type CampPrinciple,
   type CampTurn,
   type CampTurnRequest,
+  type Opening,
   type PieceLetter,
   type Score,
 } from '@sparring/shared';
@@ -55,6 +58,13 @@ const negate = (score: Score): Score =>
 const sanOf = (fen: string, uci: string) =>
   new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
 
+const follows = (opening: Opening | undefined, moves: readonly string[]) =>
+  opening !== undefined &&
+  moves.length <= opening.moves.length &&
+  moves.every((uci, i) => opening.moves[i] === uci);
+
+const kept = (principles: CampPrinciple[]) => principles.filter((p) => !BROKEN_PRINCIPLES.has(p));
+
 export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promise<CampTurn> {
   const { language: lang } = request;
   const player = request.color === 'white' ? 'w' : 'b';
@@ -66,6 +76,7 @@ export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promis
   }
   const { chess } = game;
   const moves = [...request.moves];
+  const opening = request.opening ? openingById(request.opening) : undefined;
   const result: CampTurn = {
     judged: null,
     reply: null,
@@ -88,10 +99,12 @@ export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promis
         ? { mate: 1 }
         : { cp: 0 };
     const bestUci = best.pv[0] ?? null;
-    // Two separate searches disagree a little; the engine's own move loses nothing.
-    const drop =
-      bestUci === played ? 0 : Math.max(0, winPercent(best.score) - winPercent(scoreAfter));
-    const principles = movePrinciples(before, played, moves.slice(0, -1));
+    // Two separate searches disagree a little, and a general rule knows nothing of the position:
+    // the engine's own move and the opening being studied are never marked down.
+    const sound = bestUci === played || follows(opening, moves);
+    const drop = sound ? 0 : Math.max(0, winPercent(best.score) - winPercent(scoreAfter));
+    const all = movePrinciples(before, played, moves.slice(0, -1));
+    const principles = sound ? kept(all) : all;
     const verdict = judgeCampMove({ principles, drop, rating: request.elo });
     const bestMove =
       bestUci && bestUci !== played ? { uci: bestUci, san: sanOf(before, bestUci) } : null;
@@ -117,7 +130,6 @@ export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promis
 
   if (!chess.isGameOver() && chess.turn() !== player) {
     const fen = chess.fen();
-    const opening = request.opening ? openingById(request.opening) : undefined;
     const [move, branches] = await Promise.all([
       deps.engine.play(fen, {
         elo: request.elo,
@@ -132,21 +144,22 @@ export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promis
     ]);
     result.branches = branches;
     if (move) {
-      result.reply = describeReply(lang, fen, move.uci, moves);
+      result.reply = describeReply(lang, fen, move.uci, moves, opening);
       chess.move({ from: move.uci.slice(0, 2), to: move.uci.slice(2, 4), promotion: move.uci[4] });
+      moves.push(move.uci);
     }
   } else if (moves.length && !result.judged) {
     // A branch picked from the tree: the opponent's move is already on the board.
     const before = moves.length === 1 ? START : game.moves.at(-2)!.fenAfter;
     result.branches = await replies(deps, before, moves.slice(0, -1), request.elo);
-    result.reply = describeReply(lang, before, moves.at(-1)!, moves.slice(0, -1));
+    result.reply = describeReply(lang, before, moves.at(-1)!, moves.slice(0, -1), opening);
   }
 
   result.over = chess.isGameOver();
   if (!result.over && chess.turn() === player) {
     const fen = chess.fen();
     const board = Board.fromFen(fen);
-    const side = positionalFacts(fen).sides[player];
+    const side = positionalFacts(fen, moves).sides[player];
     const structure = structureOf(fen);
     result.brief = {
       structure: structure && { id: structure.id, mine: structure.owner === player },
@@ -172,17 +185,19 @@ function describeReply(
   fen: string,
   uci: string,
   history: readonly string[],
+  opening: Opening | undefined,
 ): NonNullable<CampTurn['reply']> {
   const facts = moveFacts(fen, uci);
   const structureBefore = structureOf(fen)?.id ?? null;
   const structureAfter = facts ? (structureOf(afterFen(fen, uci))?.id ?? null) : null;
   const san = facts?.san ?? sanOf(fen, uci);
+  const principles = movePrinciples(fen, uci, history);
   return {
     uci,
     san,
     text: replyText(lang, {
       san,
-      principles: movePrinciples(fen, uci, history),
+      principles: follows(opening, [...history, uci]) ? kept(principles) : principles,
       attacks: (facts?.attacks ?? []).map((p) => ({ piece: p.piece, square: p.square })),
       structure: structureAfter !== structureBefore ? structureAfter : null,
     }),

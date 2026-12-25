@@ -249,6 +249,40 @@ describe('POST /camp/turn', () => {
   });
 });
 
+describe('a move the camp never marks down', () => {
+  const turn = async (engine: PlayEngine, payload: object) => {
+    const app = await setup(engine);
+    const res = await app.inject({ method: 'POST', url: '/camp/turn', headers: auth, payload });
+    return campTurnSchema.parse(res.json()).judged;
+  };
+
+  it('is the move of the opening being studied', async () => {
+    const engine = fakeEngine({
+      [START]: { score: { cp: 30 }, pv: ['e2e4'] },
+      'rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b': { score: { cp: 20 }, pv: ['e7e5'] },
+    });
+    const request = { color: 'white', moves: ['c2c4'], elo: 2000, language: 'en' };
+    expect(await turn(engine, request)).toMatchObject({ verdict: 'inaccurate' });
+    expect(await turn(engine, { ...request, opening: 'english' })).toMatchObject({
+      verdict: 'logical',
+      drop: 0,
+    });
+  });
+
+  it('is the engine’s own move, whatever rule it bends', async () => {
+    const engine = (pv: string) => fakeEngine({ [START]: { score: { cp: 0 }, pv: [pv] } });
+    const request = { color: 'white', moves: ['a2a4'], elo: 1200, language: 'en' };
+    expect(await turn(engine('e2e4'), request)).toMatchObject({
+      verdict: 'loose',
+      principles: ['flank-pawn'],
+    });
+    expect(await turn(engine('a2a4'), request)).toMatchObject({
+      verdict: 'logical',
+      principles: [],
+    });
+  });
+});
+
 describe('camp cards', () => {
   it('keeps one card for a position reached by two move orders', async () => {
     const cards = memoryCards();
