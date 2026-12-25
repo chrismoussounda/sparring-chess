@@ -90,7 +90,8 @@ export function useCamp(setup: CampSetup, review: CampReview | null = null) {
     unauthorized: error instanceof ApiError && error.status === 401,
     // Before the first turn has answered there is nothing to go back to: Retry stays.
     canGoBack: (steps.length > 1 || (sent !== null && steps.length > 0)) && !isPending,
-    play: (uci: string) => current && send([...current.moves, uci]),
+    // A failed turn shows its own moves: one played on top would be sent on the line before it.
+    play: (uci: string) => current && sent === null && send([...current.moves, uci]),
     branch: (uci: string) => {
       if (!current) return;
       const moves = branchMoves(current, uci);
