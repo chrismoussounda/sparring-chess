@@ -28,8 +28,9 @@ describe('sectionOf', () => {
 describe('isBoardPath', () => {
   it.each([
     ['/board', true],
-    ['/puzzles', true],
-    ['/openings', true],
+    ['/puzzles', false],
+    ['/review', false],
+    ['/openings', false],
     ['/openings/drill', true],
     ['/games/abc', true],
     ['/learn/knight-fork', true],

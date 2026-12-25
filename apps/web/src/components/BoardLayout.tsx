@@ -19,8 +19,17 @@ interface PanesProps {
 }
 
 /** A screen that fits the viewport, for a board screen's panes or what stands in for them. */
-export function BoardScreen({ title, children }: { title: string; children: ReactNode }) {
-  useHoldBoardScreen();
+export function BoardScreen({
+  title,
+  keepNav,
+  children,
+}: {
+  title: string;
+  /** A page the menu leads to: the navigation stays, so following the menu does not hide it. */
+  keepNav?: boolean;
+  children: ReactNode;
+}) {
+  useHoldBoardScreen(!keepNav);
   return (
     <main className="flex h-[calc(100dvh-var(--nav-h)-var(--guide-h,0px))] flex-col gap-2 overflow-hidden px-4 pt-3 md:h-[calc(100dvh-var(--guide-h,0px))] md:gap-3 md:px-8 md:py-4">
       <PageHeader title={title} />
@@ -64,9 +73,13 @@ export function BoardPanes({
   );
 }
 
-export function BoardLayout({ title, ...panes }: PanesProps & { title: string }) {
+export function BoardLayout({
+  title,
+  keepNav,
+  ...panes
+}: PanesProps & { title: string; keepNav?: boolean }) {
   return (
-    <BoardScreen title={title}>
+    <BoardScreen title={title} keepNav={keepNav}>
       <BoardPanes {...panes} />
     </BoardScreen>
   );

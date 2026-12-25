@@ -9,7 +9,11 @@ export function sectionOf(path: string): Section {
 }
 
 const BOARD_PATH =
-  /^\/(board|puzzles|review|openings(\/(drill|traps))?|games\/[^/]+|learn\/vision\/[^/]+|learn\/(?!(openings|online|vision)$)[^/]+)$/;
+  /^\/(board|openings\/(drill|traps)|games\/[^/]+|learn\/vision\/[^/]+|learn\/(?!(openings|online|vision)$)[^/]+)$/;
 
-/** Screens that open on a board for a player, so the shell can make room on the first paint. */
+/**
+ * Screens that open on a board for a player, so the shell can make room on the first paint. Not
+ * the ones that may have nothing to show (puzzles, review) nor the menu's own pages: guessing a
+ * board there hid the navigation, then brought it back.
+ */
 export const isBoardPath = (path: string) => BOARD_PATH.test(path);

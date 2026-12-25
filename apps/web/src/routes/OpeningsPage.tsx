@@ -227,6 +227,7 @@ function Builder({
 
   return (
     <BoardLayout
+      keepNav
       title={t('repertoire.title')}
       barLabel={t('repertoire.title')}
       board={
