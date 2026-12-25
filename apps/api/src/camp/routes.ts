@@ -4,6 +4,7 @@ import {
   campCardRequestSchema,
   campGradeSchema,
   campTurnRequestSchema,
+  positionKey,
   replay,
   reviewCard,
   type CampCardView,
@@ -64,7 +65,8 @@ export const campRoutes: FastifyPluginAsync<CampRoutesDeps> = async (app, deps) 
     const { missed = false, ...card } = body.data;
     const id = await cards.save(
       playerId,
-      { ...card, fen: chess.fen() },
+      // Without its move counters, so another move order to the position finds the same card.
+      { ...card, fen: `${positionKey(chess.fen())} 0 1` },
       new Date(now().getTime() + DAY_MS),
       missed,
     );

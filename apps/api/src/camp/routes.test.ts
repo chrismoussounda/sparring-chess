@@ -250,6 +250,22 @@ describe('POST /camp/turn', () => {
 });
 
 describe('camp cards', () => {
+  it('keeps one card for a position reached by two move orders', async () => {
+    const cards = memoryCards();
+    const app = await setup(fakeEngine({}), null, cards);
+    const save = (moves: string[]) =>
+      app.inject({
+        method: 'POST',
+        url: '/camp/cards',
+        headers: auth,
+        payload: { color: 'black', moves, elo: 1200 },
+      });
+    const first = await save(['d2d4', 'd7d5', 'c2c4', 'e7e6', 'b1c3', 'g8f6', 'c1g5']);
+    const second = await save(['d2d4', 'g8f6', 'c2c4', 'e7e6', 'b1c3', 'd7d5', 'c1g5']);
+    expect(second.json().id).toBe(first.json().id);
+    expect(cards.rows.size).toBe(1);
+  });
+
   it('brings a learned card back only for a missed position', async () => {
     const cards = memoryCards();
     const app = await setup(fakeEngine({}), null, cards);
