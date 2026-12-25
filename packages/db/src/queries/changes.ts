@@ -27,7 +27,7 @@ import { placements } from '../schema/placements.js';
 import { playerProfiles, players } from '../schema/players.js';
 import { lichessPuzzleReviews, puzzleRatings } from '../schema/puzzles.js';
 import { badges, playerSkills, playRatings } from '../schema/skills.js';
-import { campCards } from '../schema/camp.js';
+import { campCards, camps } from '../schema/camp.js';
 import { syncChanges } from '../schema/sync.js';
 import { botGames, dailyPlans, trainingDays } from '../schema/training.js';
 import { visionScores } from '../schema/vision.js';
@@ -71,6 +71,7 @@ const SYNCED: [PgTable, Owner][] = [
   [trainingDays, 'player_id'],
   [visionScores, 'player_id'],
   [campCards, 'player_id'],
+  [camps, 'player_id'],
 ];
 
 /**

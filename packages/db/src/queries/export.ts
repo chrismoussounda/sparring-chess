@@ -1,7 +1,7 @@
 import { asc, eq, getTableColumns } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Db } from '../client.js';
-import { campCards } from '../schema/camp.js';
+import { campCards, camps } from '../schema/camp.js';
 import { endgameLessons, endgameMistakes } from '../schema/endgames.js';
 import {
   analyses,
@@ -67,6 +67,7 @@ export const PLAYER_TABLES = {
   endgame_mistakes: endgameMistakes,
   endgame_lessons: endgameLessons,
   camp_cards: campCards,
+  camps,
   opportunities,
   pitfall_encounters: pitfallEncounters,
   revenge_encounters: revengeEncounters,

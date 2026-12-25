@@ -25,3 +25,28 @@ export const campCards = pgTable(
     index('camp_cards_player_due_idx').on(t.playerId, t.nextDueAt),
   ],
 );
+
+/** A camp in progress: the line reached and what was judged on the way there. */
+export const camps = pgTable(
+  'camps',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    /** The settings as one key, so the camp of the same settings is found whatever device made it. */
+    plan: text().notNull(),
+    color: text({ enum: ['white', 'black'] }).notNull(),
+    opening: text(),
+    elo: integer().notNull(),
+    personality: text({ enum: ['human', 'limited'] }).notNull(),
+    /** UCI moves from the start to the position the player is to move in. */
+    moves: jsonb().$type<string[]>().notNull(),
+    /** The verdict and principles of each of the player's moves on that line. */
+    judged: jsonb().$type<{ verdict: string; principles: string[] }[]>().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  // Not unique: two devices offline can each start the same camp, and a sync push must not fail.
+  (t) => [index('camps_player_plan_idx').on(t.playerId, t.plan)],
+);

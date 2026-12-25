@@ -1,6 +1,6 @@
-import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
-import { campCards } from '../schema/camp.js';
+import { campCards, camps } from '../schema/camp.js';
 
 export interface CampCardInput {
   color: 'white' | 'black';
@@ -110,6 +110,90 @@ export function campRepo(db: Db): CampRepo {
           ),
         )
         .returning({ id: campCards.id });
+      return rows.length > 0;
+    },
+  };
+}
+
+export interface SavedCampInput {
+  plan: string;
+  color: 'white' | 'black';
+  opening: string | null;
+  elo: number;
+  personality: 'human' | 'limited';
+  moves: string[];
+  judged: { verdict: string; principles: string[] }[];
+}
+
+export interface SavedCampRow extends SavedCampInput {
+  id: string;
+  updatedAt: Date;
+}
+
+export interface SavedCampRepo {
+  /** The camps in progress, one per plan, the last played first. */
+  list(playerId: string): Promise<SavedCampRow[]>;
+  /** Keeps the camp of the plan at this line; returns its id. */
+  save(playerId: string, input: SavedCampInput, at: Date): Promise<string>;
+  /** Drops the camp and any other copy of its plan; false when the player has no such camp. */
+  remove(playerId: string, id: string): Promise<boolean>;
+}
+
+export function savedCampRepo(db: Db): SavedCampRepo {
+  return {
+    async list(playerId) {
+      const rows = await db
+        .selectDistinctOn([camps.plan])
+        .from(camps)
+        .where(eq(camps.playerId, playerId))
+        .orderBy(camps.plan, desc(camps.updatedAt));
+      return rows
+        .map((row) => ({
+          id: row.id,
+          plan: row.plan,
+          color: row.color,
+          opening: row.opening,
+          elo: row.elo,
+          personality: row.personality,
+          moves: row.moves,
+          judged: row.judged,
+          updatedAt: row.updatedAt,
+        }))
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+    },
+    async save(playerId, input, at) {
+      return db.transaction(async (tx) => {
+        const [same] = await tx
+          .select({ id: camps.id })
+          .from(camps)
+          .where(and(eq(camps.playerId, playerId), eq(camps.plan, input.plan)))
+          .orderBy(desc(camps.updatedAt))
+          .limit(1)
+          .for('update');
+        if (same) {
+          await tx
+            .update(camps)
+            .set({ moves: input.moves, judged: input.judged, updatedAt: at })
+            .where(eq(camps.id, same.id));
+          return same.id;
+        }
+        const [row] = await tx
+          .insert(camps)
+          .values({ playerId, ...input, createdAt: at, updatedAt: at })
+          .returning({ id: camps.id });
+        return row!.id;
+      });
+    },
+    async remove(playerId, id) {
+      const rows = await db
+        .delete(camps)
+        .where(
+          and(
+            eq(camps.playerId, playerId),
+            sql`${camps.plan} = (select plan from camps where id = ${id} and player_id = ${playerId})`,
+          ),
+        )
+        .returning({ id: camps.id });
       return rows.length > 0;
     },
   };
