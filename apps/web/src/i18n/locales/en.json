@@ -1213,7 +1213,8 @@
         "limited": "Stockfish (held to the level)"
       },
       "rating": "Opponent's level",
-      "start": "Start the camp"
+      "start": "Start the camp",
+      "resume": "Resume this camp"
     },
     "verdict": {
       "logical": "Makes sense",
@@ -1229,6 +1230,21 @@
     "failed": "The coach could not answer.",
     "over": "The game is over.",
     "studied": "Already studied",
+    "saved": {
+      "title": "Camps in progress",
+      "resume": "Resume",
+      "drop": "Delete",
+      "dropLabel": "Delete the camp: {{name}}",
+      "moves_one": "{{count}} move played",
+      "moves_other": "{{count}} moves played",
+      "lastPlayed": "last played {{date}}",
+      "opponents": {
+        "human": "Maia",
+        "limited": "Stockfish"
+      },
+      "loading": "Opening your camp…",
+      "failed": "Your camp could not be opened."
+    },
     "review": {
       "loading": "Loading the position to review…",
       "missing": "This position could not be loaded.",
