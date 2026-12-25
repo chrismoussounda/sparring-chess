@@ -22,7 +22,7 @@ import { isWeaknessKind } from './players/weakness.js';
 import { isPlayerTab, type PlayerTab } from './players/tabs.js';
 import type { BoardSearch } from './game/boardLink.js';
 import type { TrapSide } from './openings/trap.js';
-import { CAMP_RATINGS, type CampSearch } from './camp/search.js';
+import { CAMP_RATINGS, isCardId, type CampSearch } from './camp/search.js';
 import { StopVoice } from './voice/StopVoice.js';
 import { LazyMicButton } from './voice/LazyMicButton.js';
 
@@ -122,7 +122,7 @@ const routeTree = rootRoute.addChildren([
       ...(typeof search.opening === 'string' && openingById(search.opening)
         ? { opening: search.opening }
         : {}),
-      ...(typeof search.review === 'string' ? { review: search.review } : {}),
+      ...(isCardId(search.review) ? { review: search.review } : {}),
       ...((CAMP_RATINGS as readonly unknown[]).includes(search.elo)
         ? { elo: search.elo as number }
         : {}),

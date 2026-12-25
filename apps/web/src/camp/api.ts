@@ -15,7 +15,11 @@ export const campApi = {
     (await apiFetch<CampTurn>('/camp/turn', post(request)))!,
   saveCard: async (card: CampCardRequest) =>
     (await apiFetch<{ id: string }>('/camp/cards', post(card)))!,
-  card: async (id: string) => (await apiFetch<CampCardView>(`/camp/cards/${id}`))!,
+  card: async (id: string) =>
+    (await apiFetch<CampCardView>(`/camp/cards/${encodeURIComponent(id)}`))!,
   grade: async (id: string, verdict: CampVerdict) =>
-    (await apiFetch<CampGradeView>(`/camp/cards/${id}/grade`, post({ verdict })))!,
+    (await apiFetch<CampGradeView>(
+      `/camp/cards/${encodeURIComponent(id)}/grade`,
+      post({ verdict }),
+    ))!,
 };

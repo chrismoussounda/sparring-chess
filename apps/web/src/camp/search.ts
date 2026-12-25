@@ -2,6 +2,9 @@ import type { Personality, Side } from '@sparring/shared';
 
 export const CAMP_RATINGS = [800, 1200, 1600, 2000] as const;
 
+export const isCardId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+
 /** A camp is set up once `elo` is in the address; without it the page shows the setup. */
 export interface CampSearch {
   color: Side;
