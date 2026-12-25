@@ -70,6 +70,7 @@ export function judgeCampMove(input: {
   return input.principles.some((p) => BROKEN_PRINCIPLES.has(p)) ? 'loose' : 'logical';
 }
 
+/** A structure either colour can own (see `structureOf`) names no square in its plans. */
 export interface StructureText {
   name: string;
   /** The plan for the side the structure belongs to. */
@@ -83,14 +84,14 @@ export const STRUCTURE_TEXTS: Record<StructureId, Record<Language, StructureText
     en: {
       name: 'Isolated queen’s pawn',
       owner:
-        'The lone d-pawn gives you space and open lines. Keep the pieces active, aim at the king (bishop on d3, queen behind it, a rook lift) and push d5 when it opens the game. Avoid trades: in an endgame the pawn is only a weakness.',
+        'The lone d-pawn gives you space and open lines. Keep the pieces active, aim at the king (bishop and queen lined up against it, a rook lift) and push the pawn when it opens the game. Avoid trades: in an endgame the pawn is only a weakness.',
       other:
         'Blockade the square in front of the pawn with a knight, trade pieces, then win the pawn in the endgame.',
     },
     fr: {
       name: 'Pion dame isolé',
       owner:
-        'Le pion d isolé te donne de l’espace et des lignes ouvertes. Garde tes pièces actives, vise le roi (fou en d3, dame derrière, une tour qui monte) et pousse d5 quand ça ouvre le jeu. Évite les échanges : en finale, le pion n’est plus qu’une faiblesse.',
+        'Le pion d isolé te donne de l’espace et des lignes ouvertes. Garde tes pièces actives, vise le roi (fou et dame alignés contre lui, une tour qui monte) et pousse le pion quand ça ouvre le jeu. Évite les échanges : en finale, le pion n’est plus qu’une faiblesse.',
       other:
         'Bloque la case devant le pion avec un cavalier, échange des pièces, puis gagne le pion en finale.',
     },
@@ -213,14 +214,14 @@ export const STRUCTURE_TEXTS: Record<StructureId, Record<Language, StructureText
       owner:
         'Two centre pawns give you space: support them with pieces and push one only when it wins something. An overextended centre becomes a target.',
       other:
-        'Let them have the centre, then attack it with pawn levers (...c5, ...d5, ...e5 or ...f5) and pieces aimed at it.',
+        'Let them have the centre, then attack it with pawn levers (the c- or f-pawn, or a centre pawn of your own) and pieces aimed at it.',
     },
     fr: {
       name: 'Grand centre de pions',
       owner:
         'Deux pions centraux te donnent de l’espace : soutiens-les avec tes pièces et n’en pousse un que s’il gagne quelque chose. Un centre trop avancé devient une cible.',
       other:
-        'Laisse-lui le centre, puis attaque-le avec des leviers de pions (...c5, ...d5, ...e5 ou ...f5) et des pièces qui le visent.',
+        'Laisse-lui le centre, puis attaque-le avec des leviers de pions (le pion c ou f, ou un pion central à toi) et des pièces qui le visent.',
     },
   },
 };
