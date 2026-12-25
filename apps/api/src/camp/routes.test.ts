@@ -283,6 +283,18 @@ describe('a move the camp never marks down', () => {
   });
 });
 
+it('fails the turn when the engine finds no move, so the player can retry', async () => {
+  const engine = { ...fakeEngine({}), play: async () => null };
+  const app = await setup(engine);
+  const res = await app.inject({
+    method: 'POST',
+    url: '/camp/turn',
+    headers: auth,
+    payload: { color: 'white', moves: ['e2e4'], elo: 1200, language: 'en' },
+  });
+  expect(res.statusCode).toBe(500);
+});
+
 describe('camp cards', () => {
   it('keeps one card for a position reached by two move orders', async () => {
     const cards = memoryCards();

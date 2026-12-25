@@ -143,11 +143,10 @@ export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promis
       replies(deps, fen, moves, request.elo),
     ]);
     result.branches = branches;
-    if (move) {
-      result.reply = describeReply(lang, fen, move.uci, moves, opening);
-      chess.move({ from: move.uci.slice(0, 2), to: move.uci.slice(2, 4), promotion: move.uci[4] });
-      moves.push(move.uci);
-    }
+    if (!move) throw new Error('the engine found no move');
+    result.reply = describeReply(lang, fen, move.uci, moves, opening);
+    chess.move({ from: move.uci.slice(0, 2), to: move.uci.slice(2, 4), promotion: move.uci[4] });
+    moves.push(move.uci);
   } else if (moves.length && !result.judged) {
     // A branch picked from the tree: the opponent's move is already on the board.
     const before = moves.length === 1 ? START : game.moves.at(-2)!.fenAfter;
