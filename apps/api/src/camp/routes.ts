@@ -61,10 +61,12 @@ export const campRoutes: FastifyPluginAsync<CampRoutesDeps> = async (app, deps) 
     if ((chess.turn() === 'w') !== (body.data.color === 'white') || chess.isGameOver()) {
       return reply.code(400).send({ error: 'not the player to move' });
     }
+    const { missed = false, ...card } = body.data;
     const id = await cards.save(
       playerId,
-      { ...body.data, fen: chess.fen() },
+      { ...card, fen: chess.fen() },
       new Date(now().getTime() + DAY_MS),
+      missed,
     );
     return reply.code(201).send({ id });
   });

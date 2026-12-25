@@ -19,10 +19,10 @@ export interface CampCardRow extends CampCardInput {
 
 export interface CampRepo {
   /**
-   * Saves the position once per player, colour and position, bringing an existing card's due date
-   * forward; returns the card's id.
+   * Saves the position once per player, colour and position and returns the card's id. A card
+   * already there is left alone unless the position was `missed`, which brings its due date forward.
    */
-  save(playerId: string, input: CampCardInput, dueAt: Date): Promise<string>;
+  save(playerId: string, input: CampCardInput, dueAt: Date, missed: boolean): Promise<string>;
   get(playerId: string, id: string): Promise<CampCardRow | null>;
   /** Stores the card after a review; `fixed` counts the answers that made sense. */
   /** Grades the card only if it is due at `at`; false when it was not (already graded). */
@@ -38,7 +38,7 @@ export interface CampRepo {
 
 export function campRepo(db: Db): CampRepo {
   return {
-    async save(playerId, input, dueAt) {
+    async save(playerId, input, dueAt, missed) {
       return db.transaction(async (tx) => {
         const [same] = await tx
           .select({ id: campCards.id })
@@ -53,6 +53,7 @@ export function campRepo(db: Db): CampRepo {
           .orderBy(campCards.createdAt)
           .limit(1)
           .for('update');
+        if (same && !missed) return same.id;
         if (same) {
           // Missed again: the card comes back no later than a new one would.
           await tx

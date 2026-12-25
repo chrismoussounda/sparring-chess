@@ -25,8 +25,8 @@ describe.skipIf(!testDatabaseUrl)('campRepo', () => {
         opening: null,
         elo: 1200,
       };
-      const id = await repo.save(playerId, input, now);
-      expect(await repo.save(playerId, input, tomorrow)).toBe(id);
+      const id = await repo.save(playerId, input, now, true);
+      expect(await repo.save(playerId, input, tomorrow, true)).toBe(id);
       expect((await repo.get(playerId, id))?.nextDueAt).toEqual(now);
 
       const review = reviewRepo(db);
@@ -48,7 +48,9 @@ describe.skipIf(!testDatabaseUrl)('campRepo', () => {
 
       const later = new Date('2027-01-20T12:00:00Z');
       await repo.graded(playerId, id, {}, later, true, tomorrow);
-      await repo.save(playerId, input, tomorrow);
+      expect(await repo.save(playerId, input, tomorrow, false)).toBe(id);
+      expect((await repo.get(playerId, id))?.nextDueAt).toEqual(later);
+      await repo.save(playerId, input, tomorrow, true);
       expect((await repo.get(playerId, id))?.nextDueAt).toEqual(tomorrow);
     }));
 });

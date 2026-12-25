@@ -24,11 +24,14 @@ function memoryCards(): CampRepo & { rows: Map<string, CampCardRow & { playerId:
   const rows = new Map<string, CampCardRow & { playerId: string }>();
   return {
     rows,
-    save: async (playerId, input, dueAt) => {
+    save: async (playerId, input, dueAt, missed) => {
       const same = [...rows.values()].find(
         (r) => r.playerId === playerId && r.color === input.color && r.fen === input.fen,
       );
-      if (same) return same.id;
+      if (same) {
+        if (missed && same.nextDueAt && same.nextDueAt > dueAt) same.nextDueAt = dueAt;
+        return same.id;
+      }
       const id = `00000000-0000-4000-8000-00000000000${rows.size + 1}`;
       rows.set(id, { ...input, id, playerId, card: null, nextDueAt: dueAt, timesSeen: 0 });
       return id;
@@ -247,6 +250,25 @@ describe('POST /camp/turn', () => {
 });
 
 describe('camp cards', () => {
+  it('brings a learned card back only for a missed position', async () => {
+    const cards = memoryCards();
+    const app = await setup(fakeEngine({}), null, cards);
+    const save = (missed: boolean) =>
+      app.inject({
+        method: 'POST',
+        url: '/camp/cards',
+        headers: auth,
+        payload: { color: 'white', moves: ['e2e4', 'c7c5'], elo: 1200, missed },
+      });
+    const { id } = (await save(false)).json();
+    const later = new Date('2027-01-20T12:00:00Z');
+    cards.rows.set(id, { ...cards.rows.get(id)!, nextDueAt: later });
+    await save(false);
+    expect(cards.rows.get(id)?.nextDueAt).toEqual(later);
+    await save(true);
+    expect(cards.rows.get(id)?.nextDueAt).toEqual(new Date('2026-12-24T12:00:00Z'));
+  });
+
   it('saves a position to review once, then grades it once when due', async () => {
     const cards = memoryCards();
     const app = await setup(fakeEngine({}), null, cards);

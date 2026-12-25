@@ -51,10 +51,12 @@ export const campCardRequestSchema = z.object({
   moves: z.array(uci).min(1).max(300),
   opening: campTurnRequestSchema.shape.opening,
   elo: campTurnRequestSchema.shape.elo,
+  /** The player went wrong here: a card already saved comes back early. */
+  missed: z.boolean().optional(),
 });
 export type CampCardRequest = z.infer<typeof campCardRequestSchema>;
 
-export interface CampCardView extends CampCardRequest {
+export interface CampCardView extends Omit<CampCardRequest, 'missed'> {
   id: string;
 }
 

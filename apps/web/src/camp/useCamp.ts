@@ -39,8 +39,8 @@ export function useCamp(setup: CampSetup, review: CampReview | null = null) {
   const [studied, setStudied] = useState<ReadonlySet<string>>(new Set());
   const keep = save.mutate;
   const remember = useCallback(
-    (moves: string[]) => {
-      if (moves.length > 0) keep({ color, opening, elo, moves });
+    (moves: string[], missed: boolean) => {
+      if (moves.length > 0) keep({ color, opening, elo, moves, missed });
     },
     [keep, color, opening, elo],
   );
@@ -62,7 +62,7 @@ export function useCamp(setup: CampSetup, review: CampReview | null = null) {
               answer.current = turn.judged.verdict;
               gradeFirst(turn.judged.verdict);
             } else if (turn.judged.verdict === 'inaccurate' || turn.judged.verdict === 'mistake') {
-              remember(moves.slice(0, -1));
+              remember(moves.slice(0, -1), true);
             }
           },
         },
@@ -96,7 +96,7 @@ export function useCamp(setup: CampSetup, review: CampReview | null = null) {
       if (!current) return;
       const moves = branchMoves(current, uci);
       setStudied((seen) => new Set(seen).add(moves.join(' ')));
-      remember(moves);
+      remember(moves, false);
       send(moves);
     },
     /** The replies at this position already studied in this camp. */
