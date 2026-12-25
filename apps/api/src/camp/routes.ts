@@ -1,14 +1,17 @@
-import type { CampRepo, PlayerRepo } from '@sparring/db';
+import type { CampRepo, PlayerRepo, SavedCampRepo } from '@sparring/db';
 import {
   CAMP_GRADES,
   campCardRequestSchema,
+  campPlan,
   campGradeSchema,
   campTurnRequestSchema,
   positionKey,
   replay,
   reviewCard,
+  savedCampSchema,
   type CampCardView,
   type CampGradeView,
+  type SavedCampView,
   type SrsCard,
 } from '@sparring/shared';
 import type { FastifyPluginAsync } from 'fastify';
@@ -20,6 +23,7 @@ import { campTurn, IllegalCampMoves, type CampDeps } from './turn.js';
 export interface CampRoutesDeps extends CampDeps {
   players: PlayerRepo;
   cards?: CampRepo | null;
+  saved?: SavedCampRepo | null;
   now?: () => Date;
 }
 
@@ -43,6 +47,48 @@ export const campRoutes: FastifyPluginAsync<CampRoutesDeps> = async (app, deps) 
       throw error;
     }
   });
+
+  const { saved } = deps;
+  if (saved) {
+    app.get('/camp/saved', async (request, reply) => {
+      const playerId = await editorOf(deps.players, request);
+      if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
+      const camps = await saved.list(playerId);
+      return camps.map(
+        ({ plan: _plan, updatedAt, ...camp }) =>
+          ({ ...camp, updatedAt: updatedAt.toISOString() }) as SavedCampView,
+      );
+    });
+
+    app.put('/camp/saved', { bodyLimit: 16384 }, async (request, reply) => {
+      const body = savedCampSchema.safeParse(request.body);
+      if (!body.success) return reply.code(400).send({ error: 'invalid camp' });
+      const playerId = await editorOf(deps.players, request);
+      if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
+      let chess;
+      try {
+        chess = replay(START, body.data.moves).chess;
+      } catch {
+        return reply.code(400).send({ error: 'illegal move' });
+      }
+      // A camp is resumed on the player's move; a finished one is not kept.
+      if ((chess.turn() === 'w') !== (body.data.color === 'white') || chess.isGameOver()) {
+        return reply.code(400).send({ error: 'not the player to move' });
+      }
+      const id = await saved.save(playerId, { ...body.data, plan: campPlan(body.data) }, now());
+      return { id };
+    });
+
+    app.delete('/camp/saved/:id', async (request, reply) => {
+      const id = z.uuid().safeParse((request.params as { id: string }).id);
+      const playerId = await editorOf(deps.players, request);
+      if (!playerId) return reply.code(401).send({ error: 'this device has no player' });
+      if (!id.success || !(await saved.remove(playerId, id.data))) {
+        return reply.code(404).send({ error: 'unknown camp' });
+      }
+      return reply.code(204).send();
+    });
+  }
 
   const { cards } = deps;
   if (!cards) return;

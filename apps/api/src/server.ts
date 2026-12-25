@@ -19,6 +19,7 @@ import {
   guideRepo,
   reviewRepo,
   campRepo,
+  savedCampRepo,
   adaptiveRepo,
   progressRepo,
   skillRepo,
@@ -197,6 +198,7 @@ const app = await buildApp(
       maia,
       players,
       cards: campRepo(db),
+      saved: savedCampRepo(db),
     },
     coach: pool && {
       service: coach,

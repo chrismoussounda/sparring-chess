@@ -1,7 +1,7 @@
 import { campTurnSchema } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
-import type { CampCardRow, CampRepo } from '@sparring/db';
+import type { CampCardRow, CampRepo, SavedCampRepo, SavedCampRow } from '@sparring/db';
 import type { Maia3Policy } from '@sparring/engine';
 import type { PlayEngine } from '../play/engine.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
@@ -49,17 +49,43 @@ function memoryCards(): CampRepo & { rows: Map<string, CampCardRow & { playerId:
   };
 }
 
+function memorySaved(): SavedCampRepo & { rows: (SavedCampRow & { playerId: string })[] } {
+  const rows: (SavedCampRow & { playerId: string })[] = [];
+  return {
+    rows,
+    list: async (playerId) =>
+      rows.filter((r) => r.playerId === playerId).map(({ playerId: _owner, ...row }) => row),
+    save: async (playerId, input, at) => {
+      const same = rows.find((r) => r.playerId === playerId && r.plan === input.plan);
+      if (same) {
+        Object.assign(same, input, { updatedAt: at });
+        return same.id;
+      }
+      const id = `00000000-0000-4000-8000-00000000010${rows.length + 1}`;
+      rows.push({ ...input, id, playerId, updatedAt: at });
+      return id;
+    },
+    remove: async (playerId, id) => {
+      const i = rows.findIndex((r) => r.playerId === playerId && r.id === id);
+      if (i < 0) return false;
+      rows.splice(i, 1);
+      return true;
+    },
+  };
+}
+
 async function setup(
   engine: PlayEngine,
   explorer: Parameters<typeof campRoutes>[1]['explorer'] = null,
   cards: CampRepo | null = null,
   maia: Parameters<typeof campRoutes>[1]['maia'] = null,
+  saved: SavedCampRepo | null = null,
 ) {
   const players = memoryPlayerRepo();
   const bob = await players.createChesscom('bob');
   await players.addToken(bob.id, hashToken('bob-token'));
   const app = Fastify();
-  await app.register(campRoutes, { players, engine, explorer, maia, cards, now: () => NOW });
+  await app.register(campRoutes, { players, engine, explorer, maia, cards, saved, now: () => NOW });
   return app;
 }
 
@@ -293,6 +319,54 @@ it('fails the turn when the engine finds no move, so the player can retry', asyn
     payload: { color: 'white', moves: ['e2e4'], elo: 1200, language: 'en' },
   });
   expect(res.statusCode).toBe(500);
+});
+
+describe('camps in progress', () => {
+  const camp = {
+    color: 'white',
+    opening: 'italian',
+    elo: 1200,
+    personality: 'human',
+    moves: ['e2e4', 'e7e5'],
+    judged: [{ verdict: 'logical', principles: ['centre-pawn'] }],
+  };
+
+  it('keeps one camp per set of settings, lists it and drops it', async () => {
+    const saved = memorySaved();
+    const app = await setup(fakeEngine({}), null, null, null, saved);
+    const put = (payload: object) =>
+      app.inject({ method: 'PUT', url: '/camp/saved', headers: auth, payload });
+    const first = await put(camp);
+    expect(first.statusCode).toBe(200);
+    const { id } = first.json();
+    const longer = { ...camp, moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6'] };
+    expect((await put(longer)).json().id).toBe(id);
+    expect((await put({ ...camp, elo: 1600 })).json().id).not.toBe(id);
+
+    const list = await app.inject({ method: 'GET', url: '/camp/saved', headers: auth });
+    expect(list.json()).toEqual([
+      { ...longer, id, updatedAt: NOW.toISOString() },
+      expect.objectContaining({ elo: 1600 }),
+    ]);
+
+    const gone = await app.inject({ method: 'DELETE', url: `/camp/saved/${id}`, headers: auth });
+    expect(gone.statusCode).toBe(204);
+    expect(saved.rows.map((r) => r.elo)).toEqual([1600]);
+    const again = await app.inject({ method: 'DELETE', url: `/camp/saved/${id}`, headers: auth });
+    expect(again.statusCode).toBe(404);
+  });
+
+  it('refuses a line that is not the player’s to move, an illegal one and a stranger', async () => {
+    const app = await setup(fakeEngine({}), null, null, null, memorySaved());
+    const put = (payload: object, headers: Record<string, string> = auth) =>
+      app.inject({ method: 'PUT', url: '/camp/saved', headers, payload });
+    expect((await put({ ...camp, moves: ['e2e4'] })).statusCode).toBe(400);
+    expect((await put({ ...camp, moves: ['e2e5', 'e7e5'] })).statusCode).toBe(400);
+    expect((await put({ ...camp, personality: 'coach' })).statusCode).toBe(400);
+    expect((await put(camp, {})).statusCode).toBe(401);
+    const list = await app.inject({ method: 'GET', url: '/camp/saved' });
+    expect(list.statusCode).toBe(401);
+  });
 });
 
 describe('camp cards', () => {
