@@ -1217,7 +1217,8 @@
         "limited": "Stockfish (bridé au niveau)"
       },
       "rating": "Niveau de l’adversaire",
-      "start": "Lancer le camp"
+      "start": "Lancer le camp",
+      "resume": "Reprendre ce camp"
     },
     "verdict": {
       "logical": "Logique",
@@ -1233,6 +1234,21 @@
     "failed": "Le coach n’a pas pu répondre.",
     "over": "La partie est finie.",
     "studied": "Déjà étudiée",
+    "saved": {
+      "title": "Camps en cours",
+      "resume": "Reprendre",
+      "drop": "Supprimer",
+      "dropLabel": "Supprimer le camp : {{name}}",
+      "moves_one": "{{count}} coup joué",
+      "moves_other": "{{count}} coups joués",
+      "lastPlayed": "joué le {{date}}",
+      "opponents": {
+        "human": "Maia",
+        "limited": "Stockfish"
+      },
+      "loading": "Ouverture de ton camp…",
+      "failed": "Ton camp n’a pas pu être ouvert."
+    },
     "review": {
       "loading": "Chargement de la position à revoir…",
       "missing": "Impossible de charger cette position.",

@@ -60,6 +60,35 @@ export interface CampCardView extends Omit<CampCardRequest, 'missed'> {
   id: string;
 }
 
+/** A camp in progress, as the player left it. */
+export const savedCampSchema = z.object({
+  color: z.enum(['white', 'black']),
+  opening: campTurnRequestSchema.shape.opening,
+  elo: campTurnRequestSchema.shape.elo,
+  personality: z.enum(['human', 'limited']),
+  /** From the start to the position the player is to move in. */
+  moves: z.array(uci).min(1).max(300),
+  /** The verdict and principles of each of the player's moves on that line. */
+  judged: z
+    .array(
+      z.object({
+        verdict: z.enum(CAMP_VERDICTS),
+        principles: z.array(z.enum(CAMP_PRINCIPLES)),
+      }),
+    )
+    .max(150),
+});
+export type SavedCamp = z.infer<typeof savedCampSchema>;
+
+export interface SavedCampView extends SavedCamp {
+  id: string;
+  updatedAt: string;
+}
+
+/** The settings that tell one camp from another: playing them again resumes the same camp. */
+export const campPlan = (camp: Pick<SavedCamp, 'color' | 'opening' | 'elo' | 'personality'>) =>
+  `${camp.color}|${camp.opening ?? ''}|${camp.elo}|${camp.personality}`;
+
 export const campGradeSchema = z.object({ verdict: z.enum(CAMP_VERDICTS) });
 
 export interface CampGradeView {

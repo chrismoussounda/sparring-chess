@@ -5,6 +5,8 @@ import type {
   CampTurn,
   CampTurnRequest,
   CampVerdict,
+  SavedCamp,
+  SavedCampView,
 } from '@sparring/shared';
 import { apiFetch } from '../players/api.js';
 
@@ -22,4 +24,10 @@ export const campApi = {
       `/camp/cards/${encodeURIComponent(id)}/grade`,
       post({ verdict }),
     ))!,
+  saved: async () => (await apiFetch<SavedCampView[]>('/camp/saved'))!,
+  save: async (camp: SavedCamp) =>
+    (await apiFetch<{ id: string }>('/camp/saved', { method: 'PUT', body: JSON.stringify(camp) }))!,
+  drop: async (id: string) => {
+    await apiFetch(`/camp/saved/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
 };

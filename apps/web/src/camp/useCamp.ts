@@ -1,16 +1,31 @@
-import { pickLanguage, type CampVerdict, type Personality, type Side } from '@sparring/shared';
+import {
+  pickLanguage,
+  type CampVerdict,
+  type Personality,
+  type SavedCampView,
+  type Side,
+} from '@sparring/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../players/api.js';
 import { campApi } from './api.js';
-import { answersCard, branchMoves, campSummary, movesAfter, retry, type CampStep } from './game.js';
+import {
+  answersCard,
+  branchMoves,
+  campSummary,
+  judgedOf,
+  movesAfter,
+  retry,
+  type CampStep,
+} from './game.js';
+import { SAVED_CAMPS_KEY } from './useSavedCamps.js';
 
 export interface CampSetup {
   color: Side;
   opening: string | null;
   elo: number;
-  personality: Personality;
+  personality: Extract<Personality, 'human' | 'limited'>;
 }
 
 /** A camp card under review: the camp starts from its position and grades the first answer. */
@@ -19,14 +34,30 @@ export interface CampReview {
   moves: string[];
 }
 
-export function useCamp(setup: CampSetup, review: CampReview | null = null) {
+/**
+ * `saved` is the camp of these settings as the player left it: the camp starts from its line.
+ * A review is a single position, not a camp, and is never saved.
+ */
+export function useCamp(
+  setup: CampSetup,
+  review: CampReview | null = null,
+  saved: SavedCampView | null = null,
+) {
   const { i18n } = useTranslation();
   const language = pickLanguage([i18n.language]);
   const [steps, setSteps] = useState<CampStep[]>([]);
+  const [resumed] = useState(saved);
+  const campId = useRef(saved?.id ?? null);
+  /** The line last sent to be saved, so a turn that changes nothing is not sent again. */
+  const stored = useRef(saved?.moves.join(' ') ?? null);
   const [sent, setSent] = useState<string[] | null>(null);
   const { mutate, isPending, error, reset } = useMutation({ mutationFn: campApi.turn });
   const { color, opening, elo, personality } = setup;
   const queryClient = useQueryClient();
+  const refreshSaved = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: SAVED_CAMPS_KEY }),
+    [queryClient],
+  );
   const refreshReview = useCallback(
     () => void queryClient.invalidateQueries({ queryKey: ['review'] }),
     [queryClient],
@@ -75,11 +106,36 @@ export function useCamp(setup: CampSetup, review: CampReview | null = null) {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    send(review?.moves ?? []);
-  }, [send, review]);
+    send(review?.moves ?? resumed?.moves ?? []);
+  }, [send, review, resumed]);
 
   const current = steps.at(-1) ?? null;
-  const summary = useMemo(() => campSummary(steps), [steps]);
+  const judged = useMemo(() => [...(resumed?.judged ?? []), ...judgedOf(steps)], [resumed, steps]);
+  const summary = useMemo(() => campSummary(judged), [judged]);
+
+  const { mutate: store } = useMutation({
+    mutationFn: campApi.save,
+    onSuccess: ({ id }) => {
+      campId.current = id;
+      refreshSaved();
+    },
+  });
+  const { mutate: drop } = useMutation({ mutationFn: campApi.drop, onSettled: refreshSaved });
+  useEffect(() => {
+    if (review || !current) return;
+    // A finished game is not kept, nor a camp taken back to before its first move. Forgetting the
+    // stored line lets a takeback from either save the camp again.
+    if (current.turn.over || judged.length === 0) {
+      if (campId.current) drop(campId.current);
+      campId.current = null;
+      stored.current = null;
+      return;
+    }
+    const line = current.moves.join(' ');
+    if (line === stored.current) return;
+    stored.current = line;
+    store({ color, opening, elo, personality, moves: current.moves, judged });
+  }, [review, current, judged, color, opening, elo, personality, store, drop]);
   return {
     current,
     summary,

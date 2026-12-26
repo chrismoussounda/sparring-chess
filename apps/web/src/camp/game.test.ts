@@ -5,6 +5,7 @@ import {
   branchMoves,
   openingPreview,
   campSummary,
+  judgedOf,
   movesAfter,
   retry,
   type CampStep,
@@ -64,16 +65,19 @@ describe('camp game', () => {
       judged: { uci: 'a', san: 'a', verdict, principles, drop: 0, best: null, text: '' },
     });
     const summary = campSummary([
-      { moves: [], turn: turn(null) },
-      { moves: [], turn: judged('logical', ['develops', 'contests-centre']) },
-      { moves: [], turn: judged('loose', ['develops', 'early-queen']) },
-      { moves: [], turn: judged('mistake', []) },
+      { verdict: 'logical', principles: ['develops'] },
+      ...judgedOf([
+        { moves: [], turn: turn(null) },
+        { moves: [], turn: judged('logical', ['develops', 'contests-centre']) },
+        { moves: [], turn: judged('loose', ['develops', 'early-queen']) },
+        { moves: [], turn: judged('mistake', []) },
+      ]),
     ]);
     expect(summary).toEqual({
-      moves: 3,
-      verdicts: { logical: 1, loose: 1, inaccurate: 0, mistake: 1 },
+      moves: 4,
+      verdicts: { logical: 2, loose: 1, inaccurate: 0, mistake: 1 },
       followed: [
-        { principle: 'develops', count: 2 },
+        { principle: 'develops', count: 3 },
         { principle: 'contests-centre', count: 1 },
       ],
       broken: [{ principle: 'early-queen', count: 1 }],

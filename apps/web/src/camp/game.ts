@@ -7,6 +7,7 @@ import {
   type CampPrinciple,
   type CampTurn,
   type CampVerdict,
+  type SavedCamp,
 } from '@sparring/shared';
 
 /** A position of the camp: the moves that led to it and what the coach said there. */
@@ -44,19 +45,27 @@ export interface CampSummary {
   broken: PrincipleCount[];
 }
 
-/** What the player's judged moves on the board did, the most frequent first. */
-export function campSummary(steps: readonly CampStep[]): CampSummary {
+/** A judged move as a saved camp keeps it. */
+export type CampJudged = SavedCamp['judged'][number];
+
+/** The player's judged moves on the board, in the order played. */
+export const judgedOf = (steps: readonly CampStep[]): CampJudged[] =>
+  steps.flatMap(({ turn }) =>
+    turn.judged ? [{ verdict: turn.judged.verdict, principles: turn.judged.principles }] : [],
+  );
+
+/** What the player's judged moves did, the most frequent first. */
+export function campSummary(judged: readonly CampJudged[]): CampSummary {
   const verdicts = Object.fromEntries(CAMP_VERDICTS.map((v) => [v, 0])) as Record<
     CampVerdict,
     number
   >;
   const counts = new Map<CampPrinciple, number>();
   let moves = 0;
-  for (const { turn } of steps) {
-    if (!turn.judged) continue;
+  for (const { verdict, principles } of judged) {
     moves += 1;
-    verdicts[turn.judged.verdict] += 1;
-    for (const p of turn.judged.principles) counts.set(p, (counts.get(p) ?? 0) + 1);
+    verdicts[verdict] += 1;
+    for (const p of principles) counts.set(p, (counts.get(p) ?? 0) + 1);
   }
   const sorted = [...counts]
     .map(([principle, count]) => ({ principle, count }))
