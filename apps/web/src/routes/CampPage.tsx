@@ -66,7 +66,7 @@ function CampSetupPage() {
       <h1 className="sr-only">{t('camp.title')}</h1>
       <CampSetupForm
         onStart={start}
-        inProgress={new Set(list.map(campPlan))}
+        saved={new Map(list.map((camp) => [campPlan(camp), camp]))}
         before={
           list.length > 0 && (
             <CampList
@@ -249,6 +249,7 @@ function Camp({
         onBack={camp.back}
         onBranch={camp.branch}
         onRetry={camp.resend}
+        onRestart={review ? undefined : camp.restart}
         studied={camp.studied}
         reviewing={review !== null}
         nextReview={camp.nextReview}

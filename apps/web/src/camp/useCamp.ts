@@ -14,7 +14,7 @@ import {
   answersCard,
   branchMoves,
   campSummary,
-  judgedOf,
+  judgedSoFar,
   movesAfter,
   retry,
   type CampStep,
@@ -46,7 +46,7 @@ export function useCamp(
   const { i18n } = useTranslation();
   const language = pickLanguage([i18n.language]);
   const [steps, setSteps] = useState<CampStep[]>([]);
-  const [resumed] = useState(saved);
+  const [resumed, setResumed] = useState(saved);
   const campId = useRef(saved?.id ?? null);
   /** The line last sent to be saved, so a turn that changes nothing is not sent again. */
   const stored = useRef(saved?.moves.join(' ') ?? null);
@@ -88,7 +88,8 @@ export function useCamp(
           onSuccess: (turn) => {
             setSteps((current) => [...current, { moves: movesAfter(turn, moves), turn }]);
             setSent(null);
-            if (!turn.judged) return;
+            // Reopened on its last move, a finished camp has it judged again: that is not a new answer.
+            if (!turn.judged || moves.join(' ') === resumed?.moves.join(' ')) return;
             if (review && answersCard(review.moves, moves) && answer.current === null) {
               answer.current = turn.judged.verdict;
               gradeFirst(turn.judged.verdict);
@@ -99,7 +100,7 @@ export function useCamp(
         },
       );
     },
-    [mutate, color, opening, elo, personality, language, review, gradeFirst, remember],
+    [mutate, color, opening, elo, personality, language, review, resumed, gradeFirst, remember],
   );
 
   const started = useRef(false);
@@ -110,7 +111,7 @@ export function useCamp(
   }, [send, review, resumed]);
 
   const current = steps.at(-1) ?? null;
-  const judged = useMemo(() => [...(resumed?.judged ?? []), ...judgedOf(steps)], [resumed, steps]);
+  const judged = useMemo(() => judgedSoFar(resumed, steps), [resumed, steps]);
   const summary = useMemo(() => campSummary(judged), [judged]);
 
   const { mutate: store } = useMutation({
@@ -123,9 +124,9 @@ export function useCamp(
   const { mutate: drop } = useMutation({ mutationFn: campApi.drop, onSettled: refreshSaved });
   useEffect(() => {
     if (review || !current) return;
-    // A finished game is not kept, nor a camp taken back to before its first move. Forgetting the
-    // stored line lets a takeback from either save the camp again.
-    if (current.turn.over || judged.length === 0) {
+    // A camp taken back to before its first move is not kept. Forgetting the stored line lets the
+    // same first move save it again.
+    if (judged.length === 0) {
       if (campId.current) drop(campId.current);
       campId.current = null;
       stored.current = null;
@@ -175,5 +176,15 @@ export function useCamp(
       setSteps(retry);
     },
     resend: () => sent && send(sent),
+    /** The same settings from the first move; the finished camp is dropped. */
+    restart: () => {
+      if (campId.current) drop(campId.current);
+      campId.current = null;
+      stored.current = null;
+      setResumed(null);
+      setSteps([]);
+      setStudied(new Set());
+      send([]);
+    },
   };
 }

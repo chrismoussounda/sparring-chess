@@ -321,7 +321,7 @@ it('fails the turn when the engine finds no move, so the player can retry', asyn
   expect(res.statusCode).toBe(500);
 });
 
-describe('camps in progress', () => {
+describe('saved camps', () => {
   const camp = {
     color: 'white',
     opening: 'italian',
@@ -345,7 +345,7 @@ describe('camps in progress', () => {
 
     const list = await app.inject({ method: 'GET', url: '/camp/saved', headers: auth });
     expect(list.json()).toEqual([
-      { ...longer, id, updatedAt: NOW.toISOString() },
+      { ...longer, id, over: false, updatedAt: NOW.toISOString() },
       expect.objectContaining({ elo: 1600 }),
     ]);
 
@@ -354,6 +354,25 @@ describe('camps in progress', () => {
     expect(saved.rows.map((r) => r.elo)).toEqual([1600]);
     const again = await app.inject({ method: 'DELETE', url: `/camp/saved/${id}`, headers: auth });
     expect(again.statusCode).toBe(404);
+  });
+
+  it('keeps a finished camp, whoever ended the game', async () => {
+    const app = await setup(fakeEngine({}), null, null, null, memorySaved());
+    const won = ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7'];
+    const lost = ['f2f3', 'e7e5', 'g2g4', 'd8h4'];
+    for (const [elo, moves] of [
+      [1200, won],
+      [1600, lost],
+    ] as const) {
+      const payload = { ...camp, elo, moves };
+      const res = await app.inject({ method: 'PUT', url: '/camp/saved', headers: auth, payload });
+      expect(res.statusCode).toBe(200);
+    }
+    const list = await app.inject({ method: 'GET', url: '/camp/saved', headers: auth });
+    expect(list.json()).toEqual([
+      expect.objectContaining({ moves: won, over: true }),
+      expect.objectContaining({ moves: lost, over: true }),
+    ]);
   });
 
   it('refuses a line that is not the player’s to move, an illegal one and a stranger', async () => {

@@ -1217,7 +1217,8 @@
       },
       "rating": "Opponent's level",
       "start": "Start the camp",
-      "resume": "Resume this camp"
+      "resume": "Resume this camp",
+      "view": "See this camp"
     },
     "verdict": {
       "logical": "Makes sense",
@@ -1232,10 +1233,13 @@
     "thinking": "The coach is looking at your move…",
     "failed": "The coach could not answer.",
     "over": "The game is over.",
+    "restart": "Start over",
     "studied": "Already studied",
     "saved": {
-      "title": "Camps in progress",
+      "title": "Your camps",
       "resume": "Resume",
+      "view": "See it",
+      "over": "finished",
       "drop": "Delete",
       "dropLabel": "Delete the camp: {{name}}",
       "moves_one": "{{count}} move played",

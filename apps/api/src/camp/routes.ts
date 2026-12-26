@@ -56,7 +56,11 @@ export const campRoutes: FastifyPluginAsync<CampRoutesDeps> = async (app, deps) 
       const camps = await saved.list(playerId);
       return camps.map(
         ({ plan: _plan, updatedAt, ...camp }) =>
-          ({ ...camp, updatedAt: updatedAt.toISOString() }) as SavedCampView,
+          ({
+            ...camp,
+            over: replay(START, camp.moves).chess.isGameOver(),
+            updatedAt: updatedAt.toISOString(),
+          }) as SavedCampView,
       );
     });
 
@@ -71,8 +75,7 @@ export const campRoutes: FastifyPluginAsync<CampRoutesDeps> = async (app, deps) 
       } catch {
         return reply.code(400).send({ error: 'illegal move' });
       }
-      // A camp is resumed on the player's move; a finished one is not kept.
-      if ((chess.turn() === 'w') !== (body.data.color === 'white') || chess.isGameOver()) {
+      if ((chess.turn() === 'w') !== (body.data.color === 'white') && !chess.isGameOver()) {
         return reply.code(400).send({ error: 'not the player to move' });
       }
       const id = await saved.save(playerId, { ...body.data, plan: campPlan(body.data) }, now());

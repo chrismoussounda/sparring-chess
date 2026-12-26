@@ -26,7 +26,7 @@ export const campCards = pgTable(
   ],
 );
 
-/** A camp in progress: the line reached and what was judged on the way there. */
+/** A camp, in progress or finished: the line reached and what was judged on the way there. */
 export const camps = pgTable(
   'camps',
   {
@@ -40,7 +40,7 @@ export const camps = pgTable(
     opening: text(),
     elo: integer().notNull(),
     personality: text({ enum: ['human', 'limited'] }).notNull(),
-    /** UCI moves from the start to the position the player is to move in. */
+    /** UCI moves from the start to the position the player is to move in, or to the game's end. */
     moves: jsonb().$type<string[]>().notNull(),
     /** The verdict and principles of each of the player's moves on that line. */
     judged: jsonb().$type<{ verdict: string; principles: string[] }[]>().notNull(),

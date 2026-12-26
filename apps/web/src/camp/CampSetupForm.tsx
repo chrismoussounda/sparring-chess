@@ -1,4 +1,4 @@
-import { campPlan, OPENINGS, sideOf, type Side } from '@sparring/shared';
+import { campPlan, OPENINGS, sideOf, type SavedCampView } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { Select } from '../components/controls/Select.js';
 import { card, primaryButton } from '../components/ui.js';
 import { openingPreview } from './game.js';
 import { CAMP_RATINGS } from './search.js';
+import { loadSetup, saveSetup } from './setup.js';
 import type { CampSetup } from './useCamp.js';
 
 const FREE = 'free';
@@ -25,25 +26,28 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * The camp's settings beside a board that shows where the chosen opening leads.
- * `inProgress` holds the plans of the camps already begun, which these settings resume.
+ * `saved` holds the camps already played by plan, which the same settings open again.
  */
 export function CampSetupForm({
   onStart,
-  inProgress,
+  saved,
   before,
 }: {
   onStart: (setup: CampSetup) => void;
-  inProgress: ReadonlySet<string>;
+  saved: ReadonlyMap<string, SavedCampView>;
   before?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [color, setColor] = useState<Side>('white');
-  const [opening, setOpening] = useState<string>(FREE);
-  const [personality, setPersonality] = useState<CampSetup['personality']>('human');
-  const [elo, setElo] = useState<number>(1200);
-  const preview = useMemo(() => openingPreview(opening === FREE ? null : opening), [opening]);
+  const [setup, setSetup] = useState(loadSetup);
+  const { color, opening, elo, personality } = setup;
+  const change = (changed: Partial<CampSetup>) => {
+    const next = { ...setup, ...changed };
+    setSetup(next);
+    saveSetup(next);
+  };
+  const preview = useMemo(() => openingPreview(opening), [opening]);
   const turn = sideOf(new Chess(preview.fen).turn());
-  const setup: CampSetup = { color, opening: opening === FREE ? null : opening, elo, personality };
+  const same = saved.get(campPlan(setup));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 md:flex-row md:gap-6">
@@ -65,7 +69,7 @@ export function CampSetupForm({
           <Field label={t('camp.setup.opening')}>
             <Select
               label={t('camp.setup.opening')}
-              value={opening}
+              value={opening ?? FREE}
               options={[
                 { value: FREE, label: t('camp.setup.free') },
                 ...OPENINGS.map((o) => ({
@@ -73,7 +77,7 @@ export function CampSetupForm({
                   label: `${o.eco} · ${t(`openings.${o.id}`)}`,
                 })),
               ]}
-              onChange={setOpening}
+              onChange={(value) => change({ opening: value === FREE ? null : value })}
             />
           </Field>
           <Field label={t('camp.setup.color')}>
@@ -84,7 +88,7 @@ export function CampSetupForm({
                 value,
                 label: t(`camp.setup.colors.${value}`),
               }))}
-              onChange={setColor}
+              onChange={(value) => change({ color: value })}
             />
           </Field>
           <Field label={t('camp.setup.opponent')}>
@@ -95,7 +99,7 @@ export function CampSetupForm({
                 value,
                 label: t(`camp.setup.opponents.${value}`),
               }))}
-              onChange={setPersonality}
+              onChange={(value) => change({ personality: value })}
             />
           </Field>
           <Field label={t('camp.setup.rating')}>
@@ -103,11 +107,11 @@ export function CampSetupForm({
               label={t('camp.setup.rating')}
               value={elo}
               options={CAMP_RATINGS.map((value) => ({ value, label: String(value) }))}
-              onChange={setElo}
+              onChange={(value) => change({ elo: value })}
             />
           </Field>
           <button type="button" className={primaryButton} onClick={() => onStart(setup)}>
-            {t(inProgress.has(campPlan(setup)) ? 'camp.setup.resume' : 'camp.setup.start')}
+            {t(!same ? 'camp.setup.start' : same.over ? 'camp.setup.view' : 'camp.setup.resume')}
           </button>
         </section>
       </div>
