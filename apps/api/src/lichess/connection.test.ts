@@ -116,6 +116,25 @@ describe('Lichess connection', () => {
     expect(await pending()).toBe(false);
   });
 
+  it('stays pending while the approved sign-in is finished with Lichess', async () => {
+    const answer = lichess();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { app } = await setup(
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        await held;
+        return answer(url, init);
+      }),
+    );
+    const view = async () => (await app.inject({ url: '/lichess/connection' })).json();
+    const state = (await start(app)).get('state');
+    const done = app.inject({ url: `/lichess/connection/callback?code=c1&state=${state}` });
+    expect(await view()).toEqual({ username: null, pending: true });
+    release();
+    await done;
+    expect(await view()).toEqual({ username: 'Bob', pending: false });
+  });
+
   it('answers without waiting for Lichess to revoke', async () => {
     const { app, connection } = await setup(vi.fn(() => new Promise<Response>(() => {})));
     await connection.save('lip_abc', 'Bob');

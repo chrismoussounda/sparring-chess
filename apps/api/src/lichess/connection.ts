@@ -107,6 +107,7 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
   const now = deps.now ?? Date.now;
   const redirectUri = `${deps.apiUrl}/lichess/connection/callback`;
   const pending = new Map<string, { verifier: string; expiresAt: number }>();
+  let finishing = 0;
   const dropExpired = () => {
     for (const [key, value] of pending) if (value.expiresAt <= now()) pending.delete(key);
   };
@@ -124,7 +125,7 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
     dropExpired();
     const view: LichessConnectionView = {
       username: connection.username(),
-      pending: pending.size > 0,
+      pending: pending.size + finishing > 0,
     };
     return view;
   });
@@ -157,6 +158,7 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
       return done(PAGES[lang].failed);
     }
     let issued: string | null = null;
+    finishing += 1;
     try {
       const response = await deps.fetch(`${origin}/api/token`, {
         method: 'POST',
@@ -194,6 +196,8 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
       if (issued && connection.token() !== issued) revoke(issued);
       request.log.warn({ err }, 'connecting Lichess failed');
       return done(PAGES[lang].failed);
+    } finally {
+      finishing -= 1;
     }
   });
 
