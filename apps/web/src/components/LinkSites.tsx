@@ -8,6 +8,7 @@ import { getDevice, setDevice } from '../players/device.js';
 import { Segmented } from './controls/Segmented.js';
 import { card, field, heading, primaryButton } from './ui.js';
 import { linkRefusal } from '../players/api.js';
+import { usernameOn } from '../players/imports.js';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -63,8 +64,9 @@ export function LinkSites({ player }: { player: PlayerView }) {
   const tried = link.variables?.source ?? source;
   const site = t(`sources.${tried}`);
   const other = t(`sources.${tried === 'chesscom' ? 'lichess' : 'chesscom'}`);
-  const message = link.data
-    ? t(link.data.merged ? 'link.merged' : 'link.done', { source: site })
+  const linked = link.data && usernameOn(player, tried);
+  const message = linked
+    ? t(link.data?.merged ? 'link.merged' : 'link.done', { source: site })
     : mergedVia && !link.error
       ? t('link.merged', { source: t(`sources.${mergedVia}`) })
       : refused?.error === 'taken'
