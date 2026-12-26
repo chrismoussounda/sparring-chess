@@ -1,4 +1,3 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import {
   openaiCompatibleModel,
   publicFetch,
@@ -9,36 +8,8 @@ import {
 import type { Account, AccountRepo } from '@sparring/db';
 import type { SavedCoachKey } from '@sparring/shared';
 import type { FastifyBaseLogger } from 'fastify';
+import { unseal } from '../sealed.js';
 import type { SessionAccount } from './sessions.js';
-
-const VERSION = 'v1';
-const b64 = (bytes: Buffer) => bytes.toString('base64url');
-
-/** AES-256-GCM, bound to the account: a sealed key copied onto another account does not open. */
-export function sealCoachKey(key: string, secret: Buffer, accountId: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', secret, iv);
-  cipher.setAAD(Buffer.from(accountId));
-  const sealed = Buffer.concat([cipher.update(key, 'utf8'), cipher.final()]);
-  return [VERSION, b64(iv), b64(cipher.getAuthTag()), b64(sealed)].join('.');
-}
-
-/** Null when the value was sealed with another secret, for another account, or changed. */
-export function openCoachKey(sealed: string, secret: Buffer, accountId: string): string | null {
-  const [version, iv, tag, data] = sealed.split('.');
-  if (version !== VERSION || !iv || !tag || !data) return null;
-  try {
-    const decipher = createDecipheriv('aes-256-gcm', secret, Buffer.from(iv, 'base64url'));
-    decipher.setAAD(Buffer.from(accountId));
-    decipher.setAuthTag(Buffer.from(tag, 'base64url'));
-    return Buffer.concat([
-      decipher.update(Buffer.from(data, 'base64url')),
-      decipher.final(),
-    ]).toString('utf8');
-  } catch {
-    return null;
-  }
-}
 
 export const coachKeyHint = (key: string) => key.slice(-4);
 
@@ -78,7 +49,7 @@ export function ownCoachModel(deps: Omit<OwnCoachDeps, 'coach'>): OwnCoachModel 
     );
     const saved = account && savedCoachKey(account);
     if (!account?.coachKey || !saved) return null;
-    const key = openCoachKey(account.coachKey, secret, accountId);
+    const key = unseal(account.coachKey, secret, accountId);
     if (!key) {
       deps.log.warn(
         { accountId },
