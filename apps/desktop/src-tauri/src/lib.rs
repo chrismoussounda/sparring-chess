@@ -70,6 +70,18 @@ fn open_logs(app: AppHandle) {
     }
 }
 
+fn open_link(app: &AppHandle, url: Url) {
+    let window = app.get_webview_window("main").expect("the main window");
+    if window
+        .url()
+        .is_ok_and(|current| current.origin() == url.origin())
+    {
+        let _ = window.navigate(url);
+    } else if matches!(url.scheme(), "http" | "https") {
+        let _ = app.opener().open_url(url.as_str(), None::<&str>);
+    }
+}
+
 fn layout(app: &AppHandle) -> std::result::Result<Layout, String> {
     if cfg!(debug_assertions) {
         return Ok(Layout::dev());
@@ -175,14 +187,15 @@ pub fn run() {
                 .find(|window| window.label == "main")
                 .expect("the main window in tauri.conf.json")
                 .clone();
-            let opener = app.handle().clone();
+            let handle = app.handle().clone();
             WebviewWindowBuilder::from_config(app.handle(), &config)?
                 // A link to another site (Lichess sign-in, GitHub) opens in the system browser,
                 // where the user is signed in, not in a bare window of the app.
+                // The app's own pages stay in it: the browser has neither its player nor its session.
                 .on_new_window(move |url, _| {
-                    if matches!(url.scheme(), "http" | "https") {
-                        let _ = opener.opener().open_url(url.as_str(), None::<&str>);
-                    }
+                    let app = handle.clone();
+                    // Off the event loop, which this handler blocks and the window calls need.
+                    std::thread::spawn(move || open_link(&app, url));
                     NewWindowResponse::Deny
                 })
                 .build()?;
