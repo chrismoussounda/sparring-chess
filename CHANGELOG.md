@@ -1,5 +1,67 @@
 # Changelog
 
+## [0.2.0](https://github.com/chrismoussounda/sparring-chess/compare/v0.1.0...v0.2.0) (2026-12-26)
+
+
+### Features
+
+* add a training camp to learn openings by position logic ([a465cf0](https://github.com/chrismoussounda/sparring-chess/commit/a465cf0a35db21be280fbc304a09149def49ac08))
+* **api:** ask Maia for the camp branches when there is no explorer ([21cc121](https://github.com/chrismoussounda/sparring-chess/commit/21cc1218abfad3a7fb8187a8987019ebcf254c75))
+* **api:** connect a Lichess account for the explorer ([8d345c5](https://github.com/chrismoussounda/sparring-chess/commit/8d345c5df2375ad8ecb898ec82e553ac059909bf))
+* **api:** play a camp turn: judge the move, answer it, brief the next one ([a462b44](https://github.com/chrismoussounda/sparring-chess/commit/a462b4449faf7ff1f9f60913794f44d7ae0b9f96))
+* **api:** save and grade camp positions to review ([0c69b53](https://github.com/chrismoussounda/sparring-chess/commit/0c69b53c7140f534de856b631b4f6ec66223c70d))
+* **api:** save, list and drop the camps in progress ([331c5fe](https://github.com/chrismoussounda/sparring-chess/commit/331c5fe0cbafbb40826a68d9eadcb1f2aee0ba90))
+* board controls, game review layout and Lichess account data ([ce21805](https://github.com/chrismoussounda/sparring-chess/commit/ce218058d0a5a8e0f58f04bf05849e1e6809e08e))
+* **camp:** keep the camps in progress and resume them ([870d532](https://github.com/chrismoussounda/sparring-chess/commit/870d532d9e8afc3ab85b9a831c155136f62851c9))
+* **db:** keep the camps in progress, one per set of settings ([e7cea0c](https://github.com/chrismoussounda/sparring-chess/commit/e7cea0cea9a1e49e1064c53687a912f4b449e1ca))
+* **db:** store camp positions to review ([ee3325a](https://github.com/chrismoussounda/sparring-chess/commit/ee3325aa2d2e10d5208a0d676d8e4367dd8092f4))
+* **desktop:** allow the Lichess explorer from the app ([5530a44](https://github.com/chrismoussounda/sparring-chess/commit/5530a4424a65fcd0df37406c5d6a988e6f2dd0f7))
+* **desktop:** keep the connected Lichess account in the app data ([585516b](https://github.com/chrismoussounda/sparring-chess/commit/585516b8dc4a1ecb6eee1fbaa6ad314a91e8206f))
+* **desktop:** open other sites in the system browser ([496c33d](https://github.com/chrismoussounda/sparring-chess/commit/496c33d204ce963d6f07b70503cc17a5a2ae888a))
+* **shared:** add structure plans and judge a camp move by its logic ([d815536](https://github.com/chrismoussounda/sparring-chess/commit/d815536bd61c8f7cddc225082810694b661d9388))
+* **shared:** describe a camp in progress and the settings that identify it ([562b170](https://github.com/chrismoussounda/sparring-chess/commit/562b17076084445f81cbc9b56d8a355b80b4c9ae))
+* **shared:** word the camp coach from position facts ([64236fb](https://github.com/chrismoussounda/sparring-chess/commit/64236fbc98dd63025908b0140d1d49b1fb41c126))
+* **tactics:** describe a position's structure and the principles a move follows ([3bd1ea2](https://github.com/chrismoussounda/sparring-chess/commit/3bd1ea2d2ca1b79a7371417363406b9972136a63))
+* **web:** add the training camp page ([0cdddfb](https://github.com/chrismoussounda/sparring-chess/commit/0cdddfb39c077688dcd1f64af865a3dac168da21))
+* **web:** connect Lichess from the account page on the desktop app ([d24d4cc](https://github.com/chrismoussounda/sparring-chess/commit/d24d4cc60b6f77f9841a193858f661026fa34d50))
+* **web:** forget the Lichess account when deleting your data ([8bb64e3](https://github.com/chrismoussounda/sparring-chess/commit/8bb64e3e446638e58822a165afb4dcc4dfb24ce8))
+* **web:** link the training camp from the home shortcuts ([230f430](https://github.com/chrismoussounda/sparring-chess/commit/230f430a05cecb36d140fdfc9d2e5eee0e64feb8))
+* **web:** list the camps in progress and resume them ([53a9215](https://github.com/chrismoussounda/sparring-chess/commit/53a9215819488d9dc5328fc17ad94432a44bd7cf))
+* **web:** offer to import the games of the explorer's Lichess account ([def46fa](https://github.com/chrismoussounda/sparring-chess/commit/def46fabe63013da7c6ab135bdc613a1ae60dd20))
+* **web:** review studied camp positions ([3f88d08](https://github.com/chrismoussounda/sparring-chess/commit/3f88d084b7c6b6ea9c5adb88ba0e90d97b4ecb16))
+* **web:** sum up the camp game by principle ([b97405b](https://github.com/chrismoussounda/sparring-chess/commit/b97405bf93ffd4018ec431768a4b74c1cc224d7f))
+* **web:** tidy the game review layout ([66c8b15](https://github.com/chrismoussounda/sparring-chess/commit/66c8b15cd7a9fd9207ada87855321f332061e31c))
+
+
+### Bug Fixes
+
+* **api:** fail the camp turn when the engine finds no move ([9b13110](https://github.com/chrismoussounda/sparring-chess/commit/9b1311091425782a0d8cb214305af740575fd567))
+* **api:** grade a camp card once even when two answers race ([625611e](https://github.com/chrismoussounda/sparring-chess/commit/625611eb065125df1b227d83c1d93cf4c93a0565))
+* **api:** keep one camp card per position, whatever the move order ([e81412f](https://github.com/chrismoussounda/sparring-chess/commit/e81412f1935a0ac176127529d7bd218bf2aa77e0))
+* **api:** never mark down the engine's own move or the opening being studied ([82bb32f](https://github.com/chrismoussounda/sparring-chess/commit/82bb32f59b98a13ce577b6b7fdba6057ec89ffce))
+* **api:** stop waiting for a slow explorer in the camp ([7596813](https://github.com/chrismoussounda/sparring-chess/commit/7596813629813eb896a650ed523643adb2401d99))
+* **camp:** leave a learned card's date alone when its branch is opened ([546d611](https://github.com/chrismoussounda/sparring-chess/commit/546d611acc247861444d41830085704452a0de7a))
+* **desktop:** give a slow computer time to start the app ([fe04d00](https://github.com/chrismoussounda/sparring-chess/commit/fe04d00915639801a6809e5b469c13f4235539a2))
+* **desktop:** keep the app's own links in the app ([be7bc84](https://github.com/chrismoussounda/sparring-chess/commit/be7bc84b50d3e0e5b81414d605166b3d113e3eca))
+* **engine:** search each lesson try from an empty hash ([05987ea](https://github.com/chrismoussounda/sparring-chess/commit/05987eaa70b2174b7e3fdd6a879e55a6324727b9))
+* **engine:** search each lesson try from an empty hash ([2df1ce9](https://github.com/chrismoussounda/sparring-chess/commit/2df1ce93fe76fcd42a478f84a3cadb2a2d6e9936))
+* **lichess:** follow a sign-in until it ends ([8878892](https://github.com/chrismoussounda/sparring-chess/commit/88788926d3c10dd6dc6ba1e041628fbd871c9b9d))
+* **lichess:** follow the explorer account through failures ([c1c6039](https://github.com/chrismoussounda/sparring-chess/commit/c1c6039b88464653b1ac5ba82fce8594e3decda6))
+* **shared:** word the plans of two-sided structures without squares ([f49d3a8](https://github.com/chrismoussounda/sparring-chess/commit/f49d3a885785f4a3570ff2c6bffc9d6bfea28f6c))
+* **tactics:** stop flagging sound opening moves as breaking a principle ([f52e1ee](https://github.com/chrismoussounda/sparring-chess/commit/f52e1eea367e4abedb56f92e4947213dc3681aa3))
+* **web:** accept only a card id in the camp review link ([4e3e5d1](https://github.com/chrismoussounda/sparring-chess/commit/4e3e5d1d9f45a9c78bf02e5f155e453dcd399158))
+* **web:** call the camp's setup button New camp ([323af61](https://github.com/chrismoussounda/sparring-chess/commit/323af61383ea11cad340a4ad3674c07d343ae1fc))
+* **web:** dock the microphone on the game and review screens ([c6a5653](https://github.com/chrismoussounda/sparring-chess/commit/c6a56534d41365fa82848b745793bbaa344c5a22))
+* **web:** dock the microphone under the board on desktop ([67b8b33](https://github.com/chrismoussounda/sparring-chess/commit/67b8b333b237083168dce9c7581d993f0feeb1a3))
+* **web:** grade a camp card only on the first answer from its position ([5824c7b](https://github.com/chrismoussounda/sparring-chess/commit/5824c7b4d4757937584799f2009819c140f333be))
+* **web:** hold the camp board until the first turn answers ([fa93d28](https://github.com/chrismoussounda/sparring-chess/commit/fa93d28e90220d7034efe4e0683570122e7351fe))
+* **web:** hold the camp board while a failed turn is shown ([b193f11](https://github.com/chrismoussounda/sparring-chess/commit/b193f1193f39be6386c2250cf84c908f6a459cff))
+* **web:** keep the marks readable on the selected move ([0c1d6e2](https://github.com/chrismoussounda/sparring-chess/commit/0c1d6e2fdca292555280ce59f865abf3ec5c397b))
+* **web:** keep the navigation steady on the menu's own pages ([c04c5e4](https://github.com/chrismoussounda/sparring-chess/commit/c04c5e492832aa3e200662420e6e791a48d6b070))
+* **web:** lay out the camp setup beside a board of the chosen opening ([f40aa9a](https://github.com/chrismoussounda/sparring-chess/commit/f40aa9afbe179f49ab416ad2807188d8c40c1195))
+* **web:** let the camp setup scroll on a short screen ([dbf463c](https://github.com/chrismoussounda/sparring-chess/commit/dbf463cca5bd3c832d38ac2aa73f6958ff518bc1))
+* **web:** name the training camp in the side menu and light up Train there ([e45e2a0](https://github.com/chrismoussounda/sparring-chess/commit/e45e2a0a0ab4d33d32bb3adc76107b9d6266f293))
+
 ## 0.1.0 (2026-12-21)
 
 
