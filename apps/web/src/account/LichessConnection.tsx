@@ -1,11 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { button, card, heading, primaryButton } from '../components/ui.js';
+import { LichessOffer } from './LichessOffer.js';
+import { useAccount } from './useAccount.js';
 import { useLichessConnection } from './useLichessConnection.js';
 
 /** On the desktop app: the Lichess account whose token the opening explorer uses. */
 export function LichessConnection() {
   const { t } = useTranslation();
   const lichess = useLichessConnection();
+  const { account } = useAccount();
   if (!lichess.available) return null;
   return (
     <section className={`${card} p-5`} aria-labelledby="lichess-connection">
@@ -17,6 +20,7 @@ export function LichessConnection() {
           <p className="text-sm">
             {t('account.lichessConnection.connected', { name: lichess.username })}
           </p>
+          {!account?.lichess && <LichessOffer lichess={lichess.username} />}
           <button
             type="button"
             className={`${button} self-start`}
