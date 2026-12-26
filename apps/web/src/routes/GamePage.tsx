@@ -54,6 +54,7 @@ import { ApiError } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { usePrefs } from '../prefs.js';
 import { markReviewed } from '../training/api.js';
+import { setDesktopMicSlot } from '../voice/micSlot.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { isAnalysing } from '../games/status.js';
@@ -263,7 +264,8 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
                 )}
               </div>
             </div>
-            <div className="hidden gap-2 md:flex">
+            <div className="hidden items-center gap-2 md:flex">
+              <div ref={setDesktopMicSlot} className="-my-0.5 shrink-0 empty:hidden" />
               <div className="min-w-0 flex-1">{navigation}</div>
               <button type="button" className={`${button} h-10`} onClick={flip}>
                 {t('play.flip')}
