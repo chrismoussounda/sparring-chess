@@ -30,7 +30,7 @@ import {
 } from './recognition.js';
 import { playTone } from './tones.js';
 import { repeatSpeech, speak, stopSpeaking, useSpeaking } from './useSpeech.js';
-import { useMicSlot } from './micSlot.js';
+import { useDesktopMicSlot, useMicSlot } from './micSlot.js';
 import { activeVoiceBoard, useActiveVoiceBoard, useVoiceInModal } from './voiceBoard.js';
 
 const recognizer = recognitionCtor();
@@ -70,10 +70,11 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
   const lang = pickLanguage([i18n.language]);
   const prefs = usePrefs();
   const board = useActiveVoiceBoard();
-  const slot = useMicSlot();
+  const phoneSlot = useMicSlot();
+  const desktopSlot = useDesktopMicSlot();
   const desktop = useDesktop();
   const inModal = useVoiceInModal();
-  const dock = desktop || inModal ? null : slot;
+  const dock = inModal ? null : desktop ? desktopSlot : phoneSlot;
   const san = useSan();
   const [listening, setListening] = useState<Session | null>(null);
   const [paused, setPaused] = useState(false);
@@ -462,7 +463,7 @@ function Mic({ ctor }: { ctor: RecognitionCtor }) {
         )}
       {board && !dock && <div aria-hidden className="h-20 md:hidden" />}
       <div
-        className={`fixed left-4 z-45 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 md:bottom-[calc(1rem+var(--guide-h,0px))] ${dock ? 'bottom-[calc(max(var(--nav-h),env(safe-area-inset-bottom))+4.75rem+var(--guide-h,0px))]' : 'bottom-[calc(max(var(--nav-h),env(safe-area-inset-bottom))+0.75rem+var(--guide-h,0px))]'}`}
+        className={`fixed left-4 z-45 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 ${dock ? 'bottom-[calc(max(var(--nav-h),env(safe-area-inset-bottom))+4.75rem+var(--guide-h,0px))] md:bottom-[calc(4.75rem+var(--guide-h,0px))]' : 'bottom-[calc(max(var(--nav-h),env(safe-area-inset-bottom))+0.75rem+var(--guide-h,0px))] md:bottom-[calc(1rem+var(--guide-h,0px))]'}`}
       >
         <div aria-live="polite" className="contents">
           {shownChoices && (
