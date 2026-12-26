@@ -108,6 +108,7 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
   const redirectUri = `${deps.apiUrl}/lichess/connection/callback`;
   const pending = new Map<string, { verifier: string; expiresAt: number }>();
   let finishing = 0;
+  let disconnects = 0;
   const dropExpired = () => {
     for (const [key, value] of pending) if (value.expiresAt <= now()) pending.delete(key);
   };
@@ -159,6 +160,7 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
     }
     let issued: string | null = null;
     finishing += 1;
+    const before = disconnects;
     try {
       const response = await deps.fetch(`${origin}/api/token`, {
         method: 'POST',
@@ -186,6 +188,7 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
       });
       if (!account.ok) throw new Error(`lichess account answered ${account.status}`);
       const { username } = z.object({ username: z.string().min(1) }).parse(await account.json());
+      if (disconnects !== before) throw new Error('disconnected while signing in');
       const previous = connection.token();
       await connection.save(token, username);
       pending.clear();
@@ -203,6 +206,8 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
 
   // Asks for no player: the account stays connected when the device's player is deleted.
   app.delete('/lichess/connection', async (_request, reply) => {
+    pending.clear();
+    disconnects += 1;
     const token = connection.token();
     if (token) revoke(token);
     await connection.clear();

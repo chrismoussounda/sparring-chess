@@ -2,9 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../account/account.js';
+import { useLichessConnection } from '../account/useLichessConnection.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { card, dangerButton, heading } from '../components/ui.js';
-import { deletePlayer } from '../players/api.js';
+import { deletePlayerData } from '../players/deletePlayerData.js';
 import { setDevice, useDevice } from '../players/device.js';
 import { forgetPlan } from '../training/usePlan.js';
 import { useConfirm } from '../account/useConfirm.js';
@@ -44,10 +45,11 @@ function DeleteData() {
   const { t } = useTranslation();
   const { confirm, dialog } = useConfirm();
   const device = useDevice();
+  const lichess = useLichessConnection();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const remove = useMutation({
-    mutationFn: (username: string) => deletePlayer(username),
+    mutationFn: (username: string) => deletePlayerData(queryClient, username),
     onSuccess: () => {
       forgetPlan();
       setDevice(null);
@@ -64,7 +66,10 @@ function DeleteData() {
       </h2>
       {username ? (
         <>
-          <p className="text-sm">{t('privacy.delete.body')}</p>
+          <p className="text-sm">
+            {t('privacy.delete.body')}
+            {lichess.username && ` ${t('privacy.delete.lichess', { name: lichess.username })}`}
+          </p>
           {remove.error && (
             <p className="text-sm text-danger" role="alert">
               {t(errorKey(remove.error, { 403: 'notYours' }))}

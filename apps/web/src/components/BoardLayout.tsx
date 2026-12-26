@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActionBar } from './ActionBar.js';
 import { useHoldBoardScreen } from './boardMode.js';
+import { setDesktopMicSlot } from '../voice/micSlot.js';
 import { PageHeader } from './PageHeader.js';
 
 interface PanesProps {
@@ -13,7 +14,7 @@ interface PanesProps {
   barLabel: string;
   /** Phones: the panel takes its content's height, up to just over half the pane, and the board yields. */
   fit?: boolean;
-  /** False on a screen whose board never takes moves, so the phone bar can stay hidden. */
+  /** False on a screen whose board never takes moves: no place is held for the microphone. */
   mic?: boolean;
   children: ReactNode;
 }
@@ -57,7 +58,10 @@ export function BoardPanes({
       <div className="flex min-h-0 shrink basis-[calc(100vw-2rem)] justify-center [container-type:size] md:block md:w-[min(calc(100dvh-8rem),max(55%,100%-24rem))] md:shrink-0 md:basis-auto md:[container-type:normal] tall:mx-auto tall:w-[min(100%,max(calc(100dvh-30rem),55dvh))]">
         <div className="flex w-[min(100cqw,100cqh)] flex-col gap-2 md:w-full">
           <div className="relative">{board}</div>
-          {under && <div className="hidden flex-col gap-2 md:flex">{under}</div>}
+          <div className="hidden items-start gap-2 md:flex">
+            {mic && <div ref={setDesktopMicSlot} className="shrink-0 empty:hidden" />}
+            {under && <div className="flex min-w-0 flex-1 flex-col gap-2">{under}</div>}
+          </div>
         </div>
       </div>
       {strip && <div className="shrink-0 md:hidden">{strip}</div>}

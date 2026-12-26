@@ -783,6 +783,7 @@
       "engine": "Moteur {{score}} · meilleur coup {{move}}",
       "thinking": "Le moteur réfléchit…",
       "back": "Retour à la partie",
+      "exploring": "Autre suite en cours",
       "clock": "Il restait {{left}} à la pendule",
       "clockSpent": "Il restait {{left}} à la pendule, ce coup a pris {{spent}}",
       "trouble": "manque de temps"
@@ -2393,6 +2394,7 @@
     "delete": {
       "title": "Supprimer tes données",
       "body": "Cela retire de Sparring les parties importées du joueur, leurs analyses, ses exercices, révisions, objectifs et son plan. Tes comptes chess.com et Lichess ne sont pas touchés.",
+      "lichess": "L’explorateur d’ouvertures cesse aussi d’utiliser ton compte Lichess {{name}}.",
       "button": "Supprimer les données de {{username}}",
       "confirm": "Supprimer de Sparring toutes les données de {{username}} ? C’est définitif.",
       "none": "Aucun joueur sur cet appareil : il n’y a rien à toi à supprimer ici.",

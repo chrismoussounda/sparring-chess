@@ -1,23 +1,16 @@
 import type { AccountView, CoachKeyInput, SavedCoachKey } from '@sparring/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { button, card, dangerButton, field, heading, primaryButton } from '../components/ui.js';
-import { fetchPlayer, linkPlayer } from '../players/api.js';
-import { setDevice, useDevice } from '../players/device.js';
 import { forgetPlan } from '../training/usePlan.js';
-import {
-  canSetPassword,
-  coachKeyError,
-  errorKey,
-  lichessLinkError,
-  linkedProviders,
-} from './account.js';
+import { canSetPassword, coachKeyError, errorKey, linkedProviders } from './account.js';
 import { deleteAccount, removeCoachKey, resendVerification, saveCoachKey, signOut } from './api.js';
 import { AccountPlayers } from './AccountPlayers.js';
 import { ClaimDevicePlayer } from './ClaimDevicePlayer.js';
 import { ClaimChesscom } from './ClaimChesscom.js';
 import { EmailChange } from './EmailChange.js';
+import { LichessOffer } from './LichessOffer.js';
 import { PasswordChange } from './PasswordChange.js';
 import { ProviderLinks } from './ProviderLinks.js';
 import { ACCOUNT_KEY, useAccount } from './useAccount.js';
@@ -70,7 +63,7 @@ export function AccountDetails({ account }: { account: AccountView }) {
           </h2>
           <AccountPlayers players={account.players} />
           <ClaimDevicePlayer owned={account.players} />
-          <LichessOffer lichess={account.lichess} players={account.players} />
+          <LichessOffer lichess={account.lichess} />
           <ClaimChesscom owned={account.players} />
         </section>
 
@@ -144,51 +137,6 @@ function EmailLine({ account }: { account: AccountView }) {
             {t('account.resend')}
           </button>
         ))}
-    </div>
-  );
-}
-
-/** Lichess sign-in proves the Lichess username: offer it to the player on this device. */
-function LichessOffer({ lichess, players }: { lichess: string | null; players: string[] }) {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const device = useDevice();
-  const username = device && players.includes(device.username) ? device.username : null;
-  const player = useQuery({
-    queryKey: ['player', username],
-    queryFn: () => fetchPlayer(username!),
-    enabled: !!lichess && !!username,
-  });
-  const save = useMutation({
-    mutationFn: () => linkPlayer(username!, 'lichess', lichess!),
-    onSuccess: async ({ player: into, merged }) => {
-      if (!merged) return queryClient.setQueryData(['player', username], into);
-      setDevice({ username: into.handle, token: device!.token }, { merged: true });
-      await queryClient.invalidateQueries();
-    },
-  });
-  if (!lichess || !username || !player.data || player.data.lichessUsername) return null;
-  const error = save.error && lichessLinkError(save.error);
-  return (
-    <div className="flex flex-col gap-2 rounded-xl bg-soft p-3 text-sm text-soft-ink">
-      <p>{t('account.lichessOffer', { lichess, username })}</p>
-      {error && (
-        <p className="text-danger" role="alert">
-          {t(error.key, {
-            source: t('sources.lichess'),
-            other: t('sources.chesscom'),
-            handle: error.handle,
-          })}
-        </p>
-      )}
-      <button
-        type="button"
-        className={`${button} self-start`}
-        disabled={save.isPending}
-        onClick={() => save.mutate()}
-      >
-        {t('account.lichessUse')}
-      </button>
     </div>
   );
 }

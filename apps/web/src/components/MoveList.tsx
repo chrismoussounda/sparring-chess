@@ -69,7 +69,7 @@ export function MoveList({
                   {grades?.[movePly] && MARKS[grades[movePly]] && (
                     <abbr
                       title={t(`coach.grades.${grades[movePly]}`)}
-                      className={`ml-0.5 font-bold no-underline ${MARKS[grades[movePly]]!.color}`}
+                      className={`ml-0.5 font-bold no-underline ${active ? '' : MARKS[grades[movePly]]!.color}`}
                     >
                       {MARKS[grades[movePly]]!.mark}
                     </abbr>
@@ -77,7 +77,7 @@ export function MoveList({
                   {notes?.[movePly] && (
                     <abbr
                       title={t(`review.note.${notes[movePly].position}`)}
-                      className="ml-0.5 align-super text-[0.6rem] text-accent no-underline"
+                      className={`ml-0.5 align-super text-[0.6rem] no-underline ${active ? '' : 'text-accent'}`}
                     >
                       ●
                     </abbr>
@@ -86,7 +86,7 @@ export function MoveList({
                 {clocks?.[movePly] !== undefined && (
                   <span
                     className={`ml-auto text-xs tabular-nums ${
-                      troubleBelowMs && clocks[movePly] < troubleBelowMs
+                      !active && troubleBelowMs && clocks[movePly] < troubleBelowMs
                         ? 'text-danger'
                         : 'opacity-60'
                     }`}

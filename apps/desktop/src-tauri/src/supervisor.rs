@@ -30,6 +30,7 @@ struct Proc {
     child: Option<Box<dyn ChildWrapper>>,
     crashes: Vec<Instant>,
     restart_at: Option<Instant>,
+    given_up: bool,
 }
 
 type GiveUp = Arc<dyn Fn(&str) + Send + Sync>;
@@ -103,8 +104,18 @@ impl Supervisor {
             child: Some(child),
             crashes: Vec::new(),
             restart_at: None,
+            given_up: false,
         });
         Ok(())
+    }
+
+    /// The first process that stays down after too many crashes.
+    pub fn given_up(&self) -> Option<String> {
+        let procs = self.procs.lock().unwrap();
+        procs
+            .iter()
+            .find(|proc| proc.given_up)
+            .map(|proc| proc.spec.name.clone())
     }
 
     pub fn is_running(&self, name: &str) -> bool {
@@ -180,6 +191,7 @@ fn watch(
                             .retain(|at| now.duration_since(*at) < CRASH_WINDOW);
                         proc.crashes.push(now);
                         if proc.crashes.len() > MAX_CRASHES {
+                            proc.given_up = true;
                             given_up.push(proc.spec.name.clone());
                         } else {
                             proc.restart_at = Some(now + backoff(proc.crashes.len()));
@@ -189,7 +201,10 @@ fn watch(
                     proc.restart_at = None;
                     match spawn(&proc.spec, &log_dir) {
                         Ok(child) => proc.child = Some(child),
-                        Err(_) => given_up.push(proc.spec.name.clone()),
+                        Err(_) => {
+                            proc.given_up = true;
+                            given_up.push(proc.spec.name.clone());
+                        }
                     }
                 }
             }
@@ -268,6 +283,7 @@ mod tests {
         let log = std::fs::read_to_string(dir.join("crasher.log")).unwrap();
         assert_eq!(log.matches("run").count(), 4, "{log}");
         assert!(!supervisor.is_running("crasher"));
+        assert_eq!(supervisor.given_up().as_deref(), Some("crasher"));
     }
 
     #[test]

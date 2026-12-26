@@ -89,6 +89,7 @@ import { needsBlunderCheck, type RoutineStart } from '../thinking/routine.js';
 import { useDevice } from '../players/device.js';
 import { usePlayer } from '../players/usePlayer.js';
 import { useBlindfold } from '../voice/blindfold.js';
+import { setDesktopMicSlot } from '../voice/micSlot.js';
 import type { VoiceCommands } from '../voice/voiceBoard.js';
 import { opponentPgnName } from '../play/pgnName.js';
 import { NewBadges } from '../progress/NewBadges.js';
@@ -619,7 +620,13 @@ export function PlayPage() {
                 )}
               </div>
             </div>
-            {bar(orientation)}
+            <div className="flex gap-2">
+              <div
+                ref={setDesktopMicSlot}
+                className="mt-1 -mb-3 hidden shrink-0 md:not-empty:block"
+              />
+              <div className="min-w-0 flex-1">{bar(orientation)}</div>
+            </div>
           </div>
         </div>
 

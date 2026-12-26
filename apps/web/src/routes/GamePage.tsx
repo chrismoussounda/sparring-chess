@@ -54,6 +54,7 @@ import { ApiError } from '../players/api.js';
 import { useDevice } from '../players/device.js';
 import { usePrefs } from '../prefs.js';
 import { markReviewed } from '../training/api.js';
+import { setDesktopMicSlot } from '../voice/micSlot.js';
 import { sentences } from '../voice/spoken.js';
 import { useSpeak } from '../voice/useSpeech.js';
 import { isAnalysing } from '../games/status.js';
@@ -263,25 +264,46 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
                 )}
               </div>
             </div>
-            <div className="hidden gap-2 md:flex">
+            <div className="hidden items-center gap-2 md:flex">
+              <div ref={setDesktopMicSlot} className="-my-0.5 shrink-0 empty:hidden" />
               <div className="min-w-0 flex-1">{navigation}</div>
-              <button type="button" className={`${button} h-10`} onClick={flip}>
-                {t('play.flip')}
-              </button>
-            </div>
-            {exploration && (
               <button
                 type="button"
-                className={`${button} hidden md:block`}
-                onClick={() => setExploration(null)}
+                aria-label={t('play.flip')}
+                title={t('play.flip')}
+                className={`${button} flex h-10 w-12 shrink-0 items-center justify-center px-0`}
+                onClick={flip}
               >
-                {t('review.panel.back')}
+                <svg
+                  aria-hidden
+                  viewBox="0 0 24 24"
+                  className="size-5 shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d={BAR_ICONS.flip} />
+                </svg>
               </button>
-            )}
+            </div>
           </div>
         </div>
 
         <aside className="flex h-32 w-full grow flex-col gap-3 overflow-y-auto overscroll-contain md:h-auto md:min-h-0 md:min-w-0 md:flex-1 [&>*]:shrink-0">
+          {exploration && (
+            <div className="sticky top-0 z-10 hidden items-center justify-between gap-3 rounded-xl bg-soft py-1.5 pr-1.5 pl-3 text-sm text-soft-ink md:flex">
+              <p>{t('review.panel.exploring')}</p>
+              <button
+                type="button"
+                className={`${primaryButton} shrink-0 px-3 py-1.5`}
+                onClick={() => setExploration(null)}
+              >
+                {t('review.panel.back')}
+              </button>
+            </div>
+          )}
           <section aria-label={t('review.players')} className="flex flex-col gap-1">
             <Link
               to="/u/$handle"
@@ -326,10 +348,6 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
                 {t('review.scout', { name: opponent })}
               </Link>
             )}
-            <div className="flex flex-wrap gap-2 pt-1">
-              <PgnButtons pgn={() => game.pgn} disabled={!game.pgn} />
-              <OpenOnBoard fen={fen} side={orientation} />
-            </div>
           </section>
 
           {game.moves.length > 0 && (
@@ -392,6 +410,11 @@ function GameReview({ game, review }: { game: GameDetail; review: Review }) {
 
           {game.canEdit && <BookExitPanel gameId={game.id} username={game.player} />}
           {game.analysisStatus === 'done' && game.canEdit && <Lessons gameId={game.id} />}
+
+          <div className="flex flex-wrap gap-2 pb-2 [&>*]:px-3 [&>*]:text-xs">
+            <OpenOnBoard fen={fen} side={orientation} />
+            <PgnButtons pgn={() => game.pgn} disabled={!game.pgn} />
+          </div>
         </aside>
         <ActionBar label={t('play.navigation')} mic>
           {exploration && (
@@ -438,7 +461,7 @@ function MomentComment({
   const { t } = useTranslation();
   if (!comment && !pending) return null;
   return (
-    <div className="flex flex-col gap-0.5 rounded-xl bg-soft px-3 py-2 text-sm">
+    <div className="mx-3 mb-2.5 flex flex-col gap-0.5 rounded-xl bg-soft px-3 py-2 text-sm">
       <p className={eyebrow}>{t('review.first.coach')}</p>
       {comment ? (
         <p>{comment.text}</p>
@@ -495,12 +518,15 @@ function KeyMoments({
             const link = mistake && threeLink(mistake);
             const replay = ownGame && mistake && replayGoal(m.winBefore) !== null;
             return (
-              <li key={m.ply} className="flex flex-col items-start gap-1.5">
+              <li
+                key={m.ply}
+                className="overflow-hidden rounded-xl border border-line has-[[aria-current=step]]:border-accent has-[[aria-current=step]]:bg-soft"
+              >
                 <button
                   type="button"
                   aria-current={ply === m.ply ? 'step' : undefined}
                   onClick={() => onSelect(m.ply)}
-                  className="flex w-full flex-col gap-0.5 rounded-xl border border-line px-3 py-2 text-left text-sm hover:bg-soft aria-[current=step]:border-accent aria-[current=step]:bg-soft"
+                  className="flex w-full flex-col gap-0.5 px-3 py-2 text-left text-sm -outline-offset-2 hover:bg-soft"
                 >
                   <span className="flex items-center gap-2">
                     <span className="tabular-nums font-semibold">
@@ -542,7 +568,7 @@ function KeyMoments({
                   <MomentComment comment={byPly.get(m.ply)} pending={comments.isPending} />
                 )}
                 {((detailed && link && link.kind !== 'review') || replay) && (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 px-3 pb-2.5 [&>*]:px-3 [&>*]:py-1.5 [&>*]:text-xs">
                     {detailed && link && link.kind !== 'review' && (
                       <LearnLink link={link} gameId={game.id} />
                     )}
