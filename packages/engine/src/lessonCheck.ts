@@ -34,7 +34,12 @@ export async function findMoveRivals(
   const results = await Promise.all(
     jobs.map(async ({ lesson, idx, step }): Promise<MoveRival | null> => {
       const legal = new Chess(step.fen).moves().length;
-      const { lines } = await pool.analyse(step.fen, { limit: { depth }, multiPv: legal });
+      // What an earlier position left in the hash moves a shallow score, and which engine gets
+      // which position changes from one run to the next: each try starts from an empty hash.
+      const { lines } = await pool.withEngine(async (engine) => {
+        await engine.newGame();
+        return engine.analyse(step.fen, { limit: { depth }, multiPv: legal });
+      });
       const scored = lines.flatMap((l) =>
         l.pv[0] ? [{ move: l.pv[0], cp: scoreToCp(l.score) }] : [],
       );
