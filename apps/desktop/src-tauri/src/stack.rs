@@ -12,7 +12,8 @@ use crate::postgres::Postgres;
 use crate::secrets::{Secrets, random_hex};
 use crate::supervisor::{Spec, Supervisor};
 
-const READY_TIMEOUT: Duration = Duration::from_secs(60);
+/// The API alone took 47 s on a laptop short of memory.
+const READY_TIMEOUT: Duration = Duration::from_secs(180);
 const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Stoppable from the moment it exists, so quitting while it starts still shuts the database
@@ -61,8 +62,9 @@ fn migrate(layout: &Layout, database_url: &str, log_dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Any answer, even 503 for a missing engine, means the service is listening.
-fn wait_http(name: &str, url: &str, timeout: Duration) -> Result<()> {
+/// Any answer, even 503 for a missing engine, means the service is listening. Fails at once when
+/// the supervisor gave up on a process.
+fn wait_http(supervisor: &Supervisor, name: &str, url: &str, timeout: Duration) -> Result<()> {
     let agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(2)))
@@ -70,6 +72,9 @@ fn wait_http(name: &str, url: &str, timeout: Duration) -> Result<()> {
         .new_agent();
     let started = Instant::now();
     while agent.get(url).call().is_err() {
+        if let Some(name) = supervisor.given_up() {
+            return Err(Error::GaveUp(name));
+        }
         if started.elapsed() > timeout {
             return Err(Error::Timeout(name.into(), timeout.as_secs()));
         }
@@ -179,8 +184,14 @@ impl Stack {
         migrate(layout, &database_url, &log_dir)?;
 
         status("server", 0.6);
-        wait_http("maia3-live", &format!("{maia_live}/health"), READY_TIMEOUT)?;
         wait_http(
+            supervisor,
+            "maia3-live",
+            &format!("{maia_live}/health"),
+            READY_TIMEOUT,
+        )?;
+        wait_http(
+            supervisor,
             "maia3-batch",
             &format!("{maia_batch}/health"),
             READY_TIMEOUT,
@@ -220,7 +231,12 @@ impl Stack {
                 ("LICHESS_TOKEN_KEY", lichess_key),
             ]),
         ))?;
-        wait_http("the API", &format!("{origin}/api/health"), READY_TIMEOUT)?;
+        wait_http(
+            supervisor,
+            "the API",
+            &format!("{origin}/api/health"),
+            READY_TIMEOUT,
+        )?;
         status("worker", 0.9);
 
         let threads = std::thread::available_parallelism().map_or(2, |n| n.get());
@@ -253,7 +269,29 @@ impl Stack {
 
 #[cfg(test)]
 mod tests {
-    use super::batch_engines;
+    use super::*;
+
+    #[test]
+    fn waiting_ends_when_a_process_was_given_up() {
+        let dir = std::env::temp_dir().join(format!("sparring-wait-{}", std::process::id()));
+        let supervisor = Supervisor::new(dir.clone(), |_| {});
+        #[cfg(windows)]
+        let (program, flag) = ("cmd", "/C");
+        #[cfg(unix)]
+        let (program, flag) = ("sh", "-c");
+        let spec = Spec {
+            name: "crasher".into(),
+            program: program.into(),
+            args: vec![flag.into(), "exit 1".into()],
+            env: Vec::new(),
+            cwd: std::env::temp_dir(),
+        };
+        supervisor.start(spec).unwrap();
+        let url = format!("http://127.0.0.1:{}/", free_port().unwrap());
+        let waited = wait_http(&supervisor, "nothing", &url, Duration::from_secs(60));
+        assert!(matches!(waited, Err(Error::GaveUp(name)) if name == "crasher"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn batch_engines_use_half_the_threads_up_to_eight() {
