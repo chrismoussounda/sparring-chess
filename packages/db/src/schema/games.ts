@@ -25,8 +25,12 @@ export const imports = pgTable(
     doneArchives: text().array().notNull().default([]),
     /** ETag of the last archive fetched, sent back as If-None-Match. */
     etags: jsonb().$type<Record<string, string>>().notNull().default({}),
-    /** Newest game time imported (Lichess `since`). */
+    /** When the newest imported Lichess game ended. */
     lastGameAt: timestamp({ withTimezone: true }),
+    /** When the oldest imported Lichess game started. */
+    oldestGameAt: timestamp({ withTimezone: true }),
+    /** Nothing older is left to import from Lichess. */
+    complete: boolean().notNull().default(false),
     /** The site's current rating per time class, from the player's profile there. */
     ratings: jsonb().$type<Partial<Record<string, number>>>(),
     ratingsAt: timestamp({ withTimezone: true }),

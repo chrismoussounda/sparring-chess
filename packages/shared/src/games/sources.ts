@@ -42,6 +42,7 @@ export const lichessGameSchema = z.object({
   id: z.string(),
   variant: z.string(),
   speed: z.string().optional(),
+  createdAt: z.number().optional(),
   lastMoveAt: z.number(),
   pgn: z.string().optional(),
   players: z.object({ white: lichessSide, black: lichessSide }),

@@ -49,6 +49,17 @@ describe.skipIf(!url)('queues on postgres', () => {
     expect(await queue.sync(playerId)).toBeNull();
   });
 
+  it('upgrades a waiting sync to fetch older games, never downgrades it', async () => {
+    const queue = jobs(boss);
+    await queue.sync('p9');
+    await queue.sync('p9', true);
+    await queue.sync('p9');
+    const waiting = await boss.findJobs<{ playerId: string }>(QUEUES.sync, { queued: true });
+    expect(waiting.map((job) => job.data).filter((data) => data.playerId === 'p9')).toEqual([
+      { kind: 'sync-player', playerId: 'p9', older: true },
+    ]);
+  });
+
   it('upgrades a waiting repertoire rebuild to drop the starters, never downgrades it', async () => {
     const queue = jobs(boss);
     await queue.repertoire('p1');

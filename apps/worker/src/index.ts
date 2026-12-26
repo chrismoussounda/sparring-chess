@@ -172,6 +172,7 @@ await handle(QUEUES.sync, 1, async (data) => {
       enqueueAnalysis: async (playerId) => void (await queue.analysis(playerId)),
     },
     data.playerId,
+    data.older === true,
   );
 });
 

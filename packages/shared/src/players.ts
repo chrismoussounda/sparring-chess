@@ -13,6 +13,10 @@ export interface ImportView {
   lastSyncAt: string | null;
   /** The site's own rating per time class, from the player's profile there; null until read. */
   ratings: ScoutRatings | null;
+  /** The player's games from this site. */
+  games: number;
+  /** The site has older games that were not imported. */
+  more: boolean;
 }
 
 export interface PlayerView {

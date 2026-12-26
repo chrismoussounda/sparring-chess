@@ -11,11 +11,23 @@ function memoryStore(
   const states = new Map<string, ImportState & { status?: string; error?: string | null }>();
   const games: NewGame[] = [];
   const firstOnline: number[] = [];
+  const linked = { chesscomUsername, lichessUsername };
+  const gamesOf = (source: string, username: string) =>
+    games.filter(
+      (g) =>
+        g.source === source && [g.white, g.black].some((name) => name.toLowerCase() === username),
+    );
   const store: SyncStore = {
-    player: async () => ({ chesscomUsername, lichessUsername }),
+    player: async () => ({ ...linked }),
     importState: async (_p, source) => {
       if (!states.has(source))
-        states.set(source, { doneArchives: [], etags: {}, lastGameAt: null });
+        states.set(source, {
+          doneArchives: [],
+          etags: {},
+          lastGameAt: null,
+          oldestGameAt: null,
+          complete: false,
+        });
       return { ...states.get(source)! };
     },
     saveImport: async (_p, source, patch) => {
@@ -26,11 +38,17 @@ function memoryStore(
       games.push(...fresh);
       return fresh.length;
     },
-    countGames: async (_p, source) => games.filter((g) => g.source === source).length,
-    newestGameAt: async (_p, source) =>
-      games
-        .filter((g) => g.source === source)
-        .reduce<Date | null>((at, g) => (!at || g.playedAt > at ? g.playedAt : at), null),
+    countGames: async (_p, source, username) => gamesOf(source, username).length,
+    newestGameAt: async (_p, source, username) =>
+      gamesOf(source, username).reduce<Date | null>(
+        (at, g) => (!at || g.playedAt > at ? g.playedAt : at),
+        null,
+      ),
+    oldestGameAt: async (_p, source, username) =>
+      gamesOf(source, username).reduce<Date | null>(
+        (at, g) => (!at || g.playedAt < at ? g.playedAt : at),
+        null,
+      ),
     markSynced: async () => {},
     markFirstOnline: async (_p, limit) => {
       firstOnline.push(limit);
@@ -38,7 +56,7 @@ function memoryStore(
     },
     activePlayers: async () => [],
   };
-  return { store, states, games, firstOnline };
+  return { store, states, games, firstOnline, linked };
 }
 
 const pgn = (n: number) =>
@@ -199,6 +217,38 @@ describe('syncPlayer', () => {
     expect(games.some((g) => g.externalId.endsWith('2026/10-1'))).toBe(false);
   });
 
+  it('imports the past of an account linked in place of another one', async () => {
+    const { store, games } = memoryStore();
+    games.push(
+      ...[1, 2, 3].map((n) => ({
+        playerId: 'p1',
+        source: 'chesscom' as const,
+        externalId: `old-${n}`,
+        pgn: '',
+        white: 'Before',
+        black: 'eve',
+        result: '1-0' as const,
+        playedAt: new Date('2026-12-01T00:00:00Z'),
+        myColor: 'white' as const,
+      })),
+    );
+    const { fetchFn } = chesscom();
+    const deps = { store, fetch: fetchFn, log, maxGames: 3, enqueueAnalysis: async () => {} };
+    expect(await syncPlayer(deps, 'p1')).toEqual({ added: 3 });
+  });
+
+  it('leaves out a site unlinked while the other one was read', async () => {
+    const { store, states, linked } = memoryStore('bob_l');
+    const { fetchFn } = chesscom();
+    const unlinking = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).endsWith('/stats')) linked.lichessUsername = null;
+      return fetchFn(input, init);
+    }) as Fetch;
+    const deps = { store, fetch: unlinking, log, maxGames: 9, enqueueAnalysis: async () => {} };
+    await syncPlayer(deps, 'p1');
+    expect([...states.keys()]).toEqual(['chesscom']);
+  });
+
   it('waits out a 429 and also imports Lichess', async () => {
     const { store, games } = memoryStore('bob_l');
     const { fetchFn } = chesscom(true);
@@ -263,5 +313,116 @@ describe('syncPlayer', () => {
     expect(await syncPlayer(deps(linked.store), 'p1')).toEqual({ added: 1 });
     expect([...linked.states.keys()]).toEqual(['lichess']);
     expect(calls.every((c) => c.startsWith('https://lichess.org'))).toBe(true);
+  });
+});
+
+describe('Lichess games', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const T0 = Date.parse('2026-06-01T00:00:00Z');
+  interface Played {
+    id: string;
+    start: number;
+    end: number;
+    slow?: boolean;
+  }
+  const live = (n: number): Played => ({
+    id: `g${n}`,
+    start: T0 + n * DAY,
+    end: T0 + n * DAY + 60_000,
+  });
+
+  /** Answers like Lichess: newest first, `since` and `until` compared with the start. */
+  function lichess(played: Played[], cutAfter = Infinity) {
+    const site = { played, cutAfter };
+    const fetchFn = (async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      if (!url.pathname.startsWith('/api/games'))
+        return Response.json({ username: 'bob_l', perfs: {} });
+      const query = (name: string, otherwise: number) =>
+        Number(url.searchParams.get(name) ?? otherwise);
+      const lines = site.played
+        .filter((g) => g.start >= query('since', 0) && g.start < query('until', Infinity))
+        .filter((g) => g.slow || !url.searchParams.has('perfType'))
+        .sort((a, b) => b.start - a.start)
+        .slice(0, query('max', Infinity))
+        .map((g) =>
+          JSON.stringify({
+            id: g.id,
+            variant: 'standard',
+            createdAt: g.start,
+            lastMoveAt: g.end,
+            pgn: pgn(1).replace('"bob"', '"bob_l"'),
+            players: { white: { user: { name: 'bob_l' } }, black: { user: { name: 'eve' } } },
+          }),
+        );
+      let sent = 0;
+      return new Response(
+        new ReadableStream({
+          pull(controller) {
+            if (sent >= site.cutAfter) return controller.error(new Error('cut'));
+            if (sent >= lines.length) return controller.close();
+            controller.enqueue(new TextEncoder().encode(`${lines[sent++]}\n`));
+          },
+        }),
+      );
+    }) as Fetch;
+    return { site, fetchFn };
+  }
+
+  function setup(played: Played[], maxGames = 300) {
+    const memory = memoryStore('bob_l', null);
+    const { site, fetchFn } = lichess(played);
+    const sync = (older = false) =>
+      syncPlayer(
+        { store: memory.store, fetch: fetchFn, log, maxGames, enqueueAnalysis: async () => {} },
+        'p1',
+        older,
+      );
+    return { ...memory, site, sync, ids: () => memory.games.map((g) => g.externalId) };
+  }
+
+  it('keeps what a cut download brought, then fills the rest without a gap', async () => {
+    const { site, sync, states, ids } = setup(Array.from({ length: 120 }, (_, n) => live(n)));
+    site.cutAfter = 70;
+    await sync();
+    expect(states.get('lichess')).toMatchObject({ status: 'failed', lastGameAt: null });
+    expect(ids()).toHaveLength(50);
+    site.cutAfter = Infinity;
+    await sync();
+    expect(new Set(ids()).size).toBe(120);
+    expect(ids()).toHaveLength(120);
+    expect(states.get('lichess')).toMatchObject({ status: 'idle', error: null, complete: true });
+  });
+
+  it('brings older games only when asked, until none is left', async () => {
+    const { sync, states, ids } = setup([1, 2, 3, 4, 5].map(live), 2);
+    await sync();
+    expect(ids()).toEqual(['g5', 'g4']);
+    await sync();
+    expect(ids()).toHaveLength(2);
+    await sync(true);
+    expect(ids()).toEqual(['g5', 'g4', 'g3', 'g2']);
+    expect(states.get('lichess')).toMatchObject({ complete: false });
+    await sync(true);
+    expect(ids()).toEqual(['g5', 'g4', 'g3', 'g2', 'g1']);
+    expect(states.get('lichess')).toMatchObject({ complete: true });
+  });
+
+  it('finds where to go back from for an import made before it was recorded', async () => {
+    const { sync, states, ids } = setup([1, 2, 3].map(live), 2);
+    await sync();
+    states.set('lichess', { ...states.get('lichess')!, oldestGameAt: null });
+    await sync(true);
+    expect(ids()).toEqual(['g3', 'g2', 'g1']);
+  });
+
+  it('imports a correspondence game begun long before the last import', async () => {
+    const { site, sync, ids } = setup([live(40)]);
+    await sync();
+    site.played.push({ id: 'slow', start: T0 - 200 * DAY, end: T0 + 50 * DAY, slow: true });
+    // Over before the last import: it waits for the player to ask for older games.
+    site.played.push({ id: 'old', start: T0 - 200 * DAY, end: T0 - 100 * DAY, slow: true });
+    await sync();
+    expect(ids()).toEqual(['g40', 'slow']);
   });
 });

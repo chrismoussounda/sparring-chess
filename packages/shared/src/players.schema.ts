@@ -41,6 +41,8 @@ export const updatePlayerSchema = z
 export const LINK_SOURCES = ['chesscom', 'lichess'] as const;
 export type LinkSource = (typeof LINK_SOURCES)[number];
 
+export const syncPlayerSchema = z.object({ older: z.boolean().default(false) }).nullish();
+
 export const linkPlayerSchema = z.object({
   source: z.enum(LINK_SOURCES),
   username: chessUsernameSchema,
