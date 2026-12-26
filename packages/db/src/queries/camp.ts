@@ -131,7 +131,7 @@ export interface SavedCampRow extends SavedCampInput {
 }
 
 export interface SavedCampRepo {
-  /** The camps in progress, one per plan, the last played first. */
+  /** The player's camps, one per plan, the last played first. */
   list(playerId: string): Promise<SavedCampRow[]>;
   /** Keeps the camp of the plan at this line; returns its id. */
   save(playerId: string, input: SavedCampInput, at: Date): Promise<string>;

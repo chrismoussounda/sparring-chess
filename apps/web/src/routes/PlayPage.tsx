@@ -812,7 +812,7 @@ export function PlayPage() {
             <div
               role="toolbar"
               aria-label={t('play.options')}
-              className="mt-auto hidden shrink-0 gap-1 rounded-2xl border border-line bg-surface p-1 md:flex"
+              className="mt-auto hidden shrink-0 lg:gap-1 rounded-2xl border border-line bg-surface p-1 md:flex"
             >
               {gameButtons}
               <BarButton icon={BAR_ICONS.flip} label={t('play.bar.flip')} onClick={flip} />

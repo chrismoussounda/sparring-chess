@@ -125,7 +125,7 @@
       "flip": "Retourner",
       "draw": "Nulle",
       "resign": "Abandon",
-      "confirm": "Confirmer ?",
+      "confirm": "Confirmer",
       "more": "Plus",
       "takeback": "Reprendre",
       "back": "Retour"
@@ -1221,7 +1221,8 @@
       },
       "rating": "Niveau de l’adversaire",
       "start": "Lancer le camp",
-      "resume": "Reprendre ce camp"
+      "resume": "Reprendre ce camp",
+      "view": "Revoir ce camp"
     },
     "verdict": {
       "logical": "Logique",
@@ -1236,10 +1237,13 @@
     "thinking": "Le coach regarde ton coup…",
     "failed": "Le coach n’a pas pu répondre.",
     "over": "La partie est finie.",
+    "restart": "Recommencer",
     "studied": "Déjà étudiée",
     "saved": {
-      "title": "Camps en cours",
+      "title": "Tes camps",
       "resume": "Reprendre",
+      "view": "Revoir",
+      "over": "terminé",
       "drop": "Supprimer",
       "dropLabel": "Supprimer le camp : {{name}}",
       "moves_one": "{{count}} coup joué",

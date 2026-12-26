@@ -60,13 +60,13 @@ export interface CampCardView extends Omit<CampCardRequest, 'missed'> {
   id: string;
 }
 
-/** A camp in progress, as the player left it. */
+/** A camp as the player left it, in progress or finished. */
 export const savedCampSchema = z.object({
   color: z.enum(['white', 'black']),
   opening: campTurnRequestSchema.shape.opening,
   elo: campTurnRequestSchema.shape.elo,
   personality: z.enum(['human', 'limited']),
-  /** From the start to the position the player is to move in. */
+  /** From the start to the position the player is to move in, or to the end of the game. */
   moves: z.array(uci).min(1).max(300),
   /** The verdict and principles of each of the player's moves on that line. */
   judged: z
@@ -82,6 +82,7 @@ export type SavedCamp = z.infer<typeof savedCampSchema>;
 
 export interface SavedCampView extends SavedCamp {
   id: string;
+  over: boolean;
   updatedAt: string;
 }
 

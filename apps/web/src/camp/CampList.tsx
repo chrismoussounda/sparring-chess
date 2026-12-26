@@ -2,7 +2,7 @@ import { openingById, type SavedCampView } from '@sparring/shared';
 import { useTranslation } from 'react-i18next';
 import { button, card, heading } from '../components/ui.js';
 
-/** The camps the player left unfinished, the last played first. */
+/** The player's camps, in progress or finished, the last played first. */
 export function CampList({
   camps,
   onResume,
@@ -14,8 +14,8 @@ export function CampList({
 }) {
   const { t, i18n } = useTranslation();
   return (
-    <section className={`${card} p-5`} aria-labelledby="camps-in-progress">
-      <h2 id="camps-in-progress" className={`${heading} text-sm`}>
+    <section className={`${card} p-5`} aria-labelledby="saved-camps">
+      <h2 id="saved-camps" className={`${heading} text-sm`}>
         {t('camp.saved.title')}
       </h2>
       <ul className="flex flex-col gap-3">
@@ -36,6 +36,7 @@ export function CampList({
                     t(`camp.setup.colors.${camp.color}`),
                     `${t(`camp.saved.opponents.${camp.personality}`)} ${camp.elo}`,
                     t('camp.saved.moves', { count: camp.judged.length }),
+                    ...(camp.over ? [t('camp.saved.over')] : []),
                     t('camp.saved.lastPlayed', {
                       date: new Date(camp.updatedAt).toLocaleDateString(i18n.language, {
                         dateStyle: 'medium',
@@ -46,7 +47,7 @@ export function CampList({
               </div>
               <div className="flex gap-2">
                 <button type="button" className={button} onClick={() => onResume(camp)}>
-                  {t('camp.saved.resume')}
+                  {t(camp.over ? 'camp.saved.view' : 'camp.saved.resume')}
                 </button>
                 <button
                   type="button"

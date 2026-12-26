@@ -6,6 +6,7 @@ import {
   openingPreview,
   campSummary,
   judgedOf,
+  judgedSoFar,
   movesAfter,
   retry,
   type CampStep,
@@ -41,6 +42,22 @@ describe('camp game', () => {
     expect(movesAfter(turn('e7e5'), ['e2e4'])).toEqual(['e2e4', 'e7e5']);
     expect(movesAfter(turn(null), [])).toEqual([]);
     expect(movesAfter(turn('c7c5'), ['e2e4', 'c7c5'])).toEqual(['e2e4', 'c7c5']);
+  });
+
+  it('does not count the last move of a reopened camp twice', () => {
+    const judged = (verdict: CampVerdict): CampTurn => ({
+      ...turn(null),
+      judged: { uci: 'h5f7', san: 'Qxf7#', verdict, principles: [], drop: 0, best: null, text: '' },
+    });
+    const saved = { judged: [{ verdict: 'loose' as const, principles: [] }] };
+    const reopened: CampStep = { moves: ['h5f7'], turn: judged('logical') };
+    const next: CampStep = { moves: ['h5f7', 'a2a3'], turn: judged('mistake') };
+    const verdicts = (...args: Parameters<typeof judgedSoFar>) =>
+      judgedSoFar(...args).map((j) => j.verdict);
+    expect(verdicts(saved, [])).toEqual(['loose']);
+    expect(verdicts(saved, [reopened])).toEqual(['loose']);
+    expect(verdicts(saved, [reopened, next])).toEqual(['loose', 'mistake']);
+    expect(verdicts(null, [reopened, next])).toEqual(['logical', 'mistake']);
   });
 
   it('goes back one position but keeps the first', () => {

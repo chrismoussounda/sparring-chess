@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoadError } from '../components/LoadError.js';
 import { Spinner } from '../components/Spinner.js';
-import { button, chip, heading } from '../components/ui.js';
+import { button, chip, heading, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 
 const VERDICT_STYLE: Record<CampVerdict, string> = {
@@ -21,6 +21,8 @@ export interface CampPanelProps {
   onBack: () => void;
   onBranch: (uci: string) => void;
   onRetry: () => void;
+  /** Offered once the game is over. */
+  onRestart?: () => void;
   /** Replies at this position already studied in this camp. */
   studied?: readonly string[];
   reviewing?: boolean;
@@ -39,6 +41,7 @@ export function CampPanel({
   onBack,
   onBranch,
   onRetry,
+  onRestart,
   studied = [],
   reviewing = false,
   nextReview = null,
@@ -126,7 +129,16 @@ export function CampPanel({
           <p className="text-sm font-medium">{t('camp.yourMove')}</p>
         </section>
       )}
-      {turn?.over && <p className="text-sm font-medium">{t('camp.over')}</p>}
+      {turn?.over && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium">{t('camp.over')}</p>
+          {onRestart && !pending && (
+            <button type="button" className={primaryButton} onClick={onRestart}>
+              {t('camp.restart')}
+            </button>
+          )}
+        </div>
+      )}
       {summary}
     </div>
   );

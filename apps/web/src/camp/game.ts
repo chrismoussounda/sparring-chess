@@ -54,6 +54,12 @@ export const judgedOf = (steps: readonly CampStep[]): CampJudged[] =>
     turn.judged ? [{ verdict: turn.judged.verdict, principles: turn.judged.principles }] : [],
   );
 
+/** Every judged move of the camp. The first step of a resumed camp only shows its saved line again. */
+export const judgedSoFar = (
+  resumed: Pick<SavedCamp, 'judged'> | null,
+  steps: readonly CampStep[],
+): CampJudged[] => (resumed ? [...resumed.judged, ...judgedOf(steps.slice(1))] : judgedOf(steps));
+
 /** What the player's judged moves did, the most frequent first. */
 export function campSummary(judged: readonly CampJudged[]): CampSummary {
   const verdicts = Object.fromEntries(CAMP_VERDICTS.map((v) => [v, 0])) as Record<
