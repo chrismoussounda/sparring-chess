@@ -86,6 +86,7 @@ export async function setup({ rateLimits = false, coachKeys = true } = {}) {
     repo: { ...players, tokenOwner: tokens.tokenOwner },
     jobs: { sync: async () => {}, analyse: async () => {} },
     chesscomExists: async () => true,
+    lichessExists: async () => true,
   });
   const scores: string[] = [];
   const thinking = {
