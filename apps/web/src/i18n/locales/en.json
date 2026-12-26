@@ -2389,6 +2389,7 @@
     "delete": {
       "title": "Delete your data",
       "body": "This removes the player's imported games, analyses, puzzles, drills, goals and plan from Sparring. Your chess.com and Lichess accounts are not touched.",
+      "lichess": "The opening explorer also stops using your Lichess account {{name}}.",
       "button": "Delete {{username}}'s data",
       "confirm": "Delete all of {{username}}'s data from Sparring? This cannot be undone.",
       "none": "No player on this device, so there is nothing of yours to delete here.",

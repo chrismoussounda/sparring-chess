@@ -2393,6 +2393,7 @@
     "delete": {
       "title": "Supprimer tes données",
       "body": "Cela retire de Sparring les parties importées du joueur, leurs analyses, ses exercices, révisions, objectifs et son plan. Tes comptes chess.com et Lichess ne sont pas touchés.",
+      "lichess": "L’explorateur d’ouvertures cesse aussi d’utiliser ton compte Lichess {{name}}.",
       "button": "Supprimer les données de {{username}}",
       "confirm": "Supprimer de Sparring toutes les données de {{username}} ? C’est définitif.",
       "none": "Aucun joueur sur cet appareil : il n’y a rien à toi à supprimer ici.",

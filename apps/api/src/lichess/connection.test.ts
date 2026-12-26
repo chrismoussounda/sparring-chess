@@ -135,6 +135,34 @@ describe('Lichess connection', () => {
     expect(await view()).toEqual({ username: 'Bob', pending: false });
   });
 
+  it('drops a sign-in under way when disconnected', async () => {
+    const { app, connection } = await setup();
+    const state = (await start(app)).get('state');
+    await app.inject({ method: 'DELETE', url: '/lichess/connection' });
+    await app.inject({ url: `/lichess/connection/callback?code=c1&state=${state}` });
+    expect(connection.token()).toBeNull();
+  });
+
+  it('keeps no token when disconnected while Lichess finishes the sign-in', async () => {
+    const answer = lichess();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { app, connection, fetch } = await setup(
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        await held;
+        return answer(url, init);
+      }),
+    );
+    const state = (await start(app)).get('state');
+    const done = app.inject({ url: `/lichess/connection/callback?code=c1&state=${state}` });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    await app.inject({ method: 'DELETE', url: '/lichess/connection' });
+    release();
+    expect((await done).body).toContain('was not connected');
+    expect(connection.token()).toBeNull();
+    expect(fetch.mock.lastCall![1]!.method).toBe('DELETE');
+  });
+
   it('answers without waiting for Lichess to revoke', async () => {
     const { app, connection } = await setup(vi.fn(() => new Promise<Response>(() => {})));
     await connection.save('lip_abc', 'Bob');
