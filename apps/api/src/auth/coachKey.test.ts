@@ -9,7 +9,8 @@ import type { Account } from '@sparring/db';
 import type { AccountView, CoachKeyView } from '@sparring/shared';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
-import { coachFor, openCoachKey, ownCoach, sealCoachKey } from './coachKey.js';
+import { seal, unseal } from '../sealed.js';
+import { coachFor, ownCoach } from './coachKey.js';
 import { SESSION_COOKIE } from './sessions.js';
 import { COACH_SECRET, setup, signUp, type App } from './testing.js';
 
@@ -37,17 +38,17 @@ const me = async (app: App, cookie: string) =>
 
 describe('sealed coach keys', () => {
   it('open only with the same secret and account', () => {
-    const sealed = sealCoachKey(KEY, COACH_SECRET, 'a1');
+    const sealed = seal(KEY, COACH_SECRET, 'a1');
     expect(sealed).toMatch(/^v1\.[\w-]+\.[\w-]+\.[\w-]+$/);
     expect(sealed).not.toContain('abcdefghij');
-    expect(sealCoachKey(KEY, COACH_SECRET, 'a1')).not.toBe(sealed);
-    expect(openCoachKey(sealed, COACH_SECRET, 'a1')).toBe(KEY);
-    expect(openCoachKey(sealed, COACH_SECRET, 'a2')).toBeNull();
-    expect(openCoachKey(sealed, Buffer.alloc(32, 8), 'a1')).toBeNull();
+    expect(seal(KEY, COACH_SECRET, 'a1')).not.toBe(sealed);
+    expect(unseal(sealed, COACH_SECRET, 'a1')).toBe(KEY);
+    expect(unseal(sealed, COACH_SECRET, 'a2')).toBeNull();
+    expect(unseal(sealed, Buffer.alloc(32, 8), 'a1')).toBeNull();
     const [version, iv, tag, data] = sealed.split('.');
     const flipped = `${data!.slice(0, -2)}${data!.endsWith('AA') ? 'BB' : 'AA'}`;
-    expect(openCoachKey([version, iv, tag, flipped].join('.'), COACH_SECRET, 'a1')).toBeNull();
-    expect(openCoachKey('v2.x.y.z', COACH_SECRET, 'a1')).toBeNull();
+    expect(unseal([version, iv, tag, flipped].join('.'), COACH_SECRET, 'a1')).toBeNull();
+    expect(unseal('v2.x.y.z', COACH_SECRET, 'a1')).toBeNull();
   });
 });
 
@@ -63,7 +64,7 @@ describe('PUT and DELETE /account/coach-key', () => {
     expect((await me(app, cookie)).coachKey).toEqual({ available: true, saved: SAVED });
     const account = accounts.accounts[0]!;
     expect(account.coachKey).not.toContain(KEY);
-    expect(openCoachKey(account.coachKey!, COACH_SECRET, account.id)).toBe(KEY);
+    expect(unseal(account.coachKey!, COACH_SECRET, account.id)).toBe(KEY);
 
     const removed = await app.inject({
       method: 'DELETE',
@@ -139,7 +140,7 @@ describe('ownCoach', () => {
 
   it('builds a coach on the saved key, and nothing without one', async () => {
     const built: OpenAICompatibleOptions[] = [];
-    const sealed = sealCoachKey(KEY, COACH_SECRET, 'a1');
+    const sealed = seal(KEY, COACH_SECRET, 'a1');
     const endpoint = {
       coachKeyHint: 'WXYZ',
       coachBaseUrl: SAVED.baseUrl,

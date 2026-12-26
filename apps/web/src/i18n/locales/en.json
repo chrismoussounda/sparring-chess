@@ -1060,6 +1060,8 @@
       "empty": "No games reach this position.",
       "unavailable": "The explorer is not available right now.",
       "busy": "The explorer is busy: try again in a minute.",
+      "notConnected": "Lichess only opens its explorer to signed-in players.",
+      "allow": "Allow it from the Account page",
       "inRepertoire": "In your repertoire"
     },
     "coverage": {
@@ -2207,6 +2209,16 @@
     "volume": "Volume"
   },
   "account": {
+    "lichessConnection": {
+      "title": "Lichess opening explorer",
+      "why": "Lichess only opens its opening explorer to signed-in players. Allow it with a Lichess account so the explorer and the training camp show what players of your level answer. This stays on this device and asks for no permission: it does not sign you in to Sparring, link your account or import your games.",
+      "connect": "Allow the Lichess explorer",
+      "waiting": "Finish signing in to Lichess in your browser, then come back here.",
+      "open": "Open Lichess if nothing opened",
+      "connected": "Allowed with the Lichess account {{name}}: the opening explorer uses the Lichess games.",
+      "disconnect": "Stop using this account",
+      "failed": "Lichess could not be reached. Try again."
+    },
     "title": "Account",
     "intro": "An account keeps your players and your training safe, and brings them to every device you sign in on.",
     "signIn": "Sign in",

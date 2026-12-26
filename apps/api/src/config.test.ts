@@ -62,6 +62,14 @@ describe('loadConfig', () => {
     ).toMatchObject({ GOOGLE_CLIENT_ID: 'id', LICHESS_CLIENT_ID: 'sparring' });
   });
 
+  it('takes the Lichess token file and its key together or not at all', () => {
+    const file = { ...base, LICHESS_TOKEN_FILE: 'lichess.token' };
+    expect(() => loadConfig(file)).toThrow(/go together/);
+    expect(loadConfig({ ...file, LICHESS_TOKEN_KEY: 'ab'.repeat(32) }).LICHESS_TOKEN_KEY).toEqual(
+      Buffer.alloc(32, 0xab),
+    );
+  });
+
   it('serves no web build unless WEB_DIR names one', () => {
     expect(loadConfig(base).WEB_DIR).toBeUndefined();
     expect(loadConfig({ ...base, WEB_DIR: '../web/dist' }).WEB_DIR).toBe('../web/dist');

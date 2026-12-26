@@ -8,7 +8,7 @@ import {
   type ExplorerPosition,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
-import { LichessError } from '../lichess/queue.js';
+import { LichessError, LichessNotConnected } from '../lichess/queue.js';
 import type { ExplorerRequest, LichessExplorer } from './lichess.js';
 
 export interface ExplorerDeps {
@@ -26,7 +26,7 @@ export const explorerRoutes: FastifyPluginAsync<ExplorerDeps> = async (app, deps
       return await deps.lichess.position(request);
     } catch (err) {
       if (!(err instanceof LichessError)) throw err;
-      app.log.warn({ err }, 'opening explorer failed');
+      if (!(err instanceof LichessNotConnected)) app.log.warn({ err }, 'opening explorer failed');
       return reply.code(err.status).send({ error: err.message });
     }
   }

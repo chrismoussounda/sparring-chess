@@ -21,10 +21,20 @@ export class LichessError extends Error {
   }
 }
 
+/** No Lichess account is connected, or Lichess no longer accepts its token. */
+export class LichessNotConnected extends LichessError {
+  constructor(name: string) {
+    super(`${name} is not connected`, 403);
+  }
+}
+
 export interface LichessQueueDeps {
   /** How errors name the service, e.g. "the Lichess explorer". */
   name: string;
-  token?: string;
+  /** A function when the token can change while the API runs (connected from the desktop app). */
+  token?: string | (() => string | null);
+  /** Lichess refused a connected account's token: it expired or was revoked there. */
+  onUnauthorized?: (refused: string) => void;
   fetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -71,11 +81,14 @@ export class LichessQueue {
     const wait = this.pausedUntil - this.now();
     if (wait > 0) await this.sleep(wait);
 
-    const { name } = this.deps;
+    const { name, token } = this.deps;
+    const bearer = typeof token === 'function' ? token() : token;
+    // The account can be disconnected while its lookups wait in the queue.
+    if (typeof token === 'function' && !bearer) throw new LichessNotConnected(name);
     const response = await this.fetch(url, {
       headers: {
         accept: 'application/json',
-        ...(this.deps.token && { authorization: `Bearer ${this.deps.token}` }),
+        ...(bearer && { authorization: `Bearer ${bearer}` }),
       },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }).catch((err: unknown) => {
@@ -89,6 +102,12 @@ export class LichessQueue {
       this.pausedUntil = this.now() + BACK_OFF_MS;
       if (retried) throw new LichessError(`${name} is rate limiting us`, 503);
       return this.getJson(url, true);
+    }
+    if (response.status === 401 && typeof token === 'function' && bearer) {
+      const current = token();
+      if (current && current !== bearer) return this.getJson(url, retried);
+      this.deps.onUnauthorized?.(bearer);
+      throw new LichessNotConnected(name);
     }
     if (!response.ok) throw new LichessError(`${name} answered ${response.status}`, 502);
     return response.json().catch(() => null);

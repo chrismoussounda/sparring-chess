@@ -13,8 +13,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, Manager, RunEvent, Url, WebviewWindow};
+use tauri::webview::{NewWindowResponse, PageLoadEvent};
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
 use error::Error;
@@ -67,6 +67,18 @@ fn open_logs(app: AppHandle) {
         let _ = app
             .opener()
             .open_path(dir.display().to_string(), None::<&str>);
+    }
+}
+
+fn open_link(app: &AppHandle, url: Url) {
+    let window = app.get_webview_window("main").expect("the main window");
+    if window
+        .url()
+        .is_ok_and(|current| current.origin() == url.origin())
+    {
+        let _ = window.navigate(url);
+    } else if matches!(url.scheme(), "http" | "https") {
+        let _ = app.opener().open_url(url.as_str(), None::<&str>);
     }
 }
 
@@ -167,6 +179,26 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            let config = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|window| window.label == "main")
+                .expect("the main window in tauri.conf.json")
+                .clone();
+            let handle = app.handle().clone();
+            WebviewWindowBuilder::from_config(app.handle(), &config)?
+                // A link to another site (Lichess sign-in, GitHub) opens in the system browser,
+                // where the user is signed in, not in a bare window of the app.
+                // The app's own pages stay in it: the browser has neither its player nor its session.
+                .on_new_window(move |url, _| {
+                    let app = handle.clone();
+                    // Off the event loop, which this handler blocks and the window calls need.
+                    std::thread::spawn(move || open_link(&app, url));
+                    NewWindowResponse::Deny
+                })
+                .build()?;
             let handle = app.handle().clone();
             std::thread::spawn(move || boot(handle));
             Ok(())

@@ -2,7 +2,8 @@ import type { KeyCheck } from '@sparring/coach';
 import type { AccountRepo } from '@sparring/db';
 import { coachKeySchema, type CoachKeyView, type SavedCoachKey } from '@sparring/shared';
 import type { FastifyPluginAsync } from 'fastify';
-import { coachKeyHint, sealCoachKey } from './coachKey.js';
+import { seal } from '../sealed.js';
+import { coachKeyHint } from './coachKey.js';
 
 export interface KeyToCheck {
   baseUrl: string;
@@ -46,7 +47,7 @@ export const coachKeyRoutes: FastifyPluginAsync<CoachKeyDeps> = async (
     const saved: SavedCoachKey = { hint: coachKeyHint(key), baseUrl, modelFast, modelDeep };
     await accounts.setCoachKey(accountId, {
       ...saved,
-      sealed: sealCoachKey(key, secret, accountId),
+      sealed: seal(key, secret, accountId),
     });
     const view: CoachKeyView = { available: true, saved };
     return view;

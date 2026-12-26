@@ -129,6 +129,20 @@ describe('PitfallFinder', () => {
     expect(explorer).toHaveBeenCalledOnce();
   });
 
+  it('is not available while the explorer waits for a Lichess account', () => {
+    const { lines } = setup();
+    const waiting = (connected: boolean) =>
+      new PitfallFinder({
+        repo: {} as PitfallRepo,
+        explorer: vi.fn(),
+        connected: () => connected,
+        lines,
+        log: { warn: vi.fn() } as unknown as FastifyBaseLogger,
+      }).available;
+    expect(waiting(false)).toBe(false);
+    expect(waiting(true)).toBe(true);
+  });
+
   it('does not scan without the explorer', async () => {
     const { lines } = setup();
     const finder = new PitfallFinder({

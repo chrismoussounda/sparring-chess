@@ -128,6 +128,7 @@ impl Stack {
         }
         let secrets = Secrets::new(data_dir.join("secrets"), keychain);
         let session_secret = secrets.get_or_create("session")?;
+        let lichess_key = secrets.get_or_create("lichess")?;
         let (supervisor, postgres) = (&self.supervisor, &self.postgres);
 
         // One process each for the API and the worker: with a shared model, or two models in one
@@ -212,6 +213,11 @@ impl Stack {
                 ("SESSION_SECRET", session_secret),
                 ("TRUST_PROXY", "false".into()),
                 ("MAIA3_URL", maia_live),
+                (
+                    "LICHESS_TOKEN_FILE",
+                    data_dir.join("lichess.token").display().to_string(),
+                ),
+                ("LICHESS_TOKEN_KEY", lichess_key),
             ]),
         ))?;
         wait_http("the API", &format!("{origin}/api/health"), READY_TIMEOUT)?;

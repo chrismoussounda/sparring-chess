@@ -31,6 +31,8 @@ export type PitfallExplorer = (request: {
 export interface PitfallFinderDeps {
   repo: PitfallRepo;
   explorer: PitfallExplorer | null;
+  /** False while the explorer waits for a Lichess account; scans would only fail. */
+  connected?: () => boolean;
   /** Engine lines for the scan; they should not hold up live games. */
   lines: LineEngine | null;
   log: FastifyBaseLogger;
@@ -72,7 +74,7 @@ export class PitfallFinder {
   constructor(private readonly deps: PitfallFinderDeps) {}
 
   get available() {
-    return !!this.deps.explorer && !!this.deps.lines;
+    return !!this.deps.explorer && !!this.deps.lines && (this.deps.connected?.() ?? true);
   }
 
   /**

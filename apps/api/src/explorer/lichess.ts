@@ -7,7 +7,12 @@ import {
   type ExplorerSpeed,
 } from '@sparring/shared';
 import { z } from 'zod';
-import { LichessError, LichessQueue, type LichessPriority } from '../lichess/queue.js';
+import {
+  LichessError,
+  LichessNotConnected,
+  LichessQueue,
+  type LichessPriority,
+} from '../lichess/queue.js';
 
 const MOVES = 20;
 const TTL_SECONDS = { lichess: 7 * 86_400, masters: 30 * 86_400 };
@@ -36,7 +41,9 @@ export type ExplorerRequest =
   | { db: 'masters'; fen: string };
 
 export interface LichessExplorerDeps {
-  token: string;
+  /** Null while no Lichess account is connected: lookups then fail as when offline. */
+  token: string | (() => string | null);
+  onUnauthorized?: (refused: string) => void;
   cache: KeyValueStore;
   baseUrl?: string;
   fetch?: typeof fetch;
@@ -70,6 +77,10 @@ export class LichessExplorer {
     const key = `explorer:v2:${url.search}`;
     const cached = await this.deps.cache.get(key);
     if (cached) return JSON.parse(cached) as ExplorerPosition;
+    const { token } = this.deps;
+    if (typeof token === 'function' && !token()) {
+      throw new LichessNotConnected('the Lichess explorer');
+    }
 
     return this.queue.run(key, priority, async () => {
       const position = this.parse(await this.queue.getJson(url));

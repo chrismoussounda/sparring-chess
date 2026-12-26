@@ -1064,6 +1064,8 @@
       "empty": "Aucune partie n’arrive à cette position.",
       "unavailable": "L’explorateur n’est pas disponible pour le moment.",
       "busy": "L’explorateur est occupé : réessaie dans une minute.",
+      "notConnected": "Lichess n’ouvre son explorateur qu’aux joueurs connectés.",
+      "allow": "Autorise-le depuis la page Compte",
       "inRepertoire": "Dans ton répertoire"
     },
     "coverage": {
@@ -2211,6 +2213,16 @@
     "volume": "Volume"
   },
   "account": {
+    "lichessConnection": {
+      "title": "Explorateur d’ouvertures Lichess",
+      "why": "Lichess n’ouvre son explorateur d’ouvertures qu’aux joueurs connectés. Autorise-le avec un compte Lichess pour que l’explorateur et le camp d’entraînement montrent ce que répondent les joueurs de ton niveau. Cela reste sur cet appareil et ne demande aucune permission : cela ne te connecte pas à Sparring, ne lie pas ton compte et n’importe pas tes parties.",
+      "connect": "Autoriser l’explorateur Lichess",
+      "waiting": "Termine la connexion à Lichess dans ton navigateur, puis reviens ici.",
+      "open": "Ouvrir Lichess si rien ne s’est ouvert",
+      "connected": "Autorisé avec le compte Lichess {{name}} : l’explorateur d’ouvertures utilise les parties Lichess.",
+      "disconnect": "Ne plus utiliser ce compte",
+      "failed": "Impossible de joindre Lichess. Réessaie."
+    },
     "title": "Compte",
     "intro": "Un compte met tes profils et ton entraînement à l’abri, et les retrouve sur chaque appareil où tu te connectes.",
     "signIn": "Se connecter",
