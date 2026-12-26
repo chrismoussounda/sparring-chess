@@ -34,7 +34,7 @@ export interface LichessQueueDeps {
   /** A function when the token can change while the API runs (connected from the desktop app). */
   token?: string | (() => string | null);
   /** Lichess refused a connected account's token: it expired or was revoked there. */
-  onUnauthorized?: () => void;
+  onUnauthorized?: (refused: string) => void;
   fetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -83,6 +83,8 @@ export class LichessQueue {
 
     const { name, token } = this.deps;
     const bearer = typeof token === 'function' ? token() : token;
+    // The account can be disconnected while its lookups wait in the queue.
+    if (typeof token === 'function' && !bearer) throw new LichessNotConnected(name);
     const response = await this.fetch(url, {
       headers: {
         accept: 'application/json',
@@ -101,8 +103,10 @@ export class LichessQueue {
       if (retried) throw new LichessError(`${name} is rate limiting us`, 503);
       return this.getJson(url, true);
     }
-    if (response.status === 401 && typeof token === 'function') {
-      this.deps.onUnauthorized?.();
+    if (response.status === 401 && typeof token === 'function' && bearer) {
+      const current = token();
+      if (current && current !== bearer) return this.getJson(url, retried);
+      this.deps.onUnauthorized?.(bearer);
       throw new LichessNotConnected(name);
     }
     if (!response.ok) throw new LichessError(`${name} answered ${response.status}`, 502);

@@ -1,6 +1,6 @@
 import { MemoryStore } from '@sparring/coach';
 import { EXPLORER_SPEEDS } from '@sparring/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LichessError, LichessNotConnected } from '../lichess/queue.js';
 import { LichessExplorer } from './lichess.js';
 
@@ -111,6 +111,46 @@ describe('LichessExplorer', () => {
       status: 403,
     });
     expect(token).toBeNull();
+  });
+
+  it('asks again with the new token when the account changed during a lookup', async () => {
+    let token = 'old';
+    const sent: (string | null)[] = [];
+    const refused = vi.fn();
+    const { fetch } = fakeLichess();
+    const client = new LichessExplorer({
+      token: () => token,
+      onUnauthorized: refused,
+      cache: new MemoryStore(),
+      fetch: async (url, init) => {
+        sent.push(new Headers(init?.headers).get('authorization'));
+        if (token === 'new') return fetch(url, init);
+        token = 'new';
+        return new Response(null, { status: 401 });
+      },
+    });
+    await client.position({ db: 'lichess', fen: afterE4 });
+    expect(sent).toEqual(['Bearer old', 'Bearer new']);
+    expect(refused).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing for the lookups still queued when the account is disconnected', async () => {
+    let token: string | null = 'revoked';
+    const fake = fakeLichess([401]);
+    const client = new LichessExplorer({
+      token: () => token,
+      onUnauthorized: () => {
+        token = null;
+      },
+      cache: new MemoryStore(),
+      fetch: fake.fetch,
+    });
+    const results = await Promise.allSettled([
+      client.position({ db: 'lichess', fen: afterE4 }),
+      client.position({ db: 'lichess', fen: afterD4 }),
+    ]);
+    expect(results).toMatchObject([{ reason: { status: 403 } }, { reason: { status: 403 } }]);
+    expect(fake.calls).toHaveLength(1);
   });
 
   it('sends one request at a time and answers repeats from the cache', async () => {

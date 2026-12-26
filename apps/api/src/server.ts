@@ -143,7 +143,10 @@ const explorerToken = config.LICHESS_TOKEN ?? (lichessConnection && lichessConne
 const lichessExplorer = explorerToken
   ? new LichessExplorer({
       token: explorerToken,
-      onUnauthorized: () => void lichessConnection?.clear(),
+      onUnauthorized: (refused) =>
+        void lichessConnection
+          ?.forget(refused)
+          .catch((err: unknown) => app.log.warn({ err }, 'could not delete the Lichess token')),
       cache: cacheStore,
       baseUrl: config.LICHESS_EXPLORER_URL,
     })

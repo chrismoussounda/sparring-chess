@@ -15,6 +15,8 @@ export interface LichessConnection {
   username(): string | null;
   save(token: string, username: string): Promise<void>;
   clear(): Promise<void>;
+  /** Clears only while `token` is still the one in use: another may have replaced it. */
+  forget(token: string): Promise<void>;
 }
 
 const stored = z.object({ token: z.string().min(1), username: z.string().min(1) });
@@ -29,16 +31,32 @@ export function fileConnection(path: string, key: Buffer): LichessConnection {
   } catch {
     current = null;
   }
+  // One file operation at a time: a late delete must not take the token saved after it.
+  let last: Promise<void> = Promise.resolve();
+  const inOrder = (operation: () => Promise<void>) => (last = last.then(operation, operation));
+  const clear = () => {
+    current = null;
+    return inOrder(() => rm(path, { force: true }));
+  };
   return {
     token: () => current?.token ?? null,
     username: () => current?.username ?? null,
     async save(token, username) {
-      await writeFile(path, seal(JSON.stringify({ token, username }), key, OWNER), { mode: 0o600 });
-      current = { token, username };
+      const before = current;
+      const next = { token, username };
+      current = next;
+      try {
+        await inOrder(() =>
+          writeFile(path, seal(JSON.stringify(next), key, OWNER), { mode: 0o600 }),
+        );
+      } catch (err) {
+        if (current === next) current = before;
+        throw err;
+      }
     },
-    async clear() {
-      await rm(path, { force: true });
-      current = null;
+    clear,
+    forget: async (token) => {
+      if (current?.token === token) await clear();
     },
   };
 }
@@ -55,6 +73,7 @@ export interface LichessConnectionDeps {
 }
 
 const PENDING_MS = 10 * 60_000;
+const TIMEOUT_MS = 10_000;
 
 const PAGES = {
   en: {
@@ -88,20 +107,25 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
   const now = deps.now ?? Date.now;
   const redirectUri = `${deps.apiUrl}/lichess/connection/callback`;
   const pending = new Map<string, { verifier: string; expiresAt: number }>();
-  // On a best effort: offline, the token is still forgotten here.
+  const dropExpired = () => {
+    for (const [key, value] of pending) if (value.expiresAt <= now()) pending.delete(key);
+  };
+  // On a best effort, and never waited for: offline, the token is still forgotten here.
   const revoke = (token: string) =>
-    deps
+    void deps
       .fetch(`${origin}/api/token`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}`, 'User-Agent': USER_AGENT },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       })
-      .then(
-        () => {},
-        () => {},
-      );
+      .catch(() => {});
 
   app.get('/lichess/connection', async () => {
-    const view: LichessConnectionView = { username: connection.username() };
+    dropExpired();
+    const view: LichessConnectionView = {
+      username: connection.username(),
+      pending: pending.size > 0,
+    };
     return view;
   });
 
@@ -110,7 +134,7 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
       return reply.code(401).send({ error: 'this device has no player' });
     }
     const { state, verifier, challenge } = oauthSecrets();
-    for (const [key, value] of pending) if (value.expiresAt <= now()) pending.delete(key);
+    dropExpired();
     pending.set(state, { verifier, expiresAt: now() + PENDING_MS });
     const url = `${origin}/oauth?${new URLSearchParams({
       response_type: 'code',
@@ -147,6 +171,7 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
           redirect_uri: redirectUri,
           client_id: deps.clientId,
         }).toString(),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!response.ok) throw new Error(`lichess token answered ${response.status}`);
       const { access_token: token } = z
@@ -155,28 +180,28 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
       issued = token;
       const account = await deps.fetch(`${origin}/api/account`, {
         headers: { Authorization: `Bearer ${token}`, 'User-Agent': USER_AGENT },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!account.ok) throw new Error(`lichess account answered ${account.status}`);
       const { username } = z.object({ username: z.string().min(1) }).parse(await account.json());
       const previous = connection.token();
       await connection.save(token, username);
-      if (previous && previous !== token) await revoke(previous);
+      pending.clear();
+      if (previous && previous !== token) revoke(previous);
       return done(PAGES[lang].connected(username));
     } catch (err) {
       // A token Lichess issued and the app does not keep would stay valid there for a year.
-      if (issued && connection.token() !== issued) await revoke(issued);
+      if (issued && connection.token() !== issued) revoke(issued);
       request.log.warn({ err }, 'connecting Lichess failed');
       return done(PAGES[lang].failed);
     }
   });
 
-  app.delete('/lichess/connection', async (request, reply) => {
-    if (!(await editorOf(deps.players, request))) {
-      return reply.code(401).send({ error: 'this device has no player' });
-    }
+  // Asks for no player: the account stays connected when the device's player is deleted.
+  app.delete('/lichess/connection', async (_request, reply) => {
     const token = connection.token();
+    if (token) revoke(token);
     await connection.clear();
-    if (token) await revoke(token);
     return reply.code(204).send();
   });
 };

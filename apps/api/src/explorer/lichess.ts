@@ -43,7 +43,7 @@ export type ExplorerRequest =
 export interface LichessExplorerDeps {
   /** Null while no Lichess account is connected: lookups then fail as when offline. */
   token: string | (() => string | null);
-  onUnauthorized?: () => void;
+  onUnauthorized?: (refused: string) => void;
   cache: KeyValueStore;
   baseUrl?: string;
   fetch?: typeof fetch;

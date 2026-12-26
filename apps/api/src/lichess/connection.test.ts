@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify from 'fastify';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import { fileConnection, lichessConnectionRoutes } from './connection.js';
 
@@ -22,7 +22,7 @@ function lichess() {
   });
 }
 
-async function setup(fetch = lichess()) {
+async function setup(fetch: Mock<typeof globalThis.fetch> = lichess(), now?: () => number) {
   const file = join(mkdtempSync(join(tmpdir(), 'lichess-')), 'lichess.token');
   const connection = fileConnection(file, KEY);
   const players = memoryPlayerRepo();
@@ -35,6 +35,7 @@ async function setup(fetch = lichess()) {
     apiUrl: 'http://127.0.0.1:5000/api',
     clientId: 'sparring',
     fetch,
+    now,
   });
   return { app, connection, file, fetch };
 }
@@ -48,7 +49,10 @@ async function start(app: Awaited<ReturnType<typeof setup>>['app']) {
 describe('Lichess connection', () => {
   it('connects an account and keeps its token sealed in the file', async () => {
     const { app, connection, file, fetch } = await setup();
-    expect((await app.inject({ url: '/lichess/connection' })).json()).toEqual({ username: null });
+    expect((await app.inject({ url: '/lichess/connection' })).json()).toEqual({
+      username: null,
+      pending: false,
+    });
 
     const params = await start(app);
     expect(params.get('redirect_uri')).toBe(
@@ -63,7 +67,10 @@ describe('Lichess connection', () => {
     });
     expect(done.body).toContain('Compte Lichess Bob connecté');
     expect(connection.token()).toBe('lip_abc');
-    expect((await app.inject({ url: '/lichess/connection' })).json()).toEqual({ username: 'Bob' });
+    expect((await app.inject({ url: '/lichess/connection' })).json()).toEqual({
+      username: 'Bob',
+      pending: false,
+    });
     expect(readFileSync(file, 'utf8')).not.toMatch(/lip_abc|Bob/);
     if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(fileConnection(file, KEY).token()).toBe('lip_abc');
@@ -89,6 +96,48 @@ describe('Lichess connection', () => {
       url: `/lichess/connection/callback?code=c1&state=${params.get('state')}`,
     });
     expect(reused.body).toContain('was not connected');
+    expect(connection.token()).toBeNull();
+  });
+
+  it('tells a sign-in is pending until it is cancelled or expires', async () => {
+    let time = 0;
+    const { app } = await setup(lichess(), () => time);
+    const pending = async () =>
+      (await app.inject({ url: '/lichess/connection' })).json<{ pending: boolean }>().pending;
+    const params = await start(app);
+    expect(await pending()).toBe(true);
+    await app.inject({
+      url: `/lichess/connection/callback?error=access_denied&state=${params.get('state')}`,
+    });
+    expect(await pending()).toBe(false);
+
+    await start(app);
+    time = 10 * 60_000;
+    expect(await pending()).toBe(false);
+  });
+
+  it('answers without waiting for Lichess to revoke', async () => {
+    const { app, connection } = await setup(vi.fn(() => new Promise<Response>(() => {})));
+    await connection.save('lip_abc', 'Bob');
+    const res = await app.inject({ method: 'DELETE', url: '/lichess/connection' });
+    expect(res.statusCode).toBe(204);
+  });
+
+  it('forgets a refused token only while it is the one in use', async () => {
+    const { connection, file } = await setup();
+    await connection.save('lip_old', 'Bob');
+    await Promise.all([connection.forget('lip_old'), connection.save('lip_new', 'Bob')]);
+    await connection.forget('lip_old');
+    expect(connection.token()).toBe('lip_new');
+    expect(fileConnection(file, KEY).token()).toBe('lip_new');
+  });
+
+  it('forgets the token in memory even when its file cannot be deleted', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'lichess-'));
+    const connection = fileConnection(folder, KEY);
+    await expect(connection.save('lip_abc', 'Bob')).rejects.toThrow();
+    expect(connection.token()).toBeNull();
+    await expect(connection.clear()).rejects.toThrow();
     expect(connection.token()).toBeNull();
   });
 
@@ -123,15 +172,12 @@ describe('Lichess connection', () => {
     expect(revoked(failing.fetch)).toEqual(['Bearer lip_abc']);
   });
 
-  it('disconnects, revoking the token, and asks for the device player', async () => {
+  it('asks for the device player to connect, not to disconnect, which revokes the token', async () => {
     const { app, connection, file, fetch } = await setup();
     await connection.save('lip_abc', 'Bob');
-    expect((await app.inject({ method: 'DELETE', url: '/lichess/connection' })).statusCode).toBe(
-      401,
-    );
     expect((await app.inject({ method: 'POST', url: '/lichess/connection' })).statusCode).toBe(401);
 
-    const res = await app.inject({ method: 'DELETE', url: '/lichess/connection', headers: auth });
+    const res = await app.inject({ method: 'DELETE', url: '/lichess/connection' });
     expect(res.statusCode).toBe(204);
     expect(connection.token()).toBeNull();
     expect(existsSync(file)).toBe(false);
