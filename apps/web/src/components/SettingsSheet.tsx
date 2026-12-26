@@ -5,6 +5,7 @@ import {
   pickLanguage,
   PLAYER_LEVELS,
   STREAK_RULES,
+  SUPPORTED_LANGUAGES,
   type PlayerLevel,
 } from '@sparring/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +13,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sheet } from './Sheet.js';
+import { changeLanguage, languageName } from '../i18n/index.js';
 import { APP_THEMES, appTheme } from '../appearance.js';
 import { ANIMATION_SPEEDS, animationSpeed, COORDINATES, coordinates } from '../boardOptions.js';
 import { guidedQuestions, simpleWords } from '../coach/settings.js';
@@ -163,7 +165,7 @@ function SoundSection() {
 }
 
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const prefs = usePrefs();
   const isNew = useIsNewPlayer();
   const theme = boardTheme(prefs.boardTheme);
@@ -171,6 +173,15 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet title={t('settings.title')} onClose={onClose}>
+      <Section title={t('language')}>
+        <Segmented
+          label={t('language')}
+          value={pickLanguage([i18n.language])}
+          options={SUPPORTED_LANGUAGES.map((lng) => ({ value: lng, label: languageName(lng) }))}
+          onChange={(lng) => void changeLanguage(lng)}
+        />
+      </Section>
+
       <Section title={t('settings.appearance')}>
         <Segmented
           label={t('settings.appearance')}

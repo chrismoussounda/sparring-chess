@@ -22,6 +22,12 @@ export async function changeLanguage(lng: Language): Promise<void> {
   await i18n.changeLanguage(lng);
 }
 
+/** A language in its own words, so a player who cannot read the current one finds theirs. */
+export function languageName(lng: Language): string {
+  const name = new Intl.DisplayNames(lng, { type: 'language' }).of(lng) ?? lng;
+  return name.charAt(0).toLocaleUpperCase(lng) + name.slice(1);
+}
+
 // Only the language in use is downloaded, before the first render.
 export async function startI18n(): Promise<void> {
   const saved = readStorage(STORAGE_KEY);
