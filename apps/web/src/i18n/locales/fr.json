@@ -783,6 +783,7 @@
       "engine": "Moteur {{score}} · meilleur coup {{move}}",
       "thinking": "Le moteur réfléchit…",
       "back": "Retour à la partie",
+      "exploring": "Autre suite en cours",
       "clock": "Il restait {{left}} à la pendule",
       "clockSpent": "Il restait {{left}} à la pendule, ce coup a pris {{spent}}",
       "trouble": "manque de temps"
