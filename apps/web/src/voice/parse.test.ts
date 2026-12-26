@@ -40,9 +40,22 @@ describe('parseVoiceMove', () => {
     for (const said of ['knight f3', 'knight to f3', 'night to f3', 'Nf3', 'knight to f three']) {
       expect(sans(said, 'en'), said).toEqual(['Nf3']);
     }
-    for (const said of ['cavalier f3', 'cavalier en f3', 'cavalier f trois', 'cheval f3']) {
+    for (const said of [
+      'cavalier f3',
+      'cavalier en f3',
+      'cavalier f trois',
+      'cheval f3',
+      'Chevalier F3',
+    ]) {
       expect(sans(said, 'fr'), said).toEqual(['Nf3']);
     }
+  });
+
+  it('reads piece names of the other language', () => {
+    expect(sans('knight f3', 'fr')).toEqual(['Nf3']);
+    expect(sans('cavalier f3', 'en')).toEqual(['Nf3']);
+    expect(sans('chevalier f3', 'en')).toEqual(['Nf3']);
+    expect(sans('bishop b5', 'fr', ITALIAN)).toEqual(['Bb5']);
   });
 
   it('reads "to" and "for" as ranks only right after a file', () => {

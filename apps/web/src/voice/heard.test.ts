@@ -24,6 +24,31 @@ describe('readHeard', () => {
     expect(reading).toMatchObject({ kind: 'move', move: { san: 'e4' } });
   });
 
+  const at = (said: string[], lang: 'en' | 'fr') => {
+    const reading = readHeard(said, lang, START_FEN, allDests(START_FEN));
+    if (reading.kind === 'move') return reading.move.san;
+    return reading.kind === 'choices' ? reading.moves.map((m) => m.san).sort() : reading.kind;
+  };
+
+  it('never plays a pawn for a piece name it did not understand', () => {
+    expect(at(['nine f3'], 'en')).toEqual(['Nf3', 'f3']);
+    expect(at(['naïf f3'], 'fr')).toEqual(['Nf3', 'f3']);
+    expect(at(['naïf e4'], 'fr')).toEqual(['e4']);
+    expect(at(['naïf f3', 'f3'], 'fr')).toEqual(['Nf3', 'f3']);
+    expect(at(['nine f3', 'knight f3'], 'en')).toBe('Nf3');
+  });
+
+  it('asks when another alternative names a piece for the same square', () => {
+    expect(at(['f3', 'knight f3'], 'en')).toEqual(['Nf3', 'f3']);
+    expect(at(['f3', 'knight c3'], 'en')).toBe('f3');
+  });
+
+  it('plays a pawn for a bare square and the words around a move', () => {
+    expect(at(['f3'], 'fr')).toBe('f3');
+    expect(at(['je joue e4'], 'fr')).toBe('e4');
+    expect(at(['I move to e4'], 'en')).toBe('e4');
+  });
+
   it('offers a choice when two pieces can make the move', () => {
     const reading = readHeard(['knight c3'], 'en', TWO_KNIGHTS, allDests(TWO_KNIGHTS));
     expect(reading.kind).toBe('choices');

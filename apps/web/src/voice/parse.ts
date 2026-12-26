@@ -10,7 +10,7 @@ type Token =
   | { kind: 'side'; side: 'short' | 'long' }
   | { kind: 'promote' };
 
-const PIECES: Record<Language, Record<string, PieceSymbol>> = {
+const OWN_PIECES: Record<Language, Record<string, PieceSymbol>> = {
   en: {
     king: 'k',
     kings: 'k',
@@ -45,8 +45,20 @@ const PIECES: Record<Language, Record<string, PieceSymbol>> = {
     cavalier: 'n',
     cavaliers: 'n',
     cheval: 'n',
+    chevaux: 'n',
+    chevalier: 'n',
+    chevaliers: 'n',
     pion: 'p',
     pions: 'p',
+  },
+};
+
+/** Players mix the two languages, whatever the app's is. In French "castle" stays unknown: it may mean castling. */
+const PIECES: Record<Language, Record<string, PieceSymbol>> = {
+  en: { ...OWN_PIECES.fr, ...OWN_PIECES.en },
+  fr: {
+    ...Object.fromEntries(Object.entries(OWN_PIECES.en).filter(([word]) => word !== 'castle')),
+    ...OWN_PIECES.fr,
   },
 };
 
@@ -147,6 +159,20 @@ const PROMOTES: Record<Language, Set<string>> = {
   fr: new Set(['promotion', 'promeut', 'promu', 'promue', 'egal', 'egale']),
 };
 
+/** Words said around a move that change nothing to it. */
+const FILLERS: Record<Language, Set<string>> = {
+  en: new Set(
+    'the my on in at and then i move moves moving play plays goes go please um uh er okay ok so square with'.split(
+      ' ',
+    ),
+  ),
+  fr: new Set(
+    'le la les l mon ma mes en au aux sur vers dans et puis alors je joue jouer joues va vas aller bouge avance met mets case du ok donc bon ben hum avec'.split(
+      ' ',
+    ),
+  ),
+};
+
 function normalise(transcript: string): string[] {
   return transcript
     .toLowerCase()
@@ -162,9 +188,11 @@ function normalise(transcript: string): string[] {
     .filter(Boolean);
 }
 
-function tokenize(transcript: string, lang: Language): Token[] {
+/** `unknownAt`: how many tokens came before each word that means nothing here. */
+function tokenize(transcript: string, lang: Language): { tokens: Token[]; unknownAt: number[] } {
   const words = normalise(transcript);
   const tokens: Token[] = [];
+  const unknownAt: number[] = [];
   words.forEach((word, i) => {
     const previous = tokens.at(-1);
     const next = words[i + 1];
@@ -226,8 +254,11 @@ function tokenize(transcript: string, lang: Language): Token[] {
     }
     if (CAPTURES[lang].has(word)) tokens.push({ kind: 'capture' });
     else if (PROMOTES[lang].has(word)) tokens.push({ kind: 'promote' });
+    else if (!FILLERS[lang].has(word) && !LOOSE_RANKS.has(word) && !LOOSE_FILES.has(word)) {
+      unknownAt.push(tokens.length);
+    }
   });
-  return tokens;
+  return { tokens, unknownAt };
 }
 
 interface Spoken {
@@ -240,9 +271,11 @@ interface Spoken {
   to?: Square;
   capture: boolean;
   promotion?: PieceSymbol;
+  /** A word before the square was not understood: it may have been the piece's name. */
+  unclear?: boolean;
 }
 
-function read(tokens: Token[]): Spoken | null {
+function read({ tokens, unknownAt }: ReturnType<typeof tokenize>): Spoken | null {
   const spoken: Spoken = { capture: false };
   const castle = tokens.find((t) => t.kind === 'castle');
   if (castle) {
@@ -275,6 +308,7 @@ function read(tokens: Token[]): Spoken | null {
   }
   const piece = before.find((t) => t.kind === 'piece');
   if (piece?.kind === 'piece') spoken.piece = piece.piece;
+  else spoken.unclear = !origin?.rank && unknownAt.some((at) => at <= target.at);
   spoken.capture = before.some((t) => t.kind === 'capture');
   const promoted = after.find((t) => t.kind === 'piece');
   if (promoted?.kind === 'piece' && promoted.piece !== 'k' && promoted.piece !== 'p') {
@@ -297,14 +331,32 @@ const toVoiceMove = (m: Move): VoiceMove => ({
   san: m.san,
 });
 
+export interface VoiceMoves {
+  moves: VoiceMove[];
+  /** The piece was named, or the origin square or castling said. */
+  named: boolean;
+  /** A word that may have been the piece's name was not understood: never play on a guess. */
+  unclear: boolean;
+}
+
 /**
- * The legal moves a spoken phrase can mean, best first. One move means the phrase was clear; more
- * than one is for the player to choose (two knights, an unspoken promotion piece); none means it
- * was not understood or names an illegal move.
+ * The legal moves a spoken phrase can mean, best first. More than one is for the player to choose
+ * (two knights, an unspoken promotion piece); none means it was not understood or names an
+ * illegal move.
  */
-export function parseVoiceMove(transcript: string, lang: Language, fen: string): VoiceMove[] {
+export function parseVoiceMoves(transcript: string, lang: Language, fen: string): VoiceMoves {
   const spoken = read(tokenize(transcript, lang));
-  if (!spoken) return [];
+  return {
+    moves: spoken ? movesFor(spoken, fen) : [],
+    named: !!spoken && !!(spoken.castle || spoken.piece || (spoken.fromFile && spoken.fromRank)),
+    unclear: !!spoken?.unclear,
+  };
+}
+
+export const parseVoiceMove = (transcript: string, lang: Language, fen: string) =>
+  parseVoiceMoves(transcript, lang, fen).moves;
+
+function movesFor(spoken: Spoken, fen: string): VoiceMove[] {
   let moves;
   try {
     moves = new Chess(fen).moves({ verbose: true });
@@ -333,7 +385,7 @@ export function parseVoiceMove(transcript: string, lang: Language, fen: string):
   let found = fromSquare(spoken.fromRank);
   if (!found.length && spoken.fromRankLoose) found = fromSquare(undefined);
   if (spoken.piece) found = found.filter((m) => m.piece === spoken.piece);
-  else if (!spoken.fromFile || !spoken.fromRank) {
+  else if (!spoken.unclear && (!spoken.fromFile || !spoken.fromRank)) {
     const pawns = found.filter((m) => m.piece === 'p');
     if (pawns.length) found = pawns;
   }
