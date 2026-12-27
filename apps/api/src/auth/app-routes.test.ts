@@ -86,8 +86,8 @@ describe('app connections', () => {
 
   it('opens the sync to the token, not the account', async () => {
     const { app, accounts, pulls, connect } = await connectApp();
-    const { token, accountId, email } = await connect();
-    expect(email).toBe('ann@example.com');
+    const { token, accountId, name } = await connect();
+    expect(name).toBe('ann@example.com');
     expect(accountId).toBe(accounts.accounts[0]!.id);
     const pull = await app.inject({ url: '/sync/pull', headers: as(token) });
     expect(pull.statusCode).toBe(200);

@@ -13,6 +13,7 @@ import { coachRoutes } from './coach/routes.js';
 import { endgamesRoutes, type EndgamesDeps } from './endgames/routes.js';
 import { campRoutes, type CampRoutesDeps } from './camp/routes.js';
 import { explorerRoutes, type ExplorerDeps } from './explorer/routes.js';
+import { onlineRoutes, type OnlineDeps } from './online/connection.js';
 import { lichessConnectionRoutes, type LichessConnectionDeps } from './lichess/connection.js';
 import { gamesRoutes, type GamesDeps } from './games/routes.js';
 import type { PlayEngine } from './play/engine.js';
@@ -53,6 +54,8 @@ export interface AppDeps {
   explorer?: ExplorerDeps | null;
   camp?: CampRoutesDeps | null;
   lichessConnection?: LichessConnectionDeps | null;
+  /** On the desktop app only. */
+  online?: OnlineDeps | null;
   repertoire?: RepertoireDeps | null;
   chances?: PlayRoutesOptions['chances'];
   revenge?: PlayRoutesOptions['revenge'];
@@ -138,6 +141,7 @@ async function registerApi(app: FastifyInstance, deps: AppDeps, prefix: string) 
     await app.register(oauthRoutes, deps.auth.oauth);
     await app.register(coachKeyRoutes, deps.auth.coachKey);
     await app.register(appConnectionRoutes, deps.auth.apps);
+    if (deps.online) await app.register(onlineRoutes, deps.online);
     const { apps } = deps.auth;
     await app.register(async (scope) => {
       scope.addHook('onRequest', appTokenHook(apps));

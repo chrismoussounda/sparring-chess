@@ -16,7 +16,7 @@ import { hashToken, newToken } from '../players/repo.js';
 import { savedCoachKey } from './coachKey.js';
 import { accountMail, emailChangeNotice, type Mail, type Mailer, type MailKind } from './mailer.js';
 import type { Passwords } from './passwords.js';
-import { restartSessions, signedInRecently, startSession } from './sessions.js';
+import { endSession, restartSessions, signedInRecently, startSession } from './sessions.js';
 
 export interface AccountDeps {
   accounts: Pick<
@@ -135,7 +135,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
   });
 
   app.post('/account/signout', async (request, reply) => {
-    await request.session.destroy();
+    await endSession(request);
     return reply.code(204).send();
   });
 
@@ -151,7 +151,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     if (!account) return reply.code(401).send({ error: 'not signed in' });
     await accounts.remove(account.id);
     await request.server.sessionEpochs.bump(account.id);
-    await request.session.destroy();
+    await endSession(request);
     return reply.code(204).send();
   });
 

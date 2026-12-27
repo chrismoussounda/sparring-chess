@@ -22,6 +22,8 @@ declare module 'fastify' {
     /** When the account last proved itself here: a sign-in, or its own provider again. */
     signedInAt?: number;
     oauth?: PendingOAuth;
+    /** The desktop app's own window, as opposed to another program on the computer. */
+    window?: true;
   }
 }
 
@@ -51,10 +53,16 @@ export interface PendingOAuth {
 
 // A new session id on every sign-in, so an id planted before it is worth nothing.
 export async function startSession(request: FastifyRequest, accountId: string) {
-  await request.session.regenerate();
+  await request.session.regenerate(['window']);
   request.session.accountId = accountId;
   request.session.epoch = await request.server.sessionEpochs.current(accountId);
   request.session.signedInAt = Date.now();
+}
+
+/** Signs out; the desktop app's window stays its window, so it can connect an account again. */
+export async function endSession(request: FastifyRequest) {
+  if (request.session.window) await request.session.regenerate(['window']);
+  else await request.session.destroy();
 }
 
 export const RECENT_SIGN_IN_MS = 10 * 60_000;
@@ -80,6 +88,8 @@ export interface SessionsOptions {
   store?: SessionStore;
   epochs?: SessionEpochs;
   accounts: Pick<AccountRepo, 'owns' | 'players'>;
+  /** On the desktop app: the online accounts its window acts for, the main one first. */
+  windowAccounts?: () => string[];
 }
 
 export const accountOf = (
@@ -89,6 +99,16 @@ export const accountOf = (
   id,
   owns: (playerId) => accounts.owns(id, playerId),
   players: () => accounts.players(id),
+});
+
+const accountsOf = (
+  accounts: Pick<AccountRepo, 'owns' | 'players'>,
+  ids: [string, ...string[]],
+): SessionAccount => ({
+  id: ids[0],
+  owns: async (playerId) =>
+    (await Promise.all(ids.map((id) => accounts.owns(id, playerId)))).includes(true),
+  players: async () => (await Promise.all(ids.map((id) => accounts.players(id)))).flat(),
 });
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -124,10 +144,11 @@ const plugin: FastifyPluginAsync<SessionsOptions> = async (app, options) => {
   // SameSite=Lax already keeps the cookie off cross-site posts; the origin check is the CSRF
   // guard for browsers that ignore it, and keeps a cross-site socket from acting as the account.
   app.addHook('onRequest', async (request, reply) => {
-    const id = request.session.accountId;
+    const [online, ...others] = request.session.window ? (options.windowAccounts?.() ?? []) : [];
+    const id = online ?? request.session.accountId;
     if (!id) return;
-    if ((request.session.epoch ?? 0) !== (await epochs.current(id))) {
-      await request.session.destroy();
+    if (!online && (request.session.epoch ?? 0) !== (await epochs.current(id))) {
+      await endSession(request);
       return;
     }
     if (foreign(request, options.webOrigin)) {
@@ -136,7 +157,7 @@ const plugin: FastifyPluginAsync<SessionsOptions> = async (app, options) => {
       }
       return;
     }
-    request.account = accountOf(accounts, id);
+    request.account = accountsOf(accounts, [id, ...others]);
   });
 };
 

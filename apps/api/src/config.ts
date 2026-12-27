@@ -41,6 +41,11 @@ const configSchema = z.object({
   /** Without LICHESS_TOKEN: where the desktop app keeps the token of the Lichess account it connects. */
   LICHESS_TOKEN_FILE: z.string().min(1).optional(),
   LICHESS_TOKEN_KEY: encryptionKey('LICHESS_TOKEN_KEY'),
+  /** On the desktop app: the website whose accounts it connects to, and what that takes. */
+  ONLINE_URL: z.string().url().optional(),
+  ONLINE_TOKEN_FILE: z.string().min(1).optional(),
+  ONLINE_TOKEN_KEY: encryptionKey('ONLINE_TOKEN_KEY'),
+  WINDOW_KEY: z.string().min(32).optional(),
   LICHESS_EXPLORER_URL: z.string().url().default('https://explorer.lichess.org'),
   LICHESS_TABLEBASE_URL: z.string().url().default('https://tablebase.lichess.ovh'),
   SESSION_SECRET: z.string().min(32).optional(),
@@ -107,6 +112,14 @@ const withDefaults = configSchema.transform((env, ctx) => {
     ctx.addIssue({
       code: 'custom',
       message: 'LICHESS_TOKEN_FILE and LICHESS_TOKEN_KEY go together',
+    });
+    return z.NEVER;
+  }
+  const online = [env.ONLINE_URL, env.ONLINE_TOKEN_FILE, env.ONLINE_TOKEN_KEY, env.WINDOW_KEY];
+  if (online.some(Boolean) && !online.every(Boolean)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'ONLINE_URL, ONLINE_TOKEN_FILE, ONLINE_TOKEN_KEY and WINDOW_KEY go together',
     });
     return z.NEVER;
   }

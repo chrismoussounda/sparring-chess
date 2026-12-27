@@ -51,7 +51,11 @@ export const appConnectionRoutes: FastifyPluginAsync<AppConnectionDeps> = async 
     if (!account) return reply.code(400).send({ error: 'invalid or expired code' });
     const token = newToken();
     await apps.add(account.id, hashToken(token), code.name);
-    const view: AppTokenView = { token, accountId: account.id, email: account.email };
+    const view: AppTokenView = {
+      token,
+      accountId: account.id,
+      name: account.email ?? account.lichessId,
+    };
     return reply.code(201).send(view);
   });
 

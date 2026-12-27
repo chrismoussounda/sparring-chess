@@ -70,6 +70,17 @@ describe('loadConfig', () => {
     );
   });
 
+  it('takes the settings of the online account together or not at all', () => {
+    const online = {
+      ONLINE_URL: 'https://site.test',
+      ONLINE_TOKEN_FILE: 'online.token',
+      ONLINE_TOKEN_KEY: 'ab'.repeat(32),
+      WINDOW_KEY: 'k'.repeat(64),
+    };
+    expect(loadConfig({ ...base, ...online }).ONLINE_URL).toBe('https://site.test');
+    expect(() => loadConfig({ ...base, ONLINE_URL: online.ONLINE_URL })).toThrow(/go together/);
+  });
+
   it('serves no web build unless WEB_DIR names one', () => {
     expect(loadConfig(base).WEB_DIR).toBeUndefined();
     expect(loadConfig({ ...base, WEB_DIR: '../web/dist' }).WEB_DIR).toBe('../web/dist');
