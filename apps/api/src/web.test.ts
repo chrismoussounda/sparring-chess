@@ -15,6 +15,8 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'sparring-web-'));
   writeFileSync(join(dir, 'index.html'), INDEX);
   writeFileSync(join(dir, 'robots.txt'), 'User-agent: *');
+  writeFileSync(join(dir, 'sw.js'), 'precache()');
+  writeFileSync(join(dir, 'registerSW.js'), 'navigator.serviceWorker.register("/sw.js")');
   mkdirSync(join(dir, 'assets'));
   writeFileSync(join(dir, 'assets', 'index-abc123.js'), 'console.log(1)');
   app = await buildApp({
@@ -74,6 +76,18 @@ describe('web build served by the API', () => {
     const robots = await get('/robots.txt');
     expect(robots.body).toBe('User-agent: *');
     expect(robots.headers['cache-control']).toBe('no-cache');
+  });
+
+  it('replaces the service worker of the build with one that removes itself', async () => {
+    const worker = await get('/sw.js');
+    expect(worker.statusCode).toBe(200);
+    expect(worker.headers['content-type']).toContain('text/javascript');
+    expect(worker.headers['cache-control']).toBe('no-cache');
+    expect(worker.body).toContain('registration.unregister()');
+    expect(worker.body).not.toContain('precache');
+    const register = await get('/registerSW.js');
+    expect(register.statusCode).toBe(200);
+    expect(register.body).toBe('');
   });
 
   it('keeps a missing file a 404', async () => {
