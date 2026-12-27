@@ -2,6 +2,7 @@ import type { AccountView } from '@sparring/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import { getDevice, setDevice } from '../players/device.js';
+import { getPrefs, setPrefs } from '../prefs.js';
 import { deviceAfterSignOut, deviceForAccount } from './account.js';
 import { fetchAccount } from './api.js';
 import { forgetCode } from './chesscomCode.js';
@@ -10,6 +11,8 @@ export const ACCOUNT_KEY = ['account'] as const;
 
 function adopt(account: AccountView | null) {
   if (!account) forgetCode();
+  // The next person on this browser has not agreed to send the coach's text to Google.
+  if (!account?.naturalVoice && getPrefs().voiceNatural) setPrefs({ voiceNatural: '' });
   const device = getDevice();
   const next = deviceForAccount(account, device);
   if (next !== device) setDevice(next);
