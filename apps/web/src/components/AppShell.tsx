@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from './Logo.js';
 import { TrainingGuide } from '../training/TrainingGuide.js';
+import { WhatsNew } from '../whatsNew/WhatsNew.js';
 import { useDevice } from '../players/device.js';
 import { setMenuOpen, useBoardMode, useBoardScreen } from './boardMode.js';
 import { isBoardPath, sectionOf, type Section } from './nav.js';
@@ -177,6 +178,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col pb-[calc(var(--nav-h)+var(--guide-h,0px))] md:pb-[var(--guide-h,0px)]">
+        <WhatsNew />
         {children}
       </div>
     </div>

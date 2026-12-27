@@ -5,6 +5,7 @@ import {
   type RepertoireDue,
 } from '@sparring/shared';
 import { Link } from '@tanstack/react-router';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../components/Logo.js';
 import { useAccount } from '../account/useAccount.js';
@@ -32,6 +33,10 @@ import { forgetPlan, usePlan } from '../training/usePlan.js';
 import { useConfirm } from '../account/useConfirm.js';
 import { useServerState, type ServerState } from '../hooks/useServerState.js';
 import { greetingKey } from '../home/greeting.js';
+import { lazyNamed } from '../lazyNamed.js';
+import { markSeen } from '../whatsNew/seen.js';
+
+const WhatsNewSheet = lazyNamed(() => import('../whatsNew/WhatsNewSheet.js'), 'WhatsNewSheet');
 
 const dotColor: Record<ServerState, string> = {
   checking: 'bg-muted',
@@ -49,7 +54,7 @@ export function HomePage() {
 function Landing() {
   const { t } = useTranslation();
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-4 py-10 md:grid md:h-dvh md:max-w-none md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-12 md:overflow-y-auto md:px-12 md:py-8">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-4 py-10 md:grid md:h-[calc(100dvh-var(--news-h,0px))] md:max-w-none md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-12 md:overflow-y-auto md:px-12 md:py-8">
       <div className="flex flex-col gap-6">
         <p className="flex items-center gap-2.5 text-2xl font-semibold md:hidden">
           <Logo />
@@ -138,7 +143,7 @@ function Dashboard({ username }: { username: string }) {
       setDevice(null);
     });
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-4 md:grid md:h-dvh md:max-w-none md:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] md:gap-6 md:overflow-hidden md:px-8 md:py-6 tall:h-auto tall:grid-cols-[minmax(0,1fr)] tall:overflow-visible">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-4 md:grid md:h-[calc(100dvh-var(--news-h,0px))] md:max-w-none md:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] md:gap-6 md:overflow-hidden md:px-8 md:py-6 tall:h-auto tall:grid-cols-[minmax(0,1fr)] tall:overflow-visible">
       <div className="contents min-h-0 flex-col gap-4 md:flex md:overflow-y-auto">
         <div className="order-1 flex flex-col gap-1 md:order-none">
           <PageHeader
@@ -261,6 +266,7 @@ function SyncLine({ username }: { username: string }) {
 function HomeFooter({ className = '' }: { className?: string }) {
   const { t, i18n } = useTranslation();
   const server = useServerState();
+  const [news, setNews] = useState(false);
   return (
     <div className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-3 ${className}`}>
       <Segmented
@@ -287,15 +293,24 @@ function HomeFooter({ className = '' }: { className?: string }) {
         >
           {t('home.features.source')}
         </a>
-        <a
-          href={`${SOURCE_URL}/releases/tag/v${APP_VERSION}`}
-          target="_blank"
-          rel="noreferrer"
+        <button
+          type="button"
           className={`${tapArea} underline underline-offset-4 hover:text-ink`}
+          onClick={() => setNews(true)}
         >
           {t('home.version', { version: APP_VERSION })}
-        </a>
+        </button>
       </p>
+      {news && (
+        <Suspense fallback={null}>
+          <WhatsNewSheet
+            onClose={() => {
+              setNews(false);
+              markSeen();
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
