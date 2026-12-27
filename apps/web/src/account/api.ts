@@ -7,6 +7,8 @@ import {
   type CoachKeyInput,
   type CoachKeyView,
   type LichessConnectionView,
+  type OnlineConnectionView,
+  type OnlinePlayersView,
 } from '@sparring/shared';
 import { API_BASE } from '../api.js';
 import { ApiError, apiFetch } from '../players/api.js';
@@ -102,6 +104,26 @@ export const authorizeApp = async (request: AppConnectRequest) =>
   (await post<{ redirect: string }>('/account/apps/authorize', request))!;
 
 export const disconnectApp = (id: string) => apiFetch(`/account/apps/${id}`, { method: 'DELETE' });
+
+/** Null anywhere but in the desktop app's own window. */
+export async function fetchOnlineConnection(): Promise<OnlineConnectionView | null> {
+  try {
+    return await apiFetch<OnlineConnectionView>('/online/connection');
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return null;
+    throw err;
+  }
+}
+
+export const startOnlineConnection = async () =>
+  (await post<{ url: string }>('/online/connection'))!;
+
+export const fetchOnlinePlayers = async () =>
+  (await apiFetch<OnlinePlayersView>('/online/players'))!;
+
+export const syncOnline = () => post('/online/sync');
+
+export const disconnectOnline = () => apiFetch('/online/connection', { method: 'DELETE' });
 
 /** Null where the API offers no Lichess connection: only the desktop app's own API does. */
 export async function fetchLichessConnection(): Promise<LichessConnectionView | null> {

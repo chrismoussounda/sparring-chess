@@ -2422,6 +2422,42 @@
       "otherAccount": "Use another account",
       "signInFirst": "Sign in to connect the Sparring app on {{name}}.",
       "badLink": "This link is incomplete. Start again from the Sparring app, on its account page."
+    },
+    "online": {
+      "title": "Online account",
+      "why": "Connect your account on {{site}} to find the same games and training here and on the website, and to use its coach. Without it, everything stays on this computer.",
+      "connect": "Connect my online account",
+      "waiting": "Finish in your browser, then come back here.",
+      "open": "Open the page if nothing opened",
+      "connectedAs": "Connected to {{name}} on {{site}}.",
+      "connected": "Connected to your account on {{site}}.",
+      "disconnect": "Disconnect",
+      "confirm": "Disconnect this computer?",
+      "confirmBody": "Your games and training stay here and on the website, but no longer follow each other.",
+      "syncNow": "Sync now",
+      "syncing_one": "Syncing… {{count}} item",
+      "syncing_other": "Syncing… {{count}} items",
+      "syncedAt": "Last sync: {{date}}",
+      "offline": "The website cannot be reached. The sync goes on by itself once you are back online.",
+      "version": "The app and the website are not on the same version. The sync goes on once both are up to date.",
+      "failed": "The last sync did not finish. Try again.",
+      "first": {
+        "loading": "Looking at your players…",
+        "failed": "The website is not answering.",
+        "retry": "Try again",
+        "intro": "Here is what the first sync does. Nothing changes until you start it.",
+        "nothing": "There is nothing to bring together yet. From now on, everything you do here is also kept online.",
+        "both": "The same player on both sides: they become one",
+        "up": "From this computer, added to your online account",
+        "down": "From your online account, added to this computer",
+        "pair": "{{here}} here and {{online}} online",
+        "games_one": "{{count}} game",
+        "games_other": "{{count}} games",
+        "copy": "The app first keeps a copy of this computer’s data for 30 days.",
+        "accept": "Start the first sync",
+        "running_one": "First sync in progress… {{count}} item",
+        "running_other": "First sync in progress… {{count}} items"
+      }
     }
   },
   "privacy": {

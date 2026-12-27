@@ -5,7 +5,9 @@ import { AccountDetails } from '../account/AccountDetails.js';
 import { AuthForms } from '../account/AuthForms.js';
 import { heldConnect } from '../account/connectApp.js';
 import { LichessConnection } from '../account/LichessConnection.js';
+import { OnlineAccount } from '../account/OnlineAccount.js';
 import { useAccount } from '../account/useAccount.js';
+import { useOnlineConnection } from '../account/useOnlineConnection.js';
 import { Skeleton } from '../components/Skeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { LoadError } from '../components/LoadError.js';
@@ -16,6 +18,11 @@ export function AccountPage() {
   const search = useSearch({ from: '/account' });
   const { account, failed, refresh } = useAccount();
   const notice = oauthNotice(search);
+  const online = useOnlineConnection();
+  const { connection } = online;
+  // On the desktop app, the account behind an online one has nothing to sign in with.
+  const details =
+    account && (!connection || account.email || account.google || account.lichess) ? account : null;
   const connect = account ? heldConnect() : null;
   if (connect) return <Navigate to="/connect-app" search={connect} replace />;
 
@@ -40,9 +47,10 @@ export function AccountPage() {
           {t(notice.key, { provider: PROVIDER_NAMES[notice.provider] })}
         </p>
       )}
-      {account ? (
-        <AccountDetails account={account} />
-      ) : account === null ? (
+      {connection && <OnlineAccount connection={connection} online={online} />}
+      {connection?.connected ? null : details ? (
+        <AccountDetails account={details} />
+      ) : connection ? null : account === null && connection === null ? (
         <AuthForms />
       ) : failed ? (
         <LoadError text={t('account.errors.failed')} onRetry={refresh} />
