@@ -421,6 +421,13 @@
       "when": 1798405408829,
       "tag": "0059_app_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798412489840,
+      "tag": "0060_online_sync",
+      "breakpoints": true
     }
   ]
 }

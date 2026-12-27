@@ -31,3 +31,5 @@ export * from './queries/merge.js';
 export * from './queries/skills.js';
 export * from './queries/store.js';
 export * from './queries/changes.js';
+export * from './queries/onlineSync.js';
+export * from './syncPass.js';

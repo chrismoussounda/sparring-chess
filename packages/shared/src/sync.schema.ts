@@ -24,8 +24,21 @@ export const syncPullQuerySchema = z.object({
     .string()
     .regex(/^\d{1,18}\.\d{1,18}$/)
     .optional(),
+  /** The caller's own name: the rows it sent are left out. */
+  device: z.string().min(1).max(64).optional(),
   limit: z.coerce.number().int().min(1).max(SYNC_PULL_LIMIT).default(SYNC_PULL_LIMIT),
 });
+
+/** Both sides name their tables and columns with it; they only sync when it is the same. */
+export const SYNC_SCHEMA_HEADER = 'x-sync-schema';
+
+export interface SyncPlayerView {
+  handle: string;
+  displayName: string;
+  chesscomUsername: string | null;
+  lichessUsername: string | null;
+  games: number;
+}
 
 export interface SyncPullResponse {
   changes: SyncChangeInput[];

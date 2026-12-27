@@ -56,6 +56,7 @@ export function memoryAccountRepo(players: {
       if (accounts.some((a) => a.email === address)) return null;
       return create({ email: address, passwordHash });
     },
+    ensure: async () => {},
     byEmail: async (email) => accounts.find((a) => a.email === email.toLowerCase()) ?? null,
     byId: async (accountId) => byId(accountId),
     async setPassword(accountId, passwordHash) {

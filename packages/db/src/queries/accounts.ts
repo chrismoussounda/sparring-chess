@@ -33,6 +33,8 @@ export const NO_COACH_KEY = {
 export interface AccountRepo {
   /** Null when the email already has an account. */
   createWithPassword(email: string, passwordHash: string): Promise<Account | null>;
+  /** On the desktop app: a row for the online account, so that its players can point at it. */
+  ensure(accountId: string): Promise<void>;
   byEmail(email: string): Promise<Account | null>;
   byId(accountId: string): Promise<Account | null>;
   setPassword(accountId: string, passwordHash: string): Promise<void>;
@@ -147,6 +149,9 @@ export function accountRepo(db: Db): AccountRepo {
         .onConflictDoNothing()
         .returning();
       return row ?? null;
+    },
+    async ensure(accountId) {
+      await db.insert(accounts).values({ id: accountId }).onConflictDoNothing();
     },
     byEmail: (email) => one(eq(accounts.email, email.toLowerCase())),
     byId: (accountId) => one(eq(accounts.id, accountId)),

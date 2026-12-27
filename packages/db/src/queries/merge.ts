@@ -74,70 +74,76 @@ function clashing(table: string, clash: Clash, from: string, into: string): SQL 
   return sql`f.player_id = ${from} and i.player_id = ${into}${sql.raw(on + where)}`;
 }
 
-export async function mergePlayers(db: Db, from: string, into: string): Promise<void> {
+/** Moves what the player did on each `fg` to its `ig`, then deletes `fg`; `dup` lists the pairs. */
+export async function mergeDuplicateGames(tx: Pick<Db, 'execute'>, dup: SQL): Promise<void> {
+  const mistakeScore = (m: string, c: string) =>
+    sql.raw(`coalesce((${c}.card->>'lastReview')::timestamptz, ${m}.reviewed_at, ${m}.created_at)`);
+  await tx.execute(sql`
+    with dup as (${dup}),
+    pairs as (
+      select fm.id as f, im.id as i, ${mistakeScore('fm', 'fc')} > ${mistakeScore('im', 'ic')} as from_wins
+      from mistakes fm
+      join dup on fm.game_id = dup.fg
+      join mistakes im on im.game_id = dup.ig and im.ply = fm.ply
+      left join mistake_contexts fc on fc.mistake_id = fm.id
+      left join mistake_contexts ic on ic.mistake_id = im.id
+    ),
+    outcome as (
+      select case when from_wins then i else f end as loser,
+             case when from_wins then f else i end as winner
+      from pairs
+    ),
+    attempts as (
+      update puzzle_attempts set puzzle_id = outcome.winner::text
+      from outcome
+      where puzzle_attempts.source = 'mistake' and puzzle_attempts.puzzle_id = outcome.loser::text
+      returning 1
+    ),
+    revenge as (
+      update revenge_encounters r set mistake_id = outcome.winner
+      from outcome
+      where r.mistake_id = outcome.loser
+        and not exists (
+          select 1 from revenge_encounters w
+          where w.mistake_id = outcome.winner and w.session_id = r.session_id
+        )
+      returning 1
+    )
+    delete from mistakes where id in (select loser from outcome)`);
+  await tx.execute(sql`
+    with dup as (${dup})
+    update mistakes set game_id = dup.ig from dup where mistakes.game_id = dup.fg`);
+  await tx.execute(sql`
+    with dup as (${dup}),
+    pairs as (
+      select fe.id as f, ie.id as i, ${sql.raw(reviewed('fe'))} > ${sql.raw(reviewed('ie'))} as from_wins
+      from endgame_mistakes fe
+      join dup on fe.game_id = dup.fg
+      join endgame_mistakes ie on ie.game_id = dup.ig and ie.ply = fe.ply
+    )
+    delete from endgame_mistakes
+    where id in (select case when from_wins then i else f end from pairs)`);
+  await tx.execute(sql`
+    with dup as (${dup})
+    delete from coach_messages f using dup, coach_messages i
+    where f.game_id = dup.fg and i.game_id = dup.ig and f.role = 'comment' and i.role = 'comment'
+      and f.ply = i.ply and f.lang = i.lang and f.style = i.style`);
+  for (const table of ['endgame_mistakes', 'coach_messages']) {
+    await tx.execute(sql`
+      with dup as (${dup})
+      update ${sql.identifier(table)} t set game_id = dup.ig from dup where t.game_id = dup.fg`);
+  }
+  await tx.execute(sql`with dup as (${dup}) delete from games where id in (select fg from dup)`);
+}
+
+export async function mergePlayers(
+  db: Pick<Db, 'transaction'>,
+  from: string,
+  into: string,
+): Promise<void> {
   if (from === into) throw new Error('cannot merge a player into itself');
   await db.transaction(async (tx) => {
-    const dup = duplicates(from, into);
-    const mistakeScore = (m: string, c: string) =>
-      sql.raw(
-        `coalesce((${c}.card->>'lastReview')::timestamptz, ${m}.reviewed_at, ${m}.created_at)`,
-      );
-    await tx.execute(sql`
-      with dup as (${dup}),
-      pairs as (
-        select fm.id as f, im.id as i, ${mistakeScore('fm', 'fc')} > ${mistakeScore('im', 'ic')} as from_wins
-        from mistakes fm
-        join dup on fm.game_id = dup.fg
-        join mistakes im on im.game_id = dup.ig and im.ply = fm.ply
-        left join mistake_contexts fc on fc.mistake_id = fm.id
-        left join mistake_contexts ic on ic.mistake_id = im.id
-      ),
-      outcome as (
-        select case when from_wins then i else f end as loser,
-               case when from_wins then f else i end as winner
-        from pairs
-      ),
-      attempts as (
-        update puzzle_attempts set puzzle_id = outcome.winner::text
-        from outcome
-        where puzzle_attempts.source = 'mistake' and puzzle_attempts.puzzle_id = outcome.loser::text
-        returning 1
-      ),
-      revenge as (
-        update revenge_encounters r set mistake_id = outcome.winner
-        from outcome
-        where r.mistake_id = outcome.loser
-          and not exists (
-            select 1 from revenge_encounters w
-            where w.mistake_id = outcome.winner and w.session_id = r.session_id
-          )
-        returning 1
-      )
-      delete from mistakes where id in (select loser from outcome)`);
-    await tx.execute(sql`
-      with dup as (${dup})
-      update mistakes set game_id = dup.ig from dup where mistakes.game_id = dup.fg`);
-    await tx.execute(sql`
-      with dup as (${dup}),
-      pairs as (
-        select fe.id as f, ie.id as i, ${sql.raw(reviewed('fe'))} > ${sql.raw(reviewed('ie'))} as from_wins
-        from endgame_mistakes fe
-        join dup on fe.game_id = dup.fg
-        join endgame_mistakes ie on ie.game_id = dup.ig and ie.ply = fe.ply
-      )
-      delete from endgame_mistakes
-      where id in (select case when from_wins then i else f end from pairs)`);
-    await tx.execute(sql`
-      with dup as (${dup})
-      delete from coach_messages f using dup, coach_messages i
-      where f.game_id = dup.fg and i.game_id = dup.ig and f.role = 'comment' and i.role = 'comment'
-        and f.ply = i.ply and f.lang = i.lang and f.style = i.style`);
-    for (const table of ['endgame_mistakes', 'coach_messages']) {
-      await tx.execute(sql`
-        with dup as (${dup})
-        update ${sql.identifier(table)} t set game_id = dup.ig from dup where t.game_id = dup.fg`);
-    }
-    await tx.execute(sql`with dup as (${dup}) delete from games where id in (select fg from dup)`);
+    await mergeDuplicateGames(tx, duplicates(from, into));
 
     await tx.execute(sql`
       update lesson_progress i set

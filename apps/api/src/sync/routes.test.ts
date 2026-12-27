@@ -6,7 +6,7 @@ import { syncRoutes } from './routes.js';
 
 function fakeChanges() {
   const calls: unknown[][] = [];
-  const changes: ChangesRepo = {
+  const changes: Pick<ChangesRepo, 'pull' | 'push'> = {
     async pull(...args) {
       calls.push(['pull', ...args]);
       return { changes: [], cursor: '7.9', more: false };
@@ -22,7 +22,10 @@ function fakeChanges() {
 async function syncApp() {
   const { app, accounts } = await setup();
   const fake = fakeChanges();
-  await app.register(syncRoutes, { changes: fake.changes });
+  const players = async () => [
+    { handle: 'ann', displayName: 'Ann', chesscomUsername: 'ann', lichessUsername: null, games: 3 },
+  ];
+  await app.register(syncRoutes, { changes: fake.changes, players, schema: 'v1' });
   const { cookie } = await signUp(app);
   return { app, cookie, accountId: accounts.accounts[0]!.id, ...fake };
 }
@@ -35,6 +38,16 @@ const CHANGE: SyncChange = {
 };
 
 describe('sync routes', () => {
+  it('lists the players, and answers only an app of the same version', async () => {
+    const { app, cookie } = await syncApp();
+    const list = (headers = {}) =>
+      app.inject({ url: '/sync/players', headers, cookies: { [SESSION_COOKIE]: cookie } });
+    expect((await list({ 'x-sync-schema': 'v1' })).json()).toMatchObject([
+      { handle: 'ann', games: 3 },
+    ]);
+    expect((await list({ 'x-sync-schema': 'v0' })).statusCode).toBe(409);
+  });
+
   it('pull pages from the cursor for the signed-in account', async () => {
     const { app, cookie, accountId, calls } = await syncApp();
     const response = await app.inject({
@@ -43,10 +56,10 @@ describe('sync routes', () => {
     });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ changes: [], cursor: '7.9', more: false });
-    expect(calls).toEqual([['pull', accountId, '5.12', 50]]);
+    expect(calls).toEqual([['pull', accountId, '5.12', 50, undefined]]);
 
-    await app.inject({ url: '/sync/pull', cookies: { [SESSION_COOKIE]: cookie } });
-    expect(calls[1]).toEqual(['pull', accountId, null, 500]);
+    await app.inject({ url: '/sync/pull?device=laptop', cookies: { [SESSION_COOKIE]: cookie } });
+    expect(calls[1]).toEqual(['pull', accountId, null, 500, 'laptop']);
   });
 
   it('push hands the device and its changes over', async () => {

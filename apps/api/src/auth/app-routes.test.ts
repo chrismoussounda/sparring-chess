@@ -30,7 +30,7 @@ async function connectApp(now?: () => Date) {
   await app.register(appConnectionRoutes, deps);
   await app.register(async (scope) => {
     scope.addHook('onRequest', appTokenHook(deps));
-    await scope.register(syncRoutes, { changes });
+    await scope.register(syncRoutes, { changes, players: async () => [], schema: 'v1' });
   });
   const { cookie } = await signUp(app);
   const authorize = async () => {
