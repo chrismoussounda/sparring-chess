@@ -32,14 +32,17 @@ test('maps every bundle the release builds to its updater platform', () => {
 
 test('points each platform at its release asset with its signature', () => {
   const date = new Date('2027-01-02T03:04:05Z');
+  const notes = [{ version: '1.2.0', en: ['New'], fr: ['Nouveau'] }];
   const feed = manifest(
     [['Sparring_1.2.0_x64-setup.exe', 'c2lnbmF0dXJl\n']],
     'v1.2.0',
     'owner/repo',
     date,
+    notes,
   );
   assert.deepEqual(feed, {
     version: '1.2.0',
+    notes: JSON.stringify(notes),
     pub_date: '2027-01-02T03:04:05.000Z',
     platforms: {
       'windows-x86_64-nsis': {

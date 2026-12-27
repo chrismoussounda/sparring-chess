@@ -21,7 +21,8 @@ export function platformOf(asset) {
   return PLATFORMS.find(([pattern]) => pattern.test(asset))?.[1];
 }
 
-export function manifest(signatures, tag, repo, date) {
+/** `notes` travels as text: installed apps show the news of a version they do not have yet. */
+export function manifest(signatures, tag, repo, date, notes) {
   const platforms = {};
   for (const [asset, signature] of signatures) {
     const platform = platformOf(asset);
@@ -33,15 +34,22 @@ export function manifest(signatures, tag, repo, date) {
     };
   }
   if (Object.keys(platforms).length === 0) throw new Error('no signed bundles');
-  return { version: tag.replace(/^v/, ''), pub_date: date.toISOString(), platforms };
+  return {
+    version: tag.replace(/^v/, ''),
+    notes: JSON.stringify(notes),
+    pub_date: date.toISOString(),
+    platforms,
+  };
 }
+
+const NOTES = new URL('../../web/src/whatsNew/notes.json', import.meta.url);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [dir, tag, repo] = process.argv.slice(2);
   const signatures = readdirSync(dir, { recursive: true })
     .filter((path) => path.endsWith('.sig'))
     .map((path) => [basename(path, '.sig'), readFileSync(join(dir, path), 'utf8')]);
-  const feed = manifest(signatures, tag, repo, new Date());
+  const feed = manifest(signatures, tag, repo, new Date(), JSON.parse(readFileSync(NOTES, 'utf8')));
   writeFileSync(join(dir, 'latest.json'), `${JSON.stringify(feed, null, 2)}\n`);
   console.log(`latest.json: ${Object.keys(feed.platforms).join(', ')}`);
 }

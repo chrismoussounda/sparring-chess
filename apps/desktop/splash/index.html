@@ -354,6 +354,7 @@
         </div>
         <div class="help">
           <p data-text="help"></p>
+          <button type="button" id="update" hidden></button>
           <button type="button" id="logs" data-text="logs"></button>
         </div>
       </section>
@@ -375,6 +376,8 @@
           elevated: 'Sparring cannot run as administrator. Close it and open it normally.',
           help: 'Restart the app. If it keeps happening, the logs have the details.',
           logs: 'Open the logs folder',
+          update: 'Install version {version}',
+          installing: 'Installing…',
           progress: 'Starting Sparring',
         },
         fr: {
@@ -393,6 +396,8 @@
             'Sparring ne peut pas tourner en administrateur. Ferme-le et ouvre-le normalement.',
           help: 'Relance l’application. Si ça se reproduit, les journaux en disent plus.',
           logs: 'Ouvrir le dossier des journaux',
+          update: 'Installer la version {version}',
+          installing: 'Installation…',
           progress: 'Démarrage de Sparring',
         },
       };
@@ -431,12 +436,28 @@
         window.__TAURI__?.core.invoke('open_logs');
       });
 
+      // A newer version may repair an app that stopped working, whose page cannot offer it.
+      const update = document.getElementById('update');
+      const offerUpdate = async () => {
+        const ready = failed && (await window.__TAURI__?.core.invoke('ready_update'));
+        update.hidden = !ready;
+        update.disabled = false;
+        if (ready) update.textContent = t('update').replace('{version}', ready.version);
+      };
+      window.addEventListener('sparring-update', offerUpdate);
+      update.addEventListener('click', () => {
+        update.disabled = true;
+        update.textContent = t('installing');
+        window.__TAURI__.core.invoke('install_update').catch(offerUpdate);
+      });
+
       window.setStatus = (key, progress, isFailed) => {
         failed = isFailed;
         target = Math.max(target, progress);
         status.textContent = t(key);
         document.body.classList.toggle('failed', isFailed);
         document.body.classList.toggle('done', progress >= 1 && !isFailed);
+        void offerUpdate();
       };
     </script>
   </body>
