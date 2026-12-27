@@ -2404,6 +2404,28 @@
     "claimDevice": {
       "body": "{{name}} n’existe que sur cet appareil. Ajoute ce joueur à ton compte pour garder ses parties et ses leçons partout où tu te connectes.",
       "button": "Ajouter {{name}} à mon compte"
+    },
+    "apps": {
+      "title": "Ordinateurs connectés",
+      "help": "L’application Sparring de ces ordinateurs se synchronise avec ton compte et utilise son coach.",
+      "lastUsed": "Dernière utilisation le {{date}}",
+      "disconnect": "Déconnecter",
+      "disconnectLabel": "Déconnecter {{name}}",
+      "confirm": "Déconnecter {{name}} ?",
+      "confirmBody": "L’application de cet ordinateur ne se synchronisera plus avec ton compte. Rien n’est supprimé, ni là-bas ni ici."
+    },
+    "connectApp": {
+      "title": "Connecter l’application Sparring",
+      "computer": "Ordinateur",
+      "account": "Compte Sparring",
+      "what": "L’application va synchroniser tes parties et ton entraînement avec ce compte, et utiliser son coach. Elle ne peut changer ni ton e-mail ni ton mot de passe.",
+      "onlyYou": "Ne connecte que si tu viens de le demander dans l’application Sparring de cet ordinateur.",
+      "connect": "Connecter",
+      "connecting": "Connexion…",
+      "cancel": "Annuler",
+      "otherAccount": "Utiliser un autre compte",
+      "signInFirst": "Connecte-toi pour relier l’application Sparring de {{name}}.",
+      "badLink": "Ce lien est incomplet. Recommence depuis l’application Sparring, sur sa page Compte."
     }
   },
   "privacy": {
@@ -2411,7 +2433,7 @@
     "intro": "Sparring est un projet personnel open source, en ligne comme démo. Il ne garde que ce qu’il faut pour t’entraîner, ne vend rien et n’affiche aucune publicité.",
     "stored": {
       "title": "Ce que Sparring garde",
-      "body": "Le pseudo chess.com ou Lichess que tu saisis, les parties publiques importées, leur analyse, et tes exercices, révisions, objectifs et plan d’entraînement. Avec un compte : ton e-mail, une empreinte de ton mot de passe (jamais le mot de passe lui-même), le compte Google ou Lichess que tu associes, et ta propre clé d’IA si tu en ajoutes une (chiffrée), avec l’adresse et le modèle du fournisseur."
+      "body": "Le pseudo chess.com ou Lichess que tu saisis, les parties publiques importées, leur analyse, et tes exercices, révisions, objectifs et plan d’entraînement. Avec un compte : ton e-mail, une empreinte de ton mot de passe (jamais le mot de passe lui-même), le compte Google ou Lichess que tu associes, et ta propre clé d’IA si tu en ajoutes une (chiffrée), avec l’adresse et le modèle du fournisseur. Pour chaque ordinateur que tu connectes : son nom et la date de sa dernière synchronisation ; les profils et l’entraînement de son application sont alors gardés ici aussi."
     },
     "browser": {
       "title": "Dans ton navigateur",

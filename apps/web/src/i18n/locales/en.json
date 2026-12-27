@@ -2400,6 +2400,28 @@
     "claimDevice": {
       "body": "{{name}} lives on this device only. Add it to your account to keep the games and lessons everywhere you sign in.",
       "button": "Add {{name}} to my account"
+    },
+    "apps": {
+      "title": "Connected computers",
+      "help": "The Sparring app on these computers syncs with your account and uses its coach.",
+      "lastUsed": "Last used on {{date}}",
+      "disconnect": "Disconnect",
+      "disconnectLabel": "Disconnect {{name}}",
+      "confirm": "Disconnect {{name}}?",
+      "confirmBody": "Its app stops syncing with your account. Nothing is deleted, on that computer or here."
+    },
+    "connectApp": {
+      "title": "Connect the Sparring app",
+      "computer": "Computer",
+      "account": "Sparring account",
+      "what": "The app will sync your games and your training with this account, and use its coach. It cannot change your email or your password.",
+      "onlyYou": "Connect only if you have just asked for it in the Sparring app on this computer.",
+      "connect": "Connect",
+      "connecting": "Connecting…",
+      "cancel": "Cancel",
+      "otherAccount": "Use another account",
+      "signInFirst": "Sign in to connect the Sparring app on {{name}}.",
+      "badLink": "This link is incomplete. Start again from the Sparring app, on its account page."
     }
   },
   "privacy": {
@@ -2407,7 +2429,7 @@
     "intro": "Sparring is a personal open-source project, run as a demo. It keeps only what it needs to train you, sells nothing and shows no ads.",
     "stored": {
       "title": "What Sparring keeps",
-      "body": "The chess.com or Lichess username you type, the public games imported from it, their analysis, and your puzzles, drills, goals and training plan. With an account: your email, a hash of your password (never the password itself), the Google or Lichess account you link, and your own AI key if you add one (stored encrypted), with its provider address and model."
+      "body": "The chess.com or Lichess username you type, the public games imported from it, their analysis, and your puzzles, drills, goals and training plan. With an account: your email, a hash of your password (never the password itself), the Google or Lichess account you link, and your own AI key if you add one (stored encrypted), with its provider address and model. For each computer you connect: its name and when it last synced; the players and training of its app are then kept here too."
     },
     "browser": {
       "title": "In your browser",

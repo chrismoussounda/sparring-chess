@@ -1,8 +1,9 @@
-import { Link, useSearch } from '@tanstack/react-router';
+import { Link, Navigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { oauthNotice, PROVIDER_NAMES } from '../account/account.js';
 import { AccountDetails } from '../account/AccountDetails.js';
 import { AuthForms } from '../account/AuthForms.js';
+import { heldConnect } from '../account/connectApp.js';
 import { LichessConnection } from '../account/LichessConnection.js';
 import { useAccount } from '../account/useAccount.js';
 import { Skeleton } from '../components/Skeleton.js';
@@ -15,6 +16,8 @@ export function AccountPage() {
   const search = useSearch({ from: '/account' });
   const { account, failed, refresh } = useAccount();
   const notice = oauthNotice(search);
+  const connect = account ? heldConnect() : null;
+  if (connect) return <Navigate to="/connect-app" search={connect} replace />;
 
   return (
     <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
