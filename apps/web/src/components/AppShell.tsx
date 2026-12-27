@@ -5,6 +5,7 @@ import { Logo } from './Logo.js';
 import { TrainingGuide } from '../training/TrainingGuide.js';
 import { WhatsNew } from '../whatsNew/WhatsNew.js';
 import { useDevice } from '../players/device.js';
+import { useDesktop } from '../hooks/useMedia.js';
 import { setMenuOpen, useBoardMode, useBoardScreen } from './boardMode.js';
 import { isBoardPath, sectionOf, type Section } from './nav.js';
 
@@ -46,6 +47,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const device = useDevice();
   const username = device?.username;
   const active = sectionOf(path);
+  const wide = useDesktop();
+  const [unfolded, setUnfolded] = useState<{ section: Section | null; path: string } | null>(null);
+  // Tied to its page: once the player goes to another one, that page's section is unfolded again.
+  const shown = unfolded?.path === path ? unfolded.section : active;
   // The store is subscribed to only after the first paint, too late for a board screen's hold.
   const bare = useBoardScreen() || (!painted && !!device && isBoardPath(path));
   const menuOpen = useBoardMode((s) => s.menuOpen) && bare;
@@ -130,20 +135,43 @@ export function AppShell({ children }: { children: ReactNode }) {
         {SECTIONS.map((section) => {
           const on = section === active;
           const link = top[section];
+          const look = `flex h-13 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold md:h-10 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-[15px] md:font-medium ${
+            on ? 'text-accent md:bg-soft md:text-soft-ink' : 'text-muted md:text-ink'
+          }`;
+          const label = (
+            <>
+              <Icon path={ICONS[section]} />
+              {link.label}
+            </>
+          );
           return (
             <div key={section} className="contents">
-              <Link
-                to={link.to}
-                params={link.params}
-                aria-current={on ? 'page' : undefined}
-                className={`flex h-13 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold md:h-10 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-[15px] md:font-medium ${
-                  on ? 'text-accent md:bg-soft md:text-soft-ink' : 'text-muted md:text-ink'
-                }`}
-              >
-                <Icon path={ICONS[section]} />
-                {link.label}
-              </Link>
-              {on && subs[section] && (
+              {wide && subs[section] ? (
+                <button
+                  type="button"
+                  aria-expanded={shown === section}
+                  className={look}
+                  onClick={() => setUnfolded({ section: shown === section ? null : section, path })}
+                >
+                  {label}
+                  <span
+                    aria-hidden="true"
+                    className={`ml-auto text-muted ${shown === section ? 'rotate-90' : ''}`}
+                  >
+                    ›
+                  </span>
+                </button>
+              ) : (
+                <Link
+                  to={link.to}
+                  params={link.params}
+                  aria-current={on ? 'page' : undefined}
+                  className={look}
+                >
+                  {label}
+                </Link>
+              )}
+              {shown === section && subs[section] && (
                 <div className="hidden flex-col md:flex">
                   {subs[section].map((sub) => {
                     const here = sub.params
@@ -154,8 +182,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                         key={sub.to}
                         to={sub.to}
                         params={sub.params}
+                        onClick={() => setMenuOpen(false)}
                         aria-current={here ? 'page' : undefined}
-                        className={`ml-11 flex h-8.5 items-center border-l-2 px-2.5 text-sm ${
+                        className={`ml-10 flex h-8.5 items-center border-l-2 px-2 text-sm ${
                           here
                             ? 'border-accent font-semibold text-ink'
                             : 'border-transparent text-muted'
