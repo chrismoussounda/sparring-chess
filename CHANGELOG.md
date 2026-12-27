@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/chrismoussounda/sparring-chess/compare/v0.2.0...v0.3.0) (2026-12-27)
+
+
+### Features
+
+* **api:** check a Lichess username before linking it and unlink a site ([b0f3a3a](https://github.com/chrismoussounda/sparring-chess/commit/b0f3a3ae4b851115b8a7c7e6cbdfe52918ed99e7))
+* **api:** read text aloud with Google's Chirp 3 HD voices ([dcb875f](https://github.com/chrismoussounda/sparring-chess/commit/dcb875f6b41a5af893415ca43aa097fcad6de26b))
+* complete the Lichess game import ([428f34d](https://github.com/chrismoussounda/sparring-chess/commit/428f34d470bfd4cabbd6f8dc8089369a28b678dc))
+* natural coach voice ([9ae4977](https://github.com/chrismoussounda/sparring-chess/commit/9ae497741266c401074524044e2dad7961f94761))
+* **web:** follow the import of each site, import older games and unlink ([acbd411](https://github.com/chrismoussounda/sparring-chess/commit/acbd411fdb7e4e11cbb79cb2fb2e8a48620b9de7))
+* **web:** offer a natural coach voice to signed-in players ([15d1b96](https://github.com/chrismoussounda/sparring-chess/commit/15d1b963920b6b3ed0b0005e30d144e48abf7183))
+
+
+### Bug Fixes
+
+* **import:** lose no Lichess game and reach older ones ([a9df703](https://github.com/chrismoussounda/sparring-chess/commit/a9df703c35f096b214c3d8a629b757e882b832c0))
+
 ## [0.2.0](https://github.com/chrismoussounda/sparring-chess/compare/v0.1.0...v0.2.0) (2026-12-26)
 
 
