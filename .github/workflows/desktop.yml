@@ -65,6 +65,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+          SPARRING_SITE_URL: ${{ secrets.SITE_URL }}
         # Config goes through files so no shell or pnpm shim can mangle its quotes.
         run: |
           args=()
