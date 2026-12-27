@@ -2114,6 +2114,17 @@
     "read": "Read the coach aloud",
     "voice": "Voice",
     "automatic": "Automatic",
+    "kind": "Kind of voice",
+    "kinds": {
+      "device": "This device",
+      "natural": "Natural"
+    },
+    "naturalHelp": "The natural voice is made by an AI: the text it reads goes to Google. If it does not answer, this device’s voice reads instead.",
+    "natural": {
+      "Aoede": "Aoede (female)",
+      "Kore": "Kore (female)",
+      "Charon": "Charon (male)"
+    },
     "speed": "Speed",
     "speeds": {
       "slow": "Slow",
@@ -2404,7 +2415,7 @@
     },
     "others": {
       "title": "Who else sees what",
-      "body": "Games come from the public chess.com and Lichess APIs. When you ask the coach, the position, the moves and your question go to Anthropic, which writes the answer. Voice commands use your browser's speech recognition, which may send the audio to the browser's maker. Your IP address is kept for a short time to count the coach's daily limit and stop abuse."
+      "body": "Games come from the public chess.com and Lichess APIs. When you ask the coach, the position, the moves and your question go to Anthropic, which writes the answer. Voice commands use your browser's speech recognition, which may send the audio to the browser's maker. If you choose the coach's natural voice, the text it reads goes to Google, which makes the audio. Your IP address is kept for a short time to count the coach's daily limit and stop abuse."
     },
     "delete": {
       "title": "Delete your data",

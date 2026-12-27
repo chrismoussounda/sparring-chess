@@ -39,6 +39,7 @@ export interface AccountDeps {
   mail: Mailer;
   /** Whether accounts can save their own coach key (BYOK_ENCRYPTION_KEY is set). */
   coachKeys: boolean;
+  naturalVoice: boolean;
   webOrigin: string;
   now?: () => Date;
 }
@@ -61,6 +62,7 @@ export const accountRoutes: FastifyPluginAsync<AccountDeps> = async (app, deps) 
     lichess: account.lichessId,
     players: (await accounts.players(account.id)).map((p) => p.handle),
     coachKey: { available: deps.coachKeys, saved: savedCoachKey(account) },
+    naturalVoice: deps.naturalVoice,
   });
 
   async function deliver(mail: Mail, kind: string) {

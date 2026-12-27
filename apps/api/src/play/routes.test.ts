@@ -300,6 +300,7 @@ describe('WS /ws/play', () => {
           mail: async () => {},
           webOrigin: WEB,
           coachKeys: false,
+          naturalVoice: false,
         },
         chesscom: { accounts, players, location: async () => undefined },
         oauth: { accounts, providers: [], apiUrl: WEB, webOrigin: WEB },

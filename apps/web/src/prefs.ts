@@ -29,6 +29,8 @@ export interface Prefs {
   voiceVolume: number;
   voiceEn: string;
   voiceFr: string;
+  /** A natural voice sends the text read to Google; empty, the device reads it. */
+  voiceNatural: string;
   mic: boolean;
   /** The player agreed once to online speech recognition. */
   micOnline: boolean;
@@ -60,6 +62,7 @@ export const DEFAULT_PREFS: Prefs = {
   voiceVolume: 1,
   voiceEn: '',
   voiceFr: '',
+  voiceNatural: '',
   mic: true,
   micOnline: false,
   handsFree: false,

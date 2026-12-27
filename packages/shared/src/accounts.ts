@@ -7,6 +7,8 @@ export interface AccountView {
   lichess: string | null;
   players: string[];
   coachKey: CoachKeyView;
+  /** This server can read the coach aloud with Google's voices. */
+  naturalVoice: boolean;
 }
 
 /** The account's own OpenAI-compatible key, which lifts the coach's daily quota. */

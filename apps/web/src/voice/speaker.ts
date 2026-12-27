@@ -1,4 +1,5 @@
 import type { Language } from '@sparring/shared';
+import type { NaturalReader } from './natural.js';
 import { speakableText } from './spoken.js';
 
 export interface SpeakerSettings {
@@ -70,41 +71,72 @@ export function createSpeaker(
   synth: SpeechSynthesis,
   Utterance: typeof SpeechSynthesisUtterance,
   settings: () => SpeakerSettings,
+  natural?: NaturalReader,
 ) {
   let queue: Item[] = [];
   let last: Item | null = null;
-  let current: { item: Item; utterance: SpeechSynthesisUtterance } | null = null;
+  let current: { item: Item; stop: () => void } | null = null;
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((listener) => listener());
 
   function next() {
     const item = current ? undefined : queue.shift();
-    if (item) {
-      const { rate, volume, voiceUri } = settings();
-      const utterance = new Utterance(item.text);
-      utterance.lang = LOCALES[item.lang];
-      const voice = pickVoice(synth.getVoices(), item.lang, voiceUri(item.lang));
-      if (voice) utterance.voice = voice;
-      utterance.rate = rate;
-      utterance.volume = volume;
-      const done = () => {
-        if (current?.utterance !== utterance) return;
-        current = null;
-        next();
-      };
-      utterance.onend = done;
-      utterance.onerror = done;
-      current = { item, utterance };
-      synth.speak(utterance);
-    }
+    if (item && natural?.ready()) readNaturally(item, natural);
+    else if (item) readOnDevice(item);
     notify();
+  }
+
+  function readNaturally(item: Item, reader: NaturalReader) {
+    const { rate, volume } = settings();
+    const stop = reader.read(
+      item.text,
+      item.lang,
+      { rate, volume },
+      {
+        started() {
+          const following = queue[0];
+          if (following) reader.prepare(following.text, following.lang);
+        },
+        ended() {
+          current = null;
+          next();
+        },
+        interrupted() {
+          cancel(item.channel);
+          next();
+        },
+        failed: () => readOnDevice(item),
+      },
+    );
+    current = { item, stop };
+  }
+
+  function readOnDevice(item: Item) {
+    const { rate, volume, voiceUri } = settings();
+    const utterance = new Utterance(item.text);
+    utterance.lang = LOCALES[item.lang];
+    const voice = pickVoice(synth.getVoices(), item.lang, voiceUri(item.lang));
+    if (voice) utterance.voice = voice;
+    utterance.rate = rate;
+    utterance.volume = volume;
+    const reading = { item, stop: () => synth.cancel() };
+    const done = () => {
+      if (current !== reading) return;
+      current = null;
+      next();
+    };
+    utterance.onend = done;
+    utterance.onerror = done;
+    current = reading;
+    synth.speak(utterance);
   }
 
   function cancel(channel?: string) {
     queue = channel === undefined ? [] : queue.filter((item) => item.channel !== channel);
     if (current && (channel === undefined || current.item.channel === channel)) {
+      const { stop } = current;
       current = null;
-      synth.cancel();
+      stop();
     }
   }
 

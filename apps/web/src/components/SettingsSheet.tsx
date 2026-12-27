@@ -2,6 +2,7 @@ import {
   COACH_LEVELS,
   COACH_SUPPORT_MAX,
   COACH_TONES,
+  NATURAL_VOICES,
   pickLanguage,
   PLAYER_LEVELS,
   STREAK_RULES,
@@ -13,6 +14,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sheet } from './Sheet.js';
+import { useAccount } from '../account/useAccount.js';
 import { changeLanguage, languageName } from '../i18n/index.js';
 import { APP_THEMES, appTheme } from '../appearance.js';
 import { ANIMATION_SPEEDS, animationSpeed, COORDINATES, coordinates } from '../boardOptions.js';
@@ -330,6 +332,9 @@ function VoiceSection() {
   const speaking = useSpeaking();
   const chosen = lang === 'fr' ? prefs.voiceFr : prefs.voiceEn;
   const choose = (uri: string) => setPrefs(lang === 'fr' ? { voiceFr: uri } : { voiceEn: uri });
+  const { account } = useAccount();
+  const natural = NATURAL_VOICES.find((name) => name === prefs.voiceNatural);
+  const offered = account?.naturalVoice === true;
 
   return (
     <Section title={t('voice.title')}>
@@ -345,18 +350,47 @@ function VoiceSection() {
           />
           {prefs.voice && (
             <>
+              {offered && (
+                <>
+                  <Segmented
+                    label={t('voice.kind')}
+                    value={natural ? 'natural' : 'device'}
+                    options={(['device', 'natural'] as const).map((kind) => ({
+                      value: kind,
+                      label: t(`voice.kinds.${kind}`),
+                    }))}
+                    onChange={(kind) =>
+                      setPrefs({ voiceNatural: kind === 'natural' ? NATURAL_VOICES[0] : '' })
+                    }
+                  />
+                  <p className="text-xs text-muted">{t('voice.naturalHelp')}</p>
+                </>
+              )}
               <div className="flex items-center justify-between gap-3 text-sm">
                 {t('voice.voice')}
-                <Select
-                  label={t('voice.voice')}
-                  value={voices.some((v) => v.voiceURI === chosen) ? chosen : ''}
-                  options={[
-                    { value: '', label: t('voice.automatic') },
-                    ...voices.map((v) => ({ value: v.voiceURI, label: v.name })),
-                  ]}
-                  onChange={choose}
-                  className="max-w-[60%]"
-                />
+                {offered && natural ? (
+                  <Select
+                    label={t('voice.voice')}
+                    value={natural}
+                    options={NATURAL_VOICES.map((name) => ({
+                      value: name,
+                      label: t(`voice.natural.${name}`),
+                    }))}
+                    onChange={(voiceNatural) => setPrefs({ voiceNatural })}
+                    className="max-w-[60%]"
+                  />
+                ) : (
+                  <Select
+                    label={t('voice.voice')}
+                    value={voices.some((v) => v.voiceURI === chosen) ? chosen : ''}
+                    options={[
+                      { value: '', label: t('voice.automatic') },
+                      ...voices.map((v) => ({ value: v.voiceURI, label: v.name })),
+                    ]}
+                    onChange={choose}
+                    className="max-w-[60%]"
+                  />
+                )}
               </div>
               <p className="text-xs text-muted">{t('voice.speed')}</p>
               <Segmented

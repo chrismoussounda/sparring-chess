@@ -1,7 +1,10 @@
-import { pickLanguage, type Language } from '@sparring/shared';
+import { NATURAL_VOICES, pickLanguage, type Language } from '@sparring/shared';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getPrefs, usePrefs } from '../prefs.js';
+import { ApiError } from '../players/api.js';
+import { getPrefs, setPrefs, usePrefs } from '../prefs.js';
+import { fetchSpeech } from './api.js';
+import { createNaturalReader } from './natural.js';
 import { createSpeaker, voicesFor, type Speaker } from './speaker.js';
 
 export const speechSupported =
@@ -10,18 +13,39 @@ export const speechSupported =
   typeof SpeechSynthesisUtterance !== 'undefined';
 
 let speaker: Speaker | null = null;
+let natural: ReturnType<typeof createNaturalReader> | null = null;
 
 function getSpeaker(): Speaker | null {
   if (!speechSupported) return null;
   if (!speaker) {
-    speaker = createSpeaker(window.speechSynthesis, SpeechSynthesisUtterance, () => {
-      const prefs = getPrefs();
-      return {
-        rate: prefs.voiceRate,
-        volume: prefs.voiceVolume,
-        voiceUri: (lang) => (lang === 'fr' ? prefs.voiceFr : prefs.voiceEn),
-      };
+    natural = createNaturalReader({
+      fetchSpeech: (request, signal) =>
+        fetchSpeech(request, signal).catch((err: unknown) => {
+          // Signed out, or a server without this voice: Settings no longer offers to turn it off.
+          if (err instanceof ApiError && [401, 404].includes(err.status)) {
+            setPrefs({ voiceNatural: '' });
+          }
+          throw err;
+        }),
+      voice: () => NATURAL_VOICES.find((name) => name === getPrefs().voiceNatural) ?? null,
+      audio: new Audio(),
     });
+    speaker = createSpeaker(
+      window.speechSynthesis,
+      SpeechSynthesisUtterance,
+      () => {
+        const prefs = getPrefs();
+        return {
+          rate: prefs.voiceRate,
+          volume: prefs.voiceVolume,
+          voiceUri: (lang) => (lang === 'fr' ? prefs.voiceFr : prefs.voiceEn),
+        };
+      },
+      natural,
+    );
+    for (const tap of ['pointerup', 'click', 'keydown']) {
+      window.addEventListener(tap, () => natural?.unlock(), { capture: true, passive: true });
+    }
     // Some browsers keep reading the old page's queue after a reload.
     window.speechSynthesis.cancel();
     window.addEventListener('pagehide', () => speaker?.stop());
@@ -32,7 +56,9 @@ function getSpeaker(): Speaker | null {
 /** Says `text` aloud when the coach voice is on. `force` is for the settings' sample. */
 export function speak(text: string, options: { lang: Language; channel?: string }, force = false) {
   if (!force && !getPrefs().voice) return;
-  getSpeaker()?.speak(text, options);
+  const current = getSpeaker();
+  if (force) natural?.resume();
+  current?.speak(text, options);
 }
 
 /** Says the last message again; false when the voice has said nothing yet. */
