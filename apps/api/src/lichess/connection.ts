@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { rm, writeFile } from 'node:fs/promises';
 import type { PlayerRepo } from '@sparring/db';
 import { USER_AGENT, type Fetch } from '@sparring/import';
 import type { LichessConnectionView } from '@sparring/shared';
@@ -7,7 +5,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { editorOf } from '../auth/editor.js';
 import { oauthSecrets } from '../auth/oauth.js';
-import { seal, unseal } from '../sealed.js';
+import { pageLanguage, sendPage } from '../browserPage.js';
+import { sealedFile } from '../sealedFile.js';
 
 /** The Lichess account whose token the explorer uses on this device. */
 export interface LichessConnection {
@@ -21,42 +20,15 @@ export interface LichessConnection {
 
 const stored = z.object({ token: z.string().min(1), username: z.string().min(1) });
 
-const OWNER = 'lichess';
-
-/** Kept sealed in a file: the desktop app holds the key in the system keychain. */
 export function fileConnection(path: string, key: Buffer): LichessConnection {
-  let current: z.infer<typeof stored> | null = null;
-  try {
-    current = stored.parse(JSON.parse(unseal(readFileSync(path, 'utf8'), key, OWNER) ?? ''));
-  } catch {
-    current = null;
-  }
-  // One file operation at a time: a late delete must not take the token saved after it.
-  let last: Promise<void> = Promise.resolve();
-  const inOrder = (operation: () => Promise<void>) => (last = last.then(operation, operation));
-  const clear = () => {
-    current = null;
-    return inOrder(() => rm(path, { force: true }));
-  };
+  const file = sealedFile(path, key, 'lichess', stored);
   return {
-    token: () => current?.token ?? null,
-    username: () => current?.username ?? null,
-    async save(token, username) {
-      const before = current;
-      const next = { token, username };
-      current = next;
-      try {
-        await inOrder(() =>
-          writeFile(path, seal(JSON.stringify(next), key, OWNER), { mode: 0o600 }),
-        );
-      } catch (err) {
-        if (current === next) current = before;
-        throw err;
-      }
-    },
-    clear,
+    token: () => file.current()?.token ?? null,
+    username: () => file.current()?.username ?? null,
+    save: (token, username) => file.save({ token, username }),
+    clear: file.clear,
     forget: async (token) => {
-      if (current?.token === token) await clear();
+      if (file.current()?.token === token) await file.clear();
     },
   };
 }
@@ -85,13 +57,6 @@ const PAGES = {
     failed: 'Lichess n’a pas été connecté. Reviens dans Sparring et réessaie.',
   },
 };
-
-const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-const page = (lang: 'en' | 'fr', text: string) =>
-  `<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>Sparring</title>` +
-  `<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem">` +
-  `<p>${escape(text)}</p></body></html>`;
 
 /**
  * Connects the desktop app to a Lichess account, whose token the opening explorer needs. The
@@ -151,8 +116,8 @@ export const lichessConnectionRoutes: FastifyPluginAsync<LichessConnectionDeps> 
 
   app.get('/lichess/connection/callback', async (request, reply) => {
     const query = request.query as Record<string, string | undefined>;
-    const lang = request.headers['accept-language']?.startsWith('fr') ? 'fr' : 'en';
-    const done = (text: string) => reply.type('text/html').send(page(lang, text));
+    const lang = pageLanguage(request);
+    const done = (text: string) => sendPage(reply, lang, text);
     const started = query.state ? pending.get(query.state) : undefined;
     if (query.state) pending.delete(query.state);
     if (!started || started.expiresAt <= now() || query.error || !query.code) {
