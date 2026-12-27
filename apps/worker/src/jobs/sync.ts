@@ -7,6 +7,7 @@ import {
   lichessUser,
   RateLimited,
   type Fetch,
+  type LichessGamesOptions,
 } from '@sparring/import';
 import {
   fromChesscom,
@@ -66,7 +67,7 @@ async function syncChesscom(
   const done = new Set(state.doneArchives);
   const etags = { ...state.etags };
   // Games after the newest stored one always come in; the cap only limits how far back it goes.
-  const newest = await store.newestGameAt(playerId, 'chesscom');
+  const newest = await store.newestGameAt(playerId, 'chesscom', username);
   const isNew = (r: GameRecord) => newest !== null && r.playedAt > newest;
   let added = 0;
 
@@ -83,7 +84,10 @@ async function syncChesscom(
       const older = rows.filter((r) => !isNew(r));
       reachedKnown = older.length > 0;
       added += await store.insertGames(fresh.map((r) => gameRow(playerId, r)));
-      const room = Math.max(deps.maxGames - (await store.countGames(playerId, 'chesscom')), 0);
+      const room = Math.max(
+        deps.maxGames - (await store.countGames(playerId, 'chesscom', username)),
+        0,
+      );
       added += await store.insertGames(older.slice(0, room).map((r) => gameRow(playerId, r)));
       // An archive cut by the cap is read again next time rather than answered "not modified".
       if (archive.etag && older.length <= room) etags[url] = archive.etag;
@@ -91,32 +95,88 @@ async function syncChesscom(
     }
     if (monthOf(url)! < currentMonth) done.add(url);
     await store.saveImport(playerId, 'chesscom', { doneArchives: [...done], etags });
-    if (reachedKnown && (await store.countGames(playerId, 'chesscom')) >= deps.maxGames) break;
+    if (reachedKnown && (await store.countGames(playerId, 'chesscom', username)) >= deps.maxGames)
+      break;
   }
   return added;
 }
 
-async function syncLichess(deps: SyncDeps, playerId: string, username: string, state: ImportState) {
-  const { store } = deps;
-  const firstSync = state.lastGameAt === null;
-  const since = state.lastGameAt ? state.lastGameAt.getTime() + 1 : undefined;
-  const records: GameRecord[] = [];
+const SAVE_EVERY = 50;
+const HOUR_MS = 60 * 60 * 1000;
+/** Lichess selects games by their start: one begun before the newest known one ended may be new. */
+const LIVE_OVERLAP_MS = 6 * HOUR_MS;
+const CORRESPONDENCE_OVERLAP_MS = 365 * 24 * HOUR_MS;
+
+/** Saved as they arrive, so a download cut half-way keeps what it brought. */
+async function importLichess(
+  deps: SyncDeps,
+  playerId: string,
+  username: string,
+  options: LichessGamesOptions,
+  endedAfter = 0,
+) {
+  const found = { added: 0, read: 0, newest: null as Date | null, oldest: null as Date | null };
+  let batch: GameRecord[] = [];
+  const save = async () => {
+    found.added += await deps.store.insertGames(batch.map((r) => gameRow(playerId, r)));
+    batch = [];
+  };
   await patiently(deps, async () => {
-    records.length = 0;
-    const options = firstSync ? { max: deps.maxGames } : { since: since! };
     for await (const raw of lichessGames(deps.fetch, username, options)) {
+      found.read += 1;
       const parsed = lichessGameSchema.safeParse(raw);
-      const record = parsed.success ? fromLichess(parsed.data, username) : null;
-      if (record) records.push(record);
+      if (!parsed.success) continue;
+      if (parsed.data.lastMoveAt <= endedAfter) continue;
+      const started = new Date(parsed.data.createdAt ?? parsed.data.lastMoveAt);
+      const ended = new Date(parsed.data.lastMoveAt);
+      if (!found.oldest || started < found.oldest) found.oldest = started;
+      if (!found.newest || ended > found.newest) found.newest = ended;
+      const record = fromLichess(parsed.data, username);
+      if (record) batch.push(record);
+      if (batch.length >= SAVE_EVERY) await save();
     }
   });
-  const added = await store.insertGames(records.map((r) => gameRow(playerId, r)));
-  const newest = records.reduce<Date | null>(
-    (max, r) => (!max || r.playedAt > max ? r.playedAt : max),
-    state.lastGameAt,
+  await save();
+  return found;
+}
+
+async function syncLichess(
+  deps: SyncDeps,
+  playerId: string,
+  username: string,
+  state: ImportState,
+  older: boolean,
+) {
+  const { store, maxGames } = deps;
+  const read = (options: LichessGamesOptions, endedAfter?: number) =>
+    importLichess(deps, playerId, username, options, endedAfter);
+  if (!state.lastGameAt) {
+    const first = await read({ max: maxGames });
+    await store.saveImport(playerId, 'lichess', {
+      lastGameAt: first.newest,
+      oldestGameAt: first.oldest,
+      complete: first.read < maxGames,
+    });
+    return first.added;
+  }
+
+  const last = state.lastGameAt.getTime();
+  const recent = await read({ since: last - LIVE_OVERLAP_MS }, last);
+  const slow = await read(
+    { since: last - CORRESPONDENCE_OVERLAP_MS, perfType: 'correspondence' },
+    last,
   );
-  await store.saveImport(playerId, 'lichess', { lastGameAt: newest });
-  return added;
+  const ends = [last, recent.newest?.getTime() ?? 0, slow.newest?.getTime() ?? 0];
+  await store.saveImport(playerId, 'lichess', { lastGameAt: new Date(Math.max(...ends)) });
+  if (!older || state.complete) return recent.added + slow.added;
+
+  const from = state.oldestGameAt ?? (await store.oldestGameAt(playerId, 'lichess', username));
+  const past = await read({ max: maxGames, ...(from && { until: from.getTime() }) });
+  await store.saveImport(playerId, 'lichess', {
+    oldestGameAt: past.oldest ?? from,
+    complete: past.read < maxGames,
+  });
+  return recent.added + slow.added + past.added;
 }
 
 const RATINGS: Record<
@@ -147,20 +207,25 @@ async function syncRatings(
   }
 }
 
-export async function syncPlayer(deps: SyncDeps, playerId: string) {
+/** With `older`, also brings in Lichess games from before the oldest one imported. */
+export async function syncPlayer(deps: SyncDeps, playerId: string, older = false) {
   const player = await deps.store.player(playerId);
   if (!player) return { added: 0 };
-  const sources: [ImportSource, string, typeof syncChesscom][] = [];
+  const sources: [ImportSource, string, typeof syncLichess][] = [];
   if (player.chesscomUsername) sources.push(['chesscom', player.chesscomUsername, syncChesscom]);
   if (player.lichessUsername) sources.push(['lichess', player.lichessUsername, syncLichess]);
   if (sources.length === 0) return { added: 0 };
 
   let added = 0;
   for (const [source, username, sync] of sources) {
+    // The site before may have taken minutes: this one can have been unlinked meanwhile.
+    const latest = await deps.store.player(playerId);
+    const still = source === 'chesscom' ? latest?.chesscomUsername : latest?.lichessUsername;
+    if (still !== username) continue;
     const state = await deps.store.importState(playerId, source, username);
     await deps.store.saveImport(playerId, source, { status: 'running', error: null });
     try {
-      added += await sync(deps, playerId, username, state);
+      added += await sync(deps, playerId, username, state, older);
       await syncRatings(deps, playerId, source, username);
       await deps.store.saveImport(playerId, source, { status: 'idle' });
     } catch (err) {

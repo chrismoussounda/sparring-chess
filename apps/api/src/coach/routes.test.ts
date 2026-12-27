@@ -144,6 +144,7 @@ describe('the coach quota', () => {
         repo: players,
         jobs: { sync: async () => {}, analyse: async () => {} },
         chesscomExists: async () => true,
+        lichessExists: async () => true,
       },
       chances: { players, repo: {} as never, profile: async () => null },
     });

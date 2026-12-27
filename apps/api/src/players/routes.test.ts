@@ -10,9 +10,13 @@ import { describe, expect, it } from 'vitest';
 import { memoryPlayerRepo } from './repo.js';
 import { playersRoutes } from './routes.js';
 
-async function setup(chesscomExists: (u: string) => Promise<boolean> = async () => true) {
+async function setup(
+  chesscomExists: (u: string) => Promise<boolean> = async () => true,
+  lichessExists: (u: string) => Promise<boolean> = async () => true,
+) {
   const repo = memoryPlayerRepo();
   const synced: string[] = [];
+  const older: string[] = [];
   const analysed: string[] = [];
   const rebuilt: string[] = [];
   const owned = new Set<string>();
@@ -30,13 +34,14 @@ async function setup(chesscomExists: (u: string) => Promise<boolean> = async () 
   await app.register(playersRoutes, {
     repo,
     jobs: {
-      sync: async (id) => void synced.push(id),
+      sync: async (id, past) => void (past ? older : synced).push(id),
       analyse: async (id) => void analysed.push(id),
       skills: async (id) => void rebuilt.push(id),
     },
     chesscomExists,
+    lichessExists,
   });
-  return { app, repo, synced, analysed, rebuilt, owned };
+  return { app, repo, synced, older, analysed, rebuilt, owned };
 }
 
 const create = (app: Awaited<ReturnType<typeof setup>>['app'], username: string, token?: string) =>
@@ -317,6 +322,73 @@ describe('POST /players/:handle/link', () => {
     });
     expect(checked).toBe(0);
     expect(synced).toEqual(['p1']);
+  });
+
+  it('refuses an unknown Lichess username and reports Lichess errors', async () => {
+    const { app, repo, synced } = await setup(undefined, async (u) => {
+      if (u === 'busy') throw new RateLimited(1000);
+      if (u === 'down') throw new Error('Lichess answered 500');
+      return u !== 'ghost';
+    });
+    const { player, token } = await newPlayer(app, 'Ana');
+    const status = async (username: string) =>
+      (
+        await link(
+          app,
+          player.handle,
+          { source: 'lichess', username },
+          { authorization: `Bearer ${token}` },
+        )
+      ).statusCode;
+    expect([await status('ghost'), await status('busy'), await status('down')]).toEqual([
+      404, 429, 502,
+    ]);
+    expect(repo.rows[0]!.lichessUsername).toBeNull();
+    expect(synced).toEqual([]);
+  });
+
+  it('unlinks a site so another username can be linked', async () => {
+    const { app } = await setup();
+    const { player, token } = await newPlayer(app, 'Ana');
+    const auth = { authorization: `Bearer ${token}` };
+    await link(app, player.handle, { source: 'lichess', username: 'typo' }, auth);
+    const unlink = (source: string, headers: Record<string, string> = auth) =>
+      app.inject({ method: 'DELETE', url: `/players/${player.handle}/link/${source}`, headers });
+    expect((await unlink('lichess', {})).statusCode).toBe(403);
+    expect((await unlink('fide')).statusCode).toBe(404);
+    expect((await unlink('lichess')).json<PlayerView>().lichessUsername).toBeNull();
+    const again = await link(app, player.handle, { source: 'lichess', username: 'ana_l' }, auth);
+    expect(again.json<LinkPlayerResponse>().player.lichessUsername).toBe('ana_l');
+  });
+
+  it('keeps the chess.com link of a player named after it', async () => {
+    const { app, repo } = await setup();
+    const { token } = (await create(app, 'bob')).json<CreatePlayerResponse>();
+    const res = await app.inject({
+      method: 'DELETE',
+      url: '/players/bob/link/chesscom',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(repo.rows[0]!.chesscomUsername).toBe('bob');
+  });
+
+  it('asks for older games only when told to', async () => {
+    const { app, synced, older } = await setup();
+    const { player, token } = await newPlayer(app, 'Ana');
+    const sync = async (payload?: object) =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/players/${player.handle}/sync`,
+          headers: { authorization: `Bearer ${token}` },
+          ...(payload && { payload }),
+        })
+      ).statusCode;
+    expect([await sync(), await sync({ older: true }), await sync({ older: 'yes' })]).toEqual([
+      202, 202, 400,
+    ]);
+    expect([synced, older]).toEqual([['p1'], ['p1']]);
   });
 
   it('names the player that has the username when this request cannot change it', async () => {

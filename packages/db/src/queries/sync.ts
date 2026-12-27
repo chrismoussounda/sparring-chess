@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, gte, inArray, max, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, gte, inArray, max, min, ne, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { games, imports, type NewGame } from '../schema/games.js';
 import { deviceTokens, players } from '../schema/players.js';
@@ -44,10 +44,19 @@ export function gameRow(playerId: string, game: GameColumns): NewGame {
   };
 }
 
+export const gamesOf = (playerId: string, source: ImportSource, username: string) =>
+  and(
+    eq(games.playerId, playerId),
+    eq(games.source, source),
+    sql`lower(${username}) in (lower(${games.white}), lower(${games.black}))`,
+  );
+
 export interface ImportState {
   doneArchives: string[];
   etags: Record<string, string>;
   lastGameAt: Date | null;
+  oldestGameAt: Date | null;
+  complete: boolean;
 }
 
 export interface SyncStore {
@@ -67,9 +76,10 @@ export interface SyncStore {
   ): Promise<void>;
   /** Returns how many were new. */
   insertGames(rows: NewGame[]): Promise<number>;
-  countGames(playerId: string, source: ImportSource): Promise<number>;
-  /** When the player's newest game from this source was played; null before the first. */
-  newestGameAt(playerId: string, source: ImportSource): Promise<Date | null>;
+  /** These three look at the games of this username only: an account unlinked since left its own. */
+  countGames(playerId: string, source: ImportSource, username: string): Promise<number>;
+  newestGameAt(playerId: string, source: ImportSource, username: string): Promise<Date | null>;
+  oldestGameAt(playerId: string, source: ImportSource, username: string): Promise<Date | null>;
   markSynced(playerId: string): Promise<void>;
   /** A new player's earliest online games, up to `limit` in all, get the detailed review. */
   markFirstOnline(playerId: string, limit: number): Promise<number>;
@@ -89,6 +99,16 @@ export function syncStore(db: Db): SyncStore {
       return row ?? null;
     },
     async importState(playerId, source, username) {
+      // Another account's progress says nothing about this one's games.
+      await db
+        .delete(imports)
+        .where(
+          and(
+            eq(imports.playerId, playerId),
+            eq(imports.source, source),
+            ne(imports.username, username),
+          ),
+        );
       const [row] = await db
         .insert(imports)
         .values({ playerId, source, username })
@@ -97,7 +117,8 @@ export function syncStore(db: Db): SyncStore {
           set: { username },
         })
         .returning();
-      return { doneArchives: row!.doneArchives, etags: row!.etags, lastGameAt: row!.lastGameAt };
+      const { doneArchives, etags, lastGameAt, oldestGameAt, complete } = row!;
+      return { doneArchives, etags, lastGameAt, oldestGameAt, complete };
     },
     async saveImport(playerId, source, patch) {
       await db
@@ -106,18 +127,25 @@ export function syncStore(db: Db): SyncStore {
         .where(and(eq(imports.playerId, playerId), eq(imports.source, source)));
     },
     insertGames: (rows) => insertGames(db, rows),
-    async countGames(playerId, source) {
+    async countGames(playerId, source, username) {
       const [row] = await db
         .select({ n: count() })
         .from(games)
-        .where(and(eq(games.playerId, playerId), eq(games.source, source)));
+        .where(gamesOf(playerId, source, username));
       return row?.n ?? 0;
     },
-    async newestGameAt(playerId, source) {
+    async newestGameAt(playerId, source, username) {
       const [row] = await db
         .select({ at: max(games.playedAt) })
         .from(games)
-        .where(and(eq(games.playerId, playerId), eq(games.source, source)));
+        .where(gamesOf(playerId, source, username));
+      return row?.at ?? null;
+    },
+    async oldestGameAt(playerId, source, username) {
+      const [row] = await db
+        .select({ at: min(games.playedAt) })
+        .from(games)
+        .where(gamesOf(playerId, source, username));
       return row?.at ?? null;
     },
     async markSynced(playerId) {

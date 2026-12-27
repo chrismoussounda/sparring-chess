@@ -4,19 +4,23 @@ import {
   playerHandleSchema,
   createPlayerSchema,
   handleFromName,
+  LINK_SOURCES,
   linkPlayerSchema,
+  syncPlayerSchema,
   updatePlayerSchema,
   type CreatePlayerResponse,
   type LinkPlayerResponse,
   type LinkRefused,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import { editorOf } from '../auth/editor.js';
 import { newPlayerLimit } from '../rateLimit.js';
 import { hashToken, newToken, toView } from './repo.js';
 
 export interface PlayerJobs {
-  sync(playerId: string): Promise<void>;
+  /** With `older`, also imports games from before the oldest one imported. */
+  sync(playerId: string, older?: boolean): Promise<void>;
   analyse(playerId: string): Promise<void>;
   skills?(playerId: string): Promise<void>;
 }
@@ -25,6 +29,7 @@ export interface PlayersDeps {
   repo: PlayerRepo;
   jobs: PlayerJobs;
   chesscomExists: (username: string) => Promise<boolean>;
+  lichessExists: (username: string) => Promise<boolean>;
 }
 
 export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) => {
@@ -169,29 +174,43 @@ export const playersRoutes: FastifyPluginAsync<PlayersDeps> = async (app, deps) 
       return linked((await repo.findById(other.id))!, true);
     }
 
-    if (source === 'chesscom') {
-      try {
-        if (!(await deps.chesscomExists(username))) {
-          return reply.code(404).send({ error: 'no such chess.com player' });
-        }
-      } catch (err) {
-        request.log.warn({ err }, 'chess.com check failed');
-        return reply
-          .code(err instanceof RateLimited ? 429 : 502)
-          .send({ error: 'chess.com is not answering' });
+    const [site, exists] =
+      source === 'chesscom' ? ['chess.com', deps.chesscomExists] : ['Lichess', deps.lichessExists];
+    try {
+      if (!(await exists(username))) {
+        return reply.code(404).send({ error: `no such ${site} player` });
       }
-      await repo.setChesscom(player.id, username);
-    } else {
-      await repo.setLichess(player.id, username);
+    } catch (err) {
+      request.log.warn({ err }, `${site} check failed`);
+      return reply
+        .code(err instanceof RateLimited ? 429 : 502)
+        .send({ error: `${site} is not answering` });
     }
+    if (source === 'chesscom') await repo.setChesscom(player.id, username);
+    else await repo.setLichess(player.id, username);
     await jobs.sync(player.id);
     return linked((await repo.findById(player.id))!, false);
   });
 
-  app.post('/players/:handle/sync', async (request, reply) => {
+  app.delete('/players/:handle/link/:source', async (request, reply) => {
+    const source = z.enum(LINK_SOURCES).safeParse((request.params as { source: string }).source);
+    if (!source.success) return reply.code(404).send({ error: 'unknown site' });
     const player = await editable(request, reply);
     if (!player) return;
-    await jobs.sync(player.id);
+    // Its handle is the chess.com username: added again, that name could make no other player.
+    if (source.data === 'chesscom' && player.origin === 'chesscom') {
+      return reply.code(409).send({ error: 'named after this account' });
+    }
+    await repo.unlink(player.id, source.data);
+    return toView((await repo.findById(player.id))!, await repo.summary(player.id), true);
+  });
+
+  app.post('/players/:handle/sync', async (request, reply) => {
+    const body = syncPlayerSchema.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid sync' });
+    const player = await editable(request, reply);
+    if (!player) return;
+    await jobs.sync(player.id, body.data?.older);
     return reply.code(202).send({ queued: true });
   });
 

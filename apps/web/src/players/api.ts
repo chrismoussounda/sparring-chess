@@ -80,8 +80,16 @@ export const linkPlayer = async (handle: string, source: LinkSource, username: s
     body: JSON.stringify({ source, username }),
   }))!;
 
-export const syncPlayer = (username: string) =>
-  apiFetch(`/players/${encodeURIComponent(username)}/sync`, { method: 'POST' });
+export const unlinkSite = async (handle: string, source: LinkSource) =>
+  (await apiFetch<PlayerView>(`/players/${encodeURIComponent(handle)}/link/${source}`, {
+    method: 'DELETE',
+  }))!;
+
+export const syncPlayer = (username: string, older = false) =>
+  apiFetch(`/players/${encodeURIComponent(username)}/sync`, {
+    method: 'POST',
+    ...(older && { body: JSON.stringify({ older }) }),
+  });
 
 export const retryFailedAnalyses = async (handle: string) =>
   (await apiFetch<{ queued: number }>(`/players/${encodeURIComponent(handle)}/analyse`, {

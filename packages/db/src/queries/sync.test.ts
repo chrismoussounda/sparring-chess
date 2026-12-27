@@ -4,6 +4,7 @@ import type { Db } from '../client.js';
 import { games } from '../schema/games.js';
 import { players } from '../schema/players.js';
 import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
+import { playerRepo } from './players.js';
 import { syncStore } from './sync.js';
 
 const day = (d: number) => new Date(Date.UTC(2026, 10, d, 9));
@@ -72,7 +73,41 @@ describe.skipIf(!testDatabaseUrl)('syncStore.newestGameAt', () => {
     withRollback(async (db) => {
       const store = syncStore(db);
       const id = await playerWith(db, 'newest.t1', 'standard', 3);
-      expect(await store.newestGameAt(id, 'lichess')).toEqual(day(3));
-      expect(await store.newestGameAt(id, 'chesscom')).toBeNull();
+      expect(await store.newestGameAt(id, 'lichess', 'newest.t1')).toEqual(day(3));
+      expect(await store.newestGameAt(id, 'chesscom', 'newest.t1')).toBeNull();
+    }));
+});
+
+describe.skipIf(!testDatabaseUrl)('import progress', () => {
+  it('counts the games of a site, and unlinking it keeps them but forgets the progress', () =>
+    withRollback(async (db) => {
+      const id = await playerWith(db, 'import.t1', 'standard', 4);
+      const store = syncStore(db);
+      const repo = playerRepo(db);
+      await repo.setLichess(id, 'import.t1');
+      await store.importState(id, 'lichess', 'import.t1');
+      await store.saveImport(id, 'lichess', { lastGameAt: day(4), oldestGameAt: day(2) });
+      expect((await repo.summary(id)).imports).toMatchObject([{ games: 3, more: true }]);
+      await store.saveImport(id, 'lichess', { complete: true });
+      expect((await repo.summary(id)).imports).toMatchObject([{ games: 3, more: false }]);
+      expect(await store.oldestGameAt(id, 'lichess', 'import.t1')).toEqual(day(2));
+      expect(await store.countGames(id, 'lichess', 'someone')).toBe(0);
+
+      await repo.unlink(id, 'lichess');
+      expect((await repo.findById(id))?.lichessUsername).toBeNull();
+      expect(await repo.summary(id)).toMatchObject({ imports: [], games: { total: 4 } });
+    }));
+
+  it('starts again when the site username changed', () =>
+    withRollback(async (db) => {
+      const id = await playerWith(db, 'import.t2', 'standard', 1);
+      const store = syncStore(db);
+      await store.importState(id, 'lichess', 'first');
+      await store.saveImport(id, 'lichess', { lastGameAt: day(4), complete: true });
+      expect(await store.importState(id, 'lichess', 'first')).toMatchObject({ complete: true });
+      expect(await store.importState(id, 'lichess', 'second')).toMatchObject({
+        lastGameAt: null,
+        complete: false,
+      });
     }));
 });

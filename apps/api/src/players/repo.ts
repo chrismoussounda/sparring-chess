@@ -100,6 +100,11 @@ export function memoryPlayerRepo(): PlayerRepo & {
       const row = rows.find((r) => r.id === playerId);
       if (row) row.chesscomUsername = username;
     },
+    async unlink(playerId, source) {
+      const row = rows.find((r) => r.id === playerId)!;
+      if (source === 'chesscom') row.chesscomUsername = null;
+      else row.lichessUsername = null;
+    },
     async merge(from, into) {
       const gone = rows.splice(
         rows.findIndex((r) => r.id === from),

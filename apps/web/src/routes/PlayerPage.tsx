@@ -1,11 +1,12 @@
 import { TIME_CLASSES, type PlayerView } from '@sparring/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChanceStats } from '../components/ChanceStats.js';
 import { ExportSection } from '../components/ExportSection.js';
 import { GameList } from '../components/GameList.js';
+import { LinkedSites } from '../components/LinkedSites.js';
 import { LinkSites } from '../components/LinkSites.js';
 import { LoadError } from '../components/LoadError.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -21,23 +22,29 @@ import {
   fetchPlayer,
   fetchRevenge,
   PITFALL_SCAN_REFRESH_MS,
-  syncPlayer,
 } from '../players/api.js';
 import { isBusy } from '../players/busy.js';
 import { formatSpan } from '../players/eta.js';
+import { importingFrom, linkedSources } from '../players/imports.js';
 import { useProfile } from '../players/useProfile.js';
 import { useRetryFailed } from '../players/useRetryFailed.js';
+import { useSync } from '../players/useSync.js';
 import { PLAYER_TABS } from '../players/tabs.js';
 
 const POLL_MS = 4000;
 
 export function PlayerPage() {
   const { t } = useTranslation();
-  const { handle: username } = useParams({ from: '/u/$handle' });
+  const { handle } = useParams({ from: '/u/$handle' });
+  // As the API spells it, so every query of this player shares one cache entry.
+  const username = handle.toLowerCase();
   const player = useQuery({
     queryKey: ['player', username],
     queryFn: () => fetchPlayer(username),
-    refetchInterval: (query) => (query.state.data && isBusy(query.state.data) ? POLL_MS : false),
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return data && (isBusy(data) || importingFrom(data)) ? POLL_MS : false;
+    },
   });
 
   return (
@@ -119,7 +126,10 @@ function PlayerContent({ player }: { player: PlayerView }) {
       )}
       {tab === 'data' && player.canEdit && (
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-          <LinkSites player={player} />
+          <div className="flex flex-col gap-4">
+            <LinkedSites player={player} />
+            <LinkSites player={player} />
+          </div>
           <ExportSection username={player.handle} />
         </div>
       )}
@@ -138,16 +148,12 @@ function OverviewSkeleton({ label }: { label: string }) {
 
 function Progress({ player }: { player: PlayerView }) {
   const { t, i18n } = useTranslation();
-  const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
-  const sync = useMutation({
-    mutationFn: () => syncPlayer(player.handle),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['player', player.handle] }),
-  });
+  const sync = useSync(player);
   const { total, analysed, failed } = player.games;
-  const importing = player.imports.some((i) => i.status === 'running');
+  const importing = importingFrom(player);
   const importFailed = player.imports.find((i) => i.status === 'failed');
-  const linked = Boolean(player.chesscomUsername ?? player.lichessUsername);
+  const linked = linkedSources(player).length > 0;
   const done = total === 0 ? 0 : Math.round(((analysed + failed) / total) * 100);
 
   return (
@@ -164,7 +170,10 @@ function Progress({ player }: { player: PlayerView }) {
         )}
         <p aria-live="polite" className="text-sm text-muted">
           {importing
-            ? t('player.importing')
+            ? t('player.importing', {
+                source: t(`sources.${importing.source}`),
+                count: importing.games,
+              })
             : total === 0
               ? t('player.noGames')
               : t('player.analysed', { analysed, total })}
@@ -190,9 +199,21 @@ function Progress({ player }: { player: PlayerView }) {
           </p>
         )}
         {failed > 0 && <FailedGames player={player} />}
-        {importFailed && (
+        {importFailed &&
+          !sync.busy &&
+          (player.canEdit ? (
+            <LoadError
+              text={t('player.importFailed', { source: t(`sources.${importFailed.source}`) })}
+              onRetry={() => sync.start()}
+            />
+          ) : (
+            <p role="alert" className="text-sm text-danger">
+              {t('player.importFailed', { source: t(`sources.${importFailed.source}`) })}
+            </p>
+          ))}
+        {sync.failed && (
           <p role="alert" className="text-sm text-danger">
-            {t('player.importFailed', { source: t(`sources.${importFailed.source}`) })}
+            {t('link.failed')}
           </p>
         )}
         {player.imports
@@ -218,15 +239,15 @@ function Progress({ player }: { player: PlayerView }) {
           </p>
         )}
       </div>
-      <div className="grid shrink-0 grid-cols-2 gap-2 lg:flex">
+      <div className="grid shrink-0 grid-cols-2 gap-2 2xl:flex">
         {player.canEdit ? (
           <>
             {linked && (
               <button
                 type="button"
                 className={button}
-                disabled={importing || sync.isPending}
-                onClick={() => sync.mutate()}
+                disabled={sync.busy}
+                onClick={() => sync.start()}
               >
                 {t('player.sync')}
               </button>

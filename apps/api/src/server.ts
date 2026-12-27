@@ -38,7 +38,7 @@ import {
   trainingRepo,
 } from '@sparring/db';
 import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
-import { chesscomPlayer } from '@sparring/import';
+import { chesscomPlayer, lichessUser } from '@sparring/import';
 import { jobs, startQueues } from '@sparring/queue';
 import { APP_VERSION, type PlayerProfile } from '@sparring/shared';
 import { buildApp } from './app.js';
@@ -219,11 +219,12 @@ const app = await buildApp(
     players: {
       repo: players,
       jobs: {
-        sync: async (playerId) => void (await queue.sync(playerId)),
+        sync: async (playerId, older) => void (await queue.sync(playerId, older)),
         analyse: enqueueAnalysis,
         skills: enqueueSkills,
       },
       chesscomExists: async (username) => !!(await chesscomPlayer(fetch, username)),
+      lichessExists: async (username) => !!(await lichessUser(fetch, username)),
     },
     games: {
       games,

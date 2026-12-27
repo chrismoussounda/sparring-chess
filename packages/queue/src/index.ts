@@ -16,7 +16,7 @@ export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
 export interface JobData {
   system: { kind: 'index-positions' } | { kind: 'cleanup' };
-  sync: { kind: 'sync-player'; playerId: string } | { kind: 'sync-active' };
+  sync: { kind: 'sync-player'; playerId: string; older?: boolean } | { kind: 'sync-active' };
   analysis: { playerId: string };
   profile:
     | { kind: 'build-profile'; playerId: string }
@@ -88,8 +88,14 @@ function send<Q extends QueueName>(
 /** Every job the API and the worker queue, one key per player or scout. Delays are in seconds. */
 export function jobs(boss: Sender) {
   return {
-    sync: (playerId: string) =>
-      send(boss, QUEUES.sync, { kind: 'sync-player', playerId }, `sync-${playerId}`),
+    // A waiting sync is never downgraded from fetching older games, only upgraded to it.
+    sync: async (playerId: string, older = false) => {
+      const singletonKey = `sync-${playerId}`;
+      if (!older) return send(boss, QUEUES.sync, { kind: 'sync-player', playerId }, singletonKey);
+      const data: JobData['sync'] = { kind: 'sync-player', playerId, older };
+      await boss.upsert(QUEUES.sync, data, { singletonKey });
+      return null;
+    },
     analysis: (playerId: string) =>
       send(boss, QUEUES.analysis, { playerId }, `analyse-${playerId}`),
     indexing: () => send(boss, QUEUES.system, { kind: 'index-positions' }, 'index-positions'),

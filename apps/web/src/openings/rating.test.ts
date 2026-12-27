@@ -9,6 +9,8 @@ const site = (source: ImportView['source'], ratings: ImportView['ratings']): Imp
   error: null,
   lastSyncAt: null,
   ratings,
+  games: 0,
+  more: false,
 });
 
 describe('siteRating', () => {

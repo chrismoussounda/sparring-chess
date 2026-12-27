@@ -136,7 +136,10 @@ export async function lichessUser(
 }
 
 export interface LichessGamesOptions {
+  /** Both compare with the time a game started, not when it ended. */
   since?: number;
+  until?: number;
+  perfType?: 'correspondence';
   max?: number;
   /** Adds the server analysis (evaluations and accuracy) of games that have one. */
   analysis?: boolean;
@@ -145,6 +148,8 @@ export interface LichessGamesOptions {
 export function lichessGamesUrl(username: string, options: LichessGamesOptions) {
   const params = new URLSearchParams({ pgnInJson: 'true', clocks: 'true', opening: 'true' });
   if (options.since !== undefined) params.set('since', String(options.since));
+  if (options.until !== undefined) params.set('until', String(options.until));
+  if (options.perfType) params.set('perfType', options.perfType);
   if (options.max !== undefined) params.set('max', String(options.max));
   if (options.analysis) {
     params.set('evals', 'true');

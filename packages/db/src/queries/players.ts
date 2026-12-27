@@ -3,6 +3,7 @@ import type { Db } from '../client.js';
 import { games, imports } from '../schema/games.js';
 import { deviceTokens, players } from '../schema/players.js';
 import { mergePlayers } from './merge.js';
+import { gamesOf } from './sync.js';
 
 export interface PlayerRow {
   id: string;
@@ -27,6 +28,8 @@ export interface PlayerSummary {
     error: string | null;
     lastSyncAt: string | null;
     ratings: Partial<Record<string, number>> | null;
+    games: number;
+    more: boolean;
   }[];
   games: {
     total: number;
@@ -48,6 +51,8 @@ export interface PlayerRepo {
   createSparring(name: string, handle: string): Promise<PlayerRow | null>;
   setLichess(playerId: string, username: string | null): Promise<void>;
   setChesscom(playerId: string, username: string): Promise<void>;
+  /** Forgets the site's username and import progress; the games imported from it stay. */
+  unlink(playerId: string, source: 'chesscom' | 'lichess'): Promise<void>;
   merge(from: string, into: string): Promise<void>;
   setLevel(playerId: string, level: PlayerRow['level']): Promise<void>;
   setCoachSupport(playerId: string, support: number): Promise<void>;
@@ -123,6 +128,16 @@ export function playerRepo(db: Db): PlayerRepo {
     async setChesscom(playerId, username) {
       await db.update(players).set({ chesscomUsername: username }).where(eq(players.id, playerId));
     },
+    unlink: (playerId, source) =>
+      db.transaction(async (tx) => {
+        await tx
+          .update(players)
+          .set(source === 'chesscom' ? { chesscomUsername: null } : { lichessUsername: null })
+          .where(eq(players.id, playerId));
+        await tx
+          .delete(imports)
+          .where(and(eq(imports.playerId, playerId), eq(imports.source, source)));
+      }),
     merge: (from, into) => mergePlayers(db, from, into),
     async setLevel(playerId, level) {
       await db.update(players).set({ level, levelUp: false }).where(eq(players.id, playerId));
@@ -165,6 +180,9 @@ export function playerRepo(db: Db): PlayerRepo {
         .where(eq(games.playerId, playerId))
         .groupBy(games.analysisStatus);
       const by = Object.fromEntries(statusRows.map((r) => [r.status, r.n]));
+      const imported = await Promise.all(
+        importRows.map((r) => db.$count(games, gamesOf(playerId, r.source, r.username))),
+      );
       const finished =
         by.pending || by.running
           ? await db
@@ -175,13 +193,15 @@ export function playerRepo(db: Db): PlayerRepo {
               .limit(11)
           : [];
       return {
-        imports: importRows.map((r) => ({
+        imports: importRows.map((r, i) => ({
           source: r.source,
           username: r.username,
           status: r.status,
           error: r.error,
           lastSyncAt: r.lastSyncAt?.toISOString() ?? null,
           ratings: r.ratings ?? null,
+          games: imported[i]!,
+          more: r.source === 'lichess' && r.lastGameAt !== null && !r.complete,
         })),
         games: {
           total: statusRows.reduce((sum, r) => sum + r.n, 0),
