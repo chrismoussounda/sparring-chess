@@ -7,6 +7,7 @@ import {
 } from '@sparring/coach';
 import {
   accountRepo,
+  appConnectionRepo,
   createDb,
   endgameRepo,
   endgameScanStore,
@@ -369,6 +370,7 @@ const app = await buildApp(
         apiUrl: config.API_PUBLIC_URL,
         webOrigin: config.WEB_ORIGIN,
       },
+      apps: { apps: appConnectionRepo(db), accounts },
       coachKey: {
         accounts,
         secret: config.BYOK_ENCRYPTION_KEY ?? null,

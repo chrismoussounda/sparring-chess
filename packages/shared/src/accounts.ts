@@ -1,3 +1,17 @@
+/** A desktop app connected to the account. */
+export interface AppConnectionView {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string;
+}
+
+export interface AppTokenView {
+  token: string;
+  accountId: string;
+  email: string | null;
+}
+
 export interface AccountView {
   email: string | null;
   emailVerified: boolean;

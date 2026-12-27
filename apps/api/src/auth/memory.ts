@@ -1,8 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import {
   NO_COACH_KEY,
   type Account,
   type AccountProvider,
   type AccountRepo,
+  type AppCode,
+  type AppConnection,
+  type AppConnectionRepo,
   type OwnCoachKey,
   type PlayerRepo,
   type PlayerRow,
@@ -197,6 +201,44 @@ export function ownedTokens(
     async tokenOwner(tokenHash) {
       const playerId = await players.tokenOwner(tokenHash);
       return playerId && !owners.has(playerId) ? playerId : null;
+    },
+  };
+}
+
+export function memoryAppConnectionRepo(): AppConnectionRepo {
+  const codes = new Map<string, AppCode & { expiresAt: Date }>();
+  const connections: (AppConnection & { accountId: string; tokenHash: string })[] = [];
+  return {
+    async addCode(codeHash, code, expiresAt) {
+      codes.set(codeHash, { ...code, expiresAt });
+    },
+    async takeCode(codeHash) {
+      const code = codes.get(codeHash);
+      codes.delete(codeHash);
+      if (!code || code.expiresAt <= new Date()) return null;
+      const { accountId, challenge, name } = code;
+      return { accountId, challenge, name };
+    },
+    async add(accountId, tokenHash, name) {
+      const at = new Date();
+      connections.push({
+        id: randomUUID(),
+        accountId,
+        tokenHash,
+        name,
+        createdAt: at,
+        lastUsedAt: at,
+      });
+    },
+    use: async (tokenHash) => connections.find((c) => c.tokenHash === tokenHash) ?? null,
+    list: async (accountId) =>
+      connections
+        .filter((c) => c.accountId === accountId)
+        .map(({ id, name, createdAt, lastUsedAt }) => ({ id, name, createdAt, lastUsedAt })),
+    async remove(accountId, id) {
+      const at = connections.findIndex((c) => c.id === id && c.accountId === accountId);
+      if (at >= 0) connections.splice(at, 1);
+      return at >= 0;
     },
   };
 }

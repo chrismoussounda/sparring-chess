@@ -82,6 +82,15 @@ export interface SessionsOptions {
   accounts: Pick<AccountRepo, 'owns' | 'players'>;
 }
 
+export const accountOf = (
+  accounts: Pick<AccountRepo, 'owns' | 'players'>,
+  id: string,
+): SessionAccount => ({
+  id,
+  owns: (playerId) => accounts.owns(id, playerId),
+  players: () => accounts.players(id),
+});
+
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 function foreign(request: FastifyRequest, webOrigin: string) {
@@ -127,11 +136,7 @@ const plugin: FastifyPluginAsync<SessionsOptions> = async (app, options) => {
       }
       return;
     }
-    request.account = {
-      id,
-      owns: (playerId) => accounts.owns(id, playerId),
-      players: () => accounts.players(id),
-    };
+    request.account = accountOf(accounts, id);
   });
 };
 

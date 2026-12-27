@@ -414,6 +414,13 @@
       "when": 1798314468930,
       "tag": "0058_lichess_import",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798405408829,
+      "tag": "0059_app_connections",
+      "breakpoints": true
     }
   ]
 }

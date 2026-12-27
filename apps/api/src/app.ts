@@ -5,6 +5,7 @@ import { chesscomClaimRoutes, type ChesscomClaimDeps } from './auth/chesscom.js'
 import { coachKeyRoutes, type CoachKeyDeps } from './auth/coach-key-routes.js';
 import type { OwnCoach } from './auth/coachKey.js';
 import { oauthRoutes, type OAuthDeps } from './auth/oauth-routes.js';
+import { appConnectionRoutes, appTokenHook, type AppConnectionDeps } from './auth/app-routes.js';
 import { accountRoutes, type AccountDeps } from './auth/routes.js';
 import { sessionsPlugin, type SessionsOptions } from './auth/sessions.js';
 import { coachProxyRoutes, type CoachProxyDeps } from './coach/proxy.js';
@@ -86,6 +87,7 @@ export interface AppDeps {
     chesscom: ChesscomClaimDeps;
     oauth: OAuthDeps;
     coachKey: CoachKeyDeps;
+    apps: AppConnectionDeps;
   } | null;
   ownCoach?: OwnCoach | null;
   rateLimits?: boolean;
@@ -135,8 +137,13 @@ async function registerApi(app: FastifyInstance, deps: AppDeps, prefix: string) 
     await app.register(chesscomClaimRoutes, deps.auth.chesscom);
     await app.register(oauthRoutes, deps.auth.oauth);
     await app.register(coachKeyRoutes, deps.auth.coachKey);
-    if (deps.sync) await app.register(syncRoutes, deps.sync);
-    if (deps.coachProxy) await app.register(coachProxyRoutes, deps.coachProxy);
+    await app.register(appConnectionRoutes, deps.auth.apps);
+    const { apps } = deps.auth;
+    await app.register(async (scope) => {
+      scope.addHook('onRequest', appTokenHook(apps));
+      if (deps.sync) await scope.register(syncRoutes, deps.sync);
+      if (deps.coachProxy) await scope.register(coachProxyRoutes, deps.coachProxy);
+    });
     if (deps.voice) await app.register(voiceRoutes, deps.voice);
   } else {
     app.decorateRequest('account', null);
