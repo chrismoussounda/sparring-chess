@@ -2907,5 +2907,20 @@
     "byVoice": "Dire pourquoi à voix haute",
     "said": "Tu as dit : « {{reason}} »",
     "review": "Ta raison"
+  },
+  "whatsNew": {
+    "title": "Nouveautés",
+    "newVersion": "Nouvelle version : {{version}}",
+    "ready": "Version {{version}} prête",
+    "open": "Voir les nouveautés",
+    "dismiss": "Masquer ce message",
+    "close": "C’est noté",
+    "releases": "Toutes les versions sur GitHub",
+    "updateTitle": "Sparring {{version}} est prêt",
+    "install": "Installer maintenant",
+    "installing": "Installation…",
+    "installOnExit": "À la fermeture",
+    "installBody": "L’installation ferme Sparring un instant, puis le rouvre.",
+    "installFailed": "La mise à jour n’a pas pu être installée. Réessaie, ou ferme Sparring et rouvre-le."
   }
 }

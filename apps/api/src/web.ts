@@ -21,6 +21,25 @@ export const WEB_HEADERS = {
 // A missing file under these must stay a 404: only pages fall back to the app.
 const FILE_DIRS = ['/assets/', '/stockfish/', '/piece/', '/board/', '/sound/', '/icons/'];
 
+/**
+ * A service worker answers from its own copy of the web build, so an updated app would open on the
+ * version before. Browsers fetch /sw.js again on each visit: this one takes the place of a worker
+ * an earlier version left, then removes itself.
+ */
+const REMOVE_WORKER = `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys()) await caches.delete(key);
+      await self.registration.unregister();
+      for (const client of await self.clients.matchAll({ type: 'window' })) {
+        client.navigate(client.url);
+      }
+    })(),
+  );
+});
+`;
+
 const pathOf = (request: FastifyRequest) => request.url.split('?')[0] ?? '/';
 
 const isApi = (path: string) => path === API_PREFIX || path.startsWith(`${API_PREFIX}/`);
@@ -41,6 +60,14 @@ export async function registerWeb(app: FastifyInstance, { dir }: WebOptions) {
     if (!isApi(pathOf(request))) reply.headers(WEB_HEADERS);
     return payload;
   });
+  for (const [url, script] of [
+    ['/sw.js', REMOVE_WORKER],
+    ['/registerSW.js', ''],
+  ] as const) {
+    app.get(url, (_request, reply) =>
+      reply.header('cache-control', 'no-cache').type('text/javascript').send(script),
+    );
+  }
   await app.register(fastifyStatic, {
     root,
     cacheControl: false,

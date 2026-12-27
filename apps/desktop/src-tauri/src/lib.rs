@@ -10,6 +10,7 @@ mod supervisor;
 mod update;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -31,6 +32,9 @@ struct Running {
     log_dir: Mutex<Option<PathBuf>>,
     /// Taken from the first page load: at setup the window is still on about:blank.
     splash: Mutex<Option<Url>>,
+    update: Mutex<Option<update::Pending>>,
+    /// The app was asked to close, as opposed to ended with the Windows session.
+    closing: AtomicBool,
 }
 
 fn set_status(window: &WebviewWindow, key: &str, progress: f32, failed: bool) {
@@ -132,9 +136,6 @@ fn boot(app: AppHandle) {
             // Lets the bar finish and the splash fade out.
             std::thread::sleep(SPLASH_OUTRO);
             let _ = window.navigate(url);
-            if !cfg!(debug_assertions) {
-                update::check(app.clone());
-            }
         }
         Err(err) => {
             stack.stop();
@@ -144,6 +145,10 @@ fn boot(app: AppHandle) {
             };
             fail(&window, key, &err.to_string());
         }
+    }
+    // After a failed start too: the newer version may be the one that starts.
+    if !cfg!(debug_assertions) {
+        update::check(app);
     }
 }
 
@@ -156,10 +161,14 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Running::default())
-        .invoke_handler(tauri::generate_handler![open_logs])
+        .invoke_handler(tauri::generate_handler![
+            open_logs,
+            update::ready_update,
+            update::install_update,
+            update::install_update_on_exit
+        ])
         .on_page_load(|webview, payload| {
             if payload.event() == PageLoadEvent::Finished
                 && let Some(window) = webview.app_handle().get_webview_window(webview.label())
@@ -205,11 +214,14 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("the app could not be built")
-        .run(|app, event| {
-            if let RunEvent::Exit = event
-                && let Some(stack) = app.state::<Running>().stack.lock().unwrap().take()
-            {
-                stack.stop();
+        .run(|app, event| match event {
+            RunEvent::ExitRequested { .. } => {
+                app.state::<Running>().closing.store(true, Ordering::SeqCst);
             }
+            RunEvent::Exit => {
+                update::stop_stack(app);
+                update::install_on_exit(app);
+            }
+            _ => {}
         });
 }

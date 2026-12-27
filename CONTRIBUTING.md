@@ -17,8 +17,9 @@ Follow [Development](./README.md#development) in the README: Node 24, pnpm 10 an
 1. Fork the repository and create a branch from `main`: `feat/…`, `fix/…`, `docs/…` or `chore/…`.
 2. Keep the change focused. Add or update tests for new logic (Vitest, next to the code).
 3. Every user-facing string goes in English **and** French (`apps/web/src/i18n/locales/{en,fr}.json`). Write the French as natural French, not a word-for-word copy of the English.
-4. Check UI changes in a real browser at phone width (390×844) and on desktop, in light and dark mode.
-5. Comments explain a _why_ or an outside constraint, not what the code already says.
+4. When players will notice the change, add a line in both languages to `apps/web/src/whatsNew/notes.json`, under the next version: the app shows it after the update.
+5. Check UI changes in a real browser at phone width (390×844) and on desktop, in light and dark mode.
+6. Comments explain a _why_ or an outside constraint, not what the code already says.
 
 Before opening the pull request, run:
 

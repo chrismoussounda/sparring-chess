@@ -2903,5 +2903,20 @@
     "byVoice": "Say why by voice",
     "said": "You said: “{{reason}}”",
     "review": "Your reason"
+  },
+  "whatsNew": {
+    "title": "What’s new",
+    "newVersion": "New version: {{version}}",
+    "ready": "Version {{version}} is ready",
+    "open": "See what’s new",
+    "dismiss": "Hide this message",
+    "close": "Got it",
+    "releases": "All releases on GitHub",
+    "updateTitle": "Sparring {{version}} is ready",
+    "install": "Install now",
+    "installing": "Installing…",
+    "installOnExit": "When I close",
+    "installBody": "Installing closes Sparring for a moment, then opens it again.",
+    "installFailed": "The update could not be installed. Try again, or close Sparring and open it again."
   }
 }

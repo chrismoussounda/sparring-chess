@@ -1,0 +1,43 @@
+[
+  {
+    "version": "0.4.0",
+    "en": [
+      "See what is new in each version, and open the list again from the version number on the home page.",
+      "In the computer app, an update waits for you: install it now, or when you close the app.",
+      "After an update, the computer app opens on the new version right away."
+    ],
+    "fr": [
+      "Découvre les nouveautés de chaque version, et retrouve la liste en touchant le numéro de version sur la page d’accueil.",
+      "Dans l’application pour ordinateur, une mise à jour t’attend : installe-la tout de suite, ou à la fermeture.",
+      "Après une mise à jour, l’application pour ordinateur s’ouvre directement sur la nouvelle version."
+    ]
+  },
+  {
+    "version": "0.3.0",
+    "en": [
+      "Import your Lichess games, the older ones included.",
+      "Follow the import of each site, and unlink an account whenever you want."
+    ],
+    "fr": [
+      "Importe tes parties Lichess, même les plus anciennes.",
+      "Suis l’import de chaque site et dissocie un compte quand tu veux."
+    ]
+  },
+  {
+    "version": "0.2.0",
+    "en": [
+      "Training camp: learn an opening by understanding what each position asks for, with the coach at every move.",
+      "Your camps in progress are saved: pick one up where you left it.",
+      "The positions you studied come back for review at the right time.",
+      "In the computer app, connect your Lichess account to use the opening explorer.",
+      "The game review has a clearer layout."
+    ],
+    "fr": [
+      "Camp d’entraînement : apprends une ouverture en comprenant ce que demande chaque position, avec le coach à chaque coup.",
+      "Tes camps en cours sont enregistrés : reprends-les là où tu les as laissés.",
+      "Les positions étudiées reviennent en révision au bon moment.",
+      "Dans l’application pour ordinateur, connecte ton compte Lichess pour utiliser l’explorateur d’ouvertures.",
+      "L’analyse de partie est mieux organisée."
+    ]
+  }
+]
