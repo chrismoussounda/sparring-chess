@@ -101,6 +101,15 @@ COACH_MODEL_FAST=qwen3:8b
 COACH_MODEL_DEEP=qwen3:8b
 ```
 
+The coach is read aloud by the device's own voice. With a [Google Cloud Text-to-Speech](https://cloud.google.com/text-to-speech) key, signed-in players can choose a natural voice (Chirp 3 HD) instead; the device's voice takes over whenever it cannot answer. Google gives 1 million characters a month and bills the next ones, so the server counts them and stops before. The count is per database: servers that share a key must share the limit between them.
+
+| Variable                       | Default                                  | What it does                                          |
+| ------------------------------ | ---------------------------------------- | ----------------------------------------------------- |
+| `VOICE_GOOGLE_API_KEY`         | none                                     | API key restricted to the Cloud Text-to-Speech API    |
+| `VOICE_GOOGLE_URL`             | `https://eu-texttospeech.googleapis.com` | Google endpoint; the default keeps the text in Europe |
+| `VOICE_CHARACTERS_PER_MONTH`   | `900000`                                 | Characters per month for the whole server             |
+| `VOICE_CHARACTERS_PER_ACCOUNT` | `10000`                                  | Characters per account per day                        |
+
 ### Accounts
 
 Accounts are optional. They use an `httpOnly` session cookie kept in Postgres, verification and password-reset mails, and Google or Lichess sign-in. Requests are rate limited per address, and the coach's daily quota is counted per player.

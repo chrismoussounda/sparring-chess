@@ -31,6 +31,7 @@ const account = (players: string[]): AccountView => ({
   lichess: null,
   players,
   coachKey: { available: true, saved: null },
+  naturalVoice: false,
 });
 
 describe('deviceForAccount', () => {

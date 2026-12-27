@@ -46,6 +46,7 @@ export async function setup({ rateLimits = false, coachKeys = true } = {}) {
     },
     webOrigin: WEB,
     coachKeys,
+    naturalVoice: false,
   });
   // The server's answer for each model; unknown models are accepted.
   const keyChecks = new Map<string, KeyCheck>();

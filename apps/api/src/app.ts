@@ -37,6 +37,7 @@ import { registerRateLimits } from './rateLimit.js';
 import { healthRoutes, type HealthChecks } from './routes/health.js';
 import { tablebaseRoutes, type TablebaseRoutesDeps } from './tablebase/routes.js';
 import { syncRoutes, type SyncDeps } from './sync/routes.js';
+import { voiceRoutes, type VoiceDeps } from './voice/routes.js';
 import { API_PREFIX, registerWeb, type WebOptions } from './web.js';
 
 export interface AppDeps {
@@ -77,6 +78,7 @@ export interface AppDeps {
   review?: ReviewDeps | null;
   sync?: SyncDeps | null;
   coachProxy?: CoachProxyDeps | null;
+  voice?: VoiceDeps | null;
   /** Without it requests carry no account: device tokens only. */
   auth?: {
     sessions: SessionsOptions;
@@ -135,6 +137,7 @@ async function registerApi(app: FastifyInstance, deps: AppDeps, prefix: string) 
     await app.register(coachKeyRoutes, deps.auth.coachKey);
     if (deps.sync) await app.register(syncRoutes, deps.sync);
     if (deps.coachProxy) await app.register(coachProxyRoutes, deps.coachProxy);
+    if (deps.voice) await app.register(voiceRoutes, deps.voice);
   } else {
     app.decorateRequest('account', null);
   }

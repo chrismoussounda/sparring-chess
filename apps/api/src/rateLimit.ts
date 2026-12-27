@@ -84,6 +84,12 @@ export const RULES: Rule[] = [
     url: '/coach/proxy',
     limit: { max: 20, timeWindow: MINUTE, perAccount: true },
   },
+  // The next sentence is asked for while one plays, so a page sends a few at a time.
+  {
+    method: 'POST',
+    url: '/voice/speech',
+    limit: { max: 60, timeWindow: MINUTE, perAccount: true },
+  },
   { method: 'POST', url: '/games/:id/summary', limit: { max: 20, timeWindow: MINUTE } },
   { method: 'POST', url: '/games/:id/moves/:ply/comment', limit: { max: 20, timeWindow: MINUTE } },
   // Each call may ask the coach about every mistake of a game.

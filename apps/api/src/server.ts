@@ -59,6 +59,8 @@ import { lichessRating } from './players/rating.js';
 import { PitfallFinder, type PitfallDeps } from './revenge/pitfalls.js';
 import { localTablebase, localThenLichess } from './tablebase/local.js';
 import { Tablebase } from './tablebase/tablebase.js';
+import { VoiceBudget } from './voice/budget.js';
+import { googleSpeech } from './voice/google.js';
 
 const config = loadConfig();
 const { db, ping: pingDb, close: closeDb } = createDb(config.DATABASE_URL);
@@ -134,6 +136,21 @@ const coachProxy = {
   models: { fast: config.COACH_MODEL_FAST, deep: config.COACH_MODEL_DEEP },
   own: ownKeys && ownCoachModel(ownKeys),
 };
+
+const voice = config.VOICE_GOOGLE_API_KEY
+  ? {
+      synthesize: googleSpeech({
+        apiKey: config.VOICE_GOOGLE_API_KEY,
+        url: config.VOICE_GOOGLE_URL,
+        fetch,
+      }),
+      // Not cacheStore: its memory fallback would count from zero while the database is away.
+      budget: new VoiceBudget(keyValueRepo(db), {
+        charactersPerMonth: config.VOICE_CHARACTERS_PER_MONTH,
+        charactersPerAccount: config.VOICE_CHARACTERS_PER_ACCOUNT,
+      }),
+    }
+  : null;
 
 const lichessConnection =
   !config.LICHESS_TOKEN && config.LICHESS_TOKEN_FILE && config.LICHESS_TOKEN_KEY
@@ -299,6 +316,7 @@ const app = await buildApp(
     exports: { repo: exportRepo(db), players },
     sync: { changes: changesRepo(db) },
     coachProxy,
+    voice,
     tablebase: { tablebase },
     endgames: { repo: endgames, players },
     learn: {
@@ -327,6 +345,7 @@ const app = await buildApp(
           : (mail) => logMailer(app.log)(mail),
         webOrigin: config.WEB_ORIGIN,
         coachKeys: !!config.BYOK_ENCRYPTION_KEY,
+        naturalVoice: !!voice,
       },
       chesscom: {
         accounts,
