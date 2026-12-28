@@ -28,6 +28,7 @@ export * from './ideas.js';
 export * from './camp.js';
 export * from './camp.schema.js';
 export * from './campText.js';
+export * from './campProgram.js';
 export * from './book.js';
 export * from './thinking.js';
 export * from './imitate.js';
