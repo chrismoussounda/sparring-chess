@@ -91,6 +91,9 @@ describe.skipIf(!testDatabaseUrl)('syncPass', { timeout: 30_000 }, () => {
       { timeout: 10_000, interval: 20 },
     );
 
+  /** Two changes in the same millisecond have no order. */
+  const nextMoment = () => new Promise((resolve) => setTimeout(resolve, 5));
+
   const rejections: SyncRejected[] = [];
   const pass = async ({ pageRows = 500, failAfter = Infinity, pushMax = 500 } = {}) => {
     const onSite = changesRepo(site.db);
@@ -249,6 +252,7 @@ describe.skipIf(!testDatabaseUrl)('syncPass', { timeout: 30_000 }, () => {
     await app.db.delete(games).where(eq(games.id, removedHere));
     await site.db.delete(games).where(eq(games.id, removedThere));
     await app.db.update(players).set({ coachSupport: 1 });
+    await nextMoment();
     await site.db.update(players).set({ coachSupport: 3 });
     const mine = await addGame(app.db, ann, 'both');
     const theirs = await addGame(site.db, ann, 'both');
@@ -308,9 +312,13 @@ describe.skipIf(!testDatabaseUrl)('syncPass', { timeout: 30_000 }, () => {
     await pass();
     const goal = (kind: 'accuracy' | 'rating', target: number) => ({ playerId: ann, kind, target });
     await app.db.insert(goals).values(goal('accuracy', 1));
+    await nextMoment();
     await site.db.insert(goals).values([goal('accuracy', 2), goal('rating', 2)]);
+    await nextMoment();
     await app.db.insert(goals).values(goal('rating', 3));
+    await nextMoment();
     await site.db.insert(mistakes).values(mistake(ann, game));
+    await nextMoment();
     await app.db.insert(mistakes).values({ ...mistake(ann, game), best: 'c2c4' });
     await pass();
     await pass();
