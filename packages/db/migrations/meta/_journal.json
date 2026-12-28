@@ -435,6 +435,13 @@
       "when": 1798431995034,
       "tag": "0061_camp_programs",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798488496160,
+      "tag": "0062_sync_track_index",
+      "breakpoints": true
     }
   ]
 }
