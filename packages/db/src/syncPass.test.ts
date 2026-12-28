@@ -5,7 +5,15 @@ import { accountRepo } from './queries/accounts.js';
 import { changesRepo, type SyncRejected } from './queries/changes.js';
 import { onlineSyncRepo } from './queries/onlineSync.js';
 import { playerRepo } from './queries/players.js';
-import { gamePositions, games, mistakeContexts, mistakes } from './schema/games.js';
+import { endgameMistakes } from './schema/endgames.js';
+import {
+  gamePositions,
+  games,
+  mistakeContexts,
+  mistakes,
+  puzzleAttempts,
+  revengeEncounters,
+} from './schema/games.js';
 import { goals } from './schema/goals.js';
 import { players } from './schema/players.js';
 import { badges } from './schema/skills.js';
@@ -31,6 +39,18 @@ const mistake = (playerId: string, gameId: string) => ({
   classification: 'blunder',
   drop: 30,
   phase: 'opening' as const,
+});
+
+const endgame = (playerId: string, gameId: string) => ({
+  playerId,
+  gameId,
+  ply: 9,
+  fen: 'end',
+  played: 'e1e2',
+  best: 'e1d1',
+  before: 'win' as const,
+  after: 'draw' as const,
+  pieces: 4,
 });
 
 const context = {
@@ -326,6 +346,111 @@ describe.skipIf(!testDatabaseUrl)('syncPass', { timeout: 30_000 }, () => {
     const targets = (await all(app.db, 'goals')).map((g) => [g.kind, g.target]);
     expect(Object.fromEntries(targets)).toEqual({ accuracy: 2, rating: 3 });
     expect(await all(app.db, 'mistakes')).toMatchObject([{ best: 'c2c4' }]);
+  });
+
+  it.each(['the app', 'the site'] as const)(
+    'keeps the training %s did on a game the other side analysed later',
+    async (trainer) => {
+      const ann = await addPlayer(site.db, 'ann', { accountId });
+      const game = await addGame(site.db, ann, 'g', 'pending');
+      await pass();
+      const [trained, later] = trainer === 'the app' ? [app.db, site.db] : [site.db, app.db];
+      const card = { lastReview: '2026-12-01T00:00:00Z' };
+      const insertMistake = async (db: Db, reviewed: object | null) => {
+        const [row] = await db
+          .insert(mistakes)
+          .values(mistake(ann, game))
+          .returning({ id: mistakes.id });
+        await db.insert(mistakeContexts).values({
+          mistakeId: row!.id,
+          ...context,
+          familyId: reviewed ? 'trained' : 'later',
+          card: reviewed,
+        });
+        await db.insert(endgameMistakes).values({
+          ...endgame(ann, game),
+          best: reviewed ? 'e1d1' : 'e1f1',
+          card: reviewed,
+        });
+        return row!.id;
+      };
+      const mine = await insertMistake(trained, card);
+      await trained.insert(puzzleAttempts).values({
+        playerId: ann,
+        source: 'mistake',
+        puzzleId: mine,
+        success: true,
+        timeMs: 1000,
+      });
+      await trained.insert(revengeEncounters).values({
+        playerId: ann,
+        mistakeId: mine,
+        sessionId: crypto.randomUUID(),
+        ply: 3,
+        fen: 'start',
+        outcome: 'fixed',
+        played: 'd2d4',
+      });
+      await nextMoment();
+      await insertMistake(later, null);
+
+      await pass();
+      await pass();
+      await expectSame(
+        'mistakes',
+        'mistake_contexts',
+        'endgame_mistakes',
+        'puzzle_attempts',
+        'revenge_encounters',
+      );
+      const [kept, ...others] = await all(site.db, 'mistakes');
+      expect(others).toEqual([]);
+      const of = { mistake_id: kept!.id };
+      expect(await all(site.db, 'mistake_contexts')).toMatchObject([
+        { ...of, card, family_id: 'later' },
+      ]);
+      expect(await all(site.db, 'revenge_encounters')).toMatchObject([of]);
+      expect(await all(site.db, 'puzzle_attempts')).toMatchObject([{ puzzle_id: kept!.id }]);
+      expect(await all(site.db, 'endgame_mistakes')).toMatchObject([{ card, best: 'e1f1' }]);
+    },
+  );
+
+  it('keeps the training of an endgame mistake found again under another id', async () => {
+    const ann = await addPlayer(site.db, 'ann', { accountId });
+    const game = await addGame(site.db, ann, 'g');
+    await site.db.insert(endgameMistakes).values(endgame(ann, game));
+    await pass();
+    const card = { lastReview: '2026-12-01T00:00:00Z' };
+    await app.db.update(endgameMistakes).set({ card });
+    await nextMoment();
+    await site.db.delete(endgameMistakes);
+    await site.db.insert(endgameMistakes).values({ ...endgame(ann, game), best: 'e1f1' });
+    await pass();
+    await pass();
+    await expectSame('endgame_mistakes');
+    expect(await all(app.db, 'endgame_mistakes')).toMatchObject([{ card, best: 'e1f1' }]);
+  });
+
+  it('keeps an endgame trained here after another device replaced it', async () => {
+    const ann = await addPlayer(site.db, 'ann', { accountId });
+    const game = await addGame(site.db, ann, 'g');
+    await site.db.insert(endgameMistakes).values(endgame(ann, game));
+    await pass();
+    const [shared] = await all(site.db, 'endgame_mistakes');
+    const other = { ...shared!, id: crypto.randomUUID(), card: { lastReview: '2026-11-30' } };
+    await nextMoment();
+    const changedAt = new Date().toISOString();
+    await nextMoment();
+    const card = { lastReview: '2026-12-01T00:00:00Z' };
+    await app.db.update(endgameMistakes).set({ card });
+    await nextMoment();
+    await changesRepo(site.db).push(accountId, 'other', [
+      { table: 'endgame_mistakes', key: { id: other.id }, row: other, changedAt },
+    ]);
+    await pass();
+    await pass();
+    await expectSame('endgame_mistakes');
+    expect(await all(app.db, 'endgame_mistakes')).toMatchObject([{ id: shared!.id, card }]);
   });
 
   it('keeps the positions of a game both sides wait to analyse', async () => {

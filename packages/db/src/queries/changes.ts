@@ -256,6 +256,37 @@ const SAME_THING: Record<string, { columns: string[]; where?: (alias: string) =>
   goals: { columns: ['player_id', 'kind'], where: (a) => `${a}.achieved_at is null` },
 };
 
+const isTrained = (row: SyncRow | null) =>
+  !!(row?.card as { lastReview?: string | null } | null | undefined)?.lastReview;
+
+/** What training changes in a row; the other columns come from the analysis. */
+const TRAINING_COLUMNS: Record<string, string[]> = {
+  mistake_contexts: ['status', 'times_fixed', 'card', 'next_due_at'],
+  endgame_mistakes: ['status', 'times_seen', 'times_fixed', 'card', 'next_due_at'],
+};
+
+const withTraining = (table: SyncTable, row: SyncRow, trained: SyncRow): SyncRow => ({
+  ...row,
+  ...Object.fromEntries(TRAINING_COLUMNS[table.name]!.map((c) => [c, trained[c]])),
+});
+
+const sameAnalysis = (table: SyncTable, a: SyncRow, b: SyncRow) =>
+  table.columns.every(
+    (c) =>
+      TRAINING_COLUMNS[table.name]!.includes(c) || JSON.stringify(a[c]) === JSON.stringify(b[c]),
+  );
+
+const ATTEMPT_SOURCE: Record<string, string> = {
+  mistakes: 'mistake',
+  endgame_mistakes: 'endgame',
+};
+
+/** What the player did on a mistake, held while another copy takes its place. */
+interface Training {
+  context: { row: SyncRow; at: string } | null;
+  encounters: SyncRow[];
+}
+
 const time = (value: unknown) => (typeof value === 'string' ? Date.parse(value) : 0);
 
 class Rejected extends Error {
@@ -581,18 +612,69 @@ export function changesRepo(db: Db): ChangesRepo {
         return { row, corrected };
       };
 
-      /** Of two rows for the same thing, the one changed last stays, on both sides. */
-      const settleSameThing = async (q: Tx, table: SyncTable, row: SyncRow, changedAt: string) => {
+      const trainingOf = async (q: Tx, mistakeId: string): Promise<Training> => {
+        const [context] = await q.execute<{ row: SyncRow; at: Date | string | null }>(sql`
+          select to_jsonb(c) as row, s.changed_at as at
+          from mistake_contexts c
+          left join sync_changes s on s.table_name = 'mistake_contexts'
+            and s.row_key = jsonb_build_object('mistake_id', c.mistake_id)
+          where c.mistake_id = ${mistakeId}`);
+        const encounters = await q.execute<{ row: SyncRow }>(
+          sql`select to_jsonb(r) as row from revenge_encounters r where mistake_id = ${mistakeId}`,
+        );
+        return {
+          context:
+            context && isTrained(context.row)
+              ? { row: context.row, at: new Date(context.at ?? 0).toISOString() }
+              : null,
+          encounters: encounters.map(({ row }) => row),
+        };
+      };
+
+      /** Written as this side's own change, so that the other side gets it too. */
+      const giveTraining = async (q: Tx, mistakeId: string, { context, encounters }: Training) => {
+        const as = (rows: SyncRow[]) =>
+          JSON.stringify(rows.map((row) => ({ ...row, mistake_id: mistakeId })));
+        if (context) {
+          await q.execute(sql`select set_config('sparring.sync_at', ${context.at}, true),
+            set_config('sparring.sync_device', '', true)`);
+          await q.execute(sql`
+            insert into mistake_contexts
+            select * from jsonb_populate_recordset(null::mistake_contexts, ${as([context.row])}::jsonb)`);
+        }
+        await q.execute(sql`select set_config('sparring.sync_at', '', true),
+          set_config('sparring.sync_device', '', true)`);
+        if (encounters.length) {
+          await q.execute(sql`
+            insert into revenge_encounters
+            select * from jsonb_populate_recordset(null::revenge_encounters, ${as(encounters)}::jsonb)`);
+        }
+      };
+
+      /**
+       * Of two rows for the same thing, the one changed last stays, on both sides. It takes over
+       * the training of the one that goes: `row` for an endgame, `training` for a mistake.
+       */
+      const settleSameThing = async (
+        q: Tx,
+        table: SyncTable,
+        row: SyncRow,
+        changedAt: string,
+      ): Promise<{ row: SyncRow; training: Training | null }> => {
         const same = SAME_THING[table.name];
-        if (!same) return;
+        if (!same) return { row, training: null };
         const target = ident(table.name);
         const only = (alias: string) => (same.where ? sql.raw(` and ${same.where(alias)}`) : sql``);
         const key = sql`jsonb_build_object(${sql.join(
           table.key.map((c) => sql`${sql.raw(`'${c}'`)}, t.${ident(c)}`),
           sql`, `,
         )})`;
-        const others = await q.execute<{ key: SyncRow; at: Date | string | null }>(sql`
-          select ${key} as key, s.changed_at as at
+        const others = await q.execute<{
+          key: SyncRow;
+          row: SyncRow;
+          at: Date | string | null;
+        }>(sql`
+          select ${key} as key, to_jsonb(t) as row, s.changed_at as at
           from ${target} t
           join jsonb_populate_record(null::${target}, ${JSON.stringify(row)}::jsonb) k
             on ${sql.join(
@@ -602,16 +684,31 @@ export function changesRepo(db: Db): ChangesRepo {
           left join sync_changes s on s.table_name = ${table.name} and s.row_key = ${key}
           where not (${sameKey(table)})${only('t')}${only('k')}`);
         const sentAt = Date.parse(changedAt);
+        let settled = row;
+        let training: Training | null = null;
         for (const other of others) {
           const at = other.at ? new Date(other.at).getTime() : 0;
           if (at > sentAt || (at === sentAt && !trusted)) throw new Rejected('stale');
           await q.execute(sql`select set_config('sparring.sync_at', '', true),
             set_config('sparring.sync_device', '', true)`);
+          if (table.name === 'mistakes') training = await trainingOf(q, String(other.key.id));
+          if (table.name === 'endgame_mistakes' && isTrained(other.row) && !isTrained(settled)) {
+            settled = withTraining(table, settled, other.row);
+          }
+          const source = ATTEMPT_SOURCE[table.name];
+          if (source) {
+            await q.execute(sql`
+              update puzzle_attempts set puzzle_id = ${String(row.id)}
+              where source = ${source} and puzzle_id = ${String(other.key.id)}`);
+          }
+          // Dated now, the delete would also win over a later change of this row on another device.
+          await q.execute(sql`select set_config('sparring.sync_at', ${changedAt}, true)`);
           await q.execute(sql`
             delete from ${target} t
             using jsonb_populate_record(null::${target}, ${JSON.stringify(other.key)}::jsonb) k
             where ${sameKey(table)}`);
         }
+        return { row: settled, training };
       };
 
       const apply = async (q: Tx, change: SyncChange) => {
@@ -636,20 +733,38 @@ export function changesRepo(db: Db): ChangesRepo {
         if (entry && !mine.has(entry.playerId)) throw new Rejected('forbidden');
         const current = await existingRow(q, table, key);
         if (current && !(await owns(q, table, current))) throw new Rejected('forbidden');
-        if (entry && entry.changedAt.getTime() >= Date.parse(changedAt)) {
+        let row = change.row;
+        let origin = device;
+        const ownChange = () => {
+          origin = '';
+          changedAt = new Date().toISOString();
+        };
+        let kept: Training | null = null;
+        if (
+          table.name === 'mistake_contexts' &&
+          current &&
+          row &&
+          isTrained(row) !== isTrained(current)
+        ) {
+          // Training never goes away, and `giveTraining` brings it with the context of another
+          // analysis: the untrained row is the one that describes this mistake.
+          const same = sameAnalysis(table, row, current);
+          if (same && isTrained(current)) throw new Rejected('stale');
+          if (!same) {
+            row = isTrained(row)
+              ? withTraining(table, current, row)
+              : withTraining(table, row, current);
+            ownChange();
+          }
+        } else if (entry && entry.changedAt.getTime() >= Date.parse(changedAt)) {
           throw new Rejected('stale');
         }
 
-        let row = change.row;
-        let origin = device;
         if (row) {
           if (table.name === 'players') {
             const player = await (trusted ? websitePlayer : playerRow)(q, row, current);
             row = player.row;
-            if (player.corrected) {
-              origin = '';
-              changedAt = new Date().toISOString();
-            }
+            if (player.corrected) ownChange();
           } else if (!(await owns(q, table, row))) {
             throw new Rejected('forbidden');
           }
@@ -657,7 +772,12 @@ export function changesRepo(db: Db): ChangesRepo {
             row = syncedGame(row, current);
             await replaceDuplicateGame(q, row);
           }
-          await settleSameThing(q, table, row, changedAt);
+          const settled = await settleSameThing(q, table, row, changedAt);
+          kept = settled.training;
+          if (settled.row !== row) {
+            row = settled.row;
+            ownChange();
+          }
         }
 
         await q.execute(sql`select set_config('sparring.sync_at', ${changedAt}, true),
@@ -678,6 +798,7 @@ export function changesRepo(db: Db): ChangesRepo {
               select ${list(sent)} from jsonb_populate_record(null::${target}, ${JSON.stringify(row)}::jsonb)
               on conflict (${list(table.key)}) ${onConflict}`);
           if (table.name === 'players') mine.add(String(row.id));
+          if (kept) await giveTraining(q, String(row.id), kept);
         } else {
           await q.execute(sql`
               delete from ${target} t
