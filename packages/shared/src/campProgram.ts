@@ -1,41 +1,38 @@
-import { cardStatus, type CardMove } from './drill.js';
-import { pgnMoves, type RepertoireColor, type RepertoireMove } from './repertoire.js';
+import { z } from 'zod';
+import type { StructureId } from './camp.js';
+import { cardStatus, type CardMove, type DrillCounts } from './drill.js';
+import { OPENINGS } from './play/openings.js';
+import { REPERTOIRE_COLORS, type RepertoireColor, type RepertoireMove } from './repertoire.js';
+import { reachableChange } from './repertoireRebuild.js';
 import type { SrsCard } from './srs.js';
 
-export interface CampProgram {
-  id: string;
-  color: RepertoireColor;
-  /** The opening the camp's bot steers to (`OPENINGS`). */
-  opening: string;
-  /** The idea card (`OPENING_IDEAS`) that explains the plans. */
-  idea: string;
-  pgn: string;
+export const programId = (opening: string, color: RepertoireColor) => `${opening}-${color}`;
+
+export function parseProgramId(id: string): { opening: string; color: RepertoireColor } | null {
+  const cut = id.lastIndexOf('-');
+  const color = REPERTOIRE_COLORS.find((c) => c === id.slice(cut + 1));
+  const opening = id.slice(0, Math.max(0, cut));
+  return color && OPENINGS.some((o) => o.id === opening) ? { opening, color } : null;
 }
 
-export const CAMP_PROGRAMS: readonly CampProgram[] = [
-  {
-    id: 'italian-black',
-    color: 'black',
-    opening: 'italian',
-    idea: 'italian-black',
-    pgn: `1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 (4. O-O Nf6 5. d3 d6 6. Bg5 h6)
-(4. d3 Nf6 5. Ng5 O-O) (4. Nc3 Nf6 5. d3 d6 6. Bg5 h6) (4. Ng5 Qxg5)
-(4. b4 Bxb4 5. c3 Ba5 6. d4 exd4 7. O-O Nge7) (4. d4 exd4 5. O-O d6)
-4... Nf6 5. d4 (5. d3 d6 6. O-O O-O) 5... exd4 6. cxd4 (6. e5 d5 7. Bb5 Ne4 8. cxd4 Bb6)
-6... Bb4+ 7. Bd2 (7. Nc3 Nxe4 8. O-O Bxc3) 7... Bxd2+ 8. Nbxd2 d5 *`,
-  },
-];
+export interface CampScale {
+  /** Own moves to learn after the opening's first moves. */
+  ownMoves: number;
+  decide: number;
+  play: number;
+  finish: number;
+}
 
-export const campProgramById = (id: string) => CAMP_PROGRAMS.find((p) => p.id === id);
-
-export const programMoves = (program: CampProgram): RepertoireMove[] =>
-  pgnMoves(program.color, program.pgn);
+/** How much a programme asks, by Lichess-scale rating: stronger players meet more theory. */
+export function campScale(rating: number): CampScale {
+  if (rating < 1400) return { ownMoves: 10, decide: 6, play: 2, finish: 2 };
+  if (rating < 1700) return { ownMoves: 16, decide: 10, play: 3, finish: 3 };
+  if (rating < 2000) return { ownMoves: 24, decide: 12, play: 3, finish: 4 };
+  return { ownMoves: 36, decide: 15, play: 4, finish: 5 };
+}
 
 export const CAMP_STAGES = ['understand', 'learn', 'decide', 'play', 'finish', 'check'] as const;
 export type CampStage = (typeof CAMP_STAGES)[number];
-
-/** How much of each stage is asked before the next one opens. */
-export const CAMP_TARGETS = { decide: 10, play: 3, finish: 3 } as const;
 
 const HELD_DAYS = 7;
 
@@ -61,23 +58,21 @@ export interface StageProgress {
   state: 'done' | 'open' | 'locked';
 }
 
-/** `moves` is the player's repertoire: its cards say which moves of the programme are known. */
+const keyOf = (move: { position: string; uci: string }) => `${move.position}|${move.uci}`;
+
 export function campProgress(
-  program: CampProgram,
-  moves: readonly CardMove[],
+  program: { rating: number; lines: readonly CardMove[] },
   record: CampRecord,
   now: Date,
 ): StageProgress[] {
-  const cards = new Map(moves.map((move) => [`${move.position}|${move.uci}`, move.card]));
-  const own = programMoves(program)
-    .filter((move) => move.own)
-    .map((move) => cards.get(`${move.position}|${move.uci}`) ?? null);
+  const own = program.lines.filter((move) => move.own).map((move) => move.card);
+  const scale = campScale(program.rating);
   const counts: Record<CampStage, [number, number]> = {
     understand: [record.understood ? 1 : 0, 1],
     learn: [own.filter(isLearned).length, own.length],
-    decide: [record.decided, CAMP_TARGETS.decide],
-    play: [record.played, CAMP_TARGETS.play],
-    finish: [record.finished, CAMP_TARGETS.finish],
+    decide: [record.decided, scale.decide],
+    play: [record.played, scale.play],
+    finish: [record.finished, scale.finish],
     check: [own.filter((card) => isHeld(card, now)).length, own.length],
   };
   let open = true;
@@ -88,4 +83,73 @@ export function campProgress(
     open = state === 'done';
     return { stage, done, total, state };
   });
+}
+
+/** What taking the programme's lines into the repertoire changes there. */
+export interface CampAdoption {
+  /** Own moves of the programme the repertoire lacks. */
+  missing: number;
+  /** The first position where both play another move, and the own moves the change removes. */
+  conflict: { program: string; repertoire: string; removed: number } | null;
+}
+
+export function campAdoption(
+  lines: readonly RepertoireMove[],
+  repertoire: readonly RepertoireMove[],
+): CampAdoption & {
+  change: { remove: RepertoireMove[]; add: RepertoireMove[]; deleted: RepertoireMove[] };
+} {
+  const known = new Set(repertoire.map(keyOf));
+  const answers = new Map(lines.filter((m) => m.own).map((m) => [m.position, m]));
+  const replaced = repertoire.filter(
+    (move) => move.own && (answers.get(move.position)?.uci ?? move.uci) !== move.uci,
+  );
+  const add = lines.filter((move) => !known.has(keyOf(move)));
+  const change = { ...reachableChange(repertoire, replaced, add), deleted: replaced };
+  const first = lines.flatMap((move) => {
+    const mine = replaced.find((m) => m.position === move.position);
+    return move.own && mine ? [{ program: move.san, repertoire: mine.san }] : [];
+  })[0];
+  return {
+    missing: add.filter((move) => move.own).length,
+    conflict: first ? { ...first, removed: change.remove.filter((move) => move.own).length } : null,
+    change,
+  };
+}
+
+export const campProgramRequestSchema = z.object({
+  opening: z.enum(OPENINGS.map((o) => o.id) as [string, ...string[]]),
+  color: z.enum(REPERTOIRE_COLORS),
+});
+export type CampProgramRequest = z.infer<typeof campProgramRequestSchema>;
+
+export const campAdoptSchema = z.object({
+  /** Replaces the repertoire's own moves that differ from the programme's. */
+  replace: z.boolean().default(false),
+});
+
+/** GET /camp/programs */
+export interface CampProgramView {
+  id: string;
+  opening: string;
+  color: RepertoireColor;
+  rating: number;
+  /** `building` while the lines are chosen, which takes a minute or two. */
+  state: 'building' | 'failed' | 'ready';
+  stages: StageProgress[];
+  /** The moves to learn or to review now, and when the next ones come back. */
+  drill: DrillCounts;
+  adoption: CampAdoption;
+  /** The idea card (`OPENING_IDEAS`) of the opening, and the pawn structures its lines lead to. */
+  idea: string | null;
+  structures: { id: StructureId; mine: boolean }[];
+}
+
+/** GET /camp/openings: one opening the player can study, from one side. */
+export interface CampOpeningView {
+  opening: string;
+  color: RepertoireColor;
+  /** The player's games that reached it, and their average score in them, 0–1. */
+  games: number;
+  score: number | null;
 }

@@ -79,6 +79,7 @@ export interface StructureText {
   other: string;
 }
 
+// Checked against Wikipedia (Pawn structure, Minority attack, London System), which follows Soltis.
 export const STRUCTURE_TEXTS: Record<StructureId, Record<Language, StructureText>> = {
   iqp: {
     en: {

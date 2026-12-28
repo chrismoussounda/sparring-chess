@@ -12,6 +12,8 @@ export interface IdeaText {
 
 export interface OpeningIdea {
   id: string;
+  /** The side whose plan the card explains. */
+  color: RepertoireColor;
   /** SAN moves from the start to the position the card explains. */
   line: string;
   text: Record<Language, IdeaText>;
@@ -35,9 +37,12 @@ export interface OpeningTrap {
   text: Record<Language, TrapText>;
 }
 
+// Checked against Wikipedia (Giuoco Piano, Two Knights Defense, London System, Caro–Kann Defence,
+// Ruy Lopez, Queen's Gambit, Queen's Gambit Declined) and ChessBase's Openings #1 for ...a6 and ...Ba7.
 export const OPENING_IDEAS: readonly OpeningIdea[] = [
   {
     id: 'giuoco-piano',
+    color: 'white',
     line: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3',
     text: {
       en: {
@@ -45,19 +50,20 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
         plan: 'c3 prepares d4 to take the centre, or a slow d3 with Re1, Bb3 and the knight going Nbd2–f1–g3.',
         structure: 'Pawns on e4 and c3–d3 (or c3–d4): the bishop on c4 aims at f7.',
         watch:
-          'Do not rush Ng5 alone: castle first. After ...Nf6, d4 exd4 cxd4 Bb4+, block with Bd2 or Nbd2: after Nc3, ...Nxe4 wins the e4 pawn.',
+          'Do not rush Ng5 alone: castle first. After ...Nf6, d4 exd4 cxd4 Bb4+, block with Bd2 or Nbd2: Nc3 is a gambit, since ...Nxe4 takes the e4 pawn.',
       },
       fr: {
         title: 'Partie italienne : Giuoco Piano',
         plan: 'c3 prépare d4 pour prendre le centre, ou un d3 tranquille avec Te1, Fb3 et le cavalier qui passe par Cbd2–f1–g3.',
         structure: 'Pions en e4 et c3–d3 (ou c3–d4) : ton fou c4 vise f7.',
         watch:
-          'Ne lance pas Cg5 tout seul : roque d’abord. Après ...Cf6, d4 exd4 cxd4 Fb4+, interpose Fd2 ou Cbd2 : après Cc3, ...Cxe4 gagne le pion e4.',
+          'Ne lance pas Cg5 tout seul : roque d’abord. Après ...Cf6, d4 exd4 cxd4 Fb4+, interpose Fd2 ou Cbd2 : Cc3 est un gambit, car ...Cxe4 prend le pion e4.',
       },
     },
   },
   {
     id: 'two-knights-d3',
+    color: 'white',
     line: 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3',
     text: {
       en: {
@@ -78,6 +84,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
   },
   {
     id: 'london-pyramid',
+    color: 'white',
     line: 'd4 d5 Bf4 Nf6 e3 c5 c3',
     text: {
       en: {
@@ -100,6 +107,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
   },
   {
     id: 'caro-advance',
+    color: 'black',
     line: 'e4 c6 d4 d5 e5 Bf5',
     text: {
       en: {
@@ -121,6 +129,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
   },
   {
     id: 'caro-classical',
+    color: 'black',
     line: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5',
     text: {
       en: {
@@ -143,6 +152,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
   },
   {
     id: 'italian-black',
+    color: 'black',
     line: 'e4 e5 Nf3 Nc6 Bc4 Bc5',
     text: {
       en: {
@@ -163,6 +173,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
   },
   {
     id: 'ruy-lopez-black',
+    color: 'black',
     line: 'e4 e5 Nf3 Nc6 Bb5 a6',
     text: {
       en: {
@@ -185,6 +196,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
   },
   {
     id: 'qgd-black',
+    color: 'black',
     line: 'd4 d5 c4 e6 Nc3 Nf6 Bg5 Be7',
     text: {
       en: {
@@ -207,6 +219,7 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
   },
   {
     id: 'vs-london-black',
+    color: 'black',
     line: 'd4 d5 Bf4 Nf6 e3 c5',
     text: {
       en: {
@@ -222,6 +235,29 @@ export const OPENING_IDEAS: readonly OpeningIdea[] = [
         structure: 'Les Blancs construisent c3–d4–e3 ; tes pions c5 et d5 contestent d4.',
         watch:
           'Si les Blancs oublient b2, ne le prends que si ta dame peut ressortir. Avec un cavalier blanc en c3, ...Db6 permet Cb5. Après ...e6, ...Fd6 échange le fort fou f4.',
+      },
+    },
+  },
+  {
+    id: 'queens-gambit-white',
+    color: 'white',
+    line: 'd4 d5 c4',
+    text: {
+      en: {
+        title: 'Queen’s Gambit',
+        plan: 'c4 challenges the d5 pawn. If Black takes it, develop with Nf3 and e3, then win the pawn back with Bxc4. If Black holds d5, bring out Nc3, Nf3 and Bg5 and keep up the pressure.',
+        structure:
+          'After cxd5 exd5 you have an extra pawn in the centre: prepare e4, or push b4–b5 to leave Black a weak pawn on c6.',
+        watch:
+          'It is hardly a gambit: after ...dxc4 and e3, ...b5 does not hold the pawn, because a4 breaks up the chain. Black’s freeing moves are ...c5 and ...e5.',
+      },
+      fr: {
+        title: 'Gambit dame',
+        plan: 'c4 conteste le pion d5. Si les Noirs le prennent, développe-toi avec Cf3 et e3, puis reprends le pion par Fxc4. S’ils tiennent d5, sors Cc3, Cf3 et Fg5 et garde la pression.',
+        structure:
+          'Après cxd5 exd5, tu as un pion de plus au centre : prépare e4, ou pousse b4–b5 pour laisser aux Noirs un pion faible en c6.',
+        watch:
+          'Ce n’est presque pas un gambit : après ...dxc4 et e3, ...b5 ne garde pas le pion, car a4 casse la chaîne. Les Noirs se libèrent par ...c5 et ...e5.',
       },
     },
   },
