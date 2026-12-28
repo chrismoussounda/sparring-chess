@@ -12,6 +12,7 @@ import { Spinner } from '../components/Spinner.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
 import { useSan } from '../i18n/useSan.js';
 import { relativeTime } from '../puzzles/time.js';
+import { PROGRAM_STAGES } from './search.js';
 import { useProgramActions, useStartProgram } from './usePrograms.js';
 
 /** An opening learned over several days: where the player stands and what to do next. */
@@ -69,9 +70,10 @@ function ReadyProgram({ view }: { view: CampProgramView }) {
   const { adopt, understood, pending, failed } = useProgramActions(view.id);
   const [reading, setReading] = useState(false);
   const { color, drill } = view;
-  const { conflict, missing } = view.adoption;
+  const { conflict, missing, trained } = view.adoption;
   const finished = view.stages.every((stage) => stage.state === 'done');
   const open = view.stages.find((stage) => stage.state === 'open')?.stage;
+  const exercise = PROGRAM_STAGES.find((stage) => stage === open);
 
   return (
     <>
@@ -80,7 +82,7 @@ function ReadyProgram({ view }: { view: CampProgramView }) {
           <Stage key={stage.stage} number={i + 1} stage={stage} current={stage.stage === open} />
         ))}
       </ol>
-      {finished && missing > 0 && (
+      {finished && missing + trained > 0 && (
         <>
           <p className="text-sm">
             {conflict
@@ -97,7 +99,11 @@ function ReadyProgram({ view }: { view: CampProgramView }) {
             disabled={pending}
             onClick={() => adopt(conflict !== null)}
           >
-            {t(conflict ? 'camp.program.replace' : 'camp.program.add', { count: missing })}
+            {conflict
+              ? t('camp.program.replace')
+              : missing > 0
+                ? t('camp.program.add', { count: missing })
+                : t('camp.program.keepTraining')}
           </button>
         </>
       )}
@@ -108,11 +114,20 @@ function ReadyProgram({ view }: { view: CampProgramView }) {
         </button>
       ) : (
         <div className="flex flex-wrap gap-2">
+          {exercise && (
+            <Link
+              to="/camp"
+              search={{ program: view.id, stage: exercise }}
+              className={primaryButton}
+            >
+              {t(`camp.program.go.${exercise}`)}
+            </Link>
+          )}
           {drill.due > 0 && (
             <Link
               to="/openings/drill"
               search={{ color, mode: 'review', program: view.id }}
-              className={primaryButton}
+              className={exercise ? button : primaryButton}
             >
               {t('camp.program.review', { count: drill.due })}
             </Link>
@@ -121,7 +136,7 @@ function ReadyProgram({ view }: { view: CampProgramView }) {
             <Link
               to="/openings/drill"
               search={{ color, mode: 'learn', program: view.id }}
-              className={drill.due > 0 ? button : primaryButton}
+              className={exercise || drill.due > 0 ? button : primaryButton}
             >
               {t('camp.program.learn', { count: drill.new })}
             </Link>

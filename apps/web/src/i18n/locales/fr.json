@@ -1229,6 +1229,47 @@
   },
   "camp": {
     "program": {
+      "go": {
+        "decide": "Décider",
+        "play": "Jouer une partie",
+        "finish": "Gagner une position gagnante"
+      },
+      "progress": "{{done}} sur {{total}}",
+      "decide": {
+        "title": "Décider",
+        "loading": "Je cherche une position…",
+        "loadFailed": "La position n’a pas pu être chargée.",
+        "none": "Plus de position à décider ici pour le moment.",
+        "ask": "Ton adversaire vient de jouer {{move}}. Que menace-t-il ? Choisis ensuite ton coup.",
+        "hint": "Que fait ce coup ?",
+        "right": "Bien vu",
+        "wrong": "Pas le meilleur",
+        "refutation": "La réponse de l’adversaire : {{line}}.",
+        "next": "Position suivante",
+        "failed": "Ta réponse n’a pas pu être enregistrée. Réessaie."
+      },
+      "game": {
+        "playTitle": "Jouer",
+        "finishTitle": "Finir",
+        "loading": "Je prépare la partie…",
+        "loadFailed": "La partie n’a pas pu être chargée.",
+        "none": "Plus de position gagnante à reprendre : tu les as toutes regagnées.",
+        "help": {
+          "full": "Le coach te dit ce que demande chaque position et juge tes coups. Tu peux reprendre un coup.",
+          "verdict": "Maintenant, le coach juge seulement tes coups.",
+          "none": "Pas d’aide cette fois : le bilan vient à la fin."
+        },
+        "finish": "Tu étais en train de gagner cette partie : {{white}} – {{black}}, {{date}}. Gagne-la maintenant.",
+        "resign": "Abandonner cette partie",
+        "saving": "J’enregistre le résultat…",
+        "saveFailed": "Le résultat n’a pas pu être enregistré.",
+        "counted": "Cette partie compte pour ton programme.",
+        "won": "Gagné. Cette position compte pour ton programme.",
+        "notWon": "Pas gagné cette fois. Recommence depuis la même position, ou prends-en une autre.",
+        "again": "Recommencer cette position",
+        "nextGame": "Une autre partie",
+        "nextWin": "Une autre position"
+      },
       "new": "Apprendre une ouverture",
       "newHint": "Un programme sur plusieurs jours, construit pour toi : les réponses des joueurs de ton niveau, celles que tu rencontres dans tes parties, et quoi jouer contre chacune.",
       "side": "Tu joues",
@@ -1245,6 +1286,7 @@
       "add_one": "Ajouter {{count}} coup à ton répertoire",
       "add_other": "Ajouter {{count}} coups à ton répertoire",
       "replace": "Remplacer par les coups du programme",
+      "keepTraining": "Garder cet entraînement dans ton répertoire",
       "stop": "Arrêter ce programme",
       "mine": "Ton plan :",
       "theirs": "Ton plan contre elle :",

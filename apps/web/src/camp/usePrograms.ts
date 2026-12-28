@@ -1,9 +1,9 @@
-import type { CampProgramRequest } from '@sparring/shared';
+import type { CampProgramRequest, CampStage } from '@sparring/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDevice } from '../players/device.js';
 import { campApi } from './api.js';
 
-const PROGRAMS_KEY = ['camp', 'programs'] as const;
+export const PROGRAMS_KEY = ['camp', 'programs'] as const;
 const BUILD_POLL_MS = 3000;
 
 export function usePrograms() {
@@ -46,4 +46,9 @@ export function useProgramActions(id: string) {
     pending: all.some((mutation) => mutation.isPending),
     failed: all.some((mutation) => mutation.isError),
   };
+}
+
+export function useStageProgress(id: string, stage: CampStage) {
+  const view = usePrograms().data?.find((program) => program.id === id);
+  return view?.stages.find((s) => s.stage === stage) ?? null;
 }

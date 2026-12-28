@@ -1225,6 +1225,47 @@
   },
   "camp": {
     "program": {
+      "go": {
+        "decide": "Decide",
+        "play": "Play a game",
+        "finish": "Win a won position"
+      },
+      "progress": "{{done}} of {{total}}",
+      "decide": {
+        "title": "Decide",
+        "loading": "Looking for a position…",
+        "loadFailed": "The position could not be loaded.",
+        "none": "No position left to decide here for now.",
+        "ask": "Your opponent has just played {{move}}. What does it threaten? Then choose your move.",
+        "hint": "What does this move do?",
+        "right": "Right",
+        "wrong": "Not the best",
+        "refutation": "Your opponent’s answer: {{line}}.",
+        "next": "Next position",
+        "failed": "Your answer could not be saved. Try again."
+      },
+      "game": {
+        "playTitle": "Play",
+        "finishTitle": "Finish",
+        "loading": "Setting up the game…",
+        "loadFailed": "The game could not be loaded.",
+        "none": "No won position left to win: you have won them all again.",
+        "help": {
+          "full": "The coach tells you what each position asks for and judges your moves. You can take a move back.",
+          "verdict": "The coach only judges your moves now.",
+          "none": "No help this time: the summary comes at the end."
+        },
+        "finish": "You were winning this game: {{white}} – {{black}}, {{date}}. Win it now.",
+        "resign": "Give up this game",
+        "saving": "Saving the result…",
+        "saveFailed": "The result could not be saved.",
+        "counted": "This game counts for your programme.",
+        "won": "Won. This one counts for your programme.",
+        "notWon": "Not won this time. Start again from the same position, or take another one.",
+        "again": "Start this position again",
+        "nextGame": "Another game",
+        "nextWin": "Another position"
+      },
       "new": "Learn an opening",
       "newHint": "A programme over several days, built for you: the replies players of your level choose, the ones you meet in your games, and an answer to each.",
       "side": "You play",
@@ -1241,6 +1282,7 @@
       "add_one": "Add {{count}} move to your repertoire",
       "add_other": "Add {{count}} moves to your repertoire",
       "replace": "Replace them with the programme's moves",
+      "keepTraining": "Keep this training in your repertoire",
       "stop": "Stop this programme",
       "mine": "Your plan:",
       "theirs": "Your plan against it:",
