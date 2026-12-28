@@ -2,6 +2,9 @@ import type {
   CampCardRequest,
   CampCardView,
   CampGradeView,
+  CampOpeningView,
+  CampProgramRequest,
+  CampProgramView,
   CampTurn,
   CampTurnRequest,
   CampVerdict,
@@ -24,6 +27,20 @@ export const campApi = {
       `/camp/cards/${encodeURIComponent(id)}/grade`,
       post({ verdict }),
     ))!,
+  programs: async () => (await apiFetch<CampProgramView[]>('/camp/programs'))!,
+  openings: async () => (await apiFetch<CampOpeningView[]>('/camp/openings'))!,
+  startProgram: async (request: CampProgramRequest) => {
+    await apiFetch('/camp/programs', post(request));
+  },
+  stopProgram: async (id: string) => {
+    await apiFetch(`/camp/programs/${id}`, { method: 'DELETE' });
+  },
+  adopt: async (id: string, replace: boolean) => {
+    await apiFetch(`/camp/programs/${id}/repertoire`, post({ replace }));
+  },
+  understood: async (id: string) => {
+    await apiFetch(`/camp/programs/${id}/understood`, post({}));
+  },
   saved: async () => (await apiFetch<SavedCampView[]>('/camp/saved'))!,
   save: async (camp: SavedCamp) =>
     (await apiFetch<{ id: string }>('/camp/saved', { method: 'PUT', body: JSON.stringify(camp) }))!,

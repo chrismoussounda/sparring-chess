@@ -108,9 +108,12 @@ const routeTree = rootRoute.addChildren([
     component: lazyRouteComponent(() => import('./routes/DrillPage.js'), 'DrillPage'),
     validateSearch: (
       search: Record<string, unknown>,
-    ): { color: RepertoireColor; mode: DrillMode } => ({
+    ): { color: RepertoireColor; mode: DrillMode; program?: string } => ({
       color: search.color === 'black' ? 'black' : 'white',
       mode: search.mode === 'learn' || search.mode === 'fixes' ? search.mode : 'review',
+      ...(typeof search.program === 'string' && /^[a-z-]{1,60}$/.test(search.program)
+        ? { program: search.program }
+        : {}),
     }),
   }),
   createRoute({

@@ -19,11 +19,14 @@ import { NeedsPlayer } from '../components/EmptyState.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button } from '../components/ui.js';
 import { CampList } from '../camp/CampList.js';
+import { NewProgram } from '../camp/NewProgram.js';
+import { ProgramCard } from '../camp/ProgramCard.js';
 import { CampPanel } from '../camp/CampPanel.js';
 import { CampSetupForm } from '../camp/CampSetupForm.js';
 import { CampSummary } from '../camp/CampSummary.js';
 import { useCamp, type CampReview, type CampSetup } from '../camp/useCamp.js';
 import { useCampCard } from '../camp/useCampCard.js';
+import { usePrograms } from '../camp/usePrograms.js';
 import { useDropCamp, useSavedCamps } from '../camp/useSavedCamps.js';
 import { LoadError } from '../components/LoadError.js';
 import { Spinner } from '../components/Spinner.js';
@@ -56,6 +59,7 @@ function CampSetupPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const camps = useSavedCamps();
+  const programs = usePrograms();
   const drop = useDropCamp();
   const list = camps.data ?? [];
   const start = (setup: CampSetup) =>
@@ -68,15 +72,21 @@ function CampSetupPage() {
         onStart={start}
         saved={new Map(list.map((camp) => [campPlan(camp), camp]))}
         before={
-          list.length > 0 && (
-            <CampList
-              camps={list}
-              onResume={({ color, opening, elo, personality }) =>
-                start({ color, opening, elo, personality })
-              }
-              onDrop={drop.mutate}
-            />
-          )
+          <>
+            {programs.data?.map((view) => (
+              <ProgramCard key={view.id} view={view} />
+            ))}
+            {programs.data && <NewProgram followed={programs.data} />}
+            {list.length > 0 && (
+              <CampList
+                camps={list}
+                onResume={({ color, opening, elo, personality }) =>
+                  start({ color, opening, elo, personality })
+                }
+                onDrop={drop.mutate}
+              />
+            )}
+          </>
         }
       />
     </main>

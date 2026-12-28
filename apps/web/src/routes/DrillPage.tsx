@@ -49,7 +49,7 @@ const WORSE: Record<DrillResult, number> = { clean: 0, hinted: 1, missed: 2 };
 export function DrillPage() {
   const { t } = useTranslation();
   const device = useDevice();
-  const { color, mode } = useSearch({ from: '/openings/drill' });
+  const { color, mode, program } = useSearch({ from: '/openings/drill' });
   if (!device) {
     return (
       <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
@@ -59,7 +59,13 @@ export function DrillPage() {
     );
   }
   return (
-    <DrillLoader key={`${color}|${mode}`} color={color} mode={mode} username={device.username} />
+    <DrillLoader
+      key={`${color}|${mode}|${program}`}
+      color={color}
+      mode={mode}
+      program={program}
+      username={device.username}
+    />
   );
 }
 
@@ -90,7 +96,12 @@ function FixEndLines({
   );
 }
 
-function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username: string }) {
+function DrillLoader(props: {
+  color: RepertoireColor;
+  mode: DrillMode;
+  program?: string;
+  username: string;
+}) {
   const { t } = useTranslation();
   const [rating, , ratingReady] = usePlayerRating(props.username);
   const [round, setRound] = useState(0);
@@ -101,13 +112,13 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
   useEffect(() => {
     if (!ratingReady) return;
     let live = true;
-    fetchDrill(props.color, props.mode, rating)
+    fetchDrill(props.color, props.mode, rating, props.program)
       .then((session) => live && setLoaded({ round, session }))
       .catch(() => live && setLoaded({ round, session: null }));
     return () => {
       live = false;
     };
-  }, [props.color, props.mode, rating, ratingReady, round]);
+  }, [props.color, props.mode, props.program, rating, ratingReady, round]);
 
   const title = `${t(`repertoire.colors.${props.color}`)} · ${t(`drill.modes.${props.mode}`)}`;
   const header = <PageHeader title={title} />;
@@ -133,6 +144,7 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
     <Drill
       key={round}
       color={props.color}
+      program={props.program}
       username={props.username}
       session={loaded.session}
       header={header}
@@ -153,6 +165,7 @@ function BackLink({ color }: { color: RepertoireColor }) {
 
 interface DrillProps {
   color: RepertoireColor;
+  program?: string;
   username: string;
   session: DrillSession;
   header: React.ReactNode;
@@ -160,7 +173,7 @@ interface DrillProps {
   onAgain: () => void;
 }
 
-function Drill({ color, username, session, header, title, onAgain }: DrillProps) {
+function Drill({ color, program, username, session, header, title, onAgain }: DrillProps) {
   const { t } = useTranslation();
   const san = useSan();
   const { mode } = session;
@@ -235,6 +248,7 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
       uci: expected.uci,
       result,
       timeMs: Math.min(Date.now() - askedAt.current, 3_600_000),
+      program,
     })
       .then(() => setSaved((n) => n + 1))
       .catch(() => setSaveFailed(true));
