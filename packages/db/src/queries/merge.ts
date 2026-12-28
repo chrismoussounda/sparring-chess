@@ -48,6 +48,17 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   endgame_lessons: [{ keys: ['lesson_id'], newer: reviewed }],
   camp_cards: [{ keys: ['color', 'fen'], newer: reviewed }],
   camps: [{ keys: ['plan'], newer: (a) => `${a}.updated_at` }],
+  camp_programs: [
+    {
+      keys: ['program'],
+      newer: (a) =>
+        `(${a}.built, ${a}.decided + ${a}.played + ${a}.finished, ${a}.understood, ${a}.updated_at)`,
+    },
+  ],
+  camp_moves: [
+    { keys: ['program', 'position', 'uci'], newer: reviewed },
+    { keys: ['program', 'position'], newer: lastTouched, where: (a) => `${a}.own` },
+  ],
   lesson_positions: [{ keys: ['lesson_id', 'idx'], newer: reviewed }],
   // `into`'s row, already holding both players' scores (mergePlayers), is the one kept.
   lesson_progress: [{ keys: ['lesson_id'], newer: () => 'false' }],

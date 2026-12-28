@@ -31,7 +31,8 @@ export interface RepertoireReview {
 
 export interface RepertoireChange {
   remove: { position: string; uci: string }[];
-  add: RepertoireMoveRow[];
+  /** A move already trained elsewhere brings its card. */
+  add: (RepertoireMoveRow & { card?: unknown })[];
   /** Removed moves the player deleted, remembered so the rebuild after an import leaves them out. */
   deleted?: { position: string; uci: string }[];
   /** A rebuild filling gaps: moves the player deleted are left out and stay remembered. */

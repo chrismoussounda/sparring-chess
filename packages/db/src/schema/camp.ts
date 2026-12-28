@@ -1,4 +1,14 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { reviewColumns } from './endgames.js';
 import { players } from './players.js';
 
@@ -49,4 +59,48 @@ export const camps = pgTable(
   },
   // Not unique: two devices offline can each start the same camp, and a sync push must not fail.
   (t) => [index('camps_player_plan_idx').on(t.playerId, t.plan)],
+);
+
+/** An opening the player studies over several days, from one side. */
+export const campPrograms = pgTable(
+  'camp_programs',
+  {
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    program: text().notNull(),
+    rating: integer().notNull(),
+    /** Whether its `camp_moves` are chosen. */
+    built: boolean().notNull().default(false),
+    understood: boolean().notNull().default(false),
+    decided: integer().notNull().default(0),
+    played: integer().notNull().default(0),
+    finished: integer().notNull().default(0),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.program] })],
+);
+
+/**
+ * The moves of a programme, with their own cards: a repertoire holds one move per position, and
+ * studying 1.d4 must not cost the player the 1.e4 they already trained.
+ */
+export const campMoves = pgTable(
+  'camp_moves',
+  {
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    program: text().notNull(),
+    position: text().notNull(),
+    uci: text().notNull(),
+    san: text().notNull(),
+    own: boolean().notNull(),
+    /** From the most met to the rarest. */
+    rank: integer().notNull(),
+    card: jsonb(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.playerId, t.program, t.position, t.uci] })],
 );

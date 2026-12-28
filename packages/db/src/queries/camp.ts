@@ -1,6 +1,8 @@
-import { and, desc, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
-import { campCards, camps } from '../schema/camp.js';
+import { campCards, campMoves, campPrograms, camps } from '../schema/camp.js';
+import { puzzleAttempts } from '../schema/games.js';
+import type { RepertoireReview } from './repertoire.js';
 
 export interface CampCardInput {
   color: 'white' | 'black';
@@ -196,5 +198,149 @@ export function savedCampRepo(db: Db): SavedCampRepo {
         .returning({ id: camps.id });
       return rows.length > 0;
     },
+  };
+}
+
+export interface CampMoveRow {
+  position: string;
+  uci: string;
+  san: string;
+  own: boolean;
+  card: unknown;
+}
+
+export interface CampProgramRow {
+  program: string;
+  rating: number;
+  /** From the most met to the rarest; null until they are chosen. */
+  lines: CampMoveRow[] | null;
+  understood: boolean;
+  decided: number;
+  played: number;
+  finished: number;
+}
+
+export interface CampProgramRepo {
+  /** The programmes the player follows, the last one used first. */
+  list(playerId: string): Promise<CampProgramRow[]>;
+  get(playerId: string, program: string): Promise<CampProgramRow | null>;
+  /** Starts the programme, without its lines yet; one already started keeps its progress. */
+  start(playerId: string, program: string, rating: number, at: Date): Promise<void>;
+  /** False when the player no longer follows the programme. */
+  saveLines(playerId: string, program: string, lines: CampMoveRow[], at: Date): Promise<boolean>;
+  /** Saves an own move's card with the attempt; false when the move is not an own move. */
+  review(playerId: string, program: string, review: RepertoireReview): Promise<boolean>;
+  /** False when the player does not follow the programme. */
+  understood(playerId: string, program: string, at: Date): Promise<boolean>;
+  remove(playerId: string, program: string): Promise<boolean>;
+}
+
+export function campProgramRepo(db: Db): CampProgramRepo {
+  const one = (playerId: string, program: string) =>
+    and(eq(campPrograms.playerId, playerId), eq(campPrograms.program, program));
+  const movesOf = (playerId: string, program: string) =>
+    and(eq(campMoves.playerId, playerId), eq(campMoves.program, program));
+
+  async function read(playerId: string, program?: string): Promise<CampProgramRow[]> {
+    const rows = await db
+      .select({
+        program: campPrograms.program,
+        rating: campPrograms.rating,
+        built: campPrograms.built,
+        understood: campPrograms.understood,
+        decided: campPrograms.decided,
+        played: campPrograms.played,
+        finished: campPrograms.finished,
+      })
+      .from(campPrograms)
+      .where(program ? one(playerId, program) : eq(campPrograms.playerId, playerId))
+      .orderBy(desc(campPrograms.updatedAt));
+    if (rows.length === 0) return [];
+    const moves = await db
+      .select({
+        program: campMoves.program,
+        position: campMoves.position,
+        uci: campMoves.uci,
+        san: campMoves.san,
+        own: campMoves.own,
+        card: campMoves.card,
+      })
+      .from(campMoves)
+      .where(program ? movesOf(playerId, program) : eq(campMoves.playerId, playerId))
+      .orderBy(asc(campMoves.rank), asc(campMoves.uci));
+    return rows.map(({ built, ...row }) => ({
+      ...row,
+      lines: built
+        ? moves.filter((m) => m.program === row.program).map(({ program: _, ...move }) => move)
+        : null,
+    }));
+  }
+
+  return {
+    list: (playerId) => read(playerId),
+    get: async (playerId, program) => (await read(playerId, program))[0] ?? null,
+    async start(playerId, program, rating, at) {
+      await db
+        .insert(campPrograms)
+        .values({ playerId, program, rating, createdAt: at, updatedAt: at })
+        .onConflictDoNothing();
+    },
+    saveLines: (playerId, program, lines, at) =>
+      db.transaction(async (tx) => {
+        const rows = await tx
+          .update(campPrograms)
+          .set({ built: true, updatedAt: at })
+          .where(one(playerId, program))
+          .returning({ program: campPrograms.program });
+        if (rows.length === 0) return false;
+        await tx.delete(campMoves).where(movesOf(playerId, program));
+        await tx
+          .insert(campMoves)
+          .values(lines.map((move, rank) => ({ ...move, playerId, program, rank, createdAt: at })));
+        return true;
+      }),
+    review: (playerId, program, review) =>
+      db.transaction(async (tx) => {
+        const updated = await tx
+          .update(campMoves)
+          .set({ card: review.card })
+          .where(
+            and(
+              movesOf(playerId, program),
+              eq(campMoves.position, review.position),
+              eq(campMoves.uci, review.uci),
+              eq(campMoves.own, true),
+            ),
+          )
+          .returning({ uci: campMoves.uci });
+        if (updated.length === 0) return false;
+        const color = review.position.split(' ')[1] === 'w' ? 'white' : 'black';
+        await tx.insert(puzzleAttempts).values({
+          playerId,
+          source: 'opening',
+          puzzleId: `${color}|${review.position}|${review.uci}`,
+          success: review.success,
+          timeMs: review.timeMs,
+          hints: review.hints,
+        });
+        return true;
+      }),
+    async understood(playerId, program, at) {
+      const rows = await db
+        .update(campPrograms)
+        .set({ understood: true, updatedAt: at })
+        .where(one(playerId, program))
+        .returning({ program: campPrograms.program });
+      return rows.length > 0;
+    },
+    remove: (playerId, program) =>
+      db.transaction(async (tx) => {
+        await tx.delete(campMoves).where(movesOf(playerId, program));
+        const rows = await tx
+          .delete(campPrograms)
+          .where(one(playerId, program))
+          .returning({ program: campPrograms.program });
+        return rows.length > 0;
+      }),
   };
 }
