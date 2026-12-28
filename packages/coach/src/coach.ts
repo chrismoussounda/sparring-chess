@@ -311,13 +311,15 @@ export class Coach {
       ...context.threats,
       ...(context.threat?.moves ?? []),
       ...(context.study?.line ?? []),
+      ...(context.endgame?.keep ?? []),
+      ...(context.endgame?.spoil.flatMap(({ move, reply }) => [move, ...reply]) ?? []),
     ];
     const text = await this.generate(
       {
         model: this.deps.models.deep,
         system: systemPrompt(options.lang, options.tone, options.simple),
         prompt: askPrompt(context, options),
-        effort: 'medium',
+        effort: context.endgame ? 'high' : 'medium',
       },
       allowed,
       options,

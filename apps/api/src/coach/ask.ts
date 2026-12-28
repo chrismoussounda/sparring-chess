@@ -11,6 +11,7 @@ import {
 } from '@sparring/shared';
 import { positionFacts } from '@sparring/tactics';
 import { Chess } from 'chess.js';
+import { endgameFacts } from './endgameFacts.js';
 import type { LineEngine } from './gameCoach.js';
 
 const MULTI_PV = 3;
@@ -222,6 +223,7 @@ export async function askCoach(
     earlier || !passed || !lines[0]
       ? undefined
       : opponentThreat(passed, passedLines[0], lines[0].score);
+  const endgame = open && !earlier ? await endgameFacts(engine, fen, lang) : null;
   const study = request.about && studyContext(request.about, lang);
   return coach.ask(
     {
@@ -237,6 +239,7 @@ export async function askCoach(
       threats: facts.threats,
       ...(threat && { threat }),
       ...(study && { study }),
+      ...(endgame && { endgame }),
     },
     {
       lang,

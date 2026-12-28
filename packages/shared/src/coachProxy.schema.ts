@@ -6,7 +6,7 @@ export const coachProxyRequestSchema = z.object({
   // Sized to the coach's own prompts, so the server's key is not a general relay.
   system: z.string().max(16_000),
   prompt: z.string().max(32_000),
-  effort: z.enum(['low', 'medium']),
+  effort: z.enum(['low', 'medium', 'high']),
   format: z
     .record(z.string(), z.unknown())
     .refine((schema) => JSON.stringify(schema).length <= 8_000)

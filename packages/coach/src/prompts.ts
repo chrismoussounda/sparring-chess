@@ -5,6 +5,7 @@ import {
   localSan,
   type Score,
   START_FEN,
+  type TablebaseOutcome,
 } from '@sparring/shared';
 import type { PieceType, PlacedPiece } from '@sparring/tactics';
 import { Chess } from 'chess.js';
@@ -376,6 +377,18 @@ export interface AskContext {
   threat?: { fen: string; moves: readonly string[]; score: Score };
   /** The opening card or trap the player is reading, with its line in SAN from the start. */
   study?: { name: string; text: string; line: readonly string[]; player?: 'white' | 'black' };
+  endgame?: EndgameFacts;
+}
+
+/** What the endgame tablebase knows of the position, for the side to move. */
+export interface EndgameFacts {
+  outcome: TablebaseOutcome;
+  /** The moves that keep the outcome; when it is lost, those that resist the longest. */
+  keep: readonly string[];
+  /** Moves that throw the outcome away, each with the best answer to it. */
+  spoil: readonly { move: string; reply: readonly string[] }[];
+  /** The method of a lesson on the same pieces. */
+  method?: string;
 }
 
 const SIDES = {
@@ -399,7 +412,27 @@ const ASK = {
     studyLine: 'Its line',
     player: (side: string) =>
       `The player plays ${side}: give advice for ${side}, even when the other side is to move.`,
-    task: 'Answer the question in at most 4 short sentences, using only these facts and lines. If the facts do not answer it, say so honestly.',
+    task: 'Answer the question in at most 4 short sentences. Moves and tactics come only from these facts and lines; for a plan, add the usual principles that fit the position: which piece to improve, which pawns to push, trade or defend, what the opponent wants. When the facts answer only part of the question, answer that part and say what to do next. Speak of the position, never of the facts or lines themselves: the player does not see them, so do not call them given, proposed, missing or short.',
+    pieces: 'Pieces',
+    outcome: {
+      win: (side: string) => `Exact result with best play: ${side} wins`,
+      draw: () => 'Exact result with best play: a draw',
+      loss: (side: string) => `Exact result with best play: ${side} loses`,
+    },
+    keep: {
+      win: 'Moves that keep the win',
+      draw: 'Moves that hold the draw',
+      loss: 'Moves that resist the longest',
+    },
+    spoil: {
+      win: 'Moves that throw the win away, with the best answer',
+      draw: 'Moves that lose, with the best answer',
+      loss: '',
+    },
+    method:
+      'Standard method for these pieces, with the position it is taught from (build the plan on it and name its squares for this position; leave it out only if it cannot apply here)',
+    endgameTask:
+      'This is an endgame and its exact result is known. Answer the question like a coach who knows endgames: where the king and the pieces belong, what the opponent is trying, and the one thing to avoid. For this answer you may use the standard methods of endgame theory that fit these pieces, even if they are not listed above; cite moves only from the lists above. At most 5 short sentences. Name only what the board and these lists show. Always give a plan: never tell the player that facts, lines or the plan are missing, short or given to you.',
     equal: 'equal',
     mate: (side: string, n: number) => `${side} mates in ${n}`,
     tablebase: (side: string) => `${side} wins (endgame tablebase)`,
@@ -419,7 +452,27 @@ const ASK = {
     studyLine: 'Sa ligne',
     player: (side: string) =>
       `Le joueur a les ${side} : conseille les ${side}, même quand l’autre camp est au trait.`,
-    task: 'Réponds à la question en 4 phrases courtes au plus, avec seulement ces faits et ces variantes. Si les faits ne permettent pas de répondre, dis-le honnêtement.',
+    task: 'Réponds à la question en 4 phrases courtes au plus. Les coups et la tactique viennent seulement de ces faits et de ces variantes ; pour un plan, ajoute les principes habituels qui conviennent à la position : quelle pièce améliorer, quels pions pousser, échanger ou défendre, ce que veut l’adversaire. Si les faits ne répondent qu’à une partie de la question, réponds à cette partie et dis quoi faire ensuite. Parle de la position, jamais des faits ou des variantes eux-mêmes : le joueur ne les voit pas, ne les dis donc ni fournis, ni proposés, ni manquants, ni trop courts.',
+    pieces: 'Pièces',
+    outcome: {
+      win: (side: string) => `Résultat exact avec le meilleur jeu : les ${side} gagnent`,
+      draw: () => 'Résultat exact avec le meilleur jeu : nulle',
+      loss: (side: string) => `Résultat exact avec le meilleur jeu : les ${side} perdent`,
+    },
+    keep: {
+      win: 'Coups qui gardent le gain',
+      draw: 'Coups qui tiennent la nulle',
+      loss: 'Coups qui résistent le plus longtemps',
+    },
+    spoil: {
+      win: 'Coups qui laissent échapper le gain, avec la meilleure réponse',
+      draw: 'Coups qui perdent, avec la meilleure réponse',
+      loss: '',
+    },
+    method:
+      'Méthode classique pour ces pièces, avec la position où elle s’enseigne (construis le plan sur elle et nomme ses cases pour cette position ; ne la laisse de côté que si elle ne peut pas s’appliquer ici)',
+    endgameTask:
+      'C’est une finale et son résultat exact est connu. Réponds à la question comme un entraîneur qui connaît les finales : où placer le roi et les pièces, ce que cherche l’adversaire, et la seule chose à éviter. Pour cette réponse, tu peux employer les méthodes classiques de la théorie des finales qui conviennent à ces pièces, même si elles ne sont pas dans la liste ; ne cite des coups que s’ils sont dans les listes ci-dessus. 5 phrases courtes au plus. Ne décris que ce que montrent l’échiquier et ces listes. Donne toujours un plan : ne dis jamais au joueur que des faits, des variantes ou le plan manquent, sont trop courts ou te sont fournis.',
     equal: 'égalité',
     mate: (side: string, n: number) => `les ${side} matent en ${n}`,
     tablebase: (side: string) => `les ${side} gagnent (tables de finales)`,
@@ -443,6 +496,28 @@ function sideScore(score: Score, mover: 'white' | 'black', lang: Language): stri
   if (Number(pawns) === 0) return a.equal;
   const ahead = SIDES[lang][score.cp > 0 ? mover : other];
   return `${ahead} +${lang === 'fr' ? pawns.replace('.', ',') : pawns}`;
+}
+
+function endgameLines(fen: string, facts: EndgameFacts, lang: Language): string[] {
+  const a = ASK[lang];
+  const { outcome, keep, spoil, method } = facts;
+  const placed = new Chess(fen).board().flatMap((row) => row.flatMap((p) => (p ? [p] : [])));
+  const men = (['white', 'black'] as const).map((side) => {
+    const own = placed.filter((p) => p.color === side[0]);
+    return `${SIDES[lang][side]}: ${own.map((p) => `${pieceWords(p.type, lang).name} ${p.square}`).join(', ')}`;
+  });
+  return [
+    `${a.pieces}: ${men.join('; ')}`,
+    a.outcome[outcome](SIDES[lang][sideOf(fen)]),
+    `${a.keep[outcome]}: ${keep.map((s) => localSan(s, lang)).join(', ')}`,
+    ...(spoil.length > 0
+      ? [
+          `${a.spoil[outcome]}:`,
+          ...spoil.map(({ move, reply }) => `- ${numberedLine(fen, [move, ...reply], lang)}`),
+        ]
+      : []),
+    ...(method ? [`${a.method}: ${method}`] : []),
+  ];
 }
 
 /** The facts of a position and the player's question, as the user message of "ask the coach". */
@@ -493,7 +568,9 @@ export function askPrompt(context: AskContext, options: PromptOptions): string {
     );
     if (context.study.player) lines.push(a.player(SIDES[lang][context.study.player]));
   }
-  lines.push('', `${a.question}: ${context.question}`, '', a.task, ...simpleLast(options));
+  if (context.endgame) lines.push(...endgameLines(context.fen, context.endgame, lang));
+  const task = context.endgame ? a.endgameTask : a.task;
+  lines.push('', `${a.question}: ${context.question}`, '', task, ...simpleLast(options));
   return lines.join('\n');
 }
 

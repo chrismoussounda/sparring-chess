@@ -14,6 +14,7 @@ import {
   type MoveReason,
   type MoveReview,
   type ServerMessage,
+  type TablebasePosition,
 } from '@sparring/shared';
 import { Chess } from 'chess.js';
 import { askCoach } from './ask.js';
@@ -21,6 +22,8 @@ import { askCoach } from './ask.js';
 export interface LineEngine {
   /** Best lines for the side to move in `fen`, best first. */
   lines(fen: string, multiPv: number): Promise<EngineLine[]>;
+  /** The exact result of a position of few pieces, when a tablebase is at hand. */
+  probe?(fen: string): Promise<TablebasePosition | null>;
 }
 
 export interface GameCoachDeps {
@@ -121,7 +124,7 @@ export class GameCoach {
     const epoch = this.epoch;
     const { lang, tone, simple } = this.settings;
     const result = await askCoach(
-      { lines: (position, multiPv) => this.lines(position, multiPv) },
+      { ...this.deps.engine, lines: (position, multiPv) => this.lines(position, multiPv) },
       this.deps.coach,
       {
         fen,
