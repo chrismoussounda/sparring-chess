@@ -57,8 +57,8 @@ export function useStarters() {
   return { due, loaded, next, conflict, add, busy, results };
 }
 
-/** For a new player's drill: the starter ideas to read first. */
-export function useStarterDrill(color: RepertoireColor) {
+/** For a new player's drill: the starter ideas to read first. A programme has its own idea. */
+export function useStarterDrill(color: RepertoireColor, inProgram: boolean) {
   const isNew = useIsNewPlayer();
-  return { ideas: isNew ? beginnerStarters(color) : [] };
+  return { ideas: isNew && !inProgram ? beginnerStarters(color) : [] };
 }
