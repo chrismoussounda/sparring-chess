@@ -307,6 +307,56 @@ describe('a move the camp never marks down', () => {
       principles: [],
     });
   });
+
+  describe('is a move the plan on screen asks for', () => {
+    const italian = 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 b1c3 g8f6 h2h3 e8g8 d2d3 d7d6 c1e3'.split(' ');
+    const reply = (move: string) => ({
+      color: 'black',
+      moves: [...italian, move],
+      elo: 1200,
+      language: 'en',
+    });
+    const before = 'r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NPBN1P/PPP2PP1/R2QK2R b';
+    const engine = (cp: number): PlayEngine => ({
+      ...fakeEngine({ [before]: { score: { cp }, pv: ['c5e3'] } }),
+      play: async () => ({ uci: 'd1d2' }),
+    });
+
+    it('while it is sound', async () => {
+      // ...h6 is in the plan of the pawn structure, ...a6 in the one of the opening.
+      for (const move of ['h7h6', 'a7a6']) {
+        expect(await turn(engine(0), reply(move))).toMatchObject({
+          verdict: 'logical',
+          principles: [],
+        });
+      }
+      expect(await turn(engine(0), reply('a7a5'))).toMatchObject({
+        verdict: 'loose',
+        principles: ['flank-pawn'],
+      });
+    });
+
+    it('but not twice for the same piece and square', async () => {
+      const once = 'd2d4 d7d5 c1f4 g8f6 e2e3 c7c5 c2c3 e7e6 g1f3 a7a6 f3e5'.split(' ');
+      const plain = { ...fakeEngine({}), play: async () => ({ uci: 'a6a5' }) };
+      const payload = { color: 'white', elo: 1200, language: 'en' };
+      expect(await turn(plain, { ...payload, moves: once })).toMatchObject({
+        verdict: 'logical',
+      });
+      const again = [...once, 'h7h6', 'e5f3', 'b7b6', 'f3e5'];
+      expect(await turn(plain, { ...payload, moves: again })).toMatchObject({
+        verdict: 'loose',
+        principles: expect.arrayContaining(['same-piece-twice']),
+      });
+    });
+
+    it('but keeps the reason once it costs too much', async () => {
+      expect(await turn(engine(300), reply('h7h6'))).toMatchObject({
+        verdict: 'mistake',
+        principles: ['flank-pawn'],
+      });
+    });
+  });
 });
 
 it('fails the turn when the engine finds no move, so the player can retry', async () => {

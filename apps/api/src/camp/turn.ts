@@ -1,12 +1,17 @@
 import {
   BROKEN_PRINCIPLES,
   briefLines,
+  campTolerance,
   gamesIn,
+  ideaAt,
   judgeCampMove,
   judgedText,
   openingById,
+  planNames,
+  positionKey,
   replay,
   replyText,
+  STRUCTURE_TEXTS,
   toLichess,
   winPercent,
   type CampPrinciple,
@@ -65,6 +70,31 @@ const follows = (opening: Opening | undefined, moves: readonly string[]) =>
 
 const kept = (principles: CampPrinciple[]) => principles.filter((p) => !BROKEN_PRINCIPLES.has(p));
 
+/**
+ * Whether the plan shown to the player for this position, or for the opening so far, asks for the
+ * last move. A piece that comes back to a square it already had follows no plan.
+ */
+function inPlan(
+  color: CampTurnRequest['color'],
+  before: string,
+  moves: ReturnType<typeof replay>['moves'],
+): boolean {
+  const move = moves.at(-1)!;
+  const mover = (san: string) => /^[KQRBN]/.exec(san)?.[0];
+  const own = moves.slice(0, -1).filter((_, i) => i % 2 === (color === 'white' ? 0 : 1));
+  if (own.some((past) => past.to === move.to && mover(past.san) === mover(move.san))) return false;
+  const structure = structureOf(before);
+  const mine = structure?.owner === (color === 'white' ? 'w' : 'b');
+  const plans = [
+    ...(structure ? [STRUCTURE_TEXTS[structure.id].en[mine ? 'owner' : 'other']] : []),
+    ...moves.slice(0, -1).flatMap(({ fenAfter }) => {
+      const idea = ideaAt(positionKey(fenAfter));
+      return idea?.color === color ? [idea.text.en.plan] : [];
+    }),
+  ];
+  return plans.some((plan) => planNames(plan, color, move));
+}
+
 export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promise<CampTurn> {
   const { language: lang } = request;
   const player = request.color === 'white' ? 'w' : 'b';
@@ -104,11 +134,12 @@ export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promis
     const sound = bestUci === played || follows(opening, moves);
     const drop = sound ? 0 : Math.max(0, winPercent(best.score) - winPercent(scoreAfter));
     const all = movePrinciples(before, played, moves.slice(0, -1));
-    const principles = sound ? kept(all) : all;
+    const san = game.moves.at(-1)!.san;
+    const planned = drop <= campTolerance(request.elo) && inPlan(request.color, before, game.moves);
+    const principles = sound || planned ? kept(all) : all;
     const verdict = judgeCampMove({ principles, drop, rating: request.elo });
     const bestMove =
       bestUci && bestUci !== played ? { uci: bestUci, san: sanOf(before, bestUci) } : null;
-    const san = game.moves.at(-1)!.san;
     result.judged = {
       uci: played,
       san,

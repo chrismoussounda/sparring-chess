@@ -149,6 +149,42 @@ export function replyText(
   return parts.join(' ');
 }
 
+const PLAN_MOVE =
+  /(\.{3})?(?<![\w–]|\b(?:on|at|via|to|the) )([KQRBN]?)([a-h]?)[1-8]?(x?)([a-h][1-8](?:–[a-h][1-8])*)/g;
+const PLAN_ROUTE =
+  /\b(knight|bishop|rook|queen) (?:on|via|to) ([a-h][1-8](?:(?: and| to| via)+ [a-h][1-8])*)/g;
+const PIECE_WORDS: Record<string, string> = { knight: 'N', bishop: 'B', rook: 'R', queen: 'Q' };
+
+/**
+ * Whether an English plan text asks its side for this move. The texts write Black's moves with
+ * dots (...h6) and White's without, or name a piece and its squares (a knight via e7 to g6); any
+ * other bare square after a preposition is a place, not a pawn move.
+ */
+export function planNames(
+  plan: string,
+  color: 'white' | 'black',
+  { san, from, to }: { san: string; from: string; to: string },
+): boolean {
+  const piece = /^[KQRBNO]/.exec(san)?.[0] ?? '';
+  const takes = san.includes('x');
+  const written = [...plan.matchAll(PLAN_MOVE)].some(([, dots, letter, file, x, route]) => {
+    const squares = route!.split('–');
+    return (
+      !!dots === (color === 'black') &&
+      letter === piece &&
+      squares.includes(to) &&
+      (!file || to !== squares[0] || file === from[0]) &&
+      (piece ? !x || takes : !!x === takes)
+    );
+  });
+  return (
+    written ||
+    [...plan.matchAll(PLAN_ROUTE)].some(
+      ([, word, squares]) => PIECE_WORDS[word!] === piece && squares!.split(' ').includes(to),
+    )
+  );
+}
+
 export interface BriefInput {
   structure: { id: StructureId; mine: boolean } | null;
   undeveloped: readonly PieceOn[];
