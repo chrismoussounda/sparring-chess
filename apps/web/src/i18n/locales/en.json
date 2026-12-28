@@ -1128,6 +1128,14 @@
     "camp": "Add your username to train in the camp."
   },
   "drill": {
+    "program": {
+      "back": "Back to the camp",
+      "bar": "Camp",
+      "empty": "Nothing to train here for now. Come back when the next review is due.",
+      "learn": "Play {{move}} here.",
+      "wrong": "Not this one: the programme plays {{move}}. Play it to go on.",
+      "ask": "Your move: what does your programme play here?"
+    },
     "needPlayer": "Add your chess.com username: your openings are built from your own games.",
     "title": "Opening training",
     "loading": "Preparing the lines…",

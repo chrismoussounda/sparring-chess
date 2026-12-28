@@ -20,6 +20,7 @@ import { NeedsPlayer } from '../components/EmptyState.js';
 import { BoardSkeleton } from '../components/BoardSkeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
+import { ProgramNext } from '../camp/ProgramNext.js';
 import { relativeTime } from '../puzzles/time.js';
 import { stepTarget } from '../training/step.js';
 import { reloadPlan, usePlan } from '../training/usePlan.js';
@@ -135,7 +136,7 @@ function DrillLoader(props: {
         {header}
         <section className={`${card} md:max-w-lg`}>
           <p className="text-sm text-danger">{t('drill.failed')}</p>
-          <BackLink color={props.color} />
+          <BackLink color={props.color} program={props.program} />
         </section>
       </main>
     );
@@ -154,8 +155,15 @@ function DrillLoader(props: {
   );
 }
 
-function BackLink({ color }: { color: RepertoireColor }) {
+function BackLink({ color, program }: { color: RepertoireColor; program?: string }) {
   const { t } = useTranslation();
+  if (program) {
+    return (
+      <Link to="/camp" search={{}} className={`${button} text-center`}>
+        {t('drill.program.back')}
+      </Link>
+    );
+  }
   return (
     <Link to="/openings" search={{ color }} className={`${button} text-center`}>
       {t('drill.back')}
@@ -192,6 +200,10 @@ function Drill({ color, program, username, session, header, title, onAgain }: Dr
   const [marks, setMarks] = useState<ReadonlyMap<string, DrillResult>>(new Map());
   const askedAt = useRef(0);
   const starter = useStarterDrill(color);
+  const leave = () =>
+    void (program
+      ? navigate({ to: '/camp', search: {} })
+      : navigate({ to: '/openings', search: { color } }));
 
   const line = session.lines[lineIndex];
   const step = line ? stepAt(line, ply, mode, done) : 'end';
@@ -291,8 +303,8 @@ function Drill({ color, program, username, session, header, title, onAgain }: Dr
       <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         {header}
         <section className={`${card} md:max-w-lg`}>
-          <p className="text-sm">{t(`drill.empty.${mode}`)}</p>
-          <BackLink color={color} />
+          <p className="text-sm">{t(program ? 'drill.program.empty' : `drill.empty.${mode}`)}</p>
+          <BackLink color={color} program={program} />
         </section>
       </main>
     );
@@ -316,8 +328,8 @@ function Drill({ color, program, username, session, header, title, onAgain }: Dr
         bar={
           <BarButton
             icon={BAR_ICONS.back}
-            label={t('drill.bar.back')}
-            onClick={() => void navigate({ to: '/openings', search: { color } })}
+            label={t(program ? 'drill.program.bar' : 'drill.bar.back')}
+            onClick={leave}
           />
         }
         board={
@@ -342,7 +354,11 @@ function Drill({ color, program, username, session, header, title, onAgain }: Dr
             {t('drill.saveFailed')}
           </p>
         )}
-        <DrillNext color={color} mode={mode} saved={saved} onAgain={onAgain} />
+        {program ? (
+          <ProgramNext id={program} mode={mode} saved={saved} onAgain={onAgain} />
+        ) : (
+          <DrillNext color={color} mode={mode} saved={saved} onAgain={onAgain} />
+        )}
         <SessionLines
           lines={session.lines}
           mode={mode}
@@ -369,14 +385,18 @@ function Drill({ color, program, username, session, header, title, onAgain }: Dr
     if (mode === 'learn' || phase === 'hint') {
       return expected?.habit && fix
         ? t('drill.fixLearn', fix)
-        : t('drill.learn', { move: san(expected!.san) });
+        : t(program ? 'drill.program.learn' : 'drill.learn', { move: san(expected!.san) });
     }
-    if (phase === 'wrong') return t('drill.wrong', { move: san(expected!.san) });
+    if (phase === 'wrong') {
+      return t(program ? 'drill.program.wrong' : 'drill.wrong', { move: san(expected!.san) });
+    }
     if (phase === 'retry') {
       return t(missed === 'habit' ? 'drill.habitPlayed' : 'drill.retry', fix ?? {});
     }
     if (expected?.followUp) return t('drill.askBetter', fix ?? {});
-    return expected?.habit ? t('drill.askFix', fix ?? {}) : t('drill.ask');
+    return expected?.habit
+      ? t('drill.askFix', fix ?? {})
+      : t(program ? 'drill.program.ask' : 'drill.ask');
   })();
 
   return (
@@ -388,8 +408,8 @@ function Drill({ color, program, username, session, header, title, onAgain }: Dr
         <>
           <BarButton
             icon={BAR_ICONS.back}
-            label={t('drill.bar.back')}
-            onClick={() => void navigate({ to: '/openings', search: { color } })}
+            label={t(program ? 'drill.program.bar' : 'drill.bar.back')}
+            onClick={leave}
           />
           <BarButton
             icon={BAR_ICONS.hint}
@@ -519,7 +539,7 @@ function Drill({ color, program, username, session, header, title, onAgain }: Dr
         marks={marks}
       />
       <div className="hidden flex-col md:flex">
-        <BackLink color={color} />
+        <BackLink color={color} program={program} />
       </div>
     </BoardLayout>
   );

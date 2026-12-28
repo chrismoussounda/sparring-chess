@@ -1132,6 +1132,14 @@
     "camp": "Ajoute ton pseudo pour t’entraîner au camp."
   },
   "drill": {
+    "program": {
+      "back": "Retour au camp",
+      "bar": "Camp",
+      "empty": "Rien à travailler ici pour le moment. Reviens à la prochaine révision.",
+      "learn": "Joue {{move}} ici.",
+      "wrong": "Pas celui-là : le programme joue {{move}}. Joue-le pour continuer.",
+      "ask": "À toi : que joue ton programme ici ?"
+    },
     "needPlayer": "Ajoute ton pseudo chess.com : tes ouvertures viennent de tes propres parties.",
     "title": "Entraînement aux ouvertures",
     "loading": "Préparation des lignes…",
