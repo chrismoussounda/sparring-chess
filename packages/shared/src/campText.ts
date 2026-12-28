@@ -70,6 +70,9 @@ export function judgedText(
   const bad = list(lang, phrases(lang, move.principles, true));
   const fr = lang === 'fr';
   const san = localSan(move.san, lang);
+  if (move.san.endsWith('#')) {
+    return fr ? `${san} : échec et mat.` : `${san} is checkmate.`;
+  }
   const exposed = move.exposed?.length
     ? fr
       ? ` Il laisse ${yourPieces(lang, move.exposed)} en prise.`
@@ -81,8 +84,8 @@ export function judgedText(
       const why = good
         ? `${san} ${good}.`
         : fr
-          ? `${san} garde l’équilibre.`
-          : `${san} keeps the balance.`;
+          ? `${san} tient la position.`
+          : `${san} holds the position.`;
       if (!other) return why;
       return fr
         ? `${why} Le moteur préfère ${other}, mais ton coup est logique.`

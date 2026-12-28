@@ -8,6 +8,13 @@ describe('judgedText', () => {
     ).toBe('Nc3 brings a piece into play. The engine prefers Nf3, but your move makes sense.');
   });
 
+  it('says nothing of a balance when the move wins or the position is won', () => {
+    const move = { verdict: 'logical', principles: [], best: 'Qxf2#' } as const;
+    expect(judgedText('en', { ...move, san: 'Qxf2#' })).toBe('Qxf2# is checkmate.');
+    expect(judgedText('fr', { ...move, san: 'Qxf2#' })).toBe('Dxf2# : échec et mat.');
+    expect(judgedText('en', { ...move, san: 'Nd6', best: null })).toBe('Nd6 holds the position.');
+  });
+
   it('names the broken principle of a loose move, in French', () => {
     expect(
       judgedText('fr', { san: 'Qh5', verdict: 'loose', principles: ['early-queen'], best: 'Nf3' }),
