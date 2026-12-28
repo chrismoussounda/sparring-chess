@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toLichess } from './rating.js';
+import { toChesscomRapid, toLichess } from './rating.js';
 
 describe('toLichess', () => {
   it('reads the table at its rows', () => {
@@ -22,5 +22,13 @@ describe('toLichess', () => {
   it('extends past both ends of the table', () => {
     expect(toLichess(400, 'blitz')).toBe(1020);
     expect(toLichess(3100, 'blitz')).toBe(2815);
+  });
+});
+
+describe('toChesscomRapid', () => {
+  it('undoes toLichess for rapid', () => {
+    for (const rating of [600, 1000, 1478, 1900, 2300]) {
+      expect(Math.abs(toChesscomRapid(toLichess(rating, 'rapid')) - rating)).toBeLessThanOrEqual(1);
+    }
   });
 });

@@ -69,6 +69,8 @@ export type RepertoireDue = Record<RepertoireColor, DrillCounts>;
 export const drillQuerySchema = z.object({
   mode: z.enum(DRILL_MODES).default('review'),
   rating: z.coerce.number().int().min(0).max(4000).optional(),
+  /** The lines of this camp programme instead of the repertoire's. */
+  program: z.string().max(60).optional(),
 });
 
 export const drillAnswerSchema = z.object({
@@ -76,6 +78,7 @@ export const drillAnswerSchema = z.object({
   uci: z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/),
   result: z.enum(['clean', 'hinted', 'missed']),
   timeMs: z.number().int().min(0).max(3_600_000),
+  program: z.string().max(60).optional(),
 });
 
 export interface DrillAnswerResponse {

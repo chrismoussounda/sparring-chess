@@ -1,5 +1,5 @@
 import type { Coach } from '@sparring/coach';
-import type { PlayerRepo, PositionIndex, RepertoireRepo } from '@sparring/db';
+import type { CampProgramRepo, PlayerRepo, PositionIndex, RepertoireRepo } from '@sparring/db';
 import {
   FROM_GAMES,
   cardStatus,
@@ -27,6 +27,7 @@ import {
   drillQuerySchema,
   drillSession,
   lineMoves,
+  parseProgramId,
   positionAfter,
   positionKey,
   replyShares,
@@ -49,6 +50,7 @@ import {
   type RepertoireImportResponse,
   type RepertoireMove,
   type RepertoireView,
+  type CardMove,
   type SrsCard,
 } from '@sparring/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
@@ -67,6 +69,7 @@ export interface RepertoireDeps {
   players: PlayerRepo;
   explorer: LichessExplorer | null;
   positions: Pick<PositionIndex, 'openings' | 'openingGames'>;
+  programs?: Pick<CampProgramRepo, 'get' | 'review'> | null;
   drillLookupMs?: number;
   /** Explains the lines after a fix; null when no engine runs. */
   coach?: { service: Coach; engine: LineEngine } | null;
@@ -161,6 +164,15 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
   }
 
   const drilled = (playerId: string, color: RepertoireColor) => drillMoves(repo, playerId, color);
+
+  async function programLines(
+    who: { playerId: string; color: RepertoireColor },
+    id: string,
+  ): Promise<CardMove[] | null> {
+    if (parseProgramId(id)?.color !== who.color) return null;
+    const lines = (await deps.programs?.get(who.playerId, id))?.lines;
+    return lines?.map((move) => ({ ...move, card: move.card as SrsCard | null })) ?? null;
+  }
 
   /** Positions whose fix the drill asks after the own move it improves. */
   const heldFixes = async (playerId: string, color: RepertoireColor) =>
@@ -257,6 +269,9 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     const query = drillQuerySchema.safeParse(request.query);
     if (!query.success) return reply.code(400).send({ error: 'invalid query' });
     const { mode, rating } = query.data;
+    const { program } = query.data;
+    const lines = program ? await programLines(who, program) : null;
+    if (program && !lines) return reply.code(404).send({ error: 'unknown programme' });
     if (mode === 'fixes') {
       return fixSession(
         who.color,
@@ -265,7 +280,7 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
         new Date(),
       );
     }
-    const moves = await drilled(who.playerId, who.color);
+    const moves = lines ?? (await drilled(who.playerId, who.color));
     const stats = new Map<string, ExplorerPosition>();
     const { explorer } = deps;
     if (explorer) {
@@ -292,8 +307,11 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
     if (!who) return;
     const body = drillAnswerSchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid answer' });
-    const { position, uci, result, timeMs } = body.data;
-    const own = (await drilled(who.playerId, who.color)).find(
+    const { position, uci, result, timeMs, program } = body.data;
+    const moves = program
+      ? await programLines(who, program)
+      : await drilled(who.playerId, who.color);
+    const own = moves?.find(
       (m) => m.own && m.position === position && (m.uci === uci || m.fix?.uci === uci),
     );
     if (!own) return reply.code(404).send({ error: 'unknown move' });
@@ -307,7 +325,8 @@ export const repertoireRoutes: FastifyPluginAsync<RepertoireDeps> = async (app, 
       hints: result === 'hinted' ? 1 : 0,
       timeMs,
     };
-    if (isFix) await repo.reviewFix(who.playerId, who.color, review);
+    if (program) await deps.programs!.review(who.playerId, program, review);
+    else if (isFix) await repo.reviewFix(who.playerId, who.color, review);
     else await repo.review(who.playerId, who.color, review);
     const answer: DrillAnswerResponse = { card };
     return answer;

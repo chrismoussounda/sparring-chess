@@ -180,7 +180,7 @@ export function goalRepo(db: Db): GoalRepo {
           and(
             eq(puzzleAttempts.playerId, playerId),
             eq(puzzleAttempts.success, true),
-            notInArray(puzzleAttempts.source, ['opening', 'endgame']),
+            notInArray(puzzleAttempts.source, ['opening', 'endgame', 'camp']),
             gte(puzzleAttempts.at, since),
           ),
         );

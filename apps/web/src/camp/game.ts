@@ -4,6 +4,7 @@ import {
   openingById,
   replay,
   START_FEN,
+  type CampHelp,
   type CampPrinciple,
   type CampTurn,
   type CampVerdict,
@@ -19,6 +20,13 @@ export interface CampStep {
 /** A branch the player picked is already the last move sent; only the opponent's own reply is new. */
 export const movesAfter = (turn: CampTurn, sent: readonly string[]) =>
   turn.reply && sent.at(-1) !== turn.reply.uci ? [...sent, turn.reply.uci] : [...sent];
+
+/** What a programme's game lets the player see of a turn; the other replies would break the game. */
+export function helpedTurn(turn: CampTurn, help: CampHelp): CampTurn {
+  const brief = help === 'full' ? turn.brief : { ...turn.brief, lines: [] };
+  const quiet = help === 'none' ? { judged: null, reply: null } : {};
+  return { ...turn, branches: [], brief, ...quiet };
+}
 
 /**
  * Back to the position before the player's last move, so a weak move can be tried again.
@@ -47,6 +55,8 @@ export interface CampSummary {
 
 /** A judged move as a saved camp keeps it. */
 export type CampJudged = SavedCamp['judged'][number];
+
+export type CampPlace = Pick<SavedCamp, 'moves' | 'judged'>;
 
 /** The player's judged moves on the board, in the order played. */
 export const judgedOf = (steps: readonly CampStep[]): CampJudged[] =>

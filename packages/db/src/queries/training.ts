@@ -217,7 +217,7 @@ export function trainingRepo(db: Db): TrainingRepo {
                 Number,
               ),
             puzzles:
-              sql<number>`count(*) filter (where ${puzzleAttempts.source} not in ('opening', 'endgame'))`.mapWith(
+              sql<number>`count(*) filter (where ${puzzleAttempts.source} not in ('opening', 'endgame', 'camp'))`.mapWith(
                 Number,
               ),
           })

@@ -20,6 +20,7 @@ import { NeedsPlayer } from '../components/EmptyState.js';
 import { BoardSkeleton } from '../components/BoardSkeleton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { button, card, heading, primaryButton } from '../components/ui.js';
+import { ProgramNext } from '../camp/ProgramNext.js';
 import { relativeTime } from '../puzzles/time.js';
 import { stepTarget } from '../training/step.js';
 import { reloadPlan, usePlan } from '../training/usePlan.js';
@@ -49,7 +50,7 @@ const WORSE: Record<DrillResult, number> = { clean: 0, hinted: 1, missed: 2 };
 export function DrillPage() {
   const { t } = useTranslation();
   const device = useDevice();
-  const { color, mode } = useSearch({ from: '/openings/drill' });
+  const { color, mode, program } = useSearch({ from: '/openings/drill' });
   if (!device) {
     return (
       <main className="flex grow flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
@@ -59,7 +60,13 @@ export function DrillPage() {
     );
   }
   return (
-    <DrillLoader key={`${color}|${mode}`} color={color} mode={mode} username={device.username} />
+    <DrillLoader
+      key={`${color}|${mode}|${program}`}
+      color={color}
+      mode={mode}
+      program={program}
+      username={device.username}
+    />
   );
 }
 
@@ -90,7 +97,12 @@ function FixEndLines({
   );
 }
 
-function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username: string }) {
+function DrillLoader(props: {
+  color: RepertoireColor;
+  mode: DrillMode;
+  program?: string;
+  username: string;
+}) {
   const { t } = useTranslation();
   const [rating, , ratingReady] = usePlayerRating(props.username);
   const [round, setRound] = useState(0);
@@ -101,13 +113,13 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
   useEffect(() => {
     if (!ratingReady) return;
     let live = true;
-    fetchDrill(props.color, props.mode, rating)
+    fetchDrill(props.color, props.mode, rating, props.program)
       .then((session) => live && setLoaded({ round, session }))
       .catch(() => live && setLoaded({ round, session: null }));
     return () => {
       live = false;
     };
-  }, [props.color, props.mode, rating, ratingReady, round]);
+  }, [props.color, props.mode, props.program, rating, ratingReady, round]);
 
   const title = `${t(`repertoire.colors.${props.color}`)} · ${t(`drill.modes.${props.mode}`)}`;
   const header = <PageHeader title={title} />;
@@ -124,7 +136,7 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
         {header}
         <section className={`${card} md:max-w-lg`}>
           <p className="text-sm text-danger">{t('drill.failed')}</p>
-          <BackLink color={props.color} />
+          <BackLink color={props.color} program={props.program} />
         </section>
       </main>
     );
@@ -133,6 +145,7 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
     <Drill
       key={round}
       color={props.color}
+      program={props.program}
       username={props.username}
       session={loaded.session}
       header={header}
@@ -142,8 +155,15 @@ function DrillLoader(props: { color: RepertoireColor; mode: DrillMode; username:
   );
 }
 
-function BackLink({ color }: { color: RepertoireColor }) {
+function BackLink({ color, program }: { color: RepertoireColor; program?: string }) {
   const { t } = useTranslation();
+  if (program) {
+    return (
+      <Link to="/camp" search={{}} className={`${button} text-center`}>
+        {t('drill.program.back')}
+      </Link>
+    );
+  }
   return (
     <Link to="/openings" search={{ color }} className={`${button} text-center`}>
       {t('drill.back')}
@@ -153,6 +173,7 @@ function BackLink({ color }: { color: RepertoireColor }) {
 
 interface DrillProps {
   color: RepertoireColor;
+  program?: string;
   username: string;
   session: DrillSession;
   header: React.ReactNode;
@@ -160,7 +181,7 @@ interface DrillProps {
   onAgain: () => void;
 }
 
-function Drill({ color, username, session, header, title, onAgain }: DrillProps) {
+function Drill({ color, program, username, session, header, title, onAgain }: DrillProps) {
   const { t } = useTranslation();
   const san = useSan();
   const { mode } = session;
@@ -179,6 +200,10 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
   const [marks, setMarks] = useState<ReadonlyMap<string, DrillResult>>(new Map());
   const askedAt = useRef(0);
   const starter = useStarterDrill(color);
+  const leave = () =>
+    void (program
+      ? navigate({ to: '/camp', search: {} })
+      : navigate({ to: '/openings', search: { color } }));
 
   const line = session.lines[lineIndex];
   const step = line ? stepAt(line, ply, mode, done) : 'end';
@@ -235,6 +260,7 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
       uci: expected.uci,
       result,
       timeMs: Math.min(Date.now() - askedAt.current, 3_600_000),
+      program,
     })
       .then(() => setSaved((n) => n + 1))
       .catch(() => setSaveFailed(true));
@@ -277,8 +303,8 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
       <main className="flex flex-col gap-4 px-4 py-4 md:px-8 md:py-6">
         {header}
         <section className={`${card} md:max-w-lg`}>
-          <p className="text-sm">{t(`drill.empty.${mode}`)}</p>
-          <BackLink color={color} />
+          <p className="text-sm">{t(program ? 'drill.program.empty' : `drill.empty.${mode}`)}</p>
+          <BackLink color={color} program={program} />
         </section>
       </main>
     );
@@ -302,8 +328,8 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
         bar={
           <BarButton
             icon={BAR_ICONS.back}
-            label={t('drill.bar.back')}
-            onClick={() => void navigate({ to: '/openings', search: { color } })}
+            label={t(program ? 'drill.program.bar' : 'drill.bar.back')}
+            onClick={leave}
           />
         }
         board={
@@ -328,7 +354,11 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
             {t('drill.saveFailed')}
           </p>
         )}
-        <DrillNext color={color} mode={mode} saved={saved} onAgain={onAgain} />
+        {program ? (
+          <ProgramNext id={program} mode={mode} saved={saved} onAgain={onAgain} />
+        ) : (
+          <DrillNext color={color} mode={mode} saved={saved} onAgain={onAgain} />
+        )}
         <SessionLines
           lines={session.lines}
           mode={mode}
@@ -355,14 +385,18 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
     if (mode === 'learn' || phase === 'hint') {
       return expected?.habit && fix
         ? t('drill.fixLearn', fix)
-        : t('drill.learn', { move: san(expected!.san) });
+        : t(program ? 'drill.program.learn' : 'drill.learn', { move: san(expected!.san) });
     }
-    if (phase === 'wrong') return t('drill.wrong', { move: san(expected!.san) });
+    if (phase === 'wrong') {
+      return t(program ? 'drill.program.wrong' : 'drill.wrong', { move: san(expected!.san) });
+    }
     if (phase === 'retry') {
       return t(missed === 'habit' ? 'drill.habitPlayed' : 'drill.retry', fix ?? {});
     }
     if (expected?.followUp) return t('drill.askBetter', fix ?? {});
-    return expected?.habit ? t('drill.askFix', fix ?? {}) : t('drill.ask');
+    return expected?.habit
+      ? t('drill.askFix', fix ?? {})
+      : t(program ? 'drill.program.ask' : 'drill.ask');
   })();
 
   return (
@@ -374,8 +408,8 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
         <>
           <BarButton
             icon={BAR_ICONS.back}
-            label={t('drill.bar.back')}
-            onClick={() => void navigate({ to: '/openings', search: { color } })}
+            label={t(program ? 'drill.program.bar' : 'drill.bar.back')}
+            onClick={leave}
           />
           <BarButton
             icon={BAR_ICONS.hint}
@@ -505,7 +539,7 @@ function Drill({ color, username, session, header, title, onAgain }: DrillProps)
         marks={marks}
       />
       <div className="hidden flex-col md:flex">
-        <BackLink color={color} />
+        <BackLink color={color} program={program} />
       </div>
     </BoardLayout>
   );

@@ -49,3 +49,5 @@ export function toLichess(rating: number, timeClass: TimeClass | null): number {
   const [from, to] = timeClass === 'blitz' ? [0, 3] : timeClass === 'bullet' ? [1, 4] : [2, 5];
   return Math.round(lookup(rating, from, to));
 }
+
+export const toChesscomRapid = (rating: number) => Math.round(lookup(rating, 5, 2));

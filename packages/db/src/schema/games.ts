@@ -262,7 +262,9 @@ export const puzzleAttempts = pgTable(
     playerId: uuid()
       .notNull()
       .references(() => players.id, { onDelete: 'cascade' }),
-    source: text({ enum: ['mistake', 'lichess', 'opening', 'chance', 'endgame'] }).notNull(),
+    source: text({
+      enum: ['mistake', 'lichess', 'opening', 'chance', 'endgame', 'camp'],
+    }).notNull(),
     puzzleId: text().notNull(),
     success: boolean().notNull(),
     timeMs: integer().notNull(),

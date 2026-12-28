@@ -1,7 +1,8 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
-import { positionKey } from './chess/game.js';
 import { ideaAt, OPENING_IDEAS, OPENING_TRAPS, trapMoves } from './ideas.js';
+import { positionKey, replay } from './chess/game.js';
+import { OPENINGS } from './play/openings.js';
 import { pgnMoves } from './repertoire.js';
 import { STARTER_REPERTOIRES } from './starters.js';
 
@@ -12,14 +13,20 @@ const playLine = (line: string) => {
 };
 
 describe('OPENING_IDEAS', () => {
-  it.each(OPENING_IDEAS)('$id is a position of a starter repertoire', ({ id, line }) => {
-    const position = positionKey(playLine(line).fen());
-    const inStarters = STARTER_REPERTOIRES.some((starter) =>
-      pgnMoves(starter.color, starter.pgn).some((move) => move.position === position),
-    );
-    expect(inStarters).toBe(true);
-    expect(ideaAt(position)?.id).toBe(id);
-  });
+  it.each(OPENING_IDEAS)(
+    '$id is a position of a starter repertoire or an opening',
+    ({ id, line }) => {
+      const position = positionKey(playLine(line).fen());
+      const inStarters = STARTER_REPERTOIRES.some((starter) =>
+        pgnMoves(starter.color, starter.pgn).some((move) => move.position === position),
+      );
+      const inOpenings = OPENINGS.some(
+        ({ moves }) => replay(new Chess().fen(), moves).chess.fen() === playLine(line).fen(),
+      );
+      expect(inStarters || inOpenings).toBe(true);
+      expect(ideaAt(position)?.id).toBe(id);
+    },
+  );
 
   it('has unique ids and positions', () => {
     expect(new Set(OPENING_IDEAS.map((idea) => idea.id)).size).toBe(OPENING_IDEAS.length);

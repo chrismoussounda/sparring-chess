@@ -11,6 +11,7 @@ import { sessionsPlugin, type SessionsOptions } from './auth/sessions.js';
 import { coachProxyRoutes, type CoachProxyDeps } from './coach/proxy.js';
 import { coachRoutes } from './coach/routes.js';
 import { endgamesRoutes, type EndgamesDeps } from './endgames/routes.js';
+import { campProgramRoutes, type CampProgramDeps } from './camp/programs.js';
 import { campRoutes, type CampRoutesDeps } from './camp/routes.js';
 import { explorerRoutes, type ExplorerDeps } from './explorer/routes.js';
 import { onlineRoutes, type OnlineDeps } from './online/connection.js';
@@ -53,6 +54,7 @@ export interface AppDeps {
   games?: GamesDeps | null;
   explorer?: ExplorerDeps | null;
   camp?: CampRoutesDeps | null;
+  campPrograms?: CampProgramDeps | null;
   lichessConnection?: LichessConnectionDeps | null;
   /** On the desktop app only. */
   online?: OnlineDeps | null;
@@ -185,6 +187,7 @@ async function registerApi(app: FastifyInstance, deps: AppDeps, prefix: string) 
   }
   if (deps.explorer) await app.register(explorerRoutes, deps.explorer);
   if (deps.camp) await app.register(campRoutes, deps.camp);
+  if (deps.campPrograms) await app.register(campProgramRoutes, deps.campPrograms);
   if (deps.lichessConnection) {
     await app.register(lichessConnectionRoutes, deps.lichessConnection);
   }

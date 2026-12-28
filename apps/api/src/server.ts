@@ -23,6 +23,7 @@ import {
   visionRepo,
   guideRepo,
   reviewRepo,
+  campProgramRepo,
   campRepo,
   savedCampRepo,
   adaptiveRepo,
@@ -273,6 +274,33 @@ const app = await buildApp(
       cards: campRepo(db),
       saved: savedCampRepo(db),
     },
+    campPrograms: pool && {
+      players,
+      programs: campProgramRepo(db),
+      repertoire: repertoireRepo(db),
+      positions: positionIndex(db),
+      rating: async (playerId) => lichessRating(await games.playerRating(playerId, null)),
+      live: poolLines(pool, config.COACH_ANALYSIS_DEPTH),
+      sources: (rating) => ({
+        engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH, 'batch'),
+        // Without a connected account the lookups fail: Maia or the player's games then do.
+        players:
+          lichessExplorer && (!lichessConnection || lichessConnection.token() !== null)
+            ? (fen) => lichessExplorer.position({ db: 'lichess', fen, rating }, { priority: 'low' })
+            : null,
+        masters:
+          lichessExplorer &&
+          ((fen) => lichessExplorer.position({ db: 'masters', fen }, { priority: 'low' })),
+        human:
+          maia &&
+          (async (line) => {
+            const [policy] = await maia.policy([
+              { moves: [...line], eloSelf: rating, eloOppo: rating },
+            ]);
+            return policy?.moves ?? {};
+          }),
+      }),
+    },
     coach: pool && {
       service: coach,
       engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH),
@@ -331,6 +359,7 @@ const app = await buildApp(
       players,
       explorer: lichessExplorer,
       positions: positionIndex(db),
+      programs: campProgramRepo(db),
       coach: pool && {
         service: coach,
         engine: cachedLines(

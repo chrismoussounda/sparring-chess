@@ -10,6 +10,7 @@ import {
   movesAfter,
   retry,
   type CampStep,
+  helpedTurn,
 } from './game.js';
 
 const turn = (reply: string | null): CampTurn => ({
@@ -99,5 +100,28 @@ describe('camp game', () => {
       ],
       broken: [{ principle: 'early-queen', count: 1 }],
     });
+  });
+});
+
+describe('helpedTurn', () => {
+  const judged = {
+    ...{ uci: 'e2e4', san: 'e4', verdict: 'logical' as const, principles: [] },
+    ...{ drop: 0, best: null, text: 'e4 claims the centre.' },
+  };
+  const full: CampTurn = {
+    ...turn('e7e5'),
+    judged,
+    branches: [{ uci: 'c7c5', san: 'c5', share: 0.4 }],
+    brief: { structure: null, lines: ['Develop.'] },
+  };
+
+  it('fades from advice and verdicts to nothing, and never offers another reply', () => {
+    expect(helpedTurn(full, 'full')).toEqual({ ...full, branches: [] });
+    expect(helpedTurn(full, 'verdict')).toMatchObject({
+      judged,
+      reply: full.reply,
+      brief: { lines: [] },
+    });
+    expect(helpedTurn(full, 'none')).toMatchObject({ judged: null, reply: null, over: false });
   });
 });

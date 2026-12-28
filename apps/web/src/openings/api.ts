@@ -89,12 +89,25 @@ export function fetchExplorer(
 
 export const fetchDue = async () => (await apiFetch<RepertoireDue>('/repertoire/due'))!;
 
-export const fetchDrill = async (color: RepertoireColor, mode: DrillMode, rating: number) =>
-  (await apiFetch<DrillSession>(`/repertoire/${color}/drill?mode=${mode}&rating=${rating}`))!;
+export const fetchDrill = async (
+  color: RepertoireColor,
+  mode: DrillMode,
+  rating: number,
+  program?: string,
+) =>
+  (await apiFetch<DrillSession>(
+    `/repertoire/${color}/drill?mode=${mode}&rating=${rating}${program ? `&program=${program}` : ''}`,
+  ))!;
 
 export const answerDrill = async (
   color: RepertoireColor,
-  answer: { position: string; uci: string; result: DrillResult; timeMs: number },
+  answer: {
+    position: string;
+    uci: string;
+    result: DrillResult;
+    timeMs: number;
+    program?: string;
+  },
 ) =>
   (await apiFetch<DrillAnswerResponse>(`/repertoire/${color}/drill`, {
     method: 'POST',

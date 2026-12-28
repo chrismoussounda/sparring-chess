@@ -156,30 +156,41 @@ export async function campTurn(deps: CampDeps, request: CampTurnRequest): Promis
 
   result.over = chess.isGameOver();
   if (!result.over && chess.turn() === player) {
-    const fen = chess.fen();
-    const board = Board.fromFen(fen);
-    const side = positionalFacts(fen, moves).sides[player];
-    const structure = structureOf(fen);
-    result.brief = {
-      structure: structure && { id: structure.id, mine: structure.owner === player },
-      lines: briefLines(lang, {
-        structure: structure && { id: structure.id, mine: structure.owner === player },
-        undeveloped: side.undeveloped.map((square) => ({
-          piece: board.pieceAt(parseSquare(square))!.type as PieceLetter,
-          square,
-        })),
-        kingInCentre: !side.castled && side.canCastle,
-        breaks: side.breaks,
-        hanging: positionFacts(fen)
-          .hanging.filter((p) => p.color === player)
-          .map((p) => ({ piece: p.piece, square: p.square })),
-      }),
-    };
+    result.brief = briefOf(lang, chess.fen(), moves, request.color);
   }
   return result;
 }
 
-function describeReply(
+/** What the position asks of the player to move, reached by `moves` from the start. */
+export function briefOf(
+  lang: CampTurnRequest['language'],
+  fen: string,
+  moves: readonly string[],
+  color: CampTurnRequest['color'],
+): CampTurn['brief'] {
+  const player = color === 'white' ? 'w' : 'b';
+  const board = Board.fromFen(fen);
+  const side = positionalFacts(fen, [...moves]).sides[player];
+  const found = structureOf(fen);
+  const structure = found && { id: found.id, mine: found.owner === player };
+  return {
+    structure,
+    lines: briefLines(lang, {
+      structure,
+      undeveloped: side.undeveloped.map((square) => ({
+        piece: board.pieceAt(parseSquare(square))!.type as PieceLetter,
+        square,
+      })),
+      kingInCentre: !side.castled && side.canCastle,
+      breaks: side.breaks,
+      hanging: positionFacts(fen)
+        .hanging.filter((p) => p.color === player)
+        .map((p) => ({ piece: p.piece, square: p.square })),
+    }),
+  };
+}
+
+export function describeReply(
   lang: CampTurnRequest['language'],
   fen: string,
   uci: string,

@@ -23,7 +23,13 @@ import { isWeaknessKind } from './players/weakness.js';
 import { isPlayerTab, type PlayerTab } from './players/tabs.js';
 import type { BoardSearch } from './game/boardLink.js';
 import type { TrapSide } from './openings/trap.js';
-import { CAMP_RATINGS, isCardId, type CampSearch } from './camp/search.js';
+import {
+  CAMP_RATINGS,
+  PROGRAM_STAGES,
+  isCardId,
+  isProgramShaped,
+  type CampSearch,
+} from './camp/search.js';
 import { StopVoice } from './voice/StopVoice.js';
 import { LazyMicButton } from './voice/LazyMicButton.js';
 
@@ -38,6 +44,11 @@ const rootRoute = createRootRoute({
     </div>
   ),
 });
+
+function programStage({ program, stage }: Record<string, unknown>) {
+  const known = PROGRAM_STAGES.find((s) => s === stage);
+  return known && isProgramShaped(program) ? { program, stage: known } : {};
+}
 
 function mailTokenSearch(search: Record<string, unknown>): { token?: string } {
   return typeof search.token === 'string' ? { token: search.token } : {};
@@ -108,9 +119,10 @@ const routeTree = rootRoute.addChildren([
     component: lazyRouteComponent(() => import('./routes/DrillPage.js'), 'DrillPage'),
     validateSearch: (
       search: Record<string, unknown>,
-    ): { color: RepertoireColor; mode: DrillMode } => ({
+    ): { color: RepertoireColor; mode: DrillMode; program?: string } => ({
       color: search.color === 'black' ? 'black' : 'white',
       mode: search.mode === 'learn' || search.mode === 'fixes' ? search.mode : 'review',
+      ...(isProgramShaped(search.program) ? { program: search.program } : {}),
     }),
   }),
   createRoute({
@@ -124,6 +136,7 @@ const routeTree = rootRoute.addChildren([
         ? { opening: search.opening }
         : {}),
       ...(isCardId(search.review) ? { review: search.review } : {}),
+      ...programStage(search),
       ...((CAMP_RATINGS as readonly unknown[]).includes(search.elo)
         ? { elo: search.elo as number }
         : {}),

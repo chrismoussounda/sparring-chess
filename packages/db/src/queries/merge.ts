@@ -11,7 +11,15 @@ interface Clash {
   where?: (alias: 'f' | 'i') => string;
 }
 
+/** A trained card beats an untrained one made later, whose creation date says nothing of training. */
+const trainedFirst = (trainedAt: string, createdAt: string) =>
+  `(${trainedAt} is not null, coalesce(${trainedAt}, ${createdAt}))`;
+
 const reviewed = (a: string) =>
+  trainedFirst(`(${a}.card->>'lastReview')::timestamptz`, `${a}.created_at`);
+
+/** Between two different choices, the last one made or trained is what the player wants now. */
+const lastTouched = (a: string) =>
   `coalesce((${a}.card->>'lastReview')::timestamptz, ${a}.created_at)`;
 
 // Typed over the export's tables so a new table without a rule does not compile.
@@ -40,6 +48,13 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   endgame_lessons: [{ keys: ['lesson_id'], newer: reviewed }],
   camp_cards: [{ keys: ['color', 'fen'], newer: reviewed }],
   camps: [{ keys: ['plan'], newer: (a) => `${a}.updated_at` }],
+  camp_programs: [
+    {
+      keys: ['program'],
+      newer: (a) => `(${a}.lines is not null, ${a}.reached, ${a}.understood, ${a}.updated_at)`,
+    },
+  ],
+  camp_moves: [{ keys: ['program', 'position', 'uci'], newer: reviewed }],
   lesson_positions: [{ keys: ['lesson_id', 'idx'], newer: reviewed }],
   // `into`'s row, already holding both players' scores (mergePlayers), is the one kept.
   lesson_progress: [{ keys: ['lesson_id'], newer: () => 'false' }],
@@ -49,10 +64,17 @@ export const MERGE_RULES: Record<PlayerTableName, Clash[]> = {
   // The first time either player earned it.
   badges: [{ keys: ['key'], newer: (a) => `-extract(epoch from ${a}.earned_at)` }],
   repertoire_moves: [
-    { keys: ['color', 'position'], newer: reviewed, where: (a) => `${a}.own` },
     { keys: ['color', 'position', 'uci'], newer: reviewed },
+    { keys: ['color', 'position'], newer: lastTouched, where: (a) => `${a}.own` },
   ],
-  opening_fixes: [{ keys: ['color', 'position'], newer: reviewed }],
+  opening_fixes: [
+    {
+      keys: ['color', 'position', 'habit_uci', 'fix_uci'],
+      newer: reviewed,
+      where: (a) => `${a}.dismissed_at is null`,
+    },
+    { keys: ['color', 'position'], newer: lastTouched },
+  ],
   repertoire_removed: [{ keys: ['color', 'position', 'uci'], newer: (a) => `${a}.created_at` }],
   goals: [
     { keys: ['kind'], newer: (a) => `${a}.created_at`, where: (a) => `${a}.achieved_at is null` },
@@ -77,7 +99,12 @@ function clashing(table: string, clash: Clash, from: string, into: string): SQL 
 /** Moves what the player did on each `fg` to its `ig`, then deletes `fg`; `dup` lists the pairs. */
 export async function mergeDuplicateGames(tx: Pick<Db, 'execute'>, dup: SQL): Promise<void> {
   const mistakeScore = (m: string, c: string) =>
-    sql.raw(`coalesce((${c}.card->>'lastReview')::timestamptz, ${m}.reviewed_at, ${m}.created_at)`);
+    sql.raw(
+      trainedFirst(
+        `coalesce((${c}.card->>'lastReview')::timestamptz, ${m}.reviewed_at)`,
+        `${m}.created_at`,
+      ),
+    );
   await tx.execute(sql`
     with dup as (${dup}),
     pairs as (

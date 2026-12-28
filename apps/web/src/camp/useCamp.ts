@@ -17,6 +17,7 @@ import {
   judgedSoFar,
   movesAfter,
   retry,
+  type CampPlace,
   type CampStep,
 } from './game.js';
 import { SAVED_CAMPS_KEY } from './useSavedCamps.js';
@@ -36,17 +37,19 @@ export interface CampReview {
 
 /**
  * `saved` is the camp of these settings as the player left it: the camp starts from its line.
- * A review is a single position, not a camp, and is never saved.
+ * A review is a single position, not a camp, and is never saved. Nor is a programme's game, which
+ * begins at `start` and keeps its own place.
  */
 export function useCamp(
   setup: CampSetup,
   review: CampReview | null = null,
   saved: SavedCampView | null = null,
+  start: CampPlace | null = null,
 ) {
   const { i18n } = useTranslation();
   const language = pickLanguage([i18n.language]);
   const [steps, setSteps] = useState<CampStep[]>([]);
-  const [resumed, setResumed] = useState(saved);
+  const [resumed, setResumed] = useState<CampPlace | null>(saved ?? start);
   const campId = useRef(saved?.id ?? null);
   /** The line last sent to be saved, so a turn that changes nothing is not sent again. */
   const stored = useRef(saved?.moves.join(' ') ?? null);
@@ -123,7 +126,7 @@ export function useCamp(
   });
   const { mutate: drop } = useMutation({ mutationFn: campApi.drop, onSettled: refreshSaved });
   useEffect(() => {
-    if (review || !current) return;
+    if (review || start || !current) return;
     // A camp taken back to before its first move is not kept. Forgetting the stored line lets the
     // same first move save it again.
     if (judged.length === 0) {
@@ -136,9 +139,10 @@ export function useCamp(
     if (line === stored.current) return;
     stored.current = line;
     store({ color, opening, elo, personality, moves: current.moves, judged });
-  }, [review, current, judged, color, opening, elo, personality, store, drop]);
+  }, [review, start, current, judged, color, opening, elo, personality, store, drop]);
   return {
     current,
+    judged,
     summary,
     /** The moves on the board, the one being judged included. */
     moves: sent ?? current?.moves ?? [],
