@@ -73,13 +73,13 @@ jobs:
             echo '{"bundle":{"createUpdaterArtifacts":true}}' > "$RUNNER_TEMP/updater.json"
             args+=(--config "$RUNNER_TEMP/updater.json")
           fi
-          # Compressing the deb and the rpm takes five minutes each: only a release needs them.
-          if [ "$RUNNER_OS" = Linux ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            args+=(--bundles appimage)
+          # Compressing the packages takes longer than the build: a pull request only makes the AppImage.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            if [ "$RUNNER_OS" = Linux ]; then args+=(--bundles appimage); else args+=(--no-bundle); fi
           fi
           pnpm --filter @sparring/desktop tauri build "${args[@]}"
       # The updater bundle has no version or arch in its name, so both Macs would upload the same file.
-      - if: runner.os == 'macOS'
+      - if: runner.os == 'macOS' && github.event_name != 'pull_request'
         working-directory: apps/desktop/src-tauri/target/release/bundle/macos
         run: |
           if [ -e Sparring.app.tar.gz ]; then
@@ -89,14 +89,15 @@ jobs:
             done
           fi
       # Tauri writes zlib images; LZMA ones open on macOS 10.15 and later, below our minimum.
-      - if: runner.os == 'macOS'
+      - if: runner.os == 'macOS' && github.event_name != 'pull_request'
         working-directory: apps/desktop/src-tauri/target/release/bundle/dmg
         run: |
           for dmg in *.dmg; do
             hdiutil convert "$dmg" -format ULMO -o "lzma-$dmg"
             mv "lzma-$dmg" "$dmg"
           done
-      - uses: actions/upload-artifact@v4
+      - if: runner.os == 'Linux' || github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
         with:
           name: sparring-${{ matrix.name }}
           path: |
