@@ -20,6 +20,9 @@ export const players = pgTable(
     handle: text().notNull(),
     chesscomUsername: text(),
     lichessUsername: text(),
+    /** When the player last linked or unlinked the site: a sync then knows an unlink from an old copy. */
+    chesscomLinkedAt: timestamp({ withTimezone: true }),
+    lichessLinkedAt: timestamp({ withTimezone: true }),
     origin: text({ enum: ['chesscom', 'sparring'] })
       .notNull()
       .default('chesscom'),

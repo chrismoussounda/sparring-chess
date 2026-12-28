@@ -3,9 +3,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { button, card, dangerButton, field, heading, primaryButton } from '../components/ui.js';
-import { forgetPlan } from '../training/usePlan.js';
 import { canSetPassword, coachKeyError, errorKey, linkedProviders } from './account.js';
-import { deleteAccount, removeCoachKey, resendVerification, saveCoachKey, signOut } from './api.js';
+import { removeCoachKey, resendVerification, saveCoachKey } from './api.js';
+import { AppConnections } from './AppConnections.js';
 import { AccountPlayers } from './AccountPlayers.js';
 import { ClaimDevicePlayer } from './ClaimDevicePlayer.js';
 import { ClaimChesscom } from './ClaimChesscom.js';
@@ -13,20 +13,14 @@ import { EmailChange } from './EmailChange.js';
 import { LichessOffer } from './LichessOffer.js';
 import { PasswordChange } from './PasswordChange.js';
 import { ProviderLinks } from './ProviderLinks.js';
-import { ACCOUNT_KEY, useAccount } from './useAccount.js';
+import { ACCOUNT_KEY } from './useAccount.js';
 import { useConfirm } from './useConfirm.js';
+import { useLeaveAccount } from './useLeaveAccount.js';
 
 export function AccountDetails({ account }: { account: AccountView }) {
   const { t } = useTranslation();
   const { confirm, dialog } = useConfirm();
-  const { signedOut } = useAccount();
-  const leave = useMutation({
-    mutationFn: (remove: boolean) => (remove ? deleteAccount() : signOut()),
-    onSuccess: (_, remove) => {
-      forgetPlan();
-      signedOut(remove);
-    },
-  });
+  const leave = useLeaveAccount();
 
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6">
@@ -66,6 +60,7 @@ export function AccountDetails({ account }: { account: AccountView }) {
           <LichessOffer lichess={account.lichess} />
           <ClaimChesscom owned={account.players} />
         </section>
+        <AppConnections />
 
         {leave.error && (
           <p className="text-sm text-danger" role="alert">

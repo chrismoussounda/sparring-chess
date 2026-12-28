@@ -2404,6 +2404,64 @@
     "claimDevice": {
       "body": "{{name}} n’existe que sur cet appareil. Ajoute ce joueur à ton compte pour garder ses parties et ses leçons partout où tu te connectes.",
       "button": "Ajouter {{name}} à mon compte"
+    },
+    "apps": {
+      "title": "Ordinateurs connectés",
+      "help": "L’application Sparring de ces ordinateurs se synchronise avec ton compte et utilise son coach.",
+      "lastUsed": "Dernière utilisation le {{date}}",
+      "disconnect": "Déconnecter",
+      "disconnectLabel": "Déconnecter {{name}}",
+      "confirm": "Déconnecter {{name}} ?",
+      "confirmBody": "L’application de cet ordinateur ne se synchronisera plus avec ton compte. Rien n’est supprimé, ni là-bas ni ici."
+    },
+    "connectApp": {
+      "title": "Connecter l’application Sparring",
+      "computer": "Ordinateur",
+      "account": "Compte Sparring",
+      "what": "L’application va synchroniser tes parties et ton entraînement avec ce compte, et utiliser son coach. Elle ne peut changer ni ton e-mail ni ton mot de passe.",
+      "onlyYou": "Ne connecte que si tu viens de le demander dans l’application Sparring de cet ordinateur.",
+      "connect": "Connecter",
+      "connecting": "Connexion…",
+      "cancel": "Annuler",
+      "otherAccount": "Utiliser un autre compte",
+      "signInFirst": "Connecte-toi pour relier l’application Sparring de {{name}}.",
+      "badLink": "Ce lien est incomplet. Recommence depuis l’application Sparring, sur sa page Compte."
+    },
+    "online": {
+      "title": "Compte en ligne",
+      "why": "Connecte ton compte de {{site}} pour retrouver les mêmes parties et le même entraînement ici et sur le site, et pour utiliser son coach. Sinon, tout reste sur cet ordinateur.",
+      "connect": "Connecter mon compte en ligne",
+      "waiting": "Termine dans ton navigateur, puis reviens ici.",
+      "open": "Ouvrir la page si rien ne s’est ouvert",
+      "connectedAs": "Connecté à {{name}} sur {{site}}.",
+      "connected": "Connecté à ton compte sur {{site}}.",
+      "disconnect": "Déconnecter",
+      "confirm": "Déconnecter cet ordinateur ?",
+      "confirmBody": "Tes parties et ton entraînement restent ici et sur le site, mais ne se suivent plus.",
+      "syncNow": "Synchroniser maintenant",
+      "syncing_one": "Synchronisation… {{count}} élément",
+      "syncing_other": "Synchronisation… {{count}} éléments",
+      "syncedAt": "Dernière synchronisation : {{date}}",
+      "offline": "Le site est injoignable. La synchronisation reprendra d’elle-même une fois la connexion revenue.",
+      "version": "L’application et le site n’ont pas la même version. La synchronisation reprendra quand les deux seront à jour.",
+      "failed": "La dernière synchronisation ne s’est pas terminée. Réessaie.",
+      "first": {
+        "loading": "On regarde tes profils…",
+        "failed": "Le site ne répond pas.",
+        "retry": "Réessayer",
+        "intro": "Voici ce que fera la première synchronisation. Rien ne change tant que tu ne la lances pas.",
+        "nothing": "Il n’y a encore rien à réunir. À partir de maintenant, tout ce que tu fais ici est aussi gardé en ligne.",
+        "both": "Le même joueur des deux côtés : ils n’en feront plus qu’un",
+        "up": "De cet ordinateur, ajoutés à ton compte en ligne",
+        "down": "De ton compte en ligne, ajoutés à cet ordinateur",
+        "pair": "{{here}} ici et {{online}} en ligne",
+        "games_one": "{{count}} partie",
+        "games_other": "{{count}} parties",
+        "copy": "L’application garde d’abord une copie des données de cet ordinateur pendant 30 jours.",
+        "accept": "Lancer la première synchronisation",
+        "running_one": "Première synchronisation en cours… {{count}} élément",
+        "running_other": "Première synchronisation en cours… {{count}} éléments"
+      }
     }
   },
   "privacy": {
@@ -2411,7 +2469,7 @@
     "intro": "Sparring est un projet personnel open source, en ligne comme démo. Il ne garde que ce qu’il faut pour t’entraîner, ne vend rien et n’affiche aucune publicité.",
     "stored": {
       "title": "Ce que Sparring garde",
-      "body": "Le pseudo chess.com ou Lichess que tu saisis, les parties publiques importées, leur analyse, et tes exercices, révisions, objectifs et plan d’entraînement. Avec un compte : ton e-mail, une empreinte de ton mot de passe (jamais le mot de passe lui-même), le compte Google ou Lichess que tu associes, et ta propre clé d’IA si tu en ajoutes une (chiffrée), avec l’adresse et le modèle du fournisseur."
+      "body": "Le pseudo chess.com ou Lichess que tu saisis, les parties publiques importées, leur analyse, et tes exercices, révisions, objectifs et plan d’entraînement. Avec un compte : ton e-mail, une empreinte de ton mot de passe (jamais le mot de passe lui-même), le compte Google ou Lichess que tu associes, et ta propre clé d’IA si tu en ajoutes une (chiffrée), avec l’adresse et le modèle du fournisseur. Pour chaque ordinateur que tu connectes : son nom et la date de sa dernière synchronisation ; les profils et l’entraînement de son application sont alors gardés ici aussi."
     },
     "browser": {
       "title": "Dans ton navigateur",

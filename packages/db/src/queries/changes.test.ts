@@ -229,6 +229,48 @@ describe.skipIf(!testDatabaseUrl)('changesRepo', () => {
       expect(tombstone!.changedAt.getTime()).toBeLessThanOrEqual(Date.now());
     }));
 
+  it('takes many new rows at once, each with its own time and its own answer', () =>
+    withRollback(async (db) => {
+      const ann = await account(db, 'sync-many-a@example.com');
+      const bob = await account(db, 'sync-many-b@example.com');
+      const mine = await player(db, 'sync-many-a', ann);
+      const theirs = await player(db, 'sync-many-b', bob);
+      const badge = (playerId: string, key: string, changedAt: string, earned = later()) => ({
+        table: 'badges',
+        key: { player_id: playerId, key },
+        row: { player_id: playerId, key, earned_at: earned },
+        changedAt,
+      });
+      const [early, late] = [later(-60_000), later(-30_000)];
+      const repo = changesRepo(db);
+      const first = await repo.push(ann, 'laptop', [
+        badge(mine, 'a', early),
+        badge(theirs, 'b', early),
+        badge(mine, 'c', late),
+      ]);
+      expect(first.applied).toBe(2);
+      expect(first.rejected).toMatchObject([{ key: { key: 'b' }, reason: 'forbidden' }]);
+
+      const second = await repo.push(ann, 'laptop', [
+        badge(mine, 'a', later(-90_000)),
+        badge(mine, 'd', late),
+        badge(mine, 'e', late, 'not a date'),
+      ]);
+      expect(second.applied).toBe(1);
+      expect(second.rejected).toMatchObject([
+        { key: { key: 'a' }, reason: 'stale' },
+        { key: { key: 'e' }, reason: 'invalid' },
+      ]);
+
+      const log = await db
+        .select()
+        .from(syncChanges)
+        .where(sql`${syncChanges.tableName} = 'badges' and ${syncChanges.playerId} = ${mine}`)
+        .orderBy(sql`${syncChanges.rowKey}->>'key'`);
+      expect(log.map((entry) => entry.changedAt.toISOString())).toEqual([early, late, late]);
+      expect(new Set(log.map((entry) => entry.originDevice))).toEqual(new Set(['laptop']));
+    }));
+
   it("refuses another account's rows and rows without their parent", () =>
     withRollback(async (db) => {
       const ann = await account(db, 'sync-own-a@example.com');
@@ -309,33 +351,43 @@ describe.skipIf(!testDatabaseUrl)('changesRepo', () => {
       expect((await rowOf(db, 'players', 'id', unclaimed)).account_id).toBeNull();
     }));
 
-  it('leaves the chess.com, Lichess and verified columns of a player to the server', () =>
+  it('takes the newest link of a device to a name nobody has, and never verifies it', () =>
     withRollback(async (db) => {
       const ann = await account(db, 'sync-verified@example.com');
       const id = crypto.randomUUID();
-      const result = await changesRepo(db).push(ann, 'laptop', [
-        {
-          table: 'players',
-          key: { id },
-          row: {
-            id,
-            handle: 'sync-verified',
-            display_name: 'V',
-            origin: 'chesscom',
-            chesscom_username: 'someone',
-            lichess_username: 'someone',
-            verified_at: '2026-12-16T00:00:00.000Z',
+      const other = await player(db, 'sync-verified-2', null);
+      await db.update(players).set({ chesscomUsername: 'taken' }).where(eq(players.id, other));
+      const send = async (chesscom: string, lichess: string, linkedAt: string | null) => {
+        const { applied } = await changesRepo(db).push(ann, 'laptop', [
+          {
+            table: 'players',
+            key: { id },
+            row: {
+              id,
+              handle: 'sync-verified',
+              display_name: 'V',
+              origin: 'chesscom',
+              chesscom_username: chesscom,
+              lichess_username: lichess,
+              chesscom_linked_at: linkedAt,
+              lichess_linked_at: linkedAt,
+              verified_at: '2026-12-16T00:00:00.000Z',
+            },
+            changedAt: later(),
           },
-          changedAt: later(-1000),
-        },
-      ]);
-      expect(result.applied).toBe(1);
-      expect(await rowOf(db, 'players', 'id', id)).toMatchObject({
+        ]);
+        expect(applied).toBe(1);
+        return rowOf(db, 'players', 'id', id);
+      };
+      expect(await send('taken', 'mine', null)).toMatchObject({
         account_id: ann,
         chesscom_username: null,
-        lichess_username: null,
+        lichess_username: 'mine',
         verified_at: null,
       });
+      const linked = { chesscom_username: 'free', lichess_username: 'other', verified_at: null };
+      expect(await send('free', 'other', later())).toMatchObject(linked);
+      expect(await send('old', 'mine', null)).toMatchObject(linked);
     }));
 
   it('brings rows forward to the devices of their new owner after a claim or a merge', () =>

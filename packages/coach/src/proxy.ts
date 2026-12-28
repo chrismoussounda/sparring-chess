@@ -14,6 +14,9 @@ export class CoachProxyError extends Error {
   constructor(
     message: string,
     readonly status?: number,
+    /** The server's own word for it, e.g. `player-limit`. */
+    readonly reason?: string,
+    readonly retryAfterMs?: number,
   ) {
     super(message);
   }
@@ -41,7 +44,14 @@ export function proxyModel({
         body: JSON.stringify(body),
       });
       if (!response.ok || !response.body) {
-        throw new CoachProxyError(`coach proxy answered ${response.status}`, response.status);
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        const seconds = Number(response.headers.get('retry-after'));
+        throw new CoachProxyError(
+          `coach proxy answered ${response.status}`,
+          response.status,
+          body?.error,
+          seconds > 0 ? seconds * 1000 : undefined,
+        );
       }
       let reply: CoachReply | null = null;
       const read = (line: string) => {

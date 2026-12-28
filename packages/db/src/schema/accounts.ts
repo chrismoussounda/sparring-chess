@@ -48,4 +48,40 @@ export const emailTokens = pgTable(
   (t) => [index('email_tokens_account_id_idx').on(t.accountId)],
 );
 
+/** Handed to the desktop app through the browser, then exchanged once for an app connection. */
+export const appCodes = pgTable(
+  'app_codes',
+  {
+    codeHash: text().primaryKey(),
+    accountId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** PKCE S256: only the app that asked knows the verifier. */
+    challenge: text().notNull(),
+    name: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index('app_codes_account_id_idx').on(t.accountId)],
+);
+
+/** A desktop app that syncs with the account and uses its coach. */
+export const appConnections = pgTable(
+  'app_connections',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    accountId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** SHA-256 of the token; the token itself is only known to the app. */
+    tokenHash: text().notNull(),
+    name: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('app_connections_token_hash_key').on(t.tokenHash),
+    index('app_connections_account_id_idx').on(t.accountId),
+  ],
+);
+
 export type Account = typeof accounts.$inferSelect;

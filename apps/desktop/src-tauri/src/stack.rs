@@ -89,6 +89,18 @@ fn batch_engines(threads: usize) -> usize {
     (threads / 2).clamp(1, 8)
 }
 
+/// The website whose accounts the app connects to, set when the app is built. Without it the app
+/// stays on this computer only.
+fn site_url() -> Option<String> {
+    let built = option_env!("SPARRING_SITE_URL").map(String::from);
+    let site = if cfg!(debug_assertions) {
+        std::env::var("SPARRING_SITE_URL").ok().or(built)
+    } else {
+        built
+    };
+    site.filter(|url| !url.is_empty())
+}
+
 fn start_maia(supervisor: &Supervisor, layout: &Layout, name: &str, port: u16) -> Result<String> {
     let mut env = vec![("MAIA3_PORT".into(), port.to_string())];
     if let Some(model) = &layout.maia_model {
@@ -212,25 +224,37 @@ impl Stack {
                 .map(|(k, v)| (k.to_string(), v))
                 .collect::<Vec<_>>()
         };
-        supervisor.start(node_spec(
-            layout,
-            "api",
-            &layout.api,
-            env(vec![
-                ("API_HOST", "127.0.0.1".into()),
-                ("API_PORT", api_port.to_string()),
-                ("WEB_ORIGIN", origin.clone()),
-                ("WEB_DIR", layout.web_dir.display().to_string()),
-                ("SESSION_SECRET", session_secret),
-                ("TRUST_PROXY", "false".into()),
-                ("MAIA3_URL", maia_live),
+        let mut entry = format!("{origin}/");
+        let mut online = Vec::new();
+        if let Some(site) = site_url() {
+            let window_key = random_hex(32);
+            entry = format!("{origin}/api/online/enter?key={window_key}");
+            online = vec![
+                ("ONLINE_URL", site),
                 (
-                    "LICHESS_TOKEN_FILE",
-                    data_dir.join("lichess.token").display().to_string(),
+                    "ONLINE_TOKEN_FILE",
+                    data_dir.join("online.token").display().to_string(),
                 ),
-                ("LICHESS_TOKEN_KEY", lichess_key),
-            ]),
-        ))?;
+                ("ONLINE_TOKEN_KEY", secrets.get_or_create("online")?),
+                ("WINDOW_KEY", window_key),
+            ];
+        }
+        let mut api_env = vec![
+            ("API_HOST", "127.0.0.1".into()),
+            ("API_PORT", api_port.to_string()),
+            ("WEB_ORIGIN", origin.clone()),
+            ("WEB_DIR", layout.web_dir.display().to_string()),
+            ("SESSION_SECRET", session_secret),
+            ("TRUST_PROXY", "false".into()),
+            ("MAIA3_URL", maia_live),
+            (
+                "LICHESS_TOKEN_FILE",
+                data_dir.join("lichess.token").display().to_string(),
+            ),
+            ("LICHESS_TOKEN_KEY", lichess_key),
+        ];
+        api_env.extend(online);
+        supervisor.start(node_spec(layout, "api", &layout.api, env(api_env)))?;
         wait_http(
             supervisor,
             "the API",
@@ -250,7 +274,7 @@ impl Stack {
             ]),
         ))?;
 
-        Ok(format!("{origin}/"))
+        Ok(entry)
     }
 
     /// Worker, API, then the database, which gets the time to write its data out.

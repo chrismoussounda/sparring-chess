@@ -2400,6 +2400,64 @@
     "claimDevice": {
       "body": "{{name}} lives on this device only. Add it to your account to keep the games and lessons everywhere you sign in.",
       "button": "Add {{name}} to my account"
+    },
+    "apps": {
+      "title": "Connected computers",
+      "help": "The Sparring app on these computers syncs with your account and uses its coach.",
+      "lastUsed": "Last used on {{date}}",
+      "disconnect": "Disconnect",
+      "disconnectLabel": "Disconnect {{name}}",
+      "confirm": "Disconnect {{name}}?",
+      "confirmBody": "Its app stops syncing with your account. Nothing is deleted, on that computer or here."
+    },
+    "connectApp": {
+      "title": "Connect the Sparring app",
+      "computer": "Computer",
+      "account": "Sparring account",
+      "what": "The app will sync your games and your training with this account, and use its coach. It cannot change your email or your password.",
+      "onlyYou": "Connect only if you have just asked for it in the Sparring app on this computer.",
+      "connect": "Connect",
+      "connecting": "Connecting…",
+      "cancel": "Cancel",
+      "otherAccount": "Use another account",
+      "signInFirst": "Sign in to connect the Sparring app on {{name}}.",
+      "badLink": "This link is incomplete. Start again from the Sparring app, on its account page."
+    },
+    "online": {
+      "title": "Online account",
+      "why": "Connect your account on {{site}} to find the same games and training here and on the website, and to use its coach. Without it, everything stays on this computer.",
+      "connect": "Connect my online account",
+      "waiting": "Finish in your browser, then come back here.",
+      "open": "Open the page if nothing opened",
+      "connectedAs": "Connected to {{name}} on {{site}}.",
+      "connected": "Connected to your account on {{site}}.",
+      "disconnect": "Disconnect",
+      "confirm": "Disconnect this computer?",
+      "confirmBody": "Your games and training stay here and on the website, but no longer follow each other.",
+      "syncNow": "Sync now",
+      "syncing_one": "Syncing… {{count}} item",
+      "syncing_other": "Syncing… {{count}} items",
+      "syncedAt": "Last sync: {{date}}",
+      "offline": "The website cannot be reached. The sync goes on by itself once you are back online.",
+      "version": "The app and the website are not on the same version. The sync goes on once both are up to date.",
+      "failed": "The last sync did not finish. Try again.",
+      "first": {
+        "loading": "Looking at your players…",
+        "failed": "The website is not answering.",
+        "retry": "Try again",
+        "intro": "Here is what the first sync does. Nothing changes until you start it.",
+        "nothing": "There is nothing to bring together yet. From now on, everything you do here is also kept online.",
+        "both": "The same player on both sides: they become one",
+        "up": "From this computer, added to your online account",
+        "down": "From your online account, added to this computer",
+        "pair": "{{here}} here and {{online}} online",
+        "games_one": "{{count}} game",
+        "games_other": "{{count}} games",
+        "copy": "The app first keeps a copy of this computer’s data for 30 days.",
+        "accept": "Start the first sync",
+        "running_one": "First sync in progress… {{count}} item",
+        "running_other": "First sync in progress… {{count}} items"
+      }
     }
   },
   "privacy": {
@@ -2407,7 +2465,7 @@
     "intro": "Sparring is a personal open-source project, run as a demo. It keeps only what it needs to train you, sells nothing and shows no ads.",
     "stored": {
       "title": "What Sparring keeps",
-      "body": "The chess.com or Lichess username you type, the public games imported from it, their analysis, and your puzzles, drills, goals and training plan. With an account: your email, a hash of your password (never the password itself), the Google or Lichess account you link, and your own AI key if you add one (stored encrypted), with its provider address and model."
+      "body": "The chess.com or Lichess username you type, the public games imported from it, their analysis, and your puzzles, drills, goals and training plan. With an account: your email, a hash of your password (never the password itself), the Google or Lichess account you link, and your own AI key if you add one (stored encrypted), with its provider address and model. For each computer you connect: its name and when it last synced; the players and training of its app are then kept here too."
     },
     "browser": {
       "title": "In your browser",

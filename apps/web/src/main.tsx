@@ -7,6 +7,7 @@ import { startI18n } from './i18n/index.js';
 import { forgetOnSwitch } from './players/forgetOnSwitch.js';
 import { queryClient } from './queryClient.js';
 import { router } from './router.js';
+import { isDesktopApp } from './whatsNew/desktopUpdate.js';
 import '@fontsource-variable/inter';
 import './styles.css';
 
@@ -21,6 +22,10 @@ void import('./play/outbox.js').then(({ startOutbox }) =>
 void import('./learn/outbox.js').then(({ startLearnOutbox }) =>
   startLearnOutbox(() => void queryClient.invalidateQueries()),
 );
+
+if (isDesktopApp()) {
+  void import('./account/onlineConnection.js').then(({ followSyncs }) => followSyncs(queryClient));
+}
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');

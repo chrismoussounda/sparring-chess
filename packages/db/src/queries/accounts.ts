@@ -1,6 +1,12 @@
 import { and, eq, gt, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
-import { accounts, emailTokens, type Account } from '../schema/accounts.js';
+import {
+  accounts,
+  appCodes,
+  appConnections,
+  emailTokens,
+  type Account,
+} from '../schema/accounts.js';
 import { deviceTokens, players, verificationCodes } from '../schema/players.js';
 import { playerColumns, type PlayerRow } from './players.js';
 
@@ -27,6 +33,8 @@ export const NO_COACH_KEY = {
 export interface AccountRepo {
   /** Null when the email already has an account. */
   createWithPassword(email: string, passwordHash: string): Promise<Account | null>;
+  /** On the desktop app: a row for the online account, so that its players can point at it. */
+  ensure(accountId: string): Promise<void>;
   byEmail(email: string): Promise<Account | null>;
   byId(accountId: string): Promise<Account | null>;
   setPassword(accountId: string, passwordHash: string): Promise<void>;
@@ -124,11 +132,14 @@ export function accountRepo(db: Db): AccountRepo {
   const one = async (where: ReturnType<typeof eq>) =>
     (await db.select().from(accounts).where(where))[0] ?? null;
 
-  // A new password means the old one may have leaked: a change asked with it must not go through.
-  const dropEmailChange = (accountId: string) =>
-    db
+  // A new password means the old one may have leaked: what was asked or connected with it goes.
+  const dropGrants = async (accountId: string) => {
+    await db
       .delete(emailTokens)
       .where(and(eq(emailTokens.accountId, accountId), eq(emailTokens.kind, 'email')));
+    await db.delete(appCodes).where(eq(appCodes.accountId, accountId));
+    await db.delete(appConnections).where(eq(appConnections.accountId, accountId));
+  };
 
   return {
     async createWithPassword(email, passwordHash) {
@@ -139,11 +150,14 @@ export function accountRepo(db: Db): AccountRepo {
         .returning();
       return row ?? null;
     },
+    async ensure(accountId) {
+      await db.insert(accounts).values({ id: accountId }).onConflictDoNothing();
+    },
     byEmail: (email) => one(eq(accounts.email, email.toLowerCase())),
     byId: (accountId) => one(eq(accounts.id, accountId)),
     async setPassword(accountId, passwordHash) {
       await db.update(accounts).set({ passwordHash }).where(eq(accounts.id, accountId));
-      await dropEmailChange(accountId);
+      await dropGrants(accountId);
     },
     async replacePassword(accountId, current, passwordHash) {
       const replaced = await db
@@ -157,7 +171,7 @@ export function accountRepo(db: Db): AccountRepo {
         )
         .returning({ id: accounts.id });
       if (!replaced.length) return false;
-      await dropEmailChange(accountId);
+      await dropGrants(accountId);
       return true;
     },
     async markEmailVerified(accountId) {

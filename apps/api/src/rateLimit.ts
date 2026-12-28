@@ -38,6 +38,7 @@ export const RULES: Rule[] = [
     limit: { max: 10, timeWindow: 10 * MINUTE },
   },
   { method: 'POST', url: '/account/reset', limit: { max: 10, timeWindow: 10 * MINUTE } },
+  { method: 'POST', url: '/account/apps/token', limit: { max: 10, timeWindow: 10 * MINUTE } },
   {
     method: 'PUT',
     url: '/account/password',

@@ -123,16 +123,26 @@ export function playerRepo(db: Db): PlayerRepo {
       return created ?? null;
     },
     async setLichess(playerId, username) {
-      await db.update(players).set({ lichessUsername: username }).where(eq(players.id, playerId));
+      await db
+        .update(players)
+        .set({ lichessUsername: username, lichessLinkedAt: sql`now()` })
+        .where(eq(players.id, playerId));
     },
     async setChesscom(playerId, username) {
-      await db.update(players).set({ chesscomUsername: username }).where(eq(players.id, playerId));
+      await db
+        .update(players)
+        .set({ chesscomUsername: username, chesscomLinkedAt: sql`now()` })
+        .where(eq(players.id, playerId));
     },
     unlink: (playerId, source) =>
       db.transaction(async (tx) => {
         await tx
           .update(players)
-          .set(source === 'chesscom' ? { chesscomUsername: null } : { lichessUsername: null })
+          .set({
+            ...(source === 'chesscom'
+              ? { chesscomUsername: null, chesscomLinkedAt: sql`now()` }
+              : { lichessUsername: null, lichessLinkedAt: sql`now()` }),
+          })
           .where(eq(players.id, playerId));
         await tx
           .delete(imports)

@@ -16,6 +16,7 @@ import {
   Outlet,
 } from '@tanstack/react-router';
 import { parseAccountSearch, type AccountSearch } from './account/account.js';
+import { parseConnectSearch, type ConnectSearch } from './account/connectApp.js';
 import { AppShell } from './components/AppShell.js';
 import { HomePage } from './routes/HomePage.js';
 import { isWeaknessKind } from './players/weakness.js';
@@ -260,6 +261,12 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/privacy',
     component: lazyRouteComponent(() => import('./routes/PrivacyPage.js'), 'PrivacyPage'),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/connect-app',
+    component: lazyRouteComponent(() => import('./routes/ConnectAppPage.js'), 'ConnectAppPage'),
+    validateSearch: (search: Record<string, unknown>): ConnectSearch => parseConnectSearch(search),
   }),
   createRoute({
     getParentRoute: () => rootRoute,

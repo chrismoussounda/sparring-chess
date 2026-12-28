@@ -5,6 +5,7 @@ import { chesscomClaimRoutes, type ChesscomClaimDeps } from './auth/chesscom.js'
 import { coachKeyRoutes, type CoachKeyDeps } from './auth/coach-key-routes.js';
 import type { OwnCoach } from './auth/coachKey.js';
 import { oauthRoutes, type OAuthDeps } from './auth/oauth-routes.js';
+import { appConnectionRoutes, appTokenHook, type AppConnectionDeps } from './auth/app-routes.js';
 import { accountRoutes, type AccountDeps } from './auth/routes.js';
 import { sessionsPlugin, type SessionsOptions } from './auth/sessions.js';
 import { coachProxyRoutes, type CoachProxyDeps } from './coach/proxy.js';
@@ -12,6 +13,7 @@ import { coachRoutes } from './coach/routes.js';
 import { endgamesRoutes, type EndgamesDeps } from './endgames/routes.js';
 import { campRoutes, type CampRoutesDeps } from './camp/routes.js';
 import { explorerRoutes, type ExplorerDeps } from './explorer/routes.js';
+import { onlineRoutes, type OnlineDeps } from './online/connection.js';
 import { lichessConnectionRoutes, type LichessConnectionDeps } from './lichess/connection.js';
 import { gamesRoutes, type GamesDeps } from './games/routes.js';
 import type { PlayEngine } from './play/engine.js';
@@ -52,6 +54,8 @@ export interface AppDeps {
   explorer?: ExplorerDeps | null;
   camp?: CampRoutesDeps | null;
   lichessConnection?: LichessConnectionDeps | null;
+  /** On the desktop app only. */
+  online?: OnlineDeps | null;
   repertoire?: RepertoireDeps | null;
   chances?: PlayRoutesOptions['chances'];
   revenge?: PlayRoutesOptions['revenge'];
@@ -86,6 +90,7 @@ export interface AppDeps {
     chesscom: ChesscomClaimDeps;
     oauth: OAuthDeps;
     coachKey: CoachKeyDeps;
+    apps: AppConnectionDeps;
   } | null;
   ownCoach?: OwnCoach | null;
   rateLimits?: boolean;
@@ -135,8 +140,14 @@ async function registerApi(app: FastifyInstance, deps: AppDeps, prefix: string) 
     await app.register(chesscomClaimRoutes, deps.auth.chesscom);
     await app.register(oauthRoutes, deps.auth.oauth);
     await app.register(coachKeyRoutes, deps.auth.coachKey);
-    if (deps.sync) await app.register(syncRoutes, deps.sync);
-    if (deps.coachProxy) await app.register(coachProxyRoutes, deps.coachProxy);
+    await app.register(appConnectionRoutes, deps.auth.apps);
+    if (deps.online) await app.register(onlineRoutes, deps.online);
+    const { apps } = deps.auth;
+    await app.register(async (scope) => {
+      scope.addHook('onRequest', appTokenHook(apps));
+      if (deps.sync) await scope.register(syncRoutes, deps.sync);
+      if (deps.coachProxy) await scope.register(coachProxyRoutes, deps.coachProxy);
+    });
     if (deps.voice) await app.register(voiceRoutes, deps.voice);
   } else {
     app.decorateRequest('account', null);

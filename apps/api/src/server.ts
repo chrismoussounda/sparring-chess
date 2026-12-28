@@ -1,3 +1,4 @@
+import { hostname } from 'node:os';
 import {
   checkOpenAICompatibleKey,
   Coach,
@@ -7,7 +8,11 @@ import {
 } from '@sparring/coach';
 import {
   accountRepo,
+  appConnectionRepo,
   createDb,
+  onlineSyncRepo,
+  syncPlayers,
+  SYNC_SCHEMA,
   endgameRepo,
   endgameScanStore,
   gameRepo,
@@ -41,6 +46,7 @@ import { EnginePool, Maia3Client, syzygyOptions } from '@sparring/engine';
 import { chesscomPlayer, lichessUser } from '@sparring/import';
 import { jobs, startQueues } from '@sparring/queue';
 import { APP_VERSION, type PlayerProfile } from '@sparring/shared';
+import { loggedRequest } from './loggedRequest.js';
 import { buildApp } from './app.js';
 import { ownCoach, ownCoachModel } from './auth/coachKey.js';
 import { logMailer, smtpMailer } from './auth/mailer.js';
@@ -54,6 +60,9 @@ import { fallbackStore } from './coach/store.js';
 import { startEndgameScans } from './endgames/queue.js';
 import { LichessExplorer } from './explorer/lichess.js';
 import { fileConnection } from './lichess/connection.js';
+import { onlineCoach } from './online/coach.js';
+import { onlineAccountFile } from './online/connection.js';
+import { onlineSync, startOnlineSync } from './online/sync.js';
 import { poolEngine, poolLines, type ExplorerLookup } from './play/engine.js';
 import { lichessRating } from './players/rating.js';
 import { PitfallFinder, type PitfallDeps } from './revenge/pitfalls.js';
@@ -82,6 +91,7 @@ const skills = skillRepo(db);
 const endgames = endgameRepo(db);
 const scouts = scoutStore(db);
 const accounts = accountRepo(db);
+const changes = changesRepo(db);
 const enqueueSkills = async (playerId: string) => void (await queue.skills(playerId));
 const enqueueAnalysis = async (playerId: string) => void (await queue.analysis(playerId));
 
@@ -106,14 +116,49 @@ const coachModel = createCoachModel({
   apiKey: config.COACH_API_KEY,
   baseURL: config.COACH_BASE_URL,
 });
+const { ONLINE_URL, ONLINE_TOKEN_FILE, ONLINE_TOKEN_KEY, WINDOW_KEY } = config;
+const online =
+  ONLINE_URL && ONLINE_TOKEN_FILE && ONLINE_TOKEN_KEY && WINDOW_KEY
+    ? {
+        connection: onlineAccountFile(ONLINE_TOKEN_FILE, ONLINE_TOKEN_KEY),
+        siteUrl: new URL(ONLINE_URL).origin,
+        windowKey: WINDOW_KEY,
+      }
+    : null;
+const websiteSync =
+  online &&
+  onlineSync({
+    ...online,
+    repo: onlineSyncRepo(db),
+    changes,
+    schema: SYNC_SCHEMA,
+    fetch,
+    log: { warn: (details, message) => app.log.warn(details, message) },
+  });
+
+const coachModels = { fast: config.COACH_MODEL_FAST, deep: config.COACH_MODEL_DEEP };
+const websiteCoach =
+  !coachModel && online
+    ? onlineCoach({
+        token: () => online.connection.current()?.token ?? null,
+        siteUrl: online.siteUrl,
+        models: coachModels,
+        fetch,
+      })
+    : null;
 const coach = new Coach({
-  model: coachModel,
-  budget: new CoachBudget(cacheStore, {
-    messagesPerPlayer: config.COACH_MESSAGES_PER_PLAYER,
-    tokensPerDay: config.COACH_DAILY_TOKEN_CAP,
-  }),
+  // Read at each use: the player may connect or disconnect the account meanwhile.
+  get model() {
+    return websiteCoach ? websiteCoach.model : coachModel;
+  },
+  budget:
+    websiteCoach?.budget ??
+    new CoachBudget(cacheStore, {
+      messagesPerPlayer: config.COACH_MESSAGES_PER_PLAYER,
+      tokensPerDay: config.COACH_DAILY_TOKEN_CAP,
+    }),
   cache: cacheStore,
-  models: { fast: config.COACH_MODEL_FAST, deep: config.COACH_MODEL_DEEP },
+  models: coachModels,
 });
 
 const ownKeys = config.BYOK_ENCRYPTION_KEY
@@ -133,7 +178,7 @@ const coachProxy = {
     messagesPerPlayer: config.COACH_PROXY_CALLS_PER_ACCOUNT,
     tokensPerDay: config.COACH_DAILY_TOKEN_CAP,
   }),
-  models: { fast: config.COACH_MODEL_FAST, deep: config.COACH_MODEL_DEEP },
+  models: coachModels,
   own: ownKeys && ownCoachModel(ownKeys),
 };
 
@@ -236,7 +281,10 @@ const app = await buildApp(
     players: {
       repo: players,
       jobs: {
-        sync: async (playerId, older) => void (await queue.sync(playerId, older)),
+        sync: async (playerId, older) => {
+          await websiteSync?.heard();
+          await queue.sync(playerId, older);
+        },
         analyse: enqueueAnalysis,
         skills: enqueueSkills,
       },
@@ -261,6 +309,16 @@ const app = await buildApp(
       },
     },
     explorer: { lichess: lichessExplorer, positions: positionIndex(db), players },
+    online: online &&
+      websiteSync && {
+        ...online,
+        sync: websiteSync,
+        accounts,
+        port: config.API_PORT,
+        computer: hostname().slice(0, 64) || 'Sparring',
+        webOrigin: config.WEB_ORIGIN,
+        fetch,
+      },
     lichessConnection: lichessConnection && {
       connection: lichessConnection,
       players,
@@ -314,7 +372,11 @@ const app = await buildApp(
     badges: skills,
     estimate: skills,
     exports: { repo: exportRepo(db), players },
-    sync: { changes: changesRepo(db) },
+    sync: {
+      changes,
+      players: (accountId) => syncPlayers(db, accountId),
+      schema: SYNC_SCHEMA,
+    },
     coachProxy,
     voice,
     tablebase: { tablebase },
@@ -336,6 +398,7 @@ const app = await buildApp(
         store: pgSessionStore(sessionRepo(db), SESSION_TTL_MS),
         epochs: pgSessionEpochs(sessionRepo(db)),
         accounts,
+        windowAccounts: () => websiteSync?.accounts() ?? [],
       },
       account: {
         accounts,
@@ -369,6 +432,7 @@ const app = await buildApp(
         apiUrl: config.API_PUBLIC_URL,
         webOrigin: config.WEB_ORIGIN,
       },
+      apps: { apps: appConnectionRepo(db), accounts },
       coachKey: {
         accounts,
         secret: config.BYOK_ENCRYPTION_KEY ?? null,
@@ -391,6 +455,7 @@ const app = await buildApp(
     trustProxy: config.TRUST_PROXY,
     logger: {
       level: config.LOG_LEVEL,
+      serializers: { req: loggedRequest },
       ...(config.NODE_ENV === 'development' && { transport: { target: 'pino-pretty' } }),
     },
   },
@@ -406,7 +471,7 @@ const endgameScans = await startEndgameScans({
   log: app.log,
 });
 
-if (!coachModel) {
+if (!coachModel && !websiteCoach) {
   app.log.warn(
     `No key or base URL for COACH_PROVIDER=${config.COACH_PROVIDER}: the coach uses templates and engine facts only`,
   );
@@ -440,6 +505,10 @@ process.once('SIGINT', () => void shutdown('SIGINT'));
 process.once('SIGTERM', () => void shutdown('SIGTERM'));
 
 await app.listen({ host: config.API_HOST, port: config.API_PORT });
+
+if (websiteSync) {
+  startOnlineSync(websiteSync, (err) => app.log.error({ err }, 'the online sync stopped'));
+}
 
 endgameScans
   .backfill()

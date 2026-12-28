@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { buildApp, type AppDeps } from '../app.js';
 import { memoryAdaptive } from '../adaptive/memory.js';
-import { memoryAccountRepo, ownedTokens } from '../auth/memory.js';
+import { memoryAccountRepo, memoryAppConnectionRepo, ownedTokens } from '../auth/memory.js';
 import { SESSION_COOKIE } from '../auth/sessions.js';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
 import type { PitfallAim, PlayerPitfalls } from '../revenge/pitfalls.js';
@@ -305,6 +305,7 @@ describe('WS /ws/play', () => {
         chesscom: { accounts, players, location: async () => undefined },
         oauth: { accounts, providers: [], apiUrl: WEB, webOrigin: WEB },
         coachKey: { accounts, secret: null, check: async () => 'ok' },
+        apps: { apps: memoryAppConnectionRepo(), accounts },
       },
     );
     const signedUp = await app.inject({

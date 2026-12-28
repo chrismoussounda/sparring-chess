@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.5.0",
+    "en": [
+      "In the computer app, connect your online account: your games and training are the same there and on the website.",
+      "Before the first sync, see which players come together, and disconnect whenever you want.",
+      "Once connected, the computer app also has the website’s coach."
+    ],
+    "fr": [
+      "Dans l’application pour ordinateur, connecte ton compte en ligne : tes parties et ton entraînement y sont les mêmes que sur le site.",
+      "Avant la première synchronisation, vois quels profils sont réunis, et déconnecte-toi quand tu veux.",
+      "Une fois connectée, l’application pour ordinateur profite aussi du coach du site."
+    ]
+  },
+  {
     "version": "0.4.0",
     "en": [
       "See what is new in each version, and open the list again from the version number on the home page.",

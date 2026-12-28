@@ -50,3 +50,17 @@ export const coachKeySchema = z.object({
   modelDeep: modelSchema.optional().or(z.literal('').transform(() => undefined)),
 });
 export type CoachKeyInput = z.input<typeof coachKeySchema>;
+
+// base64url of 32 bytes: a PKCE challenge or verifier, a state or a code.
+const secretSchema = z.string().regex(/^[\w-]{43}$/);
+
+/** What the desktop app puts in the link it opens in the browser. */
+export const appConnectSchema = z.object({
+  challenge: secretSchema,
+  state: secretSchema,
+  port: z.coerce.number().int().min(1024).max(65_535),
+  name: z.string().trim().min(1).max(64),
+});
+export type AppConnectRequest = z.infer<typeof appConnectSchema>;
+
+export const appTokenSchema = z.object({ code: secretSchema, verifier: secretSchema });

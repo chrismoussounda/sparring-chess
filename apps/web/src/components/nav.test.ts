@@ -19,6 +19,7 @@ describe('sectionOf', () => {
     ['/games/abc', 'progress'],
     ['/account/verify', 'account'],
     ['/privacy', 'account'],
+    ['/connect-app', 'account'],
     ['/playground', 'home'],
   ])('%s is in %s', (path, section) => {
     expect(sectionOf(path)).toBe(section);
