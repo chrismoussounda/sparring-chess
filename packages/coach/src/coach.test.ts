@@ -101,6 +101,29 @@ describe('prompts', () => {
     expect(prompt).toContain('The player plays White: give advice for White');
   });
 
+  it('gives an endgame its exact result and asks for a plan', () => {
+    const prompt = askPrompt(
+      {
+        fen: '8/8/8/4k3/6K1/7P/8/8 b - - 0 1',
+        question: 'What is the plan to hold the draw here?',
+        ...{ history: [], lines: [], asked: [], hanging: [], threats: [] },
+        endgame: {
+          outcome: 'draw',
+          keep: ['Kf6'],
+          spoil: [{ move: 'Ke4', reply: ['h4'] }],
+          method: 'Head for the corner.',
+        },
+      },
+      options,
+    );
+    expect(prompt).toContain('Pieces: White: king g4, pawn h3; Black: king e5');
+    expect(prompt).toContain('Exact result with best play: a draw\nMoves that hold the draw: Kf6');
+    expect(prompt).toContain('- 1... Ke4 2. h4');
+    expect(prompt).toContain('cannot apply here): Head for the corner.');
+    expect(prompt).toContain('Always give a plan');
+    expect(prompt).not.toContain('Moves and tactics come only');
+  });
+
   it('numbers a move asked in place of an earlier one', () => {
     const prompt = askPrompt(
       {

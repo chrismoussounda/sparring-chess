@@ -4,7 +4,7 @@ export interface CoachRequest {
   model: string;
   system: string;
   prompt: string;
-  effort: 'low' | 'medium';
+  effort: 'low' | 'medium' | 'high';
   /** JSON schema the answer must follow. */
   format?: Record<string, unknown>;
 }

@@ -303,7 +303,10 @@ const app = await buildApp(
     },
     coach: pool && {
       service: coach,
-      engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH),
+      engine: {
+        ...poolLines(pool, config.COACH_ANALYSIS_DEPTH),
+        probe: (fen) => tablebase.probe(fen),
+      },
       human: maia && ((positions) => maia.policy(positions).then((r) => r.map((p) => p.moves))),
     },
     players: {
