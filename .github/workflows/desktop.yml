@@ -73,6 +73,10 @@ jobs:
             echo '{"bundle":{"createUpdaterArtifacts":true}}' > "$RUNNER_TEMP/updater.json"
             args+=(--config "$RUNNER_TEMP/updater.json")
           fi
+          # Compressing the deb and the rpm takes five minutes each: only a release needs them.
+          if [ "$RUNNER_OS" = Linux ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            args+=(--bundles appimage)
+          fi
           pnpm --filter @sparring/desktop tauri build "${args[@]}"
       # The updater bundle has no version or arch in its name, so both Macs would upload the same file.
       - if: runner.os == 'macOS'
