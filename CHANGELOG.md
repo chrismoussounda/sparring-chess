@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.4.0](https://github.com/chrismoussounda/sparring-chess/compare/v0.3.0...v0.4.0) (2026-12-28)
+
+
+### Features
+
+* **api:** connect a desktop app to an account through the browser ([188f4a3](https://github.com/chrismoussounda/sparring-chess/commit/188f4a36c9eef48eaa4317ae0cd146164e6327f2))
+* **api:** connect the desktop app to an online account ([2c9925c](https://github.com/chrismoussounda/sparring-chess/commit/2c9925c48dedc20c9bc43c2689a71b3ece5c408a))
+* connect the desktop app to an online account ([09b1af8](https://github.com/chrismoussounda/sparring-chess/commit/09b1af8db38556f3db1c37b16a19e10ecd2393df))
+* **db:** sync a database with an account in both directions ([71763b0](https://github.com/chrismoussounda/sparring-chess/commit/71763b08f559c6002dfdd19a560f1a58897dadad))
+* **desktop:** build the app with the address of its website ([eed09e8](https://github.com/chrismoussounda/sparring-chess/commit/eed09e88d8cf7e6822fbfd90cdd1447c0827bc9a))
+* **desktop:** let the page offer an update, now or when the app closes ([778341a](https://github.com/chrismoussounda/sparring-chess/commit/778341a78c5e655239ab65b406103d37ded8e2cb))
+* show what is new in each version and let players choose when to update ([48744c9](https://github.com/chrismoussounda/sparring-chess/commit/48744c94717bfb88f6617642456f7acecb406b79))
+* **web:** connect a computer from the browser and list the connected ones ([cb91cd8](https://github.com/chrismoussounda/sparring-chess/commit/cb91cd89311ff991e7a9261c6f2694756bf780a4))
+* **web:** show the online account in the desktop app ([528e317](https://github.com/chrismoussounda/sparring-chess/commit/528e31739fbbe573fedf82269e68cac1c403c318))
+* **web:** show what is new in each version ([6aac6e8](https://github.com/chrismoussounda/sparring-chess/commit/6aac6e8f08dd98fbb37518d899e9980629b2426d))
+* **web:** tell what the online account brings ([7556eef](https://github.com/chrismoussounda/sparring-chess/commit/7556eef7bbe3dc70ab379928b770b7b0bb17e913))
+
+
+### Bug Fixes
+
+* **api:** remove the service worker left in the desktop app ([e2b33c2](https://github.com/chrismoussounda/sparring-chess/commit/e2b33c22eec10e5c761c0033cf3c142de9448638))
+* **desktop:** delete the unprefixed programs early builds left behind ([a240566](https://github.com/chrismoussounda/sparring-chess/commit/a240566841c20575a89ea9d63e060312234e7396))
+* **web:** unfold a menu section instead of opening its first page ([4abb676](https://github.com/chrismoussounda/sparring-chess/commit/4abb676a4a642cd30cbca92d36de74352036e780))
+
 ## [0.3.0](https://github.com/chrismoussounda/sparring-chess/compare/v0.2.0...v0.3.0) (2026-12-27)
 
 
