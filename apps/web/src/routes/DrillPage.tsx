@@ -199,7 +199,7 @@ function Drill({ color, program, username, session, header, title, onAgain }: Dr
   const [results, setResults] = useState<(DrillResult | undefined)[]>([]);
   const [marks, setMarks] = useState<ReadonlyMap<string, DrillResult>>(new Map());
   const askedAt = useRef(0);
-  const starter = useStarterDrill(color);
+  const starter = useStarterDrill(color, !!program);
   const leave = () =>
     void (program
       ? navigate({ to: '/camp', search: {} })

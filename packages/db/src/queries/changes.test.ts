@@ -142,6 +142,25 @@ describe.skipIf(!testDatabaseUrl)('changesRepo', () => {
       expect((await pullAll(db, bob, update.cursor)).changes).toEqual([]);
     }));
 
+  it('finds the entries of deleted rows by key, not by reading the whole log', () =>
+    withRollback(async (db) => {
+      const id = await player(db, 'sync-large', await account(db, 'sync-large@example.com'));
+      await game(db, id, 'g1');
+      await db.execute(sql`
+        insert into sync_changes (table_name, row_key, player_id, changed_at)
+        select 'games', jsonb_build_object('id', gen_random_uuid()), gen_random_uuid(), now()
+        from generate_series(1, 5000)`);
+      await db.execute(sql`analyze sync_changes`);
+      const scans = async () => {
+        const [row] = await db.execute<{ n: number }>(sql`
+          select seq_scan::int as n from pg_stat_xact_user_tables where relname = 'sync_changes'`);
+        return row!.n;
+      };
+      const before = await scans();
+      await db.delete(players).where(eq(players.id, id));
+      expect(await scans()).toBe(before);
+    }));
+
   it('does not log an update that changes nothing', () =>
     withRollback(async (db) => {
       const ann = await account(db, 'sync-same@example.com');
