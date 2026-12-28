@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { campCards, campMoves, campPrograms, camps } from '../schema/camp.js';
 import { puzzleAttempts } from '../schema/games.js';
@@ -201,6 +201,12 @@ export function savedCampRepo(db: Db): SavedCampRepo {
   };
 }
 
+const START_POSITION = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq';
+/** Win percentage from which a position should be won. */
+const WINNING = 80;
+/** Later than this, a game leaves too few moves before the camp's own limit. */
+const MAX_THROWN_PLY = 200;
+
 export interface CampMoveRow {
   position: string;
   uci: string;
@@ -215,9 +221,30 @@ export interface CampProgramRow {
   /** From the most met to the rarest; null until they are chosen. */
   lines: CampMoveRow[] | null;
   understood: boolean;
-  decided: number;
-  played: number;
-  finished: number;
+  /** How many stages the player finished, even if one would be open again today. */
+  reached: number;
+  startedAt: Date;
+  /** What the player tried in it since they started it, oldest first. */
+  attempts: CampAttemptRow[];
+}
+
+export interface CampAttemptRow {
+  stage: 'decide' | 'play' | 'finish';
+  /** Tells one exercise of the stage from another. */
+  key: string;
+  success: boolean;
+}
+
+/** A game the player did not win, at the last of their moves from a winning position. */
+export interface ThrownWinRow {
+  gameId: string;
+  ply: number;
+  color: 'white' | 'black';
+  /** UCI moves from the start to the position. */
+  moves: string[];
+  white: string;
+  black: string;
+  playedAt: Date;
 }
 
 export interface CampProgramRepo {
@@ -226,12 +253,26 @@ export interface CampProgramRepo {
   get(playerId: string, program: string): Promise<CampProgramRow | null>;
   /** Starts the programme, without its lines yet; one already started keeps its progress. */
   start(playerId: string, program: string, rating: number, at: Date): Promise<void>;
-  /** False when the player no longer follows the programme. */
-  saveLines(playerId: string, program: string, lines: CampMoveRow[], at: Date): Promise<boolean>;
+  /** False when that start of the programme is gone or already has its lines, which stay. */
+  saveLines(
+    playerId: string,
+    program: string,
+    lines: CampMoveRow[],
+    when: { startedAt: Date; at: Date },
+  ): Promise<boolean>;
+  /** Remembers how many stages the player has finished; never lowers it. */
+  reach(playerId: string, program: string, stages: number, at: Date): Promise<void>;
   /** Saves an own move's card with the attempt; false when the move is not an own move. */
   review(playerId: string, program: string, review: RepertoireReview): Promise<boolean>;
   /** False when the player does not follow the programme. */
   understood(playerId: string, program: string, at: Date): Promise<boolean>;
+  attempt(
+    playerId: string,
+    program: string,
+    attempt: CampAttemptRow & { timeMs: number; hints: number; at: Date },
+  ): Promise<void>;
+  /** The latest first. */
+  thrownWins(playerId: string, limit: number): Promise<ThrownWinRow[]>;
   remove(playerId: string, program: string): Promise<boolean>;
 }
 
@@ -246,33 +287,48 @@ export function campProgramRepo(db: Db): CampProgramRepo {
       .select({
         program: campPrograms.program,
         rating: campPrograms.rating,
-        built: campPrograms.built,
+        lines: campPrograms.lines,
         understood: campPrograms.understood,
-        decided: campPrograms.decided,
-        played: campPrograms.played,
-        finished: campPrograms.finished,
+        reached: campPrograms.reached,
+        startedAt: campPrograms.createdAt,
       })
       .from(campPrograms)
       .where(program ? one(playerId, program) : eq(campPrograms.playerId, playerId))
       .orderBy(desc(campPrograms.updatedAt));
     if (rows.length === 0) return [];
-    const moves = await db
+    const cards = await db
       .select({
         program: campMoves.program,
         position: campMoves.position,
         uci: campMoves.uci,
-        san: campMoves.san,
-        own: campMoves.own,
         card: campMoves.card,
       })
       .from(campMoves)
-      .where(program ? movesOf(playerId, program) : eq(campMoves.playerId, playerId))
-      .orderBy(asc(campMoves.rank), asc(campMoves.uci));
-    return rows.map(({ built, ...row }) => ({
+      .where(program ? movesOf(playerId, program) : eq(campMoves.playerId, playerId));
+    const cardOf = new Map(
+      cards.map(({ program: of, position, uci, card }) => [`${of}|${position}|${uci}`, card]),
+    );
+    const tried = await db
+      .select({
+        id: puzzleAttempts.puzzleId,
+        success: puzzleAttempts.success,
+        at: puzzleAttempts.at,
+      })
+      .from(puzzleAttempts)
+      .where(and(eq(puzzleAttempts.playerId, playerId), eq(puzzleAttempts.source, 'camp')))
+      .orderBy(asc(puzzleAttempts.at));
+    return rows.map((row) => ({
       ...row,
-      lines: built
-        ? moves.filter((m) => m.program === row.program).map(({ program: _, ...move }) => move)
-        : null,
+      attempts: tried.flatMap(({ id, success, at }) => {
+        const [of, stage, ...key] = id.split('|');
+        if (of !== row.program || at < row.startedAt) return [];
+        return [{ stage: stage as CampAttemptRow['stage'], key: key.join('|'), success }];
+      }),
+      lines:
+        row.lines?.map((move) => ({
+          ...move,
+          card: cardOf.get(`${row.program}|${move.position}|${move.uci}`) ?? null,
+        })) ?? null,
     }));
   }
 
@@ -285,35 +341,61 @@ export function campProgramRepo(db: Db): CampProgramRepo {
         .values({ playerId, program, rating, createdAt: at, updatedAt: at })
         .onConflictDoNothing();
     },
-    saveLines: (playerId, program, lines, at) =>
+    saveLines: (playerId, program, lines, { startedAt, at }) =>
       db.transaction(async (tx) => {
         const rows = await tx
           .update(campPrograms)
-          .set({ built: true, updatedAt: at })
-          .where(one(playerId, program))
-          .returning({ program: campPrograms.program });
-        if (rows.length === 0) return false;
-        await tx.delete(campMoves).where(movesOf(playerId, program));
-        await tx
-          .insert(campMoves)
-          .values(lines.map((move, rank) => ({ ...move, playerId, program, rank, createdAt: at })));
-        return true;
-      }),
-    review: (playerId, program, review) =>
-      db.transaction(async (tx) => {
-        const updated = await tx
-          .update(campMoves)
-          .set({ card: review.card })
+          .set({ lines: lines.map(({ card: _, ...move }) => move), updatedAt: at })
           .where(
             and(
-              movesOf(playerId, program),
-              eq(campMoves.position, review.position),
-              eq(campMoves.uci, review.uci),
-              eq(campMoves.own, true),
+              one(playerId, program),
+              isNull(campPrograms.lines),
+              eq(campPrograms.createdAt, startedAt),
             ),
           )
-          .returning({ uci: campMoves.uci });
-        if (updated.length === 0) return false;
+          .returning({ program: campPrograms.program });
+        if (rows.length === 0) return false;
+        const known = lines.filter((move) => move.own && move.card);
+        if (known.length > 0) {
+          await tx
+            .insert(campMoves)
+            .values(
+              known.map(({ position, uci, card }) => ({
+                playerId,
+                program,
+                position,
+                uci,
+                card,
+                createdAt: at,
+              })),
+            )
+            .onConflictDoNothing();
+        }
+        return true;
+      }),
+    async reach(playerId, program, stages, at) {
+      await db
+        .update(campPrograms)
+        .set({ reached: stages, updatedAt: at })
+        .where(and(one(playerId, program), lt(campPrograms.reached, stages)));
+    },
+    review: (playerId, program, review) =>
+      db.transaction(async (tx) => {
+        const { position, uci, card } = review;
+        const [row] = await tx
+          .select({ lines: campPrograms.lines })
+          .from(campPrograms)
+          .where(one(playerId, program));
+        if (!row?.lines?.some((m) => m.own && m.position === position && m.uci === uci)) {
+          return false;
+        }
+        await tx
+          .insert(campMoves)
+          .values({ playerId, program, position, uci, card })
+          .onConflictDoUpdate({
+            target: [campMoves.playerId, campMoves.program, campMoves.position, campMoves.uci],
+            set: { card },
+          });
         const color = review.position.split(' ')[1] === 'w' ? 'white' : 'black';
         await tx.insert(puzzleAttempts).values({
           playerId,
@@ -332,6 +414,50 @@ export function campProgramRepo(db: Db): CampProgramRepo {
         .where(one(playerId, program))
         .returning({ program: campPrograms.program });
       return rows.length > 0;
+    },
+    async attempt(playerId, program, { stage, key, ...attempt }) {
+      await db
+        .insert(puzzleAttempts)
+        .values({ playerId, source: 'camp', puzzleId: `${program}|${stage}|${key}`, ...attempt });
+    },
+    async thrownWins(playerId, limit) {
+      const rows = await db.execute<{
+        game_id: string;
+        ply: number;
+        my_color: 'white' | 'black';
+        moves: string[];
+        white: string;
+        black: string;
+        played_at: string | Date;
+      }>(sql`
+        select t.*, (
+          select array_agg(b.move_uci order by b.ply) from analyses b
+          where b.game_id = t.game_id and b.ply < t.ply
+        ) as moves
+        from (
+          select distinct on (g.id) g.id as game_id, a.ply, g.my_color, g.white, g.black, g.played_at
+          from games g
+          join analyses a on a.game_id = g.id
+          -- A game set up from another position cannot be replayed from the first move.
+          join analyses f on f.game_id = g.id and f.ply = 1 and f.fen like ${`${START_POSITION} %`}
+          where g.player_id = ${playerId}
+            and g.result in ('1/2-1/2', case g.my_color when 'white' then '0-1' else '1-0' end)
+            and a.win_before >= ${WINNING}
+            and (a.ply % 2 = 1) = (g.my_color = 'white')
+            and a.ply between 2 and ${MAX_THROWN_PLY}
+          order by g.id, a.ply desc
+        ) t
+        order by t.played_at desc
+        limit ${limit}`);
+      return rows.map((row) => ({
+        gameId: row.game_id,
+        ply: row.ply,
+        color: row.my_color,
+        moves: row.moves,
+        white: row.white,
+        black: row.black,
+        playedAt: new Date(row.played_at),
+      }));
     },
     remove: (playerId, program) =>
       db.transaction(async (tx) => {

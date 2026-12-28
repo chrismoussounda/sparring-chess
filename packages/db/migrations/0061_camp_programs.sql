@@ -3,10 +3,7 @@ CREATE TABLE "camp_moves" (
 	"program" text NOT NULL,
 	"position" text NOT NULL,
 	"uci" text NOT NULL,
-	"san" text NOT NULL,
-	"own" boolean NOT NULL,
-	"rank" integer NOT NULL,
-	"card" jsonb,
+	"card" jsonb NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "camp_moves_player_id_program_position_uci_pk" PRIMARY KEY("player_id","program","position","uci")
 );
@@ -15,11 +12,9 @@ CREATE TABLE "camp_programs" (
 	"player_id" uuid NOT NULL,
 	"program" text NOT NULL,
 	"rating" integer NOT NULL,
-	"built" boolean DEFAULT false NOT NULL,
+	"lines" jsonb,
 	"understood" boolean DEFAULT false NOT NULL,
-	"decided" integer DEFAULT 0 NOT NULL,
-	"played" integer DEFAULT 0 NOT NULL,
-	"finished" integer DEFAULT 0 NOT NULL,
+	"reached" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "camp_programs_player_id_program_pk" PRIMARY KEY("player_id","program")

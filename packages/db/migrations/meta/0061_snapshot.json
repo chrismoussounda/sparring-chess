@@ -5594,12 +5594,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "built": {
-          "name": "built",
-          "type": "boolean",
+        "lines": {
+          "name": "lines",
+          "type": "jsonb",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": false
         },
         "understood": {
           "name": "understood",
@@ -5608,22 +5607,8 @@
           "notNull": true,
           "default": false
         },
-        "decided": {
-          "name": "decided",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "played": {
-          "name": "played",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "finished": {
-          "name": "finished",
+        "reached": {
+          "name": "reached",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -5820,29 +5805,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "san": {
-          "name": "san",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "own": {
-          "name": "own",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rank": {
-          "name": "rank",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
         "card": {
           "name": "card",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",

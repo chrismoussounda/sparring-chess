@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../client.js';
+import { campMoves, campPrograms } from '../schema/camp.js';
 import { endgameLessons } from '../schema/endgames.js';
 import { goals } from '../schema/goals.js';
 import { learnSyncs, lessonProgress } from '../schema/lessons.js';
@@ -160,6 +161,46 @@ describe.skipIf(!testDatabaseUrl)('mergePlayers', () => {
         expect(lessons).toEqual([{ card: { lastReview: '2026-11-02T00:00:00Z' } }]);
       }),
   );
+
+  it('keeps the lines of one side of a camp programme, and the later card of each move', () =>
+    withRollback(async (db) => {
+      const from = await player(db, 'merge.p1');
+      const into = await player(db, 'merge-p2', 'merge-p2');
+      const program = 'italian-black';
+      const lines = [{ position: 'p', uci: 'e7e5', san: 'e5', own: true }];
+      const row = { program, rating: 1500 };
+      await db.insert(campPrograms).values([
+        { ...row, playerId: from, lines, reached: 2, updatedAt: new Date('2026-12-01T00:00:00Z') },
+        { ...row, playerId: into, updatedAt: new Date('2026-12-02T00:00:00Z') },
+      ]);
+      const card = (day: string) => ({ lastReview: `2026-12-${day}T00:00:00Z` });
+      const move = (playerId: string, uci: string, day: string) => ({
+        ...{ playerId, program, position: 'p', uci, card: card(day) },
+      });
+      await db
+        .insert(campMoves)
+        .values([
+          move(from, 'e7e5', '05'),
+          move(into, 'e7e5', '03'),
+          move(from, 'c7c5', '03'),
+          move(into, 'c7c5', '05'),
+        ]);
+
+      await mergePlayers(db, from, into);
+
+      expect(await db.select().from(campPrograms)).toMatchObject([
+        { playerId: into, lines, reached: 2 },
+      ]);
+      const cards = await db
+        .select({ uci: campMoves.uci, card: campMoves.card })
+        .from(campMoves)
+        .where(eq(campMoves.playerId, into))
+        .orderBy(campMoves.uci);
+      expect(cards).toEqual([
+        { uci: 'c7c5', card: card('05') },
+        { uci: 'e7e5', card: card('05') },
+      ]);
+    }));
 
   it('keeps what was chosen or dismissed last over the trained row it replaces', () =>
     withRollback(async (db) => {

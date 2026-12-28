@@ -70,12 +70,11 @@ export const campPrograms = pgTable(
       .references(() => players.id, { onDelete: 'cascade' }),
     program: text().notNull(),
     rating: integer().notNull(),
-    /** Whether its `camp_moves` are chosen. */
-    built: boolean().notNull().default(false),
+    /** From the most met to the rarest; null until they are chosen. One value, so a sync never mixes two builds. */
+    lines: jsonb().$type<{ position: string; uci: string; san: string; own: boolean }[]>(),
     understood: boolean().notNull().default(false),
-    decided: integer().notNull().default(0),
-    played: integer().notNull().default(0),
-    finished: integer().notNull().default(0),
+    /** The stages finished once: they stay so when a card is missed or a new game is lost. */
+    reached: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -83,8 +82,8 @@ export const campPrograms = pgTable(
 );
 
 /**
- * The moves of a programme, with their own cards: a repertoire holds one move per position, and
- * studying 1.d4 must not cost the player the 1.e4 they already trained.
+ * The cards of a programme's own moves, apart from the repertoire's: that one holds a single move
+ * per position, and studying 1.d4 must not cost the player the 1.e4 they already trained.
  */
 export const campMoves = pgTable(
   'camp_moves',
@@ -95,11 +94,7 @@ export const campMoves = pgTable(
     program: text().notNull(),
     position: text().notNull(),
     uci: text().notNull(),
-    san: text().notNull(),
-    own: boolean().notNull(),
-    /** From the most met to the rarest. */
-    rank: integer().notNull(),
-    card: jsonb(),
+    card: jsonb().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.playerId, t.program, t.position, t.uci] })],

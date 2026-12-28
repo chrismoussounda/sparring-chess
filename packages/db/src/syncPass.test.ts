@@ -5,6 +5,7 @@ import { accountRepo } from './queries/accounts.js';
 import { changesRepo, type SyncRejected } from './queries/changes.js';
 import { onlineSyncRepo } from './queries/onlineSync.js';
 import { playerRepo } from './queries/players.js';
+import { campMoves, campPrograms } from './schema/camp.js';
 import { endgameMistakes } from './schema/endgames.js';
 import {
   gamePositions,
@@ -324,6 +325,30 @@ describe.skipIf(!testDatabaseUrl)('syncPass', { timeout: 30_000 }, () => {
       chesscom_username: 'ann-c',
       lichess_username: 'ann-l',
     });
+  });
+
+  it('never mixes the lines of a camp programme started on each side', async () => {
+    const ann = await addPlayer(site.db, 'ann', { accountId });
+    await pass();
+    const program = 'italian-black';
+    const linesOf = (uci: string) => [{ position: 'p', uci, san: uci, own: true }];
+    const start = async (db: Db, uci: string) => {
+      await db
+        .insert(campPrograms)
+        .values({ playerId: ann, program, rating: 1500, lines: linesOf(uci) });
+      await db
+        .insert(campMoves)
+        .values({ playerId: ann, program, position: 'p', uci, card: { lastReview: uci } });
+    };
+    await start(app.db, 'e7e5');
+    await nextMoment();
+    await start(site.db, 'c7c5');
+    await pass();
+    await pass();
+    expect(rejections).toEqual([]);
+    await expectSame('camp_programs', 'camp_moves');
+    expect(await all(app.db, 'camp_programs')).toMatchObject([{ lines: linesOf('c7c5') }]);
+    expect((await all(app.db, 'camp_moves')).map((m) => m.uci).sort()).toEqual(['c7c5', 'e7e5']);
   });
 
   it('keeps the newest of two goals and two mistakes made apart', async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { campMoves, camps } from '../schema/camp.js';
+import { analyses, games } from '../schema/games.js';
 import { players } from '../schema/players.js';
 import { testDatabaseUrl, withRollback } from '../testing/rollback.js';
 import { campProgramRepo, campRepo, savedCampRepo } from './camp.js';
@@ -117,25 +118,97 @@ describe.skipIf(!testDatabaseUrl)('campProgramRepo', () => {
       expect(await repo.understood(playerId, id, now)).toBe(false);
       await repo.start(playerId, id, 1500, now);
       expect(await repo.get(playerId, id)).toMatchObject({ rating: 1500, lines: null });
-      expect(await repo.saveLines(playerId, id, [reply, mine], now)).toBe(true);
+      expect(
+        await repo.saveLines(playerId, id, [reply, mine], { startedAt: tomorrow, at: now }),
+      ).toBe(false);
+      const when = { startedAt: now, at: now };
+      expect(await repo.saveLines(playerId, id, [reply, mine], when)).toBe(true);
       expect(await repo.review(playerId, id, review)).toBe(true);
       expect(await repo.review(playerId, id, { ...review, ...reply, card })).toBe(false);
+      expect(await repo.saveLines(playerId, id, [reply], when)).toBe(false);
       expect(await repo.understood(playerId, id, now)).toBe(true);
+      await repo.reach(playerId, id, 2, now);
+      await repo.reach(playerId, id, 1, now);
       await repo.start(playerId, id, 1900, tomorrow);
+      const timed = { timeMs: 1, hints: 0 };
+      const missed = { stage: 'decide', key: 'a|b', success: false, ...timed } as const;
+      await repo.attempt(playerId, id, { ...missed, at: tomorrow });
+      await repo.attempt(playerId, id, {
+        ...{ ...missed, stage: 'play', key: 'c', success: true },
+        at: new Date(tomorrow.getTime() + 1000),
+      });
+      await repo.attempt(playerId, id, { ...missed, at: new Date(now.getTime() - 1000) });
+      await repo.attempt(playerId, 'italian-white', { ...missed, at: tomorrow });
       expect(await repo.list(playerId)).toEqual([
         {
           program: id,
           rating: 1500,
           lines: [reply, { ...mine, card }],
           understood: true,
-          decided: 0,
-          played: 0,
-          finished: 0,
+          reached: 2,
+          startedAt: now,
+          attempts: [
+            { stage: 'decide', key: 'a|b', success: false },
+            { stage: 'play', key: 'c', success: true },
+          ],
         },
       ]);
       expect(await repo.remove(playerId, id)).toBe(true);
       expect(await repo.get(playerId, id)).toBeNull();
-      expect(await repo.saveLines(playerId, id, [reply], now)).toBe(false);
+      expect(await repo.saveLines(playerId, id, [reply], when)).toBe(false);
       expect(await db.select().from(campMoves)).toEqual([]);
+    }));
+
+  it('finds the last winning position of the games the player did not win', () =>
+    withRollback(async (db) => {
+      const [player] = await db
+        .insert(players)
+        .values({ handle: 'camp.t10', displayName: 'Camp', origin: 'sparring' })
+        .returning({ id: players.id });
+      const playerId = player!.id;
+      const add = async (
+        externalId: string,
+        game: { result: string; myColor: 'white' | 'black'; day: number },
+        wins: number[],
+        start = `${START} 0 1`,
+      ) => {
+        const [row] = await db
+          .insert(games)
+          .values({
+            ...{ playerId, source: 'pgn', externalId, pgn: '', white: 'a', black: 'b' },
+            ...{ result: game.result, myColor: game.myColor },
+            playedAt: new Date(Date.UTC(2026, 11, game.day)),
+          })
+          .returning({ id: games.id });
+        await db.insert(analyses).values(
+          wins.map((winBefore, i) => ({
+            ...{ gameId: row!.id, ply: i + 1, moveUci: `a${i + 1}`, multipv: [] },
+            fen: i === 0 ? start : FEN,
+            ...{ classification: 'good', winBefore, winAfter: 50, depth: 14 },
+          })),
+        );
+        return row!.id;
+      };
+      const drawn = { result: '1/2-1/2', myColor: 'black', day: 1 } as const;
+      const lost = { result: '0-1', myColor: 'white', day: 2 } as const;
+      const first = await add('drawn', drawn, [50, 85, 90, 81, 95, 40]);
+      const second = await add('lost', lost, [50, 50, 80, 99]);
+      await add('won', { ...lost, result: '1-0' }, [50, 50, 90, 10]);
+      await add('unfinished', { ...lost, result: '*' }, [50, 50, 90, 10]);
+      await add('never ahead', lost, [50, 99, 79, 99]);
+      await add('set up', lost, [50, 50, 90, 10], FEN);
+
+      const repo = campProgramRepo(db);
+      expect(await repo.thrownWins(playerId, 9)).toEqual([
+        {
+          ...{ gameId: second, ply: 3, color: 'white', moves: ['a1', 'a2'] },
+          ...{ white: 'a', black: 'b', playedAt: new Date('2026-12-02T00:00:00Z') },
+        },
+        {
+          ...{ gameId: first, ply: 4, color: 'black', moves: ['a1', 'a2', 'a3'] },
+          ...{ white: 'a', black: 'b', playedAt: new Date('2026-12-01T00:00:00Z') },
+        },
+      ]);
+      expect(await repo.thrownWins(playerId, 1)).toHaveLength(1);
     }));
 });
