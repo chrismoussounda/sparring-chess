@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../client.js';
+import { endgameLessons } from '../schema/endgames.js';
 import { goals } from '../schema/goals.js';
 import { learnSyncs, lessonProgress } from '../schema/lessons.js';
 import { visionScores } from '../schema/vision.js';
@@ -9,7 +10,9 @@ import {
   games,
   mistakeContexts,
   mistakes,
+  openingFixes,
   puzzleAttempts,
+  repertoireMoves,
   revengeEncounters,
 } from '../schema/games.js';
 import { deviceTokens, players } from '../schema/players.js';
@@ -125,6 +128,101 @@ describe.skipIf(!testDatabaseUrl)('mergePlayers', () => {
         .from(deviceTokens)
         .where(eq(deviceTokens.tokenHash, 'merge-token'));
       expect(tokens).toEqual([{ playerId: into }]);
+    }));
+
+  it.each(['from', 'into'] as const)(
+    'keeps the trained card of `%s` over an untrained one made later',
+    (side) =>
+      withRollback(async (db) => {
+        const from = await player(db, 'merge.t1');
+        const into = await player(db, 'merge-t2', 'merge-t2');
+        const lastReview = (of: 'from' | 'into') => (of === side ? '2026-11-02T00:00:00Z' : null);
+        const cards = {
+          from: await mistake(db, from, await game(db, from, 'g'), lastReview('from')),
+          into: await mistake(db, into, await game(db, into, 'g'), lastReview('into')),
+        };
+        const lesson = (playerId: string, of: 'from' | 'into') => ({
+          playerId,
+          lessonId: 'l1',
+          card: { lastReview: lastReview(of) },
+        });
+        await db.insert(endgameLessons).values([lesson(from, 'from'), lesson(into, 'into')]);
+
+        await mergePlayers(db, from, into);
+
+        expect(
+          await db.select({ id: mistakes.id }).from(mistakes).where(eq(mistakes.playerId, into)),
+        ).toEqual([{ id: cards[side] }]);
+        const lessons = await db
+          .select({ card: endgameLessons.card })
+          .from(endgameLessons)
+          .where(eq(endgameLessons.playerId, into));
+        expect(lessons).toEqual([{ card: { lastReview: '2026-11-02T00:00:00Z' } }]);
+      }),
+  );
+
+  it('keeps what was chosen or dismissed last over the trained row it replaces', () =>
+    withRollback(async (db) => {
+      const from = await player(db, 'merge.u1');
+      const into = await player(db, 'merge-u2', 'merge-u2');
+      const trained = { lastReview: '2026-11-02T00:00:00Z' };
+      const spot = (playerId: string) => ({ playerId, color: 'white' as const, position: 'p' });
+      const move = (playerId: string, uci: string, card: object | null) => ({
+        ...spot(playerId),
+        uci,
+        san: uci,
+        own: true,
+        card,
+      });
+      await db
+        .insert(repertoireMoves)
+        .values([move(from, 'e2e4', trained), move(into, 'd2d4', null)]);
+      const fix = (playerId: string, habitUci: string, card: object | null) => ({
+        ...spot(playerId),
+        line: [],
+        habitUci,
+        habitSan: habitUci,
+        fixUci: 'c2c4',
+        fixSan: 'c4',
+        card,
+      });
+      const dismissed = { position: 'q', dismissedAt: new Date() };
+      const otherFix = { position: 'r', fixUci: 'g1f3', fixSan: 'Nf3' };
+      await db
+        .insert(openingFixes)
+        .values([
+          fix(from, 'a2a3', trained),
+          fix(into, 'h2h3', null),
+          { ...fix(from, 'a2a3', trained), position: 'q' },
+          { ...fix(into, 'a2a3', null), ...dismissed },
+          { ...fix(from, 'a2a3', trained), position: 'r' },
+          { ...fix(into, 'a2a3', null), ...otherFix },
+        ]);
+
+      await mergePlayers(db, from, into);
+
+      expect(
+        await db
+          .select({ uci: repertoireMoves.uci })
+          .from(repertoireMoves)
+          .where(eq(repertoireMoves.playerId, into)),
+      ).toEqual([{ uci: 'd2d4' }]);
+      expect(
+        await db
+          .select({
+            position: openingFixes.position,
+            habit: openingFixes.habitUci,
+            fix: openingFixes.fixUci,
+            dismissedAt: openingFixes.dismissedAt,
+          })
+          .from(openingFixes)
+          .where(eq(openingFixes.playerId, into))
+          .orderBy(openingFixes.position),
+      ).toEqual([
+        { position: 'p', habit: 'h2h3', fix: 'c2c4', dismissedAt: null },
+        { position: 'q', habit: 'a2a3', fix: 'c2c4', dismissedAt: dismissed.dismissedAt },
+        { position: 'r', habit: 'a2a3', fix: 'g1f3', dismissedAt: null },
+      ]);
     }));
 
   it('keeps one comment per move and language of a shared game', () =>
