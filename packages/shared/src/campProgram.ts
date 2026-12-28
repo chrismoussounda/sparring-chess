@@ -2,7 +2,12 @@ import { z } from 'zod';
 import type { StructureId } from './camp.js';
 import { cardStatus, type CardMove, type DrillCounts } from './drill.js';
 import { OPENINGS } from './play/openings.js';
-import { REPERTOIRE_COLORS, type RepertoireColor, type RepertoireMove } from './repertoire.js';
+import {
+  REPERTOIRE_COLORS,
+  positionAfter,
+  type RepertoireColor,
+  type RepertoireMove,
+} from './repertoire.js';
 import { reachableChange } from './repertoireRebuild.js';
 import type { SrsCard } from './srs.js';
 
@@ -45,10 +50,29 @@ const isHeld = (card: SrsCard | null, now: Date) =>
 
 export interface CampRecord {
   understood: boolean;
+  /** Stages finished once: one of them never opens again. */
+  reached: number;
   /** Positions of the opening decided well, games played to the end, won positions won. */
   decided: number;
   played: number;
   finished: number;
+  /** Won positions the player threw away in their games and has not won again here yet. */
+  winnable: number;
+}
+
+/** How many of the opponent's replies are asked about after the last move of a line. */
+export const DECIDE_REPLIES = 4;
+
+/** The own moves that end the programme's lines, the most met first. */
+export function lineEnds<T extends RepertoireMove>(lines: readonly T[]): T[] {
+  const answered = new Set(lines.map((move) => move.position));
+  const seen = new Set<string>();
+  return lines.filter((move) => {
+    const after = positionAfter(move.position, move.uci);
+    if (!move.own || answered.has(after) || seen.has(after)) return false;
+    seen.add(after);
+    return true;
+  });
 }
 
 export interface StageProgress {
@@ -70,16 +94,17 @@ export function campProgress(
   const counts: Record<CampStage, [number, number]> = {
     understand: [record.understood ? 1 : 0, 1],
     learn: [own.filter(isLearned).length, own.length],
-    decide: [record.decided, scale.decide],
+    decide: [record.decided, Math.min(scale.decide, lineEnds(program.lines).length * 2)],
     play: [record.played, scale.play],
-    finish: [record.finished, scale.finish],
+    finish: [record.finished, Math.min(scale.finish, record.finished + record.winnable)],
     check: [own.filter((card) => isHeld(card, now)).length, own.length],
   };
   let open = true;
-  return CAMP_STAGES.map((stage) => {
+  return CAMP_STAGES.map((stage, i) => {
     const [count, total] = counts[stage];
     const done = Math.min(count, total);
-    const state = !open ? 'locked' : done === total ? 'done' : 'open';
+    const passed = i < record.reached || (open && done === total);
+    const state = passed ? 'done' : open ? 'open' : 'locked';
     open = state === 'done';
     return { stage, done, total, state };
   });
@@ -89,31 +114,41 @@ export function campProgress(
 export interface CampAdoption {
   /** Own moves of the programme the repertoire lacks. */
   missing: number;
+  /** Own moves both have, trained later here: the repertoire takes their cards. */
+  trained: number;
   /** The first position where both play another move, and the own moves the change removes. */
   conflict: { program: string; repertoire: string; removed: number } | null;
 }
 
+const lastReview = (move: CardMove) => Date.parse(move.card?.lastReview ?? '') || 0;
+
 export function campAdoption(
-  lines: readonly RepertoireMove[],
-  repertoire: readonly RepertoireMove[],
+  lines: readonly CardMove[],
+  repertoire: readonly CardMove[],
 ): CampAdoption & {
   change: { remove: RepertoireMove[]; add: RepertoireMove[]; deleted: RepertoireMove[] };
 } {
-  const known = new Set(repertoire.map(keyOf));
+  const known = new Map(repertoire.map((move) => [keyOf(move), move]));
   const answers = new Map(lines.filter((m) => m.own).map((m) => [m.position, m]));
   const replaced = repertoire.filter(
     (move) => move.own && (answers.get(move.position)?.uci ?? move.uci) !== move.uci,
   );
   const add = lines.filter((move) => !known.has(keyOf(move)));
-  const change = { ...reachableChange(repertoire, replaced, add), deleted: replaced };
+  const trained = lines.filter((move) => {
+    const mine = known.get(keyOf(move));
+    return move.own && !!mine && lastReview(move) > lastReview(mine);
+  });
+  const { remove, add: added } = reachableChange(repertoire, replaced, add);
   const first = lines.flatMap((move) => {
     const mine = replaced.find((m) => m.position === move.position);
     return move.own && mine ? [{ program: move.san, repertoire: mine.san }] : [];
   })[0];
   return {
     missing: add.filter((move) => move.own).length,
-    conflict: first ? { ...first, removed: change.remove.filter((move) => move.own).length } : null,
-    change,
+    conflict: first ? { ...first, removed: remove.filter((move) => move.own).length } : null,
+    trained: trained.length,
+    // Put back with the newer card: the repertoire keeps the row of a move it already has.
+    change: { remove: [...remove, ...trained], add: [...added, ...trained], deleted: replaced },
   };
 }
 
