@@ -19,6 +19,9 @@ const ICONS: Record<Section, string> = {
   account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6',
 };
 
+/** Without a player, Progress has no page yet and leads home. */
+const pageOf = (section: Section) => (section === 'account' ? '/account' : '/');
+
 const SECTIONS: readonly Section[] = ['home', 'play', 'train', 'progress', 'account'];
 
 function Icon({ path }: { path: string }) {
@@ -53,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const shown = unfolded?.path === path ? unfolded.section : active;
   // The store is subscribed to only after the first paint, too late for a board screen's hold.
   const bare = useBoardScreen() || (!painted && !!device && isBoardPath(path));
-  const menuOpen = useBoardMode((s) => s.menuOpen) && bare;
+  const menuOpen = useBoardMode((s) => s.menuOpen) && (bare || !wide);
 
   useLayoutEffect(() => {
     if (!bare) return;
@@ -72,15 +75,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('keydown', close);
   }, [menuOpen]);
 
-  const top: Record<Section, NavLink> = {
-    home: { to: '/', label: t('nav.home') },
-    play: { to: '/play', label: t('nav.play') },
-    train: { to: '/puzzles', label: t('nav.train') },
-    progress: username
-      ? { to: '/u/$handle/progress', params: { handle: username }, label: t('nav.progress') }
-      : { to: '/', label: t('nav.progress') },
-    account: { to: '/account', label: t('nav.account') },
-  };
   const subs: Partial<Record<Section, NavLink[]>> = {
     play: [
       { to: '/play', label: t('nav.newGame') },
@@ -115,64 +109,53 @@ export function AppShell({ children }: { children: ReactNode }) {
       {menuOpen && (
         <div
           aria-hidden
-          className="fixed inset-0 z-40 bg-black/40"
+          className="fixed inset-0 z-50 bg-black/40"
           onClick={() => setMenuOpen(false)}
         />
       )}
       <nav
-        aria-label={t('nav.label')}
-        className={`fixed inset-x-0 bottom-0 z-50 grid-cols-5 border-t border-line bg-side px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:top-0 md:h-dvh md:w-58 md:flex-none md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:px-3.5 md:pt-5 ${
-          bare && !menuOpen ? 'hidden' : 'grid md:flex'
-        } ${bare ? 'md:right-auto' : 'md:sticky'}`}
+        aria-label={t('nav.menu')}
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] flex-none flex-col gap-1 overflow-y-auto border-r border-line bg-side px-3.5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:h-dvh md:w-58 md:pb-2 ${
+          menuOpen ? 'flex' : bare ? 'hidden' : 'hidden md:flex'
+        } ${bare ? '' : 'md:sticky md:top-0'}`}
       >
         <Link
           to="/"
-          className="hidden items-center gap-2.5 px-3 pb-4 text-2xl font-semibold text-ink md:flex"
+          className="flex items-center gap-2.5 px-3 pb-4 text-2xl font-semibold text-ink"
+          onClick={() => setMenuOpen(false)}
         >
           <Logo />
           Sparring
         </Link>
         {SECTIONS.map((section) => {
           const on = section === active;
-          const link = top[section];
-          const look = `flex h-13 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold md:h-10 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-[15px] md:font-medium ${
-            on ? 'text-accent md:bg-soft md:text-soft-ink' : 'text-muted md:text-ink'
+          const look = `flex h-11 flex-none items-center gap-3 rounded-xl px-3 text-[15px] font-medium md:h-10 ${
+            on ? 'bg-soft text-soft-ink' : 'text-ink'
           }`;
           const label = (
             <>
               <Icon path={ICONS[section]} />
-              {link.label}
+              {t(`nav.${section}`)}
             </>
           );
-          return (
+          return subs[section] ? (
             <div key={section} className="contents">
-              {wide && subs[section] ? (
-                <button
-                  type="button"
-                  aria-expanded={shown === section}
-                  className={look}
-                  onClick={() => setUnfolded({ section: shown === section ? null : section, path })}
+              <button
+                type="button"
+                aria-expanded={shown === section}
+                className={look}
+                onClick={() => setUnfolded({ section: shown === section ? null : section, path })}
+              >
+                {label}
+                <span
+                  aria-hidden="true"
+                  className={`ml-auto text-muted ${shown === section ? 'rotate-90' : ''}`}
                 >
-                  {label}
-                  <span
-                    aria-hidden="true"
-                    className={`ml-auto text-muted ${shown === section ? 'rotate-90' : ''}`}
-                  >
-                    ›
-                  </span>
-                </button>
-              ) : (
-                <Link
-                  to={link.to}
-                  params={link.params}
-                  aria-current={on ? 'page' : undefined}
-                  className={look}
-                >
-                  {label}
-                </Link>
-              )}
-              {shown === section && subs[section] && (
-                <div className="hidden flex-col md:flex">
+                  ›
+                </span>
+              </button>
+              {shown === section && (
+                <div className="flex flex-none flex-col">
                   {subs[section].map((sub) => {
                     const here = sub.params
                       ? path === sub.to.replace('$handle', sub.params.handle ?? '')
@@ -184,7 +167,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         params={sub.params}
                         onClick={() => setMenuOpen(false)}
                         aria-current={here ? 'page' : undefined}
-                        className={`ml-10 flex h-8.5 items-center border-l-2 px-2 text-sm ${
+                        className={`ml-10 flex h-11 items-center border-l-2 px-2 text-sm md:h-8.5 ${
                           here
                             ? 'border-accent font-semibold text-ink'
                             : 'border-transparent text-muted'
@@ -197,10 +180,64 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </div>
               )}
             </div>
+          ) : (
+            <Link
+              key={section}
+              to={pageOf(section)}
+              aria-current={on ? 'page' : undefined}
+              className={look}
+              onClick={() => setMenuOpen(false)}
+            >
+              {label}
+            </Link>
           );
         })}
-        {!bare && <TrainingGuide />}
+        {!bare && wide && <TrainingGuide />}
       </nav>
+      {!bare && !wide && (
+        <nav
+          aria-label={t('nav.label')}
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-side px-1 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        >
+          {SECTIONS.map((section) => {
+            const on = section === active;
+            const look = `flex h-13 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold ${
+              on ? 'text-accent' : 'text-muted'
+            }`;
+            const label = (
+              <>
+                <Icon path={ICONS[section]} />
+                {t(`nav.${section}`)}
+              </>
+            );
+            return subs[section] ? (
+              <button
+                key={section}
+                type="button"
+                aria-haspopup="true"
+                aria-expanded={menuOpen && shown === section}
+                className={look}
+                onClick={() => {
+                  setUnfolded({ section, path });
+                  setMenuOpen(true);
+                }}
+              >
+                {label}
+              </button>
+            ) : (
+              <Link
+                key={section}
+                to={pageOf(section)}
+                aria-current={on ? 'page' : undefined}
+                className={look}
+              >
+                {label}
+              </Link>
+            );
+          })}
+          <TrainingGuide />
+        </nav>
+      )}
       {bare && (
         <div className="fixed inset-x-0 bottom-0 z-30 bg-side pb-[env(safe-area-inset-bottom)] in-data-in-game:hidden">
           <TrainingGuide bar />
