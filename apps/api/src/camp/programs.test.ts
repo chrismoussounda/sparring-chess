@@ -1,7 +1,12 @@
-import type { CampProgramRepo, CampProgramRow } from '@sparring/db';
+import type { CampProgramRepo, CampProgramRow, ThrownWinRow } from '@sparring/db';
 import {
+  START_FEN,
   positionKey,
+  replay,
   reviewCard,
+  type CampDecideAnswer,
+  type CampDecision,
+  type CampGame,
   type CampOpeningView,
   type CampProgramView,
   type ExplorerPosition,
@@ -11,6 +16,7 @@ import { Chess } from 'chess.js';
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 import { hashToken, memoryPlayerRepo } from '../players/repo.js';
+import { winKey } from './games.js';
 import { campProgramRoutes, type CampProgramDeps } from './programs.js';
 
 const headers = { authorization: 'Bearer bob-token' };
@@ -30,10 +36,37 @@ const castles = async (fen: string): Promise<ExplorerPosition> => {
   };
 };
 
+/** The first legal move is the best one, and each next one loses a pawn more. */
+const engine: CampProgramDeps['live'] = {
+  lines: async (fen, count) =>
+    new Chess(fen)
+      .moves({ verbose: true })
+      .slice(0, count)
+      .map((move, i) => ({
+        moves: [move.from + move.to + (move.promotion ?? '')],
+        score: { cp: -100 * i },
+      })),
+};
+
+const level: CampProgramDeps['live'] = {
+  lines: async (fen, count) =>
+    (await engine.lines(fen, count)).map((line) => ({ ...line, score: { cp: 0 } })),
+};
+
+const unbuilt = (more: Partial<CampProgramRow> = {}): CampProgramRow => ({
+  ...{ program: id, rating: 1500, lines: null, understood: false, reached: 0, attempts: [] },
+  startedAt: new Date('2026-12-01T00:00:00Z'),
+  ...more,
+});
+
 async function setup({
   start = [] as CardMove[],
   online = true,
   rows = [] as CampProgramRow[],
+  wins = [] as ThrownWinRow[],
+  live = engine,
+  /** What each build waits for, in the order they start. */
+  gates = [] as Promise<void>[],
 } = {}) {
   let moves = [...start];
   let up = online;
@@ -41,15 +74,19 @@ async function setup({
   const programs: CampProgramRepo = {
     list: async () => rows,
     get: async (_player, program) => find(program) ?? null,
-    start: async (_player, program, rating) => {
+    start: async (_player, program, rating, at) => {
       if (find(program)) return;
-      const none = { understood: false, decided: 0, played: 0, finished: 0 };
-      rows.push({ program, rating, lines: null, ...none });
+      rows.push(unbuilt({ program, rating, startedAt: at }));
     },
-    saveLines: async (_player, program, lines) => {
+    saveLines: async (_player, program, lines, { startedAt }) => {
       const row = find(program);
-      if (row) row.lines = lines;
-      return !!row;
+      if (!row || row.lines || row.startedAt !== startedAt) return false;
+      row.lines = lines;
+      return true;
+    },
+    reach: async (_player, program, stages) => {
+      const row = find(program);
+      if (row) row.reached = Math.max(row.reached, stages);
     },
     review: async () => true,
     understood: async (_player, program) => {
@@ -57,6 +94,10 @@ async function setup({
       if (row) row.understood = true;
       return !!row;
     },
+    attempt: async (_player, program, { stage, key, success }) => {
+      find(program)?.attempts.push({ stage, key, success });
+    },
+    thrownWins: async () => wins,
     remove: async (_player, program) => {
       const at = rows.findIndex((row) => row.program === program);
       if (at >= 0) rows.splice(at, 1);
@@ -86,17 +127,19 @@ async function setup({
     repertoire,
     positions: { openingGames: async () => [] },
     rating: async () => 1250,
-    sources: () => ({
-      engine: {
-        lines: async (fen) => {
-          const move = new Chess(fen).moves({ verbose: true })[0]!;
-          return [{ moves: [move.from + move.to], score: { cp: 0 } }];
+    live,
+    sources: () => {
+      const gate = gates.shift();
+      return {
+        engine: live,
+        players: async (fen) => {
+          await gate;
+          return up ? castles(fen) : Promise.reject(new Error('offline'));
         },
-      },
-      players: async (fen) => (up ? castles(fen) : Promise.reject(new Error('offline'))),
-      masters: null,
-      human: null,
-    }),
+        masters: null,
+        human: null,
+      };
+    },
   });
   const view = async () =>
     (await app.inject({ url: '/camp/programs', headers })).json<CampProgramView[]>()[0]!;
@@ -108,7 +151,7 @@ async function setup({
     });
   const post = (path: string, body?: object) =>
     app.inject({ method: 'POST', url: path, headers, ...(body && { payload: body }) });
-  return { app, view, settled, post, moves: () => moves, connect: () => (up = true) };
+  return { app, programs, view, settled, post, moves: () => moves, connect: () => (up = true) };
 }
 
 describe('camp programmes', () => {
@@ -146,7 +189,9 @@ describe('camp programmes', () => {
     expect((await post(`${url}/repertoire`, { replace: true })).statusCode).toBe(204);
     expect(moves().map(keyOf)).not.toContain(keyOf(start.at(-1)!));
     expect(moves().find((move) => move.san === 'e5')?.card).toEqual(card);
-    expect((await settled('ready')).adoption).toEqual({ missing: 0, conflict: null });
+    expect((await settled('ready')).adoption).toEqual({
+      ...{ missing: 0, trained: 0, conflict: null },
+    });
   });
 
   it('says when the lines could not be built, and builds them on the next try', async () => {
@@ -160,10 +205,128 @@ describe('camp programmes', () => {
   });
 
   it('takes up again a build a restart cut off', async () => {
-    const row = { program: id, rating: 1500, lines: null };
-    const none = { understood: false, decided: 0, played: 0, finished: 0 };
-    const { settled } = await setup({ rows: [{ ...row, ...none }] });
+    const { settled } = await setup({ rows: [unbuilt()] });
     expect((await settled('ready')).rating).toBe(1500);
+  });
+
+  it('leaves out the lines of a programme stopped and started again meanwhile', async () => {
+    const open: (() => void)[] = [];
+    const gates = [0, 1].map(() => new Promise<void>((resolve) => open.push(resolve)));
+    const { app, programs, post, view, settled } = await setup({ gates });
+    const save = vi.spyOn(programs, 'saveLines');
+    await post('/camp/programs', payload);
+    await app.inject({ method: 'DELETE', url, headers });
+    await post('/camp/programs', payload);
+    open[0]!();
+    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(await save.mock.results[0]!.value).toBe(false);
+    expect((await view()).state).toBe('building');
+    open[1]!();
+    await settled('ready');
+  });
+
+  it('ends the decisions when no position left has a wrong move to offer', async () => {
+    const { app, settled } = await setup({
+      live: level,
+      rows: [unbuilt({ rating: 1250, understood: true, reached: 2 })],
+    });
+    expect((await settled('ready')).stages[2]!.state).toBe('open');
+    const asked = await app.inject({ url: `${url}/decision?language=en`, headers });
+    expect(asked.json()).toEqual({ question: null });
+    const { stages } = await settled('ready');
+    expect(stages.map((s) => s.state)).toEqual([
+      'done',
+      'done',
+      'done',
+      'open',
+      'locked',
+      'locked',
+    ]);
+  });
+
+  it('asks a position past the lines, and counts it once it is decided well', async () => {
+    const { app, post, settled } = await setup();
+    await post('/camp/programs', payload);
+    const before = await settled('ready');
+    const ask = async () =>
+      (await app.inject({ url: `${url}/decision?language=en`, headers })).json<{
+        question: CampDecision;
+      }>().question;
+    const answer = (question: CampDecision, uci: string) =>
+      post(`${url}/decision`, { slot: question.slot, uci, language: 'en', timeMs: 900 });
+    const stage = async () => (await settled('ready')).stages[2]!;
+
+    const first = await ask();
+    expect(first.options.length).toBeGreaterThan(1);
+    expect(first.hint.length).toBeGreaterThan(0);
+    const { chess } = replay(START_FEN, first.moves);
+    expect(chess.turn()).toBe('b');
+    const best = (await engine.lines(chess.fen(), 1))[0]!.moves[0]!;
+    const wrong = first.options.find((option) => option.uci !== best)!;
+
+    const missed = (await answer(first, wrong.uci)).json<CampDecideAnswer>();
+    expect(missed).toMatchObject({ correct: false, best: { uci: best } });
+    expect(missed.refutation.length).toBeGreaterThan(0);
+    expect((await stage()).done).toBe(0);
+    expect((await ask()).slot).not.toBe(first.slot);
+
+    const right = (await answer(first, best)).json<CampDecideAnswer>();
+    expect(right).toMatchObject({ correct: true, refutation: [] });
+    await answer(first, best);
+    expect(await stage()).toMatchObject({ done: 1, total: before.stages[2]!.total });
+    expect((await answer(first, 'a1a1')).statusCode).toBe(404);
+    expect((await answer({ ...first, slot: '0|nowhere' }, best)).statusCode).toBe(404);
+  });
+
+  it('counts a game of the opening played to its end, with less help each time', async () => {
+    const { app, post, settled } = await setup();
+    await post('/camp/programs', payload);
+    await settled('ready');
+    const next = async () =>
+      (await app.inject({ url: `${url}/game?stage=play`, headers })).json<{ game: CampGame }>()
+        .game;
+    const send = (moves: string[], more = {}) =>
+      post(`${url}/game`, { stage: 'play', key: null, moves, timeMs: 1000, ...more });
+    const game = await next();
+    expect(game).toMatchObject({ key: null, color: 'black', help: 'full', from: null });
+    const mate = [...game.moves, 'a7a6', 'f3g5', 'a6a5', 'd1f3', 'a5a4', 'f3f7'];
+    expect((await send(mate.slice(0, -1))).statusCode).toBe(400);
+    expect((await send(mate.slice(0, -1), { resigned: true })).statusCode).toBe(400);
+    expect((await send(['f2f3', 'e7e5', 'g2g4', 'd8h4'])).statusCode).toBe(400);
+    expect((await send(mate)).json()).toEqual({ success: true });
+    await send(mate);
+    expect((await settled('ready')).stages[3]!.done).toBe(1);
+    expect((await next()).help).toBe('verdict');
+  });
+
+  it('gives back a win the player threw away until they win it', async () => {
+    const thrown = (gameId: string, moves: string[]): ThrownWinRow => ({
+      ...{ gameId, ply: moves.length + 1, color: 'white', moves },
+      ...{ white: 'bob', black: 'al', playedAt: new Date('2026-12-01T00:00:00Z') },
+    });
+    const start = ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6'];
+    const wins = [thrown('one', start), thrown('two', [...start.slice(0, 4), 'f1c4', 'd7d6'])];
+    const [one, two] = wins.map(winKey) as [string, string];
+    const copy = thrown('imported again', start);
+    const { app, post, settled } = await setup({ wins: [...wins, copy] });
+    await post('/camp/programs', payload);
+    expect((await settled('ready')).stages[4]!.total).toBe(2);
+    const next = async () =>
+      (await app.inject({ url: `${url}/game?stage=finish`, headers })).json<{
+        game: CampGame | null;
+      }>().game;
+    const send = (key: string | null, moves: string[], more = {}) =>
+      post(`${url}/game`, { stage: 'finish', key, moves, timeMs: 1000, ...more });
+
+    expect(await next()).toMatchObject({ key: one, color: 'white', moves: start });
+    const lost = await send(one, [...start, 'h5h4'], { resigned: true });
+    expect(lost.json()).toEqual({ success: false });
+    expect(await next()).toMatchObject({ key: two });
+    expect((await send(one, [...start, 'h5f7'])).json()).toEqual({ success: true });
+    expect((await send(two, [...wins[1]!.moves, 'h5f7'])).json()).toEqual({ success: true });
+    expect(await next()).toBeNull();
+    expect((await settled('ready')).stages[4]).toMatchObject({ done: 2, total: 2 });
+    expect((await send('gone', [...start, 'h5f7'])).statusCode).toBe(404);
   });
 
   it('drops a programme', async () => {

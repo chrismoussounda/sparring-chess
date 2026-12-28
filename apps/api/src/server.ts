@@ -280,6 +280,7 @@ const app = await buildApp(
       repertoire: repertoireRepo(db),
       positions: positionIndex(db),
       rating: async (playerId) => lichessRating(await games.playerRating(playerId, null)),
+      live: poolLines(pool, config.COACH_ANALYSIS_DEPTH),
       sources: (rating) => ({
         engine: poolLines(pool, config.COACH_ANALYSIS_DEPTH, 'batch'),
         // Without a connected account the lookups fail: Maia or the player's games then do.

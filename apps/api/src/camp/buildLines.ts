@@ -150,10 +150,11 @@ async function replies(
     .filter(([, share]) => share >= MIN_REPLY_SHARE);
 }
 
-async function usualReplies(
+/** The share of each reply among players of the rating; empty where too few games got there. */
+export async function usualReplies(
   position: string,
   line: readonly string[],
-  { players, human }: BuildSources,
+  { players, human }: Pick<BuildSources, 'players' | 'human'>,
 ): Promise<Map<string, number>> {
   let failure: unknown = null;
   const stats = await players?.(fenOf(position)).catch((err: unknown) => {
