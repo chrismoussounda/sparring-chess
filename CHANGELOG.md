@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.5.0](https://github.com/chrismoussounda/sparring-chess/compare/v0.4.0...v0.5.0) (2026-12-29)
+
+
+### Features
+
+* **api:** build a camp programme for each player ([6eeabff](https://github.com/chrismoussounda/sparring-chess/commit/6eeabffc635f14be2f90699e9ac8a99a849abc06))
+* **api:** give a camp programme positions to decide and games to play ([8704319](https://github.com/chrismoussounda/sparring-chess/commit/870431999e203b122bc36b8e868e4aee28976116))
+* **db:** keep the exercises of a camp programme as attempts ([c604d8f](https://github.com/chrismoussounda/sparring-chess/commit/c604d8f4b9d754f4a5e509662fd33f6d87ea2d33))
+* **db:** store camp programmes with their moves and cards ([8cea974](https://github.com/chrismoussounda/sparring-chess/commit/8cea974b9feae37662f3adbce1e25c84ad998da8))
+* **shared:** describe a training camp as stages over an opening's lines ([06d91df](https://github.com/chrismoussounda/sparring-chess/commit/06d91dfb5daa7bd6fb3dab1b625d5cbb5047fb8f))
+* **shared:** describe the decide, play and finish exercises of a camp ([0e4697b](https://github.com/chrismoussounda/sparring-chess/commit/0e4697b8ce4e05e4d7e0a8a3113d3c3e9b34e8c8))
+* **shared:** scale a camp programme to the player and keep its own lines ([88010d7](https://github.com/chrismoussounda/sparring-chess/commit/88010d744274023b1100775a0ce8dc9446664742))
+* turn the training camp into a programme built for each player ([ba12868](https://github.com/chrismoussounda/sparring-chess/commit/ba12868fca90c70b481ab2acac4ef9d2cf1bb256))
+* **web:** bring a programme's drill back to the camp ([322ca69](https://github.com/chrismoussounda/sparring-chess/commit/322ca69c2c74dddff6ec6e91384ac1f52e46a60f))
+* **web:** follow a camp programme on the training camp page ([f29ae31](https://github.com/chrismoussounda/sparring-chess/commit/f29ae3165992395ce15bbaeee8730ee55f1a9333))
+* **web:** play the decide, play and finish stages of a camp programme ([897073a](https://github.com/chrismoussounda/sparring-chess/commit/897073a73d4715a35f025dbaaace5b3be95ea1e9))
+
+
+### Bug Fixes
+
+* **api:** stop the camp coach from arguing with its own plan ([8b495f8](https://github.com/chrismoussounda/sparring-chess/commit/8b495f8c24e76c2e1338d401a5f1adf6785a7064))
+* **coach:** answer how to hold or win an endgame ([886b96a](https://github.com/chrismoussounda/sparring-chess/commit/886b96a707e17b6358fb045e313be177fdf03c4d))
+* **db:** find the log entries of deleted rows by index ([c26c0ea](https://github.com/chrismoussounda/sparring-chess/commit/c26c0ea084563064a5593fdae80b5aaf394144f7))
+* **db:** keep the trained card when two copies of a game merge ([00da133](https://github.com/chrismoussounda/sparring-chess/commit/00da1330f7f936ff4fdf034422f827eef1e0f20e))
+* **db:** keep the training of a mistake both sides analysed ([2026e27](https://github.com/chrismoussounda/sparring-chess/commit/2026e27f7f4ed551af11ec7b5abae24fc837109f))
+* keep the camp coach in line with its plan and speed up player deletion ([5e6721b](https://github.com/chrismoussounda/sparring-chess/commit/5e6721ba8cd2b52f45f67795529549a449da229a))
+* open the menu sections on phones and answer endgame plans ([8b99183](https://github.com/chrismoussounda/sparring-chess/commit/8b9918333d62a5a7b2ef3cd8b465f178dc9b3f4b))
+* **shared:** end a camp only once its lines are recalled a week later ([9fee48e](https://github.com/chrismoussounda/sparring-chess/commit/9fee48ecff7be32e39a7825784440fbe93f9fb49))
+* **shared:** end a camp only once its lines are recalled a week later ([5839697](https://github.com/chrismoussounda/sparring-chess/commit/5839697a52e08879c00912926d5a518686c93948))
+* **shared:** name checkmate when the camp judges a mating move ([1c52a1f](https://github.com/chrismoussounda/sparring-chess/commit/1c52a1f1d752fa48520d2970a583333462e1be72))
+* **web:** keep other openings' ideas out of a programme's drill ([3d9702c](https://github.com/chrismoussounda/sparring-chess/commit/3d9702cd89d707de39028aaa88e148429a59a8b9))
+* **web:** open the side menu with its sections on phones ([c379542](https://github.com/chrismoussounda/sparring-chess/commit/c379542994aa18f5180ca2ef3885accc779f78f3))
+
 ## [0.4.0](https://github.com/chrismoussounda/sparring-chess/compare/v0.3.0...v0.4.0) (2026-12-28)
 
 
