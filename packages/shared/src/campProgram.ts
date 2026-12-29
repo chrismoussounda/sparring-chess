@@ -44,9 +44,12 @@ const HELD_DAYS = 7;
 /** Known without help, though maybe only since today. */
 const isLearned = (card: SrsCard | null) => !!card && card.reps >= 2 && card.scheduledDays >= 1;
 
-/** Recalled over several days: the next review is a week away or more. */
+/** Recalled a week after the review before, and not missed then: a miss is due again within minutes. */
 const isHeld = (card: SrsCard | null, now: Date) =>
-  !!card && card.scheduledDays >= HELD_DAYS && cardStatus(card, now) === 'later';
+  !!card &&
+  card.elapsedDays >= HELD_DAYS &&
+  card.scheduledDays >= HELD_DAYS &&
+  cardStatus(card, now) === 'later';
 
 export interface CampRecord {
   understood: boolean;

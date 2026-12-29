@@ -83,13 +83,19 @@ describe('campProgress', () => {
     expect(states(withCards(reviewed(2).card), record(), start)[1]).toBe('done');
   });
 
-  it('is finished only once the lines are held over several days', () => {
+  it('is finished only once the lines are recalled a week after their last review', () => {
     const { decide, play, finish } = campScale(RATING);
     const all = record({ decided: decide, played: play, finished: finish + 5 });
     const fresh = reviewed(2);
     expect(states(withCards(fresh.card), all, fresh.last).at(-1)).toBe('open');
+    const nextDay = reviewCard(reviewed(1).card, 'good', new Date(start.getTime() + DAY));
+    expect(nextDay.scheduledDays).toBeGreaterThanOrEqual(7);
+    for (const early of [nextDay, reviewed(3).card!]) {
+      expect(states(withCards(early), all, new Date(early.lastReview!)).at(-1)).toBe('open');
+    }
     const held = reviewed(4);
-    expect(held.last.getTime() - start.getTime()).toBeGreaterThan(3 * DAY);
+    const missed = reviewCard(held.card, 'again', new Date(held.card!.due));
+    expect(states(withCards(missed), all, new Date(missed.lastReview!)).at(-1)).not.toBe('done');
     expect(states(withCards(held.card), all, held.last)).toEqual(Array(6).fill('done'));
     expect(states(withCards(held.card), all, new Date(held.card!.due)).at(-1)).toBe('open');
   });
